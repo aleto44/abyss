@@ -5,6 +5,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -59,6 +60,7 @@ public final class AbyssGame extends ApplicationAdapter {
     };
 
     private final FlythroughBenchmark flythrough;
+    private final ViewCapture capture;
 
     private World world;
     private JobSystem jobs;
@@ -99,8 +101,38 @@ public final class AbyssGame extends ApplicationAdapter {
      * @param startPose x, y, z, yaw, pitch to start at (flying, no collision), or null for spawn
      */
     public AbyssGame(boolean flythroughBenchmark, float[] startPose) {
+        this(flythroughBenchmark, startPose, null);
+    }
+
+    private AbyssGame(boolean flythroughBenchmark, float[] startPose, ViewCapture capture) {
         this.flythrough = flythroughBenchmark ? new FlythroughBenchmark() : null;
         this.startPose = startPose;
+        this.capture = capture;
+    }
+
+    /**
+     * A game that renders each view to {@code outDir/<name>.png} once its terrain has loaded,
+     * then exits; see {@link ViewCapture}.
+     *
+     * @param views name, x, y, z, yaw, pitch per view; null for the standard set
+     * @param baselineDir pictures to compare against, or null
+     */
+    public static AbyssGame forCapture(List<String[]> views, java.nio.file.Path outDir, java.nio.file.Path baselineDir) {
+        List<ViewCapture.View> list = new ArrayList<>();
+        if (views == null) {
+            list.addAll(ViewCapture.standardViews());
+        } else {
+            for (String[] v : views) {
+                list.add(new ViewCapture.View(v[0], Float.parseFloat(v[1]), Float.parseFloat(v[2]),
+                        Float.parseFloat(v[3]), Float.parseFloat(v[4]), Float.parseFloat(v[5])));
+            }
+        }
+        return new AbyssGame(false, null, new ViewCapture(list, outDir, baselineDir));
+    }
+
+    /** Process exit code after the window closes: non-zero when a capture failed. */
+    public int exitCode() {
+        return capture != null ? capture.exitCode() : 0;
     }
 
     @Override
@@ -138,10 +170,13 @@ public final class AbyssGame extends ApplicationAdapter {
                 return true;
             }
         });
-        if (flythrough != null) {
+        if (flythrough != null || capture != null) {
             vsync = false;
             Gdx.graphics.setVSync(false);
             player.noclip = true;
+        }
+        if (capture != null) {
+            showDebug = false;
         }
     }
 
@@ -156,9 +191,15 @@ public final class AbyssGame extends ApplicationAdapter {
         profiler.beginFrame();
         float dt = Math.min(Gdx.graphics.getDeltaTime(), 0.25f);
 
-        handleFrameInput();
+        if (capture == null) {
+            handleFrameInput();
+        }
 
         tickScope.begin();
+        if (capture != null) {
+            capture.placePlayer(player);
+            accumulator = 0;
+        }
         accumulator += dt;
         int ticks = 0;
         while (accumulator >= TICK_SECONDS && ticks < MAX_TICKS_PER_FRAME) {
@@ -177,7 +218,7 @@ public final class AbyssGame extends ApplicationAdapter {
             }
         }
         updateCamera(accumulator / TICK_SECONDS);
-        target = BlockRaycast.cast(world, camera.position.x, camera.position.y, camera.position.z,
+        target = capture != null ? null : BlockRaycast.cast(world, camera.position.x, camera.position.y, camera.position.z,
                 camera.direction.x, camera.direction.y, camera.direction.z, REACH);
         handleBlockInteraction();
         tickScope.end();
@@ -199,8 +240,15 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         gpuTimer.end();
         drawTargetOutline();
+        boolean finished = capture != null && captureFrame(dt);
         sceneTarget.end();
         renderScope.end();
+        if (capture != null) {
+            if (finished) {
+                Gdx.app.exit();
+            }
+            return;
+        }
 
         hudScope.begin();
         drawHud();
@@ -208,6 +256,22 @@ public final class AbyssGame extends ApplicationAdapter {
             overlay.render(debugLines(), profiler);
         }
         hudScope.end();
+    }
+
+    /** Saves this frame if the view has finished loading. Returns true when every view is done. */
+    private boolean captureFrame(float dt) {
+        RenderStats r = renderer.stats();
+        boolean loaded = streamer.isSettled() && lodStreamer.isSettled()
+                && r.pendingUploads() == 0 && r.lodPendingUploads() == 0;
+        if (!capture.shouldCapture(dt, loaded)) {
+            return false;
+        }
+        Pixmap frame = ViewCapture.readFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        try {
+            return capture.save(frame, r);
+        } finally {
+            frame.dispose();
+        }
     }
 
     private void updateCamera(float alpha) {

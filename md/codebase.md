@@ -19,8 +19,30 @@ Start here.
 ./gradlew run --args=--flythrough      # scripted descent, prints frame-time percentiles
 ./gradlew run --args="--pose=x,y,z,yaw,pitch"   # start at a viewpoint, in noclip
 ./gradlew bench                        # headless generation / meshing / streaming benchmark
+./gradlew captureViews                 # renders the standard views to build/captures (hidden window)
+./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
+./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
 ./gradlew test
 ```
+
+Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.gradle`).
+
+## Checking without a screen
+
+`captureViews` is how to check rendering on a machine nobody is looking at (the laptop
+server, or an agent). It opens a hidden window, puts the camera at each standard view
+(rim, surface, upper/middle/deep/bottom shaft, looking up), waits until near and distant
+terrain have finished loading and uploading, saves the frame as a PNG and writes
+`report.txt` with chunk, GPU MB and quad counts per view. Rendering is deterministic: two
+runs on the same machine match pixel for pixel. With `-Pbaseline=DIR` a view fails when
+more than 2% of its pixels moved by more than 24 in a channel.
+
+- Baselines are per machine and driver: make them with `captureViews` on that machine from a
+  known-good commit (copy `build/captures` somewhere), then compare later commits against them.
+- On Linux without a display: `xvfb-run -a ./gradlew captureViews`. Mesa's software renderer
+  (llvmpipe) gives OpenGL 4.5, so clip control and reversed depth work.
+- Frame times there mean nothing; measure performance with `bench` (CPU only, works anywhere)
+  and the flythrough on a real GPU.
 
 ## Controls
 

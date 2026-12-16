@@ -248,8 +248,10 @@ Still worth doing:
 
 ## 5. Other recommendations
 
-- **Upgrade** LibGDX 1.12.1 → 1.13.x and Java 17 → 21 (current LTS). Use LibGDX for the
-  window, input and GL bindings only; the rendering path should be our own GL 3.3 code.
+- ~~Upgrade LibGDX and Java.~~ Done 2026-12-15: Java 27, Gradle 9.9.4, LibGDX 1.14.2,
+  LWJGL 3.4.3. Flythrough on Java 27: avg 1.35 ms (was 1.43), p99 3.2 ms (was 3.6), but
+  11–12 frames over 16.7 ms (was 4), max ~23 ms, in two runs. Use LibGDX for the window,
+  input and GL bindings only; the rendering path should be our own GL 3.3 code.
 - **Raise the heap explicitly** in `build.gradle` (`applicationDefaultJvmArgs = ['-Xmx2g', '-XX:+UseZGC']`)
   so GC pauses don't show up as frame spikes.
 - **Fewer, larger classes.** The SRP rule produced ports, policies and coordinators that each

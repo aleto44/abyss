@@ -25,11 +25,13 @@ last second. The world pass is also timed on the GPU (`GpuTimer`).
 
 ```
 com.example.abyss
-├── Main                     window setup; --flythrough runs the benchmark, --pose=x,y,z,yaw,pitch sets the start
+├── Main                     window setup; --flythrough runs the benchmark, --pose=x,y,z,yaw,pitch sets the start,
+│                            --capture=DIR renders views headless (see ViewCapture)
 ├── WorldConstants           chunk size, render distance defaults, worker count
 ├── core/
 │   ├── AbyssGame            owns everything below and runs the frame
-│   └── FlythroughBenchmark  scripted descent that prints frame-time percentiles
+│   ├── FlythroughBenchmark  scripted descent that prints frame-time percentiles
+│   └── ViewCapture          renders fixed views to PNG once loaded, compares with a baseline
 ├── engine/
 │   ├── jobs/JobSystem       one worker pool, one priority queue, cancellable jobs
 │   └── profile/             FrameProfiler (CPU scopes, frame history), GpuTimer
@@ -149,3 +151,5 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
 3. Anything that is per-frame and bounded by the number of chunks must not allocate per chunk.
 4. New tunables go into `WorldConstants` (engine) or the class that owns them, not inline.
 5. Measure before and after with `./gradlew bench` and `./gradlew run --args=--flythrough`.
+   Check rendering changes with `./gradlew captureViews -Pbaseline=DIR` against pictures from
+   before the change.

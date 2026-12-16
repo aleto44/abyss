@@ -4,12 +4,25 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.example.abyss.core.AbyssGame;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Desktop entry point.
  * <ul>
  *   <li>{@code --flythrough}: scripted dive benchmark.</li>
  *   <li>{@code --pose=x,y,z,yaw,pitch}: start there instead of at spawn, flying without
  *       collision (handy for checking a view).</li>
+ *   <li>{@code --capture=DIR}: headless check. Renders views in a hidden window to
+ *       {@code DIR/<name>.png} once their terrain has loaded, writes {@code DIR/report.txt}
+ *       and exits. Uses the standard views unless {@code --pose} (one view, "pose") or
+ *       {@code --views=name:x,y,z,yaw,pitch;name:...} is given. {@code --baseline=DIR}
+ *       compares each picture with the one of the same name there and exits 1 if one
+ *       changed. {@code --size=WxH} sets the picture size (default 1600x900).</li>
  * </ul>
  */
 public final class Main {
@@ -20,24 +33,77 @@ public final class Main {
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Abyss");
-        config.setWindowedMode(1600, 900);
+        int width = 1600;
+        int height = 900;
         config.setBackBufferConfig(8, 8, 8, 8, 24, 0, 0);
         config.useVsync(true);
         config.setForegroundFPS(0);
         config.setIdleFPS(30);
         boolean flythrough = false;
         float[] pose = null;
+        String poseText = null;
+        Path captureDir = null;
+        Path baselineDir = null;
+        List<String[]> views = null;
         for (String arg : args) {
             if (arg.equals("--flythrough")) {
                 flythrough = true;
             } else if (arg.startsWith("--pose=")) {
-                String[] parts = arg.substring("--pose=".length()).split(",");
+                poseText = arg.substring("--pose=".length());
+                String[] parts = poseText.split(",");
                 pose = new float[5];
                 for (int i = 0; i < parts.length && i < 5; i++) {
                     pose[i] = Float.parseFloat(parts[i].trim());
                 }
+            } else if (arg.startsWith("--capture")) {
+                captureDir = Path.of(arg.startsWith("--capture=") ? arg.substring("--capture=".length()) : "build/captures");
+            } else if (arg.startsWith("--baseline=")) {
+                baselineDir = Path.of(arg.substring("--baseline=".length()));
+            } else if (arg.startsWith("--views=")) {
+                views = new ArrayList<>();
+                for (String view : arg.substring("--views=".length()).split(";")) {
+                    String[] nameAndPose = view.split(":", 2);
+                    views.add(parseView(nameAndPose[0].trim(), nameAndPose[1]));
+                }
+            } else if (arg.startsWith("--size=")) {
+                String[] parts = arg.substring("--size=".length()).toLowerCase().split("x");
+                width = Integer.parseInt(parts[0].trim());
+                height = Integer.parseInt(parts[1].trim());
+            } else {
+                System.err.println("Unknown argument: " + arg);
             }
         }
-        new Lwjgl3Application(new AbyssGame(flythrough, pose), config);
+        config.setWindowedMode(width, height);
+        if (captureDir == null) {
+            new Lwjgl3Application(new AbyssGame(flythrough, pose), config);
+            return;
+        }
+        if (views == null && poseText != null) {
+            views = new ArrayList<>();
+            views.add(parseView("pose", poseText));
+        }
+        try {
+            Files.createDirectories(captureDir);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        config.setInitialVisible(false);
+        config.setResizable(false);
+        AbyssGame game = AbyssGame.forCapture(views, captureDir, baselineDir);
+        new Lwjgl3Application(game, config);
+        System.exit(game.exitCode());
+    }
+
+    private static String[] parseView(String name, String pose) {
+        String[] parts = pose.split(",");
+        if (parts.length != 5) {
+            throw new IllegalArgumentException("A view needs x,y,z,yaw,pitch: " + pose);
+        }
+        String[] view = new String[6];
+        view[0] = name;
+        for (int i = 0; i < 5; i++) {
+            view[i + 1] = parts[i].trim();
+        }
+        return view;
     }
 }

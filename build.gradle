@@ -5,18 +5,26 @@ plugins {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(27)
     }
 }
 
 repositories {
     mavenCentral()
-    maven { url "https://oss.sonatype.org/content/repositories/snapshots/" }
-    maven { url "https://oss.sonatype.org/content/repositories/releases/" }
 }
 
 ext {
-    gdxVersion = "1.12.1"
+    gdxVersion = "1.14.2"
+    // libGDX 1.14 still ships LWJGL 3.3.3, which predates Java 25; 3.4 runs cleanly on current Java.
+    lwjglVersion = "3.4.3"
+}
+
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == 'org.lwjgl') {
+            useVersion lwjglVersion
+        }
+    }
 }
 
 dependencies {
@@ -24,14 +32,15 @@ dependencies {
     implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:${gdxVersion}"
     implementation "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-desktop"
 
-    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation platform('org.junit:junit-bom:6.1.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 application {
     mainClass = 'com.example.abyss.Main'
     // A fixed heap and a low-pause collector keep GC from showing up as frame hitches.
-    applicationDefaultJvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC']
+    applicationDefaultJvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
 }
 
 // Headless engine benchmark: ./gradlew bench
@@ -40,7 +49,22 @@ tasks.register('bench', JavaExec) {
     description = 'Measures chunk generation, meshing and streaming throughput.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.example.abyss.debug.EngineBenchmark'
-    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC']
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+}
+
+// Headless rendering check: ./gradlew captureViews [-Pbaseline=DIR]
+// Renders the standard views in a hidden window to build/captures/*.png plus report.txt,
+// and with a baseline fails if a picture changed. On a Linux box with no monitor, run it
+// under xvfb-run (Mesa renders it in software).
+tasks.register('captureViews', JavaExec) {
+    group = 'verification'
+    description = 'Renders the standard views to build/captures and optionally compares them with a baseline.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.Main'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def outDir = layout.buildDirectory.dir('captures').get().asFile
+    def baseline = project.findProperty('baseline')
+    args = ["--capture=${outDir}"] + (baseline ? ["--baseline=${file(baseline)}"] : [])
 }
 
 tasks.named('test') {
