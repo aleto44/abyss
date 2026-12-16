@@ -1,0 +1,374 @@
+package com.example.abyss.world.lod;
+
+import com.badlogic.gdx.utils.LongArray;
+import com.badlogic.gdx.utils.LongMap;
+import com.example.abyss.engine.jobs.JobSystem;
+import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.mesh.GreedyMesher;
+import com.example.abyss.world.mesh.SectionedMeshData;
+import com.example.abyss.world.voxel.VoxelType;
+
+import java.util.Arrays;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
+
+/**
+ * Keeps the coarse distant-terrain chunks of every {@link LodLayout} level built, nearest
+ * first. One job per chunk samples the generator at the level's stride and meshes the result
+ * in eight octants; there is no stored voxel data, since distant terrain is never edited.
+ * <p>
+ * Shares the {@link JobSystem} with the chunk streamer, at priorities that interleave by
+ * distance in each level's own chunks, with only a few jobs in flight.
+ * <p>
+ * Main thread only, apart from the jobs it submits.
+ */
+public final class LodStreamer {
+
+    /** Receives meshes on the main thread and says what finer levels already cover. */
+    public interface Sink {
+        void acceptLod(int level, long pos, SectionedMeshData mesh);
+
+        void removeLod(int level, long pos);
+
+        /** Whether everything inside this coarse chunk is already drawn by finer levels. */
+        boolean isCoveredByFiner(int level, long pos);
+    }
+
+    private static final int UNLOAD_MARGIN = 2;
+    private static final int HOLE_SWEEP_FRAMES = 30;
+
+    private final JobSystem jobs;
+    private final Sink sink;
+    private final LodLayout layout = new LodLayout();
+    private final ThreadLocal<Scratch> scratch;
+    @SuppressWarnings("unchecked")
+    private final LongMap<Entry>[] entries = new LongMap[LodLayout.LEVELS + 1];
+    private final ConcurrentLinkedQueue<LodJob> finished = new ConcurrentLinkedQueue<>();
+
+    private int[] wantedLevel = new int[0];
+    private long[] wantedPos = new long[0];
+    private int cursor;
+    private int inFlight;
+    private int framesSinceHoleSweep;
+    private boolean enabled = true;
+
+    private final AtomicLong buildNanos = new AtomicLong();
+    private final AtomicLong buildCount = new AtomicLong();
+    private final int[] built = new int[LodLayout.LEVELS + 1];
+    private final int[] withGeometry = new int[LodLayout.LEVELS + 1];
+
+    private static final class Entry {
+        LodJob job;
+        boolean done;
+        boolean hasGeometry;
+    }
+
+    private static final class Scratch {
+        final ProceduralGenerator generator;
+        final GreedyMesher mesher = new GreedyMesher();
+
+        Scratch(ProceduralGenerator generator) {
+            this.generator = generator;
+        }
+    }
+
+    public LodStreamer(JobSystem jobs, Sink sink, Supplier<ProceduralGenerator> generatorFactory) {
+        this.jobs = jobs;
+        this.sink = sink;
+        this.scratch = ThreadLocal.withInitial(() -> new Scratch(generatorFactory.get()));
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            entries[level] = new LongMap<>(2048);
+        }
+    }
+
+    public LodLayout layout() {
+        return layout;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    /** Turning distant terrain off drops every coarse chunk; turning it on rebuilds them. */
+    public void setEnabled(boolean enabled) {
+        if (this.enabled == enabled) {
+            return;
+        }
+        this.enabled = enabled;
+        if (!enabled) {
+            for (int level = 1; level <= LodLayout.LEVELS; level++) {
+                LongArray all = new LongArray();
+                for (LongMap.Entry<Entry> e : entries[level]) {
+                    all.add(e.key);
+                }
+                for (int i = 0; i < all.size; i++) {
+                    unload(level, all.get(i));
+                }
+            }
+            wantedLevel = new int[0];
+            wantedPos = new long[0];
+            cursor = 0;
+        } else {
+            rebuildWanted();
+        }
+    }
+
+    /**
+     * Advances streaming. Call once per frame with the same position and normal-chunk radii
+     * the chunk streamer uses.
+     */
+    public void update(float px, float py, float pz, int l0RadiusH, int l0RadiusV) {
+        boolean changed = layout.update(px, py, pz, l0RadiusH, l0RadiusV);
+        if (!enabled) {
+            return;
+        }
+        if (changed) {
+            rebuildWanted();
+            unloadOutOfRange();
+        }
+        drainFinished();
+        if (++framesSinceHoleSweep >= HOLE_SWEEP_FRAMES) {
+            framesSinceHoleSweep = 0;
+            unloadCoveredHoles();
+        }
+        submit();
+    }
+
+    // ------------------------------------------------------------------
+    // Range
+    // ------------------------------------------------------------------
+
+    private void rebuildWanted() {
+        int capacity = 0;
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            int h = layout.radiusH(level);
+            int v = layout.radiusV(level);
+            capacity += (2 * h + 1) * (2 * h + 1) * (2 * v + 1);
+        }
+        long[] keys = new long[capacity];
+        int[] levels = new int[capacity];
+        long[] positions = new long[capacity];
+        int count = 0;
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            int h = layout.radiusH(level);
+            int v = layout.radiusV(level);
+            int cx = layout.centerX(level);
+            int cy = layout.centerY(level);
+            int cz = layout.centerZ(level);
+            for (int dy = -v; dy <= v; dy++) {
+                for (int dz = -h; dz <= h; dz++) {
+                    for (int dx = -h; dx <= h; dx++) {
+                        int x = cx + dx;
+                        int y = cy + dy;
+                        int z = cz + dz;
+                        if (!layout.isWanted(level, x, y, z)) {
+                            continue;
+                        }
+                        long pos = ChunkPos.pack(x, y, z);
+                        if (entries[level].containsKey(pos)) {
+                            continue;
+                        }
+                        keys[count] = (priorityOf(dx, dy, dz) << 32) | count;
+                        levels[count] = level;
+                        positions[count] = pos;
+                        count++;
+                    }
+                }
+            }
+        }
+        Arrays.sort(keys, 0, count);
+        wantedLevel = new int[count];
+        wantedPos = new long[count];
+        for (int i = 0; i < count; i++) {
+            int index = (int) keys[i];
+            wantedLevel[i] = levels[index];
+            wantedPos[i] = positions[index];
+        }
+        cursor = 0;
+    }
+
+    /** Same scale as the chunk streamer's priorities, measured in this level's chunks. */
+    private static long priorityOf(int dx, int dy, int dz) {
+        return ((long) dx * dx + (long) dy * dy + (long) dz * dz) * 2 + 3;
+    }
+
+    private void unloadOutOfRange() {
+        LongArray remove = new LongArray();
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            remove.clear();
+            for (LongMap.Entry<Entry> e : entries[level]) {
+                int x = ChunkPos.x(e.key);
+                int y = ChunkPos.y(e.key);
+                int z = ChunkPos.z(e.key);
+                boolean outside = !layout.inRegion(level, x, y, z, UNLOAD_MARGIN);
+                // A queued chunk that became a hole is no longer worth building.
+                boolean pendingHole = !e.value.done && layout.inHole(level, x, y, z);
+                if (outside || pendingHole) {
+                    remove.add(e.key);
+                }
+            }
+            for (int i = 0; i < remove.size; i++) {
+                unload(level, remove.get(i));
+            }
+        }
+    }
+
+    /** Built chunks in a hole stay until finer levels have actually drawn over them. */
+    private void unloadCoveredHoles() {
+        LongArray remove = new LongArray();
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            remove.clear();
+            for (LongMap.Entry<Entry> e : entries[level]) {
+                if (!e.value.done) {
+                    continue;
+                }
+                int x = ChunkPos.x(e.key);
+                int y = ChunkPos.y(e.key);
+                int z = ChunkPos.z(e.key);
+                if (layout.inHole(level, x, y, z) && sink.isCoveredByFiner(level, e.key)) {
+                    remove.add(e.key);
+                }
+            }
+            for (int i = 0; i < remove.size; i++) {
+                unload(level, remove.get(i));
+            }
+        }
+    }
+
+    private void unload(int level, long pos) {
+        Entry entry = entries[level].remove(pos);
+        if (entry == null) {
+            return;
+        }
+        if (entry.job != null) {
+            entry.job.cancel();
+            inFlight--;
+        }
+        if (entry.done) {
+            built[level]--;
+            if (entry.hasGeometry) {
+                withGeometry[level]--;
+            }
+            sink.removeLod(level, pos);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Jobs
+    // ------------------------------------------------------------------
+
+    private int maxInFlight() {
+        return jobs.threadCount();
+    }
+
+    private void submit() {
+        while (inFlight < maxInFlight() && cursor < wantedPos.length) {
+            int level = wantedLevel[cursor];
+            long pos = wantedPos[cursor];
+            cursor++;
+            int x = ChunkPos.x(pos);
+            int y = ChunkPos.y(pos);
+            int z = ChunkPos.z(pos);
+            boolean stillWanted = layout.isWanted(level, x, y, z) && !entries[level].containsKey(pos);
+            if (!stillWanted) {
+                continue;
+            }
+            Entry entry = new Entry();
+            int dx = x - layout.centerX(level);
+            int dy = y - layout.centerY(level);
+            int dz = z - layout.centerZ(level);
+            entry.job = new LodJob(level, pos, priorityOf(dx, dy, dz));
+            entries[level].put(pos, entry);
+            inFlight++;
+            jobs.submit(entry.job);
+        }
+    }
+
+    private void drainFinished() {
+        LodJob job;
+        while ((job = finished.poll()) != null) {
+            Entry entry = entries[job.level].get(job.pos);
+            boolean stale = entry == null || entry.job != job;
+            if (stale) {
+                continue;
+            }
+            entry.job = null;
+            entry.done = true;
+            entry.hasGeometry = !job.result.isEmpty();
+            inFlight--;
+            built[job.level]++;
+            if (entry.hasGeometry) {
+                withGeometry[job.level]++;
+            }
+            sink.acceptLod(job.level, job.pos, job.result);
+        }
+    }
+
+    private final class LodJob extends JobSystem.Job {
+        final int level;
+        final long pos;
+        volatile SectionedMeshData result;
+
+        LodJob(int level, long pos, long priority) {
+            super(priority);
+            this.level = level;
+            this.pos = pos;
+        }
+
+        @Override
+        protected void execute() {
+            long start = System.nanoTime();
+            Scratch s = scratch.get();
+            int size = LodLayout.chunkSize(level);
+            byte[] buffer = s.mesher.borderedBuffer();
+            int solid = s.generator.sampleCoarse(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
+                    ChunkPos.z(pos) * size, 1 << level, buffer);
+            boolean noFaces = solid == 0 || (solid == buffer.length && allOpaque(buffer));
+            result = noFaces ? SectionedMeshData.EMPTY : s.mesher.meshOctants();
+            buildNanos.addAndGet(System.nanoTime() - start);
+            buildCount.incrementAndGet();
+            finished.add(this);
+        }
+    }
+
+    private static boolean allOpaque(byte[] blocks) {
+        for (byte block : blocks) {
+            if (!VoxelType.isOpaque(block)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------
+    // Stats / lifecycle
+    // ------------------------------------------------------------------
+
+    /** True once every wanted coarse chunk is built. */
+    public boolean isSettled() {
+        return !enabled || (cursor >= wantedPos.length && inFlight == 0);
+    }
+
+    public LodStats stats() {
+        int[] loaded = new int[LodLayout.LEVELS + 1];
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            loaded[level] = entries[level].size;
+        }
+        long count = buildCount.get();
+        return new LodStats(enabled, loaded, built.clone(), withGeometry.clone(), inFlight,
+                wantedPos.length - cursor, count == 0 ? 0 : buildNanos.get() / 1e6 / count, count);
+    }
+
+    public void dispose() {
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            for (LongMap.Entry<Entry> e : entries[level]) {
+                if (e.value.job != null) {
+                    e.value.job.cancel();
+                }
+            }
+            entries[level].clear();
+        }
+    }
+}

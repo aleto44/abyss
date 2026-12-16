@@ -7,12 +7,16 @@ import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkConnectivity;
 import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.lod.LodLayout;
+import com.example.abyss.world.lod.LodStreamer;
 import com.example.abyss.world.mesh.ChunkMeshData;
+import com.example.abyss.world.mesh.SectionedMeshData;
 import com.example.abyss.world.stream.ChunkMeshSink;
 import com.example.abyss.world.voxel.VoxelType;
 import org.lwjgl.BufferUtils;
 
 import java.nio.IntBuffer;
+import java.util.function.LongPredicate;
 
 import static org.lwjgl.opengl.GL33.*;
 
@@ -24,8 +28,11 @@ import static org.lwjgl.opengl.GL33.*;
  * Visibility is a breadth-first walk outward from the camera's chunk that only crosses
  * chunk faces connected through open space ({@link ChunkConnectivity}) and only moves
  * away from the camera. Underground, that skips everything behind solid rock.
+ * <p>
+ * Distant terrain ({@link LodMeshes}) is drawn after the near chunks with the same shader,
+ * scaled up per level, skipping every part that finer terrain already covers.
  */
-public final class WorldRenderer implements ChunkMeshSink {
+public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
 
     /** Worst case: a 3D checkerboard exposes 6 faces on half the blocks of a chunk. */
     private static final int MAX_QUADS_PER_CHUNK = Chunk.VOLUME / 2 * 6;
@@ -64,15 +71,18 @@ public final class WorldRenderer implements ChunkMeshSink {
     private final int uChunkOrigin;
     private final int uMaterials;
     private final int uFogColor;
-    private final int uFogStart;
-    private final int uFogEnd;
+    private final int uFogDensity;
+    private final int uFadeStart;
+    private final int uFadeEnd;
     private final int uLight;
+    private final int uScale;
+    private final LodMeshes lod;
     private final float[] materialColors = new float[32 * 4];
 
     private final VisibilityWalk walk = new VisibilityWalk();
     private final LongArray visible = new LongArray(4096);
     private boolean caveCulling = true;
-    private RenderStats lastStats = new RenderStats(0, 0, 0, 0, 0, 0, 0, 0, true);
+    private RenderStats lastStats = new RenderStats(0, 0, 0, 0, 0, 0, 0, 0, true, 0, 0, 0, 0, 0, 0);
     private int uploadsThisFrame;
 
     public WorldRenderer(World world) {
@@ -83,9 +93,11 @@ public final class WorldRenderer implements ChunkMeshSink {
         uChunkOrigin = shader.uniform("u_chunkOrigin");
         uMaterials = shader.uniform("u_materials");
         uFogColor = shader.uniform("u_fogColor");
-        uFogStart = shader.uniform("u_fogStart");
-        uFogEnd = shader.uniform("u_fogEnd");
+        uFogDensity = shader.uniform("u_fogDensity");
+        uFadeStart = shader.uniform("u_fadeStart");
+        uFadeEnd = shader.uniform("u_fadeEnd");
         uLight = shader.uniform("u_light");
+        uScale = shader.uniform("u_scale");
         for (int id = 0; id < VoxelType.count(); id++) {
             com.badlogic.gdx.graphics.Color c = VoxelType.byId(id).getBaseColor();
             materialColors[id * 4] = c.r;
@@ -94,6 +106,46 @@ public final class WorldRenderer implements ChunkMeshSink {
             materialColors[id * 4 + 3] = c.a;
         }
         indexBuffer = createQuadIndexBuffer();
+        lod = new LodMeshes(indexBuffer);
+        lod.setL0Displayed(this::isNearChunkDisplayed);
+    }
+
+    private LongPredicate nearMeshed = pos -> false;
+
+    /**
+     * Tells the renderer which normal chunks are in render range and meshed (the chunk
+     * streamer knows), so distant terrain can step aside for them.
+     */
+    public void setNearMeshedQuery(LongPredicate nearMeshed) {
+        this.nearMeshed = nearMeshed;
+    }
+
+    /** In range, meshed, and not still waiting for its first upload. */
+    private boolean isNearChunkDisplayed(long pos) {
+        if (!nearMeshed.test(pos)) {
+            return false;
+        }
+        boolean awaitingFirstUpload = pendingUploads.containsKey(pos) && !gpuChunks.containsKey(pos);
+        return !awaitingFirstUpload;
+    }
+
+    // ------------------------------------------------------------------
+    // LodStreamer.Sink
+    // ------------------------------------------------------------------
+
+    @Override
+    public void acceptLod(int level, long pos, SectionedMeshData mesh) {
+        lod.accept(level, pos, mesh);
+    }
+
+    @Override
+    public void removeLod(int level, long pos) {
+        lod.remove(level, pos);
+    }
+
+    @Override
+    public boolean isCoveredByFiner(int level, long pos) {
+        return lod.isCoveredByFiner(level, pos);
     }
 
     private static int createQuadIndexBuffer() {
@@ -116,6 +168,11 @@ public final class WorldRenderer implements ChunkMeshSink {
 
     public boolean isCaveCulling() {
         return caveCulling;
+    }
+
+    /** Distant-terrain GPU bytes per level (index 0 unused). */
+    public long[] lodBytesByLevel() {
+        return lod.gpuBytesByLevel.clone();
     }
 
     public RenderStats stats() {
@@ -154,8 +211,13 @@ public final class WorldRenderer implements ChunkMeshSink {
         }
     }
 
-    /** Uploads queued meshes until the time budget runs out. */
+    /** Uploads queued meshes until the time budget runs out, then distant-terrain meshes. */
     public void uploadPending() {
+        uploadNear();
+        lod.uploadPending();
+    }
+
+    private void uploadNear() {
         uploadsThisFrame = 0;
         long start = System.nanoTime();
         while (!uploadOrder.isEmpty() && System.nanoTime() - start < UPLOAD_BUDGET_NANOS) {
@@ -203,19 +265,29 @@ public final class WorldRenderer implements ChunkMeshSink {
     // Drawing
     // ------------------------------------------------------------------
 
-    public void render(Camera camera, Atmosphere atmosphere, int radiusH, int radiusV) {
-        collectVisible(camera, radiusH, radiusV);
+    /**
+     * Draws near chunks inside {@code layout}'s level-0 range and, when {@code drawLod} is
+     * set, the distant terrain beyond it.
+     */
+    public void render(Camera camera, Atmosphere atmosphere, LodLayout layout, boolean drawLod) {
+        lod.setLayout(layout);
+        collectVisible(camera, layout);
+        if (drawLod) {
+            lod.collectVisible(camera);
+        }
 
         shader.use();
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
         glUniform4fv(uMaterials, materialColors);
         glUniform3f(uFogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
-        glUniform1f(uFogStart, atmosphere.fogStart);
-        glUniform1f(uFogEnd, atmosphere.fogEnd);
+        glUniform1f(uFogDensity, atmosphere.fogDensity);
+        glUniform1f(uFadeStart, atmosphere.fadeStart);
+        glUniform1f(uFadeEnd, atmosphere.fadeEnd);
         glUniform1f(uLight, atmosphere.light);
+        glUniform1f(uScale, 1f);
 
         glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LEQUAL);
+        glDepthFunc(camera.depthFunc());
         glDepthMask(true);
         glEnable(GL_CULL_FACE);
         glCullFace(GL_BACK);
@@ -236,11 +308,18 @@ public final class WorldRenderer implements ChunkMeshSink {
             drawn++;
             quads += chunk.opaqueQuads;
         }
+        if (drawLod) {
+            lod.drawOpaque(camera, uChunkOffset, uChunkOrigin, uScale);
+        }
 
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(false);
         glDisable(GL_CULL_FACE);
+        if (drawLod) {
+            lod.drawTransparent(camera, uChunkOffset, uChunkOrigin, uScale);
+            glUniform1f(uScale, 1f);
+        }
         for (int i = visible.size - 1; i >= 0; i--) {
             GpuChunk chunk = gpuChunks.get(visible.get(i));
             if (chunk == null || chunk.transparentQuads == 0) {
@@ -259,8 +338,12 @@ public final class WorldRenderer implements ChunkMeshSink {
         glBindVertexArray(0);
         glUseProgram(0);
 
+        boolean lodDrawn = drawLod;
         lastStats = new RenderStats(gpuChunks.size, gpuBytes, walk.visitedCount, drawn, drawCalls, quads,
-                pendingUploads.size, uploadsThisFrame, caveCulling);
+                pendingUploads.size, uploadsThisFrame, caveCulling,
+                lod.gpuChunks, lod.gpuBytes,
+                lodDrawn ? lod.drawnChunks : 0, lodDrawn ? lod.drawCalls : 0, lodDrawn ? lod.drawnQuads : 0,
+                lod.pendingCount());
     }
 
     private void bindChunk(GpuChunk chunk, Camera camera) {
@@ -272,19 +355,22 @@ public final class WorldRenderer implements ChunkMeshSink {
         glUniform3f(uChunkOrigin, chunk.originX, chunk.originY, chunk.originZ);
     }
 
-    private void collectVisible(Camera camera, int radiusH, int radiusV) {
+    private void collectVisible(Camera camera, LodLayout layout) {
         visible.clear();
         int camCx = Math.floorDiv((int) Math.floor(camera.position.x), Chunk.SIZE);
         int camCy = Math.floorDiv((int) Math.floor(camera.position.y), Chunk.SIZE);
         int camCz = Math.floorDiv((int) Math.floor(camera.position.z), Chunk.SIZE);
         if (caveCulling) {
-            walk.run(camera, camCx, camCy, camCz, radiusH, radiusV);
+            walk.run(camera, camCx, camCy, camCz, layout);
             return;
         }
         walk.visitedCount = 0;
         for (LongMap.Entry<GpuChunk> e : gpuChunks) {
             walk.visitedCount++;
-            if (isInFrustum(camera, ChunkPos.x(e.key), ChunkPos.y(e.key), ChunkPos.z(e.key))) {
+            int x = ChunkPos.x(e.key);
+            int y = ChunkPos.y(e.key);
+            int z = ChunkPos.z(e.key);
+            if (layout.inRegion(0, x, y, z) && isInFrustum(camera, x, y, z)) {
                 visible.add(e.key);
             }
         }
@@ -311,8 +397,18 @@ public final class WorldRenderer implements ChunkMeshSink {
         private byte[] queueDirs = new byte[0];
         int visitedCount;
 
-        void run(Camera camera, int camCx, int camCy, int camCz, int radiusH, int radiusV) {
-            ensureCapacity(radiusH, radiusV);
+        /**
+         * Walks out from the camera's chunk, staying inside the level-0 range of
+         * {@code layout} (centred on the player's chunk, which can differ from the camera's).
+         */
+        void run(Camera camera, int camCx, int camCy, int camCz, LodLayout layout) {
+            int radiusH = layout.radiusH(0);
+            int radiusV = layout.radiusV(0);
+            int offX = camCx - layout.centerX(0);
+            int offY = camCy - layout.centerY(0);
+            int offZ = camCz - layout.centerZ(0);
+            // The camera chunk is at most a chunk or two from the player chunk.
+            ensureCapacity(radiusH + 2, radiusV + 2);
             stamp++;
             int head = 0;
             int tail = 0;
@@ -351,8 +447,10 @@ public final class WorldRenderer implements ChunkMeshSink {
                     int nx = dx + step[0];
                     int ny = dy + step[1];
                     int nz = dz + step[2];
-                    float scaledY = ny * scale;
-                    boolean inRange = nx * nx + nz * nz + scaledY * scaledY <= limit;
+                    int rx = nx + offX;
+                    int rz = nz + offZ;
+                    float scaledY = (ny + offY) * scale;
+                    boolean inRange = rx * rx + rz * rz + scaledY * scaledY <= limit;
                     if (!inRange || isMarked(nx, ny, nz)) {
                         continue;
                     }
@@ -418,6 +516,7 @@ public final class WorldRenderer implements ChunkMeshSink {
             glDeleteBuffers(chunk.vbo);
         }
         gpuChunks.clear();
+        lod.dispose();
         glDeleteBuffers(indexBuffer);
         shader.dispose();
     }

@@ -55,4 +55,16 @@ public class HangingGardensFeatureProcessor implements LayerFeatureProcessor {
             }
         }
     }
+
+    /**
+     * The island block this processor would place into an air voxel at a world position, or
+     * {@code null} if it leaves the voxel as air. Used by the distant-terrain sampler.
+     */
+    public VoxelType islandAt(float wx, float wy, float wz) {
+        float n = islandNoise.GetNoise(wx, wy, wz);
+        if (n > ISLAND_THRESHOLD) {
+            return (n > 0.50f) ? VoxelType.STONE : VoxelType.VINE;
+        }
+        return null;
+    }
 }

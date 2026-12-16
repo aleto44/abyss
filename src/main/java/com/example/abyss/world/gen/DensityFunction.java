@@ -246,6 +246,48 @@ public class DensityFunction {
     }
 
     // ---------------------------------------------------------------
+    // Point sampling primitives (distant-terrain sampler)
+    // ---------------------------------------------------------------
+
+    /** Shaft radius perturbation noise at a column, in [-1, 1]. */
+    float shaftNoiseAt(float wx, float wz) {
+        return shaftNoise.GetNoise(wx, 0f, wz);
+    }
+
+    /** Boundary perturbation noise at a column, in [-1, 1]. */
+    float boundaryNoiseAt(float wx, float wz) {
+        return boundaryNoise.GetNoise(wx, 0f, wz);
+    }
+
+    /** Terrain density contribution at a point, for the given layer config. */
+    float terrainAt(float wx, float wy, float wz, LayerGenConfig cfg) {
+        terrainNoise.SetFrequency(cfg.noiseFrequency());
+        return terrainNoise.GetNoise(wx, wy, wz) * cfg.noiseAmplitude() + cfg.baseDensityThreshold();
+    }
+
+    /** Cave carving strength at a point, in [0, 1]. */
+    float caveAt(float wx, float wy, float wz) {
+        return caveTerm(caveNoise.GetNoise(wx, wy, wz));
+    }
+
+    /** Shaft term for a column distance, shaft perturbation noise and layer config. */
+    static float shaftTerm(float dist, float shaftNoiseValue, LayerGenConfig cfg) {
+        float shaftRadius = cfg.shaftDiameter() / 2f;
+        float effectiveRadius = shaftRadius + shaftNoiseValue * (shaftRadius * 0.25f);
+        return 1f - smoothstep(effectiveRadius - SHAFT_MARGIN, effectiveRadius + SHAFT_MARGIN, dist);
+    }
+
+    /** Effective boundary radius for a column's boundary perturbation noise. */
+    static float effectiveBoundary(float boundaryNoiseValue) {
+        return ABYSS_BOUNDARY_RADIUS + boundaryNoiseValue * (ABYSS_BOUNDARY_RADIUS * 0.1f);
+    }
+
+    /** Boundary wall term for a column distance and effective boundary radius. */
+    static float boundaryTerm(float dist, float effBoundary) {
+        return smoothstep(effBoundary - BOUNDARY_MARGIN, effBoundary + BOUNDARY_MARGIN, dist);
+    }
+
+    // ---------------------------------------------------------------
     // Private helpers
     // ---------------------------------------------------------------
 

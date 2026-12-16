@@ -21,12 +21,17 @@ public final class GreedyMesher {
     private final int[] mask = new int[S * S];
     private final IntList opaque = new IntList(1 << 14);
     private final IntList transparent = new IntList(1 << 10);
+    /** All four corners unoccluded (3 each). */
+    private static final int FULL_LIGHT_AO = 0xFF;
+    /** Distant-terrain mode: no ambient occlusion, and every solid block counts as opaque. */
+    private boolean coarse;
 
     /**
      * @param neighbours the 27 chunks around and including the centre, indexed
      *                   {@code (dx + 1) + (dz + 1) * 3 + (dy + 1) * 9}; missing ones count as air
      */
     public ChunkMeshData mesh(Chunk[] neighbours) {
+        coarse = false;
         Chunk center = neighbours[13];
         if (center.isEmpty()) {
             return ChunkMeshData.EMPTY;
@@ -37,9 +42,7 @@ public final class GreedyMesher {
         fillPadded(neighbours);
         opaque.clear();
         transparent.clear();
-        for (int face = 0; face < 6; face++) {
-            meshFace(face);
-        }
+        meshRegion(0, 0, 0, S);
         int opaqueQuads = opaque.size / ChunkMeshData.INTS_PER_QUAD;
         int transparentQuads = transparent.size / ChunkMeshData.INTS_PER_QUAD;
         if (opaqueQuads + transparentQuads == 0) {
@@ -49,6 +52,55 @@ public final class GreedyMesher {
         System.arraycopy(opaque.data, 0, out, 0, opaque.size);
         System.arraycopy(transparent.data, 0, out, opaque.size, transparent.size);
         return new ChunkMeshData(out, opaqueQuads, transparentQuads);
+    }
+
+    /**
+     * The 34³ buffer {@link #meshOctants} reads: block ids with a one-voxel border, x fastest,
+     * then z, then y. Fill it (for example from a coarse terrain sample), then mesh it.
+     */
+    public byte[] borderedBuffer() {
+        return padded;
+    }
+
+    /**
+     * Meshes {@link #borderedBuffer()} as eight independent 16³ octants, so a renderer can
+     * draw any subset of them. Octant o covers x half {@code o & 1}, y half
+     * {@code (o >> 1) & 1} and z half {@code (o >> 2) & 1}.
+     * <p>
+     * Coarse rules: no ambient occlusion (invisible at a distance, and without it about half
+     * the quads on mountain slopes merge), and every solid block is treated as opaque, so
+     * see-through blocks such as vines buried in rock emit no faces.
+     */
+    public SectionedMeshData meshOctants() {
+        coarse = true;
+        opaque.clear();
+        transparent.clear();
+        int half = S / 2;
+        int[] opaqueStart = new int[9];
+        int[] transparentStart = new int[9];
+        for (int o = 0; o < 8; o++) {
+            opaqueStart[o] = opaque.size / ChunkMeshData.INTS_PER_QUAD;
+            transparentStart[o] = transparent.size / ChunkMeshData.INTS_PER_QUAD;
+            meshRegion((o & 1) * half, ((o >> 1) & 1) * half, ((o >> 2) & 1) * half, half);
+        }
+        int opaqueQuads = opaque.size / ChunkMeshData.INTS_PER_QUAD;
+        int transparentQuads = transparent.size / ChunkMeshData.INTS_PER_QUAD;
+        opaqueStart[8] = opaqueQuads;
+        transparentStart[8] = transparentQuads;
+        if (opaqueQuads + transparentQuads == 0) {
+            return SectionedMeshData.EMPTY;
+        }
+        int[] out = new int[opaque.size + transparent.size];
+        System.arraycopy(opaque.data, 0, out, 0, opaque.size);
+        System.arraycopy(transparent.data, 0, out, opaque.size, transparent.size);
+        return new SectionedMeshData(out, opaqueStart, transparentStart);
+    }
+
+    private void meshRegion(int x0, int y0, int z0, int n) {
+        int[] lo = {x0, y0, z0};
+        for (int face = 0; face < 6; face++) {
+            meshFace(face, lo, n);
+        }
     }
 
     /** A uniform opaque chunk whose six neighbouring border planes are all opaque has no faces. */
@@ -127,34 +179,34 @@ public final class GreedyMesher {
      * Meshes all faces pointing one way. face = axis * 2 + (negative ? 1 : 0), matching
      * {@link com.example.abyss.world.chunk.ChunkConnectivity}.
      */
-    private void meshFace(int face) {
+    private void meshFace(int face, int[] lo, int n) {
         int axis = face >> 1;
         int dir = (face & 1) == 0 ? 1 : -1;
         int uAxis = (axis + 1) % 3;
         int vAxis = (axis + 2) % 3;
-        int[] step = new int[3];
-        step[axis] = 1;
         int axisStride = stride(axis);
         int uStride = stride(uAxis);
         int vStride = stride(vAxis);
         int neighbourOffset = dir * axisStride;
+        int u0 = lo[uAxis];
+        int v0 = lo[vAxis];
 
         int[] pos = new int[3];
-        for (int slice = 0; slice < S; slice++) {
+        for (int slice = lo[axis]; slice < lo[axis] + n; slice++) {
             pos[axis] = slice;
             boolean any = false;
-            for (int v = 0; v < S; v++) {
-                pos[vAxis] = v;
-                for (int u = 0; u < S; u++) {
-                    pos[uAxis] = u;
+            for (int v = 0; v < n; v++) {
+                pos[vAxis] = v0 + v;
+                for (int u = 0; u < n; u++) {
+                    pos[uAxis] = u0 + u;
                     int i = pidx(pos[0], pos[1], pos[2]);
                     int key = faceKey(i, i + neighbourOffset, uStride, vStride);
-                    mask[u + v * S] = key;
+                    mask[u + v * n] = key;
                     any |= key != 0;
                 }
             }
             if (any) {
-                mergeSlice(face, axis, uAxis, vAxis, dir, slice);
+                mergeSlice(face, axis, uAxis, vAxis, dir, slice, u0, v0, n);
             }
         }
     }
@@ -179,6 +231,14 @@ public final class GreedyMesher {
             return 0;
         }
         int neighbour = padded[ni] & 0xFF;
+        if (coarse) {
+            // At a distance every solid block hides what is behind it; only water and air
+            // are see-through. Otherwise vine or crystal buried in rock would emit faces.
+            if (VoxelType.isSolid(neighbour) || neighbour == block) {
+                return 0;
+            }
+            return (block + 1) | (FULL_LIGHT_AO << 8);
+        }
         if (VoxelType.isOpaque(neighbour)) {
             return 0;
         }
@@ -204,35 +264,35 @@ public final class GreedyMesher {
         return 3 - side1 - side2 - corner;
     }
 
-    private void mergeSlice(int face, int axis, int uAxis, int vAxis, int dir, int slice) {
+    private void mergeSlice(int face, int axis, int uAxis, int vAxis, int dir, int slice, int u0, int v0, int n) {
         int plane = dir > 0 ? slice + 1 : slice;
-        for (int v = 0; v < S; v++) {
+        for (int v = 0; v < n; v++) {
             int u = 0;
-            while (u < S) {
-                int key = mask[u + v * S];
+            while (u < n) {
+                int key = mask[u + v * n];
                 if (key == 0) {
                     u++;
                     continue;
                 }
                 int w = 1;
-                while (u + w < S && mask[u + w + v * S] == key) {
+                while (u + w < n && mask[u + w + v * n] == key) {
                     w++;
                 }
                 int h = 1;
-                while (v + h < S && rowMatches(key, u, w, v + h)) {
+                while (v + h < n && rowMatches(key, u, w, v + h, n)) {
                     h++;
                 }
                 for (int dv = 0; dv < h; dv++) {
-                    Arrays.fill(mask, u + (v + dv) * S, u + w + (v + dv) * S, 0);
+                    Arrays.fill(mask, u + (v + dv) * n, u + w + (v + dv) * n, 0);
                 }
-                emitQuad(key, face, axis, uAxis, vAxis, dir, plane, u, v, w, h);
+                emitQuad(key, face, axis, uAxis, vAxis, dir, plane, u0 + u, v0 + v, w, h);
                 u += w;
             }
         }
     }
 
-    private boolean rowMatches(int key, int u, int w, int v) {
-        int rowStart = u + v * S;
+    private boolean rowMatches(int key, int u, int w, int v, int n) {
+        int rowStart = u + v * n;
         for (int k = 0; k < w; k++) {
             if (mask[rowStart + k] != key) {
                 return false;
@@ -255,7 +315,8 @@ public final class GreedyMesher {
         boolean flip = cornerAo[0] + cornerAo[2] < cornerAo[1] + cornerAo[3];
         int startAt = flip ? 1 : 0;
 
-        IntList out = VoxelType.isOpaque(material) ? opaque : transparent;
+        boolean drawnOpaque = coarse ? VoxelType.isSolid(material) : VoxelType.isOpaque(material);
+        IntList out = drawnOpaque ? opaque : transparent;
         int[] p = new int[3];
         for (int k = 0; k < 4; k++) {
             int c = order[(k + startAt) & 3];

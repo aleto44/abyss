@@ -47,6 +47,14 @@ public final class EngineBenchmark {
             singleThread(spot);
         }
         System.out.println();
+        System.out.println("Distant terrain, single thread, 4x3x4 coarse chunks per level around each spot:");
+        System.out.println("  spot (x, y, z)          level  block  sample ms  mesh ms  quads/chunk  KB/chunk  empty%");
+        for (int[] spot : SPOTS) {
+            for (int level = 1; level <= 5; level++) {
+                coarse(spot, level);
+            }
+        }
+        System.out.println();
         System.out.printf("Streaming from empty, render distance %d x %d:%n",
                 WorldConstants.DEFAULT_RENDER_RADIUS_H, WorldConstants.DEFAULT_RENDER_RADIUS_V);
         System.out.println("  spot (x, y, z)          settle s  loaded  meshed  GPU MB  heap MB(chunks)");
@@ -114,6 +122,50 @@ public final class EngineBenchmark {
         System.out.printf("  %-22s  %6.2f  %7.2f  %11d  %13.1f  %7.0f%%%n",
                 "(" + spot[0] + ", " + spot[1] + ", " + spot[2] + ")", genMs, meshMs,
                 quads / meshed, bytes / 1024.0 / meshed, 100.0 * uniform / chunks.length);
+    }
+
+    private static void coarse(int[] spot, int level) {
+        ProceduralGenerator generator = new ProceduralGenerator(SEED);
+        GreedyMesher mesher = new GreedyMesher();
+        int stride = 1 << level;
+        int size = Chunk.SIZE * stride;
+        int cx = Math.floorDiv(spot[0], size);
+        int cy = Math.floorDiv(spot[1], size);
+        int cz = Math.floorDiv(spot[2], size);
+        long sampleNanos = 0;
+        long meshNanos = 0;
+        long quads = 0;
+        long bytes = 0;
+        int count = 0;
+        int empty = 0;
+        for (int y = -1; y <= 1; y++) {
+            for (int z = -2; z <= 1; z++) {
+                for (int x = 2; x <= 5; x++) {
+                    long t0 = System.nanoTime();
+                    int solid = generator.sampleCoarse((cx + x) * size, (cy + y) * size, (cz + z) * size, stride,
+                            mesher.borderedBuffer());
+                    long t1 = System.nanoTime();
+                    sampleNanos += t1 - t0;
+                    count++;
+                    boolean trivially = solid == 0 || solid == 34 * 34 * 34;
+                    if (trivially) {
+                        empty++;
+                        continue;
+                    }
+                    com.example.abyss.world.mesh.SectionedMeshData mesh = mesher.meshOctants();
+                    meshNanos += System.nanoTime() - t1;
+                    quads += mesh.opaqueQuads() + mesh.transparentQuads();
+                    bytes += mesh.byteSize();
+                    if (mesh.isEmpty()) {
+                        empty++;
+                    }
+                }
+            }
+        }
+        System.out.printf("  %-22s  %5d  %5d  %9.2f  %7.2f  %11d  %8.1f  %5.0f%%%n",
+                "(" + spot[0] + ", " + spot[1] + ", " + spot[2] + ")", level, stride,
+                sampleNanos / 1e6 / count, meshNanos / 1e6 / count, quads / count, bytes / 1024.0 / count,
+                100.0 * empty / count);
     }
 
     private static void streaming(int[] spot) {

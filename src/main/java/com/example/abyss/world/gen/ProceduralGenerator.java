@@ -63,6 +63,8 @@ public class ProceduralGenerator {
      */
     private final DensityLerpCache densityLerpCache = new DensityLerpCache();
 
+    private final LodSampler lodSampler;
+
 
     public ProceduralGenerator(long seed) {
         this(seed, GenConfigResolver.DEFAULT);
@@ -82,7 +84,28 @@ public class ProceduralGenerator {
         featureProcessors.put(Layer.OCEANIA,         new OceaniaFeatureProcessor(seed));
         featureProcessors.put(Layer.DEEP_EXTREMES,   new DeepExtremesFeatureProcessor(seed));
 
-        transitionProcessors.add(new AbyssRimProcessor(seed));
+        AbyssRimProcessor rim = new AbyssRimProcessor(seed);
+        transitionProcessors.add(rim);
+
+        lodSampler = new LodSampler(densityFunction, typeResolver, resolver,
+                (SurfaceFeatureProcessor) featureProcessors.get(Layer.SURFACE),
+                (EdgeFeatureProcessor) featureProcessors.get(Layer.THE_EDGE),
+                (HangingGardensFeatureProcessor) featureProcessors.get(Layer.HANGING_GARDENS),
+                rim);
+    }
+
+    /** Samples per axis written by {@link #sampleCoarse}: 32 coarse voxels plus a border on each side. */
+    public static final int COARSE_SAMPLES = LodSampler.N;
+
+    /**
+     * Samples a coarse region for distant terrain: 34³ block ids (x fastest, then z, then y)
+     * for the 32³ coarse voxels of size {@code stride} starting at block
+     * {@code (baseX, baseY, baseZ)}, plus a one-voxel border. Small decorations are skipped.
+     *
+     * @return the number of non-air samples
+     */
+    public int sampleCoarse(int baseX, int baseY, int baseZ, int stride, byte[] out) {
+        return lodSampler.sample(baseX, baseY, baseZ, stride, out);
     }
 
     /**

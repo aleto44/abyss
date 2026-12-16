@@ -121,6 +121,15 @@ public final class ChunkStreamer {
         return entry != null && entry.inRenderRange;
     }
 
+    /**
+     * Whether a chunk is inside the render range and has been meshed at least once, so the
+     * renderer has (or knows it needs no) geometry for it.
+     */
+    public boolean isMeshedInRange(long pos) {
+        Entry entry = entries.get(pos);
+        return entry != null && entry.inRenderRange && entry.meshedVersion >= 0;
+    }
+
     /** Advances streaming. Call once per frame with the player's position. */
     public void update(float px, float py, float pz) {
         int cx = Math.floorDiv((int) Math.floor(px), Chunk.SIZE);

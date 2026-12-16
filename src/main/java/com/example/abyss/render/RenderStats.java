@@ -10,6 +10,12 @@ public record RenderStats(
         long drawnQuads,
         int pendingUploads,
         int uploadsThisFrame,
-        boolean caveCulling
+        boolean caveCulling,
+        int lodGpuChunks,
+        long lodGpuBytes,
+        int lodDrawnChunks,
+        int lodDrawCalls,
+        long lodDrawnQuads,
+        int lodPendingUploads
 ) {
 }

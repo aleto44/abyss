@@ -85,14 +85,27 @@ public class VoxelTypeResolver {
     public VoxelType resolveCached(int wy, float density,
                                    LayerGenConfig cfg, Layer layer,
                                    ColumnNoiseCache cache, int lx, int lz) {
+        int i = ColumnNoiseCache.idx(lx, lz);
+        return resolve(wy, density, cfg, layer, cache.typeJitter[i], cache.horizontalDist[i], cache.effectiveBoundary[i]);
+    }
+
+    /** Type jitter for a column; the same value {@link #populateTypeJitter} caches. */
+    float typeJitterAt(float wx, float wz) {
+        return typeNoise.GetNoise(wx, 0f, wz) * (SURFACE_SHELL_DEPTH * 0.4f);
+    }
+
+    /** Resolves a voxel type from explicit column values (used by the distant-terrain sampler). */
+    VoxelType resolve(int wy, float density, LayerGenConfig cfg, Layer layer,
+                      float jitter, float horizontalDist, float effectiveBoundary) {
         boolean isSolid = density > 0f;
         if (isSolid) {
-            return pickSolidTypeCached(density, cfg, cache, lx, lz);
+            return pickSolidType(density, cfg, jitter);
         }
 
-        VoxelType surfaceWater = checkSurfaceOceanCached(wy, layer, cache, lx, lz);
-        if (surfaceWater != null) {
-            return surfaceWater;
+        boolean isSurfaceOcean = layer == Layer.SURFACE && horizontalDist > effectiveBoundary
+                && wy <= SURFACE_SEA_LEVEL_Y;
+        if (isSurfaceOcean) {
+            return VoxelType.WATER;
         }
 
         boolean isOceaniaWater = layer == Layer.OCEANIA && wy < OCEANIA_WATERLINE_Y;
@@ -107,14 +120,12 @@ public class VoxelTypeResolver {
     // Private helpers
     // ---------------------------------------------------------------
 
-    private VoxelType pickSolidTypeCached(float density, LayerGenConfig cfg,
-                                          ColumnNoiseCache cache, int lx, int lz) {
+    private static VoxelType pickSolidType(float density, LayerGenConfig cfg, float jitter) {
         VoxelType[] types = cfg.dominantVoxelTypes();
         if (types.length == 1) {
             return types[0];
         }
 
-        float jitter                = cache.typeJitter[ColumnNoiseCache.idx(lx, lz)];
         float effectiveSurfaceDepth = SURFACE_SHELL_DEPTH + jitter;
         boolean isInSurfaceShell    = density < effectiveSurfaceDepth;
         if (isInSurfaceShell) {
@@ -132,20 +143,6 @@ public class VoxelTypeResolver {
         }
 
         return types[types.length - 1];
-    }
-
-    private VoxelType checkSurfaceOceanCached(int wy, Layer layer,
-                                              ColumnNoiseCache cache, int lx, int lz) {
-        if (layer != Layer.SURFACE) {
-            return null;
-        }
-        int i = ColumnNoiseCache.idx(lx, lz);
-        boolean isBeyondBoundary = cache.horizontalDist[i] > cache.effectiveBoundary[i];
-        boolean isBelowSeaLevel  = wy <= SURFACE_SEA_LEVEL_Y;
-        if (isBeyondBoundary && isBelowSeaLevel) {
-            return VoxelType.WATER;
-        }
-        return null;
     }
 
     // ---------------------------------------------------------------

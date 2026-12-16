@@ -153,6 +153,18 @@ public class EdgeFeatureProcessor implements LayerFeatureProcessor, ColumnVoxelE
                                 * edge.voidRadiusAtSurface();
 
         float rimErosionFactor = 1f - smoothstep(0f, RIM_EROSION_DEPTH, depthBelow);
+
+        // Exact early-outs that skip the 3D noise: erosion is in [0, amplitude] and the wall
+        // perturbation in [-amplitude, amplitude], so far from the void wall the answer is fixed.
+        float minRadius = effectiveRadius + edge.voidJitter();
+        if (edge.radialDist() < minRadius) {
+            return VoxelType.AIR;
+        }
+        float maxRadius = minRadius + RIM_EROSION_AMPLITUDE * rimErosionFactor;
+        if (edge.radialDist() >= maxRadius + WALL_PERTURB_AMPLITUDE) {
+            return VoxelType.STONE;
+        }
+
         float erosionSample    = rimErosionNoise.GetNoise(wx, wy, wz) * 0.5f + 0.5f;
         float rimErosion       = erosionSample * RIM_EROSION_AMPLITUDE * rimErosionFactor;
 

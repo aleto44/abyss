@@ -21,10 +21,14 @@ import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.RenderStats;
+import com.example.abyss.render.SceneTarget;
 import com.example.abyss.render.WorldRenderer;
 import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.lod.LodLayout;
+import com.example.abyss.world.lod.LodStats;
+import com.example.abyss.world.lod.LodStreamer;
 import com.example.abyss.world.stream.ChunkStreamer;
 import com.example.abyss.world.stream.StreamerStats;
 import com.example.abyss.world.voxel.VoxelType;
@@ -59,7 +63,9 @@ public final class AbyssGame extends ApplicationAdapter {
     private World world;
     private JobSystem jobs;
     private ChunkStreamer streamer;
+    private LodStreamer lodStreamer;
     private WorldRenderer renderer;
+    private SceneTarget sceneTarget;
     private final Camera camera = new Camera();
     private final Atmosphere atmosphere = new Atmosphere();
     private Player player;
@@ -87,8 +93,14 @@ public final class AbyssGame extends ApplicationAdapter {
     private int hotbarIndex;
     private BlockRaycast.Hit target;
 
-    public AbyssGame(boolean flythroughBenchmark) {
+    private final float[] startPose;
+
+    /**
+     * @param startPose x, y, z, yaw, pitch to start at (flying, no collision), or null for spawn
+     */
+    public AbyssGame(boolean flythroughBenchmark, float[] startPose) {
         this.flythrough = flythroughBenchmark ? new FlythroughBenchmark() : null;
+        this.startPose = startPose;
     }
 
     @Override
@@ -97,9 +109,20 @@ public final class AbyssGame extends ApplicationAdapter {
         jobs = new JobSystem(WorldConstants.WORKER_THREADS);
         renderer = new WorldRenderer(world);
         streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(SEED), radiusH, radiusV);
+        renderer.setNearMeshedQuery(streamer::isMeshedInRange);
+        lodStreamer = new LodStreamer(jobs, renderer, () -> new ProceduralGenerator(SEED));
+        sceneTarget = new SceneTarget();
+        camera.reversedZ = sceneTarget.isReversedZ();
+        Gdx.app.log("Abyss", "Depth: " + (camera.reversedZ ? "reversed float (clip control)" : "standard"));
         player = new Player(SPAWN_X, SPAWN_Y, SPAWN_Z);
         player.yaw = 180f;
         player.flying = true; // start in fly mode for exploring; F toggles walking
+        if (startPose != null) {
+            player.teleport(startPose[0], startPose[1], startPose[2]);
+            player.yaw = startPose[3];
+            player.pitch = startPose[4];
+            player.noclip = true;
+        }
         gpuTimer = new GpuTimer();
 
         batch = new SpriteBatch();
@@ -161,6 +184,7 @@ public final class AbyssGame extends ApplicationAdapter {
 
         streamScope.begin();
         streamer.update((float) player.x, (float) player.y, (float) player.z);
+        lodStreamer.update((float) player.x, (float) player.y, (float) player.z, radiusH, radiusV);
         streamScope.end();
 
         uploadScope.begin();
@@ -168,17 +192,17 @@ public final class AbyssGame extends ApplicationAdapter {
         uploadScope.end();
 
         renderScope.begin();
-        atmosphere.update(camera.position.y, radiusH * Chunk.SIZE);
-        Gdx.gl.glViewport(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
-        Gdx.gl.glClearColor(atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b, 1f);
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        atmosphere.update(camera.position.y, reachBlocks());
+        sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
+                atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         gpuTimer.begin();
-        renderer.render(camera, atmosphere, radiusH, radiusV);
+        renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         gpuTimer.end();
+        drawTargetOutline();
+        sceneTarget.end();
         renderScope.end();
 
         hudScope.begin();
-        drawTargetOutline();
         drawHud();
         if (showDebug) {
             overlay.render(debugLines(), profiler);
@@ -193,8 +217,16 @@ public final class AbyssGame extends ApplicationAdapter {
                 (float) MathUtils.lerp((float) player.prevZ, (float) player.z, alpha));
         camera.yawDegrees = player.yaw;
         camera.pitchDegrees = player.pitch;
-        camera.far = Math.max(radiusH, radiusV) * Chunk.SIZE * 1.8f;
+        camera.far = Math.max(reachBlocks(), radiusH * Chunk.SIZE) * 1.3f;
         camera.update();
+    }
+
+    /** How far terrain is drawn: the end of distant terrain, or the normal range without it. */
+    private float reachBlocks() {
+        if (lodStreamer.isEnabled()) {
+            return lodStreamer.layout().reachBlocks();
+        }
+        return radiusH * (float) Chunk.SIZE;
     }
 
     private void handleFrameInput() {
@@ -216,6 +248,9 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {
             player.noclip = !player.noclip;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.L)) {
+            lodStreamer.setEnabled(!lodStreamer.isEnabled());
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
             renderer.setCaveCulling(!renderer.isCaveCulling());
@@ -300,6 +335,7 @@ public final class AbyssGame extends ApplicationAdapter {
             return;
         }
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glDepthFunc(camera.depthFunc());
         Gdx.gl.glLineWidth(2f);
         shapes.setProjectionMatrix(camera.viewProjection);
         shapes.begin(ShapeRenderer.ShapeType.Line);
@@ -375,6 +411,23 @@ public final class AbyssGame extends ApplicationAdapter {
                 r.gpuChunks(), r.gpuBytes() / 1048576.0, r.drawnChunks(), r.visitedChunks(), r.drawCalls(), r.drawnQuads()));
         lines.add(String.format("Uploads pending %d (this frame %d)   cave culling %s",
                 r.pendingUploads(), r.uploadsThisFrame(), r.caveCulling() ? "on" : "OFF"));
+        LodStats l = lodStreamer.stats();
+        if (l.enabled()) {
+            long[] lodBytes = renderer.lodBytesByLevel();
+            StringBuilder levels = new StringBuilder("Distant terrain (L) built/loaded/GPU by level:");
+            for (int level = 1; level <= LodLayout.LEVELS; level++) {
+                levels.append(String.format("  %d: %d/%d %.0fMB", level, l.built()[level], l.loaded()[level],
+                        lodBytes[level] / 1048576.0));
+            }
+            lines.add(levels.toString());
+            lines.add(String.format("Distant: in flight %d  queued %d  build %.2f ms/chunk   GPU %d chunks %.1f MB"
+                            + "   drawn %d  draw calls %d  quads %,d  uploads pending %d   reach %.0f blocks",
+                    l.inFlight(), l.queued(), l.avgBuildMs(), r.lodGpuChunks(), r.lodGpuBytes() / 1048576.0,
+                    r.lodDrawnChunks(), r.lodDrawCalls(), r.lodDrawnQuads(), r.lodPendingUploads(),
+                    lodStreamer.layout().reachBlocks()));
+        } else {
+            lines.add("Distant terrain OFF (L)");
+        }
         lines.add(String.format("Heap %d / %d MB   chunk blocks %.1f MB   GC %d runs, %d ms total",
                 (rt.totalMemory() - rt.freeMemory()) / 1048576, rt.maxMemory() / 1048576,
                 s.chunkBytes() / 1048576.0, gcCount, gcMs));
@@ -383,15 +436,17 @@ public final class AbyssGame extends ApplicationAdapter {
             lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
         }
         lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  F fly  N noclip  PgUp/PgDn +-256  Home spawn");
-        lines.add("LMB mine  RMB place  C cave culling  V vsync  F3 overlay  Esc release mouse");
+        lines.add("LMB mine  RMB place  L distant terrain  C cave culling  V vsync  F3 overlay  Esc release mouse");
         return lines;
     }
 
     @Override
     public void dispose() {
         streamer.dispose();
+        lodStreamer.dispose();
         jobs.shutdown();
         renderer.dispose();
+        sceneTarget.dispose();
         gpuTimer.dispose();
         batch.dispose();
         font.dispose();
