@@ -113,7 +113,7 @@ public class EdgeFeatureProcessor implements LayerFeatureProcessor, ColumnVoxelE
     }
 
     // ---------------------------------------------------------------
-    // ColumnVoxelEvaluator — used by the heightmap fast path
+    // ColumnVoxelEvaluator — used by LodSampler for distant terrain
     // ---------------------------------------------------------------
 
     /** Immutable XZ-stable state for one column: radial distance, jitter, and base void radius. */

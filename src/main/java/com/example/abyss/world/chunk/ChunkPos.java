@@ -29,10 +29,6 @@ public final class ChunkPos {
         return (int) ((pos << SIGN_SHIFT) >> SIGN_SHIFT);
     }
 
-    public static long offset(long pos, int dx, int dy, int dz) {
-        return pack(x(pos) + dx, y(pos) + dy, z(pos) + dz);
-    }
-
     public static String toString(long pos) {
         return "(" + x(pos) + ", " + y(pos) + ", " + z(pos) + ")";
     }

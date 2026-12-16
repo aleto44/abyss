@@ -6,9 +6,8 @@ import com.example.abyss.world.voxel.VoxelType;
  * Immutable generation parameters for a single abyss layer.
  * <p>
  * These fields feed directly into the procedural density pipeline and can be
- * linearly interpolated during layer transitions.  Rendering concerns
- * ({@code visibility}, {@code colorPalette}) live separately in
- * {@link LayerRenderConfig}.
+ * linearly interpolated during layer transitions.  Haze and light per layer
+ * live in {@code render/Atmosphere}.
  * </p>
  *
  * @param baseDensityThreshold noise threshold above which a voxel is solid (lower → more solid)

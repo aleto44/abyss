@@ -119,18 +119,6 @@ public final class Chunk {
         this.connectivity = connectivity;
     }
 
-    public int cx() {
-        return cx;
-    }
-
-    public int cy() {
-        return cy;
-    }
-
-    public int cz() {
-        return cz;
-    }
-
     public long pos() {
         return ChunkPos.pack(cx, cy, cz);
     }

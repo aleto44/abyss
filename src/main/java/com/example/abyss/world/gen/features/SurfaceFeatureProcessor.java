@@ -213,7 +213,7 @@ public class SurfaceFeatureProcessor implements LayerFeatureProcessor, ColumnVox
     }
 
     // ---------------------------------------------------------------
-    // ColumnVoxelEvaluator — used by the heightmap fast path
+    // ColumnVoxelEvaluator — used by LodSampler for distant terrain
     // ---------------------------------------------------------------
 
     /** Immutable per-column state: top solid world Y and the layer floor. */

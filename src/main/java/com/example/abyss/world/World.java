@@ -19,17 +19,8 @@ public final class World {
         void onBlockChanged(int wx, int wy, int wz);
     }
 
-    private final long seed;
     private final LongMap<Chunk> chunks = new LongMap<>(8192);
     private EditListener editListener = (x, y, z) -> { };
-
-    public World(long seed) {
-        this.seed = seed;
-    }
-
-    public long seed() {
-        return seed;
-    }
 
     public void setEditListener(EditListener listener) {
         this.editListener = listener;
@@ -72,10 +63,6 @@ public final class World {
     public boolean isSolidOrUnloaded(int wx, int wy, int wz) {
         int id = getBlock(wx, wy, wz);
         return id == UNLOADED || VoxelType.isSolid(id);
-    }
-
-    public boolean isLoaded(int wx, int wy, int wz) {
-        return getBlock(wx, wy, wz) != UNLOADED;
     }
 
     /** Sets a block. Returns false if its chunk is not loaded or nothing changed. */

@@ -47,10 +47,6 @@ public enum VoxelType {
         return solid;
     }
 
-    public boolean isTransparent() {
-        return transparent;
-    }
-
     public Color getBaseColor() {
         return baseColor;
     }

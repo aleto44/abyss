@@ -11,7 +11,7 @@ class PlayerPhysicsTest {
 
     /** Air world around the origin with a stone floor at y = 0 (top surface at y = 1). */
     private static World flatWorld() {
-        World world = new World(1);
+        World world = new World();
         for (int cx = -1; cx <= 1; cx++) {
             for (int cy = -1; cy <= 1; cy++) {
                 for (int cz = -1; cz <= 1; cz++) {
@@ -79,7 +79,7 @@ class PlayerPhysicsTest {
 
     @Test
     void doesNotMoveWhileChunksAreMissing() {
-        World world = new World(1);
+        World world = new World();
         Player player = new Player(0.5, 10, 0.5);
         run(player, world, new PlayerInput(), 60);
         assertEquals(10.0, player.y, 1e-9);

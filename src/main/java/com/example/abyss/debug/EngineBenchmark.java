@@ -169,7 +169,7 @@ public final class EngineBenchmark {
     }
 
     private static void streaming(int[] spot) {
-        World world = new World(SEED);
+        World world = new World();
         JobSystem jobs = new JobSystem(WorldConstants.WORKER_THREADS);
         long[] gpuBytes = {0};
         ChunkMeshSink sink = new ChunkMeshSink() {

@@ -137,7 +137,7 @@ public final class AbyssGame extends ApplicationAdapter {
 
     @Override
     public void create() {
-        world = new World(SEED);
+        world = new World();
         jobs = new JobSystem(WorldConstants.WORKER_THREADS);
         renderer = new WorldRenderer(world);
         streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(SEED), radiusH, radiusV);

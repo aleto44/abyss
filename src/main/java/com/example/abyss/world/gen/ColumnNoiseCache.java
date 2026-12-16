@@ -20,7 +20,7 @@ import com.example.abyss.world.voxel.VoxelData;
  * </p>
  * <p>
  * Instances live on {@link ProceduralGenerator}, which is stored in a
- * {@link ThreadLocal} inside {@link com.example.abyss.world.ChunkManager} —
+ * {@link ThreadLocal} by the streamers —
  * so these arrays are never shared across threads.
  * </p>
  */

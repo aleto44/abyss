@@ -1,14 +1,13 @@
 package com.example.abyss.world.gen;
 
-import com.badlogic.gdx.graphics.Color;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
  * The distinct layers of the Abyss, ordered from the surface down to the deepest reaches.
  * <p>
  * Depth uses the Y axis: the overworld surface sits above y = 0, and abyss depth increases
- * negatively.  Each layer owns a fixed depth range plus a {@link LayerGenConfig} (drives
- * procedural generation) and a {@link LayerRenderConfig} (drives fog and colour tinting).
+ * negatively.  Each layer owns a fixed depth range plus a {@link LayerGenConfig} that drives
+ * procedural generation. Haze and light per layer live in {@code render/Atmosphere}.
  * </p>
  */
 public enum Layer {
@@ -20,10 +19,6 @@ public enum Layer {
                     0.90f,   // amplitude – reduced to narrow the gap with THE_EDGE for smoother blending
                     600f,    // very wide opening at the surface
                     new VoxelType[]{VoxelType.STONE, VoxelType.DIRT, VoxelType.GRASS}
-            ),
-            new LayerRenderConfig(
-                    320f,    // brightest, clearest layer
-                    new Color[]{new Color(0.62f, 0.72f, 0.68f, 1f), new Color(0.88f, 0.90f, 0.95f, 1f)}
             )),
 
     THE_EDGE(0, -500,
@@ -33,10 +28,6 @@ public enum Layer {
                     0.85f,   // noiseAmplitude – more dramatic variation creates thick protruding chunks
                     1250f,    // shaftDiameter – tighter shaft pushes solid mass closer to the centre
                     new VoxelType[]{VoxelType.GRASS, VoxelType.DIRT, VoxelType.STONE}
-            ),
-            new LayerRenderConfig(
-                    256f,    // visibility – clear
-                    new Color[]{new Color(0.35f, 0.75f, 0.3f, 1f), new Color(0.55f, 0.45f, 0.25f, 1f)}
             )),
 
     FOREST_DEPTHS(-500, -1500,
@@ -46,10 +37,6 @@ public enum Layer {
                     0.7f,
                     180f,
                     new VoxelType[]{VoxelType.WOOD, VoxelType.VINE, VoxelType.DIRT, VoxelType.STONE}
-            ),
-            new LayerRenderConfig(
-                    192f,
-                    new Color[]{new Color(0.15f, 0.5f, 0.15f, 1f), new Color(0.3f, 0.25f, 0.1f, 1f)}
             )),
 
     HANGING_GARDENS(-1500, -2500,
@@ -59,10 +46,6 @@ public enum Layer {
                     0.75f,   // amplitude – dramatic but not fully disconnected
                     250f,    // wider shaft through floating islands
                     new VoxelType[]{VoxelType.STONE, VoxelType.VINE, VoxelType.GRASS}
-            ),
-            new LayerRenderConfig(
-                    220f,
-                    new Color[]{new Color(0.4f, 0.8f, 0.5f, 1f), new Color(0.7f, 0.85f, 0.6f, 1f)}
             )),
 
     SKY_WALLS(-2500, -3500,
@@ -72,10 +55,6 @@ public enum Layer {
                     0.5f,
                     400f,    // very wide shaft in the open air
                     new VoxelType[]{VoxelType.STONE, VoxelType.OBSIDIAN}
-            ),
-            new LayerRenderConfig(
-                    512f,    // huge visibility – can see far across the void
-                    new Color[]{new Color(0.6f, 0.7f, 0.85f, 1f), new Color(0.4f, 0.45f, 0.6f, 1f)}
             )),
 
     MYCELIUM(-3500, -4500,
@@ -85,10 +64,6 @@ public enum Layer {
                     0.65f,
                     120f,    // narrow shaft – claustrophobic
                     new VoxelType[]{VoxelType.MUSHROOM, VoxelType.DIRT, VoxelType.STONE}
-            ),
-            new LayerRenderConfig(
-                    64f,     // very low visibility
-                    new Color[]{new Color(0.6f, 0.2f, 0.65f, 1f), new Color(0.3f, 0.8f, 0.5f, 1f)}
             )),
 
     OCEANIA(-4500, -5500,
@@ -98,10 +73,6 @@ public enum Layer {
                     0.4f,
                     350f,    // wide shaft through the ocean
                     new VoxelType[]{VoxelType.CORAL, VoxelType.STONE, VoxelType.DIRT}
-            ),
-            new LayerRenderConfig(
-                    128f,    // murky underwater
-                    new Color[]{new Color(0.1f, 0.3f, 0.7f, 1f), new Color(0.05f, 0.2f, 0.5f, 1f)}
             )),
 
     DEEP_EXTREMES(-5500, -7000,
@@ -111,27 +82,21 @@ public enum Layer {
                     0.85f,   // high amplitude – chaotic terrain
                     150f,    // narrow, dangerous shaft
                     new VoxelType[]{VoxelType.OBSIDIAN, VoxelType.CRYSTAL, VoxelType.STONE}
-            ),
-            new LayerRenderConfig(
-                    48f,     // near-zero visibility
-                    new Color[]{new Color(0.15f, 0.05f, 0.2f, 1f), new Color(0.5f, 0.1f, 0.1f, 1f)}
             ));
 
     /** Inclusive upper bound (closer to the surface, higher / less negative). */
     private final int yStart;
     /** Inclusive lower bound (deeper, more negative). */
     private final int yEnd;
-    private final LayerGenConfig    genConfig;
-    private final LayerRenderConfig renderConfig;
+    private final LayerGenConfig genConfig;
 
     /** Width of the transition blend zone in voxels (centred on each boundary). */
     public static final int TRANSITION_SIZE = 192;
 
-    Layer(int yStart, int yEnd, LayerGenConfig genConfig, LayerRenderConfig renderConfig) {
-        this.yStart       = yStart;
-        this.yEnd         = yEnd;
-        this.genConfig    = genConfig;
-        this.renderConfig = renderConfig;
+    Layer(int yStart, int yEnd, LayerGenConfig genConfig) {
+        this.yStart    = yStart;
+        this.yEnd      = yEnd;
+        this.genConfig = genConfig;
     }
 
     public int getYStart() {
@@ -145,11 +110,6 @@ public enum Layer {
     /** Generation parameters for this layer (density thresholds, noise, shaft size, etc.). */
     public LayerGenConfig getGenConfig() {
         return genConfig;
-    }
-
-    /** Rendering parameters for this layer (visibility, colour palette). */
-    public LayerRenderConfig getRenderConfig() {
-        return renderConfig;
     }
 
     // ---- lookup helpers ----
@@ -202,11 +162,6 @@ public enum Layer {
         /** Interpolated generation config at this blend position. */
         public LayerGenConfig blendedGenConfig() {
             return LayerGenConfig.lerp(upper.genConfig, lower.genConfig, blendFactor);
-        }
-
-        /** Interpolated render config at this blend position. */
-        public LayerRenderConfig blendedRenderConfig() {
-            return LayerRenderConfig.lerp(upper.renderConfig, lower.renderConfig, blendFactor);
         }
     }
 }

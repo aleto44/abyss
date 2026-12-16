@@ -70,7 +70,7 @@ public class AbyssRimProcessor implements LayerTransitionFeatureProcessor, Colum
     }
 
     // ---------------------------------------------------------------
-    // ColumnVoxelEvaluator — used by the heightmap fast path
+    // ColumnVoxelEvaluator — used by LodSampler for distant terrain
     // ---------------------------------------------------------------
 
     /** Immutable per-column state for the rim-trim zone evaluation. */

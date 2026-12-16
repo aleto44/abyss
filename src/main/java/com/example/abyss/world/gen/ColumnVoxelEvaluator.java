@@ -6,12 +6,11 @@ import com.example.abyss.world.voxel.VoxelType;
  * Optional extension for {@link LayerFeatureProcessor} implementations whose voxel output
  * can be determined per-column without generating a full 32³ chunk.
  * <p>
- * The heightmap fast path ({@link ProceduralGenerator#scanHeightmapColumn}) uses this
- * interface to get accurate voxel data for processors that override the density pass
- * (e.g. {@code SurfaceFeatureProcessor} fills columns via a height function;
- * {@code HangingGardensFeatureProcessor} places floating geometry).
- * Without this interface the scan falls back to the raw density function, which is
- * correct for density-only layers but silently wrong for feature-driven ones.
+ * {@link LodSampler} uses this interface for distant terrain, to get accurate voxel data
+ * from processors that override the density pass ({@code SurfaceFeatureProcessor} fills
+ * columns from a height function; {@code EdgeFeatureProcessor} and {@code AbyssRimProcessor}
+ * carve the void). Without it the sampler would fall back to the raw density function,
+ * which is correct for density-only layers but wrong for feature-driven ones.
  * </p>
  * <h3>Contract</h3>
  * <ol>

@@ -212,8 +212,4 @@ public final class Player {
                 && y + HEIGHT > by && y < by + 1
                 && z + HALF_WIDTH > bz && z - HALF_WIDTH < bz + 1;
     }
-
-    public double eyeY() {
-        return y + EYE_HEIGHT;
-    }
 }

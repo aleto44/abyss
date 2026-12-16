@@ -115,12 +115,6 @@ public final class ChunkStreamer {
         return radiusV;
     }
 
-    /** Whether a chunk is inside the render range around the current centre. */
-    public boolean isInRenderRange(long pos) {
-        Entry entry = entries.get(pos);
-        return entry != null && entry.inRenderRange;
-    }
-
     /**
      * Whether a chunk is inside the render range and has been meshed at least once, so the
      * renderer has (or knows it needs no) geometry for it.

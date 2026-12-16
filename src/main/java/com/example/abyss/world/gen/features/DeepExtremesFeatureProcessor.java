@@ -15,8 +15,8 @@ import com.example.abyss.world.voxel.VoxelType;
  *   <li>Replaces some solid voxels near cave surfaces with CRYSTAL for
  *       visual interest and as high-value resource markers.</li>
  *   <li>Converts thin support pillars (solid voxels with air on most sides)
- *       to OBSIDIAN to flag them as structurally weak — the collapse
- *       simulator can treat OBSIDIAN in this layer as prone to breaking.</li>
+ *       to OBSIDIAN to flag them as structurally weak, so a future
+ *       collapse mechanic can treat OBSIDIAN in this layer as prone to breaking.</li>
  * </ul>
  * </p>
  */
@@ -62,8 +62,7 @@ public class DeepExtremesFeatureProcessor implements LayerFeatureProcessor {
                     // Unstable pillar detection: mostly surrounded by air
                     if (airNeighbours >= EXPOSED_THRESHOLD && current == VoxelType.STONE) {
                         data.setType(lx, ly, lz, VoxelType.OBSIDIAN);
-                        // Tag as structurally weak — CollapseSimulator can
-                        // treat OBSIDIAN in Deep Extremes as collapse-prone
+                        // Tag as structurally weak, for collapse mechanics later
                     }
                 }
             }
