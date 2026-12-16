@@ -37,10 +37,14 @@ terrain have finished loading and uploading, saves the frame as a PNG and writes
 runs on the same machine match pixel for pixel. With `-Pbaseline=DIR` a view fails when
 more than 2% of its pixels moved by more than 24 in a channel.
 
-- Baselines are per machine and driver: make them with `captureViews` on that machine from a
-  known-good commit (copy `build/captures` somewhere), then compare later commits against them.
-- On Linux without a display: `xvfb-run -a ./gradlew captureViews`. Mesa's software renderer
-  (llvmpipe) gives OpenGL 4.5, so clip control and reversed depth work.
+- Make a baseline with `captureViews` from a known-good commit (copy `build/captures` somewhere
+  outside `build/`), then compare later commits against it. The Windows desktop's GPU and the
+  laptop server's software renderer produced matching pictures, so a baseline from one works
+  on the other; recheck that if the shading gets textures or noise.
+- On Linux without a display: `xvfb-run -a ./gradlew captureViews` (about a minute for all seven
+  views on the laptop server). Mesa's software renderer (llvmpipe) gives OpenGL 4.5, so clip
+  control and reversed depth work. Capture mode draws only the finished frame of each view,
+  which is what keeps software rendering fast enough.
 - Frame times there mean nothing; measure performance with `bench` (CPU only, works anywhere)
   and the flythrough on a real GPU.
 
