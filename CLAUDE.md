@@ -1,7 +1,8 @@
 # abyss
 
-A voxel descent game in Java 27 + LibGDX (LWJGL3). Start with [`md/codebase.md`](md/codebase.md); the engine is
-described in [`md/architecture/codebase_architecture.md`](md/architecture/codebase_architecture.md).
+A voxel descent game in Java 27 + LibGDX (LWJGL3). Start with [`docs/README.md`](docs/README.md); the engine is
+described in [`docs/engine/architecture.md`](docs/engine/architecture.md). Docs that describe code are
+updated in the same change as the code.
 
 ## Git
 
@@ -25,7 +26,7 @@ Which checks are possible depends on the machine:
 
 - A rendering change: capture a baseline from the commit before it (copy `build/captures` somewhere outside
   `build/`), then run `captureViews -Pbaseline=that-folder` after. Look at the pictures, not just the verdict.
-  The desktop's GPU and the server's software renderer gave the same pictures (2026-12-15, no pixel off by more
-  than the tolerance), so a baseline from either machine works on the other.
-- Performance claims need the flythrough on the desktop. On the server, say that it wasn't measured.
+  A baseline from either machine works on the other. Details: [`docs/engine/checking.md`](docs/engine/checking.md).
+- Performance claims need the flythrough on the desktop; record results in
+  [`docs/engine/performance.md`](docs/engine/performance.md). On the server, say that it wasn't measured.
 - On the server, Gradle plus the game use 2–4 GB of RAM next to the live services; don't run two at once.

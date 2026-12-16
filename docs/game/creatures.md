@@ -1,4 +1,4 @@
-**# Abyss Game Adversaries & Wildlife Specification**
+# Creatures and hazards
 
 ## Overview
 - Layer-locked species only. No creature scales stats or behavior by depth. Early species never appear deeper; new species are introduced as inherently stronger threats.

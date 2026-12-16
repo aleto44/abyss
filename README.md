@@ -15,7 +15,9 @@ descend for better artifacts, while the way back up gets harder.
 Needs JDK 27 (Gradle's toolchain finds it; Gradle itself runs on 17 or newer). On a Linux
 machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa installed.
 
-Controls: WASD move, Space jump, Shift sprint, F fly, N noclip, LMB mine, RMB place,
-1–9 / wheel pick block, [ ] render distance, PgUp/PgDn jump ±256 blocks, L distant terrain, F3 debug overlay.
+Controls: WASD move · Space jump / fly up · Ctrl fly down · Shift sprint · F fly · N noclip ·
+LMB mine · RMB place · 1–9 or wheel pick block · [ ] render distance · PgUp/PgDn ±256 blocks ·
+Home spawn · L distant terrain · C cave culling · V vsync · F3 debug overlay · Esc release mouse
 
-Docs: start at [`md/codebase.md`](md/codebase.md).
+Docs: start at [`docs/README.md`](docs/README.md). Checks and where they run:
+[`docs/engine/checking.md`](docs/engine/checking.md).

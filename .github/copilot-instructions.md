@@ -3,9 +3,10 @@
 High-performance procedurally generated voxel world: chunk streaming, multi-level LOD, mesh baking, memory-efficient data.
 
 ## Codebase Reference
-- **Directory & index:** [`md/codebase.md`](../md/codebase.md) — start here.
-- **Engine architecture:** [`md/architecture/codebase_architecture.md`](../md/architecture/codebase_architecture.md) — frame, packages, data formats, streaming, rendering, player, and the rules to keep.
-- **Measure performance changes** with `./gradlew bench` and `./gradlew run --args=--flythrough`.
+- **Docs index:** [`docs/README.md`](../docs/README.md) — start here.
+- **Engine architecture:** [`docs/engine/architecture.md`](../docs/engine/architecture.md) — frame, packages, data formats, streaming, rendering, player, and the rules to keep.
+- **Measure performance changes** with `./gradlew bench` and `./gradlew run --args=--flythrough`;
+  check rendering changes with `./gradlew captureViews` ([`docs/engine/checking.md`](../docs/engine/checking.md)).
 
 ## Architecture
 - SRP: one responsibility per class/file.

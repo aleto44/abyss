@@ -1,9 +1,8 @@
-# Abyss — Engine Architecture
+# Engine architecture
 
-Last rebuilt 2026-12-15 (engine refactor, see `md/engine_refactor_plan.md`).
-Read this before changing engine code. World *generation* is described separately in
-`chunk_generation_pipeline.md` and was not changed by the refactor (except that it now
-writes into a reusable buffer).
+Read this before changing engine code. World generation is in
+[`world_generation.md`](world_generation.md); measurements and the history of the 2026-12
+engine rebuild are in [`performance.md`](performance.md).
 
 ## Frame
 
@@ -42,7 +41,7 @@ com.example.abyss
 │   ├── stream/ChunkStreamer the per-chunk state machine: generate → load → mesh → unload
 │   ├── lod/                 LodLayout (nested rings), LodStreamer (coarse chunk jobs), LodStats
 │   ├── mesh/                GreedyMesher, ChunkMeshData (8-byte vertices), SectionedMeshData (octants)
-│   ├── gen/                 world generation (see chunk_generation_pipeline.md); LodSampler
+│   ├── gen/                 world generation (see world_generation.md); LodSampler
 │   │                        point-samples it for distant terrain
 │   └── voxel/               VoxelType (materials, id = ordinal), VoxelData (generation buffer)
 ├── render/
@@ -152,4 +151,4 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
 4. New tunables go into `WorldConstants` (engine) or the class that owns them, not inline.
 5. Measure before and after with `./gradlew bench` and `./gradlew run --args=--flythrough`.
    Check rendering changes with `./gradlew captureViews -Pbaseline=DIR` against pictures from
-   before the change.
+   before the change ([`checking.md`](checking.md)).
