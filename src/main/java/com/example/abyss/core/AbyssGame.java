@@ -232,6 +232,11 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.uploadPending();
         uploadScope.end();
 
+        if (capture != null) {
+            captureStep(dt);
+            return;
+        }
+
         renderScope.begin();
         atmosphere.update(camera.position.y, reachBlocks());
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
@@ -240,15 +245,8 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         gpuTimer.end();
         drawTargetOutline();
-        boolean finished = capture != null && captureFrame(dt);
         sceneTarget.end();
         renderScope.end();
-        if (capture != null) {
-            if (finished) {
-                Gdx.app.exit();
-            }
-            return;
-        }
 
         hudScope.begin();
         drawHud();
@@ -258,19 +256,37 @@ public final class AbyssGame extends ApplicationAdapter {
         hudScope.end();
     }
 
-    /** Saves this frame if the view has finished loading. Returns true when every view is done. */
-    private boolean captureFrame(float dt) {
-        RenderStats r = renderer.stats();
-        boolean loaded = streamer.isSettled() && lodStreamer.isSettled()
-                && r.pendingUploads() == 0 && r.lodPendingUploads() == 0;
+    /**
+     * Capture mode's frame: streams without drawing until the view has finished loading, then
+     * draws it once and saves it. Drawing only the finished frame keeps software rendering
+     * (a server with no GPU) from spending minutes on frames nobody sees.
+     */
+    private void captureStep(float dt) {
+        boolean loaded = streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads();
         if (!capture.shouldCapture(dt, loaded)) {
-            return false;
+            try {
+                Thread.sleep(2); // leave the CPU to the workers
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return;
         }
-        Pixmap frame = ViewCapture.readFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        int width = Gdx.graphics.getBackBufferWidth();
+        int height = Gdx.graphics.getBackBufferHeight();
+        atmosphere.update(camera.position.y, reachBlocks());
+        sceneTarget.begin(width, height, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
+        renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
+        Gdx.gl.glFinish();
+        Pixmap frame = ViewCapture.readFrame(width, height);
+        sceneTarget.end();
+        boolean finished;
         try {
-            return capture.save(frame, r);
+            finished = capture.save(frame, renderer.stats());
         } finally {
             frame.dispose();
+        }
+        if (finished) {
+            Gdx.app.exit();
         }
     }
 

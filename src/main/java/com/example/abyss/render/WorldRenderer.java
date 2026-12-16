@@ -179,6 +179,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         return lastStats;
     }
 
+    /** Whether any near or distant mesh is still waiting to go to the GPU, as of now. */
+    public boolean hasPendingUploads() {
+        return pendingUploads.size > 0 || lod.pendingCount() > 0;
+    }
+
     // ------------------------------------------------------------------
     // ChunkMeshSink: called by the streamer on the main thread
     // ------------------------------------------------------------------

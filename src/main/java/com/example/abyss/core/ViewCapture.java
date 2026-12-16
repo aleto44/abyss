@@ -90,7 +90,7 @@ final class ViewCapture {
     }
 
     /**
-     * Whether this frame shows the finished scene and should be saved. Call after drawing.
+     * Whether the view has finished loading and should be drawn and saved now. Call every frame.
      *
      * @param loaded true when nothing is left to generate, mesh or upload
      */
