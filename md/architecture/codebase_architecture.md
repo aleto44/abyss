@@ -9,12 +9,13 @@ writes into a reusable buffer).
 
 `core/AbyssGame` runs one frame as:
 
-1. **Input**: mouse look, toggles (F3, F, N, C, V, [ ], PgUp/PgDn, Home, 1–9).
+1. **Input**: mouse look, toggles (F3, F, N, L, C, V, [ ], PgUp/PgDn, Home, 1–9).
 2. **Tick** at a fixed 60 Hz (`Player.tick`); the camera interpolates between ticks.
 3. **Raycast** for the targeted block, then mine (LMB) or place (RMB).
-4. **Stream**: `ChunkStreamer.update(playerPos)`.
-5. **Upload**: `WorldRenderer.uploadPending()`, capped at 2 ms per frame.
-6. **Render**: `Atmosphere` picks fog and light for the camera depth, then `WorldRenderer.render`.
+4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
+5. **Upload**: `WorldRenderer.uploadPending()`: near chunks capped at 2 ms, distant ones at 1.5 ms.
+6. **Render**: `Atmosphere` picks haze and light for the camera depth; `WorldRenderer.render`
+   draws into `SceneTarget` (reversed-Z), which is then copied to the window.
 7. **HUD and F3 overlay**.
 
 Each step is a `FrameProfiler` scope shown in the overlay as average and worst over the
@@ -24,7 +25,7 @@ last second. The world pass is also timed on the GPU (`GpuTimer`).
 
 ```
 com.example.abyss
-├── Main                     window setup; --flythrough runs the benchmark path
+├── Main                     window setup; --flythrough runs the benchmark, --pose=x,y,z,yaw,pitch sets the start
 ├── WorldConstants           chunk size, render distance defaults, worker count
 ├── core/
 │   ├── AbyssGame            owns everything below and runs the frame
@@ -37,13 +38,17 @@ com.example.abyss
 │   ├── chunk/               Chunk (byte blocks, uniform fast path), ChunkPos (packed long),
 │   │                        ChunkConnectivity (15-bit face-pair mask for cave culling)
 │   ├── stream/ChunkStreamer the per-chunk state machine: generate → load → mesh → unload
-│   ├── mesh/                GreedyMesher, ChunkMeshData (8-byte vertices)
-│   ├── gen/                 world generation (unchanged; see chunk_generation_pipeline.md)
+│   ├── lod/                 LodLayout (nested rings), LodStreamer (coarse chunk jobs), LodStats
+│   ├── mesh/                GreedyMesher, ChunkMeshData (8-byte vertices), SectionedMeshData (octants)
+│   ├── gen/                 world generation (see chunk_generation_pipeline.md); LodSampler
+│   │                        point-samples it for distant terrain
 │   └── voxel/               VoxelType (materials, id = ordinal), VoxelData (generation buffer)
 ├── render/
 │   ├── WorldRenderer        GPU meshes, cave-visibility walk, draw passes
-│   ├── Camera               camera-relative matrices and frustum
-│   ├── Atmosphere           per-layer fog colour, fog distance and light level
+│   ├── LodMeshes            distant-terrain GPU meshes, coverage and drawing
+│   ├── SceneTarget          offscreen target with a float depth buffer (reversed-Z)
+│   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
+│   ├── Atmosphere           per-layer haze colour, visibility distance and light level
 │   └── GlShader, WorldShaders
 ├── entity/                  Player (AABB physics), PlayerInput, BlockRaycast
 └── debug/                   DebugOverlay (F3), EngineBenchmark (./gradlew bench)
@@ -91,6 +96,41 @@ com.example.abyss
   `origin − cameraPosition`. That keeps vertex math exact 7,000 blocks down.
 - The OpenGL context is LibGDX's default compatibility profile; the world renderer calls
   GL 3.3 through LWJGL directly. It leaves VAO 0 bound and face culling off for LibGDX's 2D batches.
+
+## Distant terrain (`world/lod`, `render/LodMeshes`)
+
+Coarse copies of the world let the player see the whole shaft and wide layers, out to
+8,192 blocks, without loading them at full detail.
+
+- **Rings**: level L is made of 32³ chunks whose voxels are 2^L blocks wide (L = 1..5).
+  Each level covers 8 of its own chunks across and 5 vertically around the player, so each
+  ring is twice as far as the one inside it. A level-L chunk is exactly 2 × 2 × 2 level L−1
+  chunks. Level 1 always reaches at least two of its chunks past the near render range.
+- **Holes**: a coarse chunk whose eight children all lie inside the finer region is not
+  loaded. The mesh is built in eight 16³ octants, and an octant is skipped at draw time once
+  the finer level has displayed that space (`LodMeshes.isDisplayed`, recursive down to the
+  near chunks). Coarse terrain therefore fills gaps while finer terrain streams in, and
+  nothing is drawn twice.
+- **Sampling** (`LodSampler`): one point per coarse voxel, straight from the generator's
+  formulas, not from full chunks. Terrain noise is taken on a grid every two samples and
+  interpolated. Small caves are left out and a solid bias (0.25 per level, at most 0.5)
+  closes pockets smaller than a voxel; the shaft, the surface, the Edge cliff, the rim and
+  Hanging Gardens islands keep their shapes. **Open space meant to be seen from afar needs a
+  density clearly below −0.5.**
+- **Meshing**: `GreedyMesher.meshOctants()` in coarse mode: no ambient occlusion, and every
+  solid block counts as opaque, so see-through blocks buried in rock (vines) emit no faces.
+  Chunks that are all air or all solid get an empty mesh and no GPU memory.
+- **Jobs**: the shared `JobSystem`, priority (distance in that level's chunks)² · 2 + 3, so
+  near chunks win. At most one job per worker thread is in flight.
+- **Player edits** are not reflected in distant terrain.
+- **Depth**: `SceneTarget` renders with a 32-bit float depth buffer, `glClipControl(0..1)`
+  and a reversed infinite projection (depth test GEQUAL, cleared to 0). Precision is
+  near-uniform from 0.1 blocks to 8 km. The frustum still comes from a normal projection.
+  Without `glClipControl` it falls back to the standard depth range.
+- **Haze** (`Atmosphere`, `WorldShaders`): fog = max(1 − exp(−d / visibility),
+  smoothstep(0.80 · reach, 0.98 · reach, d)). Visibility is set per layer (9,000 blocks at the
+  surface, 1,500 in the Mycelium), so the shape of the abyss stays readable and only the very
+  end of the range fades out.
 
 ## Player (`entity/Player`)
 

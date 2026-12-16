@@ -60,9 +60,10 @@ final class FlythroughBenchmark {
         if (sinceReport >= REPORT_INTERVAL) {
             sinceReport = 0;
             StreamerStats s = streamer.stats();
-            System.out.printf("[flythrough] y=%6.0f  loaded %5d  meshed %5d  backlog %4d  gen in flight %3d  GPU %6.1f MB  drawn %4d  quads %,9d%n",
+            System.out.printf("[flythrough] y=%6.0f  loaded %5d  meshed %5d  backlog %4d  gen in flight %3d  GPU %6.1f MB  drawn %4d  quads %,9d  | distant GPU %5.1f MB  drawn %4d  quads %,9d%n",
                     y, s.loadedChunks(), s.meshedChunks(), s.meshBacklog(), s.genInFlight(),
-                    render.gpuBytes() / 1048576.0, render.drawnChunks(), render.drawnQuads());
+                    render.gpuBytes() / 1048576.0, render.drawnChunks(), render.drawnQuads(),
+                    render.lodGpuBytes() / 1048576.0, render.lodDrawnChunks(), render.lodDrawnQuads());
         }
         boolean done = y <= END_Y;
         if (done) {

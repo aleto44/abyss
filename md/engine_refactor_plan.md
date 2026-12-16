@@ -208,9 +208,41 @@ and a frozen window during startup.
   materials vary), so ~3,500 quads per cave chunk and ~400 MB of GPU memory at depth.
   Options: drop the per-block material jitter from generation where it doesn't matter, or
   make AO an attribute that doesn't block merging.
-- **Distant terrain** (Phase D) as coarse LOD chunks.
 - **Lighting** (Phase C): emissive blocks and a light level that falls with depth.
 - **Upgrades**: Java 21 (not installed here yet) and LibGDX 1.13.
+
+---
+
+## 4b. Phase D results: distant terrain (2026-12-15)
+
+Done: five nested rings of coarse chunks (voxels 2–32 blocks wide) out to 8,192 blocks,
+sampled straight from the generator, octant meshes so rings never overlap, reversed-Z depth,
+and per-layer haze instead of a fog wall. Design in
+[`architecture/codebase_architecture.md`](architecture/codebase_architecture.md#distant-terrain-worldlod-renderlodmeshes).
+
+`./gradlew bench`, coarse chunk cost on one thread: sampling 1–2.4 ms, meshing 0–1.4 ms.
+All five levels load from empty in a few seconds.
+
+In game, from the rim (`--pose=0,450,-1100,90,-25`): 144 fps (vsync), GPU world pass
+0.27 ms, distant terrain 786 GPU chunks, **5 MB**, 154k quads drawn.
+
+`./gradlew run --args=--flythrough`: 35,221 frames in 50 s, **avg 1.43 ms (~700 fps), p99
+3.6 ms, p99.9 8.6 ms**, 4 frames over 16.7 ms, none over 33 ms. Distant terrain stayed at
+4–27 MB of GPU memory and 14k–124k quads drawn; the near chunks (90–370 MB) still dominate.
+
+Problems met on the way:
+- Deep coarse chunks first had 20–30k quads (cave speckle). Fixed by leaving out caves and
+  adding the solid bias.
+- The rim view then still used 390 MB: bands of vines buried in rock in Hanging Gardens are
+  see-through, so every buried pocket drew faces. Coarse meshing now treats every solid block
+  as opaque (390 MB → 5 MB). **The same hidden faces are still drawn by near chunks there.**
+- Ambient occlusion off in coarse meshes: about 40% fewer quads, invisible at a distance.
+
+Still worth doing:
+- Hide vine/crystal faces against solid rock in near chunks too, or stop generating buried vines.
+- Reflect player edits in distant terrain (rebuild the coarse chunks that contain an edit).
+- Coarse levels drop caves, so at −3,800 to −4,400 a slab around the axis is 5% open in
+  distant terrain versus 37% at full detail. The shaft itself stays open at every level.
 
 ---
 
