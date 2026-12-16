@@ -3,6 +3,7 @@
 ```
 ./gradlew test                         # unit tests (generation, chunks, mesher, player physics)
 ./gradlew bench                        # headless generation / meshing / streaming benchmark, CPU only
+./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
 ./gradlew run --args=--flythrough      # scripted descent, prints frame-time percentiles
 ./gradlew captureViews                 # renders the standard views to build/captures (hidden window)
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
@@ -17,12 +18,54 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 |---|---|---|
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
+| `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
 | `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~1 min for all 7 |
 | flythrough | yes | no: software-rendered frame times mean nothing |
 | playing | yes | no |
 
 Performance claims need the flythrough on the desktop. Record the numbers in
 [`performance.md`](performance.md).
+
+## Terrain slices (`slice`)
+
+The quick loop for world generation. It generates the chunks a plane passes through with the
+real generator (feature and transition processors included), on the CPU with no window, and
+draws that plane's blocks in their game colours (`debug/TerrainSlicer`). Output goes to
+`build/slices/`:
+
+- `NAME.png`: the slice, with layer boundaries (dashed), transition zones (amber bar), axes in
+  world blocks and a legend with each block's share. Vertical slices light floors and shade
+  ceilings. Horizontal slices circle the configured shaft radius. Zoomed in to 3 px a block or
+  more, a faint grid marks chunk borders, which shows seams.
+- `NAME-diff.png`, when the slice changed since the previous run of the same slice: everything
+  greyed out except blocks that appeared (green), disappeared (red) or changed type (yellow).
+- `report.txt`, also printed: for a vertical slice, one row per layer and transition zone with
+  open space, water, the pit's width through x/z = 0 and the main solid blocks (counted over the
+  full 32-block thickness of the chunks), plus how many blocks changed there since the last
+  run. For a horizontal slice, the block mix and how far the pit is open from (0, 0) compared
+  with the configured radius.
+
+Without options it draws the standard set: the whole pit along x = 0 (y 576 down to −7104,
+z ±1024, 4 blocks a pixel) and a horizontal cut through the middle of each layer (±1024, 4
+blocks a pixel). For a closer look:
+
+```
+./gradlew slice -Paxis=x -Pat=0 -Py=-400..-600 -Pspan=-300..0 -Pzoom=3
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-Paxis=x\|z\|y` | which coordinate the plane holds fixed | standard set |
+| `-Pat=N` | its value | 0 |
+| `-Pspan=A..B` | horizontal extent (x and z for a `y` slice) | −1024..1024 |
+| `-Py=TOP..BOTTOM` | y extent of an `x` or `z` slice | 576..−7104 |
+| `-Pscale=N` | blocks a pixel (most common block wins) | 1 |
+| `-Pzoom=N` | pixels a block | 1 |
+| `-Plabel=NAME` | file name instead of one built from the options | |
+| `-Pseed=N` | world seed | the game's (42) |
+
+Generation is deterministic, so a rerun with no code change reports "no change". To compare
+against an older state, run the same slice there first, or copy `build/slices` aside.
 
 ## Picture checks (`captureViews`)
 

@@ -11,7 +11,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | `engine/` | [`architecture.md`](engine/architecture.md) | How the engine works: frame, packages, data formats, streaming, rendering, distant terrain, player, rules |
 | | [`world_generation.md`](engine/world_generation.md) | The generator: layers, density, caches, feature processors |
 | | [`performance.md`](engine/performance.md) | Measured numbers, what the engine refactor fixed, open performance work |
-| | [`checking.md`](engine/checking.md) | Tests, benchmarks and headless picture checks, and which run where |
+| | [`checking.md`](engine/checking.md) | Tests, benchmarks, terrain slices and headless picture checks, and which run where |
 
 Game documents are design intent: little of them is built yet. Engine documents describe the
 code as it is; update them in the same change as the code.

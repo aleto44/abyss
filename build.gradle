@@ -67,6 +67,21 @@ tasks.register('captureViews', JavaExec) {
     args = ["--capture=${outDir}"] + (baseline ? ["--baseline=${file(baseline)}"] : [])
 }
 
+// Terrain slices without a window: ./gradlew slice [-Paxis=x|z|y -Pat=N -Pspan=A..B -Py=TOP..BOTTOM -Pscale=N -Pzoom=N]
+// Generates the chunks a plane passes through on the CPU and writes build/slices/*.png plus report.txt;
+// a -diff.png shows what changed since the previous run of the same slice.
+tasks.register('slice', JavaExec) {
+    group = 'verification'
+    description = 'Draws terrain slices to build/slices (no window, CPU only).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.TerrainSlicer'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def outDir = layout.buildDirectory.dir('slices').get().asFile
+    // Not 'name' or 'depth': every Gradle project already has those properties.
+    def opts = ['axis', 'at', 'span', 'y', 'scale', 'zoom', 'label', 'seed'].findAll { project.hasProperty(it) }
+    args = ["--out=${outDir}"] + opts.collect { "--${it}=${project.property(it)}" }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
 }

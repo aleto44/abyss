@@ -8,6 +8,7 @@ descend for better artifacts, while the way back up gets harder.
 ./gradlew run --args=--flythrough      # performance run: surface to the bottom layer
 ./gradlew run --args="--pose=0,450,-1100,90,-25"   # start at x,y,z facing yaw,pitch (noclip)
 ./gradlew bench                        # headless engine benchmark
+./gradlew slice                        # terrain slices to build/slices/*.png, CPU only, no window
 ./gradlew captureViews                 # render fixed views to build/captures/*.png, no window shown
 ./gradlew captureViews -Pbaseline=DIR  # ...and fail if a picture changed from DIR/*.png
 ```

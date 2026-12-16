@@ -20,6 +20,7 @@ Which checks are possible depends on the machine:
 |---|---|---|
 | `./gradlew test` | yes | yes |
 | `./gradlew bench` (generation, meshing, streaming; CPU only) | yes | yes, compare runs on the same machine only |
+| `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
 | `./gradlew captureViews [-Pbaseline=DIR]` (pictures of fixed views) | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, software rendering, ~1 min for all 7 |
 | `./gradlew run --args=--flythrough` (frame times) | yes | no: numbers would be meaningless |
 | Playing it | yes | no |
@@ -27,6 +28,9 @@ Which checks are possible depends on the machine:
 - A rendering change: capture a baseline from the commit before it (copy `build/captures` somewhere outside
   `build/`), then run `captureViews -Pbaseline=that-folder` after. Look at the pictures, not just the verdict.
   A baseline from either machine works on the other. Details: [`docs/engine/checking.md`](docs/engine/checking.md).
+- A world generation change: run `slice` (and a zoomed crop of the area touched) before and after; the second run's
+  `-diff.png` and report show what moved. Use `captureViews` for how it looks in the game, at milestones.
+  Options: [`docs/engine/checking.md`](docs/engine/checking.md#terrain-slices-slice).
 - Performance claims need the flythrough on the desktop; record results in
   [`docs/engine/performance.md`](docs/engine/performance.md). On the server, say that it wasn't measured.
 - On the server, Gradle plus the game use 2–4 GB of RAM next to the live services; don't run two at once.

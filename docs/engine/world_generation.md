@@ -71,3 +71,5 @@ clearly below −0.5. Details in
 - A processor that has to agree with another on geometry shares its constants (like
   `EdgeVoidGeometry`) instead of copying them.
 - When you add or change a layer, update the table above and `Atmosphere`'s moods.
+- Check a generation change with `./gradlew slice` before and after (see
+  [`checking.md`](checking.md#terrain-slices-slice)); the second run draws what changed.
