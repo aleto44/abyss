@@ -1,0 +1,424 @@
+package com.example.abyss.render;
+
+import com.badlogic.gdx.utils.LongArray;
+import com.badlogic.gdx.utils.LongMap;
+import com.badlogic.gdx.utils.Queue;
+import com.example.abyss.world.World;
+import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.chunk.ChunkConnectivity;
+import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.mesh.ChunkMeshData;
+import com.example.abyss.world.stream.ChunkMeshSink;
+import com.example.abyss.world.voxel.VoxelType;
+import org.lwjgl.BufferUtils;
+
+import java.nio.IntBuffer;
+
+import static org.lwjgl.opengl.GL33.*;
+
+/**
+ * Draws chunk meshes. Each chunk has one VAO and one VBO (opaque quads, then transparent
+ * quads); all chunks share one index buffer, because every quad uses the same 6-index
+ * pattern.
+ * <p>
+ * Visibility is a breadth-first walk outward from the camera's chunk that only crosses
+ * chunk faces connected through open space ({@link ChunkConnectivity}) and only moves
+ * away from the camera. Underground, that skips everything behind solid rock.
+ */
+public final class WorldRenderer implements ChunkMeshSink {
+
+    /** Worst case: a 3D checkerboard exposes 6 faces on half the blocks of a chunk. */
+    private static final int MAX_QUADS_PER_CHUNK = Chunk.VOLUME / 2 * 6;
+    private static final long UPLOAD_BUDGET_NANOS = 2_000_000L;
+
+    private static final class GpuChunk {
+        final long pos;
+        final int originX;
+        final int originY;
+        final int originZ;
+        int vao;
+        int vbo;
+        int opaqueQuads;
+        int transparentQuads;
+        int bytes;
+
+        GpuChunk(long pos) {
+            this.pos = pos;
+            this.originX = ChunkPos.x(pos) * Chunk.SIZE;
+            this.originY = ChunkPos.y(pos) * Chunk.SIZE;
+            this.originZ = ChunkPos.z(pos) * Chunk.SIZE;
+        }
+    }
+
+    private final World world;
+    private final GlShader shader;
+    private final int indexBuffer;
+    private final LongMap<GpuChunk> gpuChunks = new LongMap<>(4096);
+    private final LongMap<ChunkMeshData> pendingUploads = new LongMap<>();
+    private final Queue<Long> uploadOrder = new Queue<>();
+    private IntBuffer staging = BufferUtils.createIntBuffer(1 << 16);
+    private long gpuBytes;
+
+    private final int uViewProj;
+    private final int uChunkOffset;
+    private final int uChunkOrigin;
+    private final int uMaterials;
+    private final int uFogColor;
+    private final int uFogStart;
+    private final int uFogEnd;
+    private final int uLight;
+    private final float[] materialColors = new float[32 * 4];
+
+    private final VisibilityWalk walk = new VisibilityWalk();
+    private final LongArray visible = new LongArray(4096);
+    private boolean caveCulling = true;
+    private RenderStats lastStats = new RenderStats(0, 0, 0, 0, 0, 0, 0, 0, true);
+    private int uploadsThisFrame;
+
+    public WorldRenderer(World world) {
+        this.world = world;
+        shader = new GlShader(WorldShaders.VERTEX, WorldShaders.FRAGMENT);
+        uViewProj = shader.uniform("u_viewProj");
+        uChunkOffset = shader.uniform("u_chunkOffset");
+        uChunkOrigin = shader.uniform("u_chunkOrigin");
+        uMaterials = shader.uniform("u_materials");
+        uFogColor = shader.uniform("u_fogColor");
+        uFogStart = shader.uniform("u_fogStart");
+        uFogEnd = shader.uniform("u_fogEnd");
+        uLight = shader.uniform("u_light");
+        for (int id = 0; id < VoxelType.count(); id++) {
+            com.badlogic.gdx.graphics.Color c = VoxelType.byId(id).getBaseColor();
+            materialColors[id * 4] = c.r;
+            materialColors[id * 4 + 1] = c.g;
+            materialColors[id * 4 + 2] = c.b;
+            materialColors[id * 4 + 3] = c.a;
+        }
+        indexBuffer = createQuadIndexBuffer();
+    }
+
+    private static int createQuadIndexBuffer() {
+        IntBuffer indices = BufferUtils.createIntBuffer(MAX_QUADS_PER_CHUNK * 6);
+        for (int q = 0; q < MAX_QUADS_PER_CHUNK; q++) {
+            int v = q * 4;
+            indices.put(v).put(v + 1).put(v + 2).put(v).put(v + 2).put(v + 3);
+        }
+        indices.flip();
+        int buffer = glGenBuffers();
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices, GL_STATIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        return buffer;
+    }
+
+    public void setCaveCulling(boolean enabled) {
+        caveCulling = enabled;
+    }
+
+    public boolean isCaveCulling() {
+        return caveCulling;
+    }
+
+    public RenderStats stats() {
+        return lastStats;
+    }
+
+    // ------------------------------------------------------------------
+    // ChunkMeshSink: called by the streamer on the main thread
+    // ------------------------------------------------------------------
+
+    @Override
+    public void acceptMesh(long pos, ChunkMeshData mesh) {
+        if (mesh.isEmpty()) {
+            pendingUploads.remove(pos);
+            deleteGpuChunk(pos);
+            return;
+        }
+        boolean alreadyQueued = pendingUploads.put(pos, mesh) != null;
+        if (!alreadyQueued) {
+            uploadOrder.addLast(pos);
+        }
+    }
+
+    @Override
+    public void removeMesh(long pos) {
+        pendingUploads.remove(pos);
+        deleteGpuChunk(pos);
+    }
+
+    private void deleteGpuChunk(long pos) {
+        GpuChunk chunk = gpuChunks.remove(pos);
+        if (chunk != null) {
+            glDeleteVertexArrays(chunk.vao);
+            glDeleteBuffers(chunk.vbo);
+            gpuBytes -= chunk.bytes;
+        }
+    }
+
+    /** Uploads queued meshes until the time budget runs out. */
+    public void uploadPending() {
+        uploadsThisFrame = 0;
+        long start = System.nanoTime();
+        while (!uploadOrder.isEmpty() && System.nanoTime() - start < UPLOAD_BUDGET_NANOS) {
+            long pos = uploadOrder.removeFirst();
+            ChunkMeshData mesh = pendingUploads.remove(pos);
+            if (mesh != null) {
+                upload(pos, mesh);
+                uploadsThisFrame++;
+            }
+        }
+    }
+
+    private void upload(long pos, ChunkMeshData mesh) {
+        GpuChunk chunk = gpuChunks.get(pos);
+        if (chunk == null) {
+            chunk = new GpuChunk(pos);
+            chunk.vao = glGenVertexArrays();
+            chunk.vbo = glGenBuffers();
+            glBindVertexArray(chunk.vao);
+            glBindBuffer(GL_ARRAY_BUFFER, chunk.vbo);
+            glVertexAttribPointer(0, 4, GL_UNSIGNED_BYTE, false, ChunkMeshData.BYTES_PER_VERTEX, 0L);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, false, ChunkMeshData.BYTES_PER_VERTEX, 4L);
+            glEnableVertexAttribArray(1);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+            glBindVertexArray(0);
+            gpuChunks.put(pos, chunk);
+        }
+        int[] vertices = mesh.vertices();
+        if (staging.capacity() < vertices.length) {
+            staging = BufferUtils.createIntBuffer(Integer.highestOneBit(vertices.length) * 2);
+        }
+        staging.clear();
+        staging.put(vertices).flip();
+        glBindBuffer(GL_ARRAY_BUFFER, chunk.vbo);
+        glBufferData(GL_ARRAY_BUFFER, staging, GL_STATIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        gpuBytes += mesh.byteSize() - chunk.bytes;
+        chunk.bytes = mesh.byteSize();
+        chunk.opaqueQuads = mesh.opaqueQuads();
+        chunk.transparentQuads = mesh.transparentQuads();
+    }
+
+    // ------------------------------------------------------------------
+    // Drawing
+    // ------------------------------------------------------------------
+
+    public void render(Camera camera, Atmosphere atmosphere, int radiusH, int radiusV) {
+        collectVisible(camera, radiusH, radiusV);
+
+        shader.use();
+        glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
+        glUniform4fv(uMaterials, materialColors);
+        glUniform3f(uFogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
+        glUniform1f(uFogStart, atmosphere.fogStart);
+        glUniform1f(uFogEnd, atmosphere.fogEnd);
+        glUniform1f(uLight, atmosphere.light);
+
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDepthMask(true);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glFrontFace(GL_CCW);
+        glDisable(GL_BLEND);
+
+        int drawCalls = 0;
+        long quads = 0;
+        int drawn = 0;
+        for (int i = 0; i < visible.size; i++) {
+            GpuChunk chunk = gpuChunks.get(visible.get(i));
+            if (chunk == null || chunk.opaqueQuads == 0) {
+                continue;
+            }
+            bindChunk(chunk, camera);
+            glDrawElements(GL_TRIANGLES, chunk.opaqueQuads * 6, GL_UNSIGNED_INT, 0L);
+            drawCalls++;
+            drawn++;
+            quads += chunk.opaqueQuads;
+        }
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(false);
+        glDisable(GL_CULL_FACE);
+        for (int i = visible.size - 1; i >= 0; i--) {
+            GpuChunk chunk = gpuChunks.get(visible.get(i));
+            if (chunk == null || chunk.transparentQuads == 0) {
+                continue;
+            }
+            bindChunk(chunk, camera);
+            glDrawElementsBaseVertex(GL_TRIANGLES, chunk.transparentQuads * 6, GL_UNSIGNED_INT, 0L,
+                    chunk.opaqueQuads * 4);
+            drawCalls++;
+            quads += chunk.transparentQuads;
+        }
+        glDepthMask(true);
+        glDisable(GL_BLEND);
+        // LibGDX's 2D batches assume culling is off.
+        glDisable(GL_CULL_FACE);
+        glBindVertexArray(0);
+        glUseProgram(0);
+
+        lastStats = new RenderStats(gpuChunks.size, gpuBytes, walk.visitedCount, drawn, drawCalls, quads,
+                pendingUploads.size, uploadsThisFrame, caveCulling);
+    }
+
+    private void bindChunk(GpuChunk chunk, Camera camera) {
+        glBindVertexArray(chunk.vao);
+        glUniform3f(uChunkOffset,
+                chunk.originX - camera.position.x,
+                chunk.originY - camera.position.y,
+                chunk.originZ - camera.position.z);
+        glUniform3f(uChunkOrigin, chunk.originX, chunk.originY, chunk.originZ);
+    }
+
+    private void collectVisible(Camera camera, int radiusH, int radiusV) {
+        visible.clear();
+        int camCx = Math.floorDiv((int) Math.floor(camera.position.x), Chunk.SIZE);
+        int camCy = Math.floorDiv((int) Math.floor(camera.position.y), Chunk.SIZE);
+        int camCz = Math.floorDiv((int) Math.floor(camera.position.z), Chunk.SIZE);
+        if (caveCulling) {
+            walk.run(camera, camCx, camCy, camCz, radiusH, radiusV);
+            return;
+        }
+        walk.visitedCount = 0;
+        for (LongMap.Entry<GpuChunk> e : gpuChunks) {
+            walk.visitedCount++;
+            if (isInFrustum(camera, ChunkPos.x(e.key), ChunkPos.y(e.key), ChunkPos.z(e.key))) {
+                visible.add(e.key);
+            }
+        }
+    }
+
+    private static boolean isInFrustum(Camera camera, int cx, int cy, int cz) {
+        float half = Chunk.SIZE / 2f;
+        float centerX = cx * Chunk.SIZE + half - camera.position.x;
+        float centerY = cy * Chunk.SIZE + half - camera.position.y;
+        float centerZ = cz * Chunk.SIZE + half - camera.position.z;
+        return camera.frustum.boundsInFrustum(centerX, centerY, centerZ, half + 0.5f, half + 0.5f, half + 0.5f);
+    }
+
+    /** Breadth-first cave-visibility walk; fills {@link #visible} near to far. */
+    private final class VisibilityWalk {
+        private int[] stamps = new int[0];
+        private int stamp;
+        private int sizeH;
+        private int sizeV;
+        private int[] queueX = new int[0];
+        private int[] queueY = new int[0];
+        private int[] queueZ = new int[0];
+        private byte[] queueEntry = new byte[0];
+        private byte[] queueDirs = new byte[0];
+        int visitedCount;
+
+        void run(Camera camera, int camCx, int camCy, int camCz, int radiusH, int radiusV) {
+            ensureCapacity(radiusH, radiusV);
+            stamp++;
+            int head = 0;
+            int tail = 0;
+            queueX[tail] = 0;
+            queueY[tail] = 0;
+            queueZ[tail] = 0;
+            queueEntry[tail] = -1;
+            queueDirs[tail] = 0;
+            tail++;
+            mark(0, 0, 0);
+            float scale = radiusH / (float) radiusV;
+            float limit = radiusH * radiusH + 0.5f;
+
+            while (head < tail) {
+                int dx = queueX[head];
+                int dy = queueY[head];
+                int dz = queueZ[head];
+                int entryFace = queueEntry[head];
+                int dirs = queueDirs[head];
+                head++;
+                long pos = ChunkPos.pack(camCx + dx, camCy + dy, camCz + dz);
+                visible.add(pos);
+                Chunk chunk = world.getChunk(pos);
+                short connectivity = chunk == null ? ChunkConnectivity.FULLY_OPEN : chunk.connectivity();
+
+                for (int face = 0; face < 6; face++) {
+                    boolean goesBack = (dirs & (1 << ChunkConnectivity.opposite(face))) != 0;
+                    if (goesBack) {
+                        continue;
+                    }
+                    boolean passes = entryFace < 0 || ChunkConnectivity.connects(connectivity, entryFace, face);
+                    if (!passes) {
+                        continue;
+                    }
+                    int[] step = ChunkConnectivity.FACE_DIRS[face];
+                    int nx = dx + step[0];
+                    int ny = dy + step[1];
+                    int nz = dz + step[2];
+                    float scaledY = ny * scale;
+                    boolean inRange = nx * nx + nz * nz + scaledY * scaledY <= limit;
+                    if (!inRange || isMarked(nx, ny, nz)) {
+                        continue;
+                    }
+                    mark(nx, ny, nz);
+                    if (!isInFrustum(camera, camCx + nx, camCy + ny, camCz + nz)) {
+                        continue;
+                    }
+                    queueX[tail] = nx;
+                    queueY[tail] = ny;
+                    queueZ[tail] = nz;
+                    queueEntry[tail] = (byte) ChunkConnectivity.opposite(face);
+                    queueDirs[tail] = (byte) (dirs | (1 << face));
+                    tail++;
+                }
+            }
+            visitedCount = tail;
+        }
+
+        private void ensureCapacity(int radiusH, int radiusV) {
+            int h = 2 * radiusH + 3;
+            int v = 2 * radiusV + 3;
+            if (h != sizeH || v != sizeV) {
+                sizeH = h;
+                sizeV = v;
+                int cells = h * h * v;
+                stamps = new int[cells];
+                queueX = new int[cells];
+                queueY = new int[cells];
+                queueZ = new int[cells];
+                queueEntry = new byte[cells];
+                queueDirs = new byte[cells];
+                stamp = 0;
+            }
+        }
+
+        private int cell(int dx, int dy, int dz) {
+            int hx = dx + sizeH / 2;
+            int hz = dz + sizeH / 2;
+            int hy = dy + sizeV / 2;
+            boolean outside = hx < 0 || hz < 0 || hy < 0 || hx >= sizeH || hz >= sizeH || hy >= sizeV;
+            if (outside) {
+                return -1;
+            }
+            return (hy * sizeH + hz) * sizeH + hx;
+        }
+
+        private boolean isMarked(int dx, int dy, int dz) {
+            int c = cell(dx, dy, dz);
+            return c < 0 || stamps[c] == stamp;
+        }
+
+        private void mark(int dx, int dy, int dz) {
+            int c = cell(dx, dy, dz);
+            if (c >= 0) {
+                stamps[c] = stamp;
+            }
+        }
+    }
+
+    public void dispose() {
+        for (GpuChunk chunk : gpuChunks.values()) {
+            glDeleteVertexArrays(chunk.vao);
+            glDeleteBuffers(chunk.vbo);
+        }
+        gpuChunks.clear();
+        glDeleteBuffers(indexBuffer);
+        shader.dispose();
+    }
+}

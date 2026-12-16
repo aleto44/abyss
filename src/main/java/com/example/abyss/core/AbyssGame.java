@@ -1,0 +1,400 @@
+package com.example.abyss.core;
+
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
+import com.example.abyss.WorldConstants;
+import com.example.abyss.debug.DebugOverlay;
+import com.example.abyss.engine.jobs.JobSystem;
+import com.example.abyss.engine.profile.FrameProfiler;
+import com.example.abyss.engine.profile.GpuTimer;
+import com.example.abyss.entity.BlockRaycast;
+import com.example.abyss.entity.Player;
+import com.example.abyss.entity.PlayerInput;
+import com.example.abyss.render.Atmosphere;
+import com.example.abyss.render.Camera;
+import com.example.abyss.render.RenderStats;
+import com.example.abyss.render.WorldRenderer;
+import com.example.abyss.world.World;
+import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.stream.ChunkStreamer;
+import com.example.abyss.world.stream.StreamerStats;
+import com.example.abyss.world.voxel.VoxelType;
+
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The game: owns the world, streaming, rendering and the player, and runs the frame.
+ * Simulation runs at a fixed 60 ticks per second; rendering interpolates between ticks.
+ */
+public final class AbyssGame extends ApplicationAdapter {
+
+    public static final long SEED = 42L;
+    private static final float TICK_SECONDS = 1f / 60f;
+    private static final int MAX_TICKS_PER_FRAME = 5;
+    private static final float REACH = 7f;
+    private static final float MOUSE_SENSITIVITY = 0.12f;
+    private static final double SPAWN_X = 700.5;
+    private static final double SPAWN_Y = 160;
+    private static final double SPAWN_Z = 0.5;
+
+    private static final VoxelType[] HOTBAR = {
+            VoxelType.STONE, VoxelType.DIRT, VoxelType.GRASS, VoxelType.WOOD, VoxelType.MUSHROOM,
+            VoxelType.CORAL, VoxelType.CRYSTAL, VoxelType.OBSIDIAN, VoxelType.WATER
+    };
+
+    private final FlythroughBenchmark flythrough;
+
+    private World world;
+    private JobSystem jobs;
+    private ChunkStreamer streamer;
+    private WorldRenderer renderer;
+    private final Camera camera = new Camera();
+    private final Atmosphere atmosphere = new Atmosphere();
+    private Player player;
+    private final PlayerInput input = new PlayerInput();
+
+    private final FrameProfiler profiler = new FrameProfiler();
+    private final FrameProfiler.Scope tickScope = profiler.scope("tick");
+    private final FrameProfiler.Scope streamScope = profiler.scope("stream");
+    private final FrameProfiler.Scope uploadScope = profiler.scope("upload");
+    private final FrameProfiler.Scope renderScope = profiler.scope("render");
+    private final FrameProfiler.Scope hudScope = profiler.scope("hud");
+    private GpuTimer gpuTimer;
+
+    private SpriteBatch batch;
+    private BitmapFont font;
+    private ShapeRenderer shapes;
+    private DebugOverlay overlay;
+    private final Matrix4 screenMatrix = new Matrix4();
+
+    private float accumulator;
+    private int radiusH = WorldConstants.DEFAULT_RENDER_RADIUS_H;
+    private int radiusV = WorldConstants.DEFAULT_RENDER_RADIUS_V;
+    private boolean showDebug = true;
+    private boolean vsync = true;
+    private int hotbarIndex;
+    private BlockRaycast.Hit target;
+
+    public AbyssGame(boolean flythroughBenchmark) {
+        this.flythrough = flythroughBenchmark ? new FlythroughBenchmark() : null;
+    }
+
+    @Override
+    public void create() {
+        world = new World(SEED);
+        jobs = new JobSystem(WorldConstants.WORKER_THREADS);
+        renderer = new WorldRenderer(world);
+        streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(SEED), radiusH, radiusV);
+        player = new Player(SPAWN_X, SPAWN_Y, SPAWN_Z);
+        player.yaw = 180f;
+        player.flying = true; // start in fly mode for exploring; F toggles walking
+        gpuTimer = new GpuTimer();
+
+        batch = new SpriteBatch();
+        font = new BitmapFont();
+        shapes = new ShapeRenderer();
+        overlay = new DebugOverlay(batch, font, shapes);
+
+        Gdx.input.setInputProcessor(new InputAdapter() {
+            @Override
+            public boolean scrolled(float amountX, float amountY) {
+                int step = amountY > 0 ? 1 : -1;
+                hotbarIndex = Math.floorMod(hotbarIndex + step, HOTBAR.length);
+                return true;
+            }
+        });
+        if (flythrough != null) {
+            vsync = false;
+            Gdx.graphics.setVSync(false);
+            player.noclip = true;
+        }
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        camera.viewportWidth = width;
+        camera.viewportHeight = height;
+    }
+
+    @Override
+    public void render() {
+        profiler.beginFrame();
+        float dt = Math.min(Gdx.graphics.getDeltaTime(), 0.25f);
+
+        handleFrameInput();
+
+        tickScope.begin();
+        accumulator += dt;
+        int ticks = 0;
+        while (accumulator >= TICK_SECONDS && ticks < MAX_TICKS_PER_FRAME) {
+            readMovementInput();
+            player.tick(world, input, TICK_SECONDS);
+            accumulator -= TICK_SECONDS;
+            ticks++;
+        }
+        if (ticks == MAX_TICKS_PER_FRAME) {
+            accumulator = 0;
+        }
+        if (flythrough != null) {
+            boolean finished = flythrough.update(player, dt, streamer, renderer.stats());
+            if (finished) {
+                Gdx.app.exit();
+            }
+        }
+        updateCamera(accumulator / TICK_SECONDS);
+        target = BlockRaycast.cast(world, camera.position.x, camera.position.y, camera.position.z,
+                camera.direction.x, camera.direction.y, camera.direction.z, REACH);
+        handleBlockInteraction();
+        tickScope.end();
+
+        streamScope.begin();
+        streamer.update((float) player.x, (float) player.y, (float) player.z);
+        streamScope.end();
+
+        uploadScope.begin();
+        renderer.uploadPending();
+        uploadScope.end();
+
+        renderScope.begin();
+        atmosphere.update(camera.position.y, radiusH * Chunk.SIZE);
+        Gdx.gl.glViewport(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        Gdx.gl.glClearColor(atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        gpuTimer.begin();
+        renderer.render(camera, atmosphere, radiusH, radiusV);
+        gpuTimer.end();
+        renderScope.end();
+
+        hudScope.begin();
+        drawTargetOutline();
+        drawHud();
+        if (showDebug) {
+            overlay.render(debugLines(), profiler);
+        }
+        hudScope.end();
+    }
+
+    private void updateCamera(float alpha) {
+        camera.position.set(
+                (float) MathUtils.lerp((float) player.prevX, (float) player.x, alpha),
+                (float) (MathUtils.lerp((float) player.prevY, (float) player.y, alpha) + Player.EYE_HEIGHT),
+                (float) MathUtils.lerp((float) player.prevZ, (float) player.z, alpha));
+        camera.yawDegrees = player.yaw;
+        camera.pitchDegrees = player.pitch;
+        camera.far = Math.max(radiusH, radiusV) * Chunk.SIZE * 1.8f;
+        camera.update();
+    }
+
+    private void handleFrameInput() {
+        boolean captured = Gdx.input.isCursorCatched();
+        if (!captured && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            Gdx.input.setCursorCatched(true);
+        } else if (captured && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            Gdx.input.setCursorCatched(false);
+        }
+        if (Gdx.input.isCursorCatched()) {
+            player.yaw += Gdx.input.getDeltaX() * MOUSE_SENSITIVITY;
+            player.pitch = MathUtils.clamp(player.pitch - Gdx.input.getDeltaY() * MOUSE_SENSITIVITY, -89.5f, 89.5f);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F3)) {
+            showDebug = !showDebug;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
+            player.flying = !player.flying;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {
+            player.noclip = !player.noclip;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
+            renderer.setCaveCulling(!renderer.isCaveCulling());
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.V)) {
+            vsync = !vsync;
+            Gdx.graphics.setVSync(vsync);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT_BRACKET)) {
+            changeRenderDistance(1);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT_BRACKET)) {
+            changeRenderDistance(-1);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.PAGE_DOWN)) {
+            player.teleport(player.x, player.y - 256, player.z);
+            player.flying = true;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.PAGE_UP)) {
+            player.teleport(player.x, player.y + 256, player.z);
+            player.flying = true;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.HOME)) {
+            player.teleport(SPAWN_X, SPAWN_Y, SPAWN_Z);
+        }
+        for (int i = 0; i < HOTBAR.length; i++) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1 + i)) {
+                hotbarIndex = i;
+            }
+        }
+    }
+
+    private void changeRenderDistance(int delta) {
+        radiusH = MathUtils.clamp(radiusH + delta, WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
+        radiusV = MathUtils.clamp(Math.round(radiusH * 0.6f), WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
+        streamer.setRenderRadius(radiusH, radiusV);
+    }
+
+    private void readMovementInput() {
+        input.clear();
+        if (!Gdx.input.isCursorCatched()) {
+            return;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.W)) {
+            input.forward += 1;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.S)) {
+            input.forward -= 1;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.D)) {
+            input.strafe += 1;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.A)) {
+            input.strafe -= 1;
+        }
+        input.jump = Gdx.input.isKeyPressed(Input.Keys.SPACE);
+        input.descend = Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT);
+        input.sprint = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT);
+    }
+
+    private void handleBlockInteraction() {
+        boolean captured = Gdx.input.isCursorCatched();
+        if (!captured || target == null) {
+            return;
+        }
+        if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            world.setBlock(target.x(), target.y(), target.z(), VoxelType.AIR);
+        } else if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
+            int px = target.x() + target.normalX();
+            int py = target.y() + target.normalY();
+            int pz = target.z() + target.normalZ();
+            VoxelType block = HOTBAR[hotbarIndex];
+            boolean blocksPlayer = block.isSolid() && player.intersectsBlock(px, py, pz) && !player.noclip;
+            if (!blocksPlayer) {
+                world.setBlock(px, py, pz, block);
+            }
+        }
+    }
+
+    private void drawTargetOutline() {
+        if (target == null) {
+            return;
+        }
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glLineWidth(2f);
+        shapes.setProjectionMatrix(camera.viewProjection);
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+        shapes.setColor(0f, 0f, 0f, 1f);
+        float grow = 0.004f;
+        shapes.box(
+                target.x() - camera.position.x - grow,
+                target.y() - camera.position.y - grow,
+                target.z() - camera.position.z + 1 + grow,
+                1 + 2 * grow, 1 + 2 * grow, 1 + 2 * grow);
+        shapes.end();
+        Gdx.gl.glLineWidth(1f);
+    }
+
+    private void drawHud() {
+        int width = Gdx.graphics.getWidth();
+        int height = Gdx.graphics.getHeight();
+        screenMatrix.setToOrtho2D(0, 0, width, height);
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        shapes.setProjectionMatrix(screenMatrix);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(1f, 1f, 1f, 0.85f);
+        shapes.rect(width / 2f - 9, height / 2f - 1, 18, 2);
+        shapes.rect(width / 2f - 1, height / 2f - 9, 2, 18);
+        shapes.end();
+
+        batch.setProjectionMatrix(screenMatrix);
+        batch.begin();
+        String hand = "[" + (hotbarIndex + 1) + "] " + HOTBAR[hotbarIndex] + "   (1-9 / wheel)";
+        font.draw(batch, hand, width / 2f - 80, 40);
+        if (!Gdx.input.isCursorCatched()) {
+            font.draw(batch, "Click to play", width / 2f - 40, height / 2f + 40);
+        }
+        if (player.waitingForChunks) {
+            font.draw(batch, "Loading terrain...", width / 2f - 55, height / 2f - 30);
+        }
+        batch.end();
+    }
+
+    private List<String> debugLines() {
+        StreamerStats s = streamer.stats();
+        RenderStats r = renderer.stats();
+        Runtime rt = Runtime.getRuntime();
+        long gcCount = 0;
+        long gcMs = 0;
+        for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+            gcCount += Math.max(0, gc.getCollectionCount());
+            gcMs += Math.max(0, gc.getCollectionTime());
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add(String.format("Abyss engine   FPS %d   frame %.2f ms avg / %.1f ms worst (1s)   vsync %s",
+                profiler.fps(), profiler.frameAverageMs(), profiler.frameMaxMs(), vsync ? "on" : "off"));
+        StringBuilder cpu = new StringBuilder("CPU ms (avg/worst):");
+        for (FrameProfiler.Scope scope : profiler.scopes()) {
+            cpu.append(String.format("  %s %.2f/%.1f", scope.name(), scope.averageMs(), scope.maxMs()));
+        }
+        lines.add(cpu.toString());
+        lines.add(String.format("GPU world pass %.2f ms", gpuTimer.averageMs()));
+        lines.add(String.format("Position %.1f %.1f %.1f   chunk %d %d %d   layer %s",
+                player.x, player.y, player.z,
+                Math.floorDiv((int) Math.floor(player.x), 32), Math.floorDiv((int) Math.floor(player.y), 32),
+                Math.floorDiv((int) Math.floor(player.z), 32), atmosphere.layer));
+        lines.add(String.format("Player %s%s%s  velocity %.1f %.1f %.1f",
+                player.flying ? "flying " : "", player.noclip ? "noclip " : "",
+                player.onGround ? "on ground" : "airborne", player.vx, player.vy, player.vz));
+        lines.add(String.format("Chunks wanted %d  loaded %d  meshed %d   in flight: gen %d mesh %d   mesh backlog %d",
+                s.wantedChunks(), s.loadedChunks(), s.meshedChunks(), s.genInFlight(), s.meshInFlight(), s.meshBacklog()));
+        lines.add(String.format("Workers %d (busy %d, queued %d)   gen %.2f ms/chunk  mesh %.2f ms/chunk   totals %d / %d",
+                jobs.threadCount(), jobs.busyCount(), jobs.queuedCount(), s.avgGenMs(), s.avgMeshMs(),
+                s.totalGenerated(), s.totalMeshed()));
+        lines.add(String.format("GPU chunks %d  %.1f MB   drawn %d of %d walked   draw calls %d   quads %,d",
+                r.gpuChunks(), r.gpuBytes() / 1048576.0, r.drawnChunks(), r.visitedChunks(), r.drawCalls(), r.drawnQuads()));
+        lines.add(String.format("Uploads pending %d (this frame %d)   cave culling %s",
+                r.pendingUploads(), r.uploadsThisFrame(), r.caveCulling() ? "on" : "OFF"));
+        lines.add(String.format("Heap %d / %d MB   chunk blocks %.1f MB   GC %d runs, %d ms total",
+                (rt.totalMemory() - rt.freeMemory()) / 1048576, rt.maxMemory() / 1048576,
+                s.chunkBytes() / 1048576.0, gcCount, gcMs));
+        lines.add(String.format("Render distance %d x %d chunks   ([ and ])", radiusH, radiusV));
+        if (target != null) {
+            lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
+        }
+        lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  F fly  N noclip  PgUp/PgDn +-256  Home spawn");
+        lines.add("LMB mine  RMB place  C cave culling  V vsync  F3 overlay  Esc release mouse");
+        return lines;
+    }
+
+    @Override
+    public void dispose() {
+        streamer.dispose();
+        jobs.shutdown();
+        renderer.dispose();
+        gpuTimer.dispose();
+        batch.dispose();
+        font.dispose();
+        shapes.dispose();
+    }
+}

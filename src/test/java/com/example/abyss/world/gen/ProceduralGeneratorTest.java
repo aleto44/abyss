@@ -23,7 +23,7 @@ class ProceduralGeneratorTest {
         VoxelData secondChunk = secondGenerator.generateChunk(3, -15, 2);
 
         assertArrayEquals(firstChunk.getDensityField(), secondChunk.getDensityField());
-        assertArrayEquals(firstChunk.getTypeField(), secondChunk.getTypeField());
+        assertArrayEquals(firstChunk.getBlocks(), secondChunk.getBlocks());
     }
 
     @Test

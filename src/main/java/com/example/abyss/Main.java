@@ -1,16 +1,24 @@
 package com.example.abyss;
 
-import com.example.abyss.debug.FirstPersonWorldDebugLauncher;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.example.abyss.core.AbyssGame;
 
-/**
- * Temporary application entry point that delegates to the isolated debug launcher.
- */
+/** Desktop entry point. */
 public final class Main {
 
     private Main() {
     }
 
     public static void main(String[] args) {
-        FirstPersonWorldDebugLauncher.main(args);
+        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+        config.setTitle("Abyss");
+        config.setWindowedMode(1600, 900);
+        config.setBackBufferConfig(8, 8, 8, 8, 24, 0, 0);
+        config.useVsync(true);
+        config.setForegroundFPS(0);
+        config.setIdleFPS(30);
+        boolean flythrough = java.util.Arrays.asList(args).contains("--flythrough");
+        new Lwjgl3Application(new AbyssGame(flythrough), config);
     }
 }

@@ -30,6 +30,17 @@ dependencies {
 
 application {
     mainClass = 'com.example.abyss.Main'
+    // A fixed heap and a low-pause collector keep GC from showing up as frame hitches.
+    applicationDefaultJvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC']
+}
+
+// Headless engine benchmark: ./gradlew bench
+tasks.register('bench', JavaExec) {
+    group = 'verification'
+    description = 'Measures chunk generation, meshing and streaming throughput.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.EngineBenchmark'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC']
 }
 
 tasks.named('test') {

@@ -106,6 +106,19 @@ public class ProceduralGenerator {
      */
     public VoxelData generateChunk(int chunkX, int chunkY, int chunkZ, GenConfigResolver resolver) {
         VoxelData data = new VoxelData();
+        generateInto(data, chunkX, chunkY, chunkZ, resolver);
+        return data;
+    }
+
+    /**
+     * Generates into a caller-owned buffer, overwriting every voxel. Workers keep one buffer
+     * per thread so generation allocates nothing per chunk.
+     */
+    public void generateInto(VoxelData data, int chunkX, int chunkY, int chunkZ) {
+        generateInto(data, chunkX, chunkY, chunkZ, resolver);
+    }
+
+    private void generateInto(VoxelData data, int chunkX, int chunkY, int chunkZ, GenConfigResolver resolver) {
         int worldBaseX = chunkX * SIZE;
         int worldBaseY = chunkY * SIZE;
         int worldBaseZ = chunkZ * SIZE;
@@ -160,8 +173,6 @@ public class ProceduralGenerator {
                 transitionProcessor.process(data, worldBaseX, worldBaseY, worldBaseZ, resolver);
             }
         }
-
-        return data;
     }
 
     // ---------------------------------------------------------------

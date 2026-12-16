@@ -1,30 +1,29 @@
 package com.example.abyss;
 
 /**
- * Repo-wide constants. All distance values are in chunks (1 chunk = 32 voxels).
+ * Engine-wide constants. Distances are in chunks (1 chunk = 32 blocks) unless noted.
  */
 public final class WorldConstants {
 
-    /** Side length of a single chunk in voxels. */
+    /** Side length of a chunk in blocks. Chunk code assumes 32 (5-bit local coordinates). */
     public static final int CHUNK_SIZE = 32;
 
-    /** Horizontal radius of full-detail chunks loaded around the player, in chunks. */
-    public static final int NEAR_FIELD_H_RADIUS = 8;
+    /** Default horizontal render distance. Adjustable at runtime with [ and ]. */
+    public static final int DEFAULT_RENDER_RADIUS_H = 10;
 
-    /** Vertical radius of full-detail chunks loaded around the player, in chunks. */
-    public static final int NEAR_FIELD_V_RADIUS = 5;
+    /** Default vertical render distance. */
+    public static final int DEFAULT_RENDER_RADIUS_V = 6;
+
+    public static final int MIN_RENDER_RADIUS = 3;
+    public static final int MAX_RENDER_RADIUS = 24;
 
     /**
-     * Total background worker thread budget for the shared worker pool.
-     * Uses half of the available cores, clamped to [2, 6], so the GL/main
-     * thread and the OS always have substantial headroom. Keeping this low
-     * is important — chunk and LOD generation are CPU-bound and will saturate
-     * the machine if given too many threads.
-     *
-     * @see com.example.abyss.util.SharedWorkerPool
+     * Background worker threads for generation and meshing. Leaves cores for the render
+     * thread, the GL driver thread and the OS.
      */
-    public static final int BACKGROUND_THREAD_BUDGET =
-            Math.min(6, Math.max(2, Runtime.getRuntime().availableProcessors() / 2));
+    public static final int WORKER_THREADS =
+            Math.max(2, Math.min(10, Runtime.getRuntime().availableProcessors() - 3));
 
-    private WorldConstants() {}
+    private WorldConstants() {
+    }
 }

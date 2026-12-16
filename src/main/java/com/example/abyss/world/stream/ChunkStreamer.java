@@ -1,0 +1,585 @@
+package com.example.abyss.world.stream;
+
+import com.badlogic.gdx.utils.LongArray;
+import com.badlogic.gdx.utils.LongMap;
+import com.example.abyss.engine.jobs.JobSystem;
+import com.example.abyss.world.World;
+import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.chunk.ChunkConnectivity;
+import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.mesh.ChunkMeshData;
+import com.example.abyss.world.mesh.GreedyMesher;
+import com.example.abyss.world.voxel.VoxelData;
+
+import java.util.Arrays;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
+
+/**
+ * Keeps the chunks around the player generated and meshed, nearest first.
+ * <p>
+ * Each chunk moves through one state machine: requested (generation job queued) →
+ * loaded (in the {@link World}) → meshed (mesh handed to the {@link ChunkMeshSink}).
+ * Only a few jobs are in flight at a time, so when the player moves, new nearby work is
+ * picked up within a frame or two instead of waiting behind a long queue.
+ * <p>
+ * A chunk inside the render range is meshed once all 26 neighbours are loaded, so meshes
+ * never have seams or wrong ambient occlusion at chunk borders. The load range is the render
+ * range grown by one chunk to provide those neighbours.
+ * <p>
+ * Main thread only, apart from the jobs it submits.
+ */
+public final class ChunkStreamer {
+
+    private static final int UNLOAD_MARGIN = 2;
+
+    private final World world;
+    private final JobSystem jobs;
+    private final ChunkMeshSink meshSink;
+    private final ThreadLocal<WorkerScratch> scratch;
+
+    private final LongMap<Entry> entries = new LongMap<>(8192);
+    private final ConcurrentLinkedQueue<GenJob> finishedGen = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<MeshJob> finishedMesh = new ConcurrentLinkedQueue<>();
+    private final LongArray meshCandidates = new LongArray(1024);
+    private final LongArray readyScratch = new LongArray(256);
+
+    private long[] wanted = new long[0];
+    private int genCursor;
+    private int centerX = Integer.MIN_VALUE;
+    private int centerY;
+    private int centerZ;
+    private int radiusH;
+    private int radiusV;
+    private boolean rangeDirty = true;
+
+    private int genInFlight;
+    private int meshInFlight;
+    private int meshedCount;
+    private final AtomicLong genNanos = new AtomicLong();
+    private final AtomicLong genCount = new AtomicLong();
+    private final AtomicLong meshNanos = new AtomicLong();
+    private final AtomicLong meshCount = new AtomicLong();
+
+    private static final class Entry {
+        final long pos;
+        GenJob genJob;
+        MeshJob meshJob;
+        Chunk chunk;
+        boolean inRenderRange;
+        boolean meshCandidate;
+        boolean forceRemesh;
+        int meshedVersion = -1;
+
+        Entry(long pos) {
+            this.pos = pos;
+        }
+    }
+
+    private static final class WorkerScratch {
+        final ProceduralGenerator generator;
+        final VoxelData voxels = new VoxelData();
+        final GreedyMesher mesher = new GreedyMesher();
+
+        WorkerScratch(ProceduralGenerator generator) {
+            this.generator = generator;
+        }
+    }
+
+    public ChunkStreamer(World world, JobSystem jobs, ChunkMeshSink meshSink,
+                         Supplier<ProceduralGenerator> generatorFactory, int radiusH, int radiusV) {
+        this.world = world;
+        this.jobs = jobs;
+        this.meshSink = meshSink;
+        this.scratch = ThreadLocal.withInitial(() -> new WorkerScratch(generatorFactory.get()));
+        this.radiusH = radiusH;
+        this.radiusV = radiusV;
+        world.setEditListener(this::onBlockChanged);
+    }
+
+    public void setRenderRadius(int horizontal, int vertical) {
+        if (horizontal != radiusH || vertical != radiusV) {
+            radiusH = horizontal;
+            radiusV = vertical;
+            rangeDirty = true;
+        }
+    }
+
+    public int radiusH() {
+        return radiusH;
+    }
+
+    public int radiusV() {
+        return radiusV;
+    }
+
+    /** Whether a chunk is inside the render range around the current centre. */
+    public boolean isInRenderRange(long pos) {
+        Entry entry = entries.get(pos);
+        return entry != null && entry.inRenderRange;
+    }
+
+    /** Advances streaming. Call once per frame with the player's position. */
+    public void update(float px, float py, float pz) {
+        int cx = Math.floorDiv((int) Math.floor(px), Chunk.SIZE);
+        int cy = Math.floorDiv((int) Math.floor(py), Chunk.SIZE);
+        int cz = Math.floorDiv((int) Math.floor(pz), Chunk.SIZE);
+        boolean moved = cx != centerX || cy != centerY || cz != centerZ;
+        if (moved || rangeDirty) {
+            centerX = cx;
+            centerY = cy;
+            centerZ = cz;
+            rangeDirty = false;
+            rebuildWanted();
+            unloadOutOfRange();
+        }
+        drainFinishedGeneration();
+        drainFinishedMeshes();
+        submitGeneration();
+        submitMeshing();
+    }
+
+    // ------------------------------------------------------------------
+    // Range
+    // ------------------------------------------------------------------
+
+    /** Squared ellipsoid distance in units of horizontal chunks. */
+    private float rangeMetric(int dx, int dy, int dz) {
+        float scaledY = dy * (radiusH / (float) radiusV);
+        return dx * dx + dz * dz + scaledY * scaledY;
+    }
+
+    private boolean withinRange(int dx, int dy, int dz, int shrink) {
+        int ax = Math.max(Math.abs(dx) - shrink, 0);
+        int ay = Math.max(Math.abs(dy) - shrink, 0);
+        int az = Math.max(Math.abs(dz) - shrink, 0);
+        return rangeMetric(ax, ay, az) <= radiusH * radiusH + 0.5f;
+    }
+
+    private void rebuildWanted() {
+        int h = radiusH + 1;
+        int v = radiusV + 1;
+        long[] candidates = new long[(2 * h + 1) * (2 * h + 1) * (2 * v + 1)];
+        long[] sortKeys = new long[candidates.length];
+        int count = 0;
+        for (int dy = -v; dy <= v; dy++) {
+            for (int dz = -h; dz <= h; dz++) {
+                for (int dx = -h; dx <= h; dx++) {
+                    if (!withinRange(dx, dy, dz, 1)) {
+                        continue;
+                    }
+                    long pos = ChunkPos.pack(centerX + dx, centerY + dy, centerZ + dz);
+                    int distSq = dx * dx + dy * dy + dz * dz;
+                    sortKeys[count] = ((long) distSq << 32) | count;
+                    candidates[count] = pos;
+                    count++;
+                    Entry entry = entries.get(pos);
+                    if (entry != null) {
+                        updateRenderRange(entry, withinRange(dx, dy, dz, 0));
+                    }
+                }
+            }
+        }
+        Arrays.sort(sortKeys, 0, count);
+        long[] sorted = new long[count];
+        for (int i = 0; i < count; i++) {
+            sorted[i] = candidates[(int) sortKeys[i]];
+        }
+        wanted = sorted;
+        genCursor = 0;
+    }
+
+    private void updateRenderRange(Entry entry, boolean inRange) {
+        boolean entered = inRange && !entry.inRenderRange;
+        entry.inRenderRange = inRange;
+        if (entered) {
+            addMeshCandidate(entry);
+        }
+    }
+
+    private void unloadOutOfRange() {
+        LongArray toRemove = new LongArray();
+        for (LongMap.Entry<Entry> e : entries) {
+            long pos = e.key;
+            int dx = ChunkPos.x(pos) - centerX;
+            int dy = ChunkPos.y(pos) - centerY;
+            int dz = ChunkPos.z(pos) - centerZ;
+            boolean keep = withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN);
+            if (!keep) {
+                toRemove.add(pos);
+            } else {
+                boolean inRender = withinRange(dx, dy, dz, 0);
+                if (!inRender && e.value.inRenderRange) {
+                    e.value.inRenderRange = false;
+                }
+            }
+        }
+        for (int i = 0; i < toRemove.size; i++) {
+            unload(toRemove.get(i));
+        }
+    }
+
+    private void unload(long pos) {
+        Entry entry = entries.remove(pos);
+        if (entry == null) {
+            return;
+        }
+        if (entry.genJob != null) {
+            entry.genJob.cancel();
+            genInFlight--;
+        }
+        if (entry.meshJob != null) {
+            entry.meshJob.cancel();
+            meshInFlight--;
+        }
+        if (entry.chunk != null) {
+            world.removeChunk(pos);
+        }
+        if (entry.meshedVersion >= 0) {
+            meshedCount--;
+            meshSink.removeMesh(pos);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Generation
+    // ------------------------------------------------------------------
+
+    private int maxGenInFlight() {
+        return jobs.threadCount() * 3;
+    }
+
+    private void submitGeneration() {
+        while (genInFlight < maxGenInFlight() && genCursor < wanted.length) {
+            long pos = wanted[genCursor];
+            genCursor++;
+            if (entries.containsKey(pos)) {
+                continue;
+            }
+            Entry entry = new Entry(pos);
+            int dx = ChunkPos.x(pos) - centerX;
+            int dy = ChunkPos.y(pos) - centerY;
+            int dz = ChunkPos.z(pos) - centerZ;
+            entry.inRenderRange = withinRange(dx, dy, dz, 0);
+            entry.genJob = new GenJob(pos, priorityOf(dx, dy, dz));
+            entries.put(pos, entry);
+            genInFlight++;
+            jobs.submit(entry.genJob);
+        }
+    }
+
+    private static long priorityOf(int dx, int dy, int dz) {
+        return (long) dx * dx + (long) dy * dy + (long) dz * dz;
+    }
+
+    private void drainFinishedGeneration() {
+        GenJob job;
+        while ((job = finishedGen.poll()) != null) {
+            Entry entry = entries.get(job.pos);
+            boolean stale = entry == null || entry.genJob != job;
+            if (stale) {
+                continue;
+            }
+            entry.genJob = null;
+            genInFlight--;
+            entry.chunk = job.result;
+            world.putChunk(job.result);
+            markNeighbourhoodForMeshing(job.pos);
+        }
+    }
+
+    private final class GenJob extends JobSystem.Job {
+        final long pos;
+        volatile Chunk result;
+
+        GenJob(long pos, long priority) {
+            super(priority * 2);
+            this.pos = pos;
+        }
+
+        @Override
+        protected void execute() {
+            long start = System.nanoTime();
+            WorkerScratch s = scratch.get();
+            int cx = ChunkPos.x(pos);
+            int cy = ChunkPos.y(pos);
+            int cz = ChunkPos.z(pos);
+            s.generator.generateInto(s.voxels, cx, cy, cz);
+            result = Chunk.fromBlocks(cx, cy, cz, s.voxels.getBlocks());
+            genNanos.addAndGet(System.nanoTime() - start);
+            genCount.incrementAndGet();
+            finishedGen.add(this);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Meshing
+    // ------------------------------------------------------------------
+
+    private int maxMeshInFlight() {
+        return jobs.threadCount() * 2;
+    }
+
+    private void addMeshCandidate(Entry entry) {
+        if (!entry.meshCandidate) {
+            entry.meshCandidate = true;
+            meshCandidates.add(entry.pos);
+        }
+    }
+
+    private void markNeighbourhoodForMeshing(long pos) {
+        int x = ChunkPos.x(pos);
+        int y = ChunkPos.y(pos);
+        int z = ChunkPos.z(pos);
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    Entry neighbour = entries.get(ChunkPos.pack(x + dx, y + dy, z + dz));
+                    if (neighbour != null && neighbour.chunk != null) {
+                        addMeshCandidate(neighbour);
+                    }
+                }
+            }
+        }
+    }
+
+    private void onBlockChanged(int wx, int wy, int wz) {
+        int lx = wx & Chunk.MASK;
+        int ly = wy & Chunk.MASK;
+        int lz = wz & Chunk.MASK;
+        int cx = wx >> Chunk.SHIFT;
+        int cy = wy >> Chunk.SHIFT;
+        int cz = wz >> Chunk.SHIFT;
+        for (int dy = edgeLow(ly); dy <= edgeHigh(ly); dy++) {
+            for (int dz = edgeLow(lz); dz <= edgeHigh(lz); dz++) {
+                for (int dx = edgeLow(lx); dx <= edgeHigh(lx); dx++) {
+                    Entry entry = entries.get(ChunkPos.pack(cx + dx, cy + dy, cz + dz));
+                    if (entry != null && entry.chunk != null) {
+                        entry.forceRemesh = true;
+                        addMeshCandidate(entry);
+                    }
+                }
+            }
+        }
+    }
+
+    private static int edgeLow(int local) {
+        return local == 0 ? -1 : 0;
+    }
+
+    private static int edgeHigh(int local) {
+        return local == Chunk.MASK ? 1 : 0;
+    }
+
+    private boolean needsMesh(Entry entry) {
+        return entry.chunk != null && entry.inRenderRange && entry.meshJob == null
+                && (entry.forceRemesh || entry.meshedVersion != entry.chunk.version());
+    }
+
+    private boolean neighboursLoaded(long pos) {
+        int x = ChunkPos.x(pos);
+        int y = ChunkPos.y(pos);
+        int z = ChunkPos.z(pos);
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    if (world.getChunk(x + dx, y + dy, z + dz) == null) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Looks at every candidate once. Ready ones are meshed nearest first; ones still missing
+     * a neighbour are dropped, because that neighbour's arrival will add them back.
+     */
+    private void submitMeshing() {
+        readyScratch.clear();
+        for (int i = 0; i < meshCandidates.size; i++) {
+            long pos = meshCandidates.get(i);
+            Entry entry = entries.get(pos);
+            if (entry == null) {
+                continue;
+            }
+            if (!needsMesh(entry)) {
+                entry.meshCandidate = false;
+                continue;
+            }
+            if (entry.chunk.isEmpty() && entry.chunk.version() == 0) {
+                completeWithoutJob(entry);
+                continue;
+            }
+            if (!neighboursLoaded(pos)) {
+                entry.meshCandidate = false;
+                continue;
+            }
+            readyScratch.add(pos);
+        }
+        meshCandidates.clear();
+
+        sortByDistance(readyScratch);
+        for (int i = 0; i < readyScratch.size; i++) {
+            long pos = readyScratch.get(i);
+            Entry entry = entries.get(pos);
+            boolean hasCapacity = meshInFlight < maxMeshInFlight();
+            if (hasCapacity) {
+                submitMeshJob(entry);
+                entry.meshCandidate = false;
+            } else {
+                meshCandidates.add(pos);
+            }
+        }
+    }
+
+    private void completeWithoutJob(Entry entry) {
+        entry.meshCandidate = false;
+        entry.forceRemesh = false;
+        if (entry.meshedVersion < 0) {
+            meshedCount++;
+        }
+        entry.meshedVersion = entry.chunk.version();
+        meshSink.acceptMesh(entry.pos, ChunkMeshData.EMPTY);
+    }
+
+    private void sortByDistance(LongArray positions) {
+        long[] keys = new long[positions.size];
+        for (int i = 0; i < positions.size; i++) {
+            long pos = positions.get(i);
+            int dx = ChunkPos.x(pos) - centerX;
+            int dy = ChunkPos.y(pos) - centerY;
+            int dz = ChunkPos.z(pos) - centerZ;
+            keys[i] = (priorityOf(dx, dy, dz) << 32) | i;
+        }
+        Arrays.sort(keys);
+        long[] sorted = new long[positions.size];
+        for (int i = 0; i < keys.length; i++) {
+            sorted[i] = positions.get((int) keys[i]);
+        }
+        positions.clear();
+        positions.addAll(sorted);
+    }
+
+    private void submitMeshJob(Entry entry) {
+        long pos = entry.pos;
+        int x = ChunkPos.x(pos);
+        int y = ChunkPos.y(pos);
+        int z = ChunkPos.z(pos);
+        Chunk[] neighbourhood = new Chunk[27];
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    neighbourhood[(dx + 1) + (dz + 1) * 3 + (dy + 1) * 9] = world.getChunk(x + dx, y + dy, z + dz);
+                }
+            }
+        }
+        int dx = x - centerX;
+        int dy = y - centerY;
+        int dz = z - centerZ;
+        MeshJob job = new MeshJob(pos, neighbourhood, entry.chunk.version(), priorityOf(dx, dy, dz));
+        entry.meshJob = job;
+        entry.forceRemesh = false;
+        meshInFlight++;
+        jobs.submit(job);
+    }
+
+    private void drainFinishedMeshes() {
+        MeshJob job;
+        while ((job = finishedMesh.poll()) != null) {
+            Entry entry = entries.get(job.pos);
+            boolean stale = entry == null || entry.meshJob != job;
+            if (stale) {
+                continue;
+            }
+            entry.meshJob = null;
+            meshInFlight--;
+            if (entry.meshedVersion < 0) {
+                meshedCount++;
+            }
+            entry.meshedVersion = job.version;
+            if (job.connectivity != null) {
+                entry.chunk.setConnectivity(job.connectivity);
+            }
+            meshSink.acceptMesh(job.pos, job.result);
+            if (needsMesh(entry)) {
+                addMeshCandidate(entry);
+            }
+        }
+    }
+
+    private final class MeshJob extends JobSystem.Job {
+        final long pos;
+        final Chunk[] neighbourhood;
+        final int version;
+        volatile ChunkMeshData result;
+        volatile Short connectivity;
+
+        MeshJob(long pos, Chunk[] neighbourhood, int version, long priority) {
+            // Meshing a chunk is worth more than generating one at the same distance.
+            super(priority * 2 - 1);
+            this.pos = pos;
+            this.neighbourhood = neighbourhood;
+            this.version = version;
+        }
+
+        @Override
+        protected void execute() {
+            long start = System.nanoTime();
+            WorkerScratch s = scratch.get();
+            result = s.mesher.mesh(neighbourhood);
+            if (version > 0) {
+                connectivity = ChunkConnectivity.compute(neighbourhood[13]);
+            }
+            meshNanos.addAndGet(System.nanoTime() - start);
+            meshCount.incrementAndGet();
+            finishedMesh.add(this);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Stats / lifecycle
+    // ------------------------------------------------------------------
+
+    /** True once every chunk in render range has been meshed at least once. */
+    public boolean isSettled() {
+        return genCursor >= wanted.length && genInFlight == 0 && meshInFlight == 0 && meshCandidates.size == 0;
+    }
+
+    public StreamerStats stats() {
+        long bytes = 0;
+        for (Chunk chunk : world.chunks()) {
+            bytes += chunk.storageBytes();
+        }
+        long gens = genCount.get();
+        long meshes = meshCount.get();
+        return new StreamerStats(
+                wanted.length,
+                world.chunkCount(),
+                genInFlight,
+                meshInFlight,
+                meshCandidates.size,
+                meshedCount,
+                bytes,
+                gens == 0 ? 0 : genNanos.get() / 1e6 / gens,
+                meshes == 0 ? 0 : meshNanos.get() / 1e6 / meshes,
+                gens,
+                meshes
+        );
+    }
+
+    public void dispose() {
+        for (LongMap.Entry<Entry> e : entries) {
+            if (e.value.genJob != null) {
+                e.value.genJob.cancel();
+            }
+            if (e.value.meshJob != null) {
+                e.value.meshJob.cancel();
+            }
+        }
+        entries.clear();
+    }
+}

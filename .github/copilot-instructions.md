@@ -3,14 +3,16 @@
 High-performance procedurally generated voxel world: chunk streaming, multi-level LOD, mesh baking, memory-efficient data.
 
 ## Codebase Reference
-- **Directory & index:** [`md/codebase.md`](../md/codebase.md) — start here; links to all architecture docs, per-package summaries, and key invariants.
-- **Full class reference:** [`md/architecture/codebase_architecture.md`](../md/architecture/codebase_architecture.md) — every class, its responsibility, owned data, data-flow sequences.
+- **Directory & index:** [`md/codebase.md`](../md/codebase.md) — start here.
+- **Engine architecture:** [`md/architecture/codebase_architecture.md`](../md/architecture/codebase_architecture.md) — frame, packages, data formats, streaming, rendering, player, and the rules to keep.
+- **Measure performance changes** with `./gradlew bench` and `./gradlew run --args=--flythrough`.
 
 ## Architecture
 - SRP: one responsibility per class/file.
-- `Chunk` = pure data only (voxels, dirty flags, metadata). No generation, meshing, streaming, or rendering.
+- `Chunk` = block storage only. No generation, meshing, streaming, or rendering.
+- One class per concept, not per verb: avoid ports/coordinators that each hold a sliver of one state machine.
 - Mesh generation = pure function: `(ChunkData, LODLevel) → Mesh`. No side effects.
-- `WorldStreamer`/LOD owns loading, unloading, priority queuing, hysteresis.
+- `ChunkStreamer` owns loading, unloading, priority, hysteresis and mesh scheduling.
 - Prefer events/explicit queries over direct references between systems.
 - Procedural generation must be deterministic and seedable.
 - Hot paths: minimize allocations, prefer pooling.

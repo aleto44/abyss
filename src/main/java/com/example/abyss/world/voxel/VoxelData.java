@@ -2,72 +2,68 @@ package com.example.abyss.world.voxel;
 
 import com.example.abyss.WorldConstants;
 
+import java.util.Arrays;
+
 /**
- * Holds the raw data for a single 32×32×32 chunk:
- * <ul>
- *   <li>{@code densityField} – continuous floats consumed by the marching-cubes mesher</li>
- *   <li>{@code typeField} – discrete {@link VoxelType}s for gameplay logic (collision, hazards, etc.)</li>
- * </ul>
- * Both arrays are flat, indexed as {@code y * 1024 + z * 32 + x}.
+ * Working buffer for generating one 32³ chunk. Holds the continuous density the feature
+ * processors read and write, plus one block id byte per voxel. Generators reuse one
+ * instance per thread; the finished blocks are copied into a {@code Chunk}.
+ * Both arrays are indexed {@code y * 1024 + z * 32 + x}.
  */
 public class VoxelData {
 
     public static final int SIZE = WorldConstants.CHUNK_SIZE;
-    private static final int VOLUME = SIZE * SIZE * SIZE; // 32768
+    public static final int VOLUME = SIZE * SIZE * SIZE;
 
-    private final float[] densityField;
-    private final VoxelType[] typeField;
+    private final float[] densityField = new float[VOLUME];
+    private final byte[] blocks = new byte[VOLUME];
 
-    public VoxelData() {
-        densityField = new float[VOLUME];
-        typeField = new VoxelType[VOLUME];
-        // Default every voxel to air / zero density
-        for (int i = 0; i < VOLUME; i++) {
-            typeField[i] = VoxelType.AIR;
-        }
+    /** Resets every voxel to air with zero density. */
+    public void clear() {
+        Arrays.fill(densityField, 0f);
+        Arrays.fill(blocks, VoxelType.AIR.id());
     }
 
-    // ---- index helpers ----
-
     private static int idx(int x, int y, int z) {
-        return y * (SIZE * SIZE) + z * SIZE + x;
+        return (y << 10) | (z << 5) | x;
     }
 
     private static boolean inBounds(int x, int y, int z) {
         return x >= 0 && x < SIZE && y >= 0 && y < SIZE && z >= 0 && z < SIZE;
     }
 
-    // ---- density ----
-
     public float getDensity(int x, int y, int z) {
-        if (!inBounds(x, y, z)) return 0f;
+        if (!inBounds(x, y, z)) {
+            return 0f;
+        }
         return densityField[idx(x, y, z)];
     }
 
     public void setDensity(int x, int y, int z, float density) {
-        if (!inBounds(x, y, z)) return;
-        densityField[idx(x, y, z)] = density;
+        if (inBounds(x, y, z)) {
+            densityField[idx(x, y, z)] = density;
+        }
     }
 
-    // ---- voxel type ----
-
     public VoxelType getType(int x, int y, int z) {
-        if (!inBounds(x, y, z)) return VoxelType.AIR;
-        return typeField[idx(x, y, z)];
+        if (!inBounds(x, y, z)) {
+            return VoxelType.AIR;
+        }
+        return VoxelType.byId(blocks[idx(x, y, z)]);
     }
 
     public void setType(int x, int y, int z, VoxelType type) {
-        if (!inBounds(x, y, z)) return;
-        typeField[idx(x, y, z)] = type;
+        if (inBounds(x, y, z)) {
+            blocks[idx(x, y, z)] = type.id();
+        }
     }
-
-    // ---- raw access (for bulk operations / mesher) ----
 
     public float[] getDensityField() {
         return densityField;
     }
 
-    public VoxelType[] getTypeField() {
-        return typeField;
+    /** Block ids, one byte per voxel. Live array, not a copy. */
+    public byte[] getBlocks() {
+        return blocks;
     }
 }
