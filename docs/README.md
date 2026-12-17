@@ -9,7 +9,8 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`inventory_and_ui.md`](game/inventory_and_ui.md) | Physical backpack inventory, encumbrance, diegetic UI |
 | | [`creatures.md`](game/creatures.md) | Layer-locked wildlife and their behaviour states |
 | `engine/` | [`architecture.md`](engine/architecture.md) | How the engine works: frame, packages, data formats, streaming, rendering, distant terrain, player, rules |
-| | [`world_generation.md`](engine/world_generation.md) | The generator: layers, density, caches, feature processors |
+| | [`world_generation.md`](engine/world_generation.md) | The generators: one per layer, the island, the generic lower layers, writing a new one |
+| | [`water.md`](engine/water.md) | Sea, still and falling water, the pit's waterfalls, and the plan for the rest |
 | | [`performance.md`](engine/performance.md) | Measured numbers, what the engine refactor fixed, open performance work |
 | | [`checking.md`](engine/checking.md) | Tests, benchmarks, terrain slices and headless picture checks, and which run where |
 

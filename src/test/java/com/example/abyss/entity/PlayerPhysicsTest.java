@@ -59,6 +59,43 @@ class PlayerPhysicsTest {
     }
 
     @Test
+    void walksUpOneBlockStepsWithoutJumping() {
+        World world = flatWorld();
+        for (int z = -5; z <= 5; z++) {
+            for (int x = 2; x < 15; x++) {
+                world.setBlock(x, 1, z, VoxelType.STONE);
+            }
+            for (int x = 5; x < 15; x++) {
+                world.setBlock(x, 2, z, VoxelType.STONE);
+            }
+        }
+        Player player = new Player(0.5, 1, 0.5);
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        run(player, world, input, 120);
+        assertEquals(3.0, player.y, 1e-6, "on top of the second step");
+        assertTrue(player.x > 6);
+        run(player, world, new PlayerInput(), 60);
+        assertEquals(0f, player.stepOffset, 1e-3f, "the camera has caught up");
+    }
+
+    @Test
+    void doesNotWalkUpTwoBlockWall() {
+        World world = flatWorld();
+        for (int z = -5; z <= 5; z++) {
+            for (int y = 1; y <= 2; y++) {
+                world.setBlock(3, y, z, VoxelType.STONE);
+            }
+        }
+        Player player = new Player(0.5, 1, 0.5);
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        run(player, world, input, 120);
+        assertEquals(1.0, player.y, 1e-6);
+        assertEquals(3 - Player.HALF_WIDTH, player.x, 1e-6);
+    }
+
+    @Test
     void canJumpOntoOneBlockStep() {
         World world = flatWorld();
         for (int z = -5; z <= 5; z++) {

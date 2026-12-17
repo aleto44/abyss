@@ -9,8 +9,10 @@ import com.example.abyss.world.chunk.Chunk;
  * of the feet, in doubles so collision stays exact far from the origin.
  * <p>
  * Movement is resolved one axis at a time (Y, then X, then Z), clipping against every
- * solid block the box would sweep through. Unloaded chunks count as solid, and the body
- * does not move at all while the chunks around it are still loading.
+ * solid block the box would sweep through. Walking into a one-block step lifts the body onto
+ * it, so slopes and ramps can be walked up without jumping; {@link #stepOffset} smooths the
+ * lift for the camera. Unloaded chunks count as solid, and the body does not move at all
+ * while the chunks around it are still loading.
  */
 public final class Player {
 
@@ -26,6 +28,10 @@ public final class Player {
     private static final float SPRINT_SPEED = 7.2f;
     private static final float FLY_SPEED = 14f;
     private static final float FLY_FAST_SPEED = 60f;
+    /** Highest step the body walks up without jumping. */
+    static final double STEP_HEIGHT = 1.0;
+    /** How fast the camera catches up with a step, per second. */
+    private static final float STEP_SMOOTHING = 14f;
 
     public double x;
     public double y;
@@ -46,6 +52,12 @@ public final class Player {
     public boolean waitingForChunks;
     /** Speed of the last landing, for fall damage later. */
     public float lastImpactSpeed;
+    /**
+     * Added to the eye height: negative just after stepping up, easing back to 0, so the
+     * camera glides up a step instead of jumping.
+     */
+    public float stepOffset;
+    public float prevStepOffset;
 
     public Player(double x, double y, double z) {
         teleport(x, y, z);
@@ -61,12 +73,15 @@ public final class Player {
         vx = 0;
         vy = 0;
         vz = 0;
+        stepOffset = 0;
+        prevStepOffset = 0;
     }
 
     public void tick(World world, PlayerInput input, float dt) {
         prevX = x;
         prevY = y;
         prevZ = z;
+        prevStepOffset = stepOffset;
         boolean collides = !noclip;
         waitingForChunks = collides && !surroundingsLoaded(world);
         if (waitingForChunks) {
@@ -93,13 +108,46 @@ public final class Player {
             vy = 0;
         }
         onGround = hitVertical && dy < 0;
+        stepOffset *= (float) Math.exp(-dt * STEP_SMOOTHING);
+        double startX = x;
+        double startZ = z;
         double movedX = clipAxis(world, 0, dx);
         x += movedX;
+        double movedZ = clipAxis(world, 2, dz);
+        z += movedZ;
+        boolean blocked = Math.abs(movedX - dx) > EPSILON || Math.abs(movedZ - dz) > EPSILON;
+        if (blocked && onGround && !flying) {
+            // Try the same move from one step higher, then settle back onto the ground.
+            double plainX = x;
+            double plainY = y;
+            double plainZ = z;
+            x = startX;
+            z = startZ;
+            double up = clipAxis(world, 1, STEP_HEIGHT);
+            y += up;
+            double stepX = clipAxis(world, 0, dx);
+            x += stepX;
+            double stepZ = clipAxis(world, 2, dz);
+            z += stepZ;
+            y += clipAxis(world, 1, -up);
+            double gained = (stepX * stepX + stepZ * stepZ) - (movedX * movedX + movedZ * movedZ);
+            if (gained > EPSILON && y > plainY + EPSILON) {
+                // Move the camera's starting point up with the body and let stepOffset
+                // carry the difference, so the view eases up instead of snapping.
+                stepOffset -= (float) (y - plainY);
+                prevStepOffset -= (float) (y - plainY);
+                prevY += y - plainY;
+                movedX = stepX;
+                movedZ = stepZ;
+            } else {
+                x = plainX;
+                y = plainY;
+                z = plainZ;
+            }
+        }
         if (Math.abs(movedX - dx) > EPSILON) {
             vx = 0;
         }
-        double movedZ = clipAxis(world, 2, dz);
-        z += movedZ;
         if (Math.abs(movedZ - dz) > EPSILON) {
             vz = 0;
         }

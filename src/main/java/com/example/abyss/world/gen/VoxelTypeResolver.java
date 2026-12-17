@@ -9,7 +9,6 @@ import com.example.abyss.world.voxel.VoxelType;
  * This class is responsible solely for the type-assignment pipeline:
  * <ul>
  *   <li>Solid voxels → shell-band type selection via {@code typeNoise} jitter</li>
- *   <li>Air voxels in the SURFACE layer beyond the abyss boundary → WATER (surface ocean)</li>
  *   <li>Air voxels in OCEANIA below the waterline → WATER</li>
  *   <li>Everything else → AIR</li>
  * </ul>
@@ -26,7 +25,6 @@ public class VoxelTypeResolver {
     static final float SURFACE_SHELL_DEPTH = 0.35f;
     static final float MID_SHELL_DEPTH     = 0.75f;
     static final int   OCEANIA_WATERLINE_Y = -4600;
-    static final int   SURFACE_SEA_LEVEL_Y = 48;
 
     // ---------------------------------------------------------------
     // Noise instances
@@ -86,7 +84,7 @@ public class VoxelTypeResolver {
                                    LayerGenConfig cfg, Layer layer,
                                    ColumnNoiseCache cache, int lx, int lz) {
         int i = ColumnNoiseCache.idx(lx, lz);
-        return resolve(wy, density, cfg, layer, cache.typeJitter[i], cache.horizontalDist[i], cache.effectiveBoundary[i]);
+        return resolve(wy, density, cfg, layer, cache.typeJitter[i]);
     }
 
     /** Type jitter for a column; the same value {@link #populateTypeJitter} caches. */
@@ -95,17 +93,10 @@ public class VoxelTypeResolver {
     }
 
     /** Resolves a voxel type from explicit column values (used by the distant-terrain sampler). */
-    VoxelType resolve(int wy, float density, LayerGenConfig cfg, Layer layer,
-                      float jitter, float horizontalDist, float effectiveBoundary) {
+    VoxelType resolve(int wy, float density, LayerGenConfig cfg, Layer layer, float jitter) {
         boolean isSolid = density > 0f;
         if (isSolid) {
             return pickSolidType(density, cfg, jitter);
-        }
-
-        boolean isSurfaceOcean = layer == Layer.SURFACE && horizontalDist > effectiveBoundary
-                && wy <= SURFACE_SEA_LEVEL_Y;
-        if (isSurfaceOcean) {
-            return VoxelType.WATER;
         }
 
         boolean isOceaniaWater = layer == Layer.OCEANIA && wy < OCEANIA_WATERLINE_Y;

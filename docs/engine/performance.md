@@ -62,6 +62,92 @@ Java 27, Gradle 9.9.4, LibGDX 1.14.2, LWJGL 3.4.3. Flythrough, two runs: avg 1.3
 (was 1.43), p99 3.2 ms (was 3.6), max ~23 ms, but 11–12 frames over 16.7 ms (was 4). The
 extra slow frames were not investigated.
 
+### Island, sky and sea (2026-12-16)
+
+The surface became a heightfield island (no density pass above y = −500), with a sky pass, a
+sea plane and a depth copy for it. `bench`: surface chunks generate in 1.0 ms (was 1.46);
+Edge chunks 2.4 ms (was 3.6). Distant island chunks sample in 1.9–2.5 ms once the columns
+share one height grid per chunk (5–6 ms when each column was computed alone). Flythrough:
+avg 1.40 ms (~715 fps), p99 3.3 ms, p99.9 6.5 ms, max 24 ms, 13 frames over 16.7 ms, none
+over 33 ms: the same as after the Java 27 upgrade.
+
+Then the pit was doubled to 2 km across, which put the benchmark's surface spot (700, 160, 0)
+in open air; it moved to (1250, 160, 0) on the town slope (gen 0.8 ms, distant sampling
+1.5–2.4 ms). Results for that spot before this point are not comparable.
+
+### Borders where levels of detail meet (2026-12-16)
+
+Cracks where distant terrain met finer terrain (pinholes in the pit wall, holes looking up
+the shaft) were closed with borders: each chunk is meshed with the next coarser level around
+it and gets lids and caps per side, drawn only where that side meets the coarser level. A first
+try, skirts on every chunk edge near open space plus dark back faces, cost 15–60% more distant
+quads and still left holes, so it was replaced.
+
+`bench`, before → after: near chunks 2,921 → 3,067 quads at (300, −1900, 200) (+5%), mesh
+1.8–2.7 → 2.4–2.8 ms (the extra 18³ coarse sample); distant quads unchanged, distant mesh
+0.3–1.2 → 0.4–1.9 ms (all-solid coarse chunks are now sampled and meshed too, for lids);
+streaming settle 0.63–1.42 → 0.71–1.49 s. Captures: distant quads and memory as before the
+fix. Flythrough (the first since the pit was doubled), two runs: avg 1.54 / 1.46 ms, p99 3.8 /
+3.5 ms, p99.9 6.8 / 6.4 ms, max 23 ms, 13 / 14 frames over 16.7 ms, none over 33 ms. That is
+in line with the last recorded run (1.40 ms, 13 frames over 16.7 ms). One run with the skirt
+version gave 1.18 ms; whether that was noise was not checked.
+
+### Deep sea and the pit through two layers (2026-12-16)
+
+The island now owns everything down to −1,500 (the pit with its ledges, the sea down to its bed
+at −1,400), instead of the density layers from −500. `bench`: chunk generation and meshing
+unchanged (0.6–2.4 ms and 0.7–2.7 ms a chunk). The streaming spot at (300, −1900, 200) settles in
+1.86 s (was 1.49) and uses 167 MB of GPU memory (was 241), because the funnel above it is open
+where Forest Depths used to be solid caves. Captures: distant quads up where the deep sea's flank
+is in view (coast 293k → 406k, ring 267k → 320k), the same elsewhere. Flythrough: avg 1.43 ms,
+p99 3.4 ms, p99.9 6.1 ms, max 24 ms, 7 frames over 16.7 ms, none over 33 ms (before: 1.46–1.54 ms
+and 13–14 frames).
+
+### Light from the shaft and the veil (2026-12-16)
+
+Terrain below the sun is lit by the force field's light down the shaft, and fades into a veil
+by vertical distance (replacing the pit gloom). A few more instructions per pixel. Flythrough:
+avg 1.40 ms, p99 3.2 ms, p99.9 5.9 ms, max 27 ms, 8 frames over 16.7 ms, none over 33 ms (before:
+1.43 ms, 7 frames), so no measurable cost.
+
+### Glow in the shaft (2026-12-16)
+
+The air in the shaft glows (8 samples along each pixel's view ray), and the light is brighter
+with the camera in the shaft; then retuned for contrast (a key and fill light in the shaft,
+glow only past 300 blocks). After retuning: avg 1.44 ms, p99 3.4 ms, p99.9 6.7 ms, 7 frames over
+16.7 ms. Flythrough: avg 1.40 ms, p99 3.3 ms, p99.9 5.9 ms, max
+25 ms, 7 frames over 16.7 ms, none over 33 ms: no measurable cost.
+
+### Staircases and caves in the pit (2026-12-16)
+
+The pit's ledges became four walkable staircases, with grottos and tunnels in the wall. Chunks
+on the pit wall (one thread, 125 chunks each at four spots from −230 to −1,200) generate in
+3.3–4.0 ms, of which the caves take 0.6–0.8 ms (2.7–3.2 ms with them switched off); `bench`
+spots are away from the wall and unchanged. Flythrough: avg 1.40 ms, p99 3.3 ms, p99.9 6.0 ms,
+max 22 ms, 7 frames over 16.7 ms, none over 33 ms: unchanged.
+
+### Openness: caves dark by how closed in they are (2026-12-16)
+
+The mesher casts 26 short rays from the open block in front of each face to find how closed
+in it is, and the light is scaled by it. `bench` single-thread meshing, before → after:
+(300, −1900, 200) in Hanging Gardens' shaft 2.67 → 4.27 ms, (100, −3900, 100) at Mycelium's
+shaft 2.03 → 3.36 ms, the surface 1.76 → 2.06 ms; (0, −6200, 300), away from the shaft's
+light, skips it (2.12 → 2.20 ms). Quads per chunk +5–10% in lit caves (darkness levels break
+some merges). Streaming settles 0.1–0.2 s later in the shaft (1.83 → 2.02 s, 1.15 → 1.34 s).
+Flythrough: avg 1.41 ms, p99 3.4 ms, p99.9 6.1 ms, max 24 ms, 6 frames over 16.7 ms, none over
+33 ms: unchanged.
+
+### Layer generators, per-layer checks and waterfalls (2026-12-16)
+
+Generation now hands each layer to a `LayerGenerator`; the island and the generic lower layers
+were split out unchanged (a checksum over 189 chunks and every distant level matched before and
+after). Waterfalls add a one-off 0.1 s per seed to work them out, then only stamping.
+`bench` now has one spot per layer; The Edge's moved from open air in the pit (nothing to
+measure) to the wall at (690, −300, 650): gen 4.64 ms, mesh 3.39 ms, 283 quads per chunk,
+settles in 1.53 s. Forest Depths (700, −1100, 400): gen 3.61 ms, mesh 5.87 ms, 2,114 quads,
+settles in 1.62 s. Flythrough: avg 1.38 ms, p99 3.4 ms, p99.9 6.4 ms, max 22 ms, 6 frames
+over 16.7 ms, none over 33 ms: unchanged.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay
@@ -71,7 +157,10 @@ extra slow frames were not investigated.
   jitter where it doesn't show, or stop AO from blocking merges.
 - **Hidden faces in near chunks**: vine and crystal faces against solid rock are still drawn;
   hide them, or stop generating buried vines.
-- **Lighting** (roadmap Phase 1): emissive blocks and light that falls with depth.
+- **Lighting** (roadmap Phase 1): emissive blocks, and shadows in the shaft's light (light
+  comes from no direction in particular: openness darkens caves and closed pockets, but the
+  underside of a wide overhang is lit like its top). Openness costs ~1.7 ms a chunk to mesh in
+  the shaft; it could be computed on a coarser grid.
 - **Player edits in distant terrain**: rebuild the coarse chunks that contain an edit.
 - **Caves in distant terrain**: coarse levels drop them, so from −3,800 to −4,400 a slab around
   the axis is 5% open from afar versus 37% up close. The shaft stays open at every level.

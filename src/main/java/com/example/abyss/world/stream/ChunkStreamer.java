@@ -82,6 +82,8 @@ public final class ChunkStreamer {
         final ProceduralGenerator generator;
         final VoxelData voxels = new VoxelData();
         final GreedyMesher mesher = new GreedyMesher();
+        final byte[] coarser = new byte[ProceduralGenerator.COARSER_SIZE * ProceduralGenerator.COARSER_SIZE
+                * ProceduralGenerator.COARSER_SIZE];
 
         WorkerScratch(ProceduralGenerator generator) {
             this.generator = generator;
@@ -368,12 +370,13 @@ public final class ChunkStreamer {
         }
     }
 
+    /** A changed block also changes the light of faces up to {@link GreedyMesher#LIGHT_REACH} away. */
     private static int edgeLow(int local) {
-        return local == 0 ? -1 : 0;
+        return local <= GreedyMesher.LIGHT_REACH ? -1 : 0;
     }
 
     private static int edgeHigh(int local) {
-        return local == Chunk.MASK ? 1 : 0;
+        return local >= Chunk.MASK - GreedyMesher.LIGHT_REACH ? 1 : 0;
     }
 
     private boolean needsMesh(Entry entry) {
@@ -413,10 +416,6 @@ public final class ChunkStreamer {
                 entry.meshCandidate = false;
                 continue;
             }
-            if (entry.chunk.isEmpty() && entry.chunk.version() == 0) {
-                completeWithoutJob(entry);
-                continue;
-            }
             if (!neighboursLoaded(pos)) {
                 entry.meshCandidate = false;
                 continue;
@@ -437,16 +436,6 @@ public final class ChunkStreamer {
                 meshCandidates.add(pos);
             }
         }
-    }
-
-    private void completeWithoutJob(Entry entry) {
-        entry.meshCandidate = false;
-        entry.forceRemesh = false;
-        if (entry.meshedVersion < 0) {
-            meshedCount++;
-        }
-        entry.meshedVersion = entry.chunk.version();
-        meshSink.acceptMesh(entry.pos, ChunkMeshData.EMPTY);
     }
 
     private void sortByDistance(LongArray positions) {
@@ -533,6 +522,10 @@ public final class ChunkStreamer {
         protected void execute() {
             long start = System.nanoTime();
             WorkerScratch s = scratch.get();
+            // Distant terrain's finest level around the chunk, for the chunk's borders.
+            s.generator.sampleCoarser(ChunkPos.x(pos) * Chunk.SIZE, ChunkPos.y(pos) * Chunk.SIZE,
+                    ChunkPos.z(pos) * Chunk.SIZE, 1, s.coarser);
+            s.mesher.setCoarser(s.coarser);
             result = s.mesher.mesh(neighbourhood);
             if (version > 0) {
                 connectivity = ChunkConnectivity.compute(neighbourhood[13]);

@@ -31,16 +31,43 @@ final class ViewCapture {
     record View(String name, float x, float y, float z, float yaw, float pitch) {
     }
 
-    /** The standard set, from the rim down to the deepest layer. */
+    /**
+     * The standard set: the island from the sea and from above, down the pit, then a view across
+     * the shaft and one by its wall in each layer below.
+     */
     static List<View> standardViews() {
         return List.of(
-                new View("rim", 0, 450, -1100, 90, -25),
-                new View("surface-into-shaft", 700, 140, 0, 90, -30),
+                new View("island-from-sea", 0, 1700, 7000, 270, -17),
+                new View("crater", 0, 1700, 3000, 270, -33),
+                new View("ring", 1250, 150, 0, 180, 0),
+                new View("coast", 4200, 25, 0, 180, 4),
+                new View("open-sea", 4200, 25, 0, 0, -6),
+                new View("pit-from-rim", 0, 140, 1080, 270, -35),
+                new View("edge-ledges", 0, -380, 350, 90, -8),
+                new View("forest-ledges", 0, -1080, 250, 90, -12),
+                new View("edge-path", 0, -436, 870, 30, -4),
+                new View("waterfall-spray", 100, -160, -430, 261, -12),
+                new View("waterfall-landing", -300, -420, 330, 133, -10),
+                new View("waterfall-close", -420, -330, 470, 130, -14),
+                new View("waterfall-stream", -560, -240, 640, 312, -62),
+                new View("edge-grotto", 626, -222, 644, 47, -6),
+                new View("grotto-mouth", 669, -230, 680, 45, -4),
                 new View("shaft-upper", 0, -900, 0, 90, -20),
                 new View("shaft-middle", 0, -2600, 0, 90, -20),
                 new View("shaft-deep", 0, -4500, 0, 90, -20),
                 new View("shaft-bottom", 0, -6000, 0, 90, -20),
-                new View("looking-up", 0, -3000, 0, 0, 85));
+                new View("looking-up", 0, -3000, 0, 0, 85),
+                // One pair per lower layer: across the shaft, and close to its wall.
+                new View("gardens-shaft", 0, -1700, 0, 30, -30),
+                new View("gardens-wall", 220, -2000, 0, 0, -8),
+                new View("skywalls-shaft", 0, -2800, 0, 30, -25),
+                new View("skywalls-wall", 120, -3000, 0, 0, -8),
+                new View("mycelium-shaft", 0, -3700, 0, 30, -40),
+                new View("mycelium-wall", 30, -4000, 0, 0, -8),
+                new View("oceania-shaft", 0, -4560, 0, 30, -25),
+                new View("oceania-wall", 120, -4590, 0, 0, -8),
+                new View("deep-shaft", 0, -5700, 0, 30, -40),
+                new View("deep-wall", 50, -6500, 0, 0, -8));
     }
 
     /** Frames in a row the scene must be fully loaded before it counts as finished. */

@@ -19,9 +19,9 @@ Which checks are possible depends on the machine:
 | Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
 |---|---|---|
 | `./gradlew test` | yes | yes |
-| `./gradlew bench` (generation, meshing, streaming; CPU only) | yes | yes, compare runs on the same machine only |
+| `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | yes | yes, compare runs on the same machine only |
 | `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
-| `./gradlew captureViews [-Pbaseline=DIR]` (pictures of fixed views) | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, software rendering, ~1 min for all 7 |
+| `./gradlew captureViews [-Pbaseline=DIR] [-Ponly=word,...]` (pictures of fixed views; each lower layer has `<layer>-shaft` and `<layer>-wall`) | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, software rendering, ~4.5 min for all 30 |
 | `./gradlew run --args=--flythrough` (frame times) | yes | no: numbers would be meaningless |
 | Playing it | yes | no |
 

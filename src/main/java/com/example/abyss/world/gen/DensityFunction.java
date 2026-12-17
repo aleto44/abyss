@@ -92,7 +92,6 @@ public class DensityFunction {
                 int i  = ColumnNoiseCache.idx(lx, lz);
 
                 float dist = (float) Math.sqrt((double) wx * wx + (double) wz * wz);
-                cache.horizontalDist[i] = dist;
 
                 // Shaft — sample at wy=0; across 32 voxels at freq 0.005 the Y variation
                 // is 0.16 noise-units, visually indistinguishable from the XZ-only value.
@@ -106,7 +105,6 @@ public class DensityFunction {
                 float boundaryPerturbation = boundaryNoise.GetNoise(wx, 0f, wz)
                                              * (ABYSS_BOUNDARY_RADIUS * 0.1f);
                 float effBoundary          = ABYSS_BOUNDARY_RADIUS + boundaryPerturbation;
-                cache.effectiveBoundary[i] = effBoundary;
                 cache.boundaryTerm[i]      = smoothstep(effBoundary - BOUNDARY_MARGIN,
                                                         effBoundary + BOUNDARY_MARGIN,
                                                         dist);

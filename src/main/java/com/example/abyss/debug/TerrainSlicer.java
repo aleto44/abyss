@@ -5,6 +5,8 @@ import com.example.abyss.core.AbyssGame;
 import com.example.abyss.world.gen.GenConfigResolver;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.gen.island.IslandProcessor;
+import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 
@@ -38,6 +40,9 @@ import java.util.zip.GZIPOutputStream;
  * {@link ProceduralGenerator} (all feature and transition processors) and draws that plane's
  * blocks to a PNG, one colour per block type. Runs on the CPU only, on every core.
  * <p>
+ * A {@code map} is a top-down view of the island instead: the top block of every column, shaded by
+ * the lie of the land, with contour lines every 100 blocks and the sea darkening with depth.
+ * <p>
  * Each slice also gets a section in {@code report.txt} (block mix, open space and pit width per
  * layer band), and a {@code -diff.png} against the previous run of the same slice, which marks
  * blocks that appeared (green), disappeared (red) or changed type (yellow).
@@ -68,7 +73,7 @@ public final class TerrainSlicer {
         }
     }
 
-    enum Axis { X, Z, Y }
+    enum Axis { X, Z, Y, MAP }
 
     /**
      * One plane. Columns run along {@code u}: z for an x slice, x for a z or y slice, over
@@ -76,7 +81,7 @@ public final class TerrainSlicer {
      * to vMin; for a y slice z, from vMin at the top to vMax-1.
      */
     record Spec(String name, Axis axis, int at, int uMin, int uMax, int vMin, int vMax, int scale, int zoom) {
-        boolean vertical() { return axis != Axis.Y; }
+        boolean vertical() { return axis == Axis.X || axis == Axis.Z; }
         int width() { return uMax - uMin; }
         int height() { return vMax - vMin; }
         int rowOf(int v) { return vertical() ? vMax - 1 - v : v - vMin; }
@@ -85,8 +90,15 @@ public final class TerrainSlicer {
         char vName() { return vertical() ? 'y' : 'z'; }
     }
 
-    /** Generated plane plus per-row block counts over the full chunk thickness (vertical slices). */
-    record Plane(byte[] blocks, long[][] rowCounts, int chunks, double seconds) { }
+    /**
+     * Generated plane plus per-row block counts over the full chunk thickness (vertical slices).
+     * A map holds one block per picture cell, with each cell's ground height and shading.
+     */
+    record Plane(byte[] blocks, long[][] rowCounts, int chunks, double seconds, float[] heights, float[] shade) {
+        Plane(byte[] blocks, long[][] rowCounts, int chunks, double seconds) {
+            this(blocks, rowCounts, chunks, seconds, null, null);
+        }
+    }
 
     public static void main(String[] args) throws IOException {
         Map<String, String> opt = new HashMap<>();
@@ -107,23 +119,24 @@ public final class TerrainSlicer {
         report.printf("Terrain slices, seed %d%n%n", seed);
         long start = System.nanoTime();
         for (Spec s : specs) {
-            Plane p = generate(s, seed);
+            Plane p = s.axis() == Axis.MAP ? generateMap(s, seed) : generate(s, seed);
             File blocksFile = new File(out, s.name() + ".blocks");
-            byte[] previous = readBlocks(blocksFile, s);
-            writeBlocks(blocksFile, s, p.blocks());
+            byte[] previous = readBlocks(blocksFile, p.blocks().length);
+            writeBlocks(blocksFile, p.blocks());
 
-            BufferedImage img = render(s, p.blocks(), null, seed);
+            BufferedImage img = render(s, p, null, seed);
             ImageIO.write(img, "png", new File(out, s.name() + ".png"));
 
             describe(report, s, p, previous);
             File diffFile = new File(out, s.name() + "-diff.png");
             if (previous != null && !Arrays.equals(previous, p.blocks())) {
-                ImageIO.write(render(s, p.blocks(), previous, seed), "png", diffFile);
+                ImageIO.write(render(s, p, previous, seed), "png", diffFile);
             } else {
                 diffFile.delete();
             }
             report.println();
-            System.out.printf("%s: %d chunks in %.1f s%n", s.name(), p.chunks(), p.seconds());
+            System.out.printf("%s: %s in %.1f s%n", s.name(),
+                    s.axis() == Axis.MAP ? p.chunks() + " columns" : p.chunks() + " chunks", p.seconds());
         }
         report.printf("Total %.1f s%n", (System.nanoTime() - start) / 1e9);
         report.flush();
@@ -137,11 +150,19 @@ public final class TerrainSlicer {
 
     // ---------------------------------------------------------------- specs
 
-    /** Default run: the pit top to bottom along x=0, plus a horizontal cut through each layer's middle. */
+    /**
+     * Default run: a map of the island, the island cut along x=0, the pit top to bottom, and a
+     * horizontal cut through each layer below the island.
+     */
     static List<Spec> standardSpecs() {
         List<Spec> specs = new ArrayList<>();
+        specs.add(new Spec("map", Axis.MAP, 0, -4096, 4096, -4096, 4096, 8, 1));
+        specs.add(new Spec("x0-island", Axis.X, 0, -6000, 6000, -1560, 900, 6, 1));
         specs.add(new Spec("x0", Axis.X, 0, -1024, 1024, -7104, 576, 4, 1));
         for (Layer l : Layer.values()) {
+            if (l.getYStart() > IslandShape.FLOOR_Y) {
+                continue;
+            }
             int mid = (l.getYStart() + l.getYEnd()) / 2;
             specs.add(new Spec("y" + mid + "-" + l.name().toLowerCase(), Axis.Y, mid, -1024, 1024, -1024, 1024, 4, 1));
         }
@@ -149,19 +170,20 @@ public final class TerrainSlicer {
     }
 
     /**
-     * {@code --axis=x|z|y --at=N [--span=A..B] [--y=TOP..BOTTOM] [--scale=N] [--zoom=N] [--label=NAME]}.
-     * span is the horizontal extent (both x and z for a y slice); y is the extent of a vertical
-     * slice.
+     * {@code --axis=x|z|y|map --at=N [--span=A..B] [--y=TOP..BOTTOM] [--scale=N] [--zoom=N] [--label=NAME]}.
+     * span is the horizontal extent (both x and z for a y slice or a map); y is the extent of a
+     * vertical slice.
      */
     static Spec customSpec(Map<String, String> opt) {
         Axis axis = Axis.valueOf(opt.get("axis").toUpperCase());
         int at = Integer.parseInt(opt.getOrDefault("at", "0"));
-        int[] range = parseRange(opt.getOrDefault("span", "-1024..1024"));
-        int scale = Integer.parseInt(opt.getOrDefault("scale", "1"));
+        boolean map = axis == Axis.MAP;
+        int[] range = parseRange(opt.getOrDefault("span", map ? "-4096..4096" : "-1024..1024"));
+        int scale = Integer.parseInt(opt.getOrDefault("scale", map ? "8" : "1"));
         int zoom = Integer.parseInt(opt.getOrDefault("zoom", "1"));
         int uMin = Math.min(range[0], range[1]), uMax = Math.max(range[0], range[1]);
         int vMin, vMax;
-        if (axis == Axis.Y) {
+        if (!new Spec("", axis, 0, 0, 0, 0, 0, 1, 1).vertical()) {
             vMin = uMin;
             vMax = uMax;
         } else {
@@ -170,7 +192,8 @@ public final class TerrainSlicer {
             vMax = Math.max(depth[0], depth[1]);
         }
         String name = opt.getOrDefault("label",
-                axis.name().toLowerCase() + at + "_" + (axis == Axis.Y ? "" : "y" + vMax + "_" + vMin + "_")
+                map ? "map_" + uMin + "_" + uMax + "_s" + scale
+                        : axis.name().toLowerCase() + at + "_" + (axis == Axis.Y ? "" : "y" + vMax + "_" + vMin + "_")
                         + (axis == Axis.X ? "z" : "x") + uMin + "_" + uMax);
         return new Spec(name, axis, at, uMin, uMax, vMin, vMax, Math.max(1, scale), Math.max(1, zoom));
     }
@@ -206,7 +229,7 @@ public final class TerrainSlicer {
                 switch (s.axis()) {
                     case X -> gen.generateInto(data, cn, cv, cu);
                     case Z -> gen.generateInto(data, cu, cv, cn);
-                    case Y -> gen.generateInto(data, cu, cn, cv);
+                    case Y, MAP -> gen.generateInto(data, cu, cn, cv);
                 }
                 byte[] b = data.getBlocks();
                 for (int lv = 0; lv < CS; lv++) {
@@ -220,7 +243,7 @@ public final class TerrainSlicer {
                         blocks[row * w + col] = switch (s.axis()) {
                             case X -> b[(lv << 10) | (lu << 5) | ln];
                             case Z -> b[(lv << 10) | (ln << 5) | lu];
-                            case Y -> b[(ln << 10) | (lv << 5) | lu];
+                            case Y, MAP -> b[(ln << 10) | (lv << 5) | lu];
                         };
                         if (local != null) {
                             for (int t = 0; t < CS; t++) {
@@ -241,6 +264,121 @@ public final class TerrainSlicer {
         });
         int chunks = (cuMax - cuMin + 1) * (cvMax - cvMin + 1);
         return new Plane(blocks, rowCounts, chunks, (System.nanoTime() - t0) / 1e9);
+    }
+
+    // ---------------------------------------------------------------- map
+
+    /** The top block of each map cell's centre column, straight from the island. */
+    static Plane generateMap(Spec s, long seed) {
+        int sc = s.scale();
+        int cw = (s.width() + sc - 1) / sc, ch = (s.height() + sc - 1) / sc;
+        byte[] blocks = new byte[cw * ch];
+        float[] heights = new float[cw * ch];
+        ThreadLocal<IslandProcessor> islands = ThreadLocal.withInitial(() -> new IslandProcessor(seed));
+        long t0 = System.nanoTime();
+        IntStream.range(0, ch).parallel().forEach(r -> {
+            IslandProcessor island = islands.get();
+            int z = s.vMin() + r * sc + sc / 2;
+            for (int c = 0; c < cw; c++) {
+                int x = s.uMin() + c * sc + sc / 2;
+                IslandProcessor.Column col = island.column(x, z, sc);
+                int top = (int) Math.floor(col.height());
+                VoxelType t = top < IslandShape.SEA_LEVEL ? VoxelType.SEA : island.typeAt(col, top, sc);
+                blocks[r * cw + c] = t.id();
+                heights[r * cw + c] = col.height();
+            }
+        });
+        float[] shade = new float[cw * ch];
+        // Light from the north-west and above.
+        float lx = -0.5f, ly = 0.75f, lz = -0.45f;
+        float ll = (float) Math.sqrt(lx * lx + ly * ly + lz * lz);
+        lx /= ll; ly /= ll; lz /= ll;
+        for (int r = 0; r < ch; r++) {
+            for (int c = 0; c < cw; c++) {
+                int i = r * cw + c;
+                float hc = heights[i];
+                if (blocks[i] == VoxelType.SEA.id()) {
+                    shade[i] = 1f - 0.6f * Math.min(1f, -hc / 170f);
+                    continue;
+                }
+                if (blocks[i] == VoxelType.AIR.id()) {
+                    shade[i] = 0f;
+                    continue;
+                }
+                float gx = (heights[r * cw + Math.min(cw - 1, c + 1)] - heights[r * cw + Math.max(0, c - 1)]) / (2f * sc);
+                float gz = (heights[Math.min(ch - 1, r + 1) * cw + c] - heights[Math.max(0, r - 1) * cw + c]) / (2f * sc);
+                float nl = (float) Math.sqrt(gx * gx + 1 + gz * gz);
+                float dot = (-gx * lx + ly - gz * lz) / nl;
+                float k = Math.max(0.45f, Math.min(1.35f, 1f + 1.4f * (dot - ly)));
+                boolean contour = c + 1 < cw && r + 1 < ch && hc > 0
+                        && (Math.floorDiv((int) hc, 100) != Math.floorDiv((int) heights[i + 1], 100)
+                        || Math.floorDiv((int) hc, 100) != Math.floorDiv((int) heights[i + cw], 100));
+                shade[i] = contour ? k * 0.72f : k;
+            }
+        }
+        return new Plane(blocks, null, cw * ch, (System.nanoTime() - t0) / 1e9, heights, shade);
+    }
+
+    static void describeMap(PrintWriter rep, Spec s, Plane p, byte[] previous) {
+        int sc = s.scale();
+        int cw = (s.width() + sc - 1) / sc, ch = (s.height() + sc - 1) / sc;
+        byte[] b = p.blocks();
+        float[] h = p.heights();
+        rep.printf("[%s] map, x %d..%d, z %d..%d, %d blocks/px: %d columns in %.1f s%n",
+                s.name(), s.uMin(), s.uMax(), s.vMin(), s.vMax(), sc, p.chunks(), p.seconds());
+        if (previous == null) {
+            rep.println("  no previous run of this map to compare with");
+        } else {
+            int changed = 0;
+            for (int i = 0; i < b.length; i++) if (previous[i] != b[i]) changed++;
+            rep.printf("  since last run: %s%n", changed == 0 ? "no change"
+                    : String.format("%,d of %,d cells have a different top block (%.1f%%)", changed, b.length, 100.0 * changed / b.length));
+        }
+        long land = 0;
+        int best = 0;
+        long[] counts = new long[TYPES];
+        for (int i = 0; i < b.length; i++) {
+            counts[b[i] & 0xFF]++;
+            if (h[i] >= IslandShape.SEA_LEVEL) land++;
+            if (h[i] > h[best]) best = i;
+        }
+        rep.printf("  land %.1f km2; highest point %.0f at x %d, z %d%n", land * sc * (double) sc / 1e6, h[best],
+                s.uMin() + (best % cw) * sc, s.vMin() + (best / cw) * sc);
+        long ground = b.length - counts[VoxelType.SEA.ordinal()] - counts[VoxelType.AIR.ordinal()];
+        rep.printf("  top blocks on land: %s%n", topSolids(counts, ground));
+        // Along 32 directions from the centre: pit edge, ring height, crest, coast.
+        int dirs = 32;
+        float[] pit = new float[dirs], ring = new float[dirs], crest = new float[dirs], crestR = new float[dirs], coast = new float[dirs];
+        int cx = -s.uMin() / sc, cz = -s.vMin() / sc;
+        for (int d = 0; d < dirs; d++) {
+            double ang = 2 * Math.PI * d / dirs;
+            pit[d] = Float.NaN; coast[d] = Float.NaN;
+            float ringSum = 0; int ringN = 0;
+            for (int step = 0; ; step++) {
+                int c = cx + (int) Math.round(Math.cos(ang) * step), r = cz + (int) Math.round(Math.sin(ang) * step);
+                if (c < 0 || c >= cw || r < 0 || r >= ch) break;
+                int i = r * cw + c;
+                float dist = step * sc;
+                if (Float.isNaN(pit[d]) && b[i] != VoxelType.AIR.id()) pit[d] = dist;
+                if (!Float.isNaN(pit[d]) && dist < pit[d] + 300) { ringSum += h[i]; ringN++; }
+                if (dist > 600 && dist < 2000 && h[i] > crest[d]) { crest[d] = h[i]; crestR[d] = dist; }
+                if (dist > IslandShape.DRY_RADIUS && Float.isNaN(coast[d]) && h[i] < IslandShape.SEA_LEVEL) coast[d] = dist;
+            }
+            ring[d] = ringN == 0 ? Float.NaN : ringSum / ringN;
+        }
+        rep.printf("  pit edge from centre: %s%n", spread(pit));
+        rep.printf("  ring height (first 300 blocks out from the pit): %s%n", spread(ring));
+        rep.printf("  crest height: %s, at %s from centre%n", spread(crest), spread(crestR));
+        rep.printf("  coast from centre: %s%n", spread(coast));
+    }
+
+    private static String spread(float[] v) {
+        float[] a = v.clone();
+        Arrays.sort(a);
+        int n = 0;
+        while (n < a.length && !Float.isNaN(a[n])) n++;
+        if (n == 0) return "none found";
+        return String.format("min %.0f, median %.0f, max %.0f%s", a[0], a[n / 2], a[n - 1], n < a.length ? " (" + (a.length - n) + " directions missing)" : "");
     }
 
     // ---------------------------------------------------------------- report
@@ -270,6 +408,10 @@ public final class TerrainSlicer {
     }
 
     static void describe(PrintWriter rep, Spec s, Plane p, byte[] previous) {
+        if (s.axis() == Axis.MAP) {
+            describeMap(rep, s, p, previous);
+            return;
+        }
         int w = s.width(), h = s.height();
         byte[] b = p.blocks();
         rep.printf("[%s] %s=%d, %c %d..%d, %c %d..%d, %d block(s)/px x%d: %d chunks in %.1f s%n",
@@ -406,11 +548,11 @@ public final class TerrainSlicer {
         return codes;
     }
 
-    private static byte[] readBlocks(File f, Spec s) {
+    private static byte[] readBlocks(File f, int length) {
         if (!f.isFile()) return null;
         try (DataInputStream in = new DataInputStream(new GZIPInputStream(new FileInputStream(f)))) {
-            if (in.readInt() != s.width() || in.readInt() != s.height()) return null;
-            byte[] b = new byte[s.width() * s.height()];
+            if (in.readInt() != length) return null;
+            byte[] b = new byte[length];
             in.readFully(b);
             return b;
         } catch (IOException e) {
@@ -418,10 +560,9 @@ public final class TerrainSlicer {
         }
     }
 
-    private static void writeBlocks(File f, Spec s, byte[] b) throws IOException {
+    private static void writeBlocks(File f, byte[] b) throws IOException {
         try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(new FileOutputStream(f)))) {
-            out.writeInt(s.width());
-            out.writeInt(s.height());
+            out.writeInt(b.length);
             out.write(b);
         }
     }
@@ -431,11 +572,20 @@ public final class TerrainSlicer {
     private static final int LEFT = 200, TOP = 34, RIGHT = 170, BOTTOM = 40;
 
     /** Draws the slice; with {@code previous}, draws the changes over a dimmed grey copy instead. */
-    static BufferedImage render(Spec s, byte[] blocks, byte[] previous, long seed) {
+    static BufferedImage render(Spec s, Plane plane, byte[] previous, long seed) {
+        byte[] blocks = plane.blocks();
         int w = s.width(), h = s.height(), sc = s.scale(), zm = s.zoom();
         int cw = (w + sc - 1) / sc, ch = (h + sc - 1) / sc;
-        int[] cells = previous == null ? downsampleTypes(blocks, w, h, sc) : downsampleDiff(diffCodes(previous, blocks), w, h, sc);
-        int[] types = previous == null ? cells : downsampleTypes(blocks, w, h, sc);
+        boolean map = s.axis() == Axis.MAP;
+        int[] cells, types;
+        if (map) {
+            types = new int[blocks.length];
+            for (int i = 0; i < blocks.length; i++) types[i] = blocks[i] & 0xFF;
+            cells = previous == null ? types : diffCodes(previous, blocks);
+        } else {
+            cells = previous == null ? downsampleTypes(blocks, w, h, sc) : downsampleDiff(diffCodes(previous, blocks), w, h, sc);
+            types = previous == null ? cells : downsampleTypes(blocks, w, h, sc);
+        }
 
         int iw = LEFT + cw * zm + RIGHT, ih = TOP + ch * zm + BOTTOM;
         BufferedImage img = new BufferedImage(iw, ih, BufferedImage.TYPE_INT_RGB);
@@ -451,6 +601,10 @@ public final class TerrainSlicer {
                 if (previous != null) {
                     int code = cells[r * cw + c];
                     rgb = code == 1 ? 0x30E050 : code == 2 ? 0xFF3030 : code == 3 ? 0xFFD020 : dimGrey(RGB[t]);
+                } else if (map) {
+                    rgb = RGB[t];
+                    float k = plane.shade()[r * cw + c];
+                    rgb = scaleRgb(rgb, k);
                 } else {
                     rgb = RGB[t];
                     if (s.vertical() && VoxelType.isSolid(t)) {
@@ -517,6 +671,13 @@ public final class TerrainSlicer {
 
         if (s.vertical()) {
             drawLayers(g, s, pxPerBlock, imgW);
+        } else if (map) {
+            g.setColor(new java.awt.Color(0xC8CCD4));
+            int ty = TOP + 20;
+            for (String line : new String[]{"top block of each column", "lit from the north-west", "contours every 100", "black: the pit"}) {
+                g.drawString(line, 8, ty);
+                ty += 16;
+            }
         } else {
             // Configured shaft radius at this depth, centred on (0,0).
             float radius = GenConfigResolver.DEFAULT.resolve(s.at(), Layer.forY(s.at())).shaftDiameter() / 2f;
@@ -657,6 +818,13 @@ public final class TerrainSlicer {
         int r = Math.round(((rgb >> 16) & 255) * (1 - t) + ((other >> 16) & 255) * t);
         int g = Math.round(((rgb >> 8) & 255) * (1 - t) + ((other >> 8) & 255) * t);
         int b = Math.round((rgb & 255) * (1 - t) + (other & 255) * t);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    private static int scaleRgb(int rgb, float k) {
+        int r = Math.min(255, Math.round(((rgb >> 16) & 255) * k));
+        int g = Math.min(255, Math.round(((rgb >> 8) & 255) * k));
+        int b = Math.min(255, Math.round((rgb & 255) * k));
         return (r << 16) | (g << 8) | b;
     }
 

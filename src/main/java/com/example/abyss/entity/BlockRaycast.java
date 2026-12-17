@@ -39,7 +39,7 @@ public final class BlockRaycast {
             if (id == World.UNLOADED) {
                 return null;
             }
-            boolean targetable = id != VoxelType.AIR.id() && id != VoxelType.WATER.id();
+            boolean targetable = id != VoxelType.AIR.id() && !VoxelType.isWater(id);
             if (targetable) {
                 return new Hit(bx, by, bz, nx, ny, nz, id);
             }

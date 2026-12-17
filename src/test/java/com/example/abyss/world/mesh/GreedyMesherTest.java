@@ -4,6 +4,8 @@ import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class GreedyMesherTest {
@@ -80,6 +82,70 @@ class GreedyMesherTest {
         hood[18] = Chunk.uniform(0, 1, 0, VoxelType.STONE);
         ChunkMeshData occluded = new GreedyMesher().mesh(hood);
         assertTrue(occluded.opaqueQuads() > 1, "stone diagonally above darkens one corner, splitting the quad");
+    }
+
+    /** Lower half stone, upper half air, with stone below and beside it. */
+    private static Chunk[] halfStoneInStone() {
+        byte[] blocks = new byte[Chunk.VOLUME];
+        for (int y = 0; y < 16; y++) {
+            for (int z = 0; z < 32; z++) {
+                for (int x = 0; x < 32; x++) {
+                    blocks[Chunk.index(x, y, z)] = VoxelType.STONE.id();
+                }
+            }
+        }
+        Chunk[] hood = new Chunk[27];
+        for (int i = 0; i < 27; i++) {
+            hood[i] = Chunk.uniform(0, 0, 0, i < 18 ? VoxelType.STONE : VoxelType.AIR);
+        }
+        hood[13] = Chunk.fromBlocks(0, 0, 0, blocks);
+        return hood;
+    }
+
+    private static byte[] coarserOf(VoxelType type) {
+        byte[] coarser = new byte[18 * 18 * 18];
+        Arrays.fill(coarser, type.id());
+        return coarser;
+    }
+
+    private static int side(ChunkMeshData mesh, int face) {
+        return mesh.borderStart()[face + 1] - mesh.borderStart()[face];
+    }
+
+    @Test
+    void noCoarserLevelMeansNoBorders() {
+        ChunkMeshData mesh = new GreedyMesher().mesh(halfStoneInStone());
+        assertEquals(mesh.opaqueQuads(), mesh.allOpaqueQuads());
+    }
+
+    @Test
+    void rockMeetingOpenCoarseTerrainGetsLids() {
+        GreedyMesher mesher = new GreedyMesher();
+        mesher.setCoarser(coarserOf(VoxelType.AIR));
+        ChunkMeshData mesh = mesher.mesh(halfStoneInStone());
+        // The stone half's faces on the four sides and the bottom are hidden by the
+        // neighbouring stone, but beyond them the coarser level is open.
+        for (int face : new int[]{0, 1, 3, 4, 5}) {
+            assertEquals(1, side(mesh, face), "one lid on side " + face);
+        }
+        assertEquals(0, side(mesh, 2), "the top is open air: nothing to close");
+    }
+
+    @Test
+    void openSpaceMeetingCoarseRockGetsCaps() {
+        GreedyMesher mesher = new GreedyMesher();
+        mesher.setCoarser(coarserOf(VoxelType.STONE));
+        ChunkMeshData mesh = mesher.mesh(halfStoneInStone());
+        // The air half is open towards the coarser rock on the four sides and the top.
+        for (int face : new int[]{0, 1, 2, 4, 5}) {
+            assertEquals(1, side(mesh, face), "one cap on side " + face);
+        }
+        assertEquals(0, side(mesh, 3), "stone meets stone at the bottom");
+        int[] v = mesh.vertices();
+        int topCap = mesh.borderStart()[2] * ChunkMeshData.INTS_PER_QUAD;
+        assertEquals(3, v[topCap] >>> 24, "the top cap faces down, into the chunk");
+        assertEquals(32, (v[topCap] >> 8) & 0xFF, "on the chunk's top plane");
+        assertEquals(VoxelType.STONE.id(), v[topCap + 1] & 0xFF, "in the coarser level's material");
     }
 
     @Test

@@ -22,7 +22,9 @@ import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.RenderStats;
+import com.example.abyss.render.OceanRenderer;
 import com.example.abyss.render.SceneTarget;
+import com.example.abyss.render.SkyRenderer;
 import com.example.abyss.render.WorldRenderer;
 import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
@@ -50,7 +52,7 @@ public final class AbyssGame extends ApplicationAdapter {
     private static final int MAX_TICKS_PER_FRAME = 5;
     private static final float REACH = 7f;
     private static final float MOUSE_SENSITIVITY = 0.12f;
-    private static final double SPAWN_X = 700.5;
+    private static final double SPAWN_X = 1250.5;
     private static final double SPAWN_Y = 160;
     private static final double SPAWN_Z = 0.5;
 
@@ -68,6 +70,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private LodStreamer lodStreamer;
     private WorldRenderer renderer;
     private SceneTarget sceneTarget;
+    private SkyRenderer sky;
+    private OceanRenderer ocean;
     private final Camera camera = new Camera();
     private final Atmosphere atmosphere = new Atmosphere();
     private Player player;
@@ -115,12 +119,18 @@ public final class AbyssGame extends ApplicationAdapter {
      * then exits; see {@link ViewCapture}.
      *
      * @param views name, x, y, z, yaw, pitch per view; null for the standard set
+     * @param only   if not null, keep only the standard views whose names contain one of these
      * @param baselineDir pictures to compare against, or null
      */
-    public static AbyssGame forCapture(List<String[]> views, java.nio.file.Path outDir, java.nio.file.Path baselineDir) {
+    public static AbyssGame forCapture(List<String[]> views, List<String> only,
+                                       java.nio.file.Path outDir, java.nio.file.Path baselineDir) {
         List<ViewCapture.View> list = new ArrayList<>();
         if (views == null) {
-            list.addAll(ViewCapture.standardViews());
+            for (ViewCapture.View view : ViewCapture.standardViews()) {
+                if (only == null || only.stream().anyMatch(word -> view.name().contains(word.trim()))) {
+                    list.add(view);
+                }
+            }
         } else {
             for (String[] v : views) {
                 list.add(new ViewCapture.View(v[0], Float.parseFloat(v[1]), Float.parseFloat(v[2]),
@@ -144,6 +154,9 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.setNearMeshedQuery(streamer::isMeshedInRange);
         lodStreamer = new LodStreamer(jobs, renderer, () -> new ProceduralGenerator(SEED));
         sceneTarget = new SceneTarget();
+        sky = new SkyRenderer();
+        ocean = new OceanRenderer();
+        renderer.setOcean(ocean, sceneTarget);
         camera.reversedZ = sceneTarget.isReversedZ();
         Gdx.app.log("Abyss", "Depth: " + (camera.reversedZ ? "reversed float (clip control)" : "standard"));
         player = new Player(SPAWN_X, SPAWN_Y, SPAWN_Z);
@@ -238,9 +251,12 @@ public final class AbyssGame extends ApplicationAdapter {
         }
 
         renderScope.begin();
-        atmosphere.update(camera.position.y, reachBlocks());
+        ocean.tick(dt);
+        renderer.tick(dt);
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea());
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
                 atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
+        sky.render(camera, atmosphere);
         gpuTimer.begin();
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         gpuTimer.end();
@@ -273,8 +289,11 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         int width = Gdx.graphics.getBackBufferWidth();
         int height = Gdx.graphics.getBackBufferHeight();
-        atmosphere.update(camera.position.y, reachBlocks());
+        ocean.setTime(10f); // the same waves in every run, so pictures can be compared
+        renderer.setTime(10f);
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea());
         sceneTarget.begin(width, height, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
+        sky.render(camera, atmosphere);
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         Gdx.gl.glFinish();
         Pixmap frame = ViewCapture.readFrame(width, height);
@@ -290,10 +309,18 @@ public final class AbyssGame extends ApplicationAdapter {
         }
     }
 
+    /** Whether the camera is in the sea or in still water (not a waterfall's thin sheet). */
+    private boolean cameraInSea() {
+        int block = world.getBlock((int) Math.floor(camera.position.x), (int) Math.floor(camera.position.y),
+                (int) Math.floor(camera.position.z));
+        return block == VoxelType.SEA.id() || block == VoxelType.WATER.id();
+    }
+
     private void updateCamera(float alpha) {
         camera.position.set(
                 (float) MathUtils.lerp((float) player.prevX, (float) player.x, alpha),
-                (float) (MathUtils.lerp((float) player.prevY, (float) player.y, alpha) + Player.EYE_HEIGHT),
+                (float) (MathUtils.lerp((float) player.prevY, (float) player.y, alpha) + Player.EYE_HEIGHT
+                        + MathUtils.lerp(player.prevStepOffset, player.stepOffset, alpha)),
                 (float) MathUtils.lerp((float) player.prevZ, (float) player.z, alpha));
         camera.yawDegrees = player.yaw;
         camera.pitchDegrees = player.pitch;
@@ -527,6 +554,8 @@ public final class AbyssGame extends ApplicationAdapter {
         jobs.shutdown();
         renderer.dispose();
         sceneTarget.dispose();
+        sky.dispose();
+        ocean.dispose();
         gpuTimer.dispose();
         batch.dispose();
         font.dispose();

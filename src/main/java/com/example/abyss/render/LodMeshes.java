@@ -3,6 +3,7 @@ package com.example.abyss.render;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.LongMap;
 import com.badlogic.gdx.utils.Queue;
+import com.example.abyss.world.chunk.ChunkConnectivity;
 import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.lod.LodLayout;
 import com.example.abyss.world.mesh.ChunkMeshData;
@@ -27,6 +28,9 @@ import static org.lwjgl.opengl.GL33.*;
  * </ul>
  * So while finer terrain is still loading, the coarse version fills the gap, and once it has
  * loaded the coarse octant disappears with no overlap.
+ * <p>
+ * A side of a chunk whose neighbour is drawn by a coarser level also draws its border (see
+ * {@code GreedyMesher}), so rock and caves meet the coarser terrain with faces and no holes.
  */
 final class LodMeshes {
 
@@ -41,9 +45,13 @@ final class LodMeshes {
         int vao;
         int vbo;
         int[] opaqueStart;
+        int[] borderStart;
         int[] transparentStart;
         int bytes;
         int drawMask;
+        /** {@link #uncoveredOctants} for frame {@link #maskFrame}. */
+        int mask;
+        int maskFrame = -1;
 
         GpuLod(int level, long pos) {
             this.level = level;
@@ -70,6 +78,7 @@ final class LodMeshes {
     private IntBuffer staging = BufferUtils.createIntBuffer(1 << 16);
     private LongPredicate l0Displayed = pos -> false;
     private LodLayout layout;
+    private int frame;
 
     long gpuBytes;
     final long[] gpuBytesByLevel = new long[LodLayout.LEVELS + 1];
@@ -187,6 +196,7 @@ final class LodMeshes {
         gpuBytesByLevel[level] += mesh.byteSize() - lod.bytes;
         lod.bytes = mesh.byteSize();
         lod.opaqueStart = mesh.opaqueStart();
+        lod.borderStart = mesh.borderStart();
         lod.transparentStart = mesh.transparentStart();
     }
 
@@ -242,9 +252,37 @@ final class LodMeshes {
     // Drawing
     // ------------------------------------------------------------------
 
+    /** {@link #uncoveredOctants}, computed once per frame. */
+    private int drawnOctants(GpuLod lod) {
+        if (lod.maskFrame != frame) {
+            lod.mask = uncoveredOctants(lod);
+            lod.maskFrame = frame;
+        }
+        return lod.mask;
+    }
+
+    /** Bit d set when the neighbour on side d is drawn by a coarser level, not by this one. */
+    private int coarserSides(GpuLod lod) {
+        if (lod.level == LodLayout.LEVELS) {
+            return 0;
+        }
+        int x = ChunkPos.x(lod.pos);
+        int y = ChunkPos.y(lod.pos);
+        int z = ChunkPos.z(lod.pos);
+        int sides = 0;
+        for (int d = 0; d < 6; d++) {
+            int[] step = ChunkConnectivity.FACE_DIRS[d];
+            if (!isDisplayed(lod.level, x + step[0], y + step[1], z + step[2])) {
+                sides |= 1 << d;
+            }
+        }
+        return sides;
+    }
+
     /** Picks the coarse chunks to draw this frame, finest level first. */
     void collectVisible(Camera camera) {
         visible.clear();
+        frame++;
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
             float half = LodLayout.chunkSize(level) / 2f;
             for (GpuLod lod : slots[level].values()) {
@@ -257,7 +295,7 @@ final class LodMeshes {
                 if (!camera.frustum.boundsInFrustum(cx, cy, cz, half, half, half)) {
                     continue;
                 }
-                int mask = uncoveredOctants(lod);
+                int mask = drawnOctants(lod);
                 if (mask == 0) {
                     continue;
                 }
@@ -275,6 +313,7 @@ final class LodMeshes {
             GpuLod lod = visible.get(i);
             bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
             drawRuns(lod.drawMask, lod.opaqueStart, 0);
+            drawBorders(lod.borderStart, coarserSides(lod));
             drawnChunks++;
         }
     }
@@ -286,7 +325,33 @@ final class LodMeshes {
                 continue;
             }
             bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
-            drawRuns(lod.drawMask, lod.transparentStart, lod.opaqueStart[8]);
+            drawRuns(lod.drawMask, lod.transparentStart, lod.borderStart[6]);
+        }
+    }
+
+    /** Draws the borders of the sides set in {@code sides}, merging neighbouring ones. */
+    private void drawBorders(int[] borderStart, int sides) {
+        int d = 0;
+        while (d < 6) {
+            if ((sides & (1 << d)) == 0) {
+                d++;
+                continue;
+            }
+            int end = d;
+            while (end < 6 && (sides & (1 << end)) != 0) {
+                end++;
+            }
+            drawQuads(borderStart[d], borderStart[end], 0);
+            d = end;
+        }
+    }
+
+    private void drawQuads(int start, int end, int quadBase) {
+        int quads = end - start;
+        if (quads > 0) {
+            glDrawElementsBaseVertex(GL_TRIANGLES, quads * 6, GL_UNSIGNED_INT, 0L, (quadBase + start) * 4);
+            drawCalls++;
+            drawnQuads += quads;
         }
     }
 

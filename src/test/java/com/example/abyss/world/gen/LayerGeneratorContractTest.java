@@ -1,0 +1,136 @@
+package com.example.abyss.world.gen;
+
+import com.example.abyss.world.voxel.VoxelData;
+import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * What every {@link LayerGenerator} must do, checked for each layer: a new layer's generator
+ * passes these before it replaces the old one.
+ */
+class LayerGeneratorContractTest {
+
+    private static final long SEED = 42L;
+    private static final int SIZE = VoxelData.SIZE;
+
+    @Test
+    void everyLayerHasAGenerator() {
+        ProceduralGenerator generator = new ProceduralGenerator(SEED);
+        for (Layer layer : Layer.values()) {
+            assertNotNull(generator.generatorFor(layer), layer.name());
+        }
+    }
+
+    /** Chunks across each layer's shaft wall, at its top, middle and bottom. */
+    private static List<int[]> sampleChunks() {
+        List<int[]> chunks = new ArrayList<>();
+        for (Layer layer : Layer.values()) {
+            int[] ys = {layer.getYStart() - 1, (layer.getYStart() + layer.getYEnd()) / 2, layer.getYEnd() + 1};
+            for (int y : ys) {
+                int r = Math.round(ShaftLight.radius(y));
+                chunks.add(new int[]{Math.floorDiv(r, SIZE), Math.floorDiv(y, SIZE), 0});
+                chunks.add(new int[]{0, Math.floorDiv(y, SIZE), Math.floorDiv(-r, SIZE)});
+            }
+        }
+        return chunks;
+    }
+
+    @Test
+    void sameBlocksWhateverOrderChunksAreMadeIn() {
+        List<int[]> chunks = sampleChunks();
+        ProceduralGenerator forward = new ProceduralGenerator(SEED);
+        ProceduralGenerator backward = new ProceduralGenerator(SEED);
+        List<byte[]> first = new ArrayList<>();
+        for (int[] c : chunks) {
+            first.add(forward.generateChunk(c[0], c[1], c[2]).getBlocks().clone());
+        }
+        VoxelData reused = new VoxelData();
+        for (int i = chunks.size() - 1; i >= 0; i--) {
+            int[] c = chunks.get(i);
+            backward.generateInto(reused, c[0], c[1], c[2]);
+            assertArrayEquals(first.get(i), reused.getBlocks(),
+                    "chunk (" + c[0] + ", " + c[1] + ", " + c[2] + ") depends on what was made before it");
+        }
+    }
+
+    @Test
+    void distantSamplesAreDeterministicToo() {
+        ProceduralGenerator a = new ProceduralGenerator(SEED);
+        ProceduralGenerator b = new ProceduralGenerator(SEED);
+        byte[] outA = new byte[34 * 34 * 34];
+        byte[] outB = new byte[34 * 34 * 34];
+        for (Layer layer : Layer.values()) {
+            int y = (layer.getYStart() + layer.getYEnd()) / 2;
+            for (int stride = 2; stride <= 8; stride *= 2) {
+                int size = SIZE * stride;
+                int baseY = Math.floorDiv(y, size) * size;
+                a.sampleCoarse(0, baseY, 0, stride, outA);
+                a.sampleCoarse(size, baseY - size, size, stride, outB);
+                b.sampleCoarse(0, baseY, 0, stride, outB);
+                assertArrayEquals(outA, outB, layer + " stride " + stride);
+            }
+        }
+    }
+
+    /**
+     * Where two layers meet, the shaft is mostly open on both sides of the boundary, so neither
+     * layer's generator closes it off from the other. Things may hang in it (Hanging Gardens'
+     * islands fill about 15%), but it is never walled off.
+     */
+    @Test
+    void shaftStaysOpenAcrossEveryLayerBoundary() {
+        ProceduralGenerator generator = new ProceduralGenerator(SEED);
+        Layer[] layers = Layer.values();
+        for (int i = 0; i < layers.length - 1; i++) {
+            int boundary = layers[i].getYEnd();
+            for (int y : new int[]{boundary + 4, boundary - 4}) {
+                float reach = 0.4f * ShaftLight.radius(y);
+                int open = 0;
+                int total = 0;
+                VoxelData chunk = null;
+                int loaded = Integer.MIN_VALUE;
+                for (int x = -(int) reach; x <= reach; x += 4) {
+                    for (int z = -(int) reach; z <= reach; z += 4) {
+                        if (x * x + z * z > reach * reach) {
+                            continue;
+                        }
+                        int cx = Math.floorDiv(x, SIZE);
+                        int cz = Math.floorDiv(z, SIZE);
+                        int key = cx * 4096 + cz;
+                        if (key != loaded) {
+                            chunk = generator.generateChunk(cx, Math.floorDiv(y, SIZE), cz);
+                            loaded = key;
+                        }
+                        VoxelType type = chunk.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));
+                        open += type.isSolid() ? 0 : 1;
+                        total++;
+                    }
+                }
+                assertTrue(open >= 0.75 * total, layers[i] + "/" + layers[i + 1] + " at y=" + y + ": only "
+                        + open + " of " + total + " points near the axis are open");
+            }
+        }
+    }
+
+    @Test
+    void sampleRowsAreSplitBetweenGeneratorsWithoutGaps() {
+        // A grid straddling the island's floor: rows above come from the island, rows below from
+        // the layer underneath; every row must be written.
+        ProceduralGenerator generator = new ProceduralGenerator(SEED);
+        byte[] out = new byte[34 * 34 * 34];
+        java.util.Arrays.fill(out, (byte) -1);
+        generator.sampleCoarse(900, -1600, 0, 8, out);
+        for (byte b : out) {
+            assertTrue(b >= 0 && b < VoxelType.count(), "unwritten sample");
+        }
+        assertEquals(34 * 34 * 34, out.length);
+    }
+}

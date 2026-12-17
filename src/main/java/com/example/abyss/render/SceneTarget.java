@@ -14,6 +14,9 @@ import static org.lwjgl.opengl.GL33.*;
  * flicker through each other.
  * <p>
  * Without clip control it draws straight to the window with an ordinary depth buffer.
+ * <p>
+ * {@link #copyDepth} copies the depth so far into a texture, for the sea to see how deep the
+ * water under each pixel is.
  */
 public final class SceneTarget {
 
@@ -21,6 +24,8 @@ public final class SceneTarget {
     private int framebuffer;
     private int colorBuffer;
     private int depthBuffer;
+    private int depthCopy;
+    private int depthCopyFramebuffer;
     private int width;
     private int height;
 
@@ -63,6 +68,21 @@ public final class SceneTarget {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 
+    /**
+     * Copies the scene's depth so far into a texture and returns it (the target stays bound),
+     * or 0 when drawing straight to the window.
+     */
+    public int copyDepth() {
+        if (!reversedZ) {
+            return 0;
+        }
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthCopyFramebuffer);
+        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        return depthCopy;
+    }
+
     private void ensureSize(int w, int h) {
         if (framebuffer != 0 && w == width && h == height) {
             return;
@@ -86,6 +106,26 @@ public final class SceneTarget {
         if (status != GL_FRAMEBUFFER_COMPLETE) {
             throw new IllegalStateException("Scene framebuffer incomplete: 0x" + Integer.toHexString(status));
         }
+
+        depthCopy = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, depthCopy);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32F, width, height, 0, GL_DEPTH_COMPONENT, GL_FLOAT, (java.nio.ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        depthCopyFramebuffer = glGenFramebuffers();
+        glBindFramebuffer(GL_FRAMEBUFFER, depthCopyFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthCopy, 0);
+        glDrawBuffer(GL_NONE);
+        glReadBuffer(GL_NONE);
+        status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            throw new IllegalStateException("Depth copy framebuffer incomplete: 0x" + Integer.toHexString(status));
+        }
     }
 
     public void dispose() {
@@ -93,6 +133,8 @@ public final class SceneTarget {
             glDeleteFramebuffers(framebuffer);
             glDeleteRenderbuffers(colorBuffer);
             glDeleteRenderbuffers(depthBuffer);
+            glDeleteFramebuffers(depthCopyFramebuffer);
+            glDeleteTextures(depthCopy);
             framebuffer = 0;
         }
     }

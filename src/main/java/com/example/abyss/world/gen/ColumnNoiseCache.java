@@ -10,7 +10,6 @@ import com.example.abyss.world.voxel.VoxelData;
  * only on world X and Z, or vary so slowly in Y across 32 voxels that caching at
  * the XZ plane is a safe approximation:
  * <ul>
- *   <li>{@code horizontalDist} — pure XZ, contains an expensive {@code Math.sqrt}</li>
  *   <li>{@code shaftNoise} — frequency 0.005, moves only 0.16 noise-units across 32 Y voxels</li>
  *   <li>{@code boundaryNoise} — frequency 0.003, moves only 0.096 noise-units across 32 Y voxels</li>
  *   <li>{@code typeNoise} — frequency 0.04, XZ-dominant jitter for voxel type banding</li>
@@ -29,9 +28,6 @@ public class ColumnNoiseCache {
     static final int SIZE = VoxelData.SIZE; // 32
     private static final int AREA = SIZE * SIZE; // 1024
 
-    /** Precomputed {@code horizontalDist = sqrt(wx² + wz²)} per XZ column. */
-    final float[] horizontalDist = new float[AREA];
-
     /**
      * Precomputed shaft term {@code (1 - smoothstep(effectiveRadius ± SHAFT_MARGIN, dist))}
      * per XZ column.
@@ -43,12 +39,6 @@ public class ColumnNoiseCache {
      * per XZ column.
      */
     final float[] boundaryTerm = new float[AREA];
-
-    /**
-     * Precomputed {@code effectiveBoundary = ABYSS_BOUNDARY_RADIUS + perturbation} per XZ column.
-     * Needed separately by the surface-ocean check in {@link VoxelTypeResolver#resolveCached}.
-     */
-    final float[] effectiveBoundary = new float[AREA];
 
     /**
      * Precomputed type jitter {@code typeNoise * (SURFACE_SHELL_DEPTH * 0.4f)} per XZ column.

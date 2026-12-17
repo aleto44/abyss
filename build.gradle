@@ -43,16 +43,18 @@ application {
     applicationDefaultJvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
 }
 
-// Headless engine benchmark: ./gradlew bench
+// Headless engine benchmark: ./gradlew bench [-Players=mycelium,oceania]
 tasks.register('bench', JavaExec) {
     group = 'verification'
-    description = 'Measures chunk generation, meshing and streaming throughput.'
+    description = 'Measures chunk generation, meshing and streaming throughput at one spot per layer.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.example.abyss.debug.EngineBenchmark'
     jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def layers = project.findProperty('layers')
+    args = layers ? ["--layers=${layers}"] : []
 }
 
-// Headless rendering check: ./gradlew captureViews [-Pbaseline=DIR]
+// Headless rendering check: ./gradlew captureViews [-Pbaseline=DIR] [-Ponly=gardens,shaft]
 // Renders the standard views in a hidden window to build/captures/*.png plus report.txt,
 // and with a baseline fails if a picture changed. On a Linux box with no monitor, run it
 // under xvfb-run (Mesa renders it in software).
@@ -64,7 +66,8 @@ tasks.register('captureViews', JavaExec) {
     jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
     def outDir = layout.buildDirectory.dir('captures').get().asFile
     def baseline = project.findProperty('baseline')
-    args = ["--capture=${outDir}"] + (baseline ? ["--baseline=${file(baseline)}"] : [])
+    def only = project.findProperty('only')
+    args = ["--capture=${outDir}"] + (baseline ? ["--baseline=${file(baseline)}"] : []) + (only ? ["--only=${only}"] : [])
 }
 
 // Terrain slices without a window: ./gradlew slice [-Paxis=x|z|y -Pat=N -Pspan=A..B -Py=TOP..BOTTOM -Pscale=N -Pzoom=N]

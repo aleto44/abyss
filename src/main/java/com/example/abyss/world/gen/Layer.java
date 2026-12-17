@@ -21,21 +21,21 @@ public enum Layer {
                     new VoxelType[]{VoxelType.STONE, VoxelType.DIRT, VoxelType.GRASS}
             )),
 
-    THE_EDGE(0, -500,
+    THE_EDGE(0, -800,
             new LayerGenConfig(
                     0.05f,   // baseDensityThreshold – denser solid baseline for thick terrain
                     0.020f,  // noiseFrequency – higher frequency for chunkier, more varied formations
                     0.85f,   // noiseAmplitude – more dramatic variation creates thick protruding chunks
-                    1250f,    // shaftDiameter – tighter shaft pushes solid mass closer to the centre
+                    1880f,    // shaftDiameter – unused: the island owns The Edge
                     new VoxelType[]{VoxelType.GRASS, VoxelType.DIRT, VoxelType.STONE}
             )),
 
-    FOREST_DEPTHS(-500, -1500,
+    FOREST_DEPTHS(-800, -1500,
             new LayerGenConfig(
                     0.28f,   // raised threshold – dense solid terrain with cave corridors
                     0.009f,  // lower frequency – wide cave-friendly formations
                     0.7f,
-                    180f,
+                    700f,    // the island owns Forest Depths; this only shapes the transition below, matching the pit's funnel (IslandShape.FUNNEL_RADIUS)
                     new VoxelType[]{VoxelType.WOOD, VoxelType.VINE, VoxelType.DIRT, VoxelType.STONE}
             )),
 
@@ -44,7 +44,7 @@ public enum Layer {
                     0.20f,   // moderate threshold – floating shelves with traversable gaps
                     0.010f,  // lower frequency – large platform-scale formations
                     0.75f,   // amplitude – dramatic but not fully disconnected
-                    250f,    // wider shaft through floating islands
+                    700f,    // wide shaft through floating islands, carrying on from the pit's funnel
                     new VoxelType[]{VoxelType.STONE, VoxelType.VINE, VoxelType.GRASS}
             )),
 

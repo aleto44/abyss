@@ -3,15 +3,20 @@ package com.example.abyss.world.mesh;
 /**
  * A mesh split into eight sections (the octants of a distant-terrain chunk), in the same
  * vertex format as {@link ChunkMeshData}. All opaque quads come first, section by section,
- * then all transparent quads. Section s spans quads {@code opaqueStart[s]} to
- * {@code opaqueStart[s + 1]} of the opaque part, and likewise for the transparent part.
+ * then the border of each side of the chunk (see {@code GreedyMesher}), then all transparent
+ * quads. Section s spans quads {@code opaqueStart[s]} to {@code opaqueStart[s + 1]} of the
+ * opaque part, and likewise for the transparent part. Side d's border spans
+ * {@code borderStart[d]} to {@code borderStart[d + 1]}, with {@code borderStart[0] ==
+ * opaqueStart[8]}; transparent quads start after {@code borderStart[6]}.
  */
-public record SectionedMeshData(int[] vertices, int[] opaqueStart, int[] transparentStart) {
+public record SectionedMeshData(int[] vertices, int[] opaqueStart, int[] borderStart, int[] transparentStart) {
 
-    public static final SectionedMeshData EMPTY = new SectionedMeshData(new int[0], new int[9], new int[9]);
+    public static final SectionedMeshData EMPTY =
+            new SectionedMeshData(new int[0], new int[9], new int[7], new int[9]);
 
+    /** All opaque quads, borders included. */
     public int opaqueQuads() {
-        return opaqueStart[8];
+        return borderStart[6];
     }
 
     public int transparentQuads() {

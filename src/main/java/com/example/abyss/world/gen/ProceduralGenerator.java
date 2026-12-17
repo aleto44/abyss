@@ -1,97 +1,54 @@
 package com.example.abyss.world.gen;
 
-import com.example.abyss.world.gen.features.AbyssRimProcessor;
-import com.example.abyss.world.gen.features.DeepExtremesFeatureProcessor;
-import com.example.abyss.world.gen.features.EdgeFeatureProcessor;
-import com.example.abyss.world.gen.features.ForestFeatureProcessor;
-import com.example.abyss.world.gen.features.HangingGardensFeatureProcessor;
-import com.example.abyss.world.gen.features.MyceliumFeatureProcessor;
-import com.example.abyss.world.gen.features.OceaniaFeatureProcessor;
-import com.example.abyss.world.gen.features.SkyWallsFeatureProcessor;
-import com.example.abyss.world.gen.features.SurfaceFeatureProcessor;
+import com.example.abyss.world.gen.island.IslandProcessor;
+import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.voxel.VoxelData;
-import com.example.abyss.world.voxel.VoxelType;
-
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
 
 /**
- * Core procedural-generation engine for the Abyss world.
+ * Turns a chunk position and a seed into blocks, and samples the world coarsely for distant
+ * terrain.
  * <p>
- * For every 32³ chunk requested, this class:
- * <ol>
- *   <li>Identifies the layer(s) that cover the chunk's Y-range</li>
- *   <li>Delegates per-voxel density evaluation and type assignment to
- *       {@link DensityFunction}</li>
- *   <li>Runs the per-layer {@link LayerFeatureProcessor} as a post-processing pass</li>
- * </ol>
- * The main shaft is integrated directly into the density function — there is
- * no separate carving pass.
- * </p>
+ * Each {@link Layer} belongs to one {@link LayerGenerator} ({@link #generatorFor}). A chunk or
+ * sample grid is split into runs of rows by the generator that owns their height, and each
+ * generator fills its own rows. The island ({@link IslandProcessor}) owns the Surface, The Edge
+ * and Forest Depths, everything above {@link IslandShape#FLOOR_Y}; the layers below still use the
+ * generic {@link NoiseLayers} until each gets a generator of its own.
+ * <p>
+ * Not thread-safe: the streamers keep one per worker thread.
  */
 public class ProceduralGenerator {
 
     private static final int SIZE = VoxelData.SIZE;
 
-    private final DensityFunction densityFunction;
-    private final VoxelTypeResolver typeResolver;
-    private final GenConfigResolver resolver;
+    /** Voxels per axis in {@link #sampleCoarser}. */
+    public static final int COARSER_SIZE = 18;
 
-    /** Per-layer feature processors, applied as a post-processing pass after voxel fill. */
-    private final Map<Layer, LayerFeatureProcessor> featureProcessors = new EnumMap<>(Layer.class);
+    private static final Layer[] LAYERS = Layer.values();
 
-    /**
-     * Cross-boundary processors, applied after all layer-specific processors.
-     * Each entry declares its own operating bounds via {@link LayerTransitionFeatureProcessor#shouldProcess}
-     * so only processors relevant to a given chunk do any work.
-     */
-    private final List<LayerTransitionFeatureProcessor> transitionProcessors = new ArrayList<>();
+    private final LayerGenerator[] byLayer = new LayerGenerator[LAYERS.length];
 
-    /**
-     * Reusable scratch cache for XZ-column noise values. Safe to reuse because
-     * {@link ProceduralGenerator} instances are stored in a {@link ThreadLocal}
-     * by the streamers — never shared across threads.
-     */
-    private final ColumnNoiseCache columnNoiseCache = new ColumnNoiseCache();
-
-    /**
-     * Reusable scratch cache for trilinear-interpolated terrain and cave noise.
-     * Populated once per chunk at 9×9×9 grid corners; all 32,768 voxels read from it
-     * via lerp instead of calling GetNoise directly.
-     */
-    private final DensityLerpCache densityLerpCache = new DensityLerpCache();
-
-    private final LodSampler lodSampler;
-
+    /** Scratch: the generator of each row of the current chunk or sample grid. */
+    private final LayerGenerator[] rowOwner = new LayerGenerator[34];
 
     public ProceduralGenerator(long seed) {
         this(seed, GenConfigResolver.DEFAULT);
     }
 
     public ProceduralGenerator(long seed, GenConfigResolver resolver) {
-        this.resolver = resolver;
-        densityFunction = new DensityFunction(seed);
-        typeResolver    = new VoxelTypeResolver(seed);
+        IslandProcessor island = new IslandProcessor(seed);
+        NoiseLayers noise = new NoiseLayers(seed, resolver);
+        for (Layer layer : LAYERS) {
+            byLayer[layer.ordinal()] = layer.getYEnd() >= IslandShape.FLOOR_Y ? island : noise;
+        }
+    }
 
-        featureProcessors.put(Layer.SURFACE,        new SurfaceFeatureProcessor(seed));
-        featureProcessors.put(Layer.THE_EDGE,        new EdgeFeatureProcessor(seed));
-        featureProcessors.put(Layer.FOREST_DEPTHS,   new ForestFeatureProcessor(seed));
-        featureProcessors.put(Layer.HANGING_GARDENS, new HangingGardensFeatureProcessor(seed));
-        featureProcessors.put(Layer.SKY_WALLS,       new SkyWallsFeatureProcessor(seed));
-        featureProcessors.put(Layer.MYCELIUM,        new MyceliumFeatureProcessor(seed));
-        featureProcessors.put(Layer.OCEANIA,         new OceaniaFeatureProcessor(seed));
-        featureProcessors.put(Layer.DEEP_EXTREMES,   new DeepExtremesFeatureProcessor(seed));
+    /** The generator that builds {@code layer}. */
+    public LayerGenerator generatorFor(Layer layer) {
+        return byLayer[layer.ordinal()];
+    }
 
-        AbyssRimProcessor rim = new AbyssRimProcessor(seed);
-        transitionProcessors.add(rim);
-
-        lodSampler = new LodSampler(densityFunction, typeResolver, resolver,
-                (SurfaceFeatureProcessor) featureProcessors.get(Layer.SURFACE),
-                (EdgeFeatureProcessor) featureProcessors.get(Layer.THE_EDGE),
-                (HangingGardensFeatureProcessor) featureProcessors.get(Layer.HANGING_GARDENS),
-                rim);
+    private LayerGenerator ownerAt(int y) {
+        return byLayer[Layer.forY(y).ordinal()];
     }
 
     /**
@@ -99,34 +56,45 @@ public class ProceduralGenerator {
      * for the 32³ coarse voxels of size {@code stride} starting at block
      * {@code (baseX, baseY, baseZ)}, plus a one-voxel border. Small decorations are skipped.
      *
-     * @return the number of non-air samples
+     * @return the number of visible samples (not air or sea)
      */
     public int sampleCoarse(int baseX, int baseY, int baseZ, int stride, byte[] out) {
-        return lodSampler.sample(baseX, baseY, baseZ, stride, out);
+        return sample(baseX, baseY, baseZ, stride, 34, out);
     }
 
     /**
-     * Generate voxel data for a single chunk using the baked {@link Layer} configs.
-     *
-     * @param chunkX chunk coordinate (world x = chunkX * 32)
-     * @param chunkY chunk coordinate (world y = chunkY * 32)
-     * @param chunkZ chunk coordinate (world z = chunkZ * 32)
-     * @return fully populated {@link VoxelData}
+     * The coarse voxels one level coarser than a chunk's own, just around it: 18³ voxels of
+     * {@code 2 * stride} blocks (x fastest, then z, then y) starting one voxel below block
+     * {@code (baseX, baseY, baseZ)}, where {@code stride} is the chunk's own voxel size (1 for a
+     * normal chunk). For {@link com.example.abyss.world.mesh.GreedyMesher#setCoarser}.
+     */
+    public void sampleCoarser(int baseX, int baseY, int baseZ, int stride, byte[] out) {
+        sample(baseX, baseY, baseZ, stride * 2, COARSER_SIZE, out);
+    }
+
+    private int sample(int baseX, int baseY, int baseZ, int stride, int n, byte[] out) {
+        for (int r = 0; r < n; r++) {
+            rowOwner[r] = ownerAt(LayerGenerator.sampleCoord(baseY, stride, r));
+        }
+        int visible = 0;
+        for (int from = 0; from < n; ) {
+            LayerGenerator owner = rowOwner[from];
+            int to = from + 1;
+            while (to < n && rowOwner[to] == owner) {
+                to++;
+            }
+            visible += owner.sample(baseX, baseY, baseZ, stride, n, from, to, out);
+            from = to;
+        }
+        return visible;
+    }
+
+    /**
+     * Generates the chunk at chunk coordinates (x, y, z) (block x = chunkX * 32).
      */
     public VoxelData generateChunk(int chunkX, int chunkY, int chunkZ) {
-        return generateChunk(chunkX, chunkY, chunkZ, resolver);
-    }
-
-    /**
-     * @param chunkX   chunk coordinate (world x = chunkX * 32)
-     * @param chunkY   chunk coordinate (world y = chunkY * 32)
-     * @param chunkZ   chunk coordinate (world z = chunkZ * 32)
-     * @param resolver supplies the {@link LayerGenConfig} for each Y-slice
-     * @return fully populated {@link VoxelData}
-     */
-    public VoxelData generateChunk(int chunkX, int chunkY, int chunkZ, GenConfigResolver resolver) {
         VoxelData data = new VoxelData();
-        generateInto(data, chunkX, chunkY, chunkZ, resolver);
+        generateInto(data, chunkX, chunkY, chunkZ);
         return data;
     }
 
@@ -135,62 +103,24 @@ public class ProceduralGenerator {
      * per thread so generation allocates nothing per chunk.
      */
     public void generateInto(VoxelData data, int chunkX, int chunkY, int chunkZ) {
-        generateInto(data, chunkX, chunkY, chunkZ, resolver);
-    }
-
-    private void generateInto(VoxelData data, int chunkX, int chunkY, int chunkZ, GenConfigResolver resolver) {
-        int worldBaseX = chunkX * SIZE;
-        int worldBaseY = chunkY * SIZE;
-        int worldBaseZ = chunkZ * SIZE;
-
-        // Populate the XZ column cache — replaces shaft/boundary/sqrt per voxel with a
-        // single 1024-entry sweep. Uses centre-Y config (shaftDiameter is layer-constant).
-        int centreY = worldBaseY + SIZE / 2;
-        LayerGenConfig centreConfig = resolver.resolve(centreY, Layer.forY(centreY));
-        densityFunction.populateColumnCache(worldBaseX, worldBaseZ, centreConfig, columnNoiseCache);
-        typeResolver.populateTypeJitter(worldBaseX, worldBaseZ, columnNoiseCache);
-
-        // Populate the lerp cache — samples terrain+cave noise on a 9×9×9 coarse grid.
-        // The inner voxel loop reads from this via trilinear interpolation instead of
-        // calling GetNoise, cutting terrain+cave evaluations from 32,768 to 729 per chunk.
-        densityFunction.populateLerpCache(worldBaseX, worldBaseY, worldBaseZ,
-                resolver, densityLerpCache);
-
-        // Step 1–3: fill each voxel with density and type
-        for (int ly = 0; ly < SIZE; ly++) {
-            int wy = worldBaseY + ly;
-
-            // Step 1: resolve layer gen config once per Y-slice (config only depends on Y)
-            Layer primaryLayer = Layer.forY(wy);
-            LayerGenConfig cfg = resolver.resolve(wy, primaryLayer);
-
-            // Step 3: evaluate density and assign voxel type using both caches
-            for (int lz = 0; lz < SIZE; lz++) {
-                for (int lx = 0; lx < SIZE; lx++) {
-                    float density = densityFunction.evaluateCached(
-                            columnNoiseCache, densityLerpCache, lx, ly, lz);
-                    data.setDensity(lx, ly, lz, density);
-
-                    VoxelType type = typeResolver.resolveCached(wy, density, cfg,
-                            primaryLayer, columnNoiseCache, lx, lz);
-                    data.setType(lx, ly, lz, type);
+        int baseX = chunkX * SIZE;
+        int baseY = chunkY * SIZE;
+        int baseZ = chunkZ * SIZE;
+        for (int r = 0; r < SIZE; r++) {
+            rowOwner[r] = ownerAt(baseY + r);
+        }
+        // A generator that writes the whole chunk goes first; the others then overwrite their rows.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int from = 0; from < SIZE; ) {
+                LayerGenerator owner = rowOwner[from];
+                int to = from + 1;
+                while (to < SIZE && rowOwner[to] == owner) {
+                    to++;
                 }
-            }
-        }
-
-        // Step 4: apply layer-specific features (post-processing pass)
-        Layer chunkCenterLayer = Layer.forY(worldBaseY + SIZE / 2);
-        LayerFeatureProcessor processor = featureProcessors.get(chunkCenterLayer);
-        if (processor != null) {
-            processor.process(data, worldBaseX, worldBaseY, worldBaseZ, resolver);
-        }
-
-        // Step 5: apply cross-boundary transition processors that declare they have work
-        // to do for this chunk — each processor gates itself via shouldProcess.
-        for (LayerTransitionFeatureProcessor transitionProcessor : transitionProcessors) {
-            boolean shouldRun = transitionProcessor.shouldProcess(worldBaseX, worldBaseY, worldBaseZ, resolver);
-            if (shouldRun) {
-                transitionProcessor.process(data, worldBaseX, worldBaseY, worldBaseZ, resolver);
+                if (owner.writesWholeChunk() == (pass == 0)) {
+                    owner.generate(data, baseX, baseY, baseZ, from, to);
+                }
+                from = to;
             }
         }
     }

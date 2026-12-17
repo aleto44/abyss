@@ -7,9 +7,9 @@ recorded in [`../engine/performance.md`](../engine/performance.md).
 
 | Phase | State |
 |---|---|
-| 0 Foundation | Generation done: eight layers, the shaft, blended transitions, streaming. Not yet: artifact placement, persistence |
-| 1 Rendering & meshing | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km. Still to come: emissive blocks and depth lighting |
-| 2 Player & interaction | Done: movement, collision, flying, mining and placing. Not yet: fall damage (landing speed is already recorded) |
+| 0 Foundation | Generation: eight layers, the shaft, streaming; each layer has its own generator slot, with bench and capture views per layer. The island (Surface, The Edge, Forest Depths) is hand-shaped, with waterfalls; the five lower layers still use the old generic noise until they are designed. Not yet: the lower layers' own generators, Oceania's ocean, artifact placement, persistence |
+| 1 Rendering & meshing | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, light carried down the shaft by the force field, the glowing air in the shaft, the veil up and down, and light that fades into caves by how closed in they are. Still to come: emissive blocks and shadows |
+| 2 Player & interaction | Done: movement, collision, stepping up single blocks, flying, mining and placing. Not yet: fall damage (landing speed is already recorded) |
 | 3 onward | Not started |
 
 

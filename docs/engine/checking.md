@@ -2,11 +2,13 @@
 
 ```
 ./gradlew test                         # unit tests (generation, chunks, mesher, player physics)
-./gradlew bench                        # headless generation / meshing / streaming benchmark, CPU only
+./gradlew bench                        # headless generation / meshing / streaming benchmark, one spot per layer, CPU only
+./gradlew bench -Players=mycelium,oceania  # ...only those layers' spots
 ./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
 ./gradlew run --args=--flythrough      # scripted descent, prints frame-time percentiles
 ./gradlew captureViews                 # renders the standard views to build/captures (hidden window)
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
+./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
 ./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
 ```
 
@@ -19,7 +21,7 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~1 min for all 7 |
+| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~4.5 min for all 30 (estimated: 7 took ~1 min) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
 | playing | yes | no |
 
@@ -45,9 +47,16 @@ draws that plane's blocks in their game colours (`debug/TerrainSlicer`). Output 
   run. For a horizontal slice, the block mix and how far the pit is open from (0, 0) compared
   with the configured radius.
 
-Without options it draws the standard set: the whole pit along x = 0 (y 576 down to −7104,
-z ±1024, 4 blocks a pixel) and a horizontal cut through the middle of each layer (±1024, 4
-blocks a pixel). For a closer look:
+Without options it draws the standard set:
+
+- `map`: the island from above, ±4,096 blocks at 8 blocks a pixel, with hillshade, 100-block
+  contours and the sea shaded by depth. Its report gives land area, the highest point and, in
+  32 directions, the pit edge, ring height, crest height and radius, and coast distance.
+- `x0-island`: a cross-section of the island along x = 0 (z ±6,000, y 900 to −1,560, 6 blocks a pixel): the cone in the sea and the pit through the first two layers.
+- `x0`: the whole pit along x = 0 (y 576 down to −7104, z ±1024, 4 blocks a pixel).
+- a horizontal cut through the middle of each layer below the island (±1024, 4 blocks a pixel).
+
+For a closer look:
 
 ```
 ./gradlew slice -Paxis=x -Pat=0 -Py=-400..-600 -Pspan=-300..0 -Pzoom=3
@@ -55,7 +64,7 @@ blocks a pixel). For a closer look:
 
 | Option | Meaning | Default |
 |---|---|---|
-| `-Paxis=x\|z\|y` | which coordinate the plane holds fixed | standard set |
+| `-Paxis=x\|z\|y\|map` | which coordinate the plane holds fixed, or the top-down map | standard set |
 | `-Pat=N` | its value | 0 |
 | `-Pspan=A..B` | horizontal extent (x and z for a `y` slice) | −1024..1024 |
 | `-Py=TOP..BOTTOM` | y extent of an `x` or `z` slice | 576..−7104 |
@@ -71,7 +80,11 @@ against an older state, run the same slice there first, or copy `build/slices` a
 
 This is how to check rendering on a machine nobody is looking at (the laptop server, or an
 agent). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
-rim, surface into the shaft, upper/middle/deep/bottom shaft, looking up. It waits until near
+island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
+waterfalls (`waterfall-*`), upper/middle/deep/bottom shaft, looking up, and for each layer
+below Forest Depths one view across its shaft and one by its wall (`gardens-`, `skywalls-`,
+`mycelium-`, `oceania-`, `deep-` + `shaft`/`wall`). `-Ponly=` picks views by name. It waits
+until near
 and distant terrain have finished loading and uploading, saves the frame as a PNG and writes
 `report.txt` with chunk, GPU MB and quad counts per view.
 

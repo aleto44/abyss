@@ -7,7 +7,6 @@ import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.mesh.GreedyMesher;
 import com.example.abyss.world.mesh.SectionedMeshData;
-import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -68,6 +67,8 @@ public final class LodStreamer {
     private static final class Scratch {
         final ProceduralGenerator generator;
         final GreedyMesher mesher = new GreedyMesher();
+        final byte[] coarser = new byte[ProceduralGenerator.COARSER_SIZE * ProceduralGenerator.COARSER_SIZE
+                * ProceduralGenerator.COARSER_SIZE];
 
         Scratch(ProceduralGenerator generator) {
             this.generator = generator;
@@ -325,21 +326,21 @@ public final class LodStreamer {
             byte[] buffer = s.mesher.borderedBuffer();
             int solid = s.generator.sampleCoarse(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
                     ChunkPos.z(pos) * size, 1 << level, buffer);
-            boolean noFaces = solid == 0 || (solid == buffer.length && allOpaque(buffer));
-            result = noFaces ? SectionedMeshData.EMPTY : s.mesher.meshOctants();
+            if (solid == 0) {
+                result = SectionedMeshData.EMPTY;
+            } else {
+                // The next coarser level around the chunk, for its borders; the coarsest has none.
+                if (level < LodLayout.LEVELS) {
+                    s.generator.sampleCoarser(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
+                            ChunkPos.z(pos) * size, 1 << level, s.coarser);
+                    s.mesher.setCoarser(s.coarser);
+                }
+                result = s.mesher.meshOctants();
+            }
             buildNanos.addAndGet(System.nanoTime() - start);
             buildCount.incrementAndGet();
             finished.add(this);
         }
-    }
-
-    private static boolean allOpaque(byte[] blocks) {
-        for (byte block : blocks) {
-            if (!VoxelType.isOpaque(block)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     // ------------------------------------------------------------------

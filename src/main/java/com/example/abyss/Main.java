@@ -22,7 +22,8 @@ import java.util.List;
  *       and exits. Uses the standard views unless {@code --pose} (one view, "pose") or
  *       {@code --views=name:x,y,z,yaw,pitch;name:...} is given. {@code --baseline=DIR}
  *       compares each picture with the one of the same name there and exits 1 if one
- *       changed. {@code --size=WxH} sets the picture size (default 1600x900).</li>
+ *       changed. {@code --size=WxH} sets the picture size (default 1600x900).
+ *       {@code --only=word,...} keeps the standard views whose names contain one of the words.</li>
  * </ul>
  */
 public final class Main {
@@ -45,6 +46,7 @@ public final class Main {
         Path captureDir = null;
         Path baselineDir = null;
         List<String[]> views = null;
+        List<String> only = null;
         for (String arg : args) {
             if (arg.equals("--flythrough")) {
                 flythrough = true;
@@ -65,6 +67,8 @@ public final class Main {
                     String[] nameAndPose = view.split(":", 2);
                     views.add(parseView(nameAndPose[0].trim(), nameAndPose[1]));
                 }
+            } else if (arg.startsWith("--only=")) {
+                only = List.of(arg.substring("--only=".length()).split(","));
             } else if (arg.startsWith("--size=")) {
                 String[] parts = arg.substring("--size=".length()).toLowerCase().split("x");
                 width = Integer.parseInt(parts[0].trim());
@@ -89,7 +93,7 @@ public final class Main {
         }
         config.setInitialVisible(false);
         config.setResizable(false);
-        AbyssGame game = AbyssGame.forCapture(views, captureDir, baselineDir);
+        AbyssGame game = AbyssGame.forCapture(views, only, captureDir, baselineDir);
         new Lwjgl3Application(game, config);
         System.exit(game.exitCode());
     }

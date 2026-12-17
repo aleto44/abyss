@@ -46,6 +46,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         int vao;
         int vbo;
         int opaqueQuads;
+        int[] borderStart = new int[7];
         int transparentQuads;
         int bytes;
 
@@ -70,12 +71,27 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     private final int uChunkOffset;
     private final int uChunkOrigin;
     private final int uMaterials;
+    private final int uTime;
+    /** Seconds, for moving water. */
+    private float time;
     private final int uFogColor;
     private final int uFogDensity;
     private final int uFadeStart;
     private final int uFadeEnd;
     private final int uLight;
     private final int uScale;
+    private final int uSunDir;
+    private final int uShaftRadius;
+    private final int uShaftColor;
+    private final int uVeilUp;
+    private final int uVeilDown;
+    private final int uGlowColor;
+    private final float[] shaftRadii = Atmosphere.shaftRadii();
+    private final int uSunColor;
+    private final int uSkyAmbient;
+    private final int uGroundAmbient;
+    private OceanRenderer ocean;
+    private SceneTarget sceneTarget;
     private final LodMeshes lod;
     private final float[] materialColors = new float[32 * 4];
 
@@ -92,12 +108,22 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         uChunkOffset = shader.uniform("u_chunkOffset");
         uChunkOrigin = shader.uniform("u_chunkOrigin");
         uMaterials = shader.uniform("u_materials");
+        uTime = shader.uniform("u_time");
         uFogColor = shader.uniform("u_fogColor");
         uFogDensity = shader.uniform("u_fogDensity");
         uFadeStart = shader.uniform("u_fadeStart");
         uFadeEnd = shader.uniform("u_fadeEnd");
         uLight = shader.uniform("u_light");
         uScale = shader.uniform("u_scale");
+        uSunDir = shader.uniform("u_sunDir");
+        uShaftRadius = shader.uniform("u_shaftRadius");
+        uShaftColor = shader.uniform("u_shaftColor");
+        uVeilUp = shader.uniform("u_veilUp");
+        uVeilDown = shader.uniform("u_veilDown");
+        uGlowColor = shader.uniform("u_glowColor");
+        uSunColor = shader.uniform("u_sunColor");
+        uSkyAmbient = shader.uniform("u_skyAmbient");
+        uGroundAmbient = shader.uniform("u_groundAmbient");
         for (int id = 0; id < VoxelType.count(); id++) {
             com.badlogic.gdx.graphics.Color c = VoxelType.byId(id).getBaseColor();
             materialColors[id * 4] = c.r;
@@ -111,6 +137,12 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     }
 
     private LongPredicate nearMeshed = pos -> false;
+
+    /** Draws the sea between the opaque and see-through passes, reading depth from {@code target}. */
+    public void setOcean(OceanRenderer ocean, SceneTarget target) {
+        this.ocean = ocean;
+        this.sceneTarget = target;
+    }
 
     /**
      * Tells the renderer which normal chunks are in render range and meshed (the chunk
@@ -263,12 +295,23 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         gpuBytes += mesh.byteSize() - chunk.bytes;
         chunk.bytes = mesh.byteSize();
         chunk.opaqueQuads = mesh.opaqueQuads();
+        chunk.borderStart = mesh.borderStart();
         chunk.transparentQuads = mesh.transparentQuads();
     }
 
     // ------------------------------------------------------------------
     // Drawing
     // ------------------------------------------------------------------
+
+    /** Moves water on. */
+    public void tick(float dt) {
+        time = (time + dt) % 3600f;
+    }
+
+    /** Sets the water's time directly (for pictures that must come out the same every run). */
+    public void setTime(float seconds) {
+        time = seconds;
+    }
 
     /**
      * Draws near chunks inside {@code layout}'s level-0 range and, when {@code drawLod} is
@@ -284,12 +327,24 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         shader.use();
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
         glUniform4fv(uMaterials, materialColors);
+        glUniform1f(uTime, time);
         glUniform3f(uFogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         glUniform1f(uFogDensity, atmosphere.fogDensity);
         glUniform1f(uFadeStart, atmosphere.fadeStart);
         glUniform1f(uFadeEnd, atmosphere.fadeEnd);
         glUniform1f(uLight, atmosphere.light);
         glUniform1f(uScale, 1f);
+        float[] sd = Atmosphere.SUN_DIR, sc = Atmosphere.SUN_COLOR, sa = Atmosphere.SKY_AMBIENT, ga = Atmosphere.GROUND_AMBIENT;
+        glUniform3f(uSunDir, sd[0], sd[1], sd[2]);
+        glUniform3f(uSunColor, sc[0], sc[1], sc[2]);
+        glUniform3f(uSkyAmbient, sa[0], sa[1], sa[2]);
+        glUniform3f(uGroundAmbient, ga[0], ga[1], ga[2]);
+        glUniform1fv(uShaftRadius, shaftRadii);
+        float[] shc = Atmosphere.SHAFT_COLOR;
+        glUniform3f(uShaftColor, shc[0], shc[1], shc[2]);
+        glUniform3f(uVeilUp, atmosphere.veilUp.r, atmosphere.veilUp.g, atmosphere.veilUp.b);
+        glUniform3f(uVeilDown, atmosphere.veilDown.r, atmosphere.veilDown.g, atmosphere.veilDown.b);
+        glUniform3f(uGlowColor, atmosphere.glowColor.r, atmosphere.glowColor.g, atmosphere.glowColor.b);
 
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(camera.depthFunc());
@@ -304,17 +359,42 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         int drawn = 0;
         for (int i = 0; i < visible.size; i++) {
             GpuChunk chunk = gpuChunks.get(visible.get(i));
-            if (chunk == null || chunk.opaqueQuads == 0) {
+            if (chunk == null) {
+                continue;
+            }
+            int[] border = chunk.borderStart;
+            int sides = drawLod && border[6] > border[0] ? distantSides(chunk.pos, layout) : 0;
+            if (chunk.opaqueQuads == 0 && sides == 0) {
                 continue;
             }
             bindChunk(chunk, camera);
-            glDrawElements(GL_TRIANGLES, chunk.opaqueQuads * 6, GL_UNSIGNED_INT, 0L);
-            drawCalls++;
+            // The chunk's own faces, then the borders of sides that meet distant terrain;
+            // a side's border directly after the previous range joins it in one call.
+            int runStart = 0;
+            int runEnd = chunk.opaqueQuads;
+            for (int d = 0; d < 6; d++) {
+                if ((sides & (1 << d)) == 0 || border[d] == border[d + 1]) {
+                    continue;
+                }
+                if (border[d] != runEnd) {
+                    drawCalls += drawQuads(runStart, runEnd);
+                    quads += runEnd - runStart;
+                    runStart = border[d];
+                }
+                runEnd = border[d + 1];
+            }
+            drawCalls += drawQuads(runStart, runEnd);
+            quads += runEnd - runStart;
             drawn++;
-            quads += chunk.opaqueQuads;
         }
         if (drawLod) {
             lod.drawOpaque(camera, uChunkOffset, uChunkOrigin, uScale);
+            glUniform1f(uScale, 1f);
+        }
+        if (ocean != null) {
+            ocean.draw(camera, atmosphere, sceneTarget.copyDepth());
+            shader.use();
+            glDepthFunc(camera.depthFunc());
         }
 
         glEnable(GL_BLEND);
@@ -332,7 +412,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             }
             bindChunk(chunk, camera);
             glDrawElementsBaseVertex(GL_TRIANGLES, chunk.transparentQuads * 6, GL_UNSIGNED_INT, 0L,
-                    chunk.opaqueQuads * 4);
+                    chunk.borderStart[6] * 4);
             drawCalls++;
             quads += chunk.transparentQuads;
         }
@@ -349,6 +429,36 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                 lod.gpuChunks, lod.gpuBytes,
                 lodDrawn ? lod.drawnChunks : 0, lodDrawn ? lod.drawCalls : 0, lodDrawn ? lod.drawnQuads : 0,
                 lod.pendingCount());
+    }
+
+    /**
+     * Bit d set when the neighbour of a near chunk on side d is not drawn as a near chunk, so
+     * distant terrain is there and the chunk's border on that side must be drawn.
+     */
+    private int distantSides(long pos, LodLayout layout) {
+        int x = ChunkPos.x(pos);
+        int y = ChunkPos.y(pos);
+        int z = ChunkPos.z(pos);
+        int sides = 0;
+        for (int d = 0; d < 6; d++) {
+            int[] step = ChunkConnectivity.FACE_DIRS[d];
+            int nx = x + step[0];
+            int ny = y + step[1];
+            int nz = z + step[2];
+            if (!layout.inRegion(0, nx, ny, nz) || !isNearChunkDisplayed(ChunkPos.pack(nx, ny, nz))) {
+                sides |= 1 << d;
+            }
+        }
+        return sides;
+    }
+
+    /** Draws quads [start, end) of the bound chunk; returns the number of draw calls. */
+    private static int drawQuads(int start, int end) {
+        if (end <= start) {
+            return 0;
+        }
+        glDrawElementsBaseVertex(GL_TRIANGLES, (end - start) * 6, GL_UNSIGNED_INT, 0L, start * 4);
+        return 1;
     }
 
     private void bindChunk(GpuChunk chunk, Camera camera) {
