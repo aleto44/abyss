@@ -2,6 +2,7 @@ package com.example.abyss.world.gen.island;
 
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.LayerGenerator;
+import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 
@@ -60,6 +61,7 @@ public final class IslandProcessor implements LayerGenerator {
     }
 
     private final IslandShape shape;
+    private final Floaters floaters;
     private final int seed;
 
     /** Heights of the chunk's columns plus a one-block border, for slopes. */
@@ -83,6 +85,7 @@ public final class IslandProcessor implements LayerGenerator {
     IslandProcessor(long seed, boolean withWater) {
         this.falls = withWater ? IslandWater.forSeed(seed) : java.util.List.of();
         this.shape = new IslandShape(seed);
+        this.floaters = new Floaters(seed);
         this.seed = shape.seed();
         for (int i = 0; i < columns.length; i++) {
             columns[i] = new Column();
@@ -116,6 +119,7 @@ public final class IslandProcessor implements LayerGenerator {
             }
         }
         placeTrees(blocks, baseX, baseY, baseZ);
+        floaters.stamp(blocks, baseX, baseY, baseZ, 1, SIZE, yStart, toRow);
         IslandWater.stamp(falls, blocks, baseX, baseY, baseZ, yStart, toRow);
     }
 
@@ -152,6 +156,8 @@ public final class IslandProcessor implements LayerGenerator {
                 out[i] = typeAt(sampleColumns[col], wy, stride).id();
             }
         }
+        floaters.stamp(out, LayerGenerator.sampleCoord(baseX, stride, 0), LayerGenerator.sampleCoord(baseY, stride, 0),
+                LayerGenerator.sampleCoord(baseZ, stride, 0), stride, n, fromRow, toRow);
         IslandWater.stampCoarse(falls, baseX, baseY, baseZ, stride, n, fromRow, toRow, out);
         int visible = 0;
         for (int i = fromRow * n * n; i < toRow * n * n; i++) {
@@ -318,7 +324,47 @@ public final class IslandProcessor implements LayerGenerator {
             return null;
         }
         VoxelType ledge = ledgeBlock(c, y, edge - c.r, stride);
-        return ledge != null ? ledge : VoxelType.AIR;
+        if (ledge != null) {
+            return ledge;
+        }
+        return stride == 1 ? hanging(c, y, edge - c.r) : VoxelType.AIR;
+    }
+
+    /** Share of columns under a ledge in Forest Depths with a vine or root hanging from it. */
+    private static final float HANGING_SHARE = 0.2f;
+
+    /**
+     * A vine or root hanging from the underside of a ledge in Forest Depths, at height y of a
+     * column {@code s} blocks in from the mean wall, or open air. They get longer with depth,
+     * from a few blocks under the top terraces to about 50 at the funnel's foot, so going down
+     * the forest the hanging growth of the gardens below sets in.
+     */
+    private VoxelType hanging(Column c, int y, float s) {
+        if (y > Layer.FOREST_DEPTHS.getYStart() + 40 || s < 0f) {
+            return VoxelType.AIR;
+        }
+        int h = IslandShape.mix(IslandShape.mix(seed, c.x, 0x4A6), c.z);
+        if (((h >>> 4) & 1023) >= HANGING_SHARE * 1023f) {
+            return VoxelType.AIR;
+        }
+        float u = ((h >>> 14) & 1023) / 1023f;
+        int kFirst = Math.max(0, (int) Math.ceil((IslandShape.LEDGE_FIRST - (y + 260f)) / IslandShape.LEDGE_SPACING));
+        int kLast = Math.min(IslandShape.LEDGES - 1, Math.floorDiv(IslandShape.LEDGE_FIRST + 60 - y, IslandShape.LEDGE_SPACING));
+        for (int k = kFirst; k <= kLast; k++) {
+            knowLedge(c, k);
+            float reach = c.ledgeReach[k];
+            if (reach < 20f || s > 0.8f * reach) {
+                continue;
+            }
+            float top = ledgeTopAt(c, k, s);
+            float underside = top - IslandShape.ledgeThickness(reach) * (float) Math.sqrt(1f - s / reach);
+            float deep = IslandShape.smoothstep(Layer.FOREST_DEPTHS.getYStart() + 40, IslandShape.FLOOR_Y + 60, top);
+            float length = 3f + u * (5f + 45f * deep);
+            if (y < underside + 6f && y >= underside - length) {
+                return (h >>> 28) == 0 ? VoxelType.WOOD : VoxelType.VINE;
+            }
+        }
+        return VoxelType.AIR;
     }
 
     /** First and last ledge levels whose rock can reach height y. */
@@ -442,14 +488,14 @@ public final class IslandProcessor implements LayerGenerator {
      * thick trunks on those of Forest Depths.
      */
     private void placeLedgeTrees(byte[] blocks, int baseX, int baseY, int baseZ) {
-        int reach = 8;
+        int reach = 12;
         int c0x = Math.floorDiv(baseX - reach, TREE_CELL);
         int c1x = Math.floorDiv(baseX + SIZE - 1 + reach, TREE_CELL);
         int c0z = Math.floorDiv(baseZ - reach, TREE_CELL);
         int c1z = Math.floorDiv(baseZ + SIZE - 1 + reach, TREE_CELL);
         // Ledge tops that could hold a tree reaching into this chunk.
         int kFirst = firstLedge(baseY + SIZE + 20);
-        int kLast = lastLedge(baseY - 20);
+        int kLast = lastLedge(baseY - 50);
         if (kFirst > kLast) {
             return;
         }
@@ -487,9 +533,12 @@ public final class IslandProcessor implements LayerGenerator {
                     int thick;
                     float radius;
                     if (forest) {
-                        trunk = 9 + (hash >>> 25) % 10;
-                        thick = (hash & 1) == 0 ? 2 : 1;
-                        radius = 3.8f + ((hash >>> 28) & 3) * 0.8f;
+                        // The deeper, the bigger: towards the funnel's foot gravity starts to thin
+                        // (see Floaters) and the trees grow tall and broad.
+                        float deep = IslandShape.smoothstep(Layer.FOREST_DEPTHS.getYStart(), IslandShape.FLOOR_Y + 60, ground);
+                        trunk = 9 + (hash >>> 25) % 10 + (int) (16f * deep);
+                        thick = deep > 0.55f ? 3 : (hash & 1) == 0 ? 2 : 1;
+                        radius = 3.8f + ((hash >>> 28) & 3) * 0.8f + 2.5f * deep;
                     } else {
                         trunk = 4 + (hash >>> 25) % 4;
                         thick = 1;

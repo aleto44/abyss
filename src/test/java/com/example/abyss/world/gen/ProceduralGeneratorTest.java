@@ -51,7 +51,8 @@ class ProceduralGeneratorTest {
     void boundaryWallGetsNoLessSolidFartherOutsideAbyssRadius() {
         ProceduralGenerator generator = new ProceduralGenerator(777L);
         int chunkX = (int) ProceduralGenerator.getAbyssBoundaryRadius() / VoxelData.SIZE;
-        int chunkY = Math.floorDiv(-2000, VoxelData.SIZE);
+        // The outer boundary belongs to the generic generator (NoiseLayers), which owns Sky Walls.
+        int chunkY = Math.floorDiv(-3000, VoxelData.SIZE);
 
         VoxelData nearBoundaryChunk = generator.generateChunk(chunkX, chunkY, 0);
         VoxelData beyondBoundaryChunk = generator.generateChunk(chunkX + 10, chunkY, 0);

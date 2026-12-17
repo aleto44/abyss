@@ -21,7 +21,7 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~4.5 min for all 30 (estimated: 7 took ~1 min) |
+| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~5 min for all 33 (estimated: 7 took ~1 min) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
 | playing | yes | no |
 
@@ -81,9 +81,10 @@ against an older state, run the same slice there first, or copy `build/slices` a
 This is how to check rendering on a machine nobody is looking at (the laptop server, or an
 agent). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
 island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
-waterfalls (`waterfall-*`), upper/middle/deep/bottom shaft, looking up, and for each layer
-below Forest Depths one view across its shaft and one by its wall (`gardens-`, `skywalls-`,
-`mycelium-`, `oceania-`, `deep-` + `shaft`/`wall`). `-Ponly=` picks views by name. It waits
+waterfalls (`waterfall-*`), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
+shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
+its wall (`gardens-`, `skywalls-`, `mycelium-`, `oceania-`, `deep-` + `shaft`/`wall`), plus the
+gardens' dome from below (`gardens-dome`) and its foot (`gardens-foot`). `-Ponly=` picks views by name. It waits
 until near
 and distant terrain have finished loading and uploading, saves the frame as a PNG and writes
 `report.txt` with chunk, GPU MB and quad counts per view.

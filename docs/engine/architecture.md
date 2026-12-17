@@ -169,7 +169,7 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
 - **Sampling** (each `LayerGenerator.sample`; `LodSampler` for the generic layers): one point
   per coarse voxel, straight from the generator's formulas, not from full chunks. Terrain noise is taken on a grid every two samples and
   interpolated. Small caves are left out and a solid bias (0.25 per level, at most 0.5)
-  closes pockets smaller than a voxel; the shaft, the island and Hanging Gardens islands keep
+  closes pockets smaller than a voxel; the shaft, the island and the Hanging Gardens keep
   their shapes. **Open space meant to be seen from afar needs a
   density clearly below −0.5.**
 - **Meshing**: `GreedyMesher.meshOctants()` in coarse mode: no ambient occlusion, and every

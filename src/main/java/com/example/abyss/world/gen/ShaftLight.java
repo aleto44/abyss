@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen;
 
+import com.example.abyss.world.gen.gardens.GardensShape;
 import com.example.abyss.world.gen.island.IslandShape;
 
 /**
@@ -29,15 +30,20 @@ public final class ShaftLight {
 
     /**
      * Radius of the central shaft every {@value #STEP} blocks from y = 0 down: the pit's wall
-     * through the island, then each layer's shaft (blended across boundaries).
+     * through the island, the Hanging Gardens' chamber, then each layer's shaft (blended across
+     * boundaries).
      */
     public static float[] radii() {
         float[] radii = new float[TABLE];
         for (int i = 0; i < radii.length; i++) {
             int y = -i * STEP;
-            radii[i] = y > IslandShape.FLOOR_Y
-                    ? IslandShape.wallRadius(y, IslandShape.PIT_RADIUS)
-                    : GenConfigResolver.DEFAULT.resolve(y, Layer.forY(y)).shaftDiameter() / 2f;
+            if (y > IslandShape.FLOOR_Y) {
+                radii[i] = IslandShape.wallRadius(y, IslandShape.PIT_RADIUS);
+            } else if (y > GardensShape.BOTTOM) {
+                radii[i] = GardensShape.meanRadius(y);
+            } else {
+                radii[i] = GenConfigResolver.DEFAULT.resolve(y, Layer.forY(y)).shaftDiameter() / 2f;
+            }
         }
         return radii;
     }

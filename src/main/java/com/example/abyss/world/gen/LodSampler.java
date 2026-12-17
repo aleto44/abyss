@@ -1,6 +1,5 @@
 package com.example.abyss.world.gen;
 
-import com.example.abyss.world.gen.features.HangingGardensFeatureProcessor;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
@@ -8,7 +7,7 @@ import com.example.abyss.world.voxel.VoxelType;
  * voxel's centre, using the same density, type and large-feature rules as full chunks.
  * <p>
  * Small decorations (mushrooms, ruins, crystal recolouring) are skipped: they are smaller than
- * a coarse voxel. The density field with its shaft and the Hanging Gardens islands are kept.
+ * a coarse voxel. The density field with its shaft is kept.
  * <p>
  * Caves are left out, and outside the shaft the terrain is biased towards solid by
  * {@link #SOLID_BIAS_PER_LEVEL} per level (at most {@link #MAX_SOLID_BIAS}), which closes
@@ -34,7 +33,6 @@ final class LodSampler {
     private final DensityFunction density;
     private final VoxelTypeResolver types;
     private final GenConfigResolver resolver;
-    private final HangingGardensFeatureProcessor gardens;
 
     private final float[] terrainNodes = new float[NODES * NODES * NODES];
     private final float[] dist = new float[N * N];
@@ -49,12 +47,10 @@ final class LodSampler {
     private int n = N;
     private int nodes = NODES;
 
-    LodSampler(DensityFunction density, VoxelTypeResolver types, GenConfigResolver resolver,
-               HangingGardensFeatureProcessor gardens) {
+    LodSampler(DensityFunction density, VoxelTypeResolver types, GenConfigResolver resolver) {
         this.density = density;
         this.types = types;
         this.resolver = resolver;
-        this.gardens = gardens;
     }
 
     private static int sampleCoord(int base, int stride, int r) {
@@ -82,21 +78,12 @@ final class LodSampler {
             int wy = sampleCoord(baseY, stride, ry);
             LayerGenConfig cfg = rowCfg[ry];
             Layer layer = rowLayer[ry];
-            boolean inGardens = layer == Layer.HANGING_GARDENS;
             int i = ry * n * n;
             for (int rz = 0; rz < n; rz++) {
-                int wz = sampleCoord(baseZ, stride, rz);
                 for (int rx = 0; rx < n; rx++, i++) {
-                    int wx = sampleCoord(baseX, stride, rx);
                     int col = rz * n + rx;
                     float d = densityAt(rx, ry, rz, cfg, col);
                     VoxelType type = types.resolve(wy, d, cfg, layer, jitter[col]);
-                    if (inGardens && type == VoxelType.AIR) {
-                        VoxelType island = gardens.islandAt(wx, wy, wz);
-                        if (island != null) {
-                            type = island;
-                        }
-                    }
                     out[i] = type.id();
                     if (VoxelType.isVisible(type.id())) {
                         solid++;

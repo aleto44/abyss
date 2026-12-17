@@ -1,8 +1,6 @@
 package com.example.abyss.world.gen;
 
 import com.example.abyss.world.gen.features.DeepExtremesFeatureProcessor;
-import com.example.abyss.world.gen.features.ForestFeatureProcessor;
-import com.example.abyss.world.gen.features.HangingGardensFeatureProcessor;
 import com.example.abyss.world.gen.features.MyceliumFeatureProcessor;
 import com.example.abyss.world.gen.features.OceaniaFeatureProcessor;
 import com.example.abyss.world.gen.features.SkyWallsFeatureProcessor;
@@ -38,16 +36,11 @@ final class NoiseLayers implements LayerGenerator {
         this.resolver = resolver;
         densityFunction = new DensityFunction(seed);
         typeResolver = new VoxelTypeResolver(seed);
-        HangingGardensFeatureProcessor gardens = new HangingGardensFeatureProcessor(seed);
-        // Forest Depths belongs to the island; its processor only touches the few rows below
-        // the island's floor in chunks centred above it.
-        featureProcessors.put(Layer.FOREST_DEPTHS, new ForestFeatureProcessor(seed));
-        featureProcessors.put(Layer.HANGING_GARDENS, gardens);
         featureProcessors.put(Layer.SKY_WALLS, new SkyWallsFeatureProcessor(seed));
         featureProcessors.put(Layer.MYCELIUM, new MyceliumFeatureProcessor(seed));
         featureProcessors.put(Layer.OCEANIA, new OceaniaFeatureProcessor(seed));
         featureProcessors.put(Layer.DEEP_EXTREMES, new DeepExtremesFeatureProcessor(seed));
-        lodSampler = new LodSampler(densityFunction, typeResolver, resolver, gardens);
+        lodSampler = new LodSampler(densityFunction, typeResolver, resolver);
     }
 
     @Override

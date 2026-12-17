@@ -1,6 +1,7 @@
 package com.example.abyss.world.gen.island;
 
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
@@ -14,8 +15,8 @@ class IslandTest {
     private final ProceduralGenerator generator = new ProceduralGenerator(42L);
 
     @Test
-    void pitCentreIsOpenAirFromTheRingToTheBottomOfTheEdge() {
-        for (int cy = Math.floorDiv(IslandShape.FLOOR_Y + 1, SIZE) + 1; cy <= 4; cy++) {
+    void pitCentreIsOpenAirFromTheRingDownToWhereRockFloats() {
+        for (int cy = Math.floorDiv(Floaters.LIFT_START, SIZE) + 1; cy <= 4; cy++) {
             VoxelData chunk = generator.generateChunk(0, cy, 0);
             for (byte b : chunk.getBlocks()) {
                 assertEquals(VoxelType.AIR.id(), b, "pit centre chunk y=" + cy * SIZE + " should be all air, not rock or sea");

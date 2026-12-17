@@ -1,7 +1,7 @@
 # Lore
 
 What the abyss is, why its layers look the way they do, where artifacts come from, and who lives
-above it. This is design intent: the layers below Forest Depths are planned, not built (what is
+above it. This is design intent: the layers below Hanging Gardens are planned, not built (what is
 built is in [`../engine/world_generation.md`](../engine/world_generation.md#layers)).
 
 **The rule for every layer:** each one gets exactly one impossible thing. Everything else about it
@@ -48,11 +48,11 @@ Four things run through the whole abyss and tie the layers into one system:
 
 ![Cross-section of the planned layers, to scale](cross-section.svg)
 
-The layers to the bottom of Forest Depths are built and stay as they are. Below that:
+The layers to the bottom of Hanging Gardens are built. Below that the rest is planned:
 
 | Layer | Depth | Width | The impossible thing, and what follows |
 |---|---|---|---|
-| Hanging Gardens | −1,500 to −2,500 | 700 | Floating island shelves. At its foot the shaft pinches into a funnel. |
+| Hanging Gardens (built) | −1,500 to −2,500 | 700 at the neck, ~1,100 hall | The core rested here long enough to wear gravity thin, so rock that broke off the walls never came down. The thinning starts in the lower forest: boulders hover over the funnel's last terraces, trees grow taller and vines and roots hang ever longer from the ledges. Through the funnel's neck you come out under a dome, the underside of the forest, hung with roots, into a hall full of floating islands, from boulders to giants ~370 across: flat grassy tops over rock tapering to a point, like mountains upside down, bearded with vines. Their trees grow tall and thin with wide flat crowns, and under the biggest, trees hang upside down (the first hint of the Upside-Down Forest). At its foot gravity comes back, and the floor funnels in to the Throat. |
 | **The Throat** | −2,500 to −4,000 | ~120 | The breath is squeezed through a narrow tube 1.1 km tall and is strongest here. Ages of wind have polished the walls smooth; only shallow scooped-out hollows, 2–4 blocks deep, are left, so there is no real shelter. You go up on the out-breath, riding the updraft, and hold on in a hollow on the in-breath. Some hollows crumble. Life: limpet-like animals sealed into hollows, gliders that only fly on the out-breath, net-spinners strung across the shaft to catch falling scraps (which you can also climb). |
 | **Cloud Floor** | −4,000 to −4,800 | 2,000 | Where the Throat opens out, the air spreads and cools, and its moisture forms a flat cloud deck at about −4,150, as fog forms in a bottle when the pressure drops. Above the cloud it is bright and spires poke through it like islands; inside you can see almost nothing; below it is endless rain and grey light. Life: floaters held up by gas sacs drifting on the cloud's surface, and hunters inside it that find you by sound. |
 | **The Splinters** | −4,800 to −5,800 | ~2,000 | The rain lands on a rock floor that the roots of the forest below have cracked, over ages, into thousands of parallel slots 3–5 blocks wide and a kilometre deep. Rain drains down the cracks to the roots, and the shaft's glow goes down them too. You go down by bracing between the walls and along the roots, in a maze that goes down instead of across, where most cracks dead-end. Life: things that live in the cracks and ambush from above or below; long, thin, snake-like animals. |

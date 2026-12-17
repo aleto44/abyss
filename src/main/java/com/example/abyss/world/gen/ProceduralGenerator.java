@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen;
 
+import com.example.abyss.world.gen.gardens.GardensGenerator;
 import com.example.abyss.world.gen.island.IslandProcessor;
 import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.voxel.VoxelData;
@@ -11,8 +12,9 @@ import com.example.abyss.world.voxel.VoxelData;
  * Each {@link Layer} belongs to one {@link LayerGenerator} ({@link #generatorFor}). A chunk or
  * sample grid is split into runs of rows by the generator that owns their height, and each
  * generator fills its own rows. The island ({@link IslandProcessor}) owns the Surface, The Edge
- * and Forest Depths, everything above {@link IslandShape#FLOOR_Y}; the layers below still use the
- * generic {@link NoiseLayers} until each gets a generator of its own.
+ * and Forest Depths, everything above {@link IslandShape#FLOOR_Y}; {@link GardensGenerator} the
+ * Hanging Gardens; the layers below still use the generic {@link NoiseLayers} until each gets a
+ * generator of its own.
  * <p>
  * Not thread-safe: the streamers keep one per worker thread.
  */
@@ -36,9 +38,11 @@ public class ProceduralGenerator {
 
     public ProceduralGenerator(long seed, GenConfigResolver resolver) {
         IslandProcessor island = new IslandProcessor(seed);
+        GardensGenerator gardens = new GardensGenerator(seed, island.shape());
         NoiseLayers noise = new NoiseLayers(seed, resolver);
         for (Layer layer : LAYERS) {
-            byLayer[layer.ordinal()] = layer.getYEnd() >= IslandShape.FLOOR_Y ? island : noise;
+            byLayer[layer.ordinal()] = layer.getYEnd() >= IslandShape.FLOOR_Y ? island
+                    : layer == Layer.HANGING_GARDENS ? gardens : noise;
         }
     }
 

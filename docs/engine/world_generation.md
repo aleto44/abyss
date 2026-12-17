@@ -15,7 +15,8 @@ each generator fills its own rows, both for chunks (`generate`) and for distant 
 | Generator | Layers |
 |---|---|
 | `island/IslandProcessor` (shape in `IslandShape`) | Surface, The Edge, Forest Depths: everything above y = −1,500 |
-| `NoiseLayers`: the original generic one (below) | Hanging Gardens, Sky Walls, Mycelium, Oceania, Deep Extremes, until each gets its own |
+| `gardens/GardensGenerator` (shape in `GardensShape`, islands in `Floaters`) | Hanging Gardens |
+| `NoiseLayers`: the original generic one (below) | Sky Walls, Mycelium, Oceania, Deep Extremes, until each gets its own |
 
 The aim is a hand-shaped generator for every layer, as the island has: shapes laid out on
 purpose (walls, ledges, caves, islands) rather than one noise formula with different numbers.
@@ -52,8 +53,8 @@ light and visibility per layer live in `render/Atmosphere`.
 |---|---|---|---|---|
 | Surface | 512 to 0 | The island: crater ring, outer slopes, coast and sea (see below) | — | — |
 | The Edge | 0 to −800 | The pit through the island: cliffs, overhanging grassy ledges that wind down it as walkable staircases, and caves in the wall (see below) | — | — |
-| Forest Depths | −800 to −1,500 | The pit goes on, its ledges forested and its walls hung with vines, narrowing into a terraced funnel (see below) | 700 | — |
-| Hanging Gardens | −1,500 to −2,500 | Floating island shelves | 700 | 0.010 |
+| Forest Depths | −800 to −1,500 | The pit goes on, its ledges forested and its walls hung with vines, narrowing into a terraced funnel; lower down, vines and roots hang from the ledges and the first rocks float (see below) | 700 | — |
+| Hanging Gardens | −1,500 to −2,500 | A domed hall ~1,100 across full of floating islands (see below) | 700 neck, ~1,120 hall | — |
 | Sky Walls | −2,500 to −3,500 | Vast open void, giant walls with ledges | 400 | 0.008 |
 | Mycelium | −3,500 to −4,500 | Claustrophobic, giant mushrooms | 120 | 0.025 |
 | Oceania | −4,500 to −5,500 | Underground ocean, ruins | 350 | 0.010 |
@@ -63,9 +64,9 @@ Layer boundaries have a 192-block transition zone (`Layer.TRANSITION_SIZE`). Ins
 `GenConfigResolver` interpolates the two layers' configs, so density and shaft width blend
 instead of stepping. Atmosphere blends the same way.
 
-Above y = −1,500 (`IslandShape.FLOOR_Y`, the bottom of Forest Depths) none of this applies:
-the island owns every block there. Forest Depths' shaft diameter only shapes the transition
-below it, where it matches the pit's funnel.
+Above y = −2,500 (the bottom of Hanging Gardens) none of this applies: the island and the
+gardens own every block there. Their shaft diameters only shape the transition into Sky Walls
+below, which `NoiseLayers` still blends.
 
 ## The island (`world/gen/island`)
 
@@ -111,8 +112,17 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
 - Check walkability with a flood fill over standable blocks (a 1-block step up, drops of 3 at
   most) from the town slope: in seed 42 it reaches −1,452.
 - Ledges in The Edge carry a few small trees; those in Forest Depths a dense forest of big trees
-  (trunks 9–18 tall, half of them 2 × 2), and its pit wall has curtains of vines. Distant terrain
-  draws Forest Depths' ledge tops as leaves.
+  that grow with depth (trunks 9–18 tall, half of them 2 × 2, at the top; up to 34 tall, 3 × 3,
+  with wider crowns at the funnel's foot), and its pit wall has curtains of vines. Distant
+  terrain draws Forest Depths' ledge tops as leaves.
+- **Hanging growth** (`IslandProcessor.hanging`): from a fifth of the columns under a Forest
+  Depths ledge hangs a vine (or, one in four, a root): a few blocks long under the top terraces,
+  up to ~50 at the funnel's foot. Near chunks only.
+- **Floating rock**: from −1,080 down, the gardens' floating islands (`Floaters`, below) start
+  over the funnel's open middle, as boulders and small islands; the island's generator stamps
+  them into its own rows, so one across −1,500 comes out whole.
+- The lowest ledges are kept thin enough to end above −1,500, so the floor doesn't cut one off
+  flat.
 - Sea level is y = 0. Open space below it and above the ground is `SEA`, which has no faces;
   `render/OceanRenderer` draws the water surface.
 - **Waterfalls** (`IslandWater`): streams that run out along ledges and pour off their edges,
@@ -133,6 +143,39 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
 - Check changes with `./gradlew slice -Paxis=map`: a top-down map with hillshade and contours,
   and a report of pit, ring, crest and coast distances in 32 directions.
 
+## The Hanging Gardens (`world/gen/gardens`)
+
+The core rested here long enough to wear gravity thin (see [the lore](../game/lore.md)), so rock
+that broke off the walls never came down. Everything else follows from that.
+
+| Part | Height | Shape |
+|---|---|---|
+| Neck | −1,500 | The bottom of Forest Depths' funnel, ~350 radius. The gardens' wall starts exactly where the island's pit wall stops (same radius per direction, same ±22 roughness, `IslandShape.wallRoughness`) |
+| Dome | −1,500 to −1,690 | The wall flares out to ~560, so through the neck you come out under a ceiling: the underside of the forest, with vines and roots up to ~65 long hanging from 30% of its columns |
+| Hall | −1,690 to −2,230 | ~1,120 across, the wall bulging ±45 in and out; rock behind it, its face hung with vine curtains |
+| Foot | −2,230 to −2,500 | The floor funnels in to the radius Sky Walls has at the boundary (`GardensShape.footRadius`, 275 now). It faces up, so it is grass over dirt |
+
+**Floating islands** (`Floaters`): each one a flat, grassy top (grass, 3 dirt) over a body of
+rock that tapers to a point underneath, an upside-down mountain, its rim ragged from noise.
+How thin gravity is at a height is `Floaters.lift`: 0 above −1,080, full from −1,690, falling to
+0.4 at the foot. It sets how many islands there are and how big.
+
+- Ordinary islands: up to one per 96 × 80 × 96 cell (35% + 60% × lift of cells), radius 4 to
+  ~60, depth below the top 0.7–1.5 × radius. In Forest Depths they stay over the funnel's open
+  middle; in the gardens anywhere in the hall, and they may run into the wall.
+- Giants: up to one per 380 × 300 × 380 cell (85%) with its centre between −1,650 and
+  −2,280, radius 85–185 (up to ~370 across), depth 1.1–2 × radius; about eight in seed 42.
+- Vines hang from a quarter of the columns under an island, up to 0.7 × its depth long (at most
+  120), and three quarters of its underside is vine; islands of radius 9 or more carry trees,
+  tall and thin with wide flat crowns (they hold up little weight); islands of radius 25 or more
+  also have 1–6 trees hanging upside down from underneath.
+- Islands are placed per cell from a hash, so finding those near a chunk is a few dozen hash
+  lookups; each is drawn column by column (one top and one underside height per column), so a
+  chunk costs well under a millisecond.
+
+Distant terrain draws the chamber and the islands' bodies from the same rules, and leaves out
+vines, roots and trees. Not walkable: the islands are spaced with drops and gaps between them.
+
 ## The generic generator (`NoiseLayers`)
 
 The lower layers still use the original generator: one density formula for all of them, with
@@ -149,14 +192,12 @@ between two of them. Steps for one chunk:
 
    | Processor | Adds |
    |---|---|
-   | `ForestFeatureProcessor` | Wood trunks and vine canopy on solid ground (now only reaches the few blocks of Forest Depths' last chunk below the island) |
-   | `HangingGardensFeatureProcessor` | Floating island blobs from a second, low-frequency noise |
    | `SkyWallsFeatureProcessor` | Ledges and cave pockets cut into the perimeter walls |
    | `MyceliumFeatureProcessor` | Giant mushroom stems with wide caps |
    | `OceaniaFeatureProcessor` | Eroded stone and coral ruin footprints on the ocean floor |
    | `DeepExtremesFeatureProcessor` | Crystal on cave surfaces, obsidian on thin pillars |
 
-The island's generator then overwrites the rows above y = −1,500 of a chunk across that height.
+The gardens' generator then overwrites the rows above y = −2,500 of a chunk across that height.
 The result goes into a reusable `VoxelData` buffer (float density plus one block byte per
 voxel); the blocks are then copied into a `Chunk`.
 

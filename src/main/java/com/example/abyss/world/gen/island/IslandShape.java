@@ -279,12 +279,20 @@ public final class IslandShape {
         if (r > edge + 40f) {
             return false;
         }
-        return r < edge + 22f * pitWall.GetNoise(x, y * 1.5f, z);
+        return r < edge + wallRoughness(x, y, z);
+    }
+
+    /**
+     * How far the rough pit wall at (x, y, z) stands out from its mean radius, about ±22. The
+     * Hanging Gardens' wall uses it too, so the two meet without a seam.
+     */
+    public float wallRoughness(float x, int y, float z) {
+        return 22f * pitWall.GetNoise(x, y * 1.5f, z);
     }
 
     /** Distance outwards from the rough pit wall at (x, y, z) (negative inside the pit). */
     public float wallDepth(float x, int y, float z, float r, float pitR) {
-        return r - wallRadius(y, pitR) - 22f * pitWall.GetNoise(x, y * 1.5f, z);
+        return r - wallRadius(y, pitR) - wallRoughness(x, y, z);
     }
 
     // ------------------------------------------------------------------ ledges
@@ -352,8 +360,10 @@ public final class IslandShape {
             float size = 0.55f + 0.45f * (0.5f + 0.5f * around(dx, dz, 0.7f, 700f + k * 11f));
             reach = Math.max(reach, LEDGE_MAX_REACH * size * funnel);
         }
-        // In the funnel, keep the middle open down to the shaft below.
-        out[0] = Math.min(reach, 0.45f * wallRadius(ledgeLevel(k), pitR));
+        // In the funnel, keep the middle open down to the shaft below; and the lowest ledges are
+        // thin enough to end above the floor, so none is cut off flat by it.
+        float floorFit = Math.max(0f, (top - FLOOR_Y - 32f) / 0.45f);
+        out[0] = Math.min(Math.min(reach, floorFit), 0.45f * wallRadius(ledgeLevel(k), pitR));
         out[1] = top;
     }
 
