@@ -93,5 +93,5 @@
 - Movement & AI: Fast in dark, hides in shadows
 - Weakness: Direct light causes freeze/curl (12 s harmless)
 - Tells: Red eye glow in darkness, whispering static
-- Drops: 1 Void Membrane (weight reduction, curse mitigation)
+- Drops: 1 Void Membrane (weight reduction)
 - Behavior States: Idle (hide) → Alert (proximity) → Aggressive (ambush) → Pacified (light hit)

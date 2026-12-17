@@ -73,7 +73,7 @@ recorded in [`../engine/performance.md`](../engine/performance.md).
 - Surface Hub & Meta Progression (safe starting town with persistent upgrades and shared maps).
 - Audio & Sound Design (fully diegetic sounds, layer-specific ambience, bag rustle, creature tells).
 - Saving & Persistence (world state, corpses, voxel changes, meta-progression across runs).
-- Balancing & Tuning Layer (drop rates, spawn density, encumbrance thresholds, curse strength, difficulty gates).
+- Balancing & Tuning Layer (drop rates, spawn density, encumbrance thresholds, heat, difficulty gates).
 - Controls & Input Polish (contextual hooking, climbing/gliding, accessibility options).
 - Performance & Optimization (LOD for creatures, memory management for deep descents; chunk LOD is done).
 - Testing & Debugging Strategy (dedicated test scenes per system, dev-only cheat menu).

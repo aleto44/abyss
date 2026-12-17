@@ -4,7 +4,8 @@ Start here. Commands and controls are in the [project README](../README.md).
 
 | Folder | Document | What it covers |
 |---|---|---|
-| `game/` | [`concept.md`](game/concept.md) | The game: layers, knowledge as progression, permadeath, the ascent curse |
+| `game/` | [`concept.md`](game/concept.md) | The game: layers, knowledge as progression, permadeath, no ascent curse |
+| | [`lore.md`](game/lore.md) | The core, the planned layers to −10,000 and how they connect, where artifacts come from, the village and its leader |
 | | [`roadmap.md`](game/roadmap.md) | Gameplay phases in build order, and where we are |
 | | [`inventory_and_ui.md`](game/inventory_and_ui.md) | Physical backpack inventory, encumbrance, diegetic UI |
 | | [`creatures.md`](game/creatures.md) | Layer-locked wildlife and their behaviour states |

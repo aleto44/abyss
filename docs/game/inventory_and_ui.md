@@ -31,8 +31,8 @@ Design intent; nothing here is built yet (roadmap Phases 3 and 8).
 | Overburdened (> 80%) | −20 to −50% speed, +50% stamina on climbs, hunched posture and a wobbling bag; staying overburdened causes fatigue (slow health drain, cured by resting at a camp) |
 
 - Encumbrance drains stamina on climbs and runs and raises fall damage.
-- During an ascent, an overburdened load strengthens the curse (around +25%), pushing the player
-  to drop items or rest on ledges.
+- On a long climb an overburdened load wears the player out quickly, pushing them to drop items
+  or rest on ledges.
 - Terrain matters: wind in sky layers sways a heavy bag; in ocean layers light loads float and
   heavy ones drag.
 
@@ -57,7 +57,7 @@ Design intent; nothing here is built yet (roadmap Phases 3 and 8).
   penalty).
 - Packing techniques learned through the journal reduce volume (compressing blocks into bundles,
   about −30%).
-- **Camps**: craft a temporary shelter to reorganise without curse risk and rest (double stamina
+- **Camps**: craft a temporary shelter to reorganise safely and rest (double stamina
   regeneration). A visible bag attracts scavengers. In co-op, players trade hooked items there.
 - **On death** the bag drops as a persistent object with its protruding items. Carrying a
   recovered bag stacks its load on top of your own.
@@ -65,7 +65,7 @@ Design intent; nothing here is built yet (roadmap Phases 3 and 8).
 ## Conditional UI
 
 UI elements appear only while the player carries what provides them, and fade in and out
-with relevance (curse warnings only while ascending):
+with relevance (a depth reading only while it changes):
 
 | Item | Unlocks |
 |---|---|
