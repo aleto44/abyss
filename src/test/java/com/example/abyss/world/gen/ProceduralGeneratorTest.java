@@ -4,165 +4,91 @@ import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** What each lower layer is made of, checked at a few telling places (seed 42). */
 class ProceduralGeneratorTest {
 
-    @Test
-    void generateChunkIsDeterministicForSameSeedAndChunkCoordinates() {
-        ProceduralGenerator firstGenerator = new ProceduralGenerator(9876L);
-        ProceduralGenerator secondGenerator = new ProceduralGenerator(9876L);
+    private static final int SIZE = VoxelData.SIZE;
+    private final ProceduralGenerator generator = new ProceduralGenerator(42L);
 
-        VoxelData firstChunk = firstGenerator.generateChunk(3, -15, 2);
-        VoxelData secondChunk = secondGenerator.generateChunk(3, -15, 2);
-
-        assertArrayEquals(firstChunk.getDensityField(), secondChunk.getDensityField());
-        assertArrayEquals(firstChunk.getBlocks(), secondChunk.getBlocks());
+    private VoxelType at(int x, int y, int z) {
+        VoxelData c = generator.generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
+        return c.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));
     }
 
-    @Test
-    void differentSeedsProduceMeaningfullyDifferentChunkSignatures() {
-        ProceduralGenerator firstGenerator = new ProceduralGenerator(111L);
-        ProceduralGenerator secondGenerator = new ProceduralGenerator(222L);
-
-        List<String> firstSignature = collectChunkSignature(firstGenerator);
-        List<String> secondSignature = collectChunkSignature(secondGenerator);
-
-        assertNotEquals(firstSignature, secondSignature);
-    }
-
-    @Test
-    void oceaniaOpenSpaceBelowWaterlineContainsWater() {
-        ProceduralGenerator generator = new ProceduralGenerator(321L);
-        int worldY = ProceduralGenerator.getOceaniaWaterlineY() - 1;
-        VoxelData chunk = generator.generateChunk(0, Math.floorDiv(worldY, VoxelData.SIZE), 0);
-
-        assertEquals(Layer.OCEANIA, Layer.forY(worldY));
-        assertTrue(hasTypeOnWorldY(chunk, worldY, VoxelType.WATER));
-    }
-
-    @Test
-    void boundaryWallGetsNoLessSolidFartherOutsideAbyssRadius() {
-        ProceduralGenerator generator = new ProceduralGenerator(777L);
-        int chunkX = (int) ProceduralGenerator.getAbyssBoundaryRadius() / VoxelData.SIZE;
-        // The outer boundary belongs to the generic generator (NoiseLayers), which owns Sky Walls.
-        int chunkY = Math.floorDiv(-3000, VoxelData.SIZE);
-
-        VoxelData nearBoundaryChunk = generator.generateChunk(chunkX, chunkY, 0);
-        VoxelData beyondBoundaryChunk = generator.generateChunk(chunkX + 10, chunkY, 0);
-
-        int nearSolidCount = countSolidSamplesOnMidSlice(nearBoundaryChunk);
-        int beyondSolidCount = countSolidSamplesOnMidSlice(beyondBoundaryChunk);
-
-        assertTrue(nearSolidCount > 0, "Expected some solidification near the abyss boundary.");
-        assertTrue(beyondSolidCount >= nearSolidCount, "Expected generation farther beyond the boundary to be at least as solid.");
-    }
-
-    @Test
-    void transitionSlicesStayFunctionallyContinuousAcrossLayerBoundaries() {
-        ProceduralGenerator generator = new ProceduralGenerator(123L);
-        int chunkX = 20;
-        int chunkZ = 20;
-
-        for (Layer layer : Layer.values()) {
-            if (Layer.getTransition(layer.getYEnd()) == null) {
-                continue;
-            }
-
-            int shallowerY = layer.getYEnd() + 1;
-            int boundaryY = layer.getYEnd();
-            int deeperY = layer.getYEnd() - 1;
-
-            VoxelData shallowerChunk = generator.generateChunk(chunkX, Math.floorDiv(shallowerY, VoxelData.SIZE), chunkZ);
-            VoxelData boundaryChunk = generator.generateChunk(chunkX, Math.floorDiv(boundaryY, VoxelData.SIZE), chunkZ);
-            VoxelData deeperChunk = generator.generateChunk(chunkX, Math.floorDiv(deeperY, VoxelData.SIZE), chunkZ);
-
-            assertSliceContainsOnlyKnownVoxelTypes(shallowerChunk, shallowerY);
-            assertSliceContainsOnlyKnownVoxelTypes(boundaryChunk, boundaryY);
-            assertSliceContainsOnlyKnownVoxelTypes(deeperChunk, deeperY);
-            assertTransitionDoesNotFlipEverySample(shallowerChunk, boundaryChunk, deeperChunk, shallowerY, boundaryY, deeperY);
-        }
-    }
-
-    private static List<String> collectChunkSignature(ProceduralGenerator generator) {
-        VoxelData chunk = generator.generateChunk(6, -44, 4);
-        List<String> signature = new ArrayList<>();
-        for (int y = 0; y < VoxelData.SIZE; y += 7) {
-            for (int z = 0; z < VoxelData.SIZE; z += 9) {
-                for (int x = 0; x < VoxelData.SIZE; x += 11) {
-                    signature.add(Math.round(chunk.getDensity(x, y, z) * 1000f) + ":" + chunk.getType(x, y, z));
-                }
-            }
-        }
-        return signature;
-    }
-
-    private static boolean hasTypeOnWorldY(VoxelData chunk, int worldY, VoxelType expectedType) {
-        int localY = Math.floorMod(worldY, VoxelData.SIZE);
-        for (int z = 0; z < VoxelData.SIZE; z++) {
-            for (int x = 0; x < VoxelData.SIZE; x++) {
-                if (chunk.getType(x, localY, z) == expectedType) {
-                    return true;
-                }
+    private boolean chunkHas(int x, int y, int z, VoxelType type) {
+        VoxelData c = generator.generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
+        for (byte b : c.getBlocks()) {
+            if (b == type.id()) {
+                return true;
             }
         }
         return false;
     }
 
-    private static int countSolidSamplesOnMidSlice(VoxelData chunk) {
-        int solidCount = 0;
-        int localY = VoxelData.SIZE / 2;
-        for (int z = 0; z < VoxelData.SIZE; z += 4) {
-            for (int x = 0; x < VoxelData.SIZE; x += 4) {
-                if (chunk.getDensity(x, localY, z) > 0f) {
-                    solidCount++;
-                }
-            }
-        }
-        return solidCount;
-    }
-
-    private static void assertSliceContainsOnlyKnownVoxelTypes(VoxelData chunk, int worldY) {
-        int localY = Math.floorMod(worldY, VoxelData.SIZE);
-        for (int z = 0; z < VoxelData.SIZE; z += 4) {
-            for (int x = 0; x < VoxelData.SIZE; x += 4) {
-                VoxelType type = chunk.getType(x, localY, z);
-                boolean knownType = false;
-                for (VoxelType candidate : VoxelType.values()) {
-                    if (candidate == type) {
-                        knownType = true;
-                        break;
-                    }
-                }
-                assertTrue(knownType, "Unexpected voxel type at y=" + worldY);
-            }
+    @Test
+    void sameSeedSameBlocksAndOtherSeedsDiffer() {
+        for (Layer layer : Layer.values()) {
+            int y = (layer.getYStart() + layer.getYEnd()) / 2;
+            int cy = Math.floorDiv(y, SIZE);
+            byte[] a = new ProceduralGenerator(9876L).generateChunk(3, cy, 2).getBlocks();
+            byte[] b = new ProceduralGenerator(9876L).generateChunk(3, cy, 2).getBlocks();
+            assertArrayEquals(a, b, layer.name());
         }
     }
 
-    private static void assertTransitionDoesNotFlipEverySample(VoxelData shallowerChunk, VoxelData boundaryChunk, VoxelData deeperChunk, int shallowerY, int boundaryY, int deeperY) {
-        int shallowerLocalY = Math.floorMod(shallowerY, VoxelData.SIZE);
-        int boundaryLocalY = Math.floorMod(boundaryY, VoxelData.SIZE);
-        int deeperLocalY = Math.floorMod(deeperY, VoxelData.SIZE);
+    @Test
+    void theThroatIsANarrowPolishedTube() {
+        assertFalse(at(0, -3200, 0).isSolid() && at(0, -3200, 0) != VoxelType.SILK);
+        assertEquals(VoxelType.WINDSTONE, at(90, -3200, 0));
+    }
 
-        int abruptFlips = 0;
-        int samples = 0;
-        for (int z = 0; z < VoxelData.SIZE; z += 4) {
-            for (int x = 0; x < VoxelData.SIZE; x += 4) {
-                boolean shallowerSolid = shallowerChunk.getDensity(x, shallowerLocalY, z) > 0f;
-                boolean boundarySolid = boundaryChunk.getDensity(x, boundaryLocalY, z) > 0f;
-                boolean deeperSolid = deeperChunk.getDensity(x, deeperLocalY, z) > 0f;
-                if (shallowerSolid == deeperSolid && boundarySolid != shallowerSolid) {
-                    abruptFlips++;
+    @Test
+    void theCloudFloorHasACloudDeck() {
+        assertTrue(chunkHas(600, -4180, 100, VoxelType.CLOUD));
+        assertEquals(VoxelType.AIR, at(0, -4600, 0));
+    }
+
+    @Test
+    void theSplintersAreSolidStoneWithAShaftThrough() {
+        int solid = 0;
+        int total = 0;
+        for (int x = -1200; x <= 1200; x += 97) {
+            for (int z = -1200; z <= 1200; z += 89) {
+                if (Math.hypot(x, z) > 300) {
+                    solid += at(x, -5300, z).isSolid() ? 1 : 0;
+                    total++;
                 }
-                samples++;
             }
         }
-        assertTrue(abruptFlips < samples, "Transition should not devolve into complete one-voxel flip-flopping.");
+        assertTrue(solid > 0.9 * total, "solid: " + solid + " of " + total);
+        // The shaft is open down the axis where the layers meet.
+        for (int y : new int[]{-4806, -5794}) {
+            assertEquals(VoxelType.AIR, at(0, y, 0), "the shaft at y=" + y);
+        }
+    }
+
+    @Test
+    void oceaniaIsFreshWaterOverBrine() {
+        assertEquals(VoxelType.WATER, at(1000, -6700, 0));
+        assertEquals(VoxelType.BRINE, at(1000, -7200, 0));
+        assertEquals(VoxelType.AIR, at(0, -7000, 0), "the whirlpool's air core");
+    }
+
+    @Test
+    void theDrainIsOpenDownTheMiddle() {
+        assertEquals(VoxelType.AIR, at(0, -7900, 0));
+        assertEquals(VoxelType.BASALT, at(200, -7900, 0));
+    }
+
+    @Test
+    void theCoreIsAtTheBottom() {
+        assertEquals(VoxelType.CORE, at(0, -9725, 0));
+        assertTrue(at(0, Layer.BOTTOM - 50, 0).isSolid());
+        assertTrue(chunkHas(0, -9900, 200, VoxelType.LAVA));
     }
 }

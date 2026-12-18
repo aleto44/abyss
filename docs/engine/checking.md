@@ -21,7 +21,7 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~5 min for all 33 (estimated: 7 took ~1 min) |
+| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~7 min for all 56 (estimated: 7 took ~1 min) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
 | playing | yes | no |
 
@@ -31,17 +31,17 @@ Performance claims need the flythrough on the desktop. Record the numbers in
 ## Terrain slices (`slice`)
 
 The quick loop for world generation. It generates the chunks a plane passes through with the
-real generator (feature and transition processors included), on the CPU with no window, and
+real generator, on the CPU with no window, and
 draws that plane's blocks in their game colours (`debug/TerrainSlicer`). Output goes to
 `build/slices/`:
 
-- `NAME.png`: the slice, with layer boundaries (dashed), transition zones (amber bar), axes in
+- `NAME.png`: the slice, with layer boundaries (dashed), axes in
   world blocks and a legend with each block's share. Vertical slices light floors and shade
   ceilings. Horizontal slices circle the configured shaft radius. Zoomed in to 3 px a block or
   more, a faint grid marks chunk borders, which shows seams.
 - `NAME-diff.png`, when the slice changed since the previous run of the same slice: everything
   greyed out except blocks that appeared (green), disappeared (red) or changed type (yellow).
-- `report.txt`, also printed: for a vertical slice, one row per layer and transition zone with
+- `report.txt`, also printed: for a vertical slice, one row per layer with
   open space, water, the pit's width through x/z = 0 and the main solid blocks (counted over the
   full 32-block thickness of the chunks), plus how many blocks changed there since the last
   run. For a horizontal slice, the block mix and how far the pit is open from (0, 0) compared
@@ -83,8 +83,19 @@ agent). It opens a hidden window and puts the camera at each standard view (`Vie
 island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
 waterfalls (`waterfall-*`), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
 shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
-its wall (`gardens-`, `skywalls-`, `mycelium-`, `oceania-`, `deep-` + `shaft`/`wall`), plus the
-gardens' dome from below (`gardens-dome`) and its foot (`gardens-foot`). `-Ponly=` picks views by name. It waits
+its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-dome`) and its foot
+(`gardens-foot`), and two views per layer below: `throat-shaft`/`-wall`, `cloud-above`/`-below`,
+`cloud-gorge` (down into a gorge), `splinters-mountain` (the oldest giant's hill)/`-crater` (the Hollow's stump)/`-roots` (over the root land)/`-ground`
+(among the roots by the oldest giant)/`-tubes` (the dead tubes round the stump), `forest-dome`, `forest-giant`,
+`forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
+trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
+`oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
+`source-core`. Six more stand a player on the Cloud Floor, for the size of things:
+`player-eye-hill` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
+`player-third-hill`/`-pile`/`-gorge`/`-blocks` behind a figure the player's size (1.8 tall, in orange)
+from 6 back and 2.4 up. These views (`View.Kind` `EYE` and `THIRD`) give a point to look down
+from for the ground, found from the generator. `model-walker` (`Kind.MODEL`) stands a mushroom
+walker on the ground by the pit's path and looks at it from 4 away, for models. `-Ponly=` picks views by name. It waits
 until near
 and distant terrain have finished loading and uploading, saves the frame as a PNG and writes
 `report.txt` with chunk, GPU MB and quad counts per view.
@@ -95,7 +106,10 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 - For a rendering change, capture a baseline from the commit before it (copy `build/captures`
   somewhere outside `build/`), then compare after. Look at the pictures, not just the verdict.
 - The desktop's GPU and the server's software renderer gave matching pictures (2026-12-15), so
-  a baseline from one works on the other. Recheck that if shading gets textures or noise.
+  a baseline from one worked on the other. Since 2026-12-17 faces carry per-texel patterns from
+  hashes, shadows are filtered and bloom is blurred, which may differ slightly between drivers:
+  this has not been rechecked, so prefer a baseline from the same machine. Plants sway with the
+  water's clock, which captures hold still.
 - On Linux without a display, Mesa's software renderer (llvmpipe) gives OpenGL 4.5, so clip
   control and reversed depth work. Capture mode draws only the finished frame of each view,
   which keeps software rendering fast enough.

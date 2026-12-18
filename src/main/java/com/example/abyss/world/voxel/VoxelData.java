@@ -17,11 +17,18 @@ public class VoxelData {
 
     private final float[] densityField = new float[VOLUME];
     private final byte[] blocks = new byte[VOLUME];
+    private final FineGrid fine = new FineGrid();
 
     /** Resets every voxel to air with zero density. */
     public void clear() {
         Arrays.fill(densityField, 0f);
         Arrays.fill(blocks, VoxelType.AIR.id());
+        fine.clear();
+    }
+
+    /** The small cubes of this chunk's {@code FINE} blocks, while it is generated. */
+    public FineGrid fine() {
+        return fine;
     }
 
     private static int idx(int x, int y, int z) {

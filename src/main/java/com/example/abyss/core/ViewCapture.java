@@ -6,6 +6,10 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.example.abyss.entity.Player;
 import com.example.abyss.render.RenderStats;
+import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.voxel.VoxelData;
+import com.example.abyss.world.voxel.VoxelType;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -13,6 +17,8 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 
@@ -27,9 +33,39 @@ import java.util.Locale;
  */
 final class ViewCapture {
 
-    /** A camera position to capture. */
-    record View(String name, float x, float y, float z, float yaw, float pitch) {
+    /** How a view's camera is placed. */
+    enum Kind {
+        /** Exactly where the view says. */
+        FREE,
+        /** A player standing on the ground under (x, y, z): the camera at their eyes. */
+        EYE,
+        /**
+         * A player standing on the ground under (x, y, z), drawn as a figure, and the camera
+         * behind and above them looking the view's way: to judge the size of things.
+         */
+        THIRD,
+        /**
+         * A model ({@code Models.mushroomWalker}) standing on the ground under (x, y, z), facing
+         * the camera, which stands behind and above it as for {@link #THIRD}.
+         */
+        MODEL
     }
+
+    /**
+     * A camera position to capture. For {@link Kind#EYE} and {@link Kind#THIRD} views y is
+     * where to start looking down for the ground (up, if it starts inside rock).
+     */
+    record View(String name, float x, float y, float z, float yaw, float pitch, Kind kind) {
+        View(String name, float x, float y, float z, float yaw, float pitch) {
+            this(name, x, y, z, yaw, pitch, Kind.FREE);
+        }
+    }
+
+    /** How far behind the figure the third-person camera stands, and how high over its feet. */
+    static final float THIRD_BACK = 6f;
+    static final float THIRD_UP = 2.4f;
+    /** Furthest a view looks for the ground. */
+    private static final int GROUND_SEARCH = 600;
 
     /**
      * The standard set: the island from the sea and from above, down the pit, then a view across
@@ -47,6 +83,7 @@ final class ViewCapture {
                 new View("forest-ledges", 0, -1080, 250, 90, -12),
                 new View("forest-funnel", 0, -1380, -100, 90, -20),
                 new View("edge-path", 0, -436, 870, 30, -4),
+                new View("model-walker", 0, -436, 870, 30, 4, Kind.MODEL),
                 new View("waterfall-spray", 100, -160, -430, 261, -12),
                 new View("waterfall-landing", -300, -420, 330, 133, -10),
                 new View("waterfall-close", -420, -330, 470, 130, -14),
@@ -63,14 +100,37 @@ final class ViewCapture {
                 new View("gardens-shaft", 0, -1700, 0, 30, -30),
                 new View("gardens-wall", 420, -2000, 0, 0, -8),
                 new View("gardens-foot", 0, -2150, -300, 90, -35),
-                new View("skywalls-shaft", 0, -2800, 0, 30, -25),
-                new View("skywalls-wall", 120, -3000, 0, 0, -8),
-                new View("mycelium-shaft", 0, -3700, 0, 30, -40),
-                new View("mycelium-wall", 30, -4000, 0, 0, -8),
-                new View("oceania-shaft", 0, -4560, 0, 30, -25),
-                new View("oceania-wall", 120, -4590, 0, 0, -8),
-                new View("deep-shaft", 0, -5700, 0, 30, -40),
-                new View("deep-wall", 50, -6500, 0, 0, -8));
+                new View("throat-shaft", 0, -3200, 0, 30, -70),
+                new View("throat-wall", 42, -3300, 0, 0, -6),
+                new View("cloud-above", 300, -4125, 200, 30, -4),
+                new View("cloud-below", 300, -4420, 200, 30, -18),
+                // A player's eye and a player seen from behind, for the size of things.
+                new View("player-eye-hill", -900, -4380, 900, 315, 8, Kind.EYE),
+                new View("player-third-hill", -900, -4380, 900, 315, 6, Kind.THIRD),
+                new View("player-third-gorge", 735, -4600, 1045, 249, -12, Kind.THIRD),
+                new View("player-eye-blocks", -380, -4450, 450, 225, 12, Kind.EYE),
+                new View("player-third-blocks", -360, -4450, 470, 225, 10, Kind.THIRD),
+                new View("player-third-pile", -900, -4380, 900, 290, 19, Kind.THIRD),
+                new View("cloud-gorge", 715, -4600, 1030, 249, -38),
+                new View("splinters-mountain", 150, -4680, -150, 135, 10),
+                new View("splinters-crater", 0, -4700, -300, 90, -35),
+                new View("splinters-roots", -900, -4420, 900, 315, -25),
+                new View("splinters-ground", -780, -4550, 420, 0, 6),
+                new View("splinters-tubes", 270, -4680, 270, 225, -6),
+                new View("forest-dome", 0, -6000, -1300, 90, 6),
+                new View("forest-giant", -1054, -6120, 452, 0, 10),
+                new View("forest-ceiling", -204, -5900, 202, 135, 40),
+                new View("forest-roots", -900, -5875, -300, 30, 14),
+                new View("forest-canopy", 760, -6290, -420, 160, -10),
+                new View("hollow-trunk", 430, -6050, 0, 180, 12),
+                new View("hollow-inside", -85, -5905, 10, 0, -38),
+                new View("oceania-shore", 0, -6585, -1650, 90, -4),
+                new View("oceania-whirlpool", 0, -6560, -520, 90, -28),
+                new View("drain-shaft", 0, -7600, 0, 30, -65),
+                new View("drain-wall", 100, -7900, 0, 0, -12),
+                new View("boiler-floor", 0, -9000, -650, 90, -16),
+                new View("boiler-crystals", 350, -9150, 0, 0, -4),
+                new View("source-core", 0, -9620, -240, 90, -12));
     }
 
     /** Frames in a row the scene must be fully loaded before it counts as finished. */
@@ -88,6 +148,11 @@ final class ViewCapture {
     private final List<String> report = new ArrayList<>();
 
     private int index;
+    /** The current view's player feet (for EYE and THIRD views), found once per view. */
+    private float[] feet;
+    private int feetIndex = -1;
+    private ProceduralGenerator generator;
+    private final Map<Long, VoxelData> chunks = new HashMap<>();
     private float elapsed;
     private int stableFrames;
     private boolean failed;
@@ -103,12 +168,46 @@ final class ViewCapture {
         return failed ? 1 : 0;
     }
 
+    /** The generator to find the ground with, for views that stand on it. */
+    void useGenerator(ProceduralGenerator generator) {
+        this.generator = generator;
+    }
+
+    /** Where the model of a {@link Kind#MODEL} view stands, and its yaw; null for other views. */
+    float[] model() {
+        View view = views.get(index);
+        if (view.kind() != Kind.MODEL || feet == null || feetIndex != index) {
+            return null;
+        }
+        return new float[] {feet[0], feet[1], feet[2], view.yaw() + 180f};
+    }
+
+    /** The feet of the figure to draw in the current view, or null when there is none. */
+    float[] figure() {
+        return views.get(index).kind() == Kind.THIRD ? feet : null;
+    }
+
     /** Puts the player at the current view; call every frame before streaming. */
     void placePlayer(Player player) {
         View view = views.get(index);
         player.flying = true;
         player.noclip = true;
-        player.teleport(view.x(), view.y(), view.z());
+        if (view.kind() == Kind.FREE) {
+            player.teleport(view.x(), view.y(), view.z());
+        } else {
+            if (feetIndex != index) {
+                feet = ground(view);
+                feetIndex = index;
+            }
+            if (view.kind() == Kind.EYE) {
+                player.teleport(feet[0], feet[1], feet[2]);
+            } else {
+                double yaw = Math.toRadians(view.yaw());
+                player.teleport(feet[0] - Math.cos(yaw) * THIRD_BACK,
+                        feet[1] + THIRD_UP - Player.EYE_HEIGHT,
+                        feet[2] - Math.sin(yaw) * THIRD_BACK);
+            }
+        }
         player.prevX = player.x;
         player.prevY = player.y;
         player.prevZ = player.z;
@@ -117,6 +216,39 @@ final class ViewCapture {
         player.vz = 0;
         player.yaw = view.yaw();
         player.pitch = view.pitch();
+    }
+
+    /**
+     * Where a player stands under the view's point: on the first solid block with two blocks
+     * of open space over it, looking down from the view's y (or up, if that is inside rock).
+     */
+    private float[] ground(View view) {
+        int x = (int) Math.floor(view.x());
+        int z = (int) Math.floor(view.z());
+        int y = (int) Math.floor(view.y());
+        if (solid(x, y, z)) {
+            for (int k = 0; k < GROUND_SEARCH && solid(x, y, z); k++) {
+                y++;
+            }
+            return new float[] {x + 0.5f, y, z + 0.5f};
+        }
+        for (int k = 0; k < GROUND_SEARCH; k++, y--) {
+            if (solid(x, y - 1, z)) {
+                return new float[] {x + 0.5f, y, z + 0.5f};
+            }
+        }
+        System.out.printf("[capture] %s: no ground within %d blocks below%n", view.name(), GROUND_SEARCH);
+        return new float[] {view.x(), view.y(), view.z()};
+    }
+
+    private boolean solid(int x, int y, int z) {
+        int cx = Math.floorDiv(x, Chunk.SIZE);
+        int cy = Math.floorDiv(y, Chunk.SIZE);
+        int cz = Math.floorDiv(z, Chunk.SIZE);
+        long key = ((long) cx & 0x1FFFFF) << 42 | ((long) cy & 0x1FFFFF) << 21 | ((long) cz & 0x1FFFFF);
+        VoxelData data = chunks.computeIfAbsent(key, k -> generator.generateChunk(cx, cy, cz));
+        VoxelType t = data.getType(Math.floorMod(x, Chunk.SIZE), Math.floorMod(y, Chunk.SIZE), Math.floorMod(z, Chunk.SIZE));
+        return (t.isSolid() || t == VoxelType.FINE) && t != VoxelType.CLOUD;
     }
 
     /**
@@ -158,6 +290,7 @@ final class ViewCapture {
         System.out.println("[capture] " + line);
         report.add(line);
         index++;
+        chunks.clear();
         elapsed = 0;
         stableFrames = 0;
         boolean done = index >= views.size();

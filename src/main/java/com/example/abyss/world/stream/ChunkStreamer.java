@@ -312,7 +312,8 @@ public final class ChunkStreamer {
             int cy = ChunkPos.y(pos);
             int cz = ChunkPos.z(pos);
             s.generator.generateInto(s.voxels, cx, cy, cz);
-            result = Chunk.fromBlocks(cx, cy, cz, s.voxels.getBlocks());
+            byte[] blocks = s.voxels.getBlocks();
+            result = Chunk.fromBlocks(cx, cy, cz, blocks, s.voxels.fine().finish(blocks));
             genNanos.addAndGet(System.nanoTime() - start);
             genCount.incrementAndGet();
             finishedGen.add(this);

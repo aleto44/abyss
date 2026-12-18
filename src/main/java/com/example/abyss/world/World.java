@@ -59,7 +59,22 @@ public final class World {
         return chunk.get(wx & Chunk.MASK, wy & Chunk.MASK, wz & Chunk.MASK);
     }
 
-    /** True for solid blocks and for unloaded space, so nothing falls out of the world. */
+    /**
+     * Material of cube {@code sub} ({@code FineBlocks.sub}) of the block at world (x, y, z): the
+     * block itself unless it is {@code FINE}, or {@link #UNLOADED}.
+     */
+    public int getCube(int wx, int wy, int wz, int sub) {
+        Chunk chunk = chunks.get(ChunkPos.pack(wx >> Chunk.SHIFT, wy >> Chunk.SHIFT, wz >> Chunk.SHIFT));
+        if (chunk == null) {
+            return UNLOADED;
+        }
+        return chunk.cubeAt(wx & Chunk.MASK, wy & Chunk.MASK, wz & Chunk.MASK, sub);
+    }
+
+    /**
+     * True for solid blocks and for unloaded space, so nothing falls out of the world. A
+     * {@code FINE} block isn't solid as a whole: its cubes are ({@link #getCube}).
+     */
     public boolean isSolidOrUnloaded(int wx, int wy, int wz) {
         int id = getBlock(wx, wy, wz);
         return id == UNLOADED || VoxelType.isSolid(id);

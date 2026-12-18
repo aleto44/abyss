@@ -1,6 +1,7 @@
 package com.example.abyss.world.chunk;
 
 import com.example.abyss.WorldConstants;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
@@ -23,6 +24,7 @@ public final class Chunk {
     private final int cz;
     private volatile byte[] blocks;
     private volatile byte uniformBlock;
+    private volatile FineBlocks fine = FineBlocks.NONE;
     private volatile short connectivity;
     private volatile int version;
 
@@ -37,6 +39,19 @@ public final class Chunk {
 
     /** Copies generated blocks into a new chunk, dropping the array if every block matches. */
     public static Chunk fromBlocks(int cx, int cy, int cz, byte[] source) {
+        return fromBlocks(cx, cy, cz, source, FineBlocks.NONE);
+    }
+
+    /**
+     * Copies generated blocks and the cubes of their {@code FINE} blocks into a new chunk,
+     * dropping the array if every block matches.
+     */
+    public static Chunk fromBlocks(int cx, int cy, int cz, byte[] source, FineBlocks fine) {
+        if (!fine.isEmpty()) {
+            Chunk chunk = new Chunk(cx, cy, cz, source.clone(), source[0]);
+            chunk.fine = fine;
+            return chunk;
+        }
         byte first = source[0];
         boolean uniform = true;
         for (int i = 1; i < VOLUME; i++) {
@@ -82,10 +97,31 @@ public final class Chunk {
         if ((data[i] & 0xFF) == id) {
             return false;
         }
+        if (data[i] == VoxelType.FINE.id()) {
+            fine = fine.without(i);
+        }
         data[i] = (byte) id;
         blocks = data;
         version++;
         return true;
+    }
+
+    /** The small cubes of the chunk's {@code FINE} blocks. */
+    public FineBlocks fine() {
+        return fine;
+    }
+
+    /**
+     * Material of cube {@code sub} ({@link FineBlocks#sub}) of the block at local coordinates
+     * (x, y, z): the block itself when it isn't fine.
+     */
+    public int cubeAt(int x, int y, int z, int sub) {
+        int id = get(x, y, z);
+        if (id != (VoxelType.FINE.id() & 0xFF)) {
+            return id;
+        }
+        int m = fine.cubeAt(index(x, y, z), sub);
+        return m < 0 ? VoxelType.AIR.id() : m;
     }
 
     /** The block array, or null when the chunk is uniform. Do not modify. */
@@ -125,6 +161,6 @@ public final class Chunk {
 
     /** Heap bytes held by the block array (0 when uniform). */
     public int storageBytes() {
-        return blocks == null ? 0 : VOLUME;
+        return (blocks == null ? 0 : VOLUME) + fine.storageBytes();
     }
 }

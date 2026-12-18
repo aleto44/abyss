@@ -148,6 +148,33 @@ settles in 1.53 s. Forest Depths (700, −1100, 400): gen 3.61 ms, mesh 5.87 ms,
 settles in 1.62 s. Flythrough: avg 1.38 ms, p99 3.4 ms, p99.9 6.4 ms, max 22 ms, 6 frames
 over 16.7 ms, none over 33 ms: unchanged.
 
+### Textured faces, shadows, bloom and plants (2026-12-17)
+
+Faces got per-texel patterns and bumps in the fragment shader, the key light a four-cascade
+shadow map (2,048² each, near chunks into all, distant terrain into the outer two), the scene
+16-bit float colour with bloom and a tone curve, and grass and moss small instanced plants within
+44 blocks ([`architecture.md`](architecture.md#rendering-worldrenderer)). Flythrough: avg 1.55 ms
+(~645 fps), p50 1.40, p95 2.93, p99 3.84, p99.9 6.01, max 16.5 ms, no frames over 16.7 ms. The
+last run recorded before (island, sky and sea, 2026-12-16) averaged 1.40 ms, but the working tree
+had changed since, so the difference isn't all this change. The flythrough spends little time
+near grass, so the plants' cost on open meadows isn't in these numbers; the F3 overlay shows
+the GPU time of shadows, world and post together, and how many plants are drawn. `bench` after:
+near chunks mesh in 0.55–3.74 ms single-threaded; collecting plants is one pass over the chunk's
+blocks. No `bench` run from just before the change exists to compare.
+
+### Fine blocks and models (2026-12-17)
+
+Blocks of 4 × 4 × 4 quarter-block cubes for thin and round shapes (nets, round trunks, roots up
+to radius 2.5, mushrooms), merged across blocks, and turnable models of such cubes
+([`architecture.md`](architecture.md#rendering-worldrenderer)); the tone curve's knee went from
+0.65 to 0.9 in the same run. Flythrough: avg 1.56 ms (~641 fps), p50 1.40, p95 2.93, p99 3.80,
+p99.9 5.80, max 17.8 ms, one frame over 16.7 ms: no change from the entry above. `bench`: Forest
+Depths 4,040 quads a chunk, a third of them fine cubes (all its trees are round now), mesh
+6–9.5 ms single-threaded (was 6); Oceania 160, 44% fine (mushrooms); the other spots are
+unchanged. In captures, the forest's roots view went from 0.75 M near quads to 1.06 M, the Throat's
+and the Boiler's barely moved. Rods thicker than 2.5 stay whole blocks because cubes on their
+surface quadrupled the quads.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay
@@ -157,7 +184,7 @@ over 16.7 ms, none over 33 ms: unchanged.
   jitter where it doesn't show, or stop AO from blocking merges.
 - **Hidden faces in near chunks**: vine and crystal faces against solid rock are still drawn;
   hide them, or stop generating buried vines.
-- **Lighting** (roadmap Phase 1): emissive blocks, and shadows in the shaft's light (light
+- **Lighting** (roadmap Phase 1): shadows in the shaft's light (light
   comes from no direction in particular: openness darkens caves and closed pockets, but the
   underside of a wide overhang is lit like its top). Openness costs ~1.7 ms a chunk to mesh in
   the shaft; it could be computed on a coarser grid.

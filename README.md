@@ -1,7 +1,7 @@
 # abyss
 
 A voxel adventure game in Java 27 + LibGDX, set in a vast vertical abyss with distinct layers:
-descend for better artifacts, while the way back up gets harder.
+go down for artifacts, survive, and climb back up with what you found.
 
 ```
 ./gradlew run                          # play
@@ -18,7 +18,8 @@ machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa instal
 
 Controls: WASD move · Space jump / fly up · Ctrl fly down · Shift sprint · F fly · N noclip ·
 LMB mine · RMB place · 1–9 or wheel pick block · [ ] render distance · PgUp/PgDn ±256 blocks ·
-Home spawn · L distant terrain · C cave culling · V vsync · F3 debug overlay · Esc release mouse
+Home spawn · L distant terrain · C cave culling · G shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
+Esc release mouse
 
 Docs: start at [`docs/README.md`](docs/README.md). Checks and where they run:
 [`docs/engine/checking.md`](docs/engine/checking.md).

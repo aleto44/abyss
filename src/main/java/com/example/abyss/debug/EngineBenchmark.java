@@ -32,16 +32,20 @@ public final class EngineBenchmark {
             new Spot(Layer.THE_EDGE, 690, -300, 650),
             new Spot(Layer.FOREST_DEPTHS, 700, -1100, 400),
             new Spot(Layer.HANGING_GARDENS, 300, -1900, 200),
-            new Spot(Layer.SKY_WALLS, 250, -3000, 100),
-            new Spot(Layer.MYCELIUM, 100, -3900, 100),
-            new Spot(Layer.OCEANIA, 150, -5000, 100),
-            new Spot(Layer.DEEP_EXTREMES, 0, -6200, 300),
+            new Spot(Layer.THE_THROAT, 40, -3200, 20),
+            new Spot(Layer.CLOUD_FLOOR, -300, -4500, 300),
+            new Spot(Layer.THE_SPLINTERS, -300, -5300, 300),
+            new Spot(Layer.UPSIDE_DOWN_FOREST, -300, -6100, 300),
+            new Spot(Layer.OCEANIA, 900, -6620, 600),
+            new Spot(Layer.THE_DRAIN, 130, -7900, 0),
+            new Spot(Layer.THE_BOILER, 500, -9250, 200),
+            new Spot(Layer.THE_SOURCE, 0, -9650, 120),
     };
 
     private record Spot(Layer layer, int x, int y, int z) {
         @Override
         public String toString() {
-            return String.format("%-15s (%d, %d, %d)", layer, x, y, z);
+            return String.format("%-18s (%d, %d, %d)", layer, x, y, z);
         }
     }
 
@@ -68,7 +72,7 @@ public final class EngineBenchmark {
         warmUp();
         System.out.println();
         System.out.println("Single thread, 5x5x5 chunks per spot:");
-        System.out.println("  spot                                    gen ms  mesh ms  quads/chunk  KB/chunk(GPU)  uniform%");
+        System.out.println("  spot                                    gen ms  mesh ms  quads/chunk  KB/chunk(GPU)  uniform%  fine quads%");
         for (Spot spot : spots) {
             singleThread(spot);
         }
@@ -114,7 +118,8 @@ public final class EngineBenchmark {
             for (int z = 0; z < side; z++) {
                 for (int x = 0; x < side; x++) {
                     generator.generateInto(voxels, baseX + x - r, baseY + y - r, baseZ + z - r);
-                    Chunk chunk = Chunk.fromBlocks(baseX + x - r, baseY + y - r, baseZ + z - r, voxels.getBlocks());
+                    Chunk chunk = Chunk.fromBlocks(baseX + x - r, baseY + y - r, baseZ + z - r, voxels.getBlocks(),
+                            voxels.fine().finish(voxels.getBlocks()));
                     chunks[(y * side + z) * side + x] = chunk;
                     uniform += chunk.isUniform() ? 1 : 0;
                 }
@@ -123,6 +128,7 @@ public final class EngineBenchmark {
         double genMs = (System.nanoTime() - genStart) / 1e6 / chunks.length;
         long meshStart = System.nanoTime();
         long quads = 0;
+        long fineQuads = 0;
         long bytes = 0;
         int meshed = 0;
         Chunk[] hood = new Chunk[27];
@@ -143,15 +149,17 @@ public final class EngineBenchmark {
                     mesher.setCoarser(coarser);
                     ChunkMeshData mesh = mesher.mesh(hood);
                     quads += mesh.totalQuads();
+                    fineQuads += mesh.fineQuads();
                     bytes += mesh.byteSize();
                     meshed++;
                 }
             }
         }
         double meshMs = (System.nanoTime() - meshStart) / 1e6 / meshed;
-        System.out.printf("  %-40s  %6.2f  %7.2f  %11d  %13.1f  %7.0f%%%n",
+        System.out.printf("  %-40s  %6.2f  %7.2f  %11d  %13.1f  %7.0f%%  %10.0f%%%n",
                 spot.toString(), genMs, meshMs,
-                quads / meshed, bytes / 1024.0 / meshed, 100.0 * uniform / chunks.length);
+                quads / meshed, bytes / 1024.0 / meshed, 100.0 * uniform / chunks.length,
+                100.0 * fineQuads / Math.max(1, quads));
     }
 
     private static void coarse(Spot spot, int level) {

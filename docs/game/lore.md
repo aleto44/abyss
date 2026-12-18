@@ -1,8 +1,9 @@
 # Lore
 
 What the abyss is, why its layers look the way they do, where artifacts come from, and who lives
-above it. This is design intent: the layers below Hanging Gardens are planned, not built (what is
-built is in [`../engine/world_generation.md`](../engine/world_generation.md#layers)).
+above it. All eleven layers are built as terrain (as built:
+[`../engine/world_generation.md`](../engine/world_generation.md#layers)); their life, the breath and
+the tide, artifacts and the village are design intent.
 
 **The rule for every layer:** each one gets exactly one impossible thing. Everything else about it
 follows from that, and from what the layers above send down: water, falling debris, light and air.
@@ -44,31 +45,31 @@ Four things run through the whole abyss and tie the layers into one system:
 - **The breath.** The abyss breathes in and out on a cycle, so wind runs down the shaft for a
   while, then up. The breath is driven by the boiling at the bottom (see the Boiler).
 
+Each layer is its own adventure. Arriving in one, you can't see the next: something in the world
+hides it (a canopy, a cloud, a bend, a fungus shelf), never a wall of fog. Going on down should
+stay easy once you choose to: you drop through, you don't have to search for a way.
+
 ## The layers
 
-![Cross-section of the planned layers, to scale](cross-section.svg)
+![Cross-section of the layers, to scale](cross-section.svg)
 
-The layers to the bottom of Hanging Gardens are built. Below that the rest is planned:
 
 | Layer | Depth | Width | The impossible thing, and what follows |
 |---|---|---|---|
 | Hanging Gardens (built) | −1,500 to −2,500 | 700 at the neck, ~1,100 hall | The core rested here long enough to wear gravity thin, so rock that broke off the walls never came down. The thinning starts in the lower forest: boulders hover over the funnel's last terraces, trees grow taller and vines and roots hang ever longer from the ledges. Through the funnel's neck you come out under a dome, the underside of the forest, hung with roots, into a hall full of floating islands, from boulders to giants ~370 across: flat grassy tops over rock tapering to a point, like mountains upside down, bearded with vines. Their trees grow tall and thin with wide flat crowns, and under the biggest, trees hang upside down (the first hint of the Upside-Down Forest). At its foot gravity comes back, and the floor funnels in to the Throat. |
-| **The Throat** | −2,500 to −4,000 | ~120 | The breath is squeezed through a narrow tube 1.1 km tall and is strongest here. Ages of wind have polished the walls smooth; only shallow scooped-out hollows, 2–4 blocks deep, are left, so there is no real shelter. You go up on the out-breath, riding the updraft, and hold on in a hollow on the in-breath. Some hollows crumble. Life: limpet-like animals sealed into hollows, gliders that only fly on the out-breath, net-spinners strung across the shaft to catch falling scraps (which you can also climb). |
-| **Cloud Floor** | −4,000 to −4,800 | 2,000 | Where the Throat opens out, the air spreads and cools, and its moisture forms a flat cloud deck at about −4,150, as fog forms in a bottle when the pressure drops. Above the cloud it is bright and spires poke through it like islands; inside you can see almost nothing; below it is endless rain and grey light. Life: floaters held up by gas sacs drifting on the cloud's surface, and hunters inside it that find you by sound. |
-| **The Splinters** | −4,800 to −5,800 | ~2,000 | The rain lands on a rock floor that the roots of the forest below have cracked, over ages, into thousands of parallel slots 3–5 blocks wide and a kilometre deep. Rain drains down the cracks to the roots, and the shaft's glow goes down them too. You go down by bracing between the walls and along the roots, in a maze that goes down instead of across, where most cracks dead-end. Life: things that live in the cracks and ambush from above or below; long, thin, snake-like animals. |
-| **Upside-Down Forest** | −5,800 to −6,600 | 4,000 (dome) | The biggest open space in the abyss. The glow comes through thousands of cracks, so the ceiling looks like a starfield, and the trees grow toward those points of light: everything grows on the ceiling and hangs down, mega-trees 300–550 blocks long. Directly over the geyser (see Oceania) the ceiling is bare and scorched, a clearing visible from anywhere. You climb down through hanging forest, and below that there is nothing to stand on. Life: swinging climbers, things that drop from above, and scavengers on the log rafts below. |
-| **Oceania** | −6,600 to −7,400 | same chamber | The forest's dark floor is a sea 800 deep: the place where the abyss's water collects. Fallen trunks float as log rafts. Ruins stand on old shorelines up the walls, some drowned: the people who lived beside the core when it rested here, and followed it down. The tide rises and falls with the breath. The sea is layered: cool fresh rainwater on top, and below it a hot, heavy brine, salty and full of dissolved minerals, that stays at the bottom however hot it gets (real brine pools in the Red Sea sit at ~60 °C). Diving, you hit a second surface underwater, with its own shoreline and waves. |
-| **The Drain** | −7,400 to −8,400 | 300 | A whirlpool in the sea bed. Water corkscrews down the shaft's wall, and the whirlpool's hollow air core is an open chimney through the sea; you go down inside the spiral. Before each eruption from below, the whirlpool slows and its core narrows: a warning the player can learn. Being in the Drain during an eruption is deadly, so going down is a timing puzzle. |
-| **The Boiler** | −8,400 to −9,400 | 1,500 | Water meets the core's heat. It erupts on a cycle, like a geyser (below), which drives the breath. Obsidian, vent towers and crystal (below). Life runs on chemistry instead of light, as around real deep-sea vents. |
-| **The Source** | −9,400 to −10,000 | ? | The core itself, white-hot, in a bubble of steam. |
+| **The Throat** (built) | −2,500 to −4,000 | ~120 | The breath is squeezed through a narrow tube 1.1 km tall and is strongest here. Ages of wind have polished the walls smooth; only shallow scooped-out hollows, 2–4 blocks deep, are left, so there is no real shelter. You go up on the out-breath, riding the updraft, and hold on in a hollow on the in-breath. Some hollows crumble. Life: limpet-like animals sealed into hollows, gliders that only fly on the out-breath, net-spinners strung across the shaft to catch falling scraps (which you can also climb). |
+| **Cloud Floor** (built) | −4,000 to −4,800 | 2,800 | Where the Throat opens out, the air spreads and cools, and its moisture (steam the breath carries up from the Boiler) forms a flat cloud deck at about −4,150, as fog forms in a bottle when the pressure drops. Below it, the floor is roots: the forest under it sent its roots up through the stone to this rain, and on top they spread out across it as roots do over rock, braided, branching and crossing, thick as houses near the great trees, climbing over the boulders they lifted. Along every one the stone is heaved into broken slabs leaning on it; over each great tree they have pushed it up into a hill of root and rock. The stone breaks along its joints into blocks, and wherever a great root grew under one it levered it up: the blocks on either side of every great root stand tipped up over it, some nearly on end, their broken sides sheer with the stone's layers running across them at a slant, their edges leaning out over the root, and under each the hollow it left, half full of rubble. It is a pavement broken by a tree's roots, at the size of the great roots. Between them the stone has split wide open into gorges, sheer-walled and hundreds deep, which the roots that grew across them before they opened still bridge. Beside the great roots, layers of stone stand shoved up on end in sets of jagged blades, and blocks lie split in two by a root grown through them. In the middle the Hollow's broken stump stands in its crater, its dead roots, rotted into tubes you can walk through, pouring out of it. Above the cloud it is bright; inside you can see almost nothing; below it is endless rain and grey light. Life: floaters held up by gas sacs drifting on the cloud's surface, and hunters inside it that find you by sound. |
+| **The Splinters** (built) | −4,800 to −5,800 | the Hollow, ~200 | A kilometre of solid stone, the first thing the core laid down here. Then it grew the forest below, which rooted into the stone from underneath: the roots climbed straight through it to the rain falling on top, and over ages they thickened to tens of blocks, split the stone and pushed it up, so over every great tree its top rose into a hill. Inside, the rock layers are bent up round the roots, and the stone has split away from them in cracks. You go down by squeezing along the roots, or down the Hollow in the middle: the first tree of the forest grew right over the core, and when the core sank on, the geyser's steam came up through it, killed it and rotted it out. Like a fig's, its trunk is many roots grown together, and the rot has opened gaps between them. Its broken stump stands in a crater on the Cloud Floor, a ring of splintered columns; its taproot, hollow, is the shaft through the stone, streaked with the steam's minerals; its trunk hangs on into the forest, its strands splaying into the ceiling and rotted through in holes, rootlets hanging from where it broke. Bracket fungus grows in shelves inside it, one side then the other, so you drop from shelf to shelf. The breath comes up it. Life: things that live in the cracks and ambush from above or below; long, thin, snake-like animals. |
+| **Upside-Down Forest** (built) | −5,800 to −6,600 | 4,000 (dome) | The biggest open space in the abyss. The forest grew while the core rested below it, and took the core for its sun: the trees grow down towards its light and lean in towards the axis, where it still glows, while their roots go up into the stone for the rain. Giants with trunks over 100 thick hang 500–640 blocks; over the ceiling every tree's roots run out braided and branching, looping down off it and back into it, and the ceiling's stone hangs down in broken slabs along them; between them a real forest: groves and glades of trees 30–60 thick, straight columns, spreaders that fork, stranglers dropping aerial roots back to the ceiling, dead snags with bracket fungus, young trees in the gaps. All of them crowd down to the same light, so their crowns have grown together into one canopy a few hundred blocks under the ceiling, and from inside the forest you look down on a sea of leaves, not the sea. Trees that fell lie on top of it. In the middle hangs the Hollow's dead grey trunk. You climb down through the hanging forest onto the canopy, and drop through it to go on. Life: swinging climbers, things that drop from above, and scavengers on the log rafts below. |
+| **Oceania** (built) | −6,600 to −7,400 | same chamber | Under the canopy, in green dark, the forest's floor is a sea 800 deep: the place where the abyss's water collects. Fallen trunks float as log rafts. Ruins stand on old shorelines up the walls, some drowned: the people who lived beside the core when it rested here, and followed it down. The tide rises and falls with the breath. The sea is layered: cool fresh rainwater on top, and below it a hot, heavy brine, salty and full of dissolved minerals, that stays at the bottom however hot it gets (real brine pools in the Red Sea sit at ~60 °C). Diving, you hit a second surface underwater, with its own shoreline and waves. |
+| **The Drain** (built) | −7,400 to −8,400 | 300 | A whirlpool in the sea bed. Water corkscrews down the shaft's wall, and the whirlpool's hollow air core is an open chimney through the sea; you go down inside the spiral. Before each eruption from below, the whirlpool slows and its core narrows: a warning the player can learn. Being in the Drain during an eruption is deadly, so going down is a timing puzzle. |
+| **The Boiler** (built) | −8,400 to −9,400 | 1,500 | Water meets the core's heat. It erupts on a cycle, like a geyser (below), which drives the breath. Obsidian, vent towers and crystal (below). Life runs on chemistry instead of light, as around real deep-sea vents. |
+| **The Source** (built) | −9,400 to −10,000 | 600 (cavern) | The core itself, white-hot, in a bubble of steam. |
 
-Sky Walls and Mycelium, built now as generic layers, are not in this plan. Mycelium can live on as
-fungus feeding on fallen trunks, on the log rafts and the sea bed. **The Comb** is a later layer
+**The Comb** is a later layer
 or side branch: colonies of builder animals that eat falling scraps have built a honeycomb across
 the shaft, and they rebuild anything you dig out, so your tunnels close behind you. It needs the
 world to repair itself over time, which the engine can't do yet.
-
-The world gets deeper with this plan, from −7,000 to about −10,000.
 
 ### The bottom: heat under an ocean
 
@@ -156,6 +157,11 @@ some: there are giant piles of artifacts around him, and servants. He has used a
 decades and swallows artifacts because that is the most direct way to take on an artifact's
 rule. His body has taken on far too many, and it shows. He is extremely powerful, and his
 abilities are still to be designed.
+
+**The store.** The town hall is also the island's only store, and its stock is the leader's own
+stores: the artifacts delvers sold him and he hasn't eaten yet, and the supplies the ships bring.
+What is for sale changes as delvers sell to him, buy from him, and as he eats. Money is what he
+pays out for artifacts; what it is and what things cost are still to be designed.
 
 He has nothing to do with the core or how it came here, and he is not becoming anything like it:
 the core is far larger than anything he could ever consume.

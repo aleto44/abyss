@@ -4,6 +4,7 @@ import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.LayerGenerator;
 import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.voxel.VoxelData;
+import com.example.abyss.world.gen.FineShapes;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
@@ -551,20 +552,48 @@ public final class IslandProcessor implements LayerGenerator {
     }
 
     /**
-     * A tree standing on the block at {@code ground}: a trunk {@code thick} blocks square and a
-     * ragged round crown.
+     * A tree standing on the block at {@code ground}: a round trunk about {@code thick} blocks
+     * across, flaring at its foot, with buttress roots when thick, built of quarter-block cubes
+     * ({@link FineShapes}); and a ragged round crown.
      */
     private static void drawTree(byte[] blocks, int baseX, int baseY, int baseZ, int px, int ground, int pz,
                                  int trunk, int thick, float radius, int hash) {
         int crownY = ground + trunk;
-        if (ground + 1 > baseY + SIZE - 1 || crownY + radius + 1 < baseY) {
+        if (ground - 2 > baseY + SIZE - 1 || crownY + radius + 1 < baseY) {
             return;
         }
-        for (int y = ground + 1; y < crownY; y++) {
-            for (int tz = 0; tz < thick; tz++) {
-                for (int tx = 0; tx < thick; tx++) {
-                    set(blocks, px + tx - baseX, y - baseY, pz + tz - baseZ, VoxelType.WOOD, true);
-                }
+        float tx = px + thick * 0.5f;
+        float tz = pz + thick * 0.5f;
+        float rt = 0.36f + 0.48f * (thick - 1) + 0.06f * ((hash >>> 8) & 3);
+        float foot = ground + 1f;
+        float flare = Math.min(1.6f, 0.9f + 0.25f * thick);
+        FineShapes.fill(blocks, baseX, baseY, baseZ, 1, SIZE, 0, SIZE,
+                tx - rt * 2.2f, foot - 0.5f, tz - rt * 2.2f, tx + rt * 2.2f, crownY, tz + rt * 2.2f,
+                (x, y, z) -> {
+                    // Thicker at the foot, a little thinner up the trunk.
+                    float up = Math.max(0f, y - foot);
+                    float r = rt * (1f + flare * (float) Math.exp(-up / (0.6f + 0.35f * thick)) - 0.15f * up / trunk);
+                    return Math.max((float) Math.hypot(x - tx, z - tz) - r, Math.max(foot - 0.5f - y, y - crownY));
+                },
+                VoxelType.WOOD, FineShapes.OVER_LEAVES);
+        if (thick > 1) {
+            // Buttress roots running out and down into the ground.
+            int roots = 3 + ((hash >>> 6) & 1);
+            float turn = ((hash >>> 14) & 255) / 255f * 6.283f;
+            for (int k = 0; k < roots; k++) {
+                float a = turn + k * 6.283f / roots + 0.4f * (((hash >>> (k * 3)) & 7) / 7f - 0.5f);
+                float out = rt * (2.0f + 0.5f * (((hash >>> (k * 5 + 2)) & 3) / 3f));
+                float ex = tx + (float) Math.cos(a) * out;
+                float ez = tz + (float) Math.sin(a) * out;
+                float sx = tx + (float) Math.cos(a) * rt * 0.6f;
+                float sz = tz + (float) Math.sin(a) * rt * 0.6f;
+                float top = foot + rt * 1.3f;
+                float ra = rt * 0.42f;
+                FineShapes.fill(blocks, baseX, baseY, baseZ, 1, SIZE, 0, SIZE,
+                        Math.min(sx, ex) - ra, foot - 1f, Math.min(sz, ez) - ra,
+                        Math.max(sx, ex) + ra, top + ra, Math.max(sz, ez) + ra,
+                        (x, y, z) -> FineShapes.rod(x, y, z, sx, top, sz, ra, ex, foot - 0.6f, ez, 0.15f),
+                        VoxelType.WOOD, FineShapes.OVER_LEAVES);
             }
         }
         int ri = (int) Math.ceil(radius);

@@ -329,6 +329,45 @@ final class LodMeshes {
         }
     }
 
+    /**
+     * Draws the opaque octants not covered by finer terrain (as of the last frame drawn) of every
+     * coarse chunk that touches shadow cascade {@code cascade}, into the bound shadow map.
+     */
+    void drawShadowCasters(Camera camera, ShadowMap shadows, int cascade) {
+        if (layout == null) {
+            return;
+        }
+        int calls = drawCalls;
+        long quads = drawnQuads;
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            float half = LodLayout.chunkSize(level) / 2f;
+            float radius = half * 1.7321f;
+            for (GpuLod lod : slots[level].values()) {
+                if (!lod.hasGeometry() || lod.opaqueStart[8] == 0) {
+                    continue;
+                }
+                float cx = lod.originX + half - camera.position.x;
+                float cy = lod.originY + half - camera.position.y;
+                float cz = lod.originZ + half - camera.position.z;
+                if (!shadows.touches(cascade, cx, cy, cz, radius)) {
+                    continue;
+                }
+                int mask = drawnOctants(lod);
+                if (mask == 0) {
+                    continue;
+                }
+                glBindVertexArray(lod.vao);
+                glUniform3f(shadows.uChunkOffset, lod.originX - camera.position.x,
+                        lod.originY - camera.position.y, lod.originZ - camera.position.z);
+                glUniform1f(shadows.uScale, 1 << lod.level);
+                drawRuns(mask, lod.opaqueStart, 0);
+            }
+        }
+        // The shadow pass isn't counted in the frame's drawing stats.
+        drawCalls = calls;
+        drawnQuads = quads;
+    }
+
     /** Draws the borders of the sides set in {@code sides}, merging neighbouring ones. */
     private void drawBorders(int[] borderStart, int sides) {
         int d = 0;

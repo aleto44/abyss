@@ -34,6 +34,8 @@ import static org.lwjgl.opengl.GL33.*;
  */
 public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
 
+    /** Size of a fine block's cube: what fine quads' positions are counted in. */
+    static final float FINE_SCALE = 0.25f;
     /** Worst case: a 3D checkerboard exposes 6 faces on half the blocks of a chunk. */
     private static final int MAX_QUADS_PER_CHUNK = Chunk.VOLUME / 2 * 6;
     private static final long UPLOAD_BUDGET_NANOS = 2_000_000L;
@@ -48,7 +50,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         int opaqueQuads;
         int[] borderStart = new int[7];
         int transparentQuads;
+        /** Quads of the chunk's fine blocks, from {@code fineStart}: positions in quarter blocks. */
+        int fineStart;
+        int fineQuads;
         int bytes;
+        int[] plants = new int[0];
 
         GpuChunk(long pos) {
             this.pos = pos;
@@ -70,30 +76,25 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     private final int uViewProj;
     private final int uChunkOffset;
     private final int uChunkOrigin;
-    private final int uMaterials;
-    private final int uTime;
     /** Seconds, for moving water. */
     private float time;
-    private final int uFogColor;
-    private final int uFogDensity;
-    private final int uFadeStart;
-    private final int uFadeEnd;
-    private final int uLight;
     private final int uScale;
-    private final int uSunDir;
-    private final int uShaftRadius;
-    private final int uShaftColor;
-    private final int uVeilUp;
-    private final int uVeilDown;
-    private final int uGlowColor;
-    private final float[] shaftRadii = Atmosphere.shaftRadii();
-    private final int uSunColor;
-    private final int uSkyAmbient;
-    private final int uGroundAmbient;
+    private final int uRotation;
+    private final int uPivot;
+    private final int uModel;
+    private final int uCamera;
+    private final ModelRenderer models;
+    /** Models further than this aren't drawn. */
+    private static final float MODEL_DISTANCE = 320f;
+    private final ShadowMap shadows = new ShadowMap();
+    private final WorldUniforms uniforms;
+    private final PlantRenderer plants = new PlantRenderer();
+    private boolean plantsOn = true;
+    private boolean shadowsOn = true;
+    private boolean shadowsDrawn;
     private OceanRenderer ocean;
     private SceneTarget sceneTarget;
     private final LodMeshes lod;
-    private final float[] materialColors = new float[32 * 4];
 
     private final VisibilityWalk walk = new VisibilityWalk();
     private final LongArray visible = new LongArray(4096);
@@ -107,31 +108,14 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         uViewProj = shader.uniform("u_viewProj");
         uChunkOffset = shader.uniform("u_chunkOffset");
         uChunkOrigin = shader.uniform("u_chunkOrigin");
-        uMaterials = shader.uniform("u_materials");
-        uTime = shader.uniform("u_time");
-        uFogColor = shader.uniform("u_fogColor");
-        uFogDensity = shader.uniform("u_fogDensity");
-        uFadeStart = shader.uniform("u_fadeStart");
-        uFadeEnd = shader.uniform("u_fadeEnd");
-        uLight = shader.uniform("u_light");
         uScale = shader.uniform("u_scale");
-        uSunDir = shader.uniform("u_sunDir");
-        uShaftRadius = shader.uniform("u_shaftRadius");
-        uShaftColor = shader.uniform("u_shaftColor");
-        uVeilUp = shader.uniform("u_veilUp");
-        uVeilDown = shader.uniform("u_veilDown");
-        uGlowColor = shader.uniform("u_glowColor");
-        uSunColor = shader.uniform("u_sunColor");
-        uSkyAmbient = shader.uniform("u_skyAmbient");
-        uGroundAmbient = shader.uniform("u_groundAmbient");
-        for (int id = 0; id < VoxelType.count(); id++) {
-            com.badlogic.gdx.graphics.Color c = VoxelType.byId(id).getBaseColor();
-            materialColors[id * 4] = c.r;
-            materialColors[id * 4 + 1] = c.g;
-            materialColors[id * 4 + 2] = c.b;
-            materialColors[id * 4 + 3] = c.a;
-        }
+        uRotation = shader.uniform("u_rotation");
+        uPivot = shader.uniform("u_pivot");
+        uModel = shader.uniform("u_model");
+        uCamera = shader.uniform("u_camera");
+        uniforms = new WorldUniforms(shader);
         indexBuffer = createQuadIndexBuffer();
+        models = new ModelRenderer(indexBuffer);
         lod = new LodMeshes(indexBuffer);
         lod.setL0Displayed(this::isNearChunkDisplayed);
     }
@@ -192,6 +176,85 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices, GL_STATIC_DRAW);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         return buffer;
+    }
+
+    public void setShadows(boolean enabled) {
+        shadowsOn = enabled;
+    }
+
+    public boolean isShadows() {
+        return shadowsOn;
+    }
+
+    /**
+     * Draws the shadow map for this frame (see {@link ShadowMap}): near chunks and, in the outer
+     * cascades, distant terrain. Call before the scene target is bound; it leaves framebuffer 0
+     * bound and the viewport changed.
+     */
+    public void renderShadows(Camera camera) {
+        shadowsDrawn = false;
+        if (!shadowsOn) {
+            return;
+        }
+        shadows.update(camera);
+        shadows.begin();
+        float half = Chunk.SIZE / 2f;
+        float radius = half * 1.7321f;
+        for (int i = 0; i < shadows.cascades(); i++) {
+            shadows.beginCascade(i);
+            glUniform1f(shadows.uScale, 1f);
+            for (GpuChunk chunk : gpuChunks.values()) {
+                if (chunk.opaqueQuads == 0 && chunk.fineQuads == 0) {
+                    continue;
+                }
+                float cx = chunk.originX + half - camera.position.x;
+                float cy = chunk.originY + half - camera.position.y;
+                float cz = chunk.originZ + half - camera.position.z;
+                if (!shadows.touches(i, cx, cy, cz, radius)) {
+                    continue;
+                }
+                glBindVertexArray(chunk.vao);
+                glUniform3f(shadows.uChunkOffset, chunk.originX - camera.position.x,
+                        chunk.originY - camera.position.y, chunk.originZ - camera.position.z);
+                drawQuads(0, chunk.opaqueQuads);
+                if (chunk.fineQuads > 0) {
+                    glUniform1f(shadows.uScale, FINE_SCALE);
+                    drawQuads(chunk.fineStart, chunk.fineStart + chunk.fineQuads);
+                    glUniform1f(shadows.uScale, 1f);
+                }
+            }
+            models.draw(camera, shadows.uChunkOffset, -1, shadows.uScale, shadows.uRotation, shadows.uPivot, -1,
+                    ShadowMap.RADIUS[i] * 1.5f);
+            // Distant terrain casts too where the cascade reaches past near chunks.
+            if (ShadowMap.RADIUS[i] > 200f) {
+                lod.drawShadowCasters(camera, shadows, i);
+            }
+        }
+        shadows.end();
+        shadowsDrawn = true;
+    }
+
+    /** Models placed in the world, drawn every frame (see {@link ModelRenderer}). */
+    public java.util.List<ModelRenderer.Instance> models() {
+        return models.instances();
+    }
+
+    /** Models drawn last frame. */
+    public int modelsDrawn() {
+        return models.drawn;
+    }
+
+    public void setPlants(boolean enabled) {
+        plantsOn = enabled;
+    }
+
+    public boolean isPlants() {
+        return plantsOn;
+    }
+
+    /** Plants drawn last frame. */
+    public int plantsDrawn() {
+        return plantsOn ? plants.drawn : 0;
     }
 
     public void setCaveCulling(boolean enabled) {
@@ -297,6 +360,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         chunk.opaqueQuads = mesh.opaqueQuads();
         chunk.borderStart = mesh.borderStart();
         chunk.transparentQuads = mesh.transparentQuads();
+        chunk.fineStart = mesh.fineStart();
+        chunk.fineQuads = mesh.fineQuads();
+        chunk.plants = mesh.plants();
     }
 
     // ------------------------------------------------------------------
@@ -326,25 +392,12 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
 
         shader.use();
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
-        glUniform4fv(uMaterials, materialColors);
-        glUniform1f(uTime, time);
-        glUniform3f(uFogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
-        glUniform1f(uFogDensity, atmosphere.fogDensity);
-        glUniform1f(uFadeStart, atmosphere.fadeStart);
-        glUniform1f(uFadeEnd, atmosphere.fadeEnd);
-        glUniform1f(uLight, atmosphere.light);
+        uniforms.set(atmosphere, time, shadows, shadowsDrawn);
         glUniform1f(uScale, 1f);
-        float[] sd = Atmosphere.SUN_DIR, sc = Atmosphere.SUN_COLOR, sa = Atmosphere.SKY_AMBIENT, ga = Atmosphere.GROUND_AMBIENT;
-        glUniform3f(uSunDir, sd[0], sd[1], sd[2]);
-        glUniform3f(uSunColor, sc[0], sc[1], sc[2]);
-        glUniform3f(uSkyAmbient, sa[0], sa[1], sa[2]);
-        glUniform3f(uGroundAmbient, ga[0], ga[1], ga[2]);
-        glUniform1fv(uShaftRadius, shaftRadii);
-        float[] shc = Atmosphere.SHAFT_COLOR;
-        glUniform3f(uShaftColor, shc[0], shc[1], shc[2]);
-        glUniform3f(uVeilUp, atmosphere.veilUp.r, atmosphere.veilUp.g, atmosphere.veilUp.b);
-        glUniform3f(uVeilDown, atmosphere.veilDown.r, atmosphere.veilDown.g, atmosphere.veilDown.b);
-        glUniform3f(uGlowColor, atmosphere.glowColor.r, atmosphere.glowColor.g, atmosphere.glowColor.b);
+        glUniformMatrix3fv(uRotation, false, ShadowMap.IDENTITY);
+        glUniform3f(uPivot, 0f, 0f, 0f);
+        glUniform1i(uModel, 0);
+        glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
 
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(camera.depthFunc());
@@ -387,10 +440,30 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             quads += runEnd - runStart;
             drawn++;
         }
+        // Fine blocks' cubes: positions in quarter blocks.
+        glUniform1f(uScale, FINE_SCALE);
+        for (int i = 0; i < visible.size; i++) {
+            GpuChunk chunk = gpuChunks.get(visible.get(i));
+            if (chunk == null || chunk.fineQuads == 0) {
+                continue;
+            }
+            glBindVertexArray(chunk.vao);
+            glUniform3f(uChunkOffset, chunk.originX - camera.position.x,
+                    chunk.originY - camera.position.y, chunk.originZ - camera.position.z);
+            glUniform3f(uChunkOrigin, chunk.originX / FINE_SCALE, chunk.originY / FINE_SCALE, chunk.originZ / FINE_SCALE);
+            drawCalls += drawQuads(chunk.fineStart, chunk.fineStart + chunk.fineQuads);
+            quads += chunk.fineQuads;
+        }
+        glUniform1f(uScale, 1f);
+        models.draw(camera, uChunkOffset, uChunkOrigin, uScale, uRotation, uPivot, uModel, MODEL_DISTANCE);
         if (drawLod) {
             lod.drawOpaque(camera, uChunkOffset, uChunkOrigin, uScale);
             glUniform1f(uScale, 1f);
         }
+        if (plantsOn) {
+            drawPlants(camera, atmosphere);
+        }
+        shader.use();
         if (ocean != null) {
             ocean.draw(camera, atmosphere, sceneTarget.copyDepth());
             shader.use();
@@ -429,6 +502,28 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                 lod.gpuChunks, lod.gpuBytes,
                 lodDrawn ? lod.drawnChunks : 0, lodDrawn ? lod.drawCalls : 0, lodDrawn ? lod.drawnQuads : 0,
                 lod.pendingCount());
+    }
+
+    /** Gathers the plants of visible chunks within reach and draws them. */
+    private void drawPlants(Camera camera, Atmosphere atmosphere) {
+        plants.beginGather();
+        float reach = PlantRenderer.RADIUS + Chunk.SIZE;
+        float half = Chunk.SIZE / 2f;
+        for (int i = 0; i < visible.size; i++) {
+            GpuChunk chunk = gpuChunks.get(visible.get(i));
+            if (chunk == null || chunk.plants.length == 0) {
+                continue;
+            }
+            float ox = chunk.originX - camera.position.x;
+            float oy = chunk.originY - camera.position.y;
+            float oz = chunk.originZ - camera.position.z;
+            float cx = ox + half, cy = oy + half, cz = oz + half;
+            if (cx * cx + cy * cy + cz * cz > reach * reach) {
+                continue;
+            }
+            plants.gather(chunk.plants, ox, oy, oz);
+        }
+        plants.draw(camera, atmosphere, time, shadows, shadowsDrawn);
     }
 
     /**
@@ -632,6 +727,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         gpuChunks.clear();
         lod.dispose();
+        shadows.dispose();
+        plants.dispose();
+        models.dispose();
         glDeleteBuffers(indexBuffer);
         shader.dispose();
     }

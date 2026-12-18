@@ -3,13 +3,15 @@ package com.example.abyss.entity;
 import com.badlogic.gdx.math.MathUtils;
 import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.voxel.FineBlocks;
+import com.example.abyss.world.voxel.VoxelType;
 
 /**
  * The player body: an axis-aligned box moved by a fixed-rate tick. Position is the centre
  * of the feet, in doubles so collision stays exact far from the origin.
  * <p>
  * Movement is resolved one axis at a time (Y, then X, then Z), clipping against every
- * solid block the box would sweep through. Walking into a one-block step lifts the body onto
+ * solid block, and every solid cube of a {@code FINE} block, the box would sweep through. Walking into a one-block step lifts the body onto
  * it, so slopes and ramps can be walked up without jumping; {@link #stepOffset} smooths the
  * lift for the camera. Unloaded chunks count as solid, and the body does not move at all
  * while the chunks around it are still loading.
@@ -185,7 +187,10 @@ public final class Player {
         }
     }
 
-    /** Returns how far the box can move along one axis (0 = x, 1 = y, 2 = z) before hitting a block. */
+    /**
+     * Returns how far the box can move along one axis (0 = x, 1 = y, 2 = z) before hitting a
+     * solid block, or a solid cube of a {@code FINE} block.
+     */
     double clipAxis(World world, int axis, double delta) {
         if (delta == 0) {
             return 0;
@@ -199,39 +204,83 @@ public final class Player {
         int vFrom = (int) Math.floor(min[v] + EPSILON);
         int vTo = (int) Math.floor(max[v] - EPSILON);
         int[] block = new int[3];
+        // Layers of blocks along the axis, nearest first. The layer the box's leading side is in
+        // can hold a fine block's cubes ahead of it; a whole block there would be inside it.
         if (delta > 0) {
-            int from = (int) Math.floor(max[axis] - EPSILON) + 1;
+            int inside = (int) Math.floor(max[axis] - EPSILON);
             int to = (int) Math.floor(max[axis] + delta);
-            for (int a = from; a <= to; a++) {
-                if (anySolidInLayer(world, block, axis, a, u, uFrom, uTo, v, vFrom, vTo)) {
-                    return Math.min(delta, a - max[axis]);
+            for (int a = inside; a <= to; a++) {
+                double hit = layerHit(world, block, axis, a, a > inside, u, uFrom, uTo, v, vFrom, vTo, min, max, true);
+                if (hit < Double.MAX_VALUE) {
+                    return Math.max(0, Math.min(delta, hit - max[axis]));
                 }
             }
             return delta;
         }
-        int from = (int) Math.floor(min[axis] + EPSILON) - 1;
+        int inside = (int) Math.floor(min[axis] + EPSILON);
         int to = (int) Math.floor(min[axis] + delta);
-        for (int a = from; a >= to; a--) {
-            if (anySolidInLayer(world, block, axis, a, u, uFrom, uTo, v, vFrom, vTo)) {
-                return Math.max(delta, (a + 1) - min[axis]);
+        for (int a = inside; a >= to; a--) {
+            double hit = layerHit(world, block, axis, a, a < inside, u, uFrom, uTo, v, vFrom, vTo, min, max, false);
+            if (hit > -Double.MAX_VALUE) {
+                return Math.min(0, Math.max(delta, hit - min[axis]));
             }
         }
         return delta;
     }
 
-    private static boolean anySolidInLayer(World world, int[] block, int axis, int a,
-                                           int u, int uFrom, int uTo, int v, int vFrom, int vTo) {
+    /**
+     * The nearest face the box would meet in layer {@code a} along the axis, moving forwards
+     * ({@code ahead}) or back: a whole solid block's (only when {@code whole}, a layer the box
+     * isn't in) or a solid cube's of a fine block. ±MAX_VALUE for none.
+     */
+    private static double layerHit(World world, int[] block, int axis, int a, boolean whole,
+                                   int u, int uFrom, int uTo, int v, int vFrom, int vTo,
+                                   double[] min, double[] max, boolean ahead) {
+        double best = ahead ? Double.MAX_VALUE : -Double.MAX_VALUE;
         block[axis] = a;
         for (int bu = uFrom; bu <= uTo; bu++) {
             block[u] = bu;
             for (int bv = vFrom; bv <= vTo; bv++) {
                 block[v] = bv;
-                if (world.isSolidOrUnloaded(block[0], block[1], block[2])) {
-                    return true;
+                int id = world.getBlock(block[0], block[1], block[2]);
+                if (id == VoxelType.FINE.ordinal()) {
+                    double hit = cubeHit(world, block, axis, u, v, min, max, ahead);
+                    best = ahead ? Math.min(best, hit) : Math.max(best, hit);
+                } else if (whole && (id == World.UNLOADED || VoxelType.isSolid(id))) {
+                    best = ahead ? Math.min(best, a) : Math.max(best, a + 1);
                 }
             }
         }
-        return false;
+        return best;
+    }
+
+    /** As {@link #layerHit}, for the solid cubes of the fine block at {@code block}. */
+    private static double cubeHit(World world, int[] block, int axis, int u, int v,
+                                  double[] min, double[] max, boolean ahead) {
+        double best = ahead ? Double.MAX_VALUE : -Double.MAX_VALUE;
+        int[] s = new int[3];
+        for (s[1] = 0; s[1] < FineBlocks.N; s[1]++) {
+            for (s[2] = 0; s[2] < FineBlocks.N; s[2]++) {
+                for (s[0] = 0; s[0] < FineBlocks.N; s[0]++) {
+                    double lu = block[u] + s[u] * (double) FineBlocks.CUBE;
+                    double lv = block[v] + s[v] * (double) FineBlocks.CUBE;
+                    if (lu + FineBlocks.CUBE <= min[u] + EPSILON || lu >= max[u] - EPSILON
+                            || lv + FineBlocks.CUBE <= min[v] + EPSILON || lv >= max[v] - EPSILON) {
+                        continue;
+                    }
+                    double lo = block[axis] + s[axis] * (double) FineBlocks.CUBE;
+                    double hi = lo + FineBlocks.CUBE;
+                    if (ahead ? lo < max[axis] - EPSILON : hi > min[axis] + EPSILON) {
+                        continue; // beside or behind the box, not ahead of it
+                    }
+                    int m = world.getCube(block[0], block[1], block[2], FineBlocks.sub(s[0], s[1], s[2]));
+                    if (m != World.UNLOADED && VoxelType.isSolid(m)) {
+                        best = ahead ? Math.min(best, lo) : Math.max(best, hi);
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     /** True if the chunks the body touches, plus one chunk below, are loaded. */

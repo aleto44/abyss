@@ -10,21 +10,31 @@ package com.example.abyss.world.mesh;
  * </pre>
  * Four vertices per quad. Opaque quads come first, then the border of each side (see
  * {@code GreedyMesher}; side d spans quads {@code borderStart[d]} to {@code borderStart[d + 1]},
- * and {@code borderStart[0] == opaqueQuads}), then transparent quads, in one array.
+ * and {@code borderStart[0] == opaqueQuads}), then transparent quads, then the quads of the
+ * chunk's fine blocks ({@code fineQuads}), in one array. Fine quads count positions in quarter
+ * blocks (0..128) and are drawn with the opaque ones.
+ * <p>
+ * {@code plants} lists the small plants growing on the chunk's blocks ({@link Plants}).
  */
-public record ChunkMeshData(int[] vertices, int opaqueQuads, int[] borderStart, int transparentQuads) {
+public record ChunkMeshData(int[] vertices, int opaqueQuads, int[] borderStart, int transparentQuads, int fineQuads,
+                            int[] plants) {
 
     public static final int INTS_PER_VERTEX = 2;
     public static final int BYTES_PER_VERTEX = INTS_PER_VERTEX * Integer.BYTES;
     public static final int INTS_PER_QUAD = 4 * INTS_PER_VERTEX;
 
-    public static final ChunkMeshData EMPTY = new ChunkMeshData(new int[0], 0, new int[7], 0);
+    public static final ChunkMeshData EMPTY = new ChunkMeshData(new int[0], 0, new int[7], 0, 0, new int[0]);
 
     public boolean isEmpty() {
-        return borderStart[6] == 0 && transparentQuads == 0;
+        return borderStart[6] == 0 && transparentQuads == 0 && fineQuads == 0;
     }
 
     public int totalQuads() {
+        return borderStart[6] + transparentQuads + fineQuads;
+    }
+
+    /** Where the fine quads start. */
+    public int fineStart() {
         return borderStart[6] + transparentQuads;
     }
 

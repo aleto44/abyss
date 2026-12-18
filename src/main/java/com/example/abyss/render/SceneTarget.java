@@ -9,11 +9,13 @@ import static org.lwjgl.opengl.GL33.*;
 /**
  * Where the 3D world is drawn. With clip control (OpenGL 4.5 or ARB_clip_control, which
  * nearly every desktop driver has) the world goes into an offscreen framebuffer with a 32-bit
- * float depth buffer and reversed depth, then gets copied to the window. That keeps depth
- * precise from the near plane out to the end of distant terrain, so far-away surfaces don't
- * flicker through each other.
+ * float depth buffer and reversed depth. That keeps depth precise from the near plane out to
+ * the end of distant terrain, so far-away surfaces don't flicker through each other. Colour is
+ * 16-bit float, so light can go past white; {@link #end} turns it into the picture in the window
+ * ({@link PostProcess}: bloom, tone curve, grade).
  * <p>
- * Without clip control it draws straight to the window with an ordinary depth buffer.
+ * Without clip control it draws straight to the window with an ordinary depth buffer, and
+ * without post-processing.
  * <p>
  * {@link #copyDepth} copies the depth so far into a texture, for the sea to see how deep the
  * water under each pixel is.
@@ -22,7 +24,8 @@ public final class SceneTarget {
 
     private final boolean reversedZ;
     private int framebuffer;
-    private int colorBuffer;
+    private int colorTexture;
+    private final PostProcess post = new PostProcess();
     private int depthBuffer;
     private int depthCopy;
     private int depthCopyFramebuffer;
@@ -55,17 +58,27 @@ public final class SceneTarget {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
 
-    /** Copies the world to the window and restores the state 2D drawing expects. */
+    /**
+     * Draws the world into the window (through {@link PostProcess}) and restores the state 2D
+     * drawing expects. The window's framebuffer is bound afterwards, so the finished frame can be
+     * read from it.
+     */
     public void end() {
         if (!reversedZ) {
             return;
         }
         GL45C.glClipControl(GL_LOWER_LEFT, GL45C.GL_NEGATIVE_ONE_TO_ONE);
         glClearDepth(1.0);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        post.apply(colorTexture, width, height);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
+    public void setBloom(boolean on) {
+        post.setBloom(on);
+    }
+
+    public boolean isBloom() {
+        return post.isBloom();
     }
 
     /**
@@ -87,19 +100,24 @@ public final class SceneTarget {
         if (framebuffer != 0 && w == width && h == height) {
             return;
         }
-        dispose();
+        release();
         width = Math.max(1, w);
         height = Math.max(1, h);
         framebuffer = glGenFramebuffers();
-        colorBuffer = glGenRenderbuffers();
+        colorTexture = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, colorTexture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, (java.nio.ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_2D, 0);
         depthBuffer = glGenRenderbuffers();
-        glBindRenderbuffer(GL_RENDERBUFFER, colorBuffer);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
         glBindRenderbuffer(GL_RENDERBUFFER, depthBuffer);
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT32F, width, height);
         glBindRenderbuffer(GL_RENDERBUFFER, 0);
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colorBuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthBuffer);
         int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -129,9 +147,14 @@ public final class SceneTarget {
     }
 
     public void dispose() {
+        release();
+        post.dispose();
+    }
+
+    private void release() {
         if (framebuffer != 0) {
             glDeleteFramebuffers(framebuffer);
-            glDeleteRenderbuffers(colorBuffer);
+            glDeleteTextures(colorTexture);
             glDeleteRenderbuffers(depthBuffer);
             glDeleteFramebuffers(depthCopyFramebuffer);
             glDeleteTextures(depthCopy);

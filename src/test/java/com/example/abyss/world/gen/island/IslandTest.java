@@ -74,7 +74,7 @@ class IslandTest {
                 for (int z = 0; z < SIZE; z++) {
                     for (int x = 0; x < SIZE; x++) {
                         VoxelType near = chunk.getType(x, y, z);
-                        if (near == VoxelType.WOOD || near == VoxelType.LEAVES) {
+                        if (near == VoxelType.WOOD || near == VoxelType.LEAVES || near == VoxelType.FINE) {
                             near = VoxelType.AIR;
                         }
                         int i = ((y + 1) * 34 + (z + 1)) * 34 + (x + 1);

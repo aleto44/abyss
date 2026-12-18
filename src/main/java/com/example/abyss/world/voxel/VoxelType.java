@@ -32,7 +32,46 @@ public enum VoxelType {
      * Water falling through the air: waterfall sheets. See-through like {@link #WATER}, and drawn
      * with streaks running down it.
      */
-    FALLING_WATER(false, true, new Color(0.62f, 0.78f, 0.88f, 0.72f));
+    FALLING_WATER(false, true, new Color(0.62f, 0.78f, 0.88f, 0.72f)),
+    /** Pale rock polished smooth by wind: the Throat's walls. */
+    WINDSTONE(true,  false, new Color(0.72f, 0.70f, 0.66f, 1f)),
+    /** Strands of the nets strung across the Throat. Climbable, see-through. */
+    SILK     (true,  true,  new Color(0.92f, 0.92f, 0.86f, 0.80f)),
+    /** The Cloud Floor's cloud deck: soft, nothing to stand on. */
+    CLOUD    (false, true,  new Color(0.93f, 0.94f, 0.96f, 0.55f)),
+    BASALT   (true,  false, new Color(0.21f, 0.20f, 0.22f, 1f)),
+    /** Molten rock: glows by itself, and doesn't hold you up. */
+    LAVA     (false, false, new Color(1.00f, 0.45f, 0.10f, 1f)),
+    /** Heavy, hot, salty water under Oceania's fresh water; a second surface between the two. */
+    BRINE    (false, true,  new Color(0.12f, 0.32f, 0.30f, 0.78f)),
+    SALT     (true,  false, new Color(0.88f, 0.86f, 0.80f, 1f)),
+    /** The core: unfinished creation, white-hot. Glows by itself. */
+    CORE     (true,  false, new Color(1.00f, 0.97f, 0.90f, 1f)),
+    /** The great trees' bark, trunks and roots alike: reddish brown, like an old sequoia's. */
+    BARK     (true,  false, new Color(0.40f, 0.25f, 0.17f, 1f)),
+    /** Darker bands in the Splinters' stone: they show how the roots bent the layers. */
+    SHALE    (true,  false, new Color(0.37f, 0.38f, 0.41f, 1f)),
+    /** Broken stone settled into slopes and cracks. */
+    RUBBLE   (true,  false, new Color(0.52f, 0.49f, 0.45f, 1f)),
+    /** Weathered bark of dead trees: silvered brown. */
+    DEADWOOD (true,  false, new Color(0.50f, 0.41f, 0.31f, 1f)),
+    /** Wood rotted soft from the inside: pale, punky brown. */
+    ROTWOOD  (true,  false, new Color(0.58f, 0.46f, 0.32f, 1f)),
+    /** Bracket fungus growing in shelves out of dead wood. */
+    FUNGUS   (true,  false, new Color(0.82f, 0.72f, 0.55f, 1f)),
+    /** Moss on old wood and rock, where the rain keeps it wet. */
+    MOSS     (true,  false, new Color(0.28f, 0.40f, 0.16f, 1f)),
+    /**
+     * A block built from 4×4×4 small cubes, a quarter block each, with a material of their own
+     * ({@code FineBlocks}): thin strands, round trunks, mushroom caps. Not a material: its faces
+     * come from its cubes, and it hides nothing behind it as a whole, so neighbours keep theirs.
+     * Movement and aiming go by its cubes.
+     */
+    FINE     (false, true,  new Color(0.5f, 0.5f, 0.5f, 1f)),
+    /** Pale mushroom flesh: stems and the gills under caps. */
+    STEM     (true,  false, new Color(0.86f, 0.80f, 0.70f, 1f)),
+    /** A red mushroom cap. */
+    CAP      (true,  false, new Color(0.62f, 0.17f, 0.11f, 1f));
 
     private static final VoxelType[] BY_ID = values();
     private static final boolean[] OPAQUE = new boolean[256];
@@ -88,6 +127,12 @@ public enum VoxelType {
     /** Blocks movement. */
     public static boolean isSolid(int id) {
         return SOLID[id & 0xFF];
+    }
+
+    /** Lights itself: drawn at full brightness whatever light falls on it. */
+    public static boolean isGlowing(int id) {
+        int i = id & 0xFF;
+        return i == LAVA.ordinal() || i == CORE.ordinal();
     }
 
     /** Any kind of water: no faces are drawn between two of them. */

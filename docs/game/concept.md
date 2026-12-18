@@ -1,44 +1,62 @@
 # Game concept
 
-A voxel descent game inspired by Made in Abyss. Each run goes deeper for better artifacts,
-and each find opens more of the abyss. The build order is in [`roadmap.md`](roadmap.md); the
-world's story, the planned layers and where artifacts come from are in [`lore.md`](lore.md).
+A voxel survival and adventure game, inspired by Made in Abyss, about going down a vast vertical
+abyss and coming back up with what you found. The world's story, its layers and where artifacts
+come from are in [`lore.md`](lore.md); the build order and the open design questions (the
+workshops) are in [`roadmap.md`](roadmap.md). Design intent: little of this is built yet.
 
-## 1. World and Exploration
-- **Abyss Structure**: A vertically layered voxel abyss, focused downward. As built, it is eight layers from the Surface (+512) to the Deep Extremes (−7,000). The Surface is an island in a deep sea, the top of a cone standing on the sea bed at −1,400, dominated by the pit (2 km across): a green slope (where the town will be) rises from the pit's lip to a tan crater wall of spires, with forested slopes down to beaches. The pit goes down through the first two layers, The Edge (to −800) and Forest Depths (to −1,500): sheer walls broken by overhanging grassy ledges that wind down the pit as four staircases, so it can be walked from the town slope to the bottom of Forest Depths, with grottos and tunnels in the wall behind them; the ledges are forested in Forest Depths, and the pit narrows at the bottom into a terraced funnel, where the first rocks float. Below it the funnel opens into the Hanging Gardens (to −2,500): a domed hall about 1,100 across full of floating islands, from boulders to giants, hung with vines. Like the manga's force field, the shaft carries light: walls facing it are lit at any depth, caves away from it are dark, light gets into a cave only as far as its mouth lets it (so a sealed pocket is dark even in the shaft), the air in the shaft glows so it is the brightest place to be, and the view straight up or down fades into a veil (glowing above, dark below), so the surface can't be seen from the depths. Streams run along the ledges and pour off them as waterfalls into the pit. Each layer has its own terrain, palette and haze; see [`../engine/world_generation.md`](../engine/world_generation.md#layers). Each layer should also get its own hazards and creatures.
-- **Getting Around**: The first two layers can be walked, down the pit's staircases. Below them the abyss is deliberately not walkable end to end: gaps, sheer drops and places out of reach are what artifacts and tools found on earlier runs are for, so each find opens more of the world.
-- **Voxel Mechanics**: Players can mine, build, and manipulate voxels for traversal (e.g., crafting ladders from local materials or digging shelters). Voxels affect physics: unstable ground collapses, water flows dynamically, and environmental hazards like toxic gas pockets or bioluminescent lures interact with the terrain.
-- **Artifacts**: Scattered rare items (tools, relics, tech) with procedural rarity. Deeper layers yield better artifacts (e.g., Layer 1: basic tools; Layer 5: reality-bending relics). Finding them requires exploration puzzles, like navigating hidden voxel chambers or solving environmental riddles based on observed patterns (e.g., creature migration paths).
+## The pillars
 
-## 2. Core Gameplay Loop: Vertical Exploration and Knowledge Progression
-- **Vertical Exploration**: Players start at the surface town (hub for new characters). Goal is to explore deeper for artifacts, but survival relies on knowledge rather than stats/levels. **Players actively traverse up and down the abyss**, establishing camps, retrieving resources from different layers, and navigating between depths. Going up carries no curse or penalty; it is hard only because it is a long climb. No traditional XP; progression is player skill and in-game "journal" system where observations unlock hints (e.g., noting a creature's weakness to light reveals crafting recipes for flares).
-- **Knowledge as Mechanic**: The main "fun" comes from learning and applying ecosystem rules. Creatures and environments are complex:
-    - Creatures: AI-driven with behaviors (e.g., pack hunters that ambush in fog, symbiotic plants that heal or poison based on interaction). Players must observe (e.g., via a "scan" tool) to learn weaknesses, habitats, or uses (e.g., harvesting a creature's hide for armor).
-    - Environment: Hazards like pressure changes, hallucinations, or heat require knowledge-based counters (e.g., brewing antidotes from foraged voxels). Repeated plays build meta-knowledge: "In Layer 3, avoid red fungi during rain cycles."
-- **Improvement Over Runs**: Each run teaches the player more, making subsequent descents faster and deeper. Optional meta-progression: Surface town upgrades (e.g., shared maps from past runs) without breaking hardcore feel.
+- **Survival and adventure, not monster fighting.** The main threat is the abyss itself: falls,
+  heat, getting lost or stuck, running out of what you carried. Creatures are part of an ecology,
+  mostly to be understood, avoided or used; a fight is a costly last resort.
+- **Progression comes from the world, not from stats.** No XP, no levels. Places out of reach and
+  conditions you can't survive hold you back; artifacts brought back up open them. A good find
+  speeds you up, a lost one sets you back.
+- **Knowledge is a mechanic.** Some things only work once you know something about a place or a
+  creature: when it is safe, what it reacts to, what it is good for. You learn by watching, and
+  the journal keeps what you learned.
+- **The player is the UI.** What you carry shows on your character and changes how you move; on-
+  screen information appears only when you carry the item that provides it
+  ([`inventory_and_ui.md`](inventory_and_ui.md)).
 
-## 3. Inventory Management
+## The world
 
-Full design in [`inventory_and_ui.md`](inventory_and_ui.md).
+Eleven layers from the island at the surface to the core at −10,000, each with one impossible
+thing that the rest of it follows from ([`lore.md`](lore.md#the-layers); as built:
+[`../engine/world_generation.md`](../engine/world_generation.md#layers)). From inside a layer you
+can't see the next one, but once you choose to go on, dropping into it is easy.
 
-- **Non-Grid System**: Inspired by DayZ but volume/weight-based. Inventory is a "backpack" with total capacity (e.g., 50 units volume, 100kg weight). Items have size/weight stats (e.g., small artifact: 1 unit/0.5kg; large weapon: 10 units/5kg). Over-encumbrance slows movement, increases fall damage, or attracts creatures via noise.
-- **Mechanics**: Players can craft bags/containers for extra space, but these take slots too. Dropping items creates persistent voxel "piles" in the world. Artifacts might have synergies (e.g., a relic that reduces weight of similar items).
-- **Realism Tie-In**: Ties into knowledge—learning to pack efficiently (e.g., compressing voxels into blocks) is key for deep dives.
+- **Getting around.** The first two layers can be walked, down the pit's staircases. Below them
+  the abyss is deliberately not walkable end to end: gaps, sheer drops and places out of reach are
+  what artifacts are for, so each find opens more of the world.
+- **Going up** has no curse or penalty. It is hard only because it is a long climb, and artifacts
+  or routes you have established make it faster.
+- **Voxels.** You can dig and build: ladders, shelters, a way past an obstacle. Gear you drop
+  stays where it fell.
 
-## 4. Death and Hardcore Elements
-- **Permadeath**: On death, the character is gone. All equipped/carried artifacts drop on the corpse (a persistent voxel entity in the world). The player respawns as a new delver at the surface with basic gear.
-- **Retrieval Incentive**: Corpses remain indefinitely, encouraging "rescue runs" to reclaim gear. This creates tension: deeper deaths mean riskier retrievals, but reward knowledge (e.g., mapping paths to avoid past mistakes).
-- **Consequences**: Death causes could tie to layers (e.g., starvation, creature attacks, environmental collapse). No saves; procedural generation ensures variety.
+## The loop
 
-## 5. Layers
-- **Layers**: distinct zones, each with escalating difficulty and one impossible feature that the rest of the layer follows from. The planned layers, to about −10,000, are in [`lore.md`](lore.md#the-layers):
-    - Layer 1-2: Tutorial-like, mild hazards, common artifacts.
-    - Mid-Layers: Complex ecosystems, rare finds, knowledge puzzles.
-    - Deep Layers: Extreme dangers and heat, the strongest artifacts, reality-warping effects.
-- **No ascending curse**: going up has no penalty, in the game or the lore. What makes the trip back up hard is the climb itself, and artifacts or established routes make it faster once earned.
+1. Start in the village on the surface, a gold-rush town on the green slope by the pit.
+2. Go down, as far as your gear and knowledge allow; set up camps, learn the layers.
+3. Bring artifacts back up. Sell them to the village leader at the town hall, or keep them to go
+   further. His store sells from his own stores: what delvers sold him and he hasn't eaten, and
+   supplies off the ships ([`lore.md`](lore.md#the-village)).
+4. Each trip teaches you more, so the next goes faster and deeper.
 
-## 6. Additional Mechanics
-- **Combat/Survival**: Knowledge-based avoidance over direct fights. Craft tools from voxels/artifacts (e.g., traps using creature behaviors).
-- **Multiplayer**: Optional co-op for up to 8 players on a shared world, with shared knowledge and synchronized world state (e.g., voxel changes, creature positions). Keep hardcore elements (group wipes drop all gear). Use networking for real-time sync.
-- **Win Condition**: No strict end; "win" by reaching arbitrary depths or collecting artifact sets, with endless mode for pros.
-- **Pacing**: Sessions last 1-3 hours per run, with quick restarts to emphasize learning.
+## Death
+
+- **Permadeath.** The character is gone; you start again at the surface as a new delver with
+  basic gear.
+- **The corpse stays**, with everything it carried, so a rescue trip can get it back. The deeper
+  the death, the harder the retrieval, and the more what you learned on the way matters.
+
+## Multiplayer
+
+Optional co-op for up to 8 players in one shared world, with the same hardcore rules: a group that
+dies drops everything.
+
+## Win condition
+
+No fixed end. Goals are depths reached and artifacts found; the Source, at the bottom, is out of
+reach without the best ones.

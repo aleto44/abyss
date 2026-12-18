@@ -1,7 +1,14 @@
 package com.example.abyss.world.gen;
 
+import com.example.abyss.world.gen.boiler.BoilerGenerator;
+import com.example.abyss.world.gen.cloud.CloudFloorGenerator;
+import com.example.abyss.world.gen.dome.DomeGenerator;
+import com.example.abyss.world.gen.drain.DrainGenerator;
 import com.example.abyss.world.gen.gardens.GardensShape;
 import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.gen.source.SourceGenerator;
+import com.example.abyss.world.gen.splinters.SplintersGenerator;
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 
 /**
  * Where the world's light reaches, shared by the renderer (which lights terrain with it) and
@@ -17,7 +24,7 @@ public final class ShaftLight {
     public static final int SUN_FULL_Y = 40;
     public static final int SUN_GONE_Y = -650;
     /** Entries in the shaft radius table and the blocks between them, from y = 0 down. */
-    public static final int TABLE = 64;
+    public static final int TABLE = 92;
     public static final int STEP = 112;
     /** The light fades out over {@code FADE_BASE + FADE_SLOPE * radius} past the shaft's edge. */
     public static final float FADE_BASE = 40f;
@@ -30,20 +37,24 @@ public final class ShaftLight {
 
     /**
      * Radius of the central shaft every {@value #STEP} blocks from y = 0 down: the pit's wall
-     * through the island, the Hanging Gardens' chamber, then each layer's shaft (blended across
-     * boundaries).
+     * through the island, then each lower layer's open space (its generator's {@code meanRadius}):
+     * light falls everywhere in a layer's chamber, and in the Splinters over the cracked disc.
      */
     public static float[] radii() {
         float[] radii = new float[TABLE];
         for (int i = 0; i < radii.length; i++) {
             int y = -i * STEP;
-            if (y > IslandShape.FLOOR_Y) {
-                radii[i] = IslandShape.wallRadius(y, IslandShape.PIT_RADIUS);
-            } else if (y > GardensShape.BOTTOM) {
-                radii[i] = GardensShape.meanRadius(y);
-            } else {
-                radii[i] = GenConfigResolver.DEFAULT.resolve(y, Layer.forY(y)).shaftDiameter() / 2f;
-            }
+            radii[i] = switch (Layer.forY(y)) {
+                case SURFACE, THE_EDGE, FOREST_DEPTHS -> IslandShape.wallRadius(y, IslandShape.PIT_RADIUS);
+                case HANGING_GARDENS -> GardensShape.meanRadius(y);
+                case THE_THROAT -> ThroatGenerator.meanRadius(y);
+                case CLOUD_FLOOR -> CloudFloorGenerator.meanRadius(y);
+                case THE_SPLINTERS -> SplintersGenerator.meanRadius(y);
+                case UPSIDE_DOWN_FOREST, OCEANIA -> DomeGenerator.meanRadius(y);
+                case THE_DRAIN -> DrainGenerator.meanRadius(y);
+                case THE_BOILER -> BoilerGenerator.meanRadius(y);
+                case THE_SOURCE -> SourceGenerator.meanRadius(y);
+            };
         }
         return radii;
     }

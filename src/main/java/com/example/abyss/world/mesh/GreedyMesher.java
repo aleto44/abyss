@@ -3,6 +3,7 @@ package com.example.abyss.world.mesh;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.gen.ShaftLight;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.Arrays;
@@ -29,6 +30,14 @@ import java.util.Arrays;
  * to a coarse voxel off); without borders you could look out of a cave or past a step into
  * rock that has no faces and see straight through it.
  * <p>
+ * <b>Fine blocks.</b> A {@link VoxelType#FINE} block has no faces of its own and hides nothing;
+ * its quarter-block cubes ({@link FineBlocks}) are meshed separately at four times the
+ * resolution, with ambient occlusion from the cubes around them (across into the neighbouring
+ * blocks) and the block's own darkness. Their faces are gathered over the whole chunk and then
+ * merged, so a trunk's side or a strand runs on across blocks in one quad. Their quads count
+ * positions in quarter blocks and come last in the mesh. Water and cloud in a fine block aren't drawn (fine quads are
+ * drawn with the opaque ones).
+ * <p>
  * Not thread-safe: use one instance per worker thread.
  */
 public final class GreedyMesher {
@@ -40,6 +49,13 @@ public final class GreedyMesher {
     private final int[] mask = new int[S * S];
     private final IntList opaque = new IntList(1 << 14);
     private final IntList transparent = new IntList(1 << 10);
+    private final IntList plants = new IntList(256);
+    private final IntList fine = new IntList(1 << 12);
+    /** Set while fine cubes are merged: quads go to {@link #fine}. */
+    private boolean emittingFine;
+    /** The cubes of the fine block being meshed and of its neighbours: 6³, x fastest, then z, then y. */
+    private final byte[] micro = new byte[M * M * M];
+    private static final int M = FineBlocks.N + 2;
     /** All four corners unoccluded (3 each). */
     private static final int FULL_LIGHT_AO = 0xFF;
     /** Levels of darkness a corner's openness is stored as: 0 is fully lit. */
@@ -94,13 +110,66 @@ public final class GreedyMesher {
         }
         int[] borderStart = meshBorders();
         int transparentQuads = transparent.size / ChunkMeshData.INTS_PER_QUAD;
-        if (borderStart[6] + transparentQuads == 0) {
+        fine.clear();
+        if (!faceless && !center.fine().isEmpty()) {
+            meshFine(neighbours);
+        }
+        int fineQuads = fine.size / ChunkMeshData.INTS_PER_QUAD;
+        if (borderStart[6] + transparentQuads + fineQuads == 0) {
             return ChunkMeshData.EMPTY;
         }
-        int[] out = new int[opaque.size + transparent.size];
+        int[] out = new int[opaque.size + transparent.size + fine.size];
         System.arraycopy(opaque.data, 0, out, 0, opaque.size);
         System.arraycopy(transparent.data, 0, out, opaque.size, transparent.size);
-        return new ChunkMeshData(out, borderStart[0], borderStart, transparentQuads);
+        System.arraycopy(fine.data, 0, out, opaque.size + transparent.size, fine.size);
+        int[] plants = faceless ? NO_PLANTS : collectPlants(center.pos());
+        return new ChunkMeshData(out, borderStart[0], borderStart, transparentQuads, fineQuads, plants);
+    }
+
+    private static final int[] NO_PLANTS = new int[0];
+    /** Blocks plants grow on. */
+    private static final boolean[] GROWS = new boolean[256];
+
+    static {
+        GROWS[VoxelType.GRASS.ordinal()] = true;
+        GROWS[VoxelType.MOSS.ordinal()] = true;
+    }
+
+    /**
+     * The small plants on the chunk ({@link Plants}): one on each block that grows one and has air
+     * above it, with the darkness of the air it stands in.
+     */
+    private int[] collectPlants(long pos) {
+        int baseX = ChunkPos.x(pos) * S;
+        int baseY = ChunkPos.y(pos) * S;
+        int baseZ = ChunkPos.z(pos) * S;
+        plants.clear();
+        for (int y = 0; y < S; y++) {
+            for (int z = 0; z < S; z++) {
+                int i = ((y + 1) * P + (z + 1)) * P + 1;
+                for (int x = 0; x < S; x++, i++) {
+                    int block = padded[i] & 0xFF;
+                    if (!GROWS[block] || padded[i + P * P] != 0) {
+                        continue;
+                    }
+                    int wx = baseX + x, wy = baseY + y, wz = baseZ + z;
+                    int kind = Plants.kindFor(block, wx, wy, wz);
+                    if (kind < 0) {
+                        continue;
+                    }
+                    int dark = 0;
+                    if (withOpenness) {
+                        float light = opennessLight(openness.at(i + P * P, OPEN_ENOUGH));
+                        dark = DARK_LEVELS - 1 - Math.round(light * (DARK_LEVELS - 1));
+                    }
+                    plants.add(Plants.pack(x, y, z, kind, dark, Plants.seedFor(wx, wy, wz)));
+                }
+            }
+        }
+        if (plants.size == 0) {
+            return NO_PLANTS;
+        }
+        return java.util.Arrays.copyOf(plants.data, plants.size);
     }
 
     /**
@@ -359,8 +428,8 @@ public final class GreedyMesher {
      */
     private int faceKey(int i, int ni, int uStride, int vStride) {
         int block = padded[i] & 0xFF;
-        if (!VoxelType.isVisible(block)) {
-            return 0;
+        if (!VoxelType.isVisible(block) || block == (FINE & 0xFF)) {
+            return 0; // a fine block's faces are its cubes' (meshFine)
         }
         int neighbour = padded[ni] & 0xFF;
         if (coarse) {
@@ -495,7 +564,7 @@ public final class GreedyMesher {
         int startAt = flip ? 1 : 0;
 
         boolean drawnOpaque = emittingBorder || (coarse ? VoxelType.isSolid(material) : VoxelType.isOpaque(material));
-        IntList out = drawnOpaque ? opaque : transparent;
+        IntList out = emittingFine ? fine : drawnOpaque ? opaque : transparent;
         int[] p = new int[3];
         for (int k = 0; k < 4; k++) {
             int c = order[(k + startAt) & 3];
@@ -504,6 +573,259 @@ public final class GreedyMesher {
             p[vAxis] = cornerV[c];
             out.add(p[0] | (p[1] << 8) | (p[2] << 16) | (face << 24));
             out.add(material | (cornerAo[c] << 8) | (cornerDark[c] * DARK_STEP << 16));
+        }
+    }
+
+    // ------------------------------------------------------------------ fine blocks
+
+    private static final byte FINE = VoxelType.FINE.id();
+
+    /** Meshes the cubes of every fine block of the centre chunk into {@link #fine}. */
+    private void meshFine(Chunk[] neighbours) {
+        FineBlocks blocks = neighbours[13].fine();
+        emittingFine = true;
+        cells.clear();
+        cellKeys.clear();
+        int[] base = new int[3];
+        int[] pos = new int[3];
+        for (int k = 0; k < blocks.count(); k++) {
+            int key = blocks.key(k);
+            base[0] = key & Chunk.MASK;
+            base[2] = (key >> Chunk.SHIFT) & Chunk.MASK;
+            base[1] = key >> (2 * Chunk.SHIFT);
+            fillMicro(neighbours, base[0], base[1], base[2]);
+            int darkBits = 0;
+            if (withOpenness) {
+                float light = opennessLight(openness.at(pidx(base[0], base[1], base[2]), OPEN_ENOUGH));
+                int level = DARK_LEVELS - 1 - Math.round(light * (DARK_LEVELS - 1));
+                darkBits = level | (level << 3) | (level << 6) | (level << 9);
+            }
+            for (int face = 0; face < 6; face++) {
+                int axis = face >> 1;
+                int dir = (face & 1) == 0 ? 1 : -1;
+                int uAxis = (axis + 1) % 3;
+                int vAxis = (axis + 2) % 3;
+                int uStride = microStride(uAxis);
+                int vStride = microStride(vAxis);
+                int offset = dir * microStride(axis);
+                for (int s = 0; s < FineBlocks.N; s++) {
+                    pos[axis] = s;
+                    boolean any = false;
+                    for (int v = 0; v < FineBlocks.N; v++) {
+                        pos[vAxis] = v;
+                        for (int u = 0; u < FineBlocks.N; u++) {
+                            pos[uAxis] = u;
+                            int mi = midx(pos[0], pos[1], pos[2]);
+                            int key2 = cubeKey(mi, mi + offset, uStride, vStride, darkBits);
+                            mask[u + v * FineBlocks.N] = key2;
+                            any |= key2 != 0;
+                        }
+                    }
+                    if (any) {
+                        gatherCells(face, base[axis] * FineBlocks.N + s, base[uAxis] * FineBlocks.N,
+                                base[vAxis] * FineBlocks.N);
+                    }
+                }
+            }
+        }
+        mergeCells();
+        emittingFine = false;
+    }
+
+    /** Fine faces gathered over the chunk: face, slice, v, u packed high to low, then the index of its key. */
+    private final LongList cells = new LongList(1 << 12);
+    private final IntList cellKeys = new IntList(1 << 12);
+    private final int[] cellMask = new int[S * FineBlocks.N * S * FineBlocks.N];
+
+    /** Adds the faces in {@link #mask} (a 4×4 slice of one fine block) to {@link #cells}. */
+    private void gatherCells(int face, int slice, int u0, int v0) {
+        for (int v = 0; v < FineBlocks.N; v++) {
+            for (int u = 0; u < FineBlocks.N; u++) {
+                int key = mask[u + v * FineBlocks.N];
+                if (key == 0) {
+                    continue;
+                }
+                long cell = ((long) face << 24 | (long) slice << 16 | (long) (v0 + v) << 8 | (u0 + u)) << 24;
+                cells.add(cell | cellKeys.size);
+                cellKeys.add(key);
+            }
+        }
+    }
+
+    /** Merges the gathered fine faces plane by plane into quads. */
+    private void mergeCells() {
+        long[] sorted = java.util.Arrays.copyOf(cells.data, cells.size);
+        java.util.Arrays.sort(sorted);
+        int i = 0;
+        while (i < sorted.length) {
+            long plane = sorted[i] >>> 40;
+            int j = i;
+            int uMin = Integer.MAX_VALUE, uMax = -1, vMin = Integer.MAX_VALUE, vMax = -1;
+            while (j < sorted.length && sorted[j] >>> 40 == plane) {
+                int u = (int) (sorted[j] >>> 24) & 0xFF;
+                int v = (int) (sorted[j] >>> 32) & 0xFF;
+                uMin = Math.min(uMin, u);
+                uMax = Math.max(uMax, u);
+                vMin = Math.min(vMin, v);
+                vMax = Math.max(vMax, v);
+                j++;
+            }
+            int nu = uMax - uMin + 1;
+            int nv = vMax - vMin + 1;
+            java.util.Arrays.fill(cellMask, 0, nu * nv, 0);
+            for (int k = i; k < j; k++) {
+                int u = (int) (sorted[k] >>> 24) & 0xFF;
+                int v = (int) (sorted[k] >>> 32) & 0xFF;
+                cellMask[(u - uMin) + (v - vMin) * nu] = cellKeys.data[(int) (sorted[k] & 0xFFFFFF)];
+            }
+            int face = (int) (plane >>> 8);
+            int slice = (int) (plane & 0xFF);
+            int axis = face >> 1;
+            int dir = (face & 1) == 0 ? 1 : -1;
+            mergeRect(face, axis, (axis + 1) % 3, (axis + 2) % 3, dir, dir > 0 ? slice + 1 : slice,
+                    uMin, vMin, nu, nv);
+            i = j;
+        }
+    }
+
+    /** Greedy merge of {@link #cellMask} ({@code nu} by {@code nv}, at u0, v0), as {@link #mergeSlice}. */
+    private void mergeRect(int face, int axis, int uAxis, int vAxis, int dir, int plane, int u0, int v0,
+                           int nu, int nv) {
+        int[] m = cellMask;
+        for (int v = 0; v < nv; v++) {
+            int u = 0;
+            while (u < nu) {
+                int key = m[u + v * nu];
+                if (key == 0) {
+                    u++;
+                    continue;
+                }
+                int w = 1;
+                while (u + w < nu && m[u + w + v * nu] == key) {
+                    w++;
+                }
+                int h = 1;
+                grow:
+                while (v + h < nv) {
+                    for (int k = 0; k < w; k++) {
+                        if (m[u + k + (v + h) * nu] != key) {
+                            break grow;
+                        }
+                    }
+                    h++;
+                }
+                for (int dv = 0; dv < h; dv++) {
+                    Arrays.fill(m, u + (v + dv) * nu, u + w + (v + dv) * nu, 0);
+                }
+                emitQuad(key, face, axis, uAxis, vAxis, dir, plane, u0 + u, v0 + v, w, h);
+                u += w;
+            }
+        }
+    }
+
+    private static int midx(int x, int y, int z) {
+        return ((y + 1) * M + (z + 1)) * M + (x + 1);
+    }
+
+    private static int microStride(int axis) {
+        return axis == 0 ? 1 : axis == 2 ? M : M * M;
+    }
+
+    /**
+     * Fills {@link #micro} with the cubes of the fine block at local (x, y, z) and the layer of
+     * cubes around it from its 26 neighbours: their own cubes if fine, else the whole block.
+     */
+    private void fillMicro(Chunk[] neighbours, int x, int y, int z) {
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    int bx = x + dx;
+                    int by = y + dy;
+                    int bz = z + dz;
+                    byte id = padded[pidx(bx, by, bz)];
+                    FineBlocks cubes = null;
+                    int slot = -1;
+                    if (id == FINE) {
+                        int cx = bx < 0 ? -1 : bx >= S ? 1 : 0;
+                        int cy = by < 0 ? -1 : by >= S ? 1 : 0;
+                        int cz = bz < 0 ? -1 : bz >= S ? 1 : 0;
+                        Chunk chunk = neighbours[(cx + 1) + (cz + 1) * 3 + (cy + 1) * 9];
+                        if (chunk != null) {
+                            cubes = chunk.fine();
+                            slot = cubes.find(Chunk.index(bx & Chunk.MASK, by & Chunk.MASK, bz & Chunk.MASK));
+                        }
+                        if (slot < 0) {
+                            id = VoxelType.AIR.id();
+                        }
+                    }
+                    // The cubes of this block that fall in the 6³ window.
+                    int sx0 = dx < 0 ? FineBlocks.N - 1 : 0;
+                    int sx1 = dx > 0 ? 0 : FineBlocks.N - 1;
+                    int sy0 = dy < 0 ? FineBlocks.N - 1 : 0;
+                    int sy1 = dy > 0 ? 0 : FineBlocks.N - 1;
+                    int sz0 = dz < 0 ? FineBlocks.N - 1 : 0;
+                    int sz1 = dz > 0 ? 0 : FineBlocks.N - 1;
+                    for (int sy = sy0; sy <= sy1; sy++) {
+                        for (int sz = sz0; sz <= sz1; sz++) {
+                            for (int sx = sx0; sx <= sx1; sx++) {
+                                byte m = slot >= 0 ? (byte) cubes.cube(slot, FineBlocks.sub(sx, sy, sz)) : id;
+                                micro[midx(dx * FineBlocks.N + sx, dy * FineBlocks.N + sy, dz * FineBlocks.N + sz)] = m;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** As {@link #faceKey}, for a cube of {@link #micro}, with the fine block's darkness. */
+    private int cubeKey(int i, int ni, int uStride, int vStride, int darkBits) {
+        int cube = micro[i] & 0xFF;
+        if (!VoxelType.isVisible(cube) || VoxelType.isWater(cube)) {
+            return 0;
+        }
+        int neighbour = micro[ni] & 0xFF;
+        if (VoxelType.isOpaque(neighbour)) {
+            return 0;
+        }
+        if (!VoxelType.isOpaque(cube) && (neighbour == cube || cube == VoxelType.CLOUD.ordinal())) {
+            return 0;
+        }
+        int ao0 = microAo(ni, -uStride, -vStride);
+        int ao1 = microAo(ni, uStride, -vStride);
+        int ao2 = microAo(ni, uStride, vStride);
+        int ao3 = microAo(ni, -uStride, vStride);
+        return (cube + 1) | ((ao0 | (ao1 << 2) | (ao2 << 4) | (ao3 << 6)) << 8) | (darkBits << 16);
+    }
+
+    private int microAo(int n, int du, int dv) {
+        int side1 = VoxelType.isOpaque(micro[n + du]) ? 1 : 0;
+        int side2 = VoxelType.isOpaque(micro[n + dv]) ? 1 : 0;
+        if (side1 == 1 && side2 == 1) {
+            return 0;
+        }
+        int corner = VoxelType.isOpaque(micro[n + du + dv]) ? 1 : 0;
+        return 3 - side1 - side2 - corner;
+    }
+
+    /** Minimal growable long array. */
+    private static final class LongList {
+        long[] data;
+        int size;
+
+        LongList(int capacity) {
+            data = new long[capacity];
+        }
+
+        void clear() {
+            size = 0;
+        }
+
+        void add(long value) {
+            if (size == data.length) {
+                data = Arrays.copyOf(data, data.length * 2);
+            }
+            data[size++] = value;
         }
     }
 

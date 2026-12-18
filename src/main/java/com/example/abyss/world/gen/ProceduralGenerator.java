@@ -1,8 +1,16 @@
 package com.example.abyss.world.gen;
 
+import com.example.abyss.world.gen.boiler.BoilerGenerator;
+import com.example.abyss.world.gen.cloud.CloudFloorGenerator;
+import com.example.abyss.world.gen.dome.DomeGenerator;
+import com.example.abyss.world.gen.drain.DrainGenerator;
 import com.example.abyss.world.gen.gardens.GardensGenerator;
 import com.example.abyss.world.gen.island.IslandProcessor;
+import com.example.abyss.world.gen.source.SourceGenerator;
+import com.example.abyss.world.gen.splinters.SplintersGenerator;
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelData;
 
 /**
@@ -12,9 +20,9 @@ import com.example.abyss.world.voxel.VoxelData;
  * Each {@link Layer} belongs to one {@link LayerGenerator} ({@link #generatorFor}). A chunk or
  * sample grid is split into runs of rows by the generator that owns their height, and each
  * generator fills its own rows. The island ({@link IslandProcessor}) owns the Surface, The Edge
- * and Forest Depths, everything above {@link IslandShape#FLOOR_Y}; {@link GardensGenerator} the
- * Hanging Gardens; the layers below still use the generic {@link NoiseLayers} until each gets a
- * generator of its own.
+ * and Forest Depths, everything above {@link IslandShape#FLOOR_Y}; below that each layer has a
+ * generator of its own, except the Upside-Down Forest and Oceania, which share one
+ * ({@link DomeGenerator}) since they are one chamber.
  * <p>
  * Not thread-safe: the streamers keep one per worker thread.
  */
@@ -33,16 +41,20 @@ public class ProceduralGenerator {
     private final LayerGenerator[] rowOwner = new LayerGenerator[34];
 
     public ProceduralGenerator(long seed) {
-        this(seed, GenConfigResolver.DEFAULT);
-    }
-
-    public ProceduralGenerator(long seed, GenConfigResolver resolver) {
         IslandProcessor island = new IslandProcessor(seed);
-        GardensGenerator gardens = new GardensGenerator(seed, island.shape());
-        NoiseLayers noise = new NoiseLayers(seed, resolver);
+        DomeGenerator dome = new DomeGenerator(seed);
         for (Layer layer : LAYERS) {
-            byLayer[layer.ordinal()] = layer.getYEnd() >= IslandShape.FLOOR_Y ? island
-                    : layer == Layer.HANGING_GARDENS ? gardens : noise;
+            byLayer[layer.ordinal()] = switch (layer) {
+                case SURFACE, THE_EDGE, FOREST_DEPTHS -> island;
+                case HANGING_GARDENS -> new GardensGenerator(seed, island.shape());
+                case THE_THROAT -> new ThroatGenerator(seed);
+                case CLOUD_FLOOR -> new CloudFloorGenerator(seed);
+                case THE_SPLINTERS -> new SplintersGenerator(seed);
+                case UPSIDE_DOWN_FOREST, OCEANIA -> dome;
+                case THE_DRAIN -> new DrainGenerator(seed);
+                case THE_BOILER -> new BoilerGenerator(seed);
+                case THE_SOURCE -> new SourceGenerator(seed);
+            };
         }
     }
 
@@ -113,6 +125,15 @@ public class ProceduralGenerator {
         for (int r = 0; r < SIZE; r++) {
             rowOwner[r] = ownerAt(baseY + r);
         }
+        data.fine().begin(baseX, baseY, baseZ);
+        try {
+            generateRows(data, baseX, baseY, baseZ);
+        } finally {
+            FineGrid.end();
+        }
+    }
+
+    private void generateRows(VoxelData data, int baseX, int baseY, int baseZ) {
         // A generator that writes the whole chunk goes first; the others then overwrite their rows.
         for (int pass = 0; pass < 2; pass++) {
             for (int from = 0; from < SIZE; ) {
@@ -129,15 +150,4 @@ public class ProceduralGenerator {
         }
     }
 
-    // ---------------------------------------------------------------
-    // Package-private accessors used by tests
-    // ---------------------------------------------------------------
-
-    static int getOceaniaWaterlineY() {
-        return VoxelTypeResolver.OCEANIA_WATERLINE_Y;
-    }
-
-    static float getAbyssBoundaryRadius() {
-        return DensityFunction.ABYSS_BOUNDARY_RADIUS;
-    }
 }

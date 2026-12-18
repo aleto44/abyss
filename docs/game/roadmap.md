@@ -1,87 +1,101 @@
 # Roadmap
 
-Phases in dependency order: each builds on the one before. Engine work behind Phases 0–2 is
-recorded in [`../engine/performance.md`](../engine/performance.md).
+Phases in dependency order: each builds on the one before. The game it builds toward is in
+[`concept.md`](concept.md). Engine work behind Phases 0–2 is recorded in
+[`../engine/performance.md`](../engine/performance.md).
 
-## Where we are (2026-12-16)
+## Where we are (2026-12-17)
 
 | Phase | State |
 |---|---|
-| 0 Foundation | Generation: eight layers, the shaft, streaming; each layer has its own generator slot, with bench and capture views per layer. The island (Surface, The Edge, Forest Depths) is hand-shaped, with waterfalls, and so is Hanging Gardens (a domed hall of floating islands); the four lower layers still use the old generic noise until they are designed. Not yet: the lower layers' own generators, Oceania's ocean, artifact placement, persistence |
-| 1 Rendering & meshing | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, light carried down the shaft by the force field, the glowing air in the shaft, the veil up and down, and light that fades into caves by how closed in they are. Still to come: emissive blocks and shadows |
-| 2 Player & interaction | Done: movement, collision, stepping up single blocks, flying, mining and placing. Not yet: fall damage (landing speed is already recorded) |
+| 0 Foundation | Done: eleven layers down to the core at −10,000, each with its own hand-shaped generator, streaming, bench spots and capture views. Left: the village, anything that changes over time, artifact placement, persistence |
+| 1 Rendering | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, the shaft's light, glow and veil, caves dark by how closed in they are, glowing lava and core. Left: shadows |
+| 2 Player | Done: movement, collision, stepping up single blocks, flying, mining and placing. Left: fall damage (landing speed is already recorded) |
+| Design workshops | Not started (below) |
 | 3 onward | Not started |
 
+## Design workshops
 
-## Phase 0 – Foundation
-- Complete the entire voxel world generation system.
-- Implement chunk loading/unloading, procedural terrain with layers, main shaft, smooth transitions between layers, and artifact placement.
-- Add basic world persistence for seeds and important objects.
+Open questions to settle, in conversation, before the phases that depend on them. Each ends in a
+design doc (or a section of one) in `docs/game/`.
 
-## Phase 1 – Rendering & Meshing
-- Build the chunk meshing system (start with greedy meshing for speed).
-- Create the main rendering pipeline with proper lighting and fog that changes by layer.
-- Add frustum culling and dynamic chunk loading based on player view.
-- Milestone: Walk or fly through a fully visible, multi-layer abyss world with correct visuals and good performance.
+| Workshop | Questions | Feeds |
+|---|---|---|
+| **Artifacts and balancing** | The artifact list per layer and rarity; which ones open which obstacles (the gates between layers, the heat at the bottom); tools vs augments and what augments cost the body; how fast a player should get from one layer to the next, first time and with the right finds; what selling one is worth against keeping it | Phases 0 (placement), 4, 7 |
+| **Ecology and creatures** | For each layer: what lives there, what it eats, what eats it, how it fits that layer's one impossible thing (the lore's layer table already names some life); which creatures are harmless, useful or dangerous, and how a player avoids or uses them rather than fights them | Phase 8 |
+| **Survival** | Which needs the body has (food, water, rest, heat, injuries) and how harsh they are; what can be foraged, cooked or carried on each layer; camps | Phases 2, 3 |
+| **Knowledge** | What a player can learn about each place and creature, how they learn it (watching, the journal, other delvers), and the mechanics that only work once they know it: concrete examples per layer | Phases 6, 8 |
+| **The village economy** | What money is; what the leader pays for each kind of artifact, and whether he eats what you sell; what the store sells besides artifacts (supplies off the ships: food, rope, tools); prices; whether stock is shared between players; what the leader does if you cheat him | Phase 4 |
 
-## Phase 2 – Player & Core Interaction
-- Add player movement, camera, and basic controls.
-- Implement voxel interaction (mining and placing blocks).
-- Add collision detection and falling damage.
-- Milestone: A functional player that can freely explore and modify the voxel world.
+## Phase 0 – Foundation (what's left)
+- Build the surface village on the green slope between the pit's lip and the crater wall: streets, scaffolding and half-built houses (a gold-rush town), the port, and the extravagant town hall with the leader's throne room and the larger room behind it ([`lore.md`](lore.md#the-village)).
+- Things that change over time: the breath, the tide, the Boiler's eruptions.
+- Artifact placement, from the artifacts workshop.
+- Persistence: the seed, the player's edits and important objects.
 
-## Phase 3 – Inventory & Hiking System
-- Create the volume/weight-based inventory system.
-- Build the dynamic backpack system that visually changes size and shape based on contents.
-- Add protruding items and hook attachments that appear on the player character with physics.
-- Tie encumbrance directly to movement speed and animation.
-- Milestone: A fully visual, physical inventory that affects how the character moves and looks.
+## Phase 1 – Rendering (what's left)
+- Shadows in the shaft's light.
 
-## Phase 4 – Death, Corpses & Respawn
-- Implement permadeath with item drops on a persistent corpse.
-- Add respawn at the surface and the ability to retrieve dropped gear.
-- Milestone: Full death-and-retrieval loop working in the world.
+## Phase 2 – Player (what's left)
+- Fall damage.
 
-## Phase 5 – Knowledge Journal
-- Build the observation and scanning system.
-- Create the diegetic journal that unlocks hints, recipes, and creature weaknesses.
-- Milestone: Knowledge gained from exploration directly improves gameplay.
+## Phase 3 – Inventory & Survival
+- The volume/weight-based inventory, and the backpack that changes size and shape with its contents ([`inventory_and_ui.md`](inventory_and_ui.md)).
+- Protruding items and hooked attachments on the player model, with physics.
+- Encumbrance tied to movement speed and animation.
+- The survival needs from the survival workshop, and what can be foraged and carried for them.
+- Milestone: A visible, physical inventory that changes how the character moves, and a delver who has to plan what to carry to survive a trip.
 
-## Phase 6 – Artifacts & Crafting
-- Add the tiered artifact system with visual attachments to the player.
-- Implement simple crafting tied to knowledge unlocks.
-- Milestone: Artifacts are findable, equippable, and visibly affect the character.
+## Phase 4 – The Village, the Leader & the Town Hall Store
+- The leader in the town hall: the grotesque figure on the throne, his body going back through the wall, his piles of artifacts and his servants. He is the village's centre and the only buyer.
+- Money, and selling: delvers bring artifacts to the town hall and the leader pays for them. Some he keeps, some he eats.
+- The store, run at the town hall from the leader's own stores: what is for sale is what is actually in his inventory (artifacts delvers sold him and he hasn't eaten, plus supplies off the ships). Stock is finite and changes as artifacts are sold to him, bought, and eaten.
+- Prices and what the store carries come from the village economy workshop.
+- Milestone: A delver can come up with a find, sell it to the leader, and spend the money in his store on gear for the next trip.
 
-## Phase 7 – Wildlife & AI
-- Add all creature species with their fixed layer ranges, evolutionary designs, and unique behaviors.
-- Implement the state machine system (idle, alert, aggressive, pacified) for every creature.
-- Add weakpoint detection, visual tells, and resource drops.
-- Milestone: Every creature type spawns correctly, reacts to player actions (light, noise, proximity), and feels distinct.
+## Phase 5 – Death, Corpses & Respawn
+- Permadeath, with everything carried left on a persistent corpse.
+- Respawn in the village, and the ability to go back for the corpse's gear.
+- Milestone: The full death-and-retrieval loop works in the world.
 
-## Phase 8 – Diegetic UI & Polish
-- Add all in-world UI elements that only appear when the player has the right artifacts.
-- Implement particle effects, sounds, and layer-specific atmosphere.
-- Milestone: The game feels fully alive and immersive with minimal traditional HUD.
+## Phase 6 – Knowledge Journal
+- Observing places and creatures, and a diegetic journal that keeps what was learned.
+- The mechanics from the knowledge workshop that only work once the player knows something.
+- Milestone: Knowledge gained from exploration directly changes what a player can do.
 
-## Phase 9 – Multiplayer
-- Add networking for a shared world (one player hosts).
-- Sync voxel changes, player positions, inventory visuals, corpses, and creature states.
-- Add client-side prediction and lag compensation.
-- Milestone: Up to 8 players can explore the same abyss together with everything synchronized.
+## Phase 7 – Artifacts & Crafting
+- The artifacts from the artifacts workshop, tools and augments, visible on the player.
+- The obstacles they open, so each find opens more of the abyss.
+- Simple crafting tied to what the journal knows.
+- Milestone: Artifacts are findable, usable and sellable, visibly change the character, and gate progress through the layers.
 
-## Phase 10 – Remaining Core Systems
-- Surface Hub & Meta Progression (safe starting town with persistent upgrades and shared maps).
-- Audio & Sound Design (fully diegetic sounds, layer-specific ambience, bag rustle, creature tells).
-- Saving & Persistence (world state, corpses, voxel changes, meta-progression across runs).
-- Balancing & Tuning Layer (drop rates, spawn density, encumbrance thresholds, heat, difficulty gates).
-- Controls & Input Polish (contextual hooking, climbing/gliding, accessibility options).
-- Performance & Optimization (LOD for creatures, memory management for deep descents; chunk LOD is done).
-- Testing & Debugging Strategy (dedicated test scenes per system, dev-only cheat menu).
-- Asset Pipeline (workflow for textures, models, attachments, and future content).
-- Cross-Platform & Build Considerations (desktop primary with LibGDX structure for future ports).
-- Future-Proofing (mod support hooks for new layers, creatures, artifacts).
+## Phase 8 – Ecology & Wildlife
+- Each layer's ecology from the ecology workshop: species with fixed layer ranges, what they eat, where they live and how they fit their layer.
+- A state machine per creature (idle, alert, aggressive, pacified), with visual tells and behaviour a player can learn, so most encounters can be avoided, used or calmed; fighting is possible but costly.
+- What creatures are useful for: materials, food, routes they make or reveal.
+- Milestone: Every layer feels inhabited, and knowing its creatures matters more than fighting them.
+
+## Phase 9 – Diegetic UI & Polish
+- In-world UI that appears only with the right items ([`inventory_and_ui.md`](inventory_and_ui.md#conditional-ui)).
+- Particles, sound and layer-specific atmosphere.
+- Milestone: The game feels alive with minimal traditional HUD.
+
+## Phase 10 – Multiplayer
+- Networking for a shared world (one player hosts).
+- Sync voxel changes, player positions, inventory visuals, corpses, creature states and the leader's store.
+- Client-side prediction and lag compensation.
+- Milestone: Up to 8 players explore the same abyss together with everything synchronized.
+
+## Later
+- Meta progression: persistent village upgrades and shared maps.
+- Audio: diegetic sounds, layer ambience, bag rustle, creature tells.
+- Saving everything: world state, corpses, edits, the store, meta progression.
+- Controls: contextual hooking, climbing and gliding, accessibility options.
+- Performance: LOD for creatures, memory for deep descents ([`../engine/performance.md`](../engine/performance.md#open-work)).
+- A dev-only cheat menu and test scenes per system.
+- The Comb, a later layer or side branch that rebuilds what you dig ([`lore.md`](lore.md#the-layers)).
 
 ## Development rules
-- Never add networking until Phase 9 is reached.
+- No networking before Phase 10.
 - Every new feature must be visible on the player model or in the world itself.
 - Keep a simple test scene for the current phase so you can iterate quickly.

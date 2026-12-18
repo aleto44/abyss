@@ -2,11 +2,12 @@ package com.example.abyss.debug;
 
 import com.badlogic.gdx.graphics.Color;
 import com.example.abyss.core.AbyssGame;
-import com.example.abyss.world.gen.GenConfigResolver;
+import com.example.abyss.world.gen.ShaftLight;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.island.IslandProcessor;
 import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 
@@ -158,13 +159,16 @@ public final class TerrainSlicer {
         List<Spec> specs = new ArrayList<>();
         specs.add(new Spec("map", Axis.MAP, 0, -4096, 4096, -4096, 4096, 8, 1));
         specs.add(new Spec("x0-island", Axis.X, 0, -6000, 6000, -1560, 900, 6, 1));
-        specs.add(new Spec("x0", Axis.X, 0, -1024, 1024, -7104, 576, 4, 1));
+        specs.add(new Spec("x0", Axis.X, 0, -2200, 2200, -10104, 576, 8, 1));
         for (Layer l : Layer.values()) {
             if (l.getYStart() > IslandShape.FLOOR_Y) {
                 continue;
             }
             int mid = (l.getYStart() + l.getYEnd()) / 2;
-            specs.add(new Spec("y" + mid + "-" + l.name().toLowerCase(), Axis.Y, mid, -1024, 1024, -1024, 1024, 4, 1));
+            // Wide enough for the layer's whole chamber.
+            int half = Math.max(256, (int) Math.ceil((ShaftLight.radius(mid) + 150f) / 128f) * 128);
+            int scale = half > 1100 ? 8 : 4;
+            specs.add(new Spec("y" + mid + "-" + l.name().toLowerCase(), Axis.Y, mid, -half, half, -half, half, scale, 1));
         }
         return specs;
     }
@@ -187,7 +191,7 @@ public final class TerrainSlicer {
             vMin = uMin;
             vMax = uMax;
         } else {
-            int[] depth = parseRange(opt.getOrDefault("y", "576..-7104"));
+            int[] depth = parseRange(opt.getOrDefault("y", "576..-10104"));
             vMin = Math.min(depth[0], depth[1]);
             vMax = Math.max(depth[0], depth[1]);
         }
@@ -232,6 +236,11 @@ public final class TerrainSlicer {
                     case Y, MAP -> gen.generateInto(data, cu, cn, cv);
                 }
                 byte[] b = data.getBlocks();
+                // A fine block shows as what it mostly is.
+                FineBlocks fine = data.fine().finish(b);
+                for (int k = 0; k < fine.count(); k++) {
+                    b[fine.key(k)] = (byte) fine.dominant(k, 1);
+                }
                 for (int lv = 0; lv < CS; lv++) {
                     int v = cv * CS + lv;
                     if (v < s.vMin() || v >= s.vMax()) continue;
@@ -402,8 +411,6 @@ public final class TerrainSlicer {
     }
 
     static String bandLabel(int y) {
-        Layer.TransitionInfo ti = Layer.getTransition(y);
-        if (ti != null) return ti.upper().name() + " > " + ti.lower().name();
         return Layer.forY(y).name();
     }
 
@@ -489,7 +496,7 @@ public final class TerrainSlicer {
             rep.printf("  band %s, open %.1f%%, water %.1f%%, solids: %s%n", bandLabel(s.at()),
                     100.0 * (b.length - solid) / b.length, 100.0 * counts[VoxelType.WATER.ordinal()] / b.length,
                     topSolids(counts, solid));
-            float nominal = GenConfigResolver.DEFAULT.resolve(s.at(), Layer.forY(s.at())).shaftDiameter() / 2f;
+            float nominal = ShaftLight.radius(s.at());
             int cx = -s.uMin(), cz = -s.vMin();
             if (cx < 0 || cx >= w || cz < 0 || cz >= h) {
                 rep.printf("  pit centre not in slice; configured radius %.0f%n", nominal);
@@ -680,7 +687,7 @@ public final class TerrainSlicer {
             }
         } else {
             // Configured shaft radius at this depth, centred on (0,0).
-            float radius = GenConfigResolver.DEFAULT.resolve(s.at(), Layer.forY(s.at())).shaftDiameter() / 2f;
+            float radius = ShaftLight.radius(s.at());
             int cx = LEFT + (int) Math.round(-s.uMin() * pxPerBlock), cz = TOP + (int) Math.round(-s.vMin() * pxPerBlock);
             int rp = (int) Math.round(radius * pxPerBlock);
             g.setClip(LEFT, TOP, imgW, imgH);
@@ -706,18 +713,14 @@ public final class TerrainSlicer {
 
     private static void drawLayers(Graphics2D g, Spec s, double pxPerBlock, int imgW) {
         Layer[] layers = Layer.values();
-        int half = Layer.TRANSITION_SIZE / 2;
         java.awt.Stroke dashed = new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{8, 6}, 0);
         for (int i = 0; i < layers.length; i++) {
             Layer l = layers[i];
-            // Transition zone below this layer, as an amber bar beside the picture.
+            // The boundary below this layer.
             if (i < layers.length - 1) {
                 int yb = l.getYEnd();
-                int top = yToPx(s, yb + half, pxPerBlock), bottom = yToPx(s, yb - half, pxPerBlock);
-                if (bottom > TOP && top < TOP + (int) Math.round(s.height() * pxPerBlock)) {
-                    g.setColor(new java.awt.Color(0xD89A2B));
-                    g.fillRect(LEFT - 4, Math.max(TOP, top), 3, Math.max(1, bottom - Math.max(TOP, top)));
-                    int by = yToPx(s, yb, pxPerBlock);
+                int by = yToPx(s, yb, pxPerBlock);
+                if (by > TOP && by < TOP + (int) Math.round(s.height() * pxPerBlock)) {
                     g.setColor(new java.awt.Color(255, 255, 255, 90));
                     g.setStroke(dashed);
                     g.drawLine(LEFT, by, LEFT + imgW, by);

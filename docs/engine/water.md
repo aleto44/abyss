@@ -8,13 +8,14 @@ the generator places it, and it stays where it was put. Flowing water comes late
 | Block | What it is | Drawn as |
 |---|---|---|
 | `SEA` | The open sea around the island, below y = 0 | No faces: `render/OceanRenderer` draws one animated plane at sea level (waves, reflection, depth colour, foam) |
-| `WATER` | Still water at any height: streams on ledges, pools, and later lakes and Oceania's underground ocean | See-through faces where it meets air, with a slow ripple on top (`WorldShaders`) |
+| `WATER` | Still water at any height: streams on ledges and in the Drain, pools, Oceania's sea | See-through faces where it meets air, with a slow ripple on top (`WorldShaders`) |
+| `BRINE` | Oceania's hot, heavy brine under its fresh water | See-through faces, including where it meets `WATER`, so diving you hit a second surface; not in `VoxelType.isWater` for that reason |
 | `FALLING_WATER` | Water falling through the air: waterfall sheets | See-through faces with streaks running down them, thick and thin, at two speeds |
 
 - No faces are drawn between two kinds of water (`VoxelType.isWater`), so a stream runs into its
   waterfall, and a waterfall into its pool, without a seam.
 - Water is not solid: the player falls through it (no swimming yet), and it can't be targeted
-  for mining. With the camera in `SEA` or `WATER`, the underwater haze takes over; a
+  for mining. With the camera in `SEA`, `WATER` or `BRINE`, the underwater haze takes over; a
   waterfall's thin sheet doesn't count.
 - Moving water uses `WorldRenderer`'s clock (`tick`), held still for captured views so they
   compare run to run.
@@ -47,13 +48,11 @@ Check them with the `waterfall-*` capture views.
 
 ## Still to do
 
-- **Oceania**: an underground ocean. Its layer generator decides where the water stands (one
-  sea level, or basins at different levels) and fills open space below it with `WATER`. It may
-  need a surface drawn like the sea's (`OceanRenderer`) instead of block faces, for waves and
-  depth colour over a large area. The underwater haze already works in `WATER`.
-- **More waterfalls**: from the pit's lip, out of cave mouths, and in the lower layers as their
-  generators are written. `IslandWater` covers the island; another layer needs its own (or a
-  shared helper once there are two).
+- **Oceania's surface**: its sea is block faces (`dome/DomeGenerator`); a surface drawn like the
+  sea's (`OceanRenderer`) would give waves and depth colour over a large area. The tide (rising
+  and falling with the breath) isn't built.
+- **More waterfalls**: from the pit's lip and out of cave mouths. `IslandWater` covers the
+  island; the Drain and the Boiler draw their own.
 - **Spray**: mist where a sheet lands or frays, so it doesn't just stop.
 - **Flowing water**: when the player digs next to water, let it spread into the new space a
   limited number of blocks (a bounded update around the edit, not a world simulation), and save

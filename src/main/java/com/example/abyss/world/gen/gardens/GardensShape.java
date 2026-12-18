@@ -1,9 +1,9 @@
 package com.example.abyss.world.gen.gardens;
 
 import com.example.abyss.lib.FastNoiseLite;
-import com.example.abyss.world.gen.GenConfigResolver;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 
 /**
  * The Hanging Gardens' chamber: the hollow the floating islands hang in.
@@ -56,13 +56,9 @@ public final class GardensShape {
         return island;
     }
 
-    /**
-     * Radius of the shaft just below the gardens, where the next layer's generator expects it
-     * ({@link com.example.abyss.world.gen.ShaftLight}).
-     */
+    /** Radius of the shaft just below the gardens: the Throat's. */
     static float footRadius() {
-        int y = BOTTOM - 1;
-        return GenConfigResolver.DEFAULT.resolve(y, Layer.forY(y)).shaftDiameter() / 2f;
+        return ThroatGenerator.RADIUS;
     }
 
     /** How far the wall has flared out at height y: 0 at the neck, 1 in the hall and below. */

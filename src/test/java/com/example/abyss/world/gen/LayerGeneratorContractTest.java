@@ -92,11 +92,11 @@ class LayerGeneratorContractTest {
         for (int i = 0; i < layers.length - 1; i++) {
             int boundary = layers[i].getYEnd();
             for (int y : new int[]{boundary + 4, boundary - 4}) {
-                float reach = 0.4f * ShaftLight.radius(y);
+                // The narrower side's radius: the light table blends across the boundary.
+                float reach = 0.4f * Math.min(ShaftLight.radius(boundary + 150), ShaftLight.radius(boundary - 150));
                 int open = 0;
                 int total = 0;
-                VoxelData chunk = null;
-                int loaded = Integer.MIN_VALUE;
+                java.util.Map<Integer, VoxelData> chunks = new java.util.HashMap<>();
                 for (int x = -(int) reach; x <= reach; x += 4) {
                     for (int z = -(int) reach; z <= reach; z += 4) {
                         if (x * x + z * z > reach * reach) {
@@ -104,11 +104,8 @@ class LayerGeneratorContractTest {
                         }
                         int cx = Math.floorDiv(x, SIZE);
                         int cz = Math.floorDiv(z, SIZE);
-                        int key = cx * 4096 + cz;
-                        if (key != loaded) {
-                            chunk = generator.generateChunk(cx, Math.floorDiv(y, SIZE), cz);
-                            loaded = key;
-                        }
+                        int cy = Math.floorDiv(y, SIZE);
+                        VoxelData chunk = chunks.computeIfAbsent(cx * 4096 + cz, k -> generator.generateChunk(cx, cy, cz));
                         VoxelType type = chunk.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));
                         open += type.isSolid() ? 0 : 1;
                         total++;

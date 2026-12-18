@@ -1,6 +1,6 @@
 # Inventory and UI
 
-Design intent; nothing here is built yet (roadmap Phases 3 and 8).
+Design intent; nothing here is built yet (roadmap Phases 3 and 9).
 
 ## Principles
 
@@ -33,15 +33,15 @@ Design intent; nothing here is built yet (roadmap Phases 3 and 8).
 - Encumbrance drains stamina on climbs and runs and raises fall damage.
 - On a long climb an overburdened load wears the player out quickly, pushing them to drop items
   or rest on ledges.
-- Terrain matters: wind in sky layers sways a heavy bag; in ocean layers light loads float and
-  heavy ones drag.
+- Terrain matters: the breath's wind in the Throat sways a heavy bag; in Oceania light loads
+  float and heavy ones drag.
 
 ### The bag on the player model
 
 - The backpack's size and shape follow its contents and upgrades: a small pouch for light
   loads, a bulging rucksack when heavy.
 - **Protruding items**: long items (poles, sticks) stick out. They can snag in narrow caves
-  (slower, may break) but allow quick draws and swipe attacks.
+  (slower, may break) but are quick to draw.
 - **Hooks**: carabiners and straps hang tools, lights or sub-bags outside the bag. Start with 2
   hook slots, up to 6, each with a size limit. Hooked items sway with movement and can unbalance
   the player on steep ground. They work while hooked (a hooked light orb lights the

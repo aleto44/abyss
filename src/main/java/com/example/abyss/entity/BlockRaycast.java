@@ -1,11 +1,13 @@
 package com.example.abyss.entity;
 
 import com.example.abyss.world.World;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
  * Finds the first targetable block along a ray (voxel traversal, Amanatides &amp; Woo).
- * Air and water are passed through.
+ * Air and water are passed through, and so are the gaps between a {@code FINE} block's cubes: it
+ * is hit only where the ray meets one of them, through that cube's face.
  */
 public final class BlockRaycast {
 
@@ -39,8 +41,12 @@ public final class BlockRaycast {
             if (id == World.UNLOADED) {
                 return null;
             }
-            boolean targetable = id != VoxelType.AIR.id() && !VoxelType.isWater(id);
-            if (targetable) {
+            if (id == VoxelType.FINE.ordinal()) {
+                Hit hit = hitCube(world, bx, by, bz, ox, oy, oz, dirX, dirY, dirZ, maxDistance);
+                if (hit != null) {
+                    return hit;
+                }
+            } else if (id != VoxelType.AIR.id() && !VoxelType.isWater(id)) {
                 return new Hit(bx, by, bz, nx, ny, nz, id);
             }
             if (tMaxX < tMaxY && tMaxX < tMaxZ) {
@@ -67,6 +73,62 @@ public final class BlockRaycast {
             }
         }
         return null;
+    }
+
+    /** The nearest cube of the fine block at (bx, by, bz) the ray meets within reach, or null. */
+    private static Hit hitCube(World world, int bx, int by, int bz, double ox, double oy, double oz,
+                               float dirX, float dirY, float dirZ, float maxDistance) {
+        double best = maxDistance;
+        int axis = -1;
+        double c = FineBlocks.CUBE;
+        for (int sy = 0; sy < FineBlocks.N; sy++) {
+            for (int sz = 0; sz < FineBlocks.N; sz++) {
+                for (int sx = 0; sx < FineBlocks.N; sx++) {
+                    int m = world.getCube(bx, by, bz, FineBlocks.sub(sx, sy, sz));
+                    if (m == World.UNLOADED || m == VoxelType.AIR.id() || VoxelType.isWater(m)) {
+                        continue;
+                    }
+                    // Slab test against the cube's box.
+                    double[] lo = {bx + sx * c, by + sy * c, bz + sz * c};
+                    double[] o = {ox, oy, oz};
+                    double[] d = {dirX, dirY, dirZ};
+                    double near = 0;
+                    double far = best;
+                    int enter = -1;
+                    for (int k = 0; k < 3 && near <= far; k++) {
+                        if (d[k] == 0) {
+                            if (o[k] < lo[k] || o[k] > lo[k] + c) {
+                                near = far + 1;
+                            }
+                            continue;
+                        }
+                        double t0 = (lo[k] - o[k]) / d[k];
+                        double t1 = (lo[k] + c - o[k]) / d[k];
+                        if (t0 > t1) {
+                            double t = t0;
+                            t0 = t1;
+                            t1 = t;
+                        }
+                        if (t0 > near) {
+                            near = t0;
+                            enter = k;
+                        }
+                        far = Math.min(far, t1);
+                    }
+                    if (near <= far && near < best) {
+                        best = near;
+                        axis = enter;
+                    }
+                }
+            }
+        }
+        if (best >= maxDistance && axis < 0) {
+            return null;
+        }
+        int nx = axis == 0 ? (dirX > 0 ? -1 : 1) : 0;
+        int ny = axis == 1 ? (dirY > 0 ? -1 : 1) : 0;
+        int nz = axis == 2 ? (dirZ > 0 ? -1 : 1) : 0;
+        return new Hit(bx, by, bz, nx, ny, nz, VoxelType.FINE.ordinal());
     }
 
     private static double boundaryDistance(double origin, float dir) {

@@ -19,10 +19,12 @@ import com.example.abyss.engine.profile.GpuTimer;
 import com.example.abyss.entity.BlockRaycast;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
+import com.example.abyss.model.Models;
 import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
-import com.example.abyss.render.RenderStats;
+import com.example.abyss.render.ModelRenderer;
 import com.example.abyss.render.OceanRenderer;
+import com.example.abyss.render.RenderStats;
 import com.example.abyss.render.SceneTarget;
 import com.example.abyss.render.SkyRenderer;
 import com.example.abyss.render.WorldRenderer;
@@ -190,6 +192,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if (capture != null) {
             showDebug = false;
+            capture.useGenerator(new ProceduralGenerator(SEED));
         }
     }
 
@@ -234,6 +237,9 @@ public final class AbyssGame extends ApplicationAdapter {
         target = capture != null ? null : BlockRaycast.cast(world, camera.position.x, camera.position.y, camera.position.z,
                 camera.direction.x, camera.direction.y, camera.direction.z, REACH);
         handleBlockInteraction();
+        if (capture == null) {
+            faceModels(dt);
+        }
         tickScope.end();
 
         streamScope.begin();
@@ -253,15 +259,17 @@ public final class AbyssGame extends ApplicationAdapter {
         renderScope.begin();
         ocean.tick(dt);
         renderer.tick(dt);
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea());
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
+        // GPU time from the shadow pass to the end of post-processing.
+        gpuTimer.begin();
+        renderer.renderShadows(camera);
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
                 atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
-        gpuTimer.begin();
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
-        gpuTimer.end();
         drawTargetOutline();
         sceneTarget.end();
+        gpuTimer.end();
         renderScope.end();
 
         hudScope.begin();
@@ -291,13 +299,23 @@ public final class AbyssGame extends ApplicationAdapter {
         int height = Gdx.graphics.getBackBufferHeight();
         ocean.setTime(10f); // the same waves in every run, so pictures can be compared
         renderer.setTime(10f);
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea());
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
+        renderer.models().clear();
+        float[] model = capture.model();
+        if (model != null) {
+            renderer.models().add(new ModelRenderer.Instance(Models.mushroomWalker(), model[0], model[1], model[2], model[3]));
+        }
+        renderer.renderShadows(camera);
         sceneTarget.begin(width, height, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
+        float[] figure = capture.figure();
+        if (figure != null) {
+            drawFigure(figure[0], figure[1], figure[2]);
+        }
+        sceneTarget.end();
         Gdx.gl.glFinish();
         Pixmap frame = ViewCapture.readFrame(width, height);
-        sceneTarget.end();
         boolean finished;
         try {
             finished = capture.save(frame, renderer.stats());
@@ -313,7 +331,12 @@ public final class AbyssGame extends ApplicationAdapter {
     private boolean cameraInSea() {
         int block = world.getBlock((int) Math.floor(camera.position.x), (int) Math.floor(camera.position.y),
                 (int) Math.floor(camera.position.z));
-        return block == VoxelType.SEA.id() || block == VoxelType.WATER.id();
+        return block == VoxelType.SEA.id() || block == VoxelType.WATER.id() || block == VoxelType.BRINE.id();
+    }
+
+    private boolean cameraInCloud() {
+        return world.getBlock((int) Math.floor(camera.position.x), (int) Math.floor(camera.position.y),
+                (int) Math.floor(camera.position.z)) == VoxelType.CLOUD.id();
     }
 
     private void updateCamera(float alpha) {
@@ -361,6 +384,18 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
             renderer.setCaveCulling(!renderer.isCaveCulling());
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
+            renderer.setShadows(!renderer.isShadows());
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
+            sceneTarget.setBloom(!sceneTarget.isBloom());
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
+            renderer.setPlants(!renderer.isPlants());
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+            placeModel();
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.V)) {
             vsync = !vsync;
@@ -418,6 +453,36 @@ public final class AbyssGame extends ApplicationAdapter {
         input.sprint = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT);
     }
 
+    /**
+     * Puts a mushroom walker ({@link Models#mushroomWalker}) on the ground four blocks in front
+     * of the player, facing them. Shows what models built from small cubes look like; nothing
+     * moves them yet but {@link #faceModels}.
+     */
+    private void placeModel() {
+        double yaw = Math.toRadians(player.yaw);
+        double x = player.x + Math.cos(yaw) * 4;
+        double z = player.z + Math.sin(yaw) * 4;
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        int y = (int) Math.floor(player.y) + 3;
+        for (int k = 0; k < 12; k++, y--) {
+            int below = world.getBlock(bx, y - 1, bz);
+            if (below == World.UNLOADED || VoxelType.isSolid(below) || below == VoxelType.FINE.ordinal()) {
+                break;
+            }
+        }
+        renderer.models().add(new ModelRenderer.Instance(Models.mushroomWalker(), x, y, z, player.yaw + 180f));
+    }
+
+    /** Turns every model slowly to face the player. */
+    private void faceModels(float dt) {
+        for (ModelRenderer.Instance m : renderer.models()) {
+            float want = (float) Math.toDegrees(Math.atan2(player.z - m.z, player.x - m.x));
+            float turn = ((want - m.yaw) % 360f + 540f) % 360f - 180f;
+            m.yaw += turn * Math.min(1f, dt * 2.5f);
+        }
+    }
+
     private void handleBlockInteraction() {
         boolean captured = Gdx.input.isCursorCatched();
         if (!captured || target == null) {
@@ -435,6 +500,32 @@ public final class AbyssGame extends ApplicationAdapter {
                 world.setBlock(px, py, pz, block);
             }
         }
+    }
+
+    /**
+     * A figure the player's size (1.8 tall, 0.6 wide) standing with its feet at (x, y, z), in
+     * flat bright colours so it shows against any rock: for judging the size of things in
+     * captured views.
+     */
+    private void drawFigure(float x, float y, float z) {
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glDepthFunc(camera.depthFunc());
+        shapes.setProjectionMatrix(camera.viewProjection);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        float ox = x - camera.position.x;
+        float oy = y - camera.position.y;
+        float oz = z - camera.position.z;
+        // Legs, body, arms, head: boxes from (x, y, z) to (x + w, y + h, z - d), as ShapeRenderer has it.
+        shapes.setColor(0.12f, 0.16f, 0.30f, 1f);
+        shapes.box(ox - 0.25f, oy, oz + 0.12f, 0.22f, 0.85f, 0.24f);
+        shapes.box(ox + 0.03f, oy, oz + 0.12f, 0.22f, 0.85f, 0.24f);
+        shapes.setColor(0.95f, 0.42f, 0.08f, 1f);
+        shapes.box(ox - 0.27f, oy + 0.85f, oz + 0.14f, 0.54f, 0.65f, 0.28f);
+        shapes.box(ox - 0.39f, oy + 0.80f, oz + 0.11f, 0.12f, 0.68f, 0.22f);
+        shapes.box(ox + 0.27f, oy + 0.80f, oz + 0.11f, 0.12f, 0.68f, 0.22f);
+        shapes.setColor(0.85f, 0.68f, 0.55f, 1f);
+        shapes.box(ox - 0.15f, oy + 1.5f, oz + 0.15f, 0.30f, 0.30f, 0.30f);
+        shapes.end();
     }
 
     private void drawTargetOutline() {
@@ -501,7 +592,7 @@ public final class AbyssGame extends ApplicationAdapter {
             cpu.append(String.format("  %s %.2f/%.1f", scope.name(), scope.averageMs(), scope.maxMs()));
         }
         lines.add(cpu.toString());
-        lines.add(String.format("GPU world pass %.2f ms", gpuTimer.averageMs()));
+        lines.add(String.format("GPU frame (shadows, world, post) %.2f ms", gpuTimer.averageMs()));
         lines.add(String.format("Position %.1f %.1f %.1f   chunk %d %d %d   layer %s",
                 player.x, player.y, player.z,
                 Math.floorDiv((int) Math.floor(player.x), 32), Math.floorDiv((int) Math.floor(player.y), 32),
@@ -516,8 +607,12 @@ public final class AbyssGame extends ApplicationAdapter {
                 s.totalGenerated(), s.totalMeshed()));
         lines.add(String.format("GPU chunks %d  %.1f MB   drawn %d of %d walked   draw calls %d   quads %,d",
                 r.gpuChunks(), r.gpuBytes() / 1048576.0, r.drawnChunks(), r.visitedChunks(), r.drawCalls(), r.drawnQuads()));
-        lines.add(String.format("Uploads pending %d (this frame %d)   cave culling %s",
-                r.pendingUploads(), r.uploadsThisFrame(), r.caveCulling() ? "on" : "OFF"));
+        lines.add(String.format("Uploads pending %d (this frame %d)   cave culling %s   shadows (G) %s   bloom (B) %s   plants (P) %s",
+                r.pendingUploads(), r.uploadsThisFrame(), r.caveCulling() ? "on" : "OFF",
+                renderer.isShadows() ? "on" : "OFF", sceneTarget.isBloom() ? "on" : "OFF",
+                renderer.isPlants() ? renderer.plantsDrawn() + " drawn" : "OFF"));
+        lines.add(String.format("Models (M places one) %d placed, %d drawn",
+                renderer.models().size(), renderer.modelsDrawn()));
         LodStats l = lodStreamer.stats();
         if (l.enabled()) {
             long[] lodBytes = renderer.lodBytesByLevel();
@@ -543,7 +638,7 @@ public final class AbyssGame extends ApplicationAdapter {
             lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
         }
         lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  F fly  N noclip  PgUp/PgDn +-256  Home spawn");
-        lines.add("LMB mine  RMB place  L distant terrain  C cave culling  V vsync  F3 overlay  Esc release mouse");
+        lines.add("LMB mine  RMB place  L distant terrain  C cave culling  G shadows  B bloom  P plants  M model  V vsync  F3 overlay  Esc release mouse");
         return lines;
     }
 

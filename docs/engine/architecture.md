@@ -8,19 +8,24 @@ engine rebuild are in [`performance.md`](performance.md).
 
 `core/AbyssGame` runs one frame as:
 
-1. **Input**: mouse look, toggles (F3, F, N, L, C, V, [ ], PgUp/PgDn, Home, 1–9).
-2. **Tick** at a fixed 60 Hz (`Player.tick`); the camera interpolates between ticks.
+1. **Input**: mouse look, toggles (F3, F, N, L, C, G, B, P, V, [ ], PgUp/PgDn, Home, 1–9), M (put a model
+   down).
+2. **Tick** at a fixed 60 Hz (`Player.tick`); the camera interpolates between ticks. Models turn to face
+   the player.
 3. **Raycast** for the targeted block, then mine (LMB) or place (RMB).
 4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
 5. **Upload**: `WorldRenderer.uploadPending()`: near chunks capped at 2 ms, distant ones at 1.5 ms.
 6. **Render**: `Atmosphere` picks haze, light and veil colours for the camera depth (and the underwater
-   mood when the camera is in sea). Into `SceneTarget` (reversed-Z): `SkyRenderer` fills the
-   background, `WorldRenderer.render` draws opaque near and distant terrain, then the sea
-   surface (`OceanRenderer`), then transparent blocks. The result is copied to the window.
+   mood when the camera is in sea). `WorldRenderer.renderShadows` draws the shadow map
+   (`ShadowMap`). Into `SceneTarget` (reversed-Z, float colour): `SkyRenderer` fills the
+   background, `WorldRenderer.render` draws opaque near terrain, fine blocks' cubes, models and
+   distant terrain, then the small plants
+   (`PlantRenderer`), then the sea surface (`OceanRenderer`), then transparent blocks.
+   `PostProcess` turns the result into the picture in the window (bloom, tone curve, grade).
 7. **HUD and F3 overlay**.
 
 Each step is a `FrameProfiler` scope shown in the overlay as average and worst over the
-last second. The world pass is also timed on the GPU (`GpuTimer`).
+last second. The GPU time from the shadow pass to the end of post-processing is timed too (`GpuTimer`).
 
 ## Packages
 
@@ -43,21 +48,31 @@ com.example.abyss
 │   ├── stream/ChunkStreamer the per-chunk state machine: generate → load → mesh → unload
 │   ├── lod/                 LodLayout (nested rings), LodStreamer (coarse chunk jobs), LodStats
 │   ├── mesh/                GreedyMesher, Openness (how closed in a spot is), ChunkMeshData
-│   │                        (8-byte vertices), SectionedMeshData (octants)
+│   │                        (8-byte vertices, plant list), SectionedMeshData (octants), Plants (where
+│   │                        small plants grow)
 │   ├── gen/                 world generation (see world_generation.md): ProceduralGenerator
 │   │                        hands each layer to its LayerGenerator; island/ (the island and its
-│   │                        waterfalls), NoiseLayers + LodSampler (the generic lower layers);
-│   │                        ShaftLight (where light falls)
-│   └── voxel/               VoxelType (materials, id = ordinal), VoxelData (generation buffer)
+│   │                        waterfalls), gardens/, and one package per lower layer on
+│   │                        GridGenerator; FineShapes (shapes finer than blocks); ShaftLight
+│   │                        (where light falls)
+│   └── voxel/               VoxelType (materials, id = ordinal), VoxelData (generation buffer),
+│                            FineBlocks (a chunk's quarter-block cubes), FineGrid (where generators
+│                            write them)
+├── model/                   FineModel (a shape of quarter-block cubes outside the world), ModelMesher,
+│                            Models (the models there are)
 ├── render/
 │   ├── WorldRenderer        GPU meshes, cave-visibility walk, draw passes
 │   ├── LodMeshes            distant-terrain GPU meshes, coverage and drawing
-│   ├── SceneTarget          offscreen target with a float depth buffer (reversed-Z)
+│   ├── SceneTarget          offscreen target: float colour, float depth buffer (reversed-Z)
+│   ├── PostProcess          bloom, tone curve and grade, into the window
+│   ├── ShadowMap            cascaded shadow map of the key light
+│   ├── PlantRenderer        grass tufts, flowers and moss: instanced models of sixteenth-block cubes
+│   ├── ModelRenderer        models placed in the world, turned about their feet
 │   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
 │   ├── Atmosphere           per-layer haze colour, visibility, light level; sun, sky, shaft light and veil
 │   ├── SkyRenderer          sky gradient, sun disk, faded into haze with depth
 │   ├── OceanRenderer        the sea surface: waves, reflection, depth colour, foam
-│   └── GlShader, WorldShaders
+│   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
 ├── entity/                  Player (AABB physics), PlayerInput, BlockRaycast
 └── debug/                   DebugOverlay (F3), EngineBenchmark (./gradlew bench)
 ```
@@ -71,9 +86,19 @@ com.example.abyss
   no array (`isUniform()`), which covers most sky, shaft and deep-rock chunks. `version()`
   increases on every edit.
 - **Chunk position**: `ChunkPos.pack(cx, cy, cz)` → `long`, 21 signed bits per axis.
-- **Mesh vertex**: 8 bytes. `x, y, z, face` then `material, ao, 0, 0`, all unsigned bytes. Colour
-  comes from the material table uniform in the shader; a hash of the block position adds a
-  little per-block grain. All chunks share one index buffer (6 indices per quad).
+- **Fine blocks**: a block of type `FINE` is built of 4 × 4 × 4 cubes a quarter block wide, each
+  with a material of its own (air for none): thin strands, round trunks and roots, mushroom caps.
+  The chunk keeps their cubes beside its block array (`FineBlocks`: sorted block indices and 64
+  bytes each, immutable, replaced on an edit), so the block array stays one byte a block and a
+  chunk without them costs nothing more. `Chunk.cubeAt` and `World.getCube` read a cube (a whole
+  block's cubes are itself). Mining one removes the whole block. Generators write them through
+  `FineGrid` (see [`world_generation.md`](world_generation.md#fine-shapes)); a fine block whose
+  cubes all came out the same is stored as that block. Distant terrain never has them.
+- **Mesh vertex**: 8 bytes. `x, y, z, face` then `material, ao, dark, 0`, all unsigned bytes. Colour
+  comes from the material table uniform in the shader, and the face's pattern from its world
+  position (see Surfaces below). All chunks share one index buffer (6 indices per quad).
+- **Plants**: one int each in the chunk's mesh, listing the block it stands on, its kind, how
+  closed in the spot is and a random seed (`world/mesh/Plants`).
 
 ## Streaming (`ChunkStreamer`)
 
@@ -94,8 +119,33 @@ com.example.abyss
 
 ## Rendering (`WorldRenderer`)
 
-- One VAO and VBO per chunk: opaque quads first, then transparent quads (drawn with
-  `glDrawElementsBaseVertex`).
+- One VAO and VBO per chunk: opaque quads first, then transparent quads, then the cubes of its fine
+  blocks (drawn with `glDrawElementsBaseVertex`).
+- **Fine blocks**: a `FINE` block has no faces of its own and hides nothing behind it, so its
+  neighbours keep theirs. The mesher meshes its cubes at four times the resolution: a face where a
+  cube meets air or a see-through cube, with ambient occlusion from the cubes around it (across
+  into the neighbouring blocks) and the block's darkness. Faces are gathered over the whole chunk
+  and merged, so a trunk's side runs on across blocks. Positions count quarter blocks (0..128, so
+  the vertex format is the same), and the renderer draws them after the chunk's opaque quads with
+  `u_scale` 0.25; they cast shadows. They are drawn opaque, so water and cloud in a fine block are
+  left out. Patterns are the world's, so a cube shows 4 × 4 texels.
+- **Models** (`ModelRenderer`, `model/`): a `FineModel` is a grid of quarter-block cubes outside
+  the world, meshed once like fine blocks (merged across the whole model, with its own ambient
+  occlusion) and drawn per instance with the terrain's shader: `u_rotation` and `u_pivot` turn it
+  about its foot, its patterns are worked out in its own frame so they move with it, and its light
+  and shadows are the world's where it stands (`u_model`, `u_camera`). Models cast shadows and are
+  drawn within 320 blocks. Nothing moves them yet except turning to face the player; M puts a
+  mushroom walker (`Models.mushroomWalker`) down in front of you.
+- **Surfaces** (`WorldShaders`): each block face is 16 texels across with a pattern for its
+  material (`WorldShaders.patternOf`): speckled grass whose sides show dirt under a ragged fringe,
+  blotchy rock with crevices, cobbles in rubble, thin layers in sandstone, windstone and shale,
+  grain running up wood and bark, clumps with dark gaps in leaves, moss and vines. Patterns are
+  worked out in the fragment shader from the world position (a hash and value noise per texel, with
+  faces at different depths offset), so merged quads and distant terrain need nothing extra. Each
+  texel has a height, and the slope to its neighbours tilts the normal the light sees, so texels
+  read as small bumps. Where one pixel covers more than one texel, the pattern's contrast falls as
+  an average of that many texels would (1 / √texels), so far and low-angle faces keep some texture
+  without much shimmer; past 64 texels a pixel it is gone.
 - **Water** (see [`water.md`](water.md)): `WATER` and `FALLING_WATER` are transparent quads.
   No face is drawn between two kinds of water (`VoxelType.isWater`). The fragment shader ripples
   still water and runs streaks down falling water on `WorldRenderer`'s clock (`tick`; held
@@ -107,7 +157,8 @@ com.example.abyss
   C to compare against plain frustum culling.
 - **Camera-relative rendering**: the view matrix has no translation; each chunk is drawn at
   `origin − cameraPosition`. That keeps vertex math exact 7,000 blocks down.
-- **Light**: near the surface, terrain gets sun (N·L), sky and ground ambient and its ambient
+- **Light**: near the surface, terrain gets sun (N·L, at 1.3 × the sun's colour, so sunlit faces
+  go past white and the tone curve rolls them off), sky and ground ambient and its ambient
   occlusion. The sun fades out with the block's own height, from y = 40 to y = −650
   (`WorldShaders`). Below that, light comes from the **force field**, which carries it down the
   central shaft: terrain within the shaft's radius at its height (a 64-entry table,
@@ -118,6 +169,30 @@ com.example.abyss
   fifth of the radius past the shaft's edge, so caves away from the shaft are dark (a fifth of
   the per-face shading). The layer's light level scales it all. A smooth noise in world space
   varies brightness and warmth over large areas.
+- **Under the Cloud Floor's deck** (above −5,090, off the axis by 150–200) light comes down
+  through the cloud instead (`deckLight`): overcast from above, bright on tops and dark on
+  undersides; a warm light from one side (`BREAK_DIR`) where it breaks through the deck, in
+  patches 300 or so across (noise in x and z), standing in for the shadows nothing casts, so
+  some blocks stand in light and others in shade; and less of it the deeper a point lies, down
+  to a tenth at −5,000, so gorges fall dark. Seen from under the deck, mist lies low among the
+  blocks and in the gorges (below about −4,540 between the camera and the point, `MIST_COLOR`
+  at 1,100 blocks), over the layer's haze, which under the deck is paler than the rock so
+  further rock stands out paler behind nearer ones (`Atmosphere.UNDER_CLOUD`).
+- **Shadows** (`ShadowMap`): the key light casts shadows: the sun with the camera above
+  y ≈ −305, the light breaking through the deck with the camera under the Cloud Floor's deck,
+  and the shaft's key light everywhere else. Terrain lit by another light gets none. Four
+  cascades round the camera cover spheres of 24, 96, 384 and 1,536 blocks, 2,048 texels across
+  each (2 cm to 1.5 m a texel), snapped to whole texels in world space so edges hold still. The
+  sun's look 300–1,000 blocks past their radius along its direction for things casting shadows.
+  The shaft's and the deck's light don't shine from far away, and slanted shadows from the pit's
+  walls darkened every ledge the force field is meant to light, so theirs fall from nearly
+  straight above, only from within 24 blocks (overhangs, floating islands, roots), and only in
+  the two near cascades (out to 96 blocks); the outer cascades' texels are bigger than a block.
+  Near chunks cast into every cascade in use, distant terrain (octants not covered by finer
+  terrain) into the outer two; transparent blocks and plants cast none. The shader takes the first cascade that
+  holds a point, pushes it off its face by a texel and a half, and averages four filtered taps
+  for a soft edge; the last cascade fades out towards its edge. The pass runs before the scene
+  target is bound, with OpenGL's default depth range. G turns shadows off.
 - **Openness**: the sun's and the shaft's light are also scaled by how much open space each
   corner of a near face can see, so light gets into caves logically: a cave mouth facing the
   shaft is lit, the light fades as the cave goes in, and a closed pocket is nearly black (3%)
@@ -149,6 +224,22 @@ com.example.abyss
   distance, give the normals; Fresnel mixes in the sky and a sun highlight. Inside the dry
   radius (1,350 blocks) nothing is drawn. Haze on the sea is exponential only, so it reaches
   the horizon instead of ending where distant terrain does.
+- **Plants** (`PlantRenderer`, `world/mesh/Plants`): grass grows a tuft on 70% of its blocks with
+  air above (three models, short, tall and sparse), and flowers (yellow, white, violet) on some in
+  drifts 9 blocks across; moss grows low tufts on about half its blocks. The mesher lists them per
+  near chunk, so they follow edits, with the darkness of the air they stand in. Models are boxes a
+  sixteenth of a block across, the size of a face's texel, built once; each plant within 44 blocks
+  is an instance, turned by quarter turns and mirrored so cubes stay on the grid, moved off centre
+  by whole texels, scaled in height and tinted from its seed. They sink into the ground over the
+  last quarter of the range instead of popping, sway in the wind on the renderer's clock, and take
+  the ground's colour and broad patches. Light, shadows and air are the terrain's (`WorldShaders.COMMON`,
+  `WorldUniforms`), lit as if facing half up so a tuft is about as bright as its ground. Instances
+  are gathered each frame from visible chunks into one stream buffer. P turns them off.
+- **Post-processing** (`PostProcess`): the scene is drawn in 16-bit float. Bloom: what is brighter
+  than 0.95 (soft knee) is halved six times and added back up with a tent filter, 10% of it onto the
+  scene. Then a tone curve that leaves colours below 0.9 as they were, so lit white stays white,
+  and rolls off above towards 1, 10% more saturation, highlights a touch warmer and shadows a touch cooler, and a
+  faint vignette. B turns bloom off.
 - The OpenGL context is LibGDX's default compatibility profile; the world renderer calls
   GL 3.3 through LWJGL directly. It leaves VAO 0 bound and face culling off for LibGDX's 2D batches.
 
@@ -166,12 +257,9 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   the finer level has displayed that space (`LodMeshes.isDisplayed`, recursive down to the
   near chunks). Coarse terrain therefore fills gaps while finer terrain streams in, and
   nothing is drawn twice.
-- **Sampling** (each `LayerGenerator.sample`; `LodSampler` for the generic layers): one point
-  per coarse voxel, straight from the generator's formulas, not from full chunks. Terrain noise is taken on a grid every two samples and
-  interpolated. Small caves are left out and a solid bias (0.25 per level, at most 0.5)
-  closes pockets smaller than a voxel; the shaft, the island and the Hanging Gardens keep
-  their shapes. **Open space meant to be seen from afar needs a
-  density clearly below −0.5.**
+- **Sampling** (each `LayerGenerator.sample`): one point per coarse voxel, straight from the
+  generator's rules, not from full chunks. Detail smaller than a voxel (vines, nets, rain) is
+  left out, so the large shapes stay readable from afar.
 - **Meshing**: `GreedyMesher.meshOctants()` in coarse mode: no ambient occlusion, and every
   solid block counts as opaque, so see-through blocks buried in rock (vines) emit no faces.
   Chunks that are all air or all solid get an empty mesh and no GPU memory.
@@ -200,13 +288,16 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   Without `glClipControl` it falls back to the standard depth range.
 - **Haze** (`Atmosphere`, `WorldShaders`): fog = max(1 − exp(−d / visibility),
   smoothstep(0.80 · reach, 0.98 · reach, d)). Visibility is set per layer (9,000 blocks at the
-  surface, 1,500 in the Mycelium), so the shape of the abyss stays readable and only the very
+  surface, a few hundred in the Throat), so the shape of the abyss stays readable and only the very
   end of the range fades out.
 
 ## Player (`entity/Player`)
 
 - AABB 0.6 × 1.8 × 0.6, eyes at 1.62. Position is in doubles.
-- Movement is resolved per axis (Y, X, Z) against every solid block the box sweeps through.
+- Movement is resolved per axis (Y, X, Z) against every solid block the box sweeps through, and
+  every solid cube of a fine block: the player stands on a quarter-block root and walks up a
+  quarter step. The targeted block (`BlockRaycast`) is a fine block only where the ray meets one
+  of its cubes.
   Unloaded chunks count as solid, and the body freezes while its surrounding chunks are
   missing, so the player never falls out of the world while terrain streams in.
 - Modes: walking (gravity 30, jump 8.6, about 1.2 blocks), flying (F), noclip (N).

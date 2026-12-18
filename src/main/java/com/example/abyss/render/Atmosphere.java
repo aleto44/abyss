@@ -2,10 +2,8 @@ package com.example.abyss.render;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
-import com.example.abyss.world.gen.GenConfigResolver;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ShaftLight;
-import com.example.abyss.world.gen.island.IslandShape;
 
 /**
  * Haze colour, haze thickness and light level for the camera's depth. Each layer has its own
@@ -71,11 +69,26 @@ public final class Atmosphere {
         MOODS[Layer.THE_EDGE.ordinal()] = new Mood(new Color(0.50f, 0.66f, 0.82f, 1f), 0.95f, 7000f);
         MOODS[Layer.FOREST_DEPTHS.ordinal()] = new Mood(new Color(0.50f, 0.62f, 0.64f, 1f), 0.90f, 3000f);
         MOODS[Layer.HANGING_GARDENS.ordinal()] = new Mood(new Color(0.30f, 0.52f, 0.48f, 1f), 0.82f, 4000f);
-        MOODS[Layer.SKY_WALLS.ordinal()] = new Mood(new Color(0.58f, 0.64f, 0.78f, 1f), 0.85f, 9000f);
-        MOODS[Layer.MYCELIUM.ordinal()] = new Mood(new Color(0.20f, 0.10f, 0.24f, 1f), 0.62f, 1500f);
-        MOODS[Layer.OCEANIA.ordinal()] = new Mood(new Color(0.05f, 0.14f, 0.30f, 1f), 0.55f, 2000f);
-        MOODS[Layer.DEEP_EXTREMES.ordinal()] = new Mood(new Color(0.10f, 0.02f, 0.04f, 1f), 0.45f, 1600f);
+        MOODS[Layer.THE_THROAT.ordinal()] = new Mood(new Color(0.46f, 0.47f, 0.50f, 1f), 0.80f, 2500f);
+        MOODS[Layer.CLOUD_FLOOR.ordinal()] = new Mood(new Color(0.80f, 0.84f, 0.90f, 1f), 1.00f, 6000f);
+        MOODS[Layer.THE_SPLINTERS.ordinal()] = new Mood(new Color(0.22f, 0.24f, 0.26f, 1f), 0.60f, 900f);
+        MOODS[Layer.UPSIDE_DOWN_FOREST.ordinal()] = new Mood(new Color(0.12f, 0.20f, 0.18f, 1f), 0.60f, 3500f);
+        MOODS[Layer.OCEANIA.ordinal()] = new Mood(new Color(0.10f, 0.18f, 0.26f, 1f), 0.58f, 4000f);
+        MOODS[Layer.THE_DRAIN.ordinal()] = new Mood(new Color(0.14f, 0.20f, 0.26f, 1f), 0.60f, 1500f);
+        MOODS[Layer.THE_BOILER.ordinal()] = new Mood(new Color(0.42f, 0.24f, 0.14f, 1f), 0.85f, 1800f);
+        MOODS[Layer.THE_SOURCE.ordinal()] = new Mood(new Color(0.85f, 0.55f, 0.30f, 1f), 1.10f, 1200f);
     }
+
+    /**
+     * Under the Cloud Floor's deck: endless rain and grey light, the haze paler than the rock so
+     * rock further off stands out paler behind nearer ones.
+     */
+    private static final Mood UNDER_CLOUD = new Mood(new Color(0.52f, 0.55f, 0.59f, 1f), 0.85f, 1100f);
+    /** Inside the cloud: almost nothing to see. */
+    private static final Mood IN_CLOUD = new Mood(new Color(0.86f, 0.88f, 0.90f, 1f), 0.95f, 22f);
+    /** Below the deck's underside and above its top, in blocks. */
+    private static final float DECK_UNDER = -4210f;
+    private static final float DECK_TOP = -4140f;
 
     public final Color fogColor = new Color();
     public float light;
@@ -101,9 +114,10 @@ public final class Atmosphere {
 
     /**
      * Recomputes for a camera at ({@code worldX}, {@code worldY}, {@code worldZ}), with terrain
-     * drawn out to {@code reachBlocks}; {@code inSea} when the camera is in sea water.
+     * drawn out to {@code reachBlocks}; {@code inSea} when the camera is in water,
+     * {@code inCloud} when it is in the Cloud Floor's cloud.
      */
-    public void update(float worldX, float worldY, float worldZ, float reachBlocks, boolean inSea) {
+    public void update(float worldX, float worldY, float worldZ, float reachBlocks, boolean inSea, boolean inCloud) {
         reach = reachBlocks;
         underwater = inSea;
         skyAmount = MathUtils.clamp((worldY - SKY_GONE_Y) / (SKY_FULL_Y - SKY_GONE_Y), 0f, 1f);
@@ -126,6 +140,18 @@ public final class Atmosphere {
         fogColor.set(current.fog).lerp(blended.fog, t);
         light = MathUtils.lerp(current.light, blended.light, t);
         float visibility = MathUtils.lerp(current.visibility, blended.visibility, t);
+        if (layer == Layer.CLOUD_FLOOR || layer == Layer.THE_SPLINTERS) {
+            // Bright over the cloud deck, grey under it.
+            float under = smoothstep(DECK_TOP, DECK_UNDER, worldY);
+            fogColor.lerp(UNDER_CLOUD.fog, under);
+            light = MathUtils.lerp(light, UNDER_CLOUD.light, under * (layer == Layer.CLOUD_FLOOR ? 1f : 0f));
+            visibility = MathUtils.lerp(visibility, UNDER_CLOUD.visibility, under * (layer == Layer.CLOUD_FLOOR ? 1f : 0f));
+        }
+        if (inCloud) {
+            fogColor.set(IN_CLOUD.fog);
+            light = IN_CLOUD.light;
+            visibility = IN_CLOUD.visibility;
+        }
         fogDensity = 1f / visibility;
         fadeStart = reachBlocks * FADE_START;
         fadeEnd = reachBlocks * FADE_END;
@@ -149,6 +175,9 @@ public final class Atmosphere {
         veilUp.clamp();
         veilUp.a = 1f;
         veilDown.set(fogColor).mul(0.30f);
+        // Near the bottom what lies below is the core's glow, not darkness.
+        float hot = smoothstep(Layer.THE_DRAIN.getYEnd() + 400f, Layer.THE_BOILER.getYEnd(), worldY);
+        veilDown.lerp(1.0f, 0.62f, 0.30f, 1f, hot);
         veilDown.a = 1f;
     }
 
