@@ -18,14 +18,16 @@ engine rebuild are in [`performance.md`](performance.md).
    is drawn at the same in-between time (`Air.frame`). Models turn to face the player.
 3. **Raycast** for the targeted block, then mine (LMB) or place (RMB). Water let loose by an edit
    flows a step every 0.2 s (`world/water/WaterFlow`) and sleeps once it settles.
+   What is due grows back (`world/edit/Regrowth`, see [`regrowth.md`](regrowth.md)), what a
+   power threw into the air moves on (`world/power/Powers`), and the world is saved every minute.
 4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
 5. **Upload**: `WorldRenderer.uploadPending()`: near chunks capped at 2 ms, distant ones at 1.5 ms.
 6. **Render**: `Atmosphere` picks haze, light and veil colours for the camera depth (and the underwater
    mood when the camera is in sea). `WorldRenderer.renderShadows` draws the shadow map
    (`ShadowMap`). Into `SceneTarget` (reversed-Z, float colour): `SkyRenderer` fills the
    background (what the air shows past the end of drawn terrain), `WorldRenderer.render` draws
-   opaque near terrain, fine blocks' cubes, models, Oceania's rafts (`RaftRenderer`) and
-   distant terrain, then the small plants
+   opaque near terrain, fine blocks' cubes, models, Oceania's rafts (`RaftRenderer`),
+   distant terrain and flying debris (`DebrisRenderer`), then the small plants
    (`PlantRenderer`), then the sea surface (`OceanRenderer` for the island's, `OceaniaRenderer` for
    Oceania's moving one), then copies the scene's colour and depth
    for water to see through, then transparent blocks, then the
@@ -49,6 +51,7 @@ com.example.abyss
 │   ├── FlythroughBenchmark  scripted descent that prints frame-time percentiles
 │   ├── GameCommands         the console's commands and /tp's arrival spot per layer
 │   ├── PlayerFigure         the player's stand-in in third person: five posed models
+│   ├── WorldSaver           loads the world being played and keeps it saved
 │   └── ViewCapture          renders fixed views to PNG once loaded, compares with a baseline
 ├── engine/
 │   ├── jobs/JobSystem       one worker pool, one priority queue, cancellable jobs
@@ -63,6 +66,11 @@ com.example.abyss
 │   │                        Rafts (where the logs float and how they ride the swell),
 │   │                        RaftGround (the logs as ground, the shape drawn),
 │   │                        WaterFlow (water let loose by edits); see water.md
+│   ├── edit/                WorldEdits (every changed block), SaveFile, Regrowth and Habit (the world
+│   │                        growing back, per layer), GrowthShapes (thin growth's cubes),
+│   │                        DistantEdits (edits in distant terrain); see regrowth.md
+│   ├── power/               Powers (five ways to break or grow the world), Debris (what flies),
+│   │                        FarBlocks (what rubble falls through out of sight), Hardness; see regrowth.md
 │   ├── chunk/               Chunk (byte blocks, uniform fast path), ChunkPos (packed long),
 │   │                        ChunkConnectivity (15-bit face-pair mask for cave culling)
 │   ├── stream/ChunkStreamer the per-chunk state machine: generate → load → mesh → unload
@@ -172,7 +180,10 @@ com.example.abyss
   blotchy rock with crevices, cobbles in rubble, thin layers in sandstone, windstone and shale,
   grain running up wood and bark, clumps with dark gaps in leaves, moss and vines. Patterns are
   worked out in the fragment shader from the world position (a hash and value noise per texel, with
-  faces at different depths offset), so merged quads and distant terrain need nothing extra. Each
+  faces at different depths offset), so merged quads and distant terrain need nothing extra. The
+  texel's position has to be whole numbers and the face's normal `flat`: the hash gives an unrelated
+  value for a number a hair off, which once striped every texel with other colours that crawled as
+  the view turned. Each
   texel has a height, and the slope to its neighbours tilts the normal the light sees, so texels
   read as small bumps. Each pixel shows one texel, unfiltered, so the shader follows how many
   texels a pixel spans along its longer side (as a mipmap would; ground seen at a low angle
@@ -226,13 +237,15 @@ com.example.abyss
   and the shaft's key light everywhere else. Terrain lit by another light gets none. Four
   cascades round the camera cover spheres of 24, 96, 384 and 1,536 blocks, 2,048 texels across
   each (2 cm to 1.5 m a texel), snapped to whole texels in world space so edges hold still. The
-  sun's look 300–1,000 blocks past their radius along its direction for things casting shadows.
+  sun's all look the same 2,536 blocks along its direction for things casting shadows
+  (`SUN_REACH`): when the near ones looked less far, a mountain's shadow stopped at their edge and
+  a circle of sunlight followed the camera.
   The shaft's and the deck's light don't shine from far away, and slanted shadows from the pit's
   walls darkened every ledge the force field is meant to light, so theirs fall from nearly
   straight above, only from within 24 blocks (overhangs, floating islands, roots), and only in
   the two near cascades (out to 96 blocks); the outer cascades' texels are bigger than a block.
   Near chunks cast into every cascade in use, distant terrain (octants not covered by finer
-  terrain) into the outer two; transparent blocks and plants cast none. The shader takes the first cascade that
+  terrain) into all of the sun's; transparent blocks and plants cast none. The shader takes the first cascade that
   holds a point, pushes it off its face by a texel and a half, and averages four filtered taps
   for a soft edge; the last cascade fades out towards its edge. The pass runs before the scene
   target is bound, with OpenGL's default depth range. G turns shadows off.
@@ -345,7 +358,8 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   per chunk to build (mostly the extra sample), and distant meshes as before.
 - **Jobs**: the shared `JobSystem`, priority (distance in that level's chunks)² · 2 + 3, so
   near chunks win. At most one job per worker thread is in flight.
-- **Player edits** are not reflected in distant terrain.
+- **Edits** are laid over a chunk's samples (`world/edit/DistantEdits`), and chunks with new ones are
+  rebuilt every 240 frames; see [`regrowth.md`](regrowth.md#edits-worldedits).
 - **Depth**: `SceneTarget` renders with a 32-bit float depth buffer, `glClipControl(0..1)`
   and a reversed infinite projection (depth test GEQUAL, cleared to 0). Precision is
   near-uniform from 0.1 blocks to 8 km. The frustum still comes from a normal projection.

@@ -19,6 +19,8 @@ import java.util.List;
  *       levels of detail jump, writes {@code DIR/report.txt} and the worst frames, and exits.</li>
  *   <li>{@code --pose=x,y,z,yaw,pitch}: start there instead of at spawn, flying without
  *       collision (handy for checking a view).</li>
+ *   <li>{@code --world=NAME}: which saved world to play, kept in {@code .abyss/saves} in the home
+ *       folder (default "world"). {@code --pose} saves nothing unless this is given; {@code --capture} only reads it; the other checks ignore it.</li>
  *   <li>{@code --capture=DIR}: headless check. Renders views in a hidden window to
  *       {@code DIR/<name>.png} once their terrain has loaded, writes {@code DIR/report.txt}
  *       and exits. Uses the standard views unless {@code --pose} (one view, "pose") or
@@ -55,6 +57,7 @@ public final class Main {
         List<String[]> views = null;
         List<String> only = null;
         String clip = null;
+        String worldName = null;
         Path clipDir = Path.of("build/clips");
         for (String arg : args) {
             if (arg.equals("--flythrough")) {
@@ -79,6 +82,11 @@ public final class Main {
                 for (String view : arg.substring("--views=".length()).split(";")) {
                     String[] nameAndPose = view.split(":", 2);
                     views.add(parseView(nameAndPose[0].trim(), nameAndPose[1]));
+                }
+            } else if (arg.startsWith("--world=")) {
+                worldName = arg.substring("--world=".length());
+                if (!worldName.matches("[A-Za-z0-9_-]+")) {
+                    throw new IllegalArgumentException("A world's name is letters, digits, - and _: " + worldName);
                 }
             } else if (arg.startsWith("--clip=")) {
                 clip = arg.substring("--clip=".length());
@@ -109,7 +117,11 @@ public final class Main {
             return;
         }
         if (captureDir == null) {
-            new Lwjgl3Application(new AbyssGame(flythrough, pose), config);
+            AbyssGame game = new AbyssGame(flythrough, pose);
+            if (!flythrough && (pose == null || worldName != null)) {
+                game.savedAt(savePath(worldName == null ? "world" : worldName));
+            }
+            new Lwjgl3Application(game, config);
             return;
         }
         if (views == null && poseText != null) {
@@ -124,8 +136,15 @@ public final class Main {
         config.setInitialVisible(false);
         config.setResizable(false);
         AbyssGame game = AbyssGame.forCapture(views, only, captureDir, baselineDir);
+        if (worldName != null) {
+            game.savedAt(savePath(worldName)); // only read
+        }
         new Lwjgl3Application(game, config);
         System.exit(game.exitCode());
+    }
+
+    private static Path savePath(String worldName) {
+        return Path.of(System.getProperty("user.home"), ".abyss", "saves", worldName + ".abyss");
     }
 
     private static String[] parseView(String name, String pose) {

@@ -1,9 +1,14 @@
 package com.example.abyss.world;
 
+import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.voxel.VoxelType;
+
+import java.util.function.DoubleSupplier;
+import java.util.function.LongConsumer;
 
 /**
  * The loaded world: the chunk map plus block reads and writes in world coordinates.
@@ -22,6 +27,29 @@ public final class World {
     private final LongMap<Chunk> chunks = new LongMap<>(8192);
     private EditListener editListener = (x, y, z) -> { };
 
+    private WorldEdits edits;
+    private DoubleSupplier age = () -> 0;
+    private LongConsumer loadListener = pos -> { };
+
+    /**
+     * Keeps every block change in {@code edits}, stamped with the world's age, and puts them back
+     * into chunks as they load. Without it (tools, tests) changes last only as long as their chunk.
+     */
+    public void keepEdits(WorldEdits edits, DoubleSupplier age) {
+        this.edits = edits;
+        this.age = age;
+    }
+
+    /** The world's age, in seconds of play. */
+    public double age() {
+        return age.getAsDouble();
+    }
+
+    /** Told the position of every chunk added, once its edits are in it. */
+    public void setLoadListener(LongConsumer listener) {
+        this.loadListener = listener;
+    }
+
     public void setEditListener(EditListener listener) {
         this.editListener = listener;
     }
@@ -35,7 +63,11 @@ public final class World {
     }
 
     public void putChunk(Chunk chunk) {
+        if (edits != null) {
+            edits.applyTo(chunk);
+        }
         chunks.put(chunk.pos(), chunk);
+        loadListener.accept(chunk.pos());
     }
 
     public Chunk removeChunk(long pos) {
@@ -80,14 +112,46 @@ public final class World {
         return id == UNLOADED || VoxelType.isSolid(id);
     }
 
-    /** Sets a block. Returns false if its chunk is not loaded or nothing changed. */
+    /**
+     * Sets a block. Returns false if its chunk is not loaded, nothing changed, or it is the
+     * core, the one thing that can't be broken.
+     */
     public boolean setBlock(int wx, int wy, int wz, VoxelType type) {
+        return setBlock(wx, wy, wz, type, age.getAsDouble());
+    }
+
+    /** Sets a block, recorded as changed when the world was {@code time} seconds old. */
+    public boolean setBlock(int wx, int wy, int wz, VoxelType type, double time) {
+        return change(wx, wy, wz, type, null, WorldEdits.BY_HAND, time);
+    }
+
+    /**
+     * Sets a block to one built of small cubes ({@code FineBlocks.sub} order), or to a whole
+     * {@code type} when {@code cubes} is null, and notes what put it there.
+     *
+     * @param stage how it came to be there, one of {@link WorldEdits}'s stages
+     */
+    public boolean change(int wx, int wy, int wz, VoxelType type, byte[] cubes, int stage, double time) {
         Chunk chunk = chunks.get(ChunkPos.pack(wx >> Chunk.SHIFT, wy >> Chunk.SHIFT, wz >> Chunk.SHIFT));
         if (chunk == null) {
             return false;
         }
-        boolean changed = chunk.set(wx & Chunk.MASK, wy & Chunk.MASK, wz & Chunk.MASK, type.id());
+        int before = chunk.get(wx & Chunk.MASK, wy & Chunk.MASK, wz & Chunk.MASK);
+        if (before == VoxelType.CORE.id()) {
+            return false;
+        }
+        if (cubes != null) {
+            type = VoxelType.FINE;
+            IntMap<byte[]> one = new IntMap<>(1);
+            one.put(Chunk.index(wx & Chunk.MASK, wy & Chunk.MASK, wz & Chunk.MASK), cubes);
+            chunk.setFine(one);
+        }
+        boolean changed = cubes != null
+                || chunk.set(wx & Chunk.MASK, wy & Chunk.MASK, wz & Chunk.MASK, type.id());
         if (changed) {
+            if (edits != null) {
+                edits.record(wx, wy, wz, before, type.id(), cubes, stage, time);
+            }
             editListener.onBlockChanged(wx, wy, wz);
         }
         return changed;

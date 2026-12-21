@@ -99,6 +99,8 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** The pit's waterfall sheets, drawn as ribbons, and their spray; null until {@link #setWaterfalls}. */
     private WaterfallRenderer waterfalls;
     private SprayRenderer spray;
+    private com.example.abyss.world.power.Powers powers;
+    private DebrisRenderer debris;
     /** Oceania's moving sea surface, made the first time the camera is near it. */
     private OceaniaRenderer oceania;
     private SteamRenderer steam;
@@ -333,8 +335,8 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                 rafts.drawShadows(camera, shadows.uChunkOffset, shadows.uScale, shadows.uRotation, shadows.uPivot,
                         ShadowMap.RADIUS[i] * 1.5f);
             }
-            // Distant terrain casts too where the cascade reaches past near chunks.
-            if (ShadowMap.RADIUS[i] > 200f) {
+            // Distant terrain casts the sun's shadows too: a far mountain shades the ground here.
+            if (shadows.light() == ShadowMap.SUN) {
                 lod.drawShadowCasters(camera, shadows, i);
             }
         }
@@ -591,6 +593,14 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         spray = new SprayRenderer(sheets);
     }
 
+    /** Draws what these throw into the air, and the boulder being carried. */
+    public void setPowers(com.example.abyss.world.power.Powers powers) {
+        this.powers = powers;
+        if (debris == null) {
+            debris = new DebrisRenderer();
+        }
+    }
+
     /** Steam and mist for the world with this seed: the Boiler's vents, the eruption, the geyser, sea mist. */
     public void setSteam(long seed) {
         if (steam != null) {
@@ -705,6 +715,10 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         if (drawLod) {
             lod.drawOpaque(camera, uChunkOffset, uChunkOrigin, uScale);
             glUniform1f(uScale, 1f);
+        }
+        if (powers != null && air != null) {
+            debris.draw(camera, atmosphere, air, powers, shadows, shadowsDrawn);
+            shader.use();
         }
         drawFades(camera, atmosphere, layout, drawLod, false);
         if (plantsOn) {
@@ -1100,6 +1114,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         dyingNear.clear();
         lod.dispose();
+        if (debris != null) {
+            debris.dispose();
+        }
         shadows.dispose();
         plants.dispose();
         if (waterfalls != null) {

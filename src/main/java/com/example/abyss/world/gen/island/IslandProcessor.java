@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen.island;
 
+import com.badlogic.gdx.utils.IntArray;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.LayerGenerator;
 import com.example.abyss.world.gen.gardens.Floaters;
@@ -122,7 +123,7 @@ public final class IslandProcessor implements LayerGenerator {
         placeTrees(blocks, baseX, baseY, baseZ);
         floaters.stamp(blocks, baseX, baseY, baseZ, 1, SIZE, yStart, toRow);
         if (water != null) {
-            IslandWater.stamp(water, blocks, baseX, baseY, baseZ, yStart, toRow);
+            IslandWater.stamp(water, shape, blocks, baseX, baseY, baseZ, yStart, toRow);
         }
     }
 
@@ -162,9 +163,9 @@ public final class IslandProcessor implements LayerGenerator {
         floaters.stamp(out, LayerGenerator.sampleCoord(baseX, stride, 0), LayerGenerator.sampleCoord(baseY, stride, 0),
                 LayerGenerator.sampleCoord(baseZ, stride, 0), stride, n, fromRow, toRow);
         if (water != null) {
-            // Lakes on the town slope are big enough to see from afar; streams are not.
             for (int col = 0; col < n * n; col++) {
                 Column c = sampleColumns[col];
+                sampleStreams(c, col, baseY, stride, n, fromRow, toRow, out);
                 int top = water.lakeTop(c.x, c.z);
                 if (top == Integer.MIN_VALUE || top <= c.top) {
                     continue;
@@ -184,6 +185,26 @@ public final class IslandProcessor implements LayerGenerator {
             }
         }
         return visible;
+    }
+
+    /** Turns the ground of a distant column to water where a stream runs over it, so streams don't appear only close by. */
+    private void sampleStreams(Column c, int col, int baseY, int stride, int n, int fromRow, int toRow, byte[] out) {
+        IntArray levels = water.streamsAt(c.x, c.z, stride);
+        if (levels == null) {
+            return;
+        }
+        // The voxel's middle can stand well above or below the stream in it on a slope.
+        int near = 6 + 2 * stride;
+        for (int i = 0; i < levels.size; i++) {
+            for (int ry = toRow - 1; ry >= fromRow; ry--) {
+                int wy = LayerGenerator.sampleCoord(baseY, stride, ry);
+                if (Math.abs(wy - levels.get(i)) <= near && VoxelType.isSolid(typeAt(c, wy, stride).id())
+                        && !VoxelType.isSolid(typeAt(c, wy + stride, stride).id())) {
+                    out[ry * n * n + col] = VoxelType.WATER.id();
+                    break;
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ columns
@@ -493,6 +514,9 @@ public final class IslandProcessor implements LayerGenerator {
                 if (chance >= c.trees * TREE_MAX_CHANCE) {
                     continue;
                 }
+                if (water != null && water.touches(px, c.top, pz)) {
+                    continue; // in the water or on its bank
+                }
                 int trunk = 4 + (hash >>> 25) % 4;
                 float radius = 2.3f + ((hash >>> 28) & 3) * 0.45f;
                 drawTree(blocks, baseX, baseY, baseZ, px, c.top, pz, trunk, 1, radius, hash);
@@ -546,6 +570,9 @@ public final class IslandProcessor implements LayerGenerator {
                     }
                     if (shape.wallDepth(px, ground + 1, pz, c.r, c.pitR) >= 0f) {
                         continue; // under the wall's overhang
+                    }
+                    if (water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))) {
+                        continue; // in the water or on its bank
                     }
                     int trunk;
                     int thick;

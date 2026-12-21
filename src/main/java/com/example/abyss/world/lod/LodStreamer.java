@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.LongArray;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.engine.jobs.JobSystem;
 import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.edit.DistantEdits;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.mesh.GreedyMesher;
 import com.example.abyss.world.mesh.SectionedMeshData;
@@ -16,7 +17,8 @@ import java.util.function.Supplier;
 /**
  * Keeps the coarse distant-terrain chunks of every {@link LodLayout} level built, nearest
  * first. One job per chunk samples the generator at the level's stride and meshes the result
- * in eight octants; there is no stored voxel data, since distant terrain is never edited.
+ * in eight octants; there is no stored voxel data. What was changed in the world is laid over the
+ * samples ({@link DistantEdits}), and a built chunk whose blocks change later is built again.
  * <p>
  * Shares the {@link JobSystem} with the chunk streamer, at priorities that interleave by
  * distance in each level's own chunks, with only a few jobs in flight.
@@ -39,6 +41,7 @@ public final class LodStreamer {
     /** How much further a chunk waiting for its coarser replacement may stay. */
     private static final int KEEP_MARGIN = 3;
     private static final int HOLE_SWEEP_FRAMES = 30;
+    private static final int REBUILD_FRAMES = 240;
 
     private final JobSystem jobs;
     private final Sink sink;
@@ -54,6 +57,13 @@ public final class LodStreamer {
     private int inFlight;
     private int framesSinceHoleSweep;
     private boolean enabled = true;
+
+    /** What was changed in the world, or null: then distant terrain is as generated. */
+    private DistantEdits edits;
+    /** Built chunks whose blocks changed since. */
+    @SuppressWarnings("unchecked")
+    private final LongMap<Boolean>[] outdated = new LongMap[LodLayout.LEVELS + 1];
+    private int framesSinceRebuild;
 
     private final AtomicLong buildNanos = new AtomicLong();
     private final AtomicLong buildCount = new AtomicLong();
@@ -83,7 +93,12 @@ public final class LodStreamer {
         this.scratch = ThreadLocal.withInitial(() -> new Scratch(generatorFactory.get()));
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
             entries[level] = new LongMap<>(2048);
+            outdated[level] = new LongMap<>();
         }
+    }
+
+    public void setEdits(DistantEdits edits) {
+        this.edits = edits;
     }
 
     public LodLayout layout() {
@@ -137,6 +152,35 @@ public final class LodStreamer {
             unloadCoveredHoles();
         }
         submit();
+        if (edits != null && ++framesSinceRebuild >= REBUILD_FRAMES) {
+            rebuildOutdated();
+        }
+    }
+
+    /** Builds chunks again whose blocks changed; the old mesh is drawn until the new one is there. */
+    private void rebuildOutdated() {
+        boolean left = false;
+        for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            LongArray changed = edits.takeChanged(level);
+            for (int i = 0; i < changed.size; i++) {
+                outdated[level].put(changed.get(i), Boolean.TRUE);
+            }
+            LongArray waiting = outdated[level].keys().toArray();
+            for (int i = 0; i < waiting.size; i++) {
+                long pos = waiting.get(i);
+                Entry entry = entries[level].get(pos);
+                if (entry != null && (entry.job != null || inFlight >= maxInFlight())) {
+                    left = true; // being built, maybe from before the change: again after that
+                    continue;
+                }
+                outdated[level].remove(pos);
+                if (entry != null) {
+                    submit(entry, level, pos);
+                }
+            }
+        }
+        // What had to wait goes next frame, new changes a while later, all together.
+        framesSinceRebuild = left ? REBUILD_FRAMES : 0;
     }
 
     // ------------------------------------------------------------------
@@ -298,14 +342,18 @@ public final class LodStreamer {
                 continue;
             }
             Entry entry = new Entry();
-            int dx = x - layout.centerX(level);
-            int dy = y - layout.centerY(level);
-            int dz = z - layout.centerZ(level);
-            entry.job = new LodJob(level, pos, priorityOf(dx, dy, dz));
             entries[level].put(pos, entry);
-            inFlight++;
-            jobs.submit(entry.job);
+            submit(entry, level, pos);
         }
+    }
+
+    private void submit(Entry entry, int level, long pos) {
+        int dx = ChunkPos.x(pos) - layout.centerX(level);
+        int dy = ChunkPos.y(pos) - layout.centerY(level);
+        int dz = ChunkPos.z(pos) - layout.centerZ(level);
+        entry.job = new LodJob(level, pos, priorityOf(dx, dy, dz), edits == null ? null : edits.patch(level, pos));
+        inFlight++;
+        jobs.submit(entry.job);
     }
 
     private void drainFinished() {
@@ -317,6 +365,10 @@ public final class LodStreamer {
                 continue;
             }
             entry.job = null;
+            if (entry.done) { // built before: count it afresh
+                built[job.level]--;
+                withGeometry[job.level] -= entry.hasGeometry ? 1 : 0;
+            }
             entry.done = true;
             entry.hasGeometry = !job.result.isEmpty();
             inFlight--;
@@ -333,8 +385,11 @@ public final class LodStreamer {
         final long pos;
         volatile SectionedMeshData result;
 
-        LodJob(int level, long pos, long priority) {
+        final DistantEdits.Patch patch;
+
+        LodJob(int level, long pos, long priority, DistantEdits.Patch patch) {
             super(priority);
+            this.patch = patch;
             this.level = level;
             this.pos = pos;
         }
@@ -347,6 +402,10 @@ public final class LodStreamer {
             byte[] buffer = s.mesher.borderedBuffer();
             int solid = s.generator.sampleCoarse(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
                     ChunkPos.z(pos) * size, 1 << level, buffer);
+            if (patch != null) {
+                solid += patch.applyTo(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
+                        ChunkPos.z(pos) * size, 1 << level, 34, buffer);
+            }
             if (solid == 0) {
                 result = SectionedMeshData.EMPTY;
             } else {
@@ -354,6 +413,10 @@ public final class LodStreamer {
                 if (level < LodLayout.LEVELS) {
                     s.generator.sampleCoarser(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
                             ChunkPos.z(pos) * size, 1 << level, s.coarser);
+                    if (patch != null) {
+                        patch.applyTo(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size, ChunkPos.z(pos) * size,
+                                2 << level, ProceduralGenerator.COARSER_SIZE, s.coarser);
+                    }
                     s.mesher.setCoarser(s.coarser);
                 }
                 result = s.mesher.meshOctants();

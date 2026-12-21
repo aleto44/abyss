@@ -23,7 +23,9 @@ the generator places it, and it stays where it was put. Flowing water comes late
 - Distant terrain keeps the Drain's streams and sheets and the Boiler's falling ring and pools
   up to 8-block voxels too, a voxel thick, so they don't appear only as you come near.
 - The pit's waterfalls aren't in distant terrain at all: their ribbons are drawn whole, near
-  and far. Streams and pools are smaller than a coarse voxel and are left out.
+  and far. The island's streams, ponds and pools are: a coarse voxel's ground is water when enough
+  of its columns are (`Hydrology.streamsAt`), so a stream seen from across the pit is there when
+  you reach it, if a little wider than it is.
 
 ## Smooth surfaces (`world/mesh/GreedyMesher`)
 
@@ -74,10 +76,10 @@ view of `IslandWater`), so what is drawn is where the water is:
   fraying sheet until nothing is left. It is lit and hazed like the terrain.
 - **Spray**: tiny voxel cubes, instanced and flat-shaded, shrinking away at the end of their
   lives (every effect in the game is in this style). Where a sheet lands, droplets are thrown up
-  and out, harder for a longer fall, fall back and drift off downwind; where one frays, bigger
+  and out, more and harder for a longer fall, fall back and drift off downwind; where one frays, bigger
   see-through cubes of mist sink and blow away. Each cube's place is a formula of its seed and
   the world's clock, so a held time gives the same picture. The wind is read once a frame at
-  each fall.
+  each fall near the camera.
 - Both are skipped when their bounding box is out of view.
 
 ## Where water is: drainage (`world/gen/island/IslandWater`)
@@ -93,23 +95,32 @@ without water:
   the height it overflows at. Every cell drains to the cell that took it in; rain is added up
   down that tree.
 - **Lakes**: hollows at least 2 blocks deep and 8 cells big, fed by at least 3 times their own
-  area; the water stands level with the overflow. Bigger or drier hollows stay dry.
-- **Streams**: wherever 60,000 blocks² of rain drain through, wider for more (up to 14 blocks),
-  one block into the ground with 14 blocks cleared above (banks and trees).
-- **Waterfalls**: wherever a stream reaches an edge, lips within 24 blocks of each other joined.
-  The stream is followed out to the real lip, and the sheet falls from there, as wide as the
-  water it carries. It arcs out up to 9 blocks, thickens from 2.5 to 6 blocks and widens by up to
-  7 on each side. It falls until it hits something, making a pool there, and its water joins the
-  ledge it lands on, so falls run down the pit from ledge to ledge. With nothing to land on in
-  360 blocks it frays into spray over its last 140; at the island's floor it stops.
+  area; the water stands level with the overflow. Bigger or drier hollows stay dry, unless a stream
+  runs through: then the hollow is always full.
+- **Streams**: wherever 60,000 blocks² of rain drain through, wider for more (up to 14 blocks).
+  Their course is the grid's, with the corners eased out. Water that would leave over the crest
+  isn't drawn.
+  - **They start in ponds.** Every head that no lake or fall feeds gets one just uphill, 5 to 17
+    blocks in radius (smaller on steep ground and on ledges), up to 4 deep.
+  - **The water is level from bank to bank** and only ever steps down on its way. The ground is made
+    to fit it (`Builder.dig`): cut with sloping banks where it stands higher, built up under the water
+    and along its edge where it is lower. Cliffs are left standing. No tree grows on what was changed.
+- **Over the edge** (`Builder.cascade`): the water is followed out from its lip towards the axis,
+  block by block. It cuts through a rim that hangs over, goes down steps as rapids
+  (`FALLING_WATER` where it drops 3 to 6 blocks), and falls as a sheet wherever it has 7 blocks or
+  more. Under each sheet is a pool, and it goes on from there until it reaches a ledge (whose
+  streams it joins), the island's floor, or nothing for 360 blocks, when it frays into spray over the
+  last 140. Lips side by side join into one.
+- **Sheets** leave the lip exactly as wide as the stream, arc out up to 9 blocks, thicken from 2.5 to 6
+  blocks and widen by up to 7 on each side.
 - **Springs**: only at the grottos at the back of the ledges, each as much as 40,000 blocks² of
   rain.
-- Seed 42: 70 waterfalls (27 over the pit's lip), 146 lakes, 146 springs, about 210,000 stream
-  blocks.
-- Kept as blocks per chunk column, stamped in after the ground and trees. Lakes on the town slope
-  also show in distant terrain; streams are too small to.
+- Seed 42: 247 waterfalls (69 of them on the way down from the pit's lip), 149 lakes, 90 ponds, 146
+  springs, about 205,000 stream blocks.
+- Kept as runs of blocks per chunk column, stamped in after the ground and trees.
 
-Check them with the `waterfall-*` capture views.
+Check them with the `waterfall-*` and `stream-pond` capture views. `IslandWaterTest` checks that hardly
+any water near a lip stands with its side bare, and that streams show in distant terrain.
 
 ## Oceania's sea (`world/water/OceaniaSea`, `render/OceaniaRenderer`)
 
@@ -286,7 +297,7 @@ In order:
 4. **Oceania's surface.** Done, above, rafts riding it included.
 5. **Swimming and currents.** Done, above, for the player and the rafts. Things that fall in are
    next, from the same formulas.
-6. **Flowing water where the player digs.** Done, above. It still needs saving with the
-   player's edits once those are saved, and one machine in charge of it in co-op.
+6. **Flowing water where the player digs.** Done, above, and saved with the world. In co-op
+   the host runs it ([`../game/multiplayer.md`](../game/multiplayer.md)).
 7. **Steam and mist.** Done, above, with the eruption's push. Still to do: fog that varies
    through the air for mist banks thicker than cubes can make, and the blast hurting.

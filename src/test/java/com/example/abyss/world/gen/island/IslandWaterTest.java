@@ -17,12 +17,13 @@ class IslandWaterTest {
     @Test
     void rainMakesWaterfallsLakesAndSprings() {
         IslandWater.Hydrology water = IslandWater.forSeed(42L);
-        System.out.printf("seed 42: %d waterfalls (%d from the town slope), %d lakes, %d springs, %d stream blocks%n",
+        System.out.printf("seed 42: %d waterfalls (%d from the town slope), %d lakes, %d ponds, %d springs, %d stream blocks%n",
                 water.falls.size(), water.falls.stream().filter(f -> f.level < 0).count(), water.lakes,
-                water.springs, water.streamBlocks);
+                water.ponds, water.springs, water.streamBlocks);
         assertTrue(water.falls.size() >= 8, "only " + water.falls.size() + " waterfalls");
         assertTrue(water.falls.stream().anyMatch(f -> f.level < 0), "no waterfall over the pit's lip");
         assertTrue(water.lakes > 0, "no lakes on the town slope");
+        assertTrue(water.ponds > 20, "streams that start from nothing");
         for (IslandWater.Fall f : water.falls) {
             assertTrue(f.flow >= IslandWater.FALL_MIN, "a waterfall without the water for it");
             assertTrue(f.top - f.bottom >= 6, "a waterfall that hardly falls");
@@ -45,6 +46,75 @@ class IslandWaterTest {
                 }
             }
             assertTrue(found, "no stream behind the fall at " + f.ox + ", " + f.top + ", " + f.oz);
+        }
+    }
+
+    /** The chunks round a fall, by position. */
+    private static java.util.Map<String, VoxelData> chunksRound(IslandWater.Fall f, int reach, ProceduralGenerator generator) {
+        java.util.Map<String, VoxelData> chunks = new java.util.HashMap<>();
+        for (int cy = Math.floorDiv(f.bottom - 8, SIZE); cy <= Math.floorDiv(f.top + 24, SIZE); cy++) {
+            for (int cz = Math.floorDiv((int) f.oz - reach, SIZE); cz <= Math.floorDiv((int) f.oz + reach, SIZE); cz++) {
+                for (int cx = Math.floorDiv((int) f.ox - reach, SIZE); cx <= Math.floorDiv((int) f.ox + reach, SIZE); cx++) {
+                    chunks.put(cx + "," + cy + "," + cz, generator.generateChunk(cx, cy, cz));
+                }
+            }
+        }
+        return chunks;
+    }
+
+    private static VoxelType at(java.util.Map<String, VoxelData> chunks, int x, int y, int z) {
+        VoxelData c = chunks.get(Math.floorDiv(x, SIZE) + "," + Math.floorDiv(y, SIZE) + "," + Math.floorDiv(z, SIZE));
+        return c == null ? null : c.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));
+    }
+
+    @Test
+    void waterNeverStandsWithItsSideBare() {
+        ProceduralGenerator generator = new ProceduralGenerator(42L);
+        int wet = 0;
+        int bare = 0;
+        StringBuilder where = new StringBuilder();
+        for (IslandWater.Fall f : IslandWater.falls(42L).stream().filter(f -> f.level < 0).limit(12).toList()) {
+            java.util.Map<String, VoxelData> chunks = chunksRound(f, 48, generator);
+            for (int y = f.top - 20; y <= f.top + 20; y++) {
+                for (int z = (int) f.oz - 40; z <= f.oz + 40; z++) {
+                    for (int x = (int) f.ox - 40; x <= f.ox + 40; x++) {
+                        if (at(chunks, x, y, z) != VoxelType.WATER) {
+                            continue;
+                        }
+                        wet++;
+                        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                            // Open beside it, with no water at most two down (a step, which the mesher slopes over).
+                            if (at(chunks, x + d[0], y, z + d[1]) == VoxelType.AIR
+                                    && at(chunks, x + d[0], y - 1, z + d[1]) != VoxelType.WATER
+                                    && at(chunks, x + d[0], y - 2, z + d[1]) != VoxelType.WATER) {
+                                bare++;
+                                if (where.length() < 1500) {
+                                    where.append(String.format("%d,%d,%d by fall %.0f,%d,%.0f u %.2f,%.2f%n", x, y, z, f.ox, f.top, f.oz, f.ux, f.uz));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        System.out.printf("%d of %d water blocks near lips have a bare side%n%s", bare, wet, where);
+        // What is left is the corners of lips and the backs of pools, behind the sheet.
+        assertTrue(bare < wet * 3 / 100, bare + " bare sides on " + wet + " blocks");
+    }
+
+    @Test
+    void streamsShowInDistantTerrain() {
+        IslandWater.Hydrology water = IslandWater.forSeed(42L);
+        IslandWater.Fall f = water.falls.stream().filter(q -> q.level < 0).findFirst().orElseThrow();
+        ProceduralGenerator generator = new ProceduralGenerator(42L);
+        for (int stride : new int[]{2, 4, 8}) {
+            int size = SIZE * stride;
+            int bx = Math.floorDiv((int) (f.ox - f.ux * 20), size) * size;
+            int by = Math.floorDiv(f.top, size) * size;
+            int bz = Math.floorDiv((int) (f.oz - f.uz * 20), size) * size;
+            byte[] out = new byte[34 * 34 * 34];
+            new IslandProcessor(42L).sample(bx, by, bz, stride, 34, 0, 34, out);
+            assertTrue(count(out, VoxelType.WATER) > 3, "no stream at stride " + stride);
         }
     }
 

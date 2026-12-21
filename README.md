@@ -5,6 +5,7 @@ go down for artifacts, survive, and climb back up with what you found.
 
 ```
 ./gradlew run                          # play
+./gradlew run --args=--world=test       # play another saved world (default "world", in ~/.abyss/saves)
 ./gradlew run --args=--flythrough      # performance run: surface to the bottom layer
 ./gradlew run --args="--pose=0,450,-1100,90,-25"   # start at x,y,z facing yaw,pitch (noclip)
 ./gradlew bench                        # headless engine benchmark
@@ -24,7 +25,8 @@ Enter or / console · Esc release mouse
 Console: Enter opens it, Esc closes it, Tab completes, Up/Down recall. `/tp <layer>` (a name, part of
 one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = where you are), `/layers`,
 `/where` (prints a `/tp` back to here), `/up`/`/down [n]`, `/spawn`, `/fly`, `/noclip`, `/rd [n]`,
-`/block [name]`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
+`/block [name]`, `/grow [days]` (age the world, so digging grows over),
+`/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/save`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
 `warning`), `/clear`, `/help`.
 
 Docs: start at [`docs/README.md`](docs/README.md). Checks and where they run:

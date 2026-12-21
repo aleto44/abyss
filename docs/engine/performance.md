@@ -208,6 +208,36 @@ no path has a frame over 2 %. Near chunks arrive 176+ blocks from the camera eve
 chunks and hand-over bookkeeping. (Both are slower than the fading entry's numbers above because the
 lower layers grew in between.)
 
+### Growth, powers and the Throat's caves (2026-12-21)
+
+Flythrough before / after, one run each: avg 2.52 / 2.49 ms, p99 5.42 / 5.12, max 26.9 / 22.3 ms, 2 / 2 frames
+over 16.7 ms: no difference. The route has no edits on it, so what edits cost was timed alone:
+
+- Growth stops for the frame after 2 ms: at most 3.2 ms in a frame catching up 45 days over a tunnel and
+  a crater (about 1,000 blocks), where it took up to 19 ms before that limit.
+- Copying a coarse chunk's edits on the main thread (`DistantEdits.patch`): 3–5 ms on average, 5.8 ms at worst, for a crater of
+  216,609 blocks. Normal digging is a thousandth of that.
+- Rubble falling outside the loaded world, up to 115 pieces from five blasts in the Throat, with everything else
+  in the air: 0.06–0.09 ms a tick (median), 0.6–0.8 ms p99, 3–8 ms in the worst tick of 3,600, run at 12 times
+  normal speed without the game round it.
+
+Not measured: frame times while a blast's rubble is in the air.
+
+### Far mountains shade the near ground (2026-12-21)
+
+Every sun cascade looks 2,536 blocks towards the sun and distant terrain casts into all four, so a
+mountain's shadow no longer stops 96 blocks from the camera. The standard flythrough leaves the
+sun within seconds, so this was measured with its path moved to the sunlit ring (radius 1,150,
+y 260 to 140, 15 s), two runs each, alternating: before avg 4.97 / 5.21 ms, p99 9.24 / 9.10;
+after avg 5.57 / 5.59 ms, p99 10.30 / 9.91. So about 0.4–0.6 ms more in sunlight. Below
+y ≈ −305 the sun casts nothing and nothing changed.
+
+### Streams, ponds and cascades redone (2026-12-21)
+
+247 waterfalls instead of 70, and streams in distant terrain. One flythrough each, before / after: avg
+2.56 / 2.58 ms, p99 5.64 / 5.44, p99.9 9.19 / 7.92, max 20.3 / 19.7, frames over 16.7 ms 3 / 1: no
+difference to see.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay
@@ -221,7 +251,6 @@ lower layers grew in between.)
   comes from no direction in particular: openness darkens caves and closed pockets, but the
   underside of a wide overhang is lit like its top). Openness costs ~1.7 ms a chunk to mesh in
   the shaft; it could be computed on a coarser grid.
-- **Player edits in distant terrain**: rebuild the coarse chunks that contain an edit.
 - **Caves in distant terrain**: coarse levels drop them, so from −3,800 to −4,400 a slab around
   the axis is 5% open from afar versus 37% up close. The shaft stays open at every level.
 - **Vegetation**: when plants get their own models, draw them instanced, separate from chunk

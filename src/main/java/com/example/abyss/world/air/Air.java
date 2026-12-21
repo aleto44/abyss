@@ -11,7 +11,8 @@ package com.example.abyss.world.air;
  * a body standing on a log is drawn on it, never a frame ahead or behind.
  * <p>
  * The time runs to an hour and starts over, which keeps it precise in shaders; the breath's
- * cycle divides the hour, so it carries on unbroken.
+ * cycle divides the hour, so it carries on unbroken. The world's {@link #age} never starts over:
+ * it is what edits are stamped with and what regrowth runs on.
  */
 public final class Air {
 
@@ -22,6 +23,7 @@ public final class Air {
     private float seconds;
     private float previous;
     private float drawn;
+    private double age;
 
     public Air(long seed) {
         wind = new Wind(seed);
@@ -30,6 +32,7 @@ public final class Air {
 
     /** One fixed tick of the simulation. */
     public void tick(float dt) {
+        age += dt;
         previous = seconds;
         seconds = (seconds + dt) % WRAP;
         drawn = seconds;
@@ -52,6 +55,15 @@ public final class Air {
         this.seconds = seconds % WRAP;
         previous = this.seconds;
         drawn = this.seconds;
+    }
+
+    /** Seconds of play since the world was new: only while the game runs, never while it is shut. */
+    public double age() {
+        return age;
+    }
+
+    public void setAge(double seconds) {
+        age = seconds;
     }
 
     /** The simulation's time: what bodies, swimming and pushes are worked out at. */

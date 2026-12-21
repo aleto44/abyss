@@ -118,12 +118,18 @@ shape, size and effect.
 | Unique | Complex things that were rewritten, such as an Oceania ruin's machine or an old delver's tool. The more complicated the original, the stranger the result. |
 | One of a kind | Pieces of the core itself, broken off when it was torn out and as it fell. Each is different, and they are the most powerful things in the world. |
 
+How a player tells them apart is in [`artifacts.md`](artifacts.md).
+
 **Tools and augments** differ by what the artifact was before:
 
 - **Tools** come from things that were made: a hook, a lantern, a blade. The object keeps its
   purpose, warped: a rope as long as you need it, a lamp that shines through rock.
-- **Augments** come from things that were alive: bone, organs, roots, creature parts. They join a
-  living body and grow into it. Augments change the people who use them, more the more they use.
+- **Augments** usually come from things that were alive: bone, organs, roots, creature parts. They
+  join a living body and grow into it, for life, changing it more the longer they are worn
+  ([`character_design.md`](character_design.md)).
+
+These are tendencies, not rules. Anything can be rewritten into anything, and no artifact has to
+belong to one creature or one layer.
 
 **Size doesn't matter** to the rewriting. A pebble and a whole ruined building can both be
 artifacts; the ones too big to carry are landmarks you travel to and use where they stand.

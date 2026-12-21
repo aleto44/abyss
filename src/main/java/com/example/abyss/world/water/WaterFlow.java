@@ -54,6 +54,11 @@ public final class WaterFlow {
         next.add(pack(x, y, z - 1));
     }
 
+    /** The level of every block of flowing water, by packed position: for saving. */
+    public LongMap<Integer> levels() {
+        return levels;
+    }
+
     /** Whether nothing is moving. */
     public boolean asleep() {
         return next.size == 0;
@@ -102,8 +107,7 @@ public final class WaterFlow {
         int block = world.getBlock(x, y, z);
         Integer had = levels.get(p);
         if (block == World.UNLOADED) {
-            levels.remove(p);
-            return;
+            return; // its level is kept: the water is still there when the chunk comes back
         }
         boolean flowingHere = had != null && (block == VoxelType.WATER.id() || block == VoxelType.FALLING_WATER.id());
         if (had != null && !flowingHere) {

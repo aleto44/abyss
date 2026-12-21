@@ -23,7 +23,7 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~8 min for all 69 (estimated: 7 took ~1 min) |
+| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~8 min for all 75 (estimated: 7 took ~1 min) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
@@ -85,10 +85,10 @@ against an older state, run the same slice there first, or copy `build/slices` a
 This is how to check rendering on a machine nobody is looking at (the laptop server, or an
 agent). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
 island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
-waterfalls (`waterfall-*`), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
+waterfalls (`waterfall-*`), a pond a stream starts from (`stream-pond`), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
 shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
 its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-dome`) and its foot
-(`gardens-foot`), and two views per layer below: `throat-shaft`/`-wall`, `cloud-above`/`-below`/`-banks` (across the banks of cloud under the deck),
+(`gardens-foot`), and two or more views per layer below: `throat-shaft`/`-wall`/`-cave` (a cave's mouth from the shaft)/`-cave-room` (inside it), `cloud-above`/`-below`/`-banks` (across the banks of cloud under the deck),
 `cloud-gorge` (down into a gorge), `cloud-spires`/`-spires-low` (the spires among the banks, from above and from the land), `splinters-mountain` (the Hollow's mountain from out on the land)/`-stump` (down onto the stump on the summit)/`-stump-foot` (up at the stump from beside it)/`-roots` (over the root land)/`-ground`
 (among the roots)/`-tubes` (the dead tubes down the mountain)/`-root-inside` (down the behemoth root onto bracket clusters), `splinters-pillars` (the jointed pillars from the land), `splinters-tunnel` (a tunnel's broken stump on the land), `forest-tunnel` (up at a tunnel's mouth under the ceiling), `forest-dome`, `forest-giant`,
 `forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it: the mother tree's roots), `forest-bridges` (limbs and arching roots between trees), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
@@ -125,16 +125,19 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 `build/clips/NAME/`). It's for seeing motion, which still pictures can't show. The game runs
 in a hidden window at a fixed 30 frames a second of game time, however slowly each frame is
 drawn, so a clip comes out the same every run. The player's keys come from the script, and a
-film camera circles the player in third person. It waits for the terrain to load before the
+film camera circles the player in third person (or, for a clip at a fixed place, films through their eyes). It waits for the terrain to load before the
 first frame.
 
 - `raft-ride`: standing on one of Oceania's floating logs as it rides the swell (14 s).
 - `raft-walk`: walking, jumping, turning, running back and stepping towards the edge on a log
   (18 s).
+- `powers`: blast, cut, lift and dissolve on a ledge of the Edge (14 s).
+- `floating-rubble`: a blast in the Hanging Gardens, the rubble hanging in the air and settling again (16 s).
+- `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).
 
-Each picks the thickest log near the `oceania-rafts` view that has a stretch free of mushrooms
-long enough for its path. New clips are a name, a start time, a script of held keys and a
-camera, in `ClipRecorder.CLIPS`.
+The raft clips pick the thickest log near the `oceania-rafts` view that has a stretch free of mushrooms
+long enough for their path. New clips are a name, a start time, a script of held keys and a
+camera or a place (`Clip.at`), in `ClipRecorder.CLIPS`.
 
 ## Pop-in (`swaps`)
 

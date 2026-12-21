@@ -27,7 +27,9 @@ import static org.lwjgl.opengl.GL33.*;
  */
 final class SprayRenderer {
 
-    static final int MAX_FALLS = 96;
+    static final int MAX_FALLS = 256;
+    /** The wind is read again each frame only at falls this near the camera; further off it keeps its last. */
+    private static final float WIND_REACH = 700f;
     private static final int INSTANCE_FLOATS = 8;
     private static final float LANDING_LIFE = 3.5f;
     private static final float FRAY_LIFE = 7f;
@@ -134,6 +136,7 @@ final class SprayRenderer {
     private final float[] windAt;
     private final float[] winds = new float[MAX_FALLS * 3];
     private final float[] wind = new float[3];
+    private boolean windKnown;
     /** The box round all the spray (with room to drift), to skip it when none is in view. */
     private final float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE,
             -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
@@ -151,7 +154,8 @@ final class SprayRenderer {
                 // Bursting up where it lands, across the sheet's width.
                 float half = s.halfWidth(height);
                 float a = (s.inner(height) + s.outer(height)) / 2f;
-                int n = (int) (300 + 90 * half);
+                // A short fall in a cascade throws up little.
+                int n = (int) ((300 + 90 * half) * Math.max(0.15f, Math.min(1f, height / 60f)));
                 for (int i = 0; i < n; i++) {
                     float l = (2f * random.nextFloat() - 1f) * half;
                     float out = a + (random.nextFloat() - 0.5f) * (s.outer(height) - s.inner(height));
@@ -231,11 +235,18 @@ final class SprayRenderer {
             return;
         }
         for (int f = 0; f < windAt.length / 3; f++) {
+            float dx = windAt[3 * f] - camera.position.x;
+            float dy = windAt[3 * f + 1] - camera.position.y;
+            float dz = windAt[3 * f + 2] - camera.position.z;
+            if (windKnown && dx * dx + dy * dy + dz * dz > WIND_REACH * WIND_REACH) {
+                continue;
+            }
             air.wind(windAt[3 * f], windAt[3 * f + 1], windAt[3 * f + 2], wind);
             winds[3 * f] = wind[0];
             winds[3 * f + 1] = wind[1];
             winds[3 * f + 2] = wind[2];
         }
+        windKnown = true;
         shader.use();
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
         glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);

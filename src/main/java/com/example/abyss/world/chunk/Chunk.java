@@ -1,5 +1,6 @@
 package com.example.abyss.world.chunk;
 
+import com.badlogic.gdx.utils.IntMap;
 import com.example.abyss.WorldConstants;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
@@ -104,6 +105,28 @@ public final class Chunk {
         blocks = data;
         version++;
         return true;
+    }
+
+    /**
+     * Makes blocks fine, given their cubes by block index, or gives fine blocks new cubes. Main
+     * thread only.
+     */
+    public void setFine(IntMap<byte[]> cubes) {
+        if (cubes.size == 0) {
+            return;
+        }
+        byte[] data = blocks;
+        if (data == null) {
+            data = new byte[VOLUME];
+            java.util.Arrays.fill(data, uniformBlock);
+        }
+        // The cubes first: a mesh job must never see a fine block without them.
+        fine = fine.with(cubes);
+        for (IntMap.Keys keys = cubes.keys(); keys.hasNext; ) {
+            data[keys.next()] = VoxelType.FINE.id();
+        }
+        blocks = data;
+        version++;
     }
 
     /** The small cubes of the chunk's {@code FINE} blocks. */

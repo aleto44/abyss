@@ -1,5 +1,7 @@
 package com.example.abyss.world.voxel;
 
+import com.badlogic.gdx.utils.IntMap;
+
 import java.util.Arrays;
 
 /**
@@ -7,7 +9,7 @@ import java.util.Arrays;
  * block wide, one material byte each (air for none), indexed {@link #sub}. Kept beside the
  * chunk's block array, sorted by block index ({@code y << 10 | z << 5 | x}).
  * <p>
- * Immutable: an edit makes a new one ({@link #without}), so worker threads can read it while
+ * Immutable: an edit makes a new one ({@link #without}, {@link #with}), so worker threads can read it while
  * the main thread edits the chunk.
  */
 public final class FineBlocks {
@@ -99,6 +101,40 @@ public final class FineBlocks {
         System.arraycopy(cubes, 0, c, 0, i * CUBES);
         System.arraycopy(cubes, (i + 1) * CUBES, c, i * CUBES, cubes.length - (i + 1) * CUBES);
         return k.length == 0 ? NONE : new FineBlocks(k, c);
+    }
+
+    /**
+     * These fine blocks with the ones in {@code added} (block index to {@value #CUBES} cubes) put
+     * in, replacing any already there.
+     */
+    public FineBlocks with(IntMap<byte[]> added) {
+        if (added.size == 0) {
+            return this;
+        }
+        int[] extra = added.keys().toArray().toArray();
+        Arrays.sort(extra);
+        int[] k = new int[keys.length + extra.length];
+        byte[] c = new byte[k.length * CUBES];
+        int n = 0;
+        int i = 0;
+        int j = 0;
+        while (i < keys.length || j < extra.length) {
+            boolean mine = j == extra.length || (i < keys.length && keys[i] < extra[j]);
+            if (mine) {
+                k[n] = keys[i];
+                System.arraycopy(cubes, i * CUBES, c, n * CUBES, CUBES);
+                i++;
+            } else {
+                k[n] = extra[j];
+                System.arraycopy(added.get(extra[j]), 0, c, n * CUBES, CUBES);
+                if (i < keys.length && keys[i] == extra[j]) {
+                    i++;
+                }
+                j++;
+            }
+            n++;
+        }
+        return new FineBlocks(Arrays.copyOf(k, n), Arrays.copyOf(c, n * CUBES));
     }
 
     /** Heap bytes held. */

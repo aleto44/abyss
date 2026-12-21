@@ -13,6 +13,10 @@ import com.example.abyss.world.voxel.VoxelType;
  *   <li><b>Hollows</b>: shallow scoops in the wall, 4–9 wide and 2–4 deep with a flat floor,
  *       in about a third of the cells of a grid round the wall: the only shelter, and not
  *       much of it.</li>
+ *   <li><b>Caves</b>: {@value #CAVES} down its length, the only real shelter. Each opens in one
+ *       of the two ends of the flattened circle, where the wall bends away from the wind, under a
+ *       crack that shows where it is: a landing, a passage that turns, and a room with grit
+ *       drifted up its walls ({@link #caves}).</li>
  *   <li><b>Nets</b>: spun by animals across the tube to catch falling scraps, about one every
  *       200 blocks: spokes and rings of {@code SILK} sagging in the middle, some torn, built of
  *       quarter-block cubes ({@code FINE} blocks): spokes two cubes thick, rings one. They can
@@ -33,8 +37,48 @@ public final class ThroatGenerator extends GridGenerator {
     /** Net cells up the tube. */
     private static final int NET_CELL = 190;
 
+    /** The caves, and how far apart they are down the tube. */
+    static final int CAVES = 5;
+    private static final int CAVE_SPACING = 270;
+    /** How far into the rock a cave goes, and how far over its floor its crack does. */
+    private static final float CAVE_DEPTH = 36f;
+    private static final int CRACK_TOP = 26;
+
+    /**
+     * A cave.
+     *
+     * @param floor the lowest open block's height
+     * @param angle the direction from the axis to its mouth
+     * @param wall  how far from the axis its mouth is
+     * @param bend  which way the passage turns: −1 or 1
+     */
+    public record Cave(int floor, float angle, float wall, int bend) {
+        /** World x of a point {@code in} blocks past the wall and {@code side} blocks along it. */
+        public float x(float in, float side) {
+            return (float) (Math.cos(angle) * (wall + in) - Math.sin(angle) * side);
+        }
+
+        public float z(float in, float side) {
+            return (float) (Math.sin(angle) * (wall + in) + Math.cos(angle) * side);
+        }
+
+        /** The middle of the room, along the wall. */
+        public float roomSide() {
+            return 7f * bend;
+        }
+    }
+
+    /** How far past the wall the middle of a cave's room is. */
+    public static final float ROOM_IN = 25f;
+
     private final int seed;
     private final FastNoiseLite polish;
+    private final Cave[] caves = new Cave[CAVES];
+    /** The cave the current row goes through, or null. */
+    private Cave cave;
+
+    /** How flat the tube's cross-section is, away from its ends. */
+    private static final float FLAT = 0.14f;
 
     /** The current row's flattening (0 round), its angle, and the net in it (or -1). */
     private float flat;
@@ -43,6 +87,21 @@ public final class ThroatGenerator extends GridGenerator {
     public ThroatGenerator(long seed) {
         this.seed = (int) (seed ^ 0x7417L);
         polish = noise(seed ^ 0x7418L, 1f / 45f, 2);
+        for (int i = 0; i < CAVES; i++) {
+            int h = mix(this.seed, 0xCA7E, i);
+            int floor = TOP - 170 - i * CAVE_SPACING - (int) (90 * unit(h, 0));
+            float angle = wrapAngle(flatAngle(floor) + (unit(h, 10) < 0.5f ? 0f : (float) Math.PI));
+            caves[i] = new Cave(floor, angle, RADIUS * (1f + FLAT * shaping(floor)), unit(h, 20) < 0.5f ? -1 : 1);
+        }
+    }
+
+    /** The caves, from the top down. */
+    public java.util.List<Cave> caves() {
+        return java.util.List.of(caves);
+    }
+
+    private static float flatAngle(int y) {
+        return y / 380f + 0.8f * (float) Math.sin(y / 910f);
     }
 
     /** The tube's mean radius: the same all the way down. */
@@ -58,8 +117,14 @@ public final class ThroatGenerator extends GridGenerator {
     @Override
     protected void row(int y, int stride) {
         float s = shaping(y);
-        flat = 0.14f * s;
-        flatAngle = y / 380f + 0.8f * (float) Math.sin(y / 910f);
+        flat = FLAT * s;
+        flatAngle = flatAngle(y);
+        cave = null;
+        for (Cave c : caves) {
+            if (y >= c.floor && y <= c.floor + CRACK_TOP) {
+                cave = c;
+            }
+        }
     }
 
     /** The wall's distance from the axis in the direction at {@code angle}, before polish. */
@@ -73,6 +138,12 @@ public final class ThroatGenerator extends GridGenerator {
         if (r < RADIUS * 0.8f) {
             return stride == 1 ? net(col, x, y, z) : VoxelType.AIR;
         }
+        if (cave != null) {
+            VoxelType inside = inCave(cave, x + 0.5f, y, z + 0.5f);
+            if (inside != null) {
+                return inside;
+            }
+        }
         if (r > RADIUS * 1.25f + 12f) {
             return VoxelType.WINDSTONE;
         }
@@ -84,6 +155,42 @@ public final class ThroatGenerator extends GridGenerator {
             return VoxelType.AIR;
         }
         return VoxelType.WINDSTONE;
+    }
+
+    /** The cave's air, or the grit lying in it, at a block; null where the rock is whole. */
+    private VoxelType inCave(Cave c, float x, int y, float z) {
+        float in = (float) (x * Math.cos(c.angle) + z * Math.sin(c.angle)) - c.wall;
+        float side = (float) (z * Math.cos(c.angle) - x * Math.sin(c.angle));
+        if (in < -8f || in > CAVE_DEPTH || Math.abs(side) > 20f) {
+            return null;
+        }
+        float up = y - c.floor;
+        float rough = 1.1f * polish.GetNoise(x * 5f, y * 5f, z * 5f);
+        // The landing: scooped out of the wall, wide enough to catch hold of.
+        float a = in / 7f;
+        float b = side / (6f + rough);
+        float h = up / 6.5f;
+        boolean open = a * a + b * b + h * h < 1f;
+        // The crack over it, narrowing upwards: what shows from out in the tube.
+        open |= in < 3.5f + rough && Math.abs(side - 1.5f * (float) Math.sin(up * 0.35f)) < 1.6f * (1f - up / CRACK_TOP);
+        // The passage: narrower towards its top, turning out of the wind's way.
+        if (in > 3f && in < 22f) {
+            float t = clamp01((in - 4f) / 15f);
+            float middle = c.roomSide() * t * t * (3f - 2f * t);
+            open |= up < 6f + rough && Math.abs(side - middle) < 2.3f + 0.6f * rough - 0.24f * up;
+        }
+        // The room.
+        float rl = (in - ROOM_IN) / (9.5f + rough);
+        float rs = (side - c.roomSide()) / (8.5f + rough);
+        float across = rl * rl + rs * rs;
+        float ceiling = up / (7.5f + rough);
+        open |= across + ceiling * ceiling < 1f;
+        if (!open) {
+            return null;
+        }
+        // Grit the wind carried in, drifted up against the walls on the side away from the passage.
+        float drift = 4f * smoothstep(0.35f, 1f, across) * clamp01(0.5f + rl) + rough * 0.5f - 0.5f;
+        return in > ROOM_IN - 8f && up < drift ? VoxelType.RUBBLE : VoxelType.AIR;
     }
 
     /** Whether a hollow has scooped out the wall's rock {@code into} blocks behind its face. */

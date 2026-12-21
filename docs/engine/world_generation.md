@@ -154,7 +154,7 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
 - Sea level is y = 0. Open space below it and above the ground is `SEA`, which has no faces;
   `render/OceanRenderer` draws the water surface.
 - **Water** (`IslandWater`): a drainage pass from rain makes the lakes on the town slope, the
-  streams down it and along the ledges, the waterfalls wherever a stream reaches an edge
+  ponds and streams down it and along the ledges, the waterfalls wherever a stream reaches an edge
   (70 in seed 42, cascading from ledge to ledge) and springs at the grottos. See
   [`water.md`](water.md#where-water-is-drainage-worldgenislandislandwater).
 - Rock is in 5-block strata of `SANDSTONE` and `OCHRE`, turning to grey `STONE` from y = 40
@@ -217,11 +217,14 @@ whose long axis turns as you go down, so the tube twists; the last 60 blocks at 
 out to a circle to meet the gardens' foot and the Cloud Floor's ceiling.
 
 - Hollows: the wall is divided into a grid 40 around by 12 high and a third of the cells hold a
-  hollow, a half-ellipsoid 2–4 deep with a flat floor, the only places to stand.
+  hollow, a half-ellipsoid 2–4 deep with a flat floor, the only places to stand besides the caves.
 - Silk nets: one per 190-block cell at 60%, strung across the tube: `SILK` spokes and rings,
   sagging in the middle, with torn sectors. Strands are quarter-block cubes (`FINE` blocks,
   `fineCube`): spokes 0.26 in radius, about two cubes thick, rings 0.18, one cube.
-- Hollows and nets are drawn at stride 1 only.
+- Caves (`caves()`, `inCave`): five down its length, 180–360 blocks apart, each on a different side. A landing in the wall
+  under a triangular mouth, a crack running up above it to be found by, a passage that bends out of the
+  wind, and a room 25 blocks in with grit on its floor. `ThroatCavesTest` walks each from mouth to room.
+- Hollows and nets are drawn at stride 1 only, caves at every stride.
 
 ## The Cloud Floor (`world/gen/cloud`)
 

@@ -43,6 +43,10 @@ import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.edit.DistantEdits;
+import com.example.abyss.world.edit.Regrowth;
+import com.example.abyss.world.edit.SaveFile;
+import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.island.Waterfalls;
 import com.example.abyss.world.lod.LodLayout;
@@ -51,6 +55,8 @@ import com.example.abyss.world.lod.LodStreamer;
 import com.example.abyss.world.stream.ChunkStreamer;
 import com.example.abyss.world.stream.StreamerStats;
 import com.example.abyss.world.voxel.FineBlocks;
+import com.example.abyss.world.power.FarBlocks;
+import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.lang.management.GarbageCollectorMXBean;
@@ -87,6 +93,13 @@ public final class AbyssGame extends ApplicationAdapter {
     private World world;
     /** Water let loose where the player opens a way for it. */
     private WaterFlow waterFlow;
+    /** Every block changed since the world was made. */
+    private WorldEdits edits;
+    /** The world growing back over them. */
+    private Regrowth regrowth;
+    /** Where this world is saved, or null when nothing is (checks, recordings, --pose). */
+    private WorldSaver saver;
+    private java.nio.file.Path savePath;
     private JobSystem jobs;
     private ChunkStreamer streamer;
     private LodStreamer lodStreamer;
@@ -118,9 +131,28 @@ public final class AbyssGame extends ApplicationAdapter {
     /** Models put in the world, each with a body that gravity pulls down. */
     private final List<Thing> things = new ArrayList<>();
 
-    /** A model in the world and the body that moves it. */
-    private record Thing(ModelRenderer.Instance model, Body body) {
+    /** A model in the world, the body that moves it, and since when it has been lying still. */
+    private static final class Thing {
+        final ModelRenderer.Instance model;
+        final Body body;
+        boolean lies;
+        /** The world's age when it came to rest; kept from the save until it moves. */
+        double since;
+        double x;
+        double y;
+        double z;
+
+        Thing(ModelRenderer.Instance model, Body body, double since) {
+            this.model = model;
+            this.body = body;
+            this.since = since;
+        }
     }
+
+    /** What a click does to the world, instead of mining one block; null for mining. */
+    private Powers.Power power;
+    private Powers powers;
+    private DistantEdits distantEdits;
 
     private final FrameProfiler profiler = new FrameProfiler();
     private final FrameProfiler.Scope tickScope = profiler.scope("tick");
@@ -209,6 +241,12 @@ public final class AbyssGame extends ApplicationAdapter {
         return game;
     }
 
+    /** Loads the world saved at {@code file} when it starts, if there is one, and keeps it saved. */
+    public AbyssGame savedAt(java.nio.file.Path file) {
+        savePath = file;
+        return this;
+    }
+
     /** Process exit code after the window closes: non-zero when a capture failed. */
     public int exitCode() {
         return capture != null ? capture.exitCode() : 0;
@@ -218,11 +256,25 @@ public final class AbyssGame extends ApplicationAdapter {
     public void create() {
         world = new World();
         waterFlow = new WaterFlow(world);
+        if (savePath != null) {
+            saver = new WorldSaver(savePath, capture != null);
+            saver.load(SEED);
+        }
+        edits = saver == null ? new WorldEdits() : saver.edits();
+        world.keepEdits(edits, air::age);
+        distantEdits = new DistantEdits(edits);
+        regrowth = new Regrowth(world, edits, this::isOccupied, waterFlow::wake);
+        powers = new Powers(world, air, regrowth, this::isOccupied, this::blockEdited);
+        world.setLoadListener(regrowth::chunkLoaded);
         jobs = new JobSystem(WorldConstants.WORKER_THREADS);
+        powers.setFar(new FarBlocks(world, edits, jobs, () -> new ProceduralGenerator(SEED)));
         renderer = new WorldRenderer(world);
         streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(SEED), radiusH, radiusV);
+        streamer.setEdits(distantEdits);
+        renderer.setPowers(powers);
         renderer.setNearMeshedQuery(streamer::isMeshedInRange);
         lodStreamer = new LodStreamer(jobs, renderer, () -> new ProceduralGenerator(SEED));
+        lodStreamer.setEdits(distantEdits);
         sceneTarget = new SceneTarget();
         sky = new SkyRenderer();
         ocean = new OceanRenderer();
@@ -238,6 +290,11 @@ public final class AbyssGame extends ApplicationAdapter {
         player.ground = new com.example.abyss.world.water.RaftGround(new com.example.abyss.world.water.Rafts(SEED), air.wind);
         player.yaw = 180f;
         player.flying = true; // start in fly mode for exploring; a double tap of Space or F toggles walking
+        if (saver != null) {
+            for (SaveFile.Lying l : saver.restore(air, player, waterFlow, powers)) {
+                addThing(l.x(), l.y(), l.z(), l.yaw(), l.since());
+            }
+        }
         if (startPose != null) {
             player.teleport(startPose[0], startPose[1], startPose[2]);
             player.yaw = startPose[3];
@@ -279,7 +336,7 @@ public final class AbyssGame extends ApplicationAdapter {
             vsync = false;
             Gdx.graphics.setVSync(false);
             showDebug = false;
-            thirdPerson = true; // the figure is drawn in third person
+            thirdPerson = !clip.firstPerson(); // the figure is drawn in third person
         }
         if (capture != null) {
             showDebug = false;
@@ -333,8 +390,10 @@ public final class AbyssGame extends ApplicationAdapter {
             air.tick(TICK_SECONDS); // the waves move with the bodies, tick for tick
             player.tick(world, input, TICK_SECONDS);
             for (Thing thing : things) {
-                thing.body().tick(world, TICK_SECONDS);
+                thing.body.tick(world, TICK_SECONDS);
+                noticeRest(thing);
             }
+            powers.tick(TICK_SECONDS);
             accumulator -= TICK_SECONDS;
             ticks++;
         }
@@ -353,12 +412,23 @@ public final class AbyssGame extends ApplicationAdapter {
         placeFigure(accumulator / TICK_SECONDS);
         target = capture != null ? null : BlockRaycast.cast(world, eye.x, eye.y, eye.z,
                 camera.direction.x, camera.direction.y, camera.direction.z, REACH);
+        powers.hold(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
+        Powers.Power scripted = clip == null ? null : clip.takeUse();
+        if (scripted != null && !powers.use(scripted, eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y,
+                camera.direction.z, player.y)) {
+            Gdx.app.log("Clip", scripted + " found nothing");
+        }
         if (!typing) {
             handleBlockInteraction();
         }
         if (capture == null) {
             faceModels(dt);
             waterFlow.update(dt);
+            regrowth.update(air.age());
+            // A boulder in the air is in no block: the save waits until it is put down.
+            if (saver != null && saver.isDue(dt) && powers.carried().isEmpty()) {
+                save();
+            }
         }
         tickScope.end();
 
@@ -664,6 +734,19 @@ public final class AbyssGame extends ApplicationAdapter {
         return air;
     }
 
+    /** Saves now. False if this run keeps no save. */
+    boolean save() {
+        if (saver != null) {
+            powers.putBack();
+            List<SaveFile.Lying> lying = new ArrayList<>();
+            for (Thing t : things) {
+                lying.add(new SaveFile.Lying(t.body.x, t.body.y, t.body.z, t.model.yaw, t.lies ? t.since : air.age()));
+            }
+            saver.save(SEED, air, player, waterFlow, edits, lying, powers);
+        }
+        return saver != null;
+    }
+
     boolean isThirdPerson() {
         return thirdPerson;
     }
@@ -690,6 +773,15 @@ public final class AbyssGame extends ApplicationAdapter {
 
     int renderDistance() {
         return radiusH;
+    }
+
+    Powers.Power power() {
+        return power;
+    }
+
+    void setPower(Powers.Power power) {
+        powers.putBack();
+        this.power = power;
     }
 
     VoxelType hand() {
@@ -747,20 +839,43 @@ public final class AbyssGame extends ApplicationAdapter {
                 break;
             }
         }
+        addThing(x, y, z, player.yaw + 180f, air.age());
+    }
+
+    private void addThing(double x, double y, double z, float yaw, double since) {
         FineModel shape = Models.mushroomWalker();
-        ModelRenderer.Instance model = new ModelRenderer.Instance(shape, x, y, z, player.yaw + 180f);
+        ModelRenderer.Instance model = new ModelRenderer.Instance(shape, x, y, z, yaw);
         double halfWidth = Math.min(shape.sizeX, shape.sizeZ) * FineBlocks.CUBE * 0.5;
         Body body = new Body(halfWidth, shape.sizeY * FineBlocks.CUBE, x, y, z);
-        things.add(new Thing(model, body));
+        things.add(new Thing(model, body, since));
         renderer.models().add(model);
+    }
+
+    /** Tells growth when a thing comes to rest, so it closes round it, and when it moves again. */
+    private void noticeRest(Thing t) {
+        Body b = t.body;
+        boolean still = Math.abs(b.x - t.x) + Math.abs(b.y - t.y) + Math.abs(b.z - t.z) < 0.02;
+        if (t.lies && !still) {
+            regrowth.takeUp(t.x, t.y, t.z, 2 * b.halfWidth, b.height);
+            t.lies = false;
+            t.since = air.age();
+        } else if (!t.lies && still && b.onGround) {
+            t.lies = true;
+            regrowth.lay(b.x, b.y, b.z, 2 * b.halfWidth, b.height, t.since);
+        }
+        if (!t.lies) {
+            t.x = b.x;
+            t.y = b.y;
+            t.z = b.z;
+        }
     }
 
     /** Moves each model to where its body is, between the last tick and this one. */
     private void placeThings(float alpha) {
         for (Thing thing : things) {
-            thing.model().x = thing.body().lerpX(alpha);
-            thing.model().y = thing.body().lerpY(alpha);
-            thing.model().z = thing.body().lerpZ(alpha);
+            thing.model.x = thing.body.lerpX(alpha);
+            thing.model.y = thing.body.lerpY(alpha);
+            thing.model.z = thing.body.lerpZ(alpha);
         }
     }
 
@@ -784,7 +899,10 @@ public final class AbyssGame extends ApplicationAdapter {
     /** Turns every model put in the world slowly to face the player. */
     private void faceModels(float dt) {
         for (Thing thing : things) {
-            ModelRenderer.Instance m = thing.model();
+            if (thing.lies && air.age() - thing.since > WorldSaver.DAY) {
+                continue; // growth is closing round it
+            }
+            ModelRenderer.Instance m = thing.model;
             float want = (float) Math.toDegrees(Math.atan2(player.z - m.z, player.x - m.x));
             float turn = ((want - m.yaw) % 360f + 540f) % 360f - 180f;
             m.yaw += turn * Math.min(1f, dt * 2.5f);
@@ -793,12 +911,16 @@ public final class AbyssGame extends ApplicationAdapter {
 
     private void handleBlockInteraction() {
         boolean captured = Gdx.input.isCursorCatched();
+        if (captured && power != null && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            usePower();
+            return;
+        }
         if (!captured || target == null) {
             return;
         }
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             if (world.setBlock(target.x(), target.y(), target.z(), VoxelType.AIR)) {
-                waterFlow.wake(target.x(), target.y(), target.z());
+                blockEdited(target.x(), target.y(), target.z());
             }
         } else if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
             int px = target.x() + target.normalX();
@@ -808,14 +930,37 @@ public final class AbyssGame extends ApplicationAdapter {
             boolean blocksPlayer = block.isSolid() && player.intersectsBlock(px, py, pz) && !player.noclip;
             boolean blocksThing = false;
             for (Thing thing : things) {
-                blocksThing |= block.isSolid() && thing.body().intersectsBlock(px, py, pz);
+                blocksThing |= block.isSolid() && thing.body.intersectsBlock(px, py, pz);
             }
             if (!blocksPlayer && !blocksThing) {
                 if (world.setBlock(px, py, pz, block)) {
-                    waterFlow.wake(px, py, pz);
+                    blockEdited(px, py, pz);
                 }
             }
         }
+    }
+
+    /** Uses the power in the hand where the player looks. False if it found nothing to act on. */
+    private boolean usePower() {
+        return powers.use(power, eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z, player.y);
+    }
+
+    private void blockEdited(int x, int y, int z) {
+        waterFlow.wake(x, y, z);
+        regrowth.changed(x, y, z);
+    }
+
+    /** Whether the player or a model stands in a block, so nothing may grow there yet. */
+    private boolean isOccupied(int x, int y, int z) {
+        if (player.intersectsBlock(x, y, z)) {
+            return true;
+        }
+        for (Thing thing : things) {
+            if (thing.body.intersectsBlock(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void drawTargetOutline() {
@@ -853,7 +998,8 @@ public final class AbyssGame extends ApplicationAdapter {
 
         batch.setProjectionMatrix(screenMatrix);
         batch.begin();
-        String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + "   (1-9 / wheel)";
+        String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + "   (1-9 / wheel)"
+                + (power == null ? "" : "   left click " + (powers.carried().isEmpty() ? power.does : "puts it down"));
         font.draw(batch, hand, width / 2f - 80, 40);
         if (!Gdx.input.isCursorCatched()) {
             font.draw(batch, "Click to play", width / 2f - 40, height / 2f + 40);
@@ -908,6 +1054,9 @@ public final class AbyssGame extends ApplicationAdapter {
                 renderer.isPlants() ? renderer.plantsDrawn() + " drawn" : "OFF"));
         lines.add(String.format("Models (M places one) %d placed, %d drawn",
                 renderer.models().size(), renderer.modelsDrawn()));
+        lines.add(String.format("World age %.2f days   %,d blocks changed, %,d waiting to grow   %s",
+                air.age() / WorldSaver.DAY, edits.size(), regrowth.waiting(),
+                saver == null ? "not saved" : "saved to " + savePath.getFileName()));
         LodStats l = lodStreamer.stats();
         if (l.enabled()) {
             long[] lodBytes = renderer.lodBytesByLevel();
@@ -939,6 +1088,10 @@ public final class AbyssGame extends ApplicationAdapter {
 
     @Override
     public void dispose() {
+        if (saver != null) {
+            save();
+            saver.close();
+        }
         streamer.dispose();
         lodStreamer.dispose();
         jobs.shutdown();

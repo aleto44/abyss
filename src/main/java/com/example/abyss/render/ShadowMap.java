@@ -16,8 +16,8 @@ import static org.lwjgl.opengl.GL33.*;
  * <p>
  * Which light casts them depends on where the camera is ({@link #lightFor}): the sun near the
  * surface, the light breaking through the Cloud Floor's deck under it, and the shaft's light
- * everywhere else. The sun's shadows come from up to a kilometre away along its direction; the
- * other two fall from nearly straight above, from within {@value #NEAR_REACH} blocks, and only in
+ * everywhere else. The sun's shadows come from up to {@value #SUN_REACH} blocks away along its direction, in
+ * every cascade; the other two fall from nearly straight above, from within {@value #NEAR_REACH} blocks, and only in
  * the {@value #NEAR_CASCADES} near cascades (out to 96 blocks). Terrain shaded by another light gets no shadows from this one
  * ({@code u_shadowKind} in {@link WorldShaders}).
  * <p>
@@ -32,8 +32,12 @@ final class ShadowMap {
     static final int SIZE = 2048;
     /** Blocks round the camera each cascade covers. */
     static final float[] RADIUS = {24f, 96f, 384f, 1536f};
-    /** How far past its radius a cascade looks towards the sun for things casting shadows. */
-    private static final float[] REACH_TO_SUN = {300f, 300f, 500f, 1000f};
+    /**
+     * How far from the camera every cascade looks towards the sun for things casting shadows. The
+     * same for all: if a near one looked less far, a mountain's shadow would stop at its edge and
+     * leave a circle of sunlight round the camera.
+     */
+    private static final float SUN_REACH = 2536f;
     /**
      * The same for the shaft's light and the deck's. Those don't shine from far away (the force
      * field carries the shaft's down, the cloud spreads the deck's), so their shadows fall from
@@ -154,7 +158,7 @@ final class ShadowMap {
             // The square's centre, snapped to whole texels in world space; the camera's offset from it.
             camX[i] = (float) (camAlongX - Math.floor(camAlongX / texel) * texel);
             camY[i] = (float) (camAlongY - Math.floor(camAlongY / texel) * texel);
-            reach[i] = light == SUN ? REACH_TO_SUN[i] : Math.min(REACH_TO_SUN[i], NEAR_REACH);
+            reach[i] = light == SUN ? SUN_REACH - r : NEAR_REACH;
             float hd = r + reach[i];
             float[] m = matrices[i].val;
             java.util.Arrays.fill(m, 0f);
@@ -178,7 +182,8 @@ final class ShadowMap {
 
     /**
      * Whether a box centred {@code (cx, cy, cz)} from the camera, {@code radius} round, can cast
-     * or take a shadow in cascade {@code i}.
+     * a shadow in cascade {@code i}: it lies over the cascade's square, and not wholly past its
+     * sphere on the side away from the light.
      */
     boolean touches(int i, float cx, float cy, float cz, float radius) {
         float r = RADIUS[i] + radius;
@@ -191,7 +196,7 @@ final class ShadowMap {
             return false;
         }
         float depth = cx * dir[0] + cy * dir[1] + cz * dir[2];
-        return Math.abs(depth) <= RADIUS[i] + reach[i] + radius;
+        return depth >= -r && depth <= r + reach[i];
     }
 
     /** Starts the shadow pass: binds the map and the depth-only shader. */

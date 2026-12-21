@@ -1,0 +1,167 @@
+package com.example.abyss.world.edit;
+
+import com.badlogic.gdx.utils.IntMap;
+import com.badlogic.gdx.utils.LongMap;
+import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.voxel.FineBlocks;
+import com.example.abyss.world.voxel.VoxelType;
+
+/**
+ * Every block that differs from what the generators make, with what was there first, the
+ * world's age when it last changed and what changed it. It outlives the chunks: a chunk that
+ * loads again gets its edits back ({@link #applyTo}), and saving the world is saving this.
+ * Regrowth works from it, and distant terrain shows it ({@link DistantEdits}). Main thread only.
+ */
+public final class WorldEdits {
+
+    // How a block came to be what it is. Saved, so only add at the end.
+    /** Dug, placed or blasted by a player, or run there as water. */
+    public static final byte BY_HAND = 0;
+    /** Growth's first thin strands. */
+    public static final byte THIN = 1;
+    /** Strands grown thick. */
+    public static final byte THICK = 2;
+    /** Growth that has become ground. */
+    public static final byte GROWN = 3;
+    /** An animal living in a hollow. */
+    public static final byte TENANT = 4;
+    /** A root that lifted what stood on it. */
+    public static final byte HEAVED = 5;
+    /** A limb grown out to something, or something a limb has grown into. */
+    public static final byte GRAFTED = 6;
+
+    /** One changed block. */
+    public static final class Edit {
+        /** What the generators made here. */
+        public final byte was;
+        /** What is here now. */
+        public byte now;
+        /** Its small cubes when {@link #now} is {@code FINE}, else null. Never written to. */
+        public byte[] cubes;
+        /** What made it that: one of the stages above. */
+        public byte stage;
+        /** The world's age, in seconds, when it became that. */
+        public double time;
+
+        Edit(byte was, byte now, byte[] cubes, byte stage, double time) {
+            this.was = was;
+            this.now = now;
+            this.cubes = cubes;
+            this.stage = stage;
+            this.time = time;
+        }
+
+        /** Whether there was nothing solid here when the world was made. */
+        boolean wasOpen() {
+            return !VoxelType.isSolid(was) && was != VoxelType.FINE.id();
+        }
+    }
+
+    private final LongMap<IntMap<Edit>> chunks = new LongMap<>();
+    private int size;
+    private Listener listener = (x, y, z) -> { };
+
+    /** Told of every change noted. */
+    interface Listener {
+        void edited(int x, int y, int z);
+    }
+
+    void setListener(Listener listener) {
+        this.listener = listener;
+    }
+
+    /**
+     * Notes that a block changed. A block put back to what the generators made is forgotten,
+     * except a {@code FINE} one, whose cubes a plain block can't bring back, and one a player
+     * cleared growth from: it is kept so the growth starts its time again.
+     */
+    public void record(int x, int y, int z, int from, int to, byte[] cubes, int stage, double time) {
+        long pos = ChunkPos.pack(x >> Chunk.SHIFT, y >> Chunk.SHIFT, z >> Chunk.SHIFT);
+        int index = Chunk.index(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK);
+        IntMap<Edit> edits = chunks.get(pos);
+        Edit edit = edits == null ? null : edits.get(index);
+        if (edit == null) {
+            put(pos, index, new Edit((byte) from, (byte) to, cubes, (byte) stage, time));
+        } else if (edit.was == (byte) to && to != VoxelType.FINE.id()
+                && !(stage == BY_HAND && edit.stage != BY_HAND)) {
+            edits.remove(index);
+            size--;
+            if (edits.size == 0) {
+                chunks.remove(pos);
+            }
+        } else {
+            edit.now = (byte) to;
+            edit.cubes = cubes;
+            edit.stage = (byte) stage;
+            edit.time = time;
+        }
+        listener.edited(x, y, z);
+    }
+
+    /** Puts one edit in directly: for loading a save. */
+    void put(long pos, int index, Edit edit) {
+        IntMap<Edit> edits = chunks.get(pos);
+        if (edits == null) {
+            edits = new IntMap<>();
+            chunks.put(pos, edits);
+        }
+        if (edits.put(index, edit) == null) {
+            size++;
+        }
+    }
+
+    /** The edit at a block, or null if it is as generated. */
+    public Edit get(int x, int y, int z) {
+        IntMap<Edit> edits = chunks.get(ChunkPos.pack(x >> Chunk.SHIFT, y >> Chunk.SHIFT, z >> Chunk.SHIFT));
+        return edits == null ? null : edits.get(Chunk.index(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK));
+    }
+
+    /** A chunk's edits by block index ({@link Chunk#index}), or null if it has none. */
+    public IntMap<Edit> in(long chunkPos) {
+        return chunks.get(chunkPos);
+    }
+
+    /** Puts a freshly generated chunk's edits back into it. */
+    public void applyTo(Chunk chunk) {
+        IntMap<Edit> edits = chunks.get(chunk.pos());
+        if (edits == null) {
+            return;
+        }
+        IntMap<byte[]> fine = new IntMap<>();
+        for (IntMap.Entry<Edit> e : new IntMap.Entries<Edit>(edits)) {
+            int i = e.key;
+            if (e.value.cubes != null) {
+                fine.put(i, e.value.cubes);
+            } else {
+                chunk.set(i & Chunk.MASK, i >> 10, (i >> Chunk.SHIFT) & Chunk.MASK, e.value.now & 0xFF);
+            }
+        }
+        chunk.setFine(fine);
+    }
+
+    /** What a changed block looks like from far off: fine ones as one block, or air if mostly empty. */
+    static byte fromAfar(Edit edit) {
+        if (edit.cubes == null) {
+            return edit.now;
+        }
+        int filled = 0;
+        byte any = VoxelType.AIR.id();
+        for (byte cube : edit.cubes) {
+            if (cube != VoxelType.AIR.id()) {
+                filled++;
+                any = cube;
+            }
+        }
+        return filled * 2 >= FineBlocks.CUBES ? any : VoxelType.AIR.id();
+    }
+
+    LongMap<IntMap<Edit>> chunks() {
+        return chunks;
+    }
+
+    /** How many blocks differ from what was generated. */
+    public int size() {
+        return size;
+    }
+}

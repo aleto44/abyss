@@ -7,6 +7,7 @@ import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkConnectivity;
 import com.example.abyss.world.chunk.ChunkPos;
+import com.example.abyss.world.edit.DistantEdits;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.mesh.ChunkMeshData;
 import com.example.abyss.world.mesh.GreedyMesher;
@@ -36,6 +37,7 @@ public final class ChunkStreamer {
     private static final int UNLOAD_MARGIN = 2;
 
     private final World world;
+    private DistantEdits edits;
     private final JobSystem jobs;
     private final ChunkMeshSink meshSink;
     private final ThreadLocal<WorkerScratch> scratch;
@@ -99,6 +101,11 @@ public final class ChunkStreamer {
         this.radiusH = radiusH;
         this.radiusV = radiusV;
         world.setEditListener(this::onBlockChanged);
+    }
+
+    /** What was changed in the world, for the borders where chunks meet distant terrain. */
+    public void setEdits(DistantEdits edits) {
+        this.edits = edits;
     }
 
     public void setRenderRadius(int horizontal, int vertical) {
@@ -473,7 +480,8 @@ public final class ChunkStreamer {
         int dx = x - centerX;
         int dy = y - centerY;
         int dz = z - centerZ;
-        MeshJob job = new MeshJob(pos, neighbourhood, entry.chunk.version(), priorityOf(dx, dy, dz));
+        MeshJob job = new MeshJob(pos, neighbourhood, entry.chunk.version(), priorityOf(dx, dy, dz),
+                edits == null ? null : edits.patch(0, pos));
         entry.meshJob = job;
         entry.forceRemesh = false;
         meshInFlight++;
@@ -511,11 +519,14 @@ public final class ChunkStreamer {
         volatile ChunkMeshData result;
         volatile Short connectivity;
 
-        MeshJob(long pos, Chunk[] neighbourhood, int version, long priority) {
+        final DistantEdits.Patch patch;
+
+        MeshJob(long pos, Chunk[] neighbourhood, int version, long priority, DistantEdits.Patch patch) {
             // Meshing a chunk is worth more than generating one at the same distance.
             super(priority * 2 - 1);
             this.pos = pos;
             this.neighbourhood = neighbourhood;
+            this.patch = patch;
             this.version = version;
         }
 
@@ -526,6 +537,10 @@ public final class ChunkStreamer {
             // Distant terrain's finest level around the chunk, for the chunk's borders.
             s.generator.sampleCoarser(ChunkPos.x(pos) * Chunk.SIZE, ChunkPos.y(pos) * Chunk.SIZE,
                     ChunkPos.z(pos) * Chunk.SIZE, 1, s.coarser);
+            if (patch != null) {
+                patch.applyTo(ChunkPos.x(pos) * Chunk.SIZE, ChunkPos.y(pos) * Chunk.SIZE,
+                        ChunkPos.z(pos) * Chunk.SIZE, 2, ProceduralGenerator.COARSER_SIZE, s.coarser);
+            }
             s.mesher.setCoarser(s.coarser);
             result = s.mesher.mesh(neighbourhood);
             if (version > 0) {

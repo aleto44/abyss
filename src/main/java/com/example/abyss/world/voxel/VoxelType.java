@@ -77,7 +77,9 @@ public enum VoxelType {
      * but with no faces of its own. The renderer draws each sheet as one smooth curved ribbon
      * ({@code WaterfallRenderer}) along the arc these blocks fill.
      */
-    WATERFALL(false, true, new Color(0.62f, 0.78f, 0.88f, 0.72f));
+    WATERFALL(false, true, new Color(0.62f, 0.78f, 0.88f, 0.72f)),
+    /** The ridged shell of the Throat's limpets. */
+    SHELL    (true,  false, new Color(0.55f, 0.45f, 0.40f, 1f));
 
     private static final VoxelType[] BY_ID = values();
     private static final boolean[] OPAQUE = new boolean[256];

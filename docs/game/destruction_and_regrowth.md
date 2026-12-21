@@ -1,7 +1,7 @@
 # Destruction and regrowth
 
 Breaking the world, and the world slowly growing back over what you broke. Design intent from the
-2026-12-21 workshop: none of it is built. The layers it refers to are in [`lore.md`](lore.md#the-layers).
+2026-12-21 workshop; most of it is built (below). The layers it refers to are in [`lore.md`](lore.md#the-layers).
 
 ## Destruction
 
@@ -19,8 +19,9 @@ depends on what you hold:
     boulder becomes a bridge;
   - a root augment does the opposite and makes growth faster: grow a bridge, seal a shelter.
 
-**Keeping the gates.** The abyss below the first two layers is not walkable, and destruction must
-not undo that. It doesn't, because:
+**Brute force is allowed.** Blasting past an obstacle is as good an answer as any other
+([`artifacts.md`](artifacts.md#the-sandbox)). The abyss below the first two layers still can't
+simply be walked, because:
 
 - **Shortcuts don't last.** A route you blast or dig is reclaimed (below) unless you keep it up. An
   established route is one you maintain.
@@ -88,12 +89,21 @@ reef in Oceania, sealed in clear crystal in the Boiler. You can always see that 
 This makes a rescue trip a race against the layer as well as the danger: the longer a corpse
 lies, the more digging it needs ([`concept.md`](concept.md#death)).
 
-## How the engine could do it
+## What is built
 
-Nature only works on cells a player changed. If every edit is saved with the world time it was
-made, a chunk can work out its regrowth from the time since then, with randomness drawn from the
-seed, when it loads; nothing unvisited has to run. One system covers the layers' regrowth, burial
-and the Comb, and in co-op only the edits need sending. It needs persistence (Phase 0) first.
+How it works, its first-guess speeds and the full list of what is missing:
+[`../engine/regrowth.md`](../engine/regrowth.md).
+
+- Edits are saved with the world time they were made, show from afar, and are grown over in every
+  layer, catching up when a place loads again.
+- What each layer does: limpets and scouring, heaving, splitting, grafting, the Source's rewriting,
+  huts filling up inside, and things left lying being buried.
+- The five powers, with rubble that obeys the layer, from the console (`/power`). They aren't artifacts yet
+  and cost nothing, and hand tools still dig anything.
+- The Throat's few real caves.
+
+Not built: creatures' reactions and noise, other delvers' failed shelters, the tide's part in Oceania,
+and artifacts from the Source. Co-op: [`multiplayer.md`](multiplayer.md).
 
 ## Open
 

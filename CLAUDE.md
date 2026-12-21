@@ -21,8 +21,8 @@ Which checks are possible depends on the machine:
 | `./gradlew test` | yes | yes |
 | `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | yes | yes, compare runs on the same machine only |
 | `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
-| `./gradlew captureViews [-Pbaseline=DIR] [-Ponly=word,...]` (pictures of fixed views; two views per lower layer, named after it) | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, software rendering, ~8 min for all 69 |
-| `./gradlew recordClip -Pclip=raft-walk\|raft-ride` (a scripted clip of play filmed at 30 fps to `build/clips/NAME.mp4`; needs ffmpeg) | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow |
+| `./gradlew captureViews [-Pbaseline=DIR] [-Ponly=word,...]` (pictures of fixed views; two views per lower layer, named after it) | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, software rendering, ~8 min for all 75 |
+| `./gradlew recordClip -Pclip=raft-walk\|raft-ride\|powers\|floating-rubble\|falling-rubble` (a scripted clip of play filmed at 30 fps to `build/clips/NAME.mp4`; needs ffmpeg) | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow |
 | `./gradlew swaps [-Pfades=off]` (pop-in from level-of-detail swaps along fixed paths: share of the picture changed per frame, worst frames as pictures) | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow |
 | `./gradlew run --args=--flythrough` (frame times) | yes | no: numbers would be meaningless |
 | Playing it | yes | no |

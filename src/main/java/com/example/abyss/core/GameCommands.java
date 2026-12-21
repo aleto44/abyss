@@ -7,6 +7,7 @@ import com.example.abyss.entity.Player;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.ArrayList;
@@ -132,6 +133,46 @@ final class GameCommands {
                 "Shows the breath and the wind where you are, or jumps the world's clock to the start of a stage.",
                 (args, out) -> breath(game.air(), game.player(), args, out),
                 before -> before.isEmpty() ? List.of("eruption", "out", "lull", "in", "warning") : List.of());
+
+        commands.add("grow", List.of("age"), "/grow [days]",
+                "Makes the world this many game days older, so what was dug and built grows over; alone, shows its age.",
+                (args, out) -> {
+                    if (!args.isEmpty()) {
+                        double days;
+                        try {
+                            days = Double.parseDouble(args.getFirst());
+                        } catch (NumberFormatException e) {
+                            throw new UsageException("\"" + args.getFirst() + "\" is not a number of days.");
+                        }
+                        if (!(days >= 0 && days <= 10_000)) {
+                            throw new UsageException("Between 0 and 10000 days: the world can't grow younger.");
+                        }
+                        game.air().setAge(game.air().age() + days * WorldSaver.DAY);
+                    }
+                    out.info(String.format(Locale.ROOT, "The world is %.1f days old.", game.air().age() / WorldSaver.DAY));
+                }, null);
+
+        commands.add("power", List.of(), "/power [cut|blast|dissolve|lift|grow|off]",
+                "Puts a destructive power in your hand: left click uses it instead of mining. Artifacts will do these.",
+                (args, out) -> {
+                    if (!args.isEmpty()) {
+                        String want = args.getFirst().toUpperCase(Locale.ROOT);
+                        Powers.Power found = null;
+                        for (Powers.Power p : Powers.Power.values()) {
+                            found = p.name().equals(want) ? p : found;
+                        }
+                        if (found == null && !want.equals("OFF")) {
+                            throw new UsageException("No power " + args.getFirst() + ": cut, blast, dissolve, lift, grow or off.");
+                        }
+                        game.setPower(found);
+                    }
+                    Powers.Power p = game.power();
+                    out.info(p == null ? "Left click mines a block."
+                            : "Left click " + p.does + ".");
+                }, before -> before.isEmpty() ? List.of("cut", "blast", "dissolve", "lift", "grow", "off") : List.of());
+
+        commands.add("save", "/save", "Saves the world now (it also saves every minute and on closing).",
+                (args, out) -> out.info(game.save() ? "Saving." : "This run keeps no save."));
 
         commands.add("clear", "/clear", "Clears this log.", (args, out) -> console.clear());
     }

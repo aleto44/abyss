@@ -87,7 +87,7 @@ final class WorldShaders {
             case SAND, SALT -> P_SAND;
             case WOOD, BARK, DEADWOOD, ROTWOOD -> P_WOOD;
             case LEAVES, VINE, MOSS -> P_LEAVES;
-            case SANDSTONE, OCHRE, WINDSTONE, SHALE -> P_STRATA;
+            case SANDSTONE, OCHRE, WINDSTONE, SHALE, SHELL -> P_STRATA;
             case RUBBLE -> P_COBBLE;
             case MUSHROOM, FUNGUS, CORAL, STEM, CAP -> P_SOFT;
             case CRYSTAL -> P_CRYSTAL;
@@ -130,7 +130,9 @@ final class WorldShaders {
             out float v_ao;
             out float v_open;
             out vec3 v_local;
-            out vec3 v_normal;
+            // Flat: interpolated, it came out a hair off 1 at some pixels, and the texel hash made
+            // another colour of that.
+            flat out vec3 v_normal;
             out float v_dist;
             out vec3 v_rel;
 
@@ -500,7 +502,7 @@ final class WorldShaders {
             in float v_ao;
             in float v_open;
             in vec3 v_local;
-            in vec3 v_normal;
+            flat in vec3 v_normal;
             in float v_dist;
             in vec3 v_rel;
 
@@ -627,7 +629,8 @@ final class WorldShaders {
                 vec3 normal = n;
                 if (detail > 0.0 && kind != P_PLAIN && v_material != CLOUD) {
                     // Faces at different depths along the normal get different texels.
-                    vec2 q = floor(uv) + dot(block, n) * vec2(17.0, 31.0);
+                    // q has to be whole numbers: hash2 gives an unrelated value for one a hair off.
+                    vec2 q = floor(uv) + round(dot(block, n)) * vec2(17.0, 31.0);
                     float h = texelHeight(kind, q, !top);
                     float fromTop = TEXELS - 1.0 - floor(fract(world.y - 0.001) * TEXELS);
                     vec3 textured = texelColor(kind, v_color.rgb, q, h, !top, fromTop);

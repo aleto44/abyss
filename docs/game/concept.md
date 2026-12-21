@@ -29,7 +29,8 @@ can't see the next one, but once you choose to go on, dropping into it is easy.
 
 - **Getting around.** The first two layers can be walked, down the pit's staircases. Below them
   the abyss is deliberately not walkable end to end: gaps, sheer drops and places out of reach are
-  what artifacts are for, so each find opens more of the world.
+  what artifacts are for, so each find opens more of the world. Every obstacle has several ways
+  past it, brute force included ([`artifacts.md`](artifacts.md#the-sandbox)).
 - **Going up** has no curse or penalty. It is hard only because it is a long climb, and artifacts
   or routes you have established make it faster.
 - **Every layer is an adventure.** The surface layers and the Hanging Gardens teach the basics
@@ -51,15 +52,18 @@ can't see the next one, but once you choose to go on, dropping into it is easy.
 
 ## Death
 
-- **Permadeath.** The character is gone; you start again at the surface as a new delver with
-  basic gear.
-- **The corpse stays**, with everything it carried, so a rescue trip can get it back. The deeper
-  the death, the harder the retrieval, and the more what you learned on the way matters.
+A world's mode decides what death takes, and nothing else: your pack (Casual), your body and its
+augments as well (Normal), or the whole world (Hardcore). The rules are in
+[`modes_and_death.md`](modes_and_death.md).
+
+**The corpse stays**, with what it carried, so a trip back can recover it. The deeper the death, the
+harder that is, and the more what you learned on the way matters.
 
 ## Multiplayer
 
-Optional co-op for up to 8 players in one shared world, with the same hardcore rules: a group that
-dies drops everything.
+Optional co-op for up to 8 players in one shared world, all by that world's mode. Friends can get
+a downed player back up, and share what they know when they are close together. How it will be built:
+[`multiplayer.md`](multiplayer.md).
 
 ## Win condition
 

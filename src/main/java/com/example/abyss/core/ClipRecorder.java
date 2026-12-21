@@ -9,6 +9,7 @@ import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.world.MovingGround;
 import com.example.abyss.world.air.Air;
+import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.water.Rafts;
 
 import java.io.IOException;
@@ -26,7 +27,8 @@ import java.util.Locale;
  * {@code DIR/NAME/00000.png}, ... ; {@code ./gradlew recordClip} then makes them into a video
  * with ffmpeg. It waits for the terrain to finish loading before the first frame.
  * <p>
- * The clips stand the player on one of Oceania's floating logs ({@link #CLIPS}).
+ * The clips ({@link #CLIPS}) stand the player on one of Oceania's floating logs, or fly them at a fixed place,
+ * seen through their own eyes.
  */
 final class ClipRecorder {
 
@@ -38,8 +40,24 @@ final class ClipRecorder {
     private static final float LOOK_X = -430f;
     private static final float LOOK_Z = -5100f;
 
-    /** What the player does for {@code seconds}: input held, and turning (degrees a second). */
-    record Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn) {
+    /**
+     * What the player does for {@code seconds}: input held, and turning (degrees a second, {@code tilt} up);
+     * and the power they use as it begins, or null.
+     */
+    record Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn, float tilt,
+                Powers.Power use) {
+
+        Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn) {
+            this(seconds, forward, strafe, jump, sprint, turn, 0, null);
+        }
+
+        static Step use(Powers.Power power, float seconds) {
+            return new Step(seconds, 0, 0, false, false, 0, 0, power);
+        }
+
+        static Step look(float seconds, float turn, float tilt) {
+            return new Step(seconds, 0, 0, false, false, turn, tilt, null);
+        }
 
         static Step stand(float seconds) {
             return new Step(seconds, 0, 0, false, false, 0);
@@ -62,10 +80,22 @@ final class ClipRecorder {
      * A clip: the world time it starts at; how much clear log (no mushrooms) it needs behind and
      * ahead of where the player starts, along the log; which way the player faces (degrees from
      * along it); the script; and the film camera: its bearing from the log's direction, height
-     * (pitch, down is negative), distance, and how fast it circles (degrees a second).
+     * (pitch, down is negative), distance, and how fast it circles (degrees a second). Or a {@code site}
+     * ({@link #at}) in place of the log and the camera.
      */
     record Clip(String name, float startTime, float clearBehind, float clearAhead, float face, List<Step> script,
-                float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin) {
+                float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin, float[] site) {
+
+        Clip(String name, float startTime, float clearBehind, float clearAhead, float face, List<Step> script,
+             float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin) {
+            this(name, startTime, clearBehind, clearAhead, face, script, cameraBearing, cameraPitch, cameraDistance,
+                    cameraSpin, null);
+        }
+
+        /** A clip flown at x, y, z (feet), yaw, pitch, seen through the player's eyes. */
+        static Clip at(String name, List<Step> script, float... site) {
+            return new Clip(name, 120f, 0, 0, 0, script, 0, 0, 0, 0, site);
+        }
 
         float seconds() {
             float s = 0;
@@ -100,7 +130,29 @@ final class ClipRecorder {
                     new Step(0.45f, 0, -1, false, false, 0),  // and back to the middle
                     Step.hop(),
                     Step.stand(2.0f)),
-                    150f, -15f, 6.5f, -3f));
+                    150f, -15f, 6.5f, -3f),
+            Clip.at("powers", List.of(
+                    Step.stand(0.5f),
+                    Step.use(Powers.Power.BLAST, 3f),
+                    Step.look(0.8f, 0f, 13f),
+                    Step.use(Powers.Power.CUT, 1.6f),
+                    Step.look(0.8f, 45f, -73f),
+                    Step.use(Powers.Power.LIFT, 0.8f),
+                    Step.look(1.2f, 20f, 45f),
+                    Step.use(Powers.Power.LIFT, 1f),
+                    Step.look(0.8f, 40f, -68f),
+                    Step.use(Powers.Power.DISSOLVE, 3f)),
+                    921, -378, -3, 0, -10),
+            Clip.at("floating-rubble", List.of(
+                    Step.stand(0.4f),
+                    Step.use(Powers.Power.BLAST, 16f)),
+                    222, -1721.6f, 140, 0, -7),
+            Clip.at("falling-rubble", List.of(
+                    Step.stand(0.4f),
+                    Step.use(Powers.Power.BLAST, 1.2f),
+                    Step.look(1.5f, 0f, -70f),
+                    Step.stand(7f)),
+                    18, -3000, 0, 0, 0));
     /** A clump of mushrooms keeps this far from the path, middle to middle (its big cap spreads). */
     private static final float CLUMP_CLEARANCE = Rafts.CLUMP_HALF + 3f;
 
@@ -112,6 +164,8 @@ final class ClipRecorder {
     private boolean recording;
     private int frame;
     private float tickTime;
+    private Step current;
+    private Powers.Power use;
 
     ClipRecorder(String name, Path outDir) {
         this.clip = CLIPS.stream().filter(c -> c.name.equals(name)).findFirst()
@@ -127,6 +181,9 @@ final class ClipRecorder {
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+        if (clip.site != null) {
+            return;
         }
         List<Rafts.Log> logs = new ArrayList<>();
         new Rafts(AbyssGame.SEED).floatingNear(LOOK_X, LOOK_Z, 800f, logs);
@@ -172,6 +229,16 @@ final class ClipRecorder {
         if (recording) {
             return;
         }
+        if (clip.site != null) {
+            player.flying = true;
+            player.teleport(clip.site[0], clip.site[1], clip.site[2]);
+            player.yaw = clip.site[3];
+            player.pitch = clip.site[4];
+            settled = loaded ? settled + 1 : 0;
+            recording = settled >= SETTLE_FRAMES;
+            air.setTime(clip.startTime);
+            return;
+        }
         double x = log.x() + Math.cos(log.angle()) * startAlong;
         double z = log.z() + Math.sin(log.angle()) * startAlong;
         settled = loaded ? settled + 1 : 0;
@@ -208,19 +275,38 @@ final class ClipRecorder {
         tickTime += dt;
         for (Step step : clip.script) {
             if (t < step.seconds) {
+                use = step != current ? step.use : use;
+                current = step;
                 input.forward = step.forward;
                 input.strafe = step.strafe;
                 input.jump = step.jump;
                 input.sprint = step.sprint;
                 player.yaw += step.turn * dt;
+                player.pitch += step.tilt * dt;
                 return;
             }
             t -= step.seconds;
         }
     }
 
+    /** The power the script wants used now, once, or null. */
+    Powers.Power takeUse() {
+        Powers.Power now = use;
+        use = null;
+        return now;
+    }
+
+    /** Whether the clip is seen through the player's eyes, so they aren't drawn. */
+    boolean firstPerson() {
+        return clip.site != null;
+    }
+
     /** The film camera for this frame: circling the player's eyes, looking at them. */
     void placeCamera(Vector3 eye, com.example.abyss.render.Camera camera) {
+        if (clip.site != null) {
+            camera.position.set(eye);
+            return;
+        }
         float t = frame * FRAME;
         float yaw = (float) Math.toDegrees(log.angle()) + clip.cameraBearing + clip.cameraSpin * t;
         float yr = yaw * MathUtils.degreesToRadians;
