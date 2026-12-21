@@ -8,10 +8,10 @@ Phases in dependency order: each builds on the one before. The game it builds to
 
 | Phase | State |
 |---|---|
-| 0 Foundation | Done: eleven layers down to the core at −10,000, each with its own hand-shaped generator, streaming, bench spots and capture views. Left: the village, anything that changes over time, artifact placement, persistence |
+| 0 Foundation | Done: eleven layers down to the core at −12,900, each with its own hand-shaped generator, streaming, bench spots and capture views. Left: the village, anything that changes over time, artifact placement, persistence |
 | 1 Rendering | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, the shaft's light, glow and veil, caves dark by how closed in they are, glowing lava and core. Left: shadows |
-| 2 Player | Done: movement, collision, stepping up single blocks, flying, mining and placing. Left: fall damage (landing speed is already recorded) |
-| Design workshops | Not started (below) |
+| 2 Player | Done: movement, collision, stepping up single blocks, gravity for the player and models, flying (double tap Space), head bob, a third-person view with a stand-in figure, mining and placing. Left: fall damage (landing speed is already recorded) |
+| Design workshops | Destruction and regrowth settled ([`destruction_and_regrowth.md`](destruction_and_regrowth.md)); the rest not started (below) |
 | 3 onward | Not started |
 
 ## Design workshops
@@ -25,13 +25,16 @@ design doc (or a section of one) in `docs/game/`.
 | **Ecology and creatures** | For each layer: what lives there, what it eats, what eats it, how it fits that layer's one impossible thing (the lore's layer table already names some life); which creatures are harmless, useful or dangerous, and how a player avoids or uses them rather than fights them | Phase 8 |
 | **Survival** | Which needs the body has (food, water, rest, heat, injuries) and how harsh they are; what can be foraged, cooked or carried on each layer; camps | Phases 2, 3 |
 | **Knowledge** | What a player can learn about each place and creature, how they learn it (watching, the journal, other delvers), and the mechanics that only work once they know it: concrete examples per layer | Phases 6, 8 |
+| **Destruction and regrowth** (settled 2026-12-21, [`destruction_and_regrowth.md`](destruction_and_regrowth.md)) | Left open: regrowth speeds (once trips have a length), each creature's reaction to destruction, what destructive artifacts cost | Phases 0 (regrowth), 6, 7 |
 | **The village economy** | What money is; what the leader pays for each kind of artifact, and whether he eats what you sell; what the store sells besides artifacts (supplies off the ships: food, rope, tools); prices; whether stock is shared between players; what the leader does if you cheat him | Phase 4 |
 
 ## Phase 0 – Foundation (what's left)
 - Build the surface village on the green slope between the pit's lip and the crater wall: streets, scaffolding and half-built houses (a gold-rush town), the port, and the extravagant town hall with the leader's throne room and the larger room behind it ([`lore.md`](lore.md#the-village)).
-- Things that change over time: the breath, the tide, the Boiler's eruptions.
+- Things that change over time: the breath's clock and the wind are built ([`../engine/air.md`](../engine/air.md)), and so are the tide, the whirlpool slackening before an eruption, the eruption's steam and geyser, swimming and water that flows where the player digs ([`../engine/water.md`](../engine/water.md)). The eruption doesn't push or harm anything yet.
+- The Throat's few real caves, four to six down its length on the side the wind can't reach ([`lore.md`](lore.md#the-layers)); its generator makes only hollows so far.
 - Artifact placement, from the artifacts workshop.
-- Persistence: the seed, the player's edits and important objects.
+- Persistence: the seed, the player's edits (with the world time each was made) and important objects.
+- Regrowth: each layer growing back over edited cells and burying what lies there, worked out from elapsed world time when a chunk loads ([`destruction_and_regrowth.md`](destruction_and_regrowth.md)). Needs persistence first.
 
 ## Phase 1 – Rendering (what's left)
 - Shadows in the shaft's light.
@@ -93,8 +96,7 @@ design doc (or a section of one) in `docs/game/`.
 - Controls: contextual hooking, climbing and gliding, accessibility options.
 - Performance: LOD for creatures, memory for deep descents ([`../engine/performance.md`](../engine/performance.md#open-work)).
 - A dev-only cheat menu and test scenes per system.
-- The Comb, a later layer or side branch that rebuilds what you dig ([`lore.md`](lore.md#the-layers)).
-
+- The Comb, a later layer or side branch that rebuilds what you dig ([`lore.md`](lore.md#the-layers)); it runs on the regrowth system.
 ## Development rules
 - No networking before Phase 10.
 - Every new feature must be visible on the player model or in the world itself.

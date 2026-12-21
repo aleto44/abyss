@@ -3,6 +3,7 @@ package com.example.abyss.render;
 import com.example.abyss.model.FineModel;
 import com.example.abyss.model.ModelMesher;
 import com.example.abyss.world.mesh.ChunkMeshData;
+import com.example.abyss.world.voxel.FineBlocks;
 import org.lwjgl.BufferUtils;
 
 import java.nio.IntBuffer;
@@ -20,13 +21,24 @@ import static org.lwjgl.opengl.GL33.*;
  */
 public final class ModelRenderer {
 
-    /** A model standing with its foot at (x, y, z), turned {@code yaw} degrees (0 faces +x, 90 +z). */
+    /**
+     * A model in the world. Its pivot, a point in the model's own cubes (by default the middle of
+     * its bottom, its foot), stands at (x, y, z). About the pivot it is tilted {@code tilt}
+     * degrees about its own z axis (positive swings what is below the pivot towards +x), then
+     * turned {@code yaw} degrees about +y (0 faces +x, 90 +z), and each cube is {@code scale}
+     * blocks across (a quarter block unless set).
+     */
     public static final class Instance {
         public final FineModel model;
         public double x;
         public double y;
         public double z;
         public float yaw;
+        public float tilt;
+        public float pivotX;
+        public float pivotY;
+        public float pivotZ;
+        public float scale = FineBlocks.CUBE;
 
         public Instance(FineModel model, double x, double y, double z, float yaw) {
             this.model = model;
@@ -34,6 +46,8 @@ public final class ModelRenderer {
             this.y = y;
             this.z = z;
             this.yaw = yaw;
+            pivotX = model.sizeX * 0.5f;
+            pivotZ = model.sizeZ * 0.5f;
         }
     }
 
@@ -84,18 +98,26 @@ public final class ModelRenderer {
         return gpu;
     }
 
-    /** Column-major turn about +y by {@code yaw} degrees, the same way the camera's yaw turns. */
-    private float[] rotation(float yaw) {
+    /**
+     * Column-major turn: a tilt of {@code tilt} degrees about z (+x towards +y, so what hangs below
+     * the pivot swings towards +x), then a turn about +y by {@code yaw} degrees, the same way the
+     * camera's yaw turns (+x towards +z).
+     */
+    static float[] rotation(float yaw, float tilt, float[] rotation) {
         double a = Math.toRadians(yaw);
         float c = (float) Math.cos(a);
         float s = (float) Math.sin(a);
-        // x' = c x - s z, z' = s x + c z: +x turns towards +z as yaw grows.
-        rotation[0] = c;
-        rotation[1] = 0;
-        rotation[2] = s;
-        rotation[3] = 0;
-        rotation[4] = 1;
-        rotation[5] = 0;
+        double b = Math.toRadians(tilt);
+        float ct = (float) Math.cos(b);
+        float st = (float) Math.sin(b);
+        // Turn * tilt, column by column: the tilt's columns (ct, st, 0), (-st, ct, 0), (0, 0, 1)
+        // turned by x' = c x - s z, z' = s x + c z.
+        rotation[0] = c * ct;
+        rotation[1] = st;
+        rotation[2] = s * ct;
+        rotation[3] = -c * st;
+        rotation[4] = ct;
+        rotation[5] = -s * st;
         rotation[6] = -s;
         rotation[7] = 0;
         rotation[8] = c;
@@ -114,7 +136,6 @@ public final class ModelRenderer {
         if (instances.isEmpty()) {
             return;
         }
-        glUniform1f(uScale, 0.25f);
         if (uChunkOrigin >= 0) {
             glUniform3f(uChunkOrigin, 0f, 0f, 0f);
         }
@@ -134,8 +155,9 @@ public final class ModelRenderer {
             }
             glBindVertexArray(gpu.vao);
             glUniform3f(uChunkOffset, ox, oy, oz);
-            glUniform3f(uPivot, in.model.sizeX * 0.5f, 0f, in.model.sizeZ * 0.5f);
-            glUniformMatrix3fv(uRotation, false, rotation(in.yaw));
+            glUniform3f(uPivot, in.pivotX, in.pivotY, in.pivotZ);
+            glUniformMatrix3fv(uRotation, false, rotation(in.yaw, in.tilt, rotation));
+            glUniform1f(uScale, in.scale);
             glDrawElements(GL_TRIANGLES, gpu.quads * 6, GL_UNSIGNED_INT, 0L);
             drawn++;
         }

@@ -167,12 +167,7 @@ public final class OceanRenderer {
     /** Half the side of the sea plane: far enough that its edge sits on the horizon. */
     private static final float SEA_EXTENT = 80_000f;
 
-    /** Advances the waves. */
-    public void tick(float dt) {
-        time = (time + dt) % 3600f;
-    }
-
-    /** Sets the wave time directly (for pictures that must come out the same every run). */
+    /** Sets the waves' time: the world's ({@link com.example.abyss.world.air.Air}). */
     public void setTime(float seconds) {
         time = seconds;
     }

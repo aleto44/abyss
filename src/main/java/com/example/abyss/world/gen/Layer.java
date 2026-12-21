@@ -16,16 +16,16 @@ public enum Layer {
     FOREST_DEPTHS(-800, -1500),
     HANGING_GARDENS(-1500, -2500),
     THE_THROAT(-2500, -4000),
-    CLOUD_FLOOR(-4000, -4800),
-    THE_SPLINTERS(-4800, -5800),
-    UPSIDE_DOWN_FOREST(-5800, -6600),
-    OCEANIA(-6600, -7400),
-    THE_DRAIN(-7400, -8400),
-    THE_BOILER(-8400, -9400),
-    THE_SOURCE(-9400, -10000);
+    CLOUD_FLOOR(-4000, -6600),
+    THE_SPLINTERS(-6600, -7200),
+    UPSIDE_DOWN_FOREST(-7200, -8100),
+    OCEANIA(-8100, -10300),
+    THE_DRAIN(-10300, -11300),
+    THE_BOILER(-11300, -12300),
+    THE_SOURCE(-12300, -12900);
 
     /** The bottom of the world: solid rock below. */
-    public static final int BOTTOM = -10000;
+    public static final int BOTTOM = -12900;
 
     /** Inclusive upper bound (closer to the surface, higher / less negative). */
     private final int yStart;
@@ -59,5 +59,62 @@ public enum Layer {
             return values()[0];
         }
         return values()[values().length - 1];
+    }
+
+    /** The layer's name as a player would write it: "Hanging Gardens", "The Edge". */
+    public String displayName() {
+        StringBuilder out = new StringBuilder();
+        for (String word : name().split("_")) {
+            if (!out.isEmpty()) {
+                out.append(' ');
+            }
+            out.append(word.charAt(0)).append(word.substring(1).toLowerCase(java.util.Locale.ROOT));
+        }
+        return out.toString();
+    }
+
+    /**
+     * The layers a player's words could mean, ignoring case, spaces, underscores, dashes and a
+     * leading "the": an exact name first ("the edge", "hanging_gardens"), else every layer whose
+     * name starts with the words ("forest", "cloud"), else every one that contains them
+     * ("gardens", "down"). Several layers back means the words were ambiguous; none,
+     * that nothing matched. A number 1–12 is the layer's position from the top.
+     */
+    public static java.util.List<Layer> find(String words) {
+        String want = squash(words);
+        java.util.List<Layer> out = new java.util.ArrayList<>();
+        if (want.isEmpty()) {
+            return out;
+        }
+        if (want.chars().allMatch(Character::isDigit) && want.length() <= 2) {
+            int index = Integer.parseInt(want) - 1;
+            if (index >= 0 && index < values().length) {
+                out.add(values()[index]);
+            }
+            return out;
+        }
+        for (Layer l : values()) {
+            if (squash(l.name()).equals(want)) {
+                return java.util.List.of(l);
+            }
+        }
+        for (Layer l : values()) {
+            if (squash(l.name()).startsWith(want)) {
+                out.add(l);
+            }
+        }
+        if (out.isEmpty()) {
+            for (Layer l : values()) {
+                if (squash(l.name()).contains(want)) {
+                    out.add(l);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String squash(String words) {
+        String s = words.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return s.startsWith("the") && s.length() > 3 ? s.substring(3) : s;
     }
 }

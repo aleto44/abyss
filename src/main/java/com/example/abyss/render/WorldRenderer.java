@@ -1,8 +1,10 @@
 package com.example.abyss.render;
 
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.LongArray;
 import com.badlogic.gdx.utils.LongMap;
 import com.badlogic.gdx.utils.Queue;
+import com.example.abyss.world.air.Air;
 import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkConnectivity;
@@ -31,6 +33,11 @@ import static org.lwjgl.opengl.GL33.*;
  * <p>
  * Distant terrain ({@link LodMeshes}) is drawn after the near chunks with the same shader,
  * scaled up per level, skipping every part that finer terrain already covers.
+ * <p>
+ * A swap between levels of detail fades over {@link #FADE_SECONDS}: a near chunk drawn for the
+ * first time, or unloaded, is drawn with the fade shader ({@link WorldShaders#FRAGMENT_FADE}),
+ * showing a growing (or shrinking) share of its pixels while the distant terrain it replaces
+ * (or that replaces it) shows the rest.
  */
 public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
 
@@ -39,6 +46,10 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** Worst case: a 3D checkerboard exposes 6 faces on half the blocks of a chunk. */
     private static final int MAX_QUADS_PER_CHUNK = Chunk.VOLUME / 2 * 6;
     private static final long UPLOAD_BUDGET_NANOS = 2_000_000L;
+    /** How long a swap between levels of detail takes. */
+    static final float FADE_SECONDS = 0.6f;
+    /** {@code appearAt} of a chunk that doesn't fade in. */
+    private static final float LONG_AGO = -1e9f;
 
     private static final class GpuChunk {
         final long pos;
@@ -55,6 +66,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         int fineQuads;
         int bytes;
         int[] plants = new int[0];
+        /** When it was first uploaded, and when it was unloaded, on the renderer's clock. */
+        float appearAt = LONG_AGO;
+        float diedAt;
+        /** Whether it was inside the level-0 region at the last check. */
+        boolean inRegion = true;
 
         GpuChunk(long pos) {
             this.pos = pos;
@@ -78,6 +94,17 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     private final int uChunkOrigin;
     /** Seconds, for moving water. */
     private float time;
+    private Air air;
+    private final float[] cameraWind = new float[3];
+    /** The pit's waterfall sheets, drawn as ribbons, and their spray; null until {@link #setWaterfalls}. */
+    private WaterfallRenderer waterfalls;
+    private SprayRenderer spray;
+    /** Oceania's moving sea surface, made the first time the camera is near it. */
+    private OceaniaRenderer oceania;
+    private SteamRenderer steam;
+    private RaftRenderer rafts;
+    private float windX;
+    private float windZ;
     private final int uScale;
     private final int uRotation;
     private final int uPivot;
@@ -95,6 +122,66 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     private OceanRenderer ocean;
     private SceneTarget sceneTarget;
     private final LodMeshes lod;
+
+    /** The fade shader and its uniforms (see {@link WorldShaders#FRAGMENT_FADE}). */
+    private final GlShader fadeShader;
+    private final WorldUniforms fadeUniforms;
+    private final int fViewProj;
+    private final int fChunkOffset;
+    private final int fChunkOrigin;
+    private final int fScale;
+    private final int fRotation;
+    private final int fPivot;
+    private final int fModel;
+    private final int fCamera;
+    private final int fFade;
+    /** Water's view of the scene behind it, for each of the two terrain shaders. */
+    private final SeeThrough seeThrough;
+    private final SeeThrough fadeSeeThrough;
+    private int sceneColorCopy;
+    private int sceneDepthCopy;
+    private boolean fades = true;
+    private final long clockStart = System.nanoTime();
+    /** Seconds since the renderer was made, read once a frame, for fades. */
+    private float clock;
+    /** Set by {@link #setClock}: the clock no longer follows real time. */
+    private boolean manualClock;
+    /** Near chunks drawn this frame that are still fading in. */
+    private final Array<GpuChunk> fadingNear = new Array<>(false, 64);
+    /** Unloaded near chunks fading out; freed once they have. */
+    private final Array<GpuChunk> dyingNear = new Array<>(false, 64);
+    /**
+     * Near chunks that left the level-0 region: drawn whole until the distant chunk over them
+     * has arrived ({@link #KEPT}), then fading out over it.
+     */
+    private final Array<GpuChunk> leavingNear = new Array<>(false, 64);
+    /** Chunks going out this frame and in view: {@link #dyingNear} and {@link #leavingNear}. */
+    private final Array<GpuChunk> goingNear = new Array<>(false, 64);
+    /** What changed this frame, for {@code SwapRecorder}: counts by kind. */
+    final int[] events = new int[16];
+    static final String[] EVENT_NAMES = {"nearNew", "nearRemesh", "nearRemoved", "nearLeft", "nearBack",
+            "nearHanded", "lodNew", "lodRemesh", "lodRemovedFading", "lodRemovedQuiet", "octIn", "octOut", "lodEmpty"};
+
+    private float lastCamX, lastCamY, lastCamZ;
+    /** Distance from the camera of each near chunk uploaded for the first time, for {@code SwapRecorder}. */
+    public final com.badlogic.gdx.utils.FloatArray arrivals = new com.badlogic.gdx.utils.FloatArray();
+
+    /** The events since the last upload, as text. */
+    public String frameEvents() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < EVENT_NAMES.length; i++) {
+            int n = events[i] + lod.events[i];
+            if (n > 0) {
+                b.append(EVENT_NAMES[i]).append('=').append(n).append(' ');
+            }
+        }
+        return b.toString();
+    }
+
+    /** {@code diedAt} of a chunk kept until distant terrain takes over from it. */
+    private static final float KEPT = Float.POSITIVE_INFINITY;
+    private int frameDrawCalls;
+    private long frameQuads;
 
     private final VisibilityWalk walk = new VisibilityWalk();
     private final LongArray visible = new LongArray(4096);
@@ -114,10 +201,24 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         uModel = shader.uniform("u_model");
         uCamera = shader.uniform("u_camera");
         uniforms = new WorldUniforms(shader);
+        fadeShader = new GlShader(WorldShaders.VERTEX, WorldShaders.FRAGMENT_FADE);
+        fViewProj = fadeShader.uniform("u_viewProj");
+        fChunkOffset = fadeShader.uniform("u_chunkOffset");
+        fChunkOrigin = fadeShader.uniform("u_chunkOrigin");
+        fScale = fadeShader.uniform("u_scale");
+        fRotation = fadeShader.uniform("u_rotation");
+        fPivot = fadeShader.uniform("u_pivot");
+        fModel = fadeShader.uniform("u_model");
+        fCamera = fadeShader.uniform("u_camera");
+        fFade = fadeShader.uniform("u_fade");
+        fadeUniforms = new WorldUniforms(fadeShader);
+        seeThrough = new SeeThrough(shader);
+        fadeSeeThrough = new SeeThrough(fadeShader);
         indexBuffer = createQuadIndexBuffer();
         models = new ModelRenderer(indexBuffer);
         lod = new LodMeshes(indexBuffer);
         lod.setL0Displayed(this::isNearChunkDisplayed);
+        lod.setL0Uploaded(gpuChunks::containsKey);
     }
 
     private LongPredicate nearMeshed = pos -> false;
@@ -197,6 +298,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             return;
         }
         shadows.update(camera);
+        if (rafts != null && air != null) {
+            rafts.update(camera, air);
+        }
         shadows.begin();
         float half = Chunk.SIZE / 2f;
         float radius = half * 1.7321f;
@@ -225,6 +329,10 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             }
             models.draw(camera, shadows.uChunkOffset, -1, shadows.uScale, shadows.uRotation, shadows.uPivot, -1,
                     ShadowMap.RADIUS[i] * 1.5f);
+            if (rafts != null && air != null) {
+                rafts.drawShadows(camera, shadows.uChunkOffset, shadows.uScale, shadows.uRotation, shadows.uPivot,
+                        ShadowMap.RADIUS[i] * 1.5f);
+            }
             // Distant terrain casts too where the cascade reaches past near chunks.
             if (ShadowMap.RADIUS[i] > 200f) {
                 lod.drawShadowCasters(camera, shadows, i);
@@ -274,6 +382,15 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         return lastStats;
     }
 
+    /**
+     * Whether swaps between levels of detail fade. Captured pictures turn it off, so none is
+     * caught halfway.
+     */
+    public void setFades(boolean fades) {
+        this.fades = fades;
+        lod.setFades(fades);
+    }
+
     /** Whether any near or distant mesh is still waiting to go to the GPU, as of now. */
     public boolean hasPendingUploads() {
         return pendingUploads.size > 0 || lod.pendingCount() > 0;
@@ -299,22 +416,111 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     @Override
     public void removeMesh(long pos) {
         pendingUploads.remove(pos);
-        deleteGpuChunk(pos);
+        GpuChunk chunk = gpuChunks.remove(pos);
+        if (chunk == null) {
+            return;
+        }
+        // Out of range: the distant terrain taking its place is drawn whole at once, and the
+        // chunk fades out over it.
+        boolean leaving = leavingNear.removeValue(chunk, true);
+        events[2]++;
+        if (fades) {
+            if (!leaving || chunk.diedAt == KEPT) {
+                chunk.diedAt = clock;
+            }
+            dyingNear.add(chunk);
+        } else {
+            release(chunk);
+        }
+    }
+
+    /**
+     * Notices near chunks leaving and re-entering the level-0 region. One that leaves stays
+     * drawn until the distant chunk over it has arrived, then fades out over it while that
+     * fades in; one that comes back fades in while the distant octant over it fades out.
+     */
+    private void trackRegion(LodLayout layout, boolean drawLod) {
+        for (GpuChunk chunk : gpuChunks.values()) {
+            boolean in = layout.inRegion(0, ChunkPos.x(chunk.pos), ChunkPos.y(chunk.pos), ChunkPos.z(chunk.pos));
+            if (in == chunk.inRegion) {
+                continue;
+            }
+            chunk.inRegion = in;
+            if (!in) {
+                chunk.diedAt = KEPT;
+                leavingNear.add(chunk);
+                events[3]++;
+            } else if (leavingNear.removeValue(chunk, true)) {
+                // Picks up where its fade out had got to (whole, if it hadn't begun).
+                chunk.appearAt = clock - (1f - goneShare(chunk)) * FADE_SECONDS;
+            } else {
+                chunk.appearAt = fades ? clock : LONG_AGO;
+            }
+            if (in) {
+                events[4]++;
+            }
+        }
+        for (int i = leavingNear.size - 1; i >= 0; i--) {
+            GpuChunk chunk = leavingNear.get(i);
+            if (chunk.diedAt == KEPT && (!drawLod || lod.hasArrived(1, Math.floorDiv(ChunkPos.x(chunk.pos), 2),
+                    Math.floorDiv(ChunkPos.y(chunk.pos), 2), Math.floorDiv(ChunkPos.z(chunk.pos), 2)))) {
+                chunk.diedAt = fades ? clock : LONG_AGO;
+                events[5]++;
+            }
+            if (chunk.diedAt != KEPT && clock - chunk.diedAt >= FADE_SECONDS) {
+                leavingNear.removeIndex(i);
+            }
+        }
+    }
+
+    /** How far a going chunk has faded out, 0..1 (0 while kept). */
+    private float goneShare(GpuChunk chunk) {
+        return chunk.diedAt == KEPT ? 0f : Math.max(0f, Math.min(1f, (clock - chunk.diedAt) / FADE_SECONDS));
     }
 
     private void deleteGpuChunk(long pos) {
         GpuChunk chunk = gpuChunks.remove(pos);
         if (chunk != null) {
-            glDeleteVertexArrays(chunk.vao);
-            glDeleteBuffers(chunk.vbo);
-            gpuBytes -= chunk.bytes;
+            release(chunk);
         }
     }
 
-    /** Uploads queued meshes until the time budget runs out, then distant-terrain meshes. */
+    private void release(GpuChunk chunk) {
+        glDeleteVertexArrays(chunk.vao);
+        glDeleteBuffers(chunk.vbo);
+        gpuBytes -= chunk.bytes;
+    }
+
+    /**
+     * Reads the clock for this frame's fades, then uploads queued meshes until the time budget
+     * runs out, then distant-terrain meshes.
+     */
     public void uploadPending() {
+        if (!manualClock) {
+            clock = (System.nanoTime() - clockStart) / 1e9f;
+        }
+        java.util.Arrays.fill(events, 0);
+        java.util.Arrays.fill(lod.events, 0);
         uploadNear();
-        lod.uploadPending();
+        lod.uploadPending(clock);
+    }
+
+    /**
+     * Sets the clock fades run on, in seconds, and keeps it there instead of following real
+     * time: for recordings that step time by a fixed amount a frame.
+     */
+    public void setClock(float seconds) {
+        manualClock = true;
+        clock = seconds;
+    }
+
+    /** Whether some swap between levels of detail was still fading in the last frame drawn. */
+    public boolean hasFades() {
+        return fadingNear.size > 0 || dyingNear.size > 0 || leavingNear.size > 0 || lod.hasFades();
+    }
+
+    private boolean isFadingIn(GpuChunk chunk) {
+        return chunk.appearAt > clock - FADE_SECONDS;
     }
 
     private void uploadNear() {
@@ -345,6 +551,12 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
             glBindVertexArray(0);
             gpuChunks.put(pos, chunk);
+            chunk.appearAt = fades ? clock : LONG_AGO;
+            events[0]++;
+            float dx = chunk.originX + 16 - lastCamX, dy = chunk.originY + 16 - lastCamY, dz = chunk.originZ + 16 - lastCamZ;
+            arrivals.add((float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+        } else {
+            events[1]++;
         }
         int[] vertices = mesh.vertices();
         if (staging.capacity() < vertices.length) {
@@ -369,14 +581,38 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     // Drawing
     // ------------------------------------------------------------------
 
-    /** Moves water on. */
-    public void tick(float dt) {
-        time = (time + dt) % 3600f;
+    /** Draws these waterfall sheets as ribbons from now on (their blocks have no faces). */
+    public void setWaterfalls(java.util.List<com.example.abyss.world.gen.island.Waterfalls.Sheet> sheets) {
+        if (waterfalls != null) {
+            waterfalls.dispose();
+            spray.dispose();
+        }
+        waterfalls = new WaterfallRenderer(sheets);
+        spray = new SprayRenderer(sheets);
     }
 
-    /** Sets the water's time directly (for pictures that must come out the same every run). */
-    public void setTime(float seconds) {
-        time = seconds;
+    /** Steam and mist for the world with this seed: the Boiler's vents, the eruption, the geyser, sea mist. */
+    public void setSteam(long seed) {
+        if (steam != null) {
+            steam.dispose();
+        }
+        steam = new SteamRenderer(seed);
+    }
+
+    /** Oceania's floating rafts for the world with this seed, riding the waves ({@link RaftRenderer}). */
+    public void setRafts(long seed) {
+        if (rafts != null) {
+            rafts.dispose();
+        }
+        rafts = new RaftRenderer(seed, indexBuffer);
+    }
+
+    /**
+     * The world's clock and wind ({@link Air}): water, plants and spray move on its time, plants
+     * lean with the wind at the camera, spray drifts with the wind where it is.
+     */
+    public void setAir(Air air) {
+        this.air = air;
     }
 
     /**
@@ -384,10 +620,37 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
      * set, the distant terrain beyond it.
      */
     public void render(Camera camera, Atmosphere atmosphere, LodLayout layout, boolean drawLod) {
+        if (air != null) {
+            time = air.drawTime();
+            air.wind(camera.position.x, camera.position.y, camera.position.z, cameraWind);
+            windX = cameraWind[0];
+            windZ = cameraWind[2];
+        }
         lod.setLayout(layout);
+        lastCamX = camera.position.x;
+        lastCamY = camera.position.y;
+        lastCamZ = camera.position.z;
         collectVisible(camera, layout);
         if (drawLod) {
-            lod.collectVisible(camera);
+            lod.collectVisible(camera, clock);
+        }
+        fadingNear.clear();
+        trackRegion(layout, drawLod);
+        goingNear.clear();
+        for (int i = 0; i < leavingNear.size; i++) {
+            GpuChunk chunk = leavingNear.get(i);
+            if (isInFrustum(camera, ChunkPos.x(chunk.pos), ChunkPos.y(chunk.pos), ChunkPos.z(chunk.pos))) {
+                goingNear.add(chunk);
+            }
+        }
+        for (int i = dyingNear.size - 1; i >= 0; i--) {
+            GpuChunk chunk = dyingNear.get(i);
+            if (clock - chunk.diedAt >= FADE_SECONDS) {
+                release(chunk);
+                dyingNear.removeIndex(i);
+            } else if (isInFrustum(camera, ChunkPos.x(chunk.pos), ChunkPos.y(chunk.pos), ChunkPos.z(chunk.pos))) {
+                goingNear.add(chunk);
+            }
         }
 
         shader.use();
@@ -398,6 +661,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         glUniform3f(uPivot, 0f, 0f, 0f);
         glUniform1i(uModel, 0);
         glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
+        seeThrough.set(false, camera, 0, 0);
 
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(camera.depthFunc());
@@ -407,59 +671,42 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         glFrontFace(GL_CCW);
         glDisable(GL_BLEND);
 
-        int drawCalls = 0;
-        long quads = 0;
+        frameDrawCalls = 0;
+        frameQuads = 0;
         int drawn = 0;
         for (int i = 0; i < visible.size; i++) {
             GpuChunk chunk = gpuChunks.get(visible.get(i));
             if (chunk == null) {
                 continue;
             }
-            int[] border = chunk.borderStart;
-            int sides = drawLod && border[6] > border[0] ? distantSides(chunk.pos, layout) : 0;
-            if (chunk.opaqueQuads == 0 && sides == 0) {
+            if (isFadingIn(chunk)) {
+                fadingNear.add(chunk);
                 continue;
             }
-            bindChunk(chunk, camera);
-            // The chunk's own faces, then the borders of sides that meet distant terrain;
-            // a side's border directly after the previous range joins it in one call.
-            int runStart = 0;
-            int runEnd = chunk.opaqueQuads;
-            for (int d = 0; d < 6; d++) {
-                if ((sides & (1 << d)) == 0 || border[d] == border[d + 1]) {
-                    continue;
-                }
-                if (border[d] != runEnd) {
-                    drawCalls += drawQuads(runStart, runEnd);
-                    quads += runEnd - runStart;
-                    runStart = border[d];
-                }
-                runEnd = border[d + 1];
+            if (drawNearOpaque(chunk, camera, layout, drawLod, uChunkOffset, uChunkOrigin)) {
+                drawn++;
             }
-            drawCalls += drawQuads(runStart, runEnd);
-            quads += runEnd - runStart;
-            drawn++;
         }
         // Fine blocks' cubes: positions in quarter blocks.
         glUniform1f(uScale, FINE_SCALE);
         for (int i = 0; i < visible.size; i++) {
             GpuChunk chunk = gpuChunks.get(visible.get(i));
-            if (chunk == null || chunk.fineQuads == 0) {
+            if (chunk == null || chunk.fineQuads == 0 || isFadingIn(chunk)) {
                 continue;
             }
-            glBindVertexArray(chunk.vao);
-            glUniform3f(uChunkOffset, chunk.originX - camera.position.x,
-                    chunk.originY - camera.position.y, chunk.originZ - camera.position.z);
-            glUniform3f(uChunkOrigin, chunk.originX / FINE_SCALE, chunk.originY / FINE_SCALE, chunk.originZ / FINE_SCALE);
-            drawCalls += drawQuads(chunk.fineStart, chunk.fineStart + chunk.fineQuads);
-            quads += chunk.fineQuads;
+            drawFine(chunk, camera, uChunkOffset, uChunkOrigin);
         }
         glUniform1f(uScale, 1f);
         models.draw(camera, uChunkOffset, uChunkOrigin, uScale, uRotation, uPivot, uModel, MODEL_DISTANCE);
+        if (rafts != null && air != null) {
+            rafts.update(camera, air);
+            rafts.draw(camera, uChunkOffset, uChunkOrigin, uScale, uRotation, uPivot, uModel);
+        }
         if (drawLod) {
             lod.drawOpaque(camera, uChunkOffset, uChunkOrigin, uScale);
             glUniform1f(uScale, 1f);
         }
+        drawFades(camera, atmosphere, layout, drawLod, false);
         if (plantsOn) {
             drawPlants(camera, atmosphere);
         }
@@ -469,7 +716,19 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             shader.use();
             glDepthFunc(camera.depthFunc());
         }
+        if (air != null && OceaniaRenderer.inView(camera)) {
+            if (oceania == null) {
+                oceania = new OceaniaRenderer();
+            }
+            oceania.draw(camera, atmosphere, air, sceneTarget != null ? sceneTarget.copyDepth() : 0, shadows, shadowsDrawn);
+            shader.use();
+            glDepthFunc(camera.depthFunc());
+        }
 
+        // Water shows the scene behind it from copies of what is drawn so far.
+        sceneDepthCopy = sceneTarget != null ? sceneTarget.copyDepth() : 0;
+        sceneColorCopy = sceneDepthCopy != 0 ? sceneTarget.copyColor() : 0;
+        seeThrough.set(sceneColorCopy != 0, camera, sceneColorCopy, sceneDepthCopy);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(false);
@@ -480,15 +739,24 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         for (int i = visible.size - 1; i >= 0; i--) {
             GpuChunk chunk = gpuChunks.get(visible.get(i));
-            if (chunk == null || chunk.transparentQuads == 0) {
+            if (chunk == null || chunk.transparentQuads == 0 || isFadingIn(chunk)) {
                 continue;
             }
-            bindChunk(chunk, camera);
-            glDrawElementsBaseVertex(GL_TRIANGLES, chunk.transparentQuads * 6, GL_UNSIGNED_INT, 0L,
-                    chunk.borderStart[6] * 4);
-            drawCalls++;
-            quads += chunk.transparentQuads;
+            bindChunk(chunk, camera, uChunkOffset, uChunkOrigin);
+            drawTransparent(chunk);
         }
+        drawFades(camera, atmosphere, layout, drawLod, true);
+        if (waterfalls != null) {
+            waterfalls.draw(camera, atmosphere, time, shadows, shadowsDrawn);
+            if (air != null) {
+                spray.draw(camera, atmosphere, air, shadows, shadowsDrawn);
+            }
+        }
+        if (steam != null && air != null) {
+            steam.draw(camera, atmosphere, air, sceneDepthCopy, shadows, shadowsDrawn);
+        }
+        int drawCalls = frameDrawCalls;
+        long quads = frameQuads;
         glDepthMask(true);
         glDisable(GL_BLEND);
         // LibGDX's 2D batches assume culling is off.
@@ -502,6 +770,107 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                 lod.gpuChunks, lod.gpuBytes,
                 lodDrawn ? lod.drawnChunks : 0, lodDrawn ? lod.drawCalls : 0, lodDrawn ? lod.drawnQuads : 0,
                 lod.pendingCount());
+    }
+
+    /**
+     * Draws a near chunk's own opaque faces, then the borders of sides that meet distant
+     * terrain; a side's border directly after the previous range joins it in one call.
+     *
+     * @return whether anything was drawn
+     */
+    private boolean drawNearOpaque(GpuChunk chunk, Camera camera, LodLayout layout, boolean drawLod,
+                                   int offsetLocation, int originLocation) {
+        int[] border = chunk.borderStart;
+        int sides = drawLod && border[6] > border[0] ? distantSides(chunk.pos, layout) : 0;
+        if (chunk.opaqueQuads == 0 && sides == 0) {
+            return false;
+        }
+        bindChunk(chunk, camera, offsetLocation, originLocation);
+        int runStart = 0;
+        int runEnd = chunk.opaqueQuads;
+        for (int d = 0; d < 6; d++) {
+            if ((sides & (1 << d)) == 0 || border[d] == border[d + 1]) {
+                continue;
+            }
+            if (border[d] != runEnd) {
+                countDraw(runStart, runEnd);
+                runStart = border[d];
+            }
+            runEnd = border[d + 1];
+        }
+        countDraw(runStart, runEnd);
+        return true;
+    }
+
+    /** Draws a near chunk's fine blocks' cubes; the scale uniform must already be {@link #FINE_SCALE}. */
+    private void drawFine(GpuChunk chunk, Camera camera, int offsetLocation, int originLocation) {
+        glBindVertexArray(chunk.vao);
+        glUniform3f(offsetLocation, chunk.originX - camera.position.x,
+                chunk.originY - camera.position.y, chunk.originZ - camera.position.z);
+        glUniform3f(originLocation, chunk.originX / FINE_SCALE, chunk.originY / FINE_SCALE, chunk.originZ / FINE_SCALE);
+        countDraw(chunk.fineStart, chunk.fineStart + chunk.fineQuads);
+    }
+
+    /** Draws a bound near chunk's see-through quads. */
+    private void drawTransparent(GpuChunk chunk) {
+        glDrawElementsBaseVertex(GL_TRIANGLES, chunk.transparentQuads * 6, GL_UNSIGNED_INT, 0L,
+                chunk.borderStart[6] * 4);
+        frameDrawCalls++;
+        frameQuads += chunk.transparentQuads;
+    }
+
+    private void countDraw(int start, int end) {
+        frameDrawCalls += drawQuads(start, end);
+        frameQuads += Math.max(0, end - start);
+    }
+
+    /**
+     * Draws everything in the middle of a swap between levels of detail with the fade shader:
+     * near chunks fading in, unloaded near chunks fading out, and distant terrain doing either.
+     * With {@code transparent}, their see-through quads instead of their opaque ones. Leaves the
+     * normal shader in use.
+     */
+    private void drawFades(Camera camera, Atmosphere atmosphere, LodLayout layout, boolean drawLod, boolean transparent) {
+        boolean distant = drawLod && lod.hasFades();
+        if (fadingNear.size == 0 && goingNear.size == 0 && !distant) {
+            return;
+        }
+        fadeShader.use();
+        glUniformMatrix4fv(fViewProj, false, camera.viewProjection.val);
+        fadeUniforms.set(atmosphere, time, shadows, shadowsDrawn);
+        glUniformMatrix3fv(fRotation, false, ShadowMap.IDENTITY);
+        glUniform3f(fPivot, 0f, 0f, 0f);
+        glUniform1i(fModel, 0);
+        glUniform3f(fCamera, camera.position.x, camera.position.y, camera.position.z);
+        fadeSeeThrough.set(transparent && sceneColorCopy != 0, camera, sceneColorCopy, sceneDepthCopy);
+        glUniform1f(fScale, 1f);
+        for (int pass = 0; pass < 2; pass++) {
+            Array<GpuChunk> chunks = pass == 0 ? fadingNear : goingNear;
+            for (int i = 0; i < chunks.size; i++) {
+                GpuChunk chunk = chunks.get(i);
+                float progress = pass == 0 ? Math.min(1f, (clock - chunk.appearAt) / FADE_SECONDS) : goneShare(chunk);
+                glUniform2f(fFade, progress, pass == 0 ? 1f : 0f);
+                if (transparent) {
+                    if (chunk.transparentQuads > 0) {
+                        bindChunk(chunk, camera, fChunkOffset, fChunkOrigin);
+                        drawTransparent(chunk);
+                    }
+                    continue;
+                }
+                // A chunk going out draws no borders: the distant terrain now beside it has its own.
+                drawNearOpaque(chunk, camera, layout, drawLod && pass == 0, fChunkOffset, fChunkOrigin);
+                if (chunk.fineQuads > 0) {
+                    glUniform1f(fScale, FINE_SCALE);
+                    drawFine(chunk, camera, fChunkOffset, fChunkOrigin);
+                    glUniform1f(fScale, 1f);
+                }
+            }
+        }
+        if (distant) {
+            lod.drawFades(camera, fChunkOffset, fChunkOrigin, fScale, fFade, transparent);
+            glUniform1f(fScale, 1f);
+        }
+        shader.use();
     }
 
     /** Gathers the plants of visible chunks within reach and draws them. */
@@ -523,7 +892,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             }
             plants.gather(chunk.plants, ox, oy, oz);
         }
-        plants.draw(camera, atmosphere, time, shadows, shadowsDrawn);
+        plants.draw(camera, atmosphere, time, windX, windZ, shadows, shadowsDrawn);
     }
 
     /**
@@ -556,13 +925,13 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         return 1;
     }
 
-    private void bindChunk(GpuChunk chunk, Camera camera) {
+    private static void bindChunk(GpuChunk chunk, Camera camera, int offsetLocation, int originLocation) {
         glBindVertexArray(chunk.vao);
-        glUniform3f(uChunkOffset,
+        glUniform3f(offsetLocation,
                 chunk.originX - camera.position.x,
                 chunk.originY - camera.position.y,
                 chunk.originZ - camera.position.z);
-        glUniform3f(uChunkOrigin, chunk.originX, chunk.originY, chunk.originZ);
+        glUniform3f(originLocation, chunk.originX, chunk.originY, chunk.originZ);
     }
 
     private void collectVisible(Camera camera, LodLayout layout) {
@@ -726,11 +1095,70 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             glDeleteBuffers(chunk.vbo);
         }
         gpuChunks.clear();
+        for (GpuChunk chunk : dyingNear) {
+            release(chunk);
+        }
+        dyingNear.clear();
         lod.dispose();
         shadows.dispose();
         plants.dispose();
+        if (waterfalls != null) {
+            waterfalls.dispose();
+            spray.dispose();
+        }
+        if (oceania != null) {
+            oceania.dispose();
+        }
+        if (steam != null) {
+            steam.dispose();
+        }
+        if (rafts != null) {
+            rafts.dispose();
+        }
         models.dispose();
         glDeleteBuffers(indexBuffer);
         shader.dispose();
+        fadeShader.dispose();
+    }
+
+    /**
+     * The uniforms of water's see-through pass in one terrain shader (which must be in use when
+     * {@link #set} is called): the scene's colour and depth copies on texture units 4 and 5.
+     */
+    private static final class SeeThrough {
+        static final int COLOR_UNIT = 4;
+        static final int DEPTH_UNIT = 5;
+        private final int on;
+        private final int color;
+        private final int depth;
+        private final int viewport;
+        private final int forward;
+        private final int near;
+
+        SeeThrough(GlShader shader) {
+            on = shader.uniform("u_seeThrough");
+            color = shader.uniform("u_sceneColor");
+            depth = shader.uniform("u_sceneDepth");
+            viewport = shader.uniform("u_viewport");
+            forward = shader.uniform("u_camForward");
+            near = shader.uniform("u_near");
+        }
+
+        void set(boolean enabled, Camera camera, int colorTexture, int depthTexture) {
+            glUniform1i(on, enabled ? 1 : 0);
+            glUniform1i(color, COLOR_UNIT);
+            glUniform1i(depth, DEPTH_UNIT);
+            if (!enabled) {
+                return;
+            }
+            glUniform2f(viewport, camera.viewportWidth, camera.viewportHeight);
+            glUniform3f(forward, camera.direction.x, camera.direction.y, camera.direction.z);
+            glUniform1f(near, camera.near);
+            glActiveTexture(GL_TEXTURE0 + COLOR_UNIT);
+            glBindTexture(GL_TEXTURE_2D, colorTexture);
+            glActiveTexture(GL_TEXTURE0 + DEPTH_UNIT);
+            glBindTexture(GL_TEXTURE_2D, depthTexture);
+            glActiveTexture(GL_TEXTURE0);
+        }
     }
 }

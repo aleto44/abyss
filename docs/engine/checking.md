@@ -10,6 +10,8 @@
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
 ./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
 ./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
+./gradlew swaps                        # pop-in from level-of-detail swaps along fixed paths (hidden window)
+./gradlew swaps -Pfades=off            # ...the same with swaps not fading, to compare
 ```
 
 Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.gradle`).
@@ -21,7 +23,9 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~7 min for all 56 (estimated: 7 took ~1 min) |
+| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~8 min for all 69 (estimated: 7 took ~1 min) |
+| `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
+| `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
 | playing | yes | no |
 
@@ -53,7 +57,7 @@ Without options it draws the standard set:
   contours and the sea shaded by depth. Its report gives land area, the highest point and, in
   32 directions, the pit edge, ring height, crest height and radius, and coast distance.
 - `x0-island`: a cross-section of the island along x = 0 (z ±6,000, y 900 to −1,560, 6 blocks a pixel): the cone in the sea and the pit through the first two layers.
-- `x0`: the whole pit along x = 0 (y 576 down to −7104, z ±1024, 4 blocks a pixel).
+- `x0`: the whole abyss along x = 0 (y 576 down to −13,004, z ±5,800, 8 blocks a pixel), wide enough for the sea.
 - a horizontal cut through the middle of each layer below the island (±1024, 4 blocks a pixel).
 
 For a closer look:
@@ -67,7 +71,7 @@ For a closer look:
 | `-Paxis=x\|z\|y\|map` | which coordinate the plane holds fixed, or the top-down map | standard set |
 | `-Pat=N` | its value | 0 |
 | `-Pspan=A..B` | horizontal extent (x and z for a `y` slice) | −1024..1024 |
-| `-Py=TOP..BOTTOM` | y extent of an `x` or `z` slice | 576..−7104 |
+| `-Py=TOP..BOTTOM` | y extent of an `x` or `z` slice | 576..−13004 |
 | `-Pscale=N` | blocks a pixel (most common block wins) | 1 |
 | `-Pzoom=N` | pixels a block | 1 |
 | `-Plabel=NAME` | file name instead of one built from the options | |
@@ -84,15 +88,15 @@ island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grot
 waterfalls (`waterfall-*`), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
 shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
 its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-dome`) and its foot
-(`gardens-foot`), and two views per layer below: `throat-shaft`/`-wall`, `cloud-above`/`-below`,
-`cloud-gorge` (down into a gorge), `splinters-mountain` (the oldest giant's hill)/`-crater` (the Hollow's stump)/`-roots` (over the root land)/`-ground`
-(among the roots by the oldest giant)/`-tubes` (the dead tubes round the stump), `forest-dome`, `forest-giant`,
-`forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
+(`gardens-foot`), and two views per layer below: `throat-shaft`/`-wall`, `cloud-above`/`-below`/`-banks` (across the banks of cloud under the deck),
+`cloud-gorge` (down into a gorge), `cloud-spires`/`-spires-low` (the spires among the banks, from above and from the land), `splinters-mountain` (the Hollow's mountain from out on the land)/`-stump` (down onto the stump on the summit)/`-stump-foot` (up at the stump from beside it)/`-roots` (over the root land)/`-ground`
+(among the roots)/`-tubes` (the dead tubes down the mountain)/`-root-inside` (down the behemoth root onto bracket clusters), `splinters-pillars` (the jointed pillars from the land), `splinters-tunnel` (a tunnel's broken stump on the land), `forest-tunnel` (up at a tunnel's mouth under the ceiling), `forest-dome`, `forest-giant`,
+`forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it: the mother tree's roots), `forest-bridges` (limbs and arching roots between trees), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
 trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
-`oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
+`oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
 `source-core`. Six more stand a player on the Cloud Floor, for the size of things:
-`player-eye-hill` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
-`player-third-hill`/`-pile`/`-gorge`/`-blocks` behind a figure the player's size (1.8 tall, in orange)
+`player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
+`player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's stand-in (`PlayerFigure`, 1.8 tall, orange top)
 from 6 back and 2.4 up. These views (`View.Kind` `EYE` and `THIRD`) give a point to look down
 from for the ground, found from the generator. `model-walker` (`Kind.MODEL`) stands a mushroom
 walker on the ground by the pit's path and looks at it from 4 away, for models. `-Ponly=` picks views by name. It waits
@@ -113,3 +117,40 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 - On Linux without a display, Mesa's software renderer (llvmpipe) gives OpenGL 4.5, so clip
   control and reversed depth work. Capture mode draws only the finished frame of each view,
   which keeps software rendering fast enough.
+
+## Clips of play (`recordClip`)
+
+`./gradlew recordClip -Pclip=NAME [-Psize=1280x720]` films a scripted bit of play
+(`core/ClipRecorder`) and makes `build/clips/NAME.mp4` with ffmpeg (the frames stay in
+`build/clips/NAME/`). It's for seeing motion, which still pictures can't show. The game runs
+in a hidden window at a fixed 30 frames a second of game time, however slowly each frame is
+drawn, so a clip comes out the same every run. The player's keys come from the script, and a
+film camera circles the player in third person. It waits for the terrain to load before the
+first frame.
+
+- `raft-ride`: standing on one of Oceania's floating logs as it rides the swell (14 s).
+- `raft-walk`: walking, jumping, turning, running back and stepping towards the edge on a log
+  (18 s).
+
+Each picks the thickest log near the `oceania-rafts` view that has a stretch free of mushrooms
+long enough for its path. New clips are a name, a start time, a script of held keys and a
+camera, in `ClipRecorder.CLIPS`.
+
+## Pop-in (`swaps`)
+
+`SwapRecorder` flies fixed paths in a hidden 960×540 window at playing speeds (flying over the
+island, falling through the Gardens at 30 and 70 blocks/s, walking and fast flying there, falling
+out of the Throat through the cloud deck and banks, falling down the Drain; the cloud and Drain
+paths take their heights from `Layer`, so they follow the layers), stepping time by exactly 1/60 s a frame, fades included. Each frame it draws the
+scene twice from the same camera: before that frame's streaming, uploads and fade progress, and
+after. Water and plants hold still, so the pixels that differ are what swaps between levels of
+detail changed that frame, with the camera's own movement taken out. A pop is one frame with many
+changed pixels, a fade the same change spread over many frames, a gap a patch going to sky.
+
+`build/swaps/report.txt` (or `build/swaps-nofade/` with `-Pfades=off`) gives, per path, the share
+of the picture changed per frame (mean, p99, max, frames over 0.5 % and 2 %), how far from the
+camera near chunks arrived, and the six worst frames with what happened in them (`nearNew`,
+`octOut`, ...). Their pictures are `worstN-before.png`, `-after.png` and `-marked.png` (changed
+pixels red). `ABYSS_SWAP_FRAMES=segment:from-to[:step]` in the environment also saves those
+frames to `frames/`, to watch a stretch as a clip. A pixel counts as changed when a channel moves
+by more than 32 of 255. Streaming runs in real time on worker threads, so runs differ a little.

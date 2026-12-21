@@ -71,7 +71,13 @@ public enum VoxelType {
     /** Pale mushroom flesh: stems and the gills under caps. */
     STEM     (true,  false, new Color(0.86f, 0.80f, 0.70f, 1f)),
     /** A red mushroom cap. */
-    CAP      (true,  false, new Color(0.62f, 0.17f, 0.11f, 1f));
+    CAP      (true,  false, new Color(0.62f, 0.17f, 0.11f, 1f)),
+    /**
+     * The pit's waterfall sheets: water falling through the air, like {@link #FALLING_WATER},
+     * but with no faces of its own. The renderer draws each sheet as one smooth curved ribbon
+     * ({@code WaterfallRenderer}) along the arc these blocks fill.
+     */
+    WATERFALL(false, true, new Color(0.62f, 0.78f, 0.88f, 0.72f));
 
     private static final VoxelType[] BY_ID = values();
     private static final boolean[] OPAQUE = new boolean[256];
@@ -83,8 +89,8 @@ public enum VoxelType {
         for (VoxelType type : BY_ID) {
             OPAQUE[type.ordinal()] = type.solid && !type.transparent;
             SOLID[type.ordinal()] = type.solid;
-            VISIBLE[type.ordinal()] = type != AIR && type != SEA;
-            WATERS[type.ordinal()] = type == WATER || type == SEA || type == FALLING_WATER;
+            VISIBLE[type.ordinal()] = type != AIR && type != SEA && type != WATERFALL;
+            WATERS[type.ordinal()] = type == WATER || type == SEA || type == FALLING_WATER || type == WATERFALL;
         }
     }
 

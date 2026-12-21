@@ -9,20 +9,30 @@ engine rebuild are in [`performance.md`](performance.md).
 `core/AbyssGame` runs one frame as:
 
 1. **Input**: mouse look, toggles (F3, F, N, L, C, G, B, P, V, [ ], PgUp/PgDn, Home, 1–9), M (put a model
-   down).
-2. **Tick** at a fixed 60 Hz (`Player.tick`); the camera interpolates between ticks. Models turn to face
-   the player.
-3. **Raycast** for the targeted block, then mine (LMB) or place (RMB).
+   down). `console/Console` is the first input processor: Enter or / opens it, and while it is open
+   (and on the frame it closes) the game ignores the keyboard. Its commands (`console/Commands`,
+   filled by `core/GameCommands`) act on the player and settings; `/tp <layer>` goes to a fixed
+   arrival spot per layer (`GameCommands.ARRIVALS`).
+2. **Tick** at a fixed 60 Hz (`Air.tick`, the world's clock, then `Player.tick`, then `Body.tick`
+   for each model put down); the camera and the models interpolate between ticks, and the world
+   is drawn at the same in-between time (`Air.frame`). Models turn to face the player.
+3. **Raycast** for the targeted block, then mine (LMB) or place (RMB). Water let loose by an edit
+   flows a step every 0.2 s (`world/water/WaterFlow`) and sleeps once it settles.
 4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
 5. **Upload**: `WorldRenderer.uploadPending()`: near chunks capped at 2 ms, distant ones at 1.5 ms.
 6. **Render**: `Atmosphere` picks haze, light and veil colours for the camera depth (and the underwater
    mood when the camera is in sea). `WorldRenderer.renderShadows` draws the shadow map
    (`ShadowMap`). Into `SceneTarget` (reversed-Z, float colour): `SkyRenderer` fills the
-   background, `WorldRenderer.render` draws opaque near terrain, fine blocks' cubes, models and
+   background (what the air shows past the end of drawn terrain), `WorldRenderer.render` draws
+   opaque near terrain, fine blocks' cubes, models, Oceania's rafts (`RaftRenderer`) and
    distant terrain, then the small plants
-   (`PlantRenderer`), then the sea surface (`OceanRenderer`), then transparent blocks.
+   (`PlantRenderer`), then the sea surface (`OceanRenderer` for the island's, `OceaniaRenderer` for
+   Oceania's moving one), then copies the scene's colour and depth
+   for water to see through, then transparent blocks, then the
+   pit's waterfall ribbons and their spray (`WaterfallRenderer`, `SprayRenderer`), then steam and
+   mist (`SteamRenderer`).
    `PostProcess` turns the result into the picture in the window (bloom, tone curve, grade).
-7. **HUD and F3 overlay**.
+7. **HUD, console log and F3 overlay**.
 
 Each step is a `FrameProfiler` scope shown in the overlay as average and worst over the
 last second. The GPU time from the shadow pass to the end of post-processing is timed too (`GpuTimer`).
@@ -37,12 +47,22 @@ com.example.abyss
 ├── core/
 │   ├── AbyssGame            owns everything below and runs the frame
 │   ├── FlythroughBenchmark  scripted descent that prints frame-time percentiles
+│   ├── GameCommands         the console's commands and /tp's arrival spot per layer
+│   ├── PlayerFigure         the player's stand-in in third person: five posed models
 │   └── ViewCapture          renders fixed views to PNG once loaded, compares with a baseline
 ├── engine/
 │   ├── jobs/JobSystem       one worker pool, one priority queue, cancellable jobs
 │   └── profile/             FrameProfiler (CPU scopes, frame history), GpuTimer
 ├── world/
 │   ├── World                chunk map (LongMap) + block get/set + edit listener
+│   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride
+│   ├── air/                 Air (the world's clock for water, waves, plants and the breath), Breath
+│   │                        (the eruption cycle), Wind (the air's movement anywhere), Eruption
+│   │                        (the blast's push); see air.md
+│   ├── water/               OceaniaSea (Oceania's waves, funnel, tide and currents as formulas),
+│   │                        Rafts (where the logs float and how they ride the swell),
+│   │                        RaftGround (the logs as ground, the shape drawn),
+│   │                        WaterFlow (water let loose by edits); see water.md
 │   ├── chunk/               Chunk (byte blocks, uniform fast path), ChunkPos (packed long),
 │   │                        ChunkConnectivity (15-bit face-pair mask for cave culling)
 │   ├── stream/ChunkStreamer the per-chunk state machine: generate → load → mesh → unload
@@ -70,10 +90,17 @@ com.example.abyss
 │   ├── ModelRenderer        models placed in the world, turned about their feet
 │   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
 │   ├── Atmosphere           per-layer haze colour, visibility, light level; sun, sky, shaft light and veil
-│   ├── SkyRenderer          sky gradient, sun disk, faded into haze with depth
+│   ├── SkyRenderer          sky gradient, sun disk; in the abyss, the air at the end of drawn terrain
 │   ├── OceanRenderer        the sea surface: waves, reflection, depth colour, foam
+│   ├── WaterfallRenderer    the pit's waterfalls as curved ribbons with streaks
+│   ├── SprayRenderer        spray and mist off the waterfalls: instanced tiny cubes on the world's clock
+│   ├── OceaniaRenderer      Oceania's moving sea: waves, funnel and tide in a ring grid round the camera
+│   ├── SteamRenderer        steam off the Boiler's vents, the eruption, the geyser, sea mist: tiny cubes
+│   ├── RaftRenderer         Oceania's floating logs as models riding the waves, built from shared pieces
 │   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
-├── entity/                  Player (AABB physics), PlayerInput, BlockRaycast
+├── entity/                  Body (AABB physics, gravity), Player, Swimming (water's surface over a body),
+│                            Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
+├── console/                 Console (in-game chat line and log), Commands (registry, Tab completion)
 └── debug/                   DebugOverlay (F3), EngineBenchmark (./gradlew bench)
 ```
 
@@ -131,11 +158,15 @@ com.example.abyss
   left out. Patterns are the world's, so a cube shows 4 × 4 texels.
 - **Models** (`ModelRenderer`, `model/`): a `FineModel` is a grid of quarter-block cubes outside
   the world, meshed once like fine blocks (merged across the whole model, with its own ambient
-  occlusion) and drawn per instance with the terrain's shader: `u_rotation` and `u_pivot` turn it
-  about its foot, its patterns are worked out in its own frame so they move with it, and its light
-  and shadows are the world's where it stands (`u_model`, `u_camera`). Models cast shadows and are
-  drawn within 320 blocks. Nothing moves them yet except turning to face the player; M puts a
-  mushroom walker (`Models.mushroomWalker`) down in front of you.
+  occlusion) and drawn per instance with the terrain's shader. An instance (`ModelRenderer.Instance`)
+  puts its pivot, a point in the model's cubes (its foot unless set), at a world position, tilts it
+  about its own side axis and turns it about +y there (`u_rotation`, `u_pivot`), and draws each cube
+  `scale` blocks across (a quarter block unless set; `u_scale`). Its patterns are worked out in its
+  own frame so they move with it, and its light and shadows are the world's where it stands
+  (`u_model`, `u_camera`). Models cast shadows and are drawn within 320 blocks.
+  `FineModel.builderInCubes` builds a model cube by cube (`box`), for one drawn at another size. M puts a mushroom walker (`Models.mushroomWalker`) down in front of
+  you with a `Body` as wide as its narrower side and as tall as it, so it falls and lands like the
+  player (dig out the ground under it and it drops); otherwise it only turns to face the player.
 - **Surfaces** (`WorldShaders`): each block face is 16 texels across with a pattern for its
   material (`WorldShaders.patternOf`): speckled grass whose sides show dirt under a ragged fringe,
   blotchy rock with crevices, cobbles in rubble, thin layers in sandstone, windstone and shale,
@@ -143,9 +174,16 @@ com.example.abyss
   worked out in the fragment shader from the world position (a hash and value noise per texel, with
   faces at different depths offset), so merged quads and distant terrain need nothing extra. Each
   texel has a height, and the slope to its neighbours tilts the normal the light sees, so texels
-  read as small bumps. Where one pixel covers more than one texel, the pattern's contrast falls as
-  an average of that many texels would (1 / √texels), so far and low-angle faces keep some texture
-  without much shimmer; past 64 texels a pixel it is gone.
+  read as small bumps. Each pixel shows one texel, unfiltered, so the shader follows how many
+  texels a pixel spans along its longer side (as a mipmap would; ground seen at a low angle
+  stretches a pixel's footprint far along one axis). The noise that changes from texel to texel
+  (`texelNoise`, single-texel speckles) is a smooth noise that changes over about three texels
+  plus a speckle of mean zero on top; the speckle fades out by 1.5 texels a pixel and leaves the
+  same smooth noise, as a mipmap's coarser level is a blur of the finer one (fading to an
+  unrelated pattern changed every texel's colour whenever the angle to a face changed, so a tilting
+  log seemed to boil). Speckles fade together rather than popping out one by one. What pattern is
+  left fades out from 3 texels a pixel and is gone at 24. So turning the view doesn't make the
+  ground flicker.
 - **Water** (see [`water.md`](water.md)): `WATER` and `FALLING_WATER` are transparent quads.
   No face is drawn between two kinds of water (`VoxelType.isWater`). The fragment shader ripples
   still water and runs streaks down falling water on `WorldRenderer`'s clock (`tick`; held
@@ -169,15 +207,20 @@ com.example.abyss
   fifth of the radius past the shaft's edge, so caves away from the shaft are dark (a fifth of
   the per-face shading). The layer's light level scales it all. A smooth noise in world space
   varies brightness and warmth over large areas.
-- **Under the Cloud Floor's deck** (above −5,090, off the axis by 150–200) light comes down
+- **Under the Cloud Floor's deck** (above −7,200, off the axis by 150–200) light comes down
   through the cloud instead (`deckLight`): overcast from above, bright on tops and dark on
   undersides; a warm light from one side (`BREAK_DIR`) where it breaks through the deck, in
   patches 300 or so across (noise in x and z), standing in for the shadows nothing casts, so
   some blocks stand in light and others in shade; and less of it the deeper a point lies, down
-  to a tenth at −5,000, so gorges fall dark. Seen from under the deck, mist lies low among the
-  blocks and in the gorges (below about −4,540 between the camera and the point, `MIST_COLOR`
+  to a tenth at −6,950, so gorges and the ripped stone fall dark. Seen from under the deck, mist lies low among the
+  blocks and in the gorges (below about −6,300 between the camera and the point, `MIST_COLOR`
   at 1,100 blocks), over the layer's haze, which under the deck is paler than the rock so
   further rock stands out paler behind nearer ones (`Atmosphere.UNDER_CLOUD`).
+- **Cloud** (`CLOUD`) has a look of its own: white, no texture, grain or bump, lit softly
+  through itself rather than by the light at the face: tops warm white, undersides a cool grey
+  (by the face's normal), the faces' occlusion shading the hollows between puffs, and the
+  surface light only brightening it (0.78 + 0.32 × its brightness). It is nearly opaque face-on
+  (0.96) and thins to 0.62 seen edge-on, so outlines are soft.
 - **Shadows** (`ShadowMap`): the key light casts shadows: the sun with the camera above
   y ≈ −305, the light breaking through the deck with the camera under the Cloud Floor's deck,
   and the shaft's key light everywhere else. Terrain lit by another light gets none. Four
@@ -255,11 +298,32 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
 - **Holes**: a coarse chunk whose eight children all lie inside the finer region is not
   loaded. The mesh is built in eight 16³ octants, and an octant is skipped at draw time once
   the finer level has displayed that space (`LodMeshes.isDisplayed`, recursive down to the
-  near chunks). Coarse terrain therefore fills gaps while finer terrain streams in, and
-  nothing is drawn twice.
+  near chunks). Coarse terrain therefore fills gaps while finer terrain streams in.
+- **Fading swaps**: finer terrain doesn't replace coarse terrain in one frame. For 0.6 s
+  (`WorldRenderer.FADE_SECONDS`) the finer mesh shows a growing share of pixels and the coarse
+  octant the rest, by a fixed per-pixel threshold (interleaved gradient noise), so together they
+  cover the surface every frame. A near or coarse chunk fades in when it first gets geometry; a
+  coarse octant fades out when it was drawn one frame and finer terrain covers it the next
+  (`LodMeshes` tracks each chunk's drawn octants); an unloaded chunk that was on screen fades
+  out before its memory is freed. Fading meshes are drawn after the others with a second
+  program (`WorldShaders.FRAGMENT_FADE`), since a shader that can discard loses the early depth
+  test. Captures turn fades off (`setFades`), so no picture catches one halfway.
+  The other way round fades too: a coarse octant fades in when the finer terrain under it stops
+  drawing, while that fades out.
+- **Hand-over, never a gap**: moving shifts every region, and nothing leaves before what takes
+  over has arrived. A chunk (near or coarse) outside its level's region keeps drawing until the
+  coarser chunk over it is built and uploaded, then the two cross-fade
+  (`LodMeshes.draws`, `WorldRenderer.trackRegion`); a near chunk coming back into range fades in
+  over the coarse octant. To make that coarser chunk usually be there already, the rim of each
+  hole is loaded too though finer terrain covers it (`LodLayout.HOLE_RIM`, 3 of the finer
+  level's chunks deep), and `LodStreamer` unloads a chunk past its margin only once the coarser
+  one is built (or a further 3 chunks on). A coarse chunk in its unload margin no longer draws
+  over the next coarser level, which made the two flicker against each other.
 - **Sampling** (each `LayerGenerator.sample`): one point per coarse voxel, straight from the
   generator's rules, not from full chunks. Detail smaller than a voxel (vines, nets, rain) is
-  left out, so the large shapes stay readable from afar.
+  left out, so the large shapes stay readable from afar. What makes a place what it is stays,
+  a voxel thick if need be, up to 8-block voxels: the gardens' trees, the Drain's streams and
+  sheets, the Boiler's falling ring and hot pools, the island's waterfalls.
 - **Meshing**: `GreedyMesher.meshOctants()` in coarse mode: no ambient occlusion, and every
   solid block counts as opaque, so see-through blocks buried in rock (vines) emit no faces.
   Chunks that are all air or all solid get an empty mesh and no GPU memory.
@@ -291,16 +355,49 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   surface, a few hundred in the Throat), so the shape of the abyss stays readable and only the very
   end of the range fades out.
 
-## Player (`entity/Player`)
+## Physics and the player (`entity/Body`, `entity/Player`)
 
-- AABB 0.6 × 1.8 × 0.6, eyes at 1.62. Position is in doubles.
+- A `Body` is anything with weight: an AABB whose position (the centre of its bottom) is in
+  doubles, pulled down by gravity (30 blocks/s², terminal 70) and stopped by the world. A body
+  nothing steers slides to a stop once it lands. The player is one, 0.6 × 1.8 × 0.6 with eyes at
+  1.62; each model put down is another.
 - Movement is resolved per axis (Y, X, Z) against every solid block the box sweeps through, and
   every solid cube of a fine block: the player stands on a quarter-block root and walks up a
   quarter step. The targeted block (`BlockRaycast`) is a fine block only where the ray meets one
   of its cubes.
   Unloaded chunks count as solid, and the body freezes while its surrounding chunks are
   missing, so the player never falls out of the world while terrain streams in.
-- Modes: walking (gravity 30, jump 8.6, about 1.2 blocks), flying (F), noclip (N).
+- Modes: walking (gravity, jump 8.6, about 1.2 blocks), flying (no gravity; Space up, Ctrl down)
+  and noclip (N, flying through blocks). A double tap of Space (`DoubleTap`, within 0.3 s) switches
+  between flying and walking, and walking turns noclip off, so gravity and collision both apply;
+  F also toggles flying. The game starts flying.
+- In water (`Swimming`) the player floats with the head out and swims (Space up, Ctrl down), carried
+  by Oceania's current on its moving surface; see [`water.md`](water.md#swimming-entityswimming).
+  It stands on Oceania's floating logs and rides them (`Riding`: the log's speed is its speed at
+  rest, it settles onto the log's top after moving, and it is pushed out of their sides;
+  [`water.md`](water.md#standing-on-a-log)), and the eruption's blast carries it
+  up the steam columns ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
+- Walking, the player keeps a stride (`stridePhase`, one cycle per two steps of 0.85 blocks,
+  advanced by the ground actually covered, and `strideAmount`, 0 standing, 1 walking, up to 1.5
+  sprinting, easing in and out). The first-person camera bobs with it: down up to 6 cm between
+  steps and 3.5 cm to each side (`bobUp`, `bobSide`; `/bob off` turns it off). A landing faster
+  than 5 blocks/s dips the eyes through `stepOffset` (up to 0.35) and they spring back.
+- Third person (F5 or `/third`): the camera stands on a boom (`CameraBoom`) up to 4 blocks behind
+  the eyes along the view. A 0.3-block box is swept out from the eyes in 5 cm steps and stops before
+  it would overlap a solid block, a solid cube of a fine block or an unloaded chunk
+  (`Body.overlapsSolid`), so the view doesn't clip into rock beside the line of sight either. Rock
+  coming between pulls the camera in at once; once it clears, the camera eases back out. With the
+  eyes in rock (noclip) the boom stays full length. The boom hangs from the eyes held level through jumps
+  (`CameraHeight`): in the air the camera keeps the height the feet left the ground at, following
+  only a fall below it or a rise of more than 2.5 blocks, and on the ground, in water or riding a
+  log it eases to the feet at 10 a second (steps up glide; the landing dip is first person only). A
+  camera tied to the feet rose and fell with every hop, which looking down read as a zoom on each
+  landing. Blocks are still aimed from the eyes.
+- The player's stand-in (`PlayerFigure`) is a delver of five models (`Models.delverBody`, two
+  `delverLeg`s, two `delverArm`s) at 1.8 / 16 blocks a cube, 16 cubes tall like the player, lit and
+  shadowed like any model. It stands at the player's feet facing their yaw, and the legs and arms
+  tilt about the hips and shoulders with the stride (legs up to 32°, arms 26°, each arm with the
+  opposite leg). Captured `THIRD` views stand the same figure, still.
 - Walking into a one-block step lifts the body onto it (the move is retried one block higher,
   then settled back down), so slopes and ramps need no jumping. `stepOffset` lowers the camera by
   the lift and eases it back over about a tenth of a second.

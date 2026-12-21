@@ -2,6 +2,8 @@ package com.example.abyss.world.gen;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LayerTest {
@@ -37,5 +39,32 @@ class LayerTest {
             assertEquals(layers[i + 1], Layer.forY(boundaryY), "Boundary should resolve to deeper layer at y=" + boundaryY);
             assertEquals(layers[i], Layer.forY(boundaryY + 1), "One voxel above boundary should stay in shallower layer at y=" + (boundaryY + 1));
         }
+    }
+
+    @Test
+    void findMatchesNamesLoosely() {
+        assertEquals(List.of(Layer.THE_EDGE), Layer.find("edge"));
+        assertEquals(List.of(Layer.THE_EDGE), Layer.find("The Edge"));
+        assertEquals(List.of(Layer.HANGING_GARDENS), Layer.find("hanging_gardens"));
+        assertEquals(List.of(Layer.HANGING_GARDENS), Layer.find("gardens"));
+        assertEquals(List.of(Layer.FOREST_DEPTHS), Layer.find("forest"));
+        assertEquals(List.of(Layer.UPSIDE_DOWN_FOREST), Layer.find("upside-down"));
+        assertEquals(List.of(Layer.CLOUD_FLOOR), Layer.find("CLOUD"));
+        assertEquals(List.of(Layer.SURFACE), Layer.find("1"));
+        assertEquals(List.of(Layer.THE_SOURCE), Layer.find("12"));
+    }
+
+    @Test
+    void findReturnsEveryCandidateOrNone() {
+        assertEquals(List.of(Layer.SURFACE, Layer.THE_SPLINTERS, Layer.THE_SOURCE), Layer.find("s"));
+        assertEquals(List.of(), Layer.find("moon"));
+        assertEquals(List.of(), Layer.find("13"));
+        assertEquals(List.of(), Layer.find(""));
+    }
+
+    @Test
+    void displayNamesReadAsWords() {
+        assertEquals("Hanging Gardens", Layer.HANGING_GARDENS.displayName());
+        assertEquals("The Edge", Layer.THE_EDGE.displayName());
     }
 }

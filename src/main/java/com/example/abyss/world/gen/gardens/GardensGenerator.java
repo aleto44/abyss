@@ -16,7 +16,7 @@ import com.example.abyss.world.voxel.VoxelType;
  *   <li>Then the islands, into whatever is still open.</li>
  * </ul>
  * Chunks and distant terrain come from the same {@link #fill}, so they agree; distant terrain
- * leaves out vines, roots and trees. Not thread-safe: one per worker.
+ * leaves out vines and roots, and trees past 8-block voxels. Not thread-safe: one per worker.
  */
 public final class GardensGenerator implements LayerGenerator {
 

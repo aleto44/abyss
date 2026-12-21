@@ -33,13 +33,13 @@ public final class EngineBenchmark {
             new Spot(Layer.FOREST_DEPTHS, 700, -1100, 400),
             new Spot(Layer.HANGING_GARDENS, 300, -1900, 200),
             new Spot(Layer.THE_THROAT, 40, -3200, 20),
-            new Spot(Layer.CLOUD_FLOOR, -300, -4500, 300),
-            new Spot(Layer.THE_SPLINTERS, -300, -5300, 300),
-            new Spot(Layer.UPSIDE_DOWN_FOREST, -300, -6100, 300),
-            new Spot(Layer.OCEANIA, 900, -6620, 600),
-            new Spot(Layer.THE_DRAIN, 130, -7900, 0),
-            new Spot(Layer.THE_BOILER, 500, -9250, 200),
-            new Spot(Layer.THE_SOURCE, 0, -9650, 120),
+            new Spot(Layer.CLOUD_FLOOR, -1000, -6200, 1000),
+            new Spot(Layer.THE_SPLINTERS, -300, -6900, 300),
+            new Spot(Layer.UPSIDE_DOWN_FOREST, -900, -7500, 900),
+            new Spot(Layer.OCEANIA, 900, -9420, 600),
+            new Spot(Layer.THE_DRAIN, 130, -10800, 0),
+            new Spot(Layer.THE_BOILER, 500, -12150, 200),
+            new Spot(Layer.THE_SOURCE, 0, -12550, 120),
     };
 
     private record Spot(Layer layer, int x, int y, int z) {

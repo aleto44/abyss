@@ -159,7 +159,7 @@ public final class TerrainSlicer {
         List<Spec> specs = new ArrayList<>();
         specs.add(new Spec("map", Axis.MAP, 0, -4096, 4096, -4096, 4096, 8, 1));
         specs.add(new Spec("x0-island", Axis.X, 0, -6000, 6000, -1560, 900, 6, 1));
-        specs.add(new Spec("x0", Axis.X, 0, -2200, 2200, -10104, 576, 8, 1));
+        specs.add(new Spec("x0", Axis.X, 0, -5800, 5800, -13004, 576, 8, 1));
         for (Layer l : Layer.values()) {
             if (l.getYStart() > IslandShape.FLOOR_Y) {
                 continue;
@@ -191,7 +191,7 @@ public final class TerrainSlicer {
             vMin = uMin;
             vMax = uMax;
         } else {
-            int[] depth = parseRange(opt.getOrDefault("y", "576..-10104"));
+            int[] depth = parseRange(opt.getOrDefault("y", "576..-13004"));
             vMin = Math.min(depth[0], depth[1]);
             vMax = Math.max(depth[0], depth[1]);
         }

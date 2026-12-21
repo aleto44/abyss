@@ -15,6 +15,8 @@ import java.util.List;
  * Desktop entry point.
  * <ul>
  *   <li>{@code --flythrough}: scripted dive benchmark.</li>
+ *   <li>{@code --swaps=DIR [--no-fades]}: flies fixed paths measuring how much swaps between
+ *       levels of detail jump, writes {@code DIR/report.txt} and the worst frames, and exits.</li>
  *   <li>{@code --pose=x,y,z,yaw,pitch}: start there instead of at spawn, flying without
  *       collision (handy for checking a view).</li>
  *   <li>{@code --capture=DIR}: headless check. Renders views in a hidden window to
@@ -24,6 +26,9 @@ import java.util.List;
  *       compares each picture with the one of the same name there and exits 1 if one
  *       changed. {@code --size=WxH} sets the picture size (default 1600x900).
  *       {@code --only=word,...} keeps the standard views whose names contain one of the words.</li>
+ *   <li>{@code --clip=NAME [--clips-dir=DIR]}: records a scripted clip of play, every frame a
+ *       picture in DIR/NAME (default build/clips), in a hidden window, and exits; see
+ *       {@code core/ClipRecorder}. {@code --size} sets the picture size.</li>
  * </ul>
  */
 public final class Main {
@@ -44,9 +49,13 @@ public final class Main {
         float[] pose = null;
         String poseText = null;
         Path captureDir = null;
+        Path swapsDir = null;
+        boolean fades = true;
         Path baselineDir = null;
         List<String[]> views = null;
         List<String> only = null;
+        String clip = null;
+        Path clipDir = Path.of("build/clips");
         for (String arg : args) {
             if (arg.equals("--flythrough")) {
                 flythrough = true;
@@ -57,6 +66,10 @@ public final class Main {
                 for (int i = 0; i < parts.length && i < 5; i++) {
                     pose[i] = Float.parseFloat(parts[i].trim());
                 }
+            } else if (arg.startsWith("--swaps")) {
+                swapsDir = Path.of(arg.startsWith("--swaps=") ? arg.substring("--swaps=".length()) : "build/swaps");
+            } else if (arg.equals("--no-fades")) {
+                fades = false;
             } else if (arg.startsWith("--capture")) {
                 captureDir = Path.of(arg.startsWith("--capture=") ? arg.substring("--capture=".length()) : "build/captures");
             } else if (arg.startsWith("--baseline=")) {
@@ -67,6 +80,10 @@ public final class Main {
                     String[] nameAndPose = view.split(":", 2);
                     views.add(parseView(nameAndPose[0].trim(), nameAndPose[1]));
                 }
+            } else if (arg.startsWith("--clip=")) {
+                clip = arg.substring("--clip=".length());
+            } else if (arg.startsWith("--clips-dir=")) {
+                clipDir = Path.of(arg.substring("--clips-dir=".length()));
             } else if (arg.startsWith("--only=")) {
                 only = List.of(arg.substring("--only=".length()).split(","));
             } else if (arg.startsWith("--size=")) {
@@ -77,7 +94,20 @@ public final class Main {
                 System.err.println("Unknown argument: " + arg);
             }
         }
+        if (swapsDir != null) {
+            config.setWindowedMode(960, 540);
+            config.setInitialVisible(false);
+            config.setResizable(false);
+            new Lwjgl3Application(AbyssGame.forSwaps(swapsDir, fades), config);
+            return;
+        }
         config.setWindowedMode(width, height);
+        if (clip != null) {
+            config.setInitialVisible(false);
+            config.setResizable(false);
+            new Lwjgl3Application(AbyssGame.forClip(clip, clipDir), config);
+            return;
+        }
         if (captureDir == null) {
             new Lwjgl3Application(new AbyssGame(flythrough, pose), config);
             return;

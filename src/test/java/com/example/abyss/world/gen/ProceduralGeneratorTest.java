@@ -1,5 +1,8 @@
 package com.example.abyss.world.gen;
 
+import com.example.abyss.world.gen.cloud.CloudFloorGenerator;
+import com.example.abyss.world.gen.dome.DomeGenerator;
+import com.example.abyss.world.gen.source.SourceGenerator;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
@@ -49,46 +52,83 @@ class ProceduralGeneratorTest {
 
     @Test
     void theCloudFloorHasACloudDeck() {
-        assertTrue(chunkHas(600, -4180, 100, VoxelType.CLOUD));
-        assertEquals(VoxelType.AIR, at(0, -4600, 0));
+        assertTrue(chunkHas(600, CloudFloorGenerator.DECK_TOP - 30, 100, VoxelType.CLOUD));
+        assertEquals(VoxelType.AIR, at(0, CloudFloorGenerator.DECK_BASE - 120, 0));
     }
 
     @Test
-    void theSplintersAreSolidStoneWithAShaftThrough() {
-        int solid = 0;
+    void underTheDeckTheCloudsAreSeparate() {
+        for (int k = 0; k < CloudFloorGenerator.BANKS; k++) {
+            int cloud = 0;
+            int total = 0;
+            int y = CloudFloorGenerator.BANK_BASE[k] + 14;
+            for (int a = 0; a < 360; a += 3) {
+                double t = Math.toRadians(a);
+                int x = (int) Math.round(Math.cos(t) * 2000);
+                int z = (int) Math.round(Math.sin(t) * 2000);
+                VoxelType v = at(x, y, z);
+                if (v == VoxelType.CLOUD) {
+                    cloud++;
+                }
+                if (v == VoxelType.CLOUD || v == VoxelType.AIR) {
+                    total++;
+                }
+            }
+            assertTrue(cloud > 0.1 * total && cloud < 0.7 * total, "bank " + k + ": cloud at " + cloud + " of " + total);
+        }
+    }
+
+    @Test
+    void theSplintersAreTornStoneWithAShaftThrough() {
+        // Ripped apart through its thickness, but closed over the forest except for the tunnels.
+        int mid = 0;
+        int low = 0;
         int total = 0;
-        for (int x = -1200; x <= 1200; x += 97) {
-            for (int z = -1200; z <= 1200; z += 89) {
-                if (Math.hypot(x, z) > 300) {
-                    solid += at(x, -5300, z).isSolid() ? 1 : 0;
+        int ym = (Layer.THE_SPLINTERS.getYStart() + Layer.THE_SPLINTERS.getYEnd()) / 2;
+        for (int x = -2400; x <= 2400; x += 197) {
+            for (int z = -2400; z <= 2400; z += 179) {
+                if (Math.hypot(x, z) > 420) {
+                    mid += at(x, ym, z).isSolid() ? 1 : 0;
+                    low += at(x, Layer.THE_SPLINTERS.getYEnd() + 30, z).isSolid() ? 1 : 0;
                     total++;
                 }
             }
         }
-        assertTrue(solid > 0.9 * total, "solid: " + solid + " of " + total);
+        assertTrue(mid < 0.97 * total && mid > 0.6 * total, "solid in the middle: " + mid + " of " + total);
+        assertTrue(low > 0.88 * total, "solid over the forest: " + low + " of " + total);
         // The shaft is open down the axis where the layers meet.
-        for (int y : new int[]{-4806, -5794}) {
+        for (int y : new int[]{Layer.THE_SPLINTERS.getYStart() - 6, Layer.THE_SPLINTERS.getYEnd() + 6}) {
             assertEquals(VoxelType.AIR, at(0, y, 0), "the shaft at y=" + y);
         }
     }
 
     @Test
     void oceaniaIsFreshWaterOverBrine() {
-        assertEquals(VoxelType.WATER, at(1000, -6700, 0));
-        assertEquals(VoxelType.BRINE, at(1000, -7200, 0));
-        assertEquals(VoxelType.AIR, at(0, -7000, 0), "the whirlpool's air core");
+        assertEquals(VoxelType.WATER, at(1000, DomeGenerator.SEA - 100, 0));
+        assertEquals(VoxelType.BRINE, at(1000, DomeGenerator.HALOCLINE - 100, 0));
+        assertEquals(VoxelType.AIR, at(0, DomeGenerator.SEA - 400, 0), "the whirlpool's air core");
+        // Far wider than the forest over it, and well below the canopy.
+        assertEquals(VoxelType.WATER, at(5000, DomeGenerator.SEA - 50, 0));
+        assertEquals(VoxelType.AIR, at(1000, DomeGenerator.SEA + 500, 0));
     }
 
     @Test
     void theDrainIsOpenDownTheMiddle() {
-        assertEquals(VoxelType.AIR, at(0, -7900, 0));
-        assertEquals(VoxelType.BASALT, at(200, -7900, 0));
+        assertEquals(VoxelType.AIR, at(0, Layer.THE_DRAIN.getYStart() - 500, 0));
+        assertEquals(VoxelType.BASALT, at(80, Layer.THE_DRAIN.getYStart() - 500, 0));
+    }
+
+    @Test
+    void theWhirlpoolIsSmall() {
+        // Its funnel is a few hundred blocks across: 300 out, the surface has hardly dropped.
+        assertEquals(VoxelType.WATER, at(300, DomeGenerator.SEA - 40, 0));
+        assertEquals(VoxelType.AIR, at(30, DomeGenerator.SEA - 700, 0), "its core, down to the Drain");
     }
 
     @Test
     void theCoreIsAtTheBottom() {
-        assertEquals(VoxelType.CORE, at(0, -9725, 0));
+        assertEquals(VoxelType.CORE, at(0, SourceGenerator.CORE_Y, 0));
         assertTrue(at(0, Layer.BOTTOM - 50, 0).isSolid());
-        assertTrue(chunkHas(0, -9900, 200, VoxelType.LAVA));
+        assertTrue(chunkHas(0, Layer.THE_SOURCE.getYStart() - 500, 200, VoxelType.LAVA));
     }
 }

@@ -44,7 +44,7 @@ class RootedForestTest {
         RootedForest.Tree elder = f.giants().stream().max((a, b) -> Float.compare(a.domeHeight(), b.domeHeight())).orElseThrow();
         int x = Math.round(elder.x());
         int z = Math.round(elder.z());
-        int ground = -4000;
+        int ground = com.example.abyss.world.gen.cloud.CloudFloorGenerator.DECK_BASE - 5;
         while (!at(x, ground, z).isSolid() || at(x, ground, z) == VoxelType.CLOUD) {
             ground--;
         }

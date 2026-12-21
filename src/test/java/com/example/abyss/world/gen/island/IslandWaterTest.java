@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IslandWaterTest {
@@ -14,42 +15,78 @@ class IslandWaterTest {
     private static final int SIZE = VoxelData.SIZE;
 
     @Test
-    void thePitHasWaterfallsWithStreamsAboveThem() {
-        List<IslandWater.Fall> falls = IslandWater.forSeed(42L);
-        assertTrue(falls.size() >= 8, "only " + falls.size() + " waterfalls");
-        for (IslandWater.Fall f : falls) {
-            assertTrue(f.waterCount > 50, "a waterfall without a stream feeding it");
+    void rainMakesWaterfallsLakesAndSprings() {
+        IslandWater.Hydrology water = IslandWater.forSeed(42L);
+        System.out.printf("seed 42: %d waterfalls (%d from the town slope), %d lakes, %d springs, %d stream blocks%n",
+                water.falls.size(), water.falls.stream().filter(f -> f.level < 0).count(), water.lakes,
+                water.springs, water.streamBlocks);
+        assertTrue(water.falls.size() >= 8, "only " + water.falls.size() + " waterfalls");
+        assertTrue(water.falls.stream().anyMatch(f -> f.level < 0), "no waterfall over the pit's lip");
+        assertTrue(water.lakes > 0, "no lakes on the town slope");
+        for (IslandWater.Fall f : water.falls) {
+            assertTrue(f.flow >= IslandWater.FALL_MIN, "a waterfall without the water for it");
             assertTrue(f.top - f.bottom >= 6, "a waterfall that hardly falls");
         }
     }
 
     @Test
-    void chunksAndDistantTerrainBothShowTheSheet() {
-        IslandWater.Fall f = IslandWater.forSeed(42L).get(0);
+    void everyWaterfallHasAStreamBehindIt() {
+        IslandWater.Hydrology water = IslandWater.forSeed(42L);
+        for (IslandWater.Fall f : water.falls) {
+            // Water within a few blocks behind the lip: a stream can come in at an angle.
+            boolean found = false;
+            for (int back = 1; back <= 4 && !found; back++) {
+                for (int side = -3; side <= 3 && !found; side++) {
+                    int x = (int) Math.floor(f.ox - f.ux * back + f.px * side);
+                    int z = (int) Math.floor(f.oz - f.uz * back + f.pz * side);
+                    for (int dy = -2; dy <= 2 && !found; dy++) {
+                        found = water.isWater(x, f.top + dy, z);
+                    }
+                }
+            }
+            assertTrue(found, "no stream behind the fall at " + f.ox + ", " + f.top + ", " + f.oz);
+        }
+    }
+
+    @Test
+    void chunksHoldTheSheet() {
+        IslandWater.Fall f = IslandWater.falls(42L).get(0);
         int y = f.top - 20;
         float out = IslandWater.Fall.arc(20) + IslandWater.Fall.thickness(20) / 2f;
         int x = Math.round(f.ox + f.ux * out);
         int z = Math.round(f.oz + f.uz * out);
         ProceduralGenerator generator = new ProceduralGenerator(42L);
         VoxelData chunk = generator.generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
-        assertTrue(count(chunk.getBlocks(), VoxelType.FALLING_WATER) > 20, "no falling water in the chunk the sheet passes through");
-
-        byte[] coarse = new byte[34 * 34 * 34];
-        int stride = 4;
-        int size = SIZE * stride;
-        generator.sampleCoarse(Math.floorDiv(x, size) * size, Math.floorDiv(y, size) * size,
-                Math.floorDiv(z, size) * size, stride, coarse);
-        assertTrue(count(coarse, VoxelType.FALLING_WATER) > 0, "distant terrain lost the sheet");
+        assertTrue(count(chunk.getBlocks(), VoxelType.WATERFALL) > 20, "no waterfall in the chunk the sheet passes through");
     }
 
     @Test
-    void streamsAreStillWaterOnTheLedge() {
-        IslandWater.Fall f = IslandWater.forSeed(42L).get(0);
-        int x = f.water[0];
-        int y = f.water[1];
-        int z = f.water[2];
-        VoxelData chunk = new ProceduralGenerator(42L).generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
-        assertTrue(chunk.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE)) == VoxelType.WATER);
+    void theRendererSeesTheSameSheets() {
+        List<IslandWater.Fall> falls = IslandWater.falls(42L);
+        List<Waterfalls.Sheet> sheets = Waterfalls.forSeed(42L);
+        assertEquals(falls.size(), sheets.size());
+        IslandWater.Fall f = falls.get(0);
+        Waterfalls.Sheet s = sheets.get(0);
+        assertEquals(f.top, s.top());
+        assertEquals(IslandWater.Fall.arc(50) + IslandWater.Fall.thickness(50), s.outer(50), 1e-5f);
+        assertEquals(f.spread(50), s.halfWidth(50), 1e-5f);
+    }
+
+    @Test
+    void streamsAreStillWaterInTheChunks() {
+        IslandWater.Fall f = IslandWater.falls(42L).get(0);
+        int x = (int) Math.floor(f.ox - f.ux * 2);
+        int z = (int) Math.floor(f.oz - f.uz * 2);
+        VoxelData chunk = new ProceduralGenerator(42L).generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(f.top, SIZE),
+                Math.floorDiv(z, SIZE));
+        boolean found = false;
+        for (int dy = -1; dy <= 1; dy++) {
+            int y = f.top + dy;
+            if (Math.floorDiv(y, SIZE) == Math.floorDiv(f.top, SIZE)) {
+                found |= chunk.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE)) == VoxelType.WATER;
+            }
+        }
+        assertTrue(found, "no water just behind the lip");
     }
 
     private static int count(byte[] blocks, VoxelType type) {

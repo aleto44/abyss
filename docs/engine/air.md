@@ -1,0 +1,67 @@
+# Air
+
+The world's clock, the breath and the wind (`world/air`). Everything here is a function of
+position and world time only: nothing is stored or saved, and in co-op every player would see
+the same breath and the same gusts without anything being sent between them.
+
+## The clock (`Air`)
+
+`AbyssGame` owns one `Air`. It is the simulation's clock: it advances with each fixed 60 Hz tick,
+just before the bodies, so a body and the waves, wind and push it meets are worked out at the
+same moment (`time`). Renderers draw at `drawTime`, the moment between the last two ticks that
+the bodies are drawn at too (`frame(alpha)`), so water, waves, logs, plants and the breath run in
+step with the player at any frame rate. Captured views set it to 10 s, which holds all of them
+still the same way every run.
+The time runs to an hour and starts over (precision in shaders); the breath's cycle divides the
+hour, so it carries on unbroken across the wrap.
+
+## The breath (`Breath`)
+
+The Boiler erupts on a cycle, and that drives the air up and down the whole shaft
+([`../game/lore.md`](../game/lore.md#the-bottom-heat-under-an-ocean)). One cycle is 300 s:
+
+| Phase | Stage | Flow (+ is up) |
+|---|---|---|
+| 0–0.04 | Eruption | Rises to 1 in 12 s |
+| 0.04–0.40 | Out-breath | Dies away from 1 to 0 |
+| 0.40–0.50 | Lull | 0 |
+| 0.50–0.86 | In-breath | Down to −0.6 and back |
+| 0.86–1 | Warning | 0; `Breath.warning` rises 0 → 1: the whirlpool slows and its core narrows |
+
+The warning is the cue a player can learn before being in the Drain at the wrong moment. Nothing
+reads it yet but the wind's spin in the Drain; the whirlpool's surface is still generated, not
+drawn from it ([`water.md`](water.md#the-plan)).
+
+## The wind (`Wind`)
+
+Blocks per second at any point, the sum of three parts:
+
+- **The breath**, up and down the central shaft. The same air passes every height, so it is
+  fastest where the shaft is narrowest: `57,600 / r²` at full flow, `r` the shaft's radius
+  there (`ShaftLight.radius`), capped at 24. The Throat (radius 60) gets 16 blocks a second up on
+  the out-breath and 9.6 down on the in-breath; the Drain 24; the wide chambers almost nothing.
+  It fades out past the shaft's edge the way the shaft's light does.
+- **Each layer's drift**: a prevailing wind (7 on the surface, 4 over the Cloud Floor, 3 over
+  Oceania, 1–1.5 in the forests and the Boiler, under 1 in the narrow places), dying away going
+  down into the pit. Its direction veers slowly over minutes. Gusts are noise carried along with
+  the wind, so a gust crosses a meadow as a wave.
+- **The whirlpool's spin**: in its core and down the Drain the air turns with the water,
+  anticlockwise from above, 5 a second at the Drain's wall, less towards the warning.
+
+What reads it now:
+
+- **Plants** lean and sway with the wind at the camera, more the stronger it blows, with waves
+  of gusts running across them downwind (`PlantRenderer`).
+- **The debug overlay** (F3) and the `/breath` command show the stage, the flow, the time to the
+  next eruption and the wind where you are; `/breath out|in|warning|eruption|lull` jumps the
+  clock to a stage's start.
+
+Next to read it, in [`water.md`](water.md#the-plan)'s order: spray, mist and steam particles;
+the seas' waves; the player (the Throat's updraft, the Cloud Floor's gusts).
+
+## The eruption's push (`Eruption`)
+
+`Air.push` gives the velocity the eruption's blast carries a body at a point to, and how hard:
+up the steam column out of the Boiler's pit, up the geyser in Oceania's whirlpool core, and over
+each vent's mouth, timed like the steam ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
+The player is pushed by it.

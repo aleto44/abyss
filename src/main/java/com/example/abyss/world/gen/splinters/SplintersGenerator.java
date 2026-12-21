@@ -7,8 +7,8 @@ import com.example.abyss.world.gen.roots.RootedForest;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
- * The Splinters: a kilometre of solid stone the core laid down on its way, then broken up from
- * below by the roots of the forest it grew next. The roots climbed through it to the rain on
+ * The Splinters: a thin shelf of stone the core laid down on its way, then ripped apart from
+ * below by the roots of the forest it grew next ({@link SplintersShape#ripped}). The roots climbed through it to the rain on
  * top, thickened over ages, split it and heaved its top into hills (the Cloud Floor's
  * floor, {@link SplintersShape}). Everything here is that one story:
  * <ul>
@@ -17,9 +17,10 @@ import com.example.abyss.world.voxel.VoxelType;
  *   <li><b>Roots</b> ({@code BARK}) from the giant trees below, from 60 thick down to a few
  *       blocks, rising through the stone; round each, the stone has split away in places and
  *       cracks run out from it ({@link RootedForest.Stamper}). The way down is along them,
- *       squeezing through the cracks, or down the hollow tree.</li>
+ *       squeezing through the cracks and rips, down one of the mother tree's root tunnels
+ *       ({@link RootedForest#tunnelTops}), or down the hollow tree.</li>
  *   <li><b>The shaft</b>: the hollow taproot of the dead tree on the axis ({@link HollowTree}),
- *       about 200 across, which the geyser's steam rotted out. It is how the breath gets up to
+ *       a behemoth some 500 across with a hollow of 340, which the geyser's steam rotted out. It is how the breath gets up to
  *       the Cloud Floor, and how the shaft's light gets through.</li>
  *   <li><b>The underside</b>: the forest's ground, facing down; grass and soil, scorched bare
  *       over the geyser.</li>
@@ -30,7 +31,7 @@ public final class SplintersGenerator extends GridGenerator {
     public static final int TOP = Layer.THE_SPLINTERS.getYStart();
     public static final int BOTTOM = Layer.THE_SPLINTERS.getYEnd();
     /** Beyond this the stone runs on under the Cloud Floor's wall. */
-    static final float HALL = 1385f;
+    static final float HALL = com.example.abyss.world.gen.cloud.CloudFloorGenerator.WALL_RADIUS - 15f;
 
     private final SplintersShape shape;
     private final RootedForest.Stamper forest;
@@ -74,9 +75,9 @@ public final class SplintersGenerator extends GridGenerator {
                 return h;
             }
         }
-        if (y <= BOTTOM + 4 && r < 1100f) {
+        if (y <= BOTTOM + 4 && r < com.example.abyss.world.gen.dome.DomeGenerator.FLAT) {
             // The forest's ground, facing down.
-            if (r < 300f) {
+            if (r < 700f) {
                 return (mix(x, z) & 3) == 0 ? VoxelType.OBSIDIAN : VoxelType.BASALT;
             }
             if (y <= BOTTOM + Math.max(1, stride)) {
@@ -88,12 +89,13 @@ public final class SplintersGenerator extends GridGenerator {
             VoxelType m = shape.material(x, y, z, colRock[col], colTop[col], colLift[col], stride);
             return m == null ? VoxelType.AIR : m;
         }
-        return shape.stone(x, y, z, colLift[col]);
+        return shape.ripped(x, y, z) ? VoxelType.AIR : shape.stone(x, y, z, colLift[col]);
     }
 
     @Override
     protected void stamp(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow) {
         shape.boulders(out, ox, oy, oz, stride, n, fromRow, toRow);
         forest.stamp(out, ox, oy, oz, stride, n, fromRow, toRow);
+        shape.hollow().stamp(out, ox, oy, oz, stride, n, fromRow, toRow);
     }
 }

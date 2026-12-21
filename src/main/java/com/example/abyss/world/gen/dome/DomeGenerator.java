@@ -1,18 +1,23 @@
 package com.example.abyss.world.gen.dome;
 
 import com.example.abyss.lib.FastNoiseLite;
-import com.example.abyss.world.gen.FineShapes;
 import com.example.abyss.world.gen.GridGenerator;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.drain.DrainGenerator;
 import com.example.abyss.world.gen.roots.Canopy;
 import com.example.abyss.world.gen.roots.HollowTree;
 import com.example.abyss.world.gen.roots.RootedForest;
 import com.example.abyss.world.voxel.VoxelType;
+import com.example.abyss.world.water.Rafts;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * The biggest open space in the abyss, {@code 2 * RADIUS} across: the Upside-Down Forest
- * hanging from its ceiling and, 800 blocks below, Oceania's sea on its floor. One generator for
- * both layers, since they are one chamber.
+ * The biggest open space in the abyss, {@code 2 * RADIUS} across round the forest and flaring
+ * out to {@code 2 * SEA_RADIUS} round the sea: the Upside-Down Forest hanging from its ceiling
+ * and, some 800 blocks under its canopy, Oceania's sea on its floor. One generator for both
+ * layers, since they are one chamber.
  * <p>
  * <b>The forest</b> hangs from the ceiling, the underside of the Splinters' stone. It grew
  * while the core rested below it and took the core for its sun, so it grows down towards the
@@ -20,41 +25,55 @@ import com.example.abyss.world.voxel.VoxelType;
  * on top of it. The trees, trunks to root tips, are one model ({@link RootedForest}), shared
  * with the Splinters and the Cloud Floor above:
  * <ul>
- *   <li>about ten giants, trunks 84–150 thick hanging 500–630 blocks, with limbs spreading out
+ *   <li>two dozen giants, trunks 84–150 thick hanging 500–670 blocks, with limbs spreading out
  *       and down to crowns some 500 across, their lateral roots snaking along the ceiling;</li>
  *   <li>a forest between them in groves and glades, trunks 26–60 thick, of several kinds, and
- *       young trees in the gaps;</li>
+ *       young trees in the gaps; neighbours joined by grafted limbs and by roots arching off
+ *       the ceiling into each other's trunks;</li>
  *   <li>their crowns grown together into one canopy ({@link Canopy}), which hides the sea;</li>
  *   <li>bushes on the ground, vines, and moss hanging from the canopy.</li>
  * </ul>
  * In the middle hangs the dead, hollow trunk of the first tree ({@link HollowTree}), the way
- * down from the Splinters; nothing grows within {@value #CLEARING} of it.
+ * down from the Splinters, with its great dead roots and broken limbs; nothing grows within
+ * {@value #CLEARING} of it.
  * <p>
  * <b>The sea</b> ({@link #SEA}): the place where the abyss's water collects, 800 deep. Fresh
  * water on top, and below {@value #HALOCLINE} a hot, heavy brine that stays at the bottom, with
  * a second surface between the two. Fallen trunks float on top as log rafts, with fungus on
- * them; others have sunk to the bed. The walls carry old shorelines: shelves at four levels,
- * one at the sea's surface (a beach), one above it and two drowned, with the ruins of the
+ * them, riding the waves ({@link Rafts}: models, not terrain); others have sunk to the bed.
+ * The walls carry old shorelines: shelves at four levels, one at the sea's surface (a beach),
+ * one above it and two drowned, with the ruins of the
  * people who lived beside the core when it rested here. In the middle the sea drains away in a
  * whirlpool whose hollow air core goes down to the Drain.
  */
 public final class DomeGenerator extends GridGenerator {
 
     public static final int TOP = Layer.UPSIDE_DOWN_FOREST.getYStart();
-    public static final int SEA = Layer.OCEANIA.getYStart();
+    /** The sea's surface: Oceania's air is the 600 blocks between the canopy and it. */
+    public static final int SEA = Layer.OCEANIA.getYStart() - 1300;
     public static final int BOTTOM = Layer.OCEANIA.getYEnd();
-    public static final float RADIUS = 2000f;
+    /** The forest's half of the chamber: its wall, where the ceiling has curved down to meet it. */
+    public static final float RADIUS = 4000f;
+    /** Under the canopy the wall flares out to this, so the sea is far wider than the forest. */
+    public static final float SEA_RADIUS = 5600f;
+    /** The ceiling is flat out to here, then curves {@value #CURVE_DROP} down to the wall. */
+    public static final float FLAT = 2600f;
+    static final float CURVE_DROP = 450f;
+    /** Below the canopy the wall flares out, from {@link #RADIUS} here to {@link #SEA_RADIUS} at {@link #FLARE_BOTTOM}. */
+    public static final int FLARE_TOP = Layer.UPSIDE_DOWN_FOREST.getYEnd() + 100;
+    public static final int FLARE_BOTTOM = SEA + 150;
     /** Below this the sea is brine. */
-    public static final int HALOCLINE = -7080;
-    /** The ceiling over the geyser is bare within this distance of the axis. */
-    public static final float CLEARING = 300f;
+    public static final int HALOCLINE = SEA - 480;
+    /** The ceiling round the dead tree on the axis is bare within this distance. */
+    public static final float CLEARING = 900f;
     /** The whirlpool's surface: {@code SEA - VORTEX / r²}, reaching the bed at the Drain's radius. */
-    static final float DRAIN_RADIUS = 150f;
+    static final float DRAIN_RADIUS = DrainGenerator.RADIUS;
     static final float VORTEX = (SEA - BOTTOM) * DRAIN_RADIUS * DRAIN_RADIUS;
+    /** The sea's top this many blocks are SEA, which has no faces, and more on the funnel's steep sides. */
+    static final float SURFACE_BAND = 4f;
     /** Old shorelines: shelf tops. The second is the sea's own beach. */
-    static final int[] SHORES = {-6440, SEA + 2, -6760, -6920};
+    static final int[] SHORES = {SEA + 140, SEA + 2, SEA - 160, SEA - 320};
 
-    private static final int RAFT_CELL = 170;
 
     private final int seed;
     private final FastNoiseLite bulge;
@@ -71,6 +90,8 @@ public final class DomeGenerator extends GridGenerator {
     private final float[] colCeiling = new float[34 * 34];
     private final float[] colBed = new float[34 * 34];
     private final float[] colSurface = new float[34 * 34];
+    /** How many blocks under the surface are SEA (no faces), per column. */
+    private final float[] colBand = new float[34 * 34];
     private final float[] colHalo = new float[34 * 34];
     private final int[] colVine = new int[34 * 34];
     private final float[] colCanopyTop = new float[34 * 34];
@@ -78,7 +99,7 @@ public final class DomeGenerator extends GridGenerator {
     private final int[] colMoss = new int[34 * 34];
 
     public DomeGenerator(long seed) {
-        this.seed = (int) (seed ^ 0xD0BEL);
+        this.seed = raftSeed(seed);
         bulge = noise(seed ^ 0xD0BFL, 1f, 2);
         rough = noise(seed ^ 0xD0C0L, 1f / 35f, 2);
         bed = noise(seed ^ 0xD0C1L, 1f / 160f, 3);
@@ -92,16 +113,39 @@ public final class DomeGenerator extends GridGenerator {
 
     /** The chamber's radius: light falls everywhere in it. */
     public static float meanRadius(int y) {
-        return RADIUS;
+        return wallRadius(y);
     }
 
-    /** Height of the ceiling's underside at distance r from the axis (before roughness). */
+    /**
+     * The wall's distance from the axis at height y (before roughness): {@link #RADIUS} round
+     * the forest and the canopy, flaring out underneath to {@link #SEA_RADIUS} round the sea.
+     */
+    public static float wallRadius(float y) {
+        if (y >= FLARE_TOP) {
+            return RADIUS;
+        }
+        if (y <= FLARE_BOTTOM) {
+            return SEA_RADIUS;
+        }
+        float t = (FLARE_TOP - y) / (FLARE_TOP - FLARE_BOTTOM);
+        return RADIUS + (SEA_RADIUS - RADIUS) * (1f - (1f - t) * (1f - t));
+    }
+
+    /**
+     * Height of the ceiling's underside at distance r from the axis (before roughness): flat,
+     * curving down to the forest's wall, and past it the underside of the flare over the sea.
+     */
     public static float ceiling(float r) {
-        if (r <= 1100f) {
+        if (r <= FLAT) {
             return TOP + 1;
         }
-        float t = (r - 1100f) / 900f;
-        return TOP + 1 - 520f * t * t;
+        if (r <= RADIUS) {
+            float t = (r - FLAT) / (RADIUS - FLAT);
+            return TOP + 1 - CURVE_DROP * t * t;
+        }
+        float u = clamp01((r - RADIUS) / (SEA_RADIUS - RADIUS));
+        float t = 1f - (float) Math.sqrt(1f - u);
+        return FLARE_TOP - (FLARE_TOP - FLARE_BOTTOM) * t;
     }
 
     // ------------------------------------------------------------------ columns
@@ -115,21 +159,22 @@ public final class DomeGenerator extends GridGenerator {
             float c = ceiling(r);
             // Pushed down into slabs along the roots hanging from it, cracked between them.
             roots.ceilingHeave(x, z, c, heave);
-            c += 6f * smoothstep(1100f, 1250f, r) * rough.GetNoise(x, z) - heave[0];
+            c += 6f * smoothstep(FLAT, FLAT + 150f, r) * rough.GetNoise(x, z) - heave[0];
             if (heave[1] > 0f) {
                 c = Math.min(TOP + 1, c + heave[1]);
             }
             colCeiling[col] = c;
-            float rise = smoothstep(1600f, 1990f, r);
+            float rise = smoothstep(SEA_RADIUS - 400f, SEA_RADIUS - 10f, r);
             float b = BOTTOM + 4 + 22f * (0.5f + 0.5f * bed.GetNoise(x, z)) + 520f * rise * rise;
             // A lip round the Drain.
             b += 30f * smoothstep(DRAIN_RADIUS + 120f, DRAIN_RADIUS + 10f, r);
             colBed[col] = b;
             colSurface[col] = SEA - VORTEX / Math.max(r * r, 1f);
+            colBand[col] = SURFACE_BAND + 2.5f * (2f * VORTEX / Math.max(r * r * r, 1f));
             colHalo[col] = HALOCLINE + 2.5f * waves.GetNoise(x, z);
             int h = mix(seed, x, z);
             colVine[col] = r > CLEARING && unit(h, 0) < 0.012f ? 4 + (int) (30f * unit(h, 10) * unit(h, 20)) : 0;
-            if (canopy.hole(x, z)) {
+            if (r > RADIUS + 80f || canopy.hole(x, z)) {
                 colCanopyTop[col] = Float.NEGATIVE_INFINITY;
                 colCanopyBottom[col] = 0f;
             } else {
@@ -162,7 +207,7 @@ public final class DomeGenerator extends GridGenerator {
                 return h;
             }
         }
-        float wall = RADIUS + 60f * bulge.GetNoise(colDx[col] * 3f, y / 400f, colDz[col] * 3f);
+        float wall = wallRadius(y) + 60f * bulge.GetNoise(colDx[col] * 3f, y / 400f, colDz[col] * 3f);
         if (r > wall - 120f) {
             VoxelType w = wallBlock(col, x, y, z, r, wall, stride);
             if (w != null) {
@@ -184,7 +229,12 @@ public final class DomeGenerator extends GridGenerator {
             return d < 5f && stride == 1 ? VoxelType.DIRT : VoxelType.BASALT;
         }
         if (y <= colSurface[col]) {
-            return y < colHalo[col] ? VoxelType.BRINE : VoxelType.WATER;
+            if (y < colHalo[col]) {
+                return VoxelType.BRINE;
+            }
+            // The top few blocks (more where the funnel is steep) are SEA, which has no faces:
+            // the surface is drawn moving by the renderer (world/water/OceaniaSea).
+            return colSurface[col] - y < Math.max(colBand[col], 2f * stride) ? VoxelType.SEA : VoxelType.WATER;
         }
         if (y <= colCanopyTop[col]) {
             float under = colCanopyBottom[col];
@@ -236,14 +286,14 @@ public final class DomeGenerator extends GridGenerator {
     /** A ruin standing {@code above} blocks over shelf {@code level}, {@code s} out from the wall. */
     private VoxelType ruin(int col, int level, float above, float s, float width, int stride) {
         float angle = colAngle[col];
-        float cell = 55f / RADIUS;
+        float cell = 55f / SEA_RADIUS;
         int i = (int) Math.floor((angle + Math.PI) / cell);
         int h = mix(seed, level, i);
         if (unit(h, 0) >= 0.5f) {
             return null;
         }
         float a0 = (float) (-Math.PI + (i + 0.5f) * cell);
-        float t = wrapAngle(angle - a0) * RADIUS;
+        float t = wrapAngle(angle - a0) * SEA_RADIUS;
         int h2 = mix(h, 9);
         if (unit(h2, 0) < 0.3f) {
             // A lone pillar.
@@ -278,13 +328,14 @@ public final class DomeGenerator extends GridGenerator {
         int last = (n - 1) * stride;
         float y0 = oy + fromRow * stride;
         float y1 = oy + (toRow - 1) * stride;
-        if (y0 < SEA + 40 && y1 > SEA - 30 || y0 < BOTTOM + 600) {
+        if (y0 < BOTTOM + 600) {
             rafts(out, ox, oy, oz, stride, n, fromRow, toRow, last);
         }
         if (y1 < SEA + 30) {
             return;
         }
         forest.stamp(out, ox, oy, oz, stride, n, fromRow, toRow);
+        hollow.stamp(out, ox, oy, oz, stride, n, fromRow, toRow);
         if (stride <= 4) {
             shrubs(out, ox, oy, oz, stride, n, fromRow, toRow, last, y1);
         }
@@ -295,7 +346,7 @@ public final class DomeGenerator extends GridGenerator {
      * where the trees are thinner.
      */
     private void shrubs(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow, int last, float y1) {
-        if (y1 < TOP - 620) {
+        if (y1 < TOP - 700) {
             return;
         }
         int cell = 26;
@@ -330,76 +381,37 @@ public final class DomeGenerator extends GridGenerator {
         }
     }
 
-    /** Log rafts on the sea and sunken logs on the bed, with fungus on the rafts. */
+    /**
+     * Sunken logs on the bed. The rafts still floating ride the waves, so they are models, not
+     * terrain ({@link Rafts}).
+     */
     private void rafts(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow, int last) {
-        float reach = 120f;
-        int i0 = Math.floorDiv(ox - (int) reach, RAFT_CELL);
-        int i1 = Math.floorDiv(ox + last + (int) reach, RAFT_CELL);
-        int k0 = Math.floorDiv(oz - (int) reach, RAFT_CELL);
-        int k1 = Math.floorDiv(oz + last + (int) reach, RAFT_CELL);
+        int reach = (int) Rafts.REACH_FROM_CELL;
+        int i0 = Math.floorDiv(ox - reach, Rafts.CELL);
+        int i1 = Math.floorDiv(ox + last + reach, Rafts.CELL);
+        int k0 = Math.floorDiv(oz - reach, Rafts.CELL);
+        int k1 = Math.floorDiv(oz + last + reach, Rafts.CELL);
+        List<Rafts.Log> logs = new ArrayList<>(4);
         for (int k = k0; k <= k1; k++) {
             for (int i = i0; i <= i1; i++) {
-                int h = mix(seed, i, k, 0x4AF7);
-                if (unit(h, 0) >= 0.55f) {
-                    continue;
-                }
-                float x = (i + 0.2f + 0.6f * unit(h, 10)) * RAFT_CELL;
-                float z = (k + 0.2f + 0.6f * unit(h, 20)) * RAFT_CELL;
-                float r = (float) Math.sqrt(x * x + z * z);
-                if (r < 520f || r > RADIUS - 200f) {
-                    continue;
-                }
-                int h2 = mix(h, 1);
-                boolean sunk = unit(h2, 0) < 0.25f;
-                float a = unit(h2, 10) * 3.1416f;
-                float ca = (float) Math.cos(a);
-                float sa = (float) Math.sin(a);
-                int logs = 1 + (h2 >>> 30);
-                for (int l = 0; l < logs; l++) {
-                    int hl = mix(h2, l + 5);
-                    float len = 60f + 140f * unit(hl, 0);
-                    float rad = 2.5f + 3.5f * unit(hl, 10);
-                    float off = (l - (logs - 1) * 0.5f) * 13f;
-                    float cx = x - sa * off;
-                    float cz = z + ca * off;
-                    float cy = sunk ? BOTTOM + 30f + rad : SEA + 0.5f;
-                    float ex = 0.5f * len * ca;
-                    float ez = 0.5f * len * sa;
-                    rod(out, ox, oy, oz, stride, n, fromRow, toRow, cx - ex, cy, cz - ez, cx + ex, cy, cz + ez,
-                            rad, VoxelType.WOOD, 1);
-                    if (!sunk && stride <= 2) {
-                        // Mushrooms feeding on the log: a few big ones, each with small ones round it.
-                        for (int m = 0; m < 4; m++) {
-                            int hm = mix(hl, m);
-                            if (unit(hm, 0) < 0.4f) {
-                                continue;
-                            }
-                            float t = unit(hm, 10) - 0.5f;
-                            float mx = cx + 2f * ex * t;
-                            float mz = cz + 2f * ez * t;
-                            float cap = 1.5f + 2f * unit(hm, 20);
-                            FineShapes.mushroom(out, ox, oy, oz, stride, n, fromRow, toRow, mx, cy + rad - 0.4f, mz,
-                                    cap * 1.6f, cap, VoxelType.MUSHROOM);
-                            for (int s = 0; s < 5 && stride == 1; s++) {
-                                int hk = mix(hm, s + 9);
-                                float turn = unit(hk, 0) * 6.283f;
-                                float d = cap * (0.9f + 0.9f * unit(hk, 10));
-                                float sx = mx + (float) Math.cos(turn) * d;
-                                float sz = mz + (float) Math.sin(turn) * d;
-                                // On the log's top, where it is still under the small one.
-                                float across = Math.abs(-(sx - cx) * sa + (sz - cz) * ca);
-                                if (across > rad * 0.8f) {
-                                    continue;
-                                }
-                                float top = cy + (float) Math.sqrt(rad * rad - across * across) - 0.3f;
-                                float small = 0.25f + 0.5f * unit(hk, 20);
-                                FineShapes.mushroom(out, ox, oy, oz, stride, n, fromRow, toRow, sx, top, sz,
-                                        small * (1.4f + unit(hk, 4)), small, VoxelType.MUSHROOM);
-                            }
-                        }
+                logs.clear();
+                Rafts.cell(seed, i, k, logs);
+                for (Rafts.Log log : logs) {
+                    if (!log.sunk()) {
+                        continue;
                     }
+                    float cy = BOTTOM + 30f + log.radius();
+                    float ex = 0.5f * log.length() * log.dirX();
+                    float ez = 0.5f * log.length() * log.dirZ();
+                    rod(out, ox, oy, oz, stride, n, fromRow, toRow, log.x() - ex, cy, log.z() - ez,
+                            log.x() + ex, cy, log.z() + ez, log.radius(), VoxelType.WOOD, 1);
                 }
             }
         }
+    }
+
+    /** The seed the rafts are placed with, for {@link Rafts} to find the same ones. */
+    public static int raftSeed(long worldSeed) {
+        return (int) (worldSeed ^ 0xD0BEL);
     }
 }

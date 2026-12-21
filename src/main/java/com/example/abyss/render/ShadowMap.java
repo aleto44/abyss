@@ -117,7 +117,7 @@ final class ShadowMap {
         if (y > (ShaftLight.SUN_FULL_Y + ShaftLight.SUN_GONE_Y) / 2f) {
             return SUN;
         }
-        boolean underDeck = y < -4185f && y > -5090f && x * x + z * z > 150f * 150f;
+        boolean underDeck = y < -4385f && y > -7190f && x * x + z * z > 260f * 260f;
         return underDeck ? DECK : SHAFT;
     }
 

@@ -76,7 +76,7 @@ Writing a layer generator:
 
 ## Layers
 
-The world descends through eleven layers (`Layer`) to the core at y = −10,000 (`Layer.BOTTOM`).
+The world descends through eleven layers (`Layer`) to the core at y = −12,900 (`Layer.BOTTOM`).
 Layers don't blend: each owns its rows outright, and meets its neighbours' shaft at its top and
 bottom. Haze colour, light and visibility per layer live in `render/Atmosphere`. The story
 behind each is in [the lore](../game/lore.md).
@@ -88,13 +88,13 @@ behind each is in [the lore](../game/lore.md).
 | Forest Depths | −800 to −1,500 | The pit goes on, its ledges forested and its walls hung with vines, narrowing into a terraced funnel; lower down, vines and roots hang from the ledges and the first rocks float (see below) | the pit, ~350 at the bottom |
 | Hanging Gardens | −1,500 to −2,500 | A domed hall ~1,100 across full of floating islands (see below) | 350 neck, ~560 hall, 60 foot |
 | The Throat | −2,500 to −4,000 | A narrow, polished tube 1,500 long, twisting; hollows in its walls and silk nets across it | 60 |
-| Cloud Floor | −4,000 to −4,800 | A hall 2,800 across, a deck of cloud over a land of the forest's roots and the stone they broke; rain below the cloud | 60 flaring to 1,400 |
-| The Splinters | −4,800 to −5,800 | A kilometre of layered stone that the forest's roots climbed through, split and heaved; the hollow taproot of a dead tree through the middle | 100 (the hollow) |
-| Upside-Down Forest | −5,800 to −6,600 | The upper half of a chamber 4,000 across: a forest hanging from its ceiling, closed underneath by its canopy | 2,000 |
-| Oceania | −6,600 to −7,400 | The same chamber's floor: a sea of fresh water over brine, a whirlpool in its middle | 2,000 |
-| The Drain | −7,400 to −8,400 | The whirlpool's shaft: water spiralling down its wall on two helical ledges | 150 |
-| The Boiler | −8,400 to −9,400 | A hot chamber 1,500 across: lava and obsidian round a pit, vent towers, giant crystals | 150 flaring to 750 |
-| The Source | −9,400 to −10,000 | The core: a white-hot ball in a cavern with a lava lake | 300 |
+| Cloud Floor | −4,000 to −6,600 | A hall 6,400 across and 2,600 high: a deck of cloud, five banks of separate clouds under it, and a land of the forest's roots and the stone they broke, standing in spires up to ~2,000 high; rain below the deck | 60 flaring to 3,200 |
+| The Splinters | −6,600 to −7,200 | 600 of layered stone that the forest's roots ripped apart; the hollow taproot of a dead tree through the middle, and six of its other great roots as tunnels | 170 (the hollow) |
+| Upside-Down Forest | −7,200 to −8,100 | The upper part of a chamber 8,000 across: a forest hanging from its ceiling round a dead mother tree, closed underneath by its canopy | 4,000 |
+| Oceania | −8,100 to −10,300 | The same chamber, its wall flaring out to 11,200 across, 1,550 under the canopy: a sea of fresh water over brine under the mother tree's dead crown, a whirlpool in its middle | 4,000 flaring to 5,600 |
+| The Drain | −10,300 to −11,300 | The whirlpool's shaft: water spiralling down its wall on two helical ledges | 48 |
+| The Boiler | −11,300 to −12,300 | A hot chamber 1,500 across: lava and obsidian round a pit, vent towers, giant crystals | 150 flaring to 750 |
+| The Source | −12,300 to −12,900 | The core: a white-hot ball in a cavern with a lava lake | 300 |
 
 ## The island (`world/gen/island`)
 
@@ -153,9 +153,10 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   flat.
 - Sea level is y = 0. Open space below it and above the ground is `SEA`, which has no faces;
   `render/OceanRenderer` draws the water surface.
-- **Waterfalls** (`IslandWater`): streams that run out along ledges and pour off their edges,
-  14 in seed 42, landing in pools on ledges below or fraying into spray after 360 blocks. See
-  [`water.md`](water.md#waterfalls-in-the-pit-worldgenislandislandwater).
+- **Water** (`IslandWater`): a drainage pass from rain makes the lakes on the town slope, the
+  streams down it and along the ledges, the waterfalls wherever a stream reaches an edge
+  (70 in seed 42, cascading from ledge to ledge) and springs at the grottos. See
+  [`water.md`](water.md#where-water-is-drainage-worldgenislandislandwater).
 - Rock is in 5-block strata of `SANDSTONE` and `OCHRE`, turning to grey `STONE` from y = 40
   down, so the pit's wall is grey below its tan lip.
   Steep ground and anything above ~560 is bare rock; otherwise grass over 4 blocks of dirt.
@@ -204,7 +205,9 @@ How thin gravity is at a height is `Floaters.lift`: 0 above −1,080, full from 
   chunk costs well under a millisecond.
 
 Distant terrain draws the chamber and the islands' bodies from the same rules, and leaves out
-vines, roots and trees. Not walkable: the islands are spaced with drops and gaps between them.
+vines and roots. Trees stay up to 8-block voxels (`Floaters.TREE_MAX_STRIDE`), so a forest reads
+as one from afar: leaves at the grid points inside each crown, plus the point nearest its centre
+when the crown fills a fifth of a voxel, and at 2-block voxels the trunk as one grid column. Not walkable: the islands are spaced with drops and gaps between them.
 
 ## The Throat (`world/gen/throat`)
 
@@ -222,15 +225,30 @@ out to a circle to meet the gardens' foot and the Cloud Floor's ceiling.
 
 ## The Cloud Floor (`world/gen/cloud`)
 
-Out of the Throat the walls flare (ease-out over 150 blocks) to a hall 1,400 in radius, its
-wall bulging ±55, `BASALT` below the deck and stone above.
+Out of the Throat the walls flare (ease-out over 250 blocks) to a hall 3,200 in radius, its
+wall bulging ±55, `BASALT` below the deck and stone above. The land is ~2,600 below the ceiling,
+so the layer is a long fall broken up by cloud and spires.
 
-- The deck: `CLOUD` (see-through, so it doesn't hide what is under it) from ~−4,205 up to
-  ~−4,150 ± 14, torn open where its noise is low, so there are holes to drop through.
+- The deck: `CLOUD` from ~−4,385 up to ~−4,338..−4,308: its top a sea of cloud in soft
+  rounded swells, its underside hanging in broad bulges up to 34 deep, torn open where its
+  noise is low, so there are holes to drop through.
+- The banks: five layers of separate cumulus clouds (`Cumulus`) under the deck, their flat
+  bases at −4,700, −5,060, −5,420, −5,780 and −6,140 (`BANK_BASE`, ±15 a cloud). At most one
+  cloud in each 300-block cell of a bank, two in three cells filled, none near the wall. Each is
+  built from rounded puffs, spheres cut off at the base: a broad body of 6–9 big ones sitting on
+  the base (so its sides bulge out over it), 2–4 towers rising out of its middle and 2–4 small
+  puffs heaped on top; 70–190 in half-width (wider along its heading), up to ~1.55 × that high,
+  edges knobbled by a noise (1/16) on every puff's radius. A column holds one span per cloud,
+  from its lowest puff's underside to its highest top. Clear air between them, so coming down is a crossing from cloud to cloud, among the
+  tallest spires. (Planned, not built: gusts of wind across the
+  hall that push anyone coming down the Throat's line off it, out over the banks.)
 - The floor is the top of the Splinters' stone, heaved by the forest's roots
-  (`splinters/SplintersShape`, below): roots sprawling everywhere over broken slabs, hills over
-  the giant trees, and in the middle the crater round the dead tree's broken
-  stump (`roots/HollowTree`, below), its dead roots pouring out of it.
+  (`splinters/SplintersShape`, below), at ~−6,590 (`RootedForest.GROUND`): roots sprawling
+  everywhere over broken slabs, hills over the giant trees, spires of levered-up stone
+  (`roots/Spires`, below) standing on it all, gorges between, and in the middle the low mountain
+  the Hollow's root lifted, 450 high, with its broken stump on the summit (`roots/HollowTree`,
+  below) and its dead roots pouring down the flanks. Six more broken stumps stand open on the
+  land: the tunnels down to the forest.
 - Rain: `FALLING_WATER` from the deck's underside in a few columns in 30,000 (stride 1 only).
 
 ## The great trees (`world/gen/roots`)
@@ -242,7 +260,40 @@ and the Cloud Floor (the roots sprawling over the top of the stone). Why it is s
 [the lore](../game/lore.md): the trees grow down towards the core's light, and their roots go up
 through the stone to the rain on top of it.
 
-- Giants: about twelve, 640 apart, in a ring 600–1,450 from the axis. Trunks 84–150 thick with
+- The mother tree (`planMother`, planned first so everything else keeps clear of it): the
+  Hollow (below) was the forest's first and greatest tree. Its hanging trunk is `HollowTree`'s;
+  `RootedForest` adds its 9 great roots, as big as the one that became the shaft (105–150 in
+  radius at the trunk, tapering), running out across the ceiling, half sunk in it and sagging
+  off it in places, each with 1–3 side roots. Dead tubes (`TUBE`, `DEADWOOD`), rotted through.
+  - The tunnels (`tunnel`): six of the nine (all but every third) turn up, 30–60% of the way
+    out, through the stone to the land. The hanging part ends rotted open; just past it the
+    tunnel's mouth hangs open 0.7 × its radius under the ceiling, and the tunnel climbs,
+    steepening, 120–280 out and up through the stone to the land (`GROUND` plus the mountain
+    there, +15). There it stands as a broken stump (`STUMP`, `BrokenEnd`), as the Hollow's own
+    stump is: a shell round the hollow (inside at 0.65 × its radius), up to 2.4 radii tall on
+    one side, a lesser stand across from it, low between; snapped in slats ~16 round, a section
+    fallen away now and then (8% of slats), splintered along the edge (up to 0.36 radii down);
+    thinning to 0.3 of its thickness at the top; cracked along the grain (2 wide, ~40 long),
+    rotted through in holes, mossy up from the foot, scraps of bark low down, a cleft into the
+    hollow under the tall side. Its shell goes on 160 down under its foot, to meet the land
+    wherever it lies. Hollow inside, so each is a way down from the Cloud
+    Floor into the forest. Giants' hills and spires keep clear of the stumps (`tunnelTops`).
+  - 6–8 dead limbs, 45–85 in radius and 350–800 long, out and down from the trunk, broken off
+    in splinters with stubs of lost branches; bracket fungus in clusters up the trunk's outside
+    and on the limbs.
+  - The crown (`crown`): where the trunk ends, 230 under the canopy, 12–15 great boughs, 55–95
+    in radius, spread out and down 800–1,300, hollow while 12 or more thick (so they decay as
+    the great roots do). A dead snag: crooked (each piece kinks ±0.4 sideways and ±0.22 up or
+    down), 30% of the boughs snapped off a third to two thirds of the way out; each forks 1–2
+    times on each of its middle pieces into lesser boughs (half as thick), themselves broken off
+    20–100% of the way along their 250–550; the twigs long gone, only now and then a stub 25–70
+    long. Every end broken as dead wood breaks (`brokenTip`, `BrokenEnd`): 7–10 slivers of its
+    rim carry on along it, 0.3–2.7 of its radius long, long on one side, splayed out a little,
+    round the open end of its hollow. It spreads more than it droops and
+    reaches no lower than 420 under the trunk's end, so it hangs dead high over the sea (~870
+    above it), its middle open under the trunk.
+  Other trees keep clear of all of it.
+- Giants: 24, 720 apart, in a ring 1,300–3,300 from the axis. Trunks 84–150 thick with
   a flare at the ceiling, hanging 500–640 and leaning 60–160 in towards the axis; 8–11 limbs out
   and down from the lower part, each with 6 branches and leaf masses 48–74 in radius; a crown at
   the bottom end. The oldest (nearest the axis) is the biggest.
@@ -260,7 +311,12 @@ through the stone to the rain on top of it.
   - now and then climbing over a boulder it lifted (`ROCK`, 18–40 across, mossy, lumpy), with
     two thinner roots draped down its sides;
   - a dead tree's thick roots are hollow tubes (`TUBE`: `DEADWOOD` over `ROTWOOD`, open inside
-    at two thirds of the radius, open-ended, holes rotted through);
+    at two thirds of the radius, open-ended, holes rotted through). From 12 in radius
+    (`DECAY_RADIUS`, the Hollow's great roots, limbs and crown) they decay as its stump does:
+    grooved along their length where the strands they grew from fused (one per ~7 of radius,
+    6% of the radius deep), split along the grain (`BrokenEnd.crack`, 5%), weathered bare with
+    strips of bark left 4 wide and ~28 long, moss in patches on top, and rotted through in
+    windows drawn out along the grain (10 round, 30 long);
   - skins mossy on top (`MOSS`) and rotten in patches (stride 1);
   - they turn short of the hall's wall and of the Hollow.
 - The heave (`heave`): under each bundle lies a ghost line, not drawn, which lifts the stone
@@ -275,9 +331,10 @@ through the stone to the rain on top of it.
   the dome uses for its ceiling.
 - Great roots: every few steps along each root on the top over 12 thick, a point (x, y, z,
   r, heading) in `greatRoots()`, from which `splinters.Joints` heaves the stone's blocks.
-- The forest between them, placed by dart throwing (each tree keeps a spacing from the rest),
-  the spacing set by a slow noise so trees stand in groves (100 apart) and thin out into glades
-  (260 apart). About 200 canopy trees, trunks 26–60 thick, each hanging down to the canopy
+- The forest between them, placed by dart throwing (each tree keeps a spacing from the rest,
+  checked against a 256-block spatial hash), the spacing set by a slow noise so trees stand in
+  groves (100 apart) and thin out into glades (260 apart), from the clearing round the mother
+  tree (900) to near the wall. Canopy trees, trunks 26–60 thick, each hanging down to the canopy
   (below), leaning in to the axis and bending its own way, with burls along it. Five kinds:
   - columns: straight, limbs only low down;
   - spreaders: fork halfway into 2–3 leaders, each spreading out and down with its own limbs;
@@ -285,14 +342,58 @@ through the stone to the rain on top of it.
     thicken into columns;
   - snags: dead (`DEADWOOD`), broken off with a splintered end, stubs of limbs and bracket
     fungus (`FUNGUS`) on them;
-  - young trees: about 800 in the gaps, trunks 8–17 thick, 40–250 long, a few roots along the
+  - young trees: most of the trees, in the gaps, trunks 8–17 thick, 40–250 long, a few roots along the
     ceiling.
-- Fallen trees: about 45 dead trunks lying on top of the canopy, where they fell.
-- The canopy (`Canopy`): every crown grown together into one roof of leaves at ~−6,385, 30–90
+- Connections (`connect`): what makes the forest one place. Each giant reaches for its 5 nearest
+  neighbours (within ~950), each other grown tree for its 2–3 nearest (within 160 + 6 × its
+  trunk radius); per pair, most of the time:
+  - a bridge (`bridge`): a limb grown across to the other trunk and grafted onto it, thick or
+    thin (7–45% of the thinner trunk), thinning to the middle and sagging 4–18% of its length,
+    bowed sideways, half of the live ones with a leaf mass on them; giants often get one each
+    way;
+  - an arch (`arch`): a root leaving the ceiling at the tree's foot, 18–40% of its trunk's
+    radius (the bigger the tree the bigger the root), sweeping down 30 + 18–48% of its length
+    and up again into the neighbour's trunk near its top or into the ceiling beside it.
+  Both stay above the canopy. They are the ways from tree to tree.
+- Fallen trees: about 170 dead trunks lying on top of the canopy, where they fell.
+- The canopy (`Canopy`): every crown grown together into one roof of leaves at ~−7,850, 30–90
   thick, lumpy on both faces, swelling ±60 over ~300 blocks and rising near the wall, with a few
   small holes; moss and vines hang from its underside. It hides Oceania from the forest, and the
-  forest from Oceania: you drop through it to go on.
-- Cost: ~140 ms or more to build per seed.
+  forest from Oceania: you drop through it to go on. Nothing hangs below −7,960 (`LOWEST`) but the
+  mother tree's trunk and crown.
+- Cost: ~580 ms to build per seed (measured before the spires, tunnels and crown), ~4,200
+  trees, ~680,000 primitives (~50 MB once trimmed by `compact`; the test JVM gets 2 GB for it).
+
+### Spires (`roots/Spires`)
+
+Shards of the stone the roots levered up on end, built with the forest and read as a height
+added to the land (`sample`), so the roots on the surface lie under them and come out of their
+walls:
+
+- a ring of 12–15 round the Hollow's root (395–1,300 out), the tallest, up to ~2,050
+  (`CENTRE_MAX`), splayed out from the root;
+- 18 lower ones (500–1,300 high) on the mountain's flanks, 1,100–2,000 out;
+- a cluster over every giant, 9–24 × its trunk radius high, taller near the trunk;
+- 160 lone spires, 120–770 high, scattered between.
+
+Each breaks as real stone does, along its joints and its beds. Its footprint is a blocky ellipse
+(superellipse, power 2.5), but its outline is made of columns:
+
+- Pillars (most): the stone's vertical joints (a jittered grid of points 9–42 apart, by the
+  shard's width) cut it into columns, each standing to its own height, tallest in the middle
+  and lower and more varied out to the edge, one in eight broken off low. Each column broke off
+  along a bed, so its top is flat at a multiple of the bed's thickness (5–48), and it rises in
+  2–9 tiers, each set back from the one under it, so its face is a stack of ledges. Between
+  columns the joints stand open as deep slots; rain has fluted the faces in vertical grooves
+  (±2.6). The stone's layers run level through a pillar. Ledges hold soil: grass on most of
+  them (`SplintersShape.material`).
+- Slabs (a third of those away from the root): a bed levered up whole and tilted, thin across,
+  its face a plane rising to a top edge broken off column by column; its layers run parallel
+  to that face.
+
+A rubble apron lies round each. None near a tunnel's stump, the root, or the hall's wall; the
+giants' clusters stop at 1,250 high; the highest round off 120 under the cloud deck. Looked up
+through a 128-block grid.
 - Drawing (`RootedForest.Stamper`): primitives are tapered rods (`BARK` or `DEADWOOD`), tubes,
   boulders and ellipsoids (`LEAVES`, or `FUNGUS` brackets), found through a 64-block grid. At
   stride 1, round each root over 3 thick the stone first splits: a gap along it in places and
@@ -301,20 +402,26 @@ through the stone to the rain on top of it.
 
 ## The Splinters (`world/gen/splinters`)
 
-A kilometre of stone in layers (`STONE` with `SHALE` bands), solid apart from the roots, the
-cracks round them, and the hollow tree.
+600 of stone in layers (`STONE` with `SHALE` bands), ripped apart by the roots: the hollow tree
+and the tunnels through it, the roots and the cracks round them, and rips through its whole
+thickness (`SplintersShape.ripped`): fissures running steeply down (where a 3D noise at 1/170,
+squashed upright, is near zero, wider where a slow mask is high) and torn-out chambers. Rips
+stop 70 above the forest's ceiling, so the forest stays hidden but for the tunnels, and keep
+420 from the axis.
 
 - The heave: over each giant a rise across its root spread with a peak over the trunk
-  (`RootedForest.surfaceBase`), 2.6 × its trunk radius high (4.2 × for the oldest, ~310), and
-  on it and everywhere else the roots' slabs (`RootedForest.heave`, above). The rock layers bend
+  (`RootedForest.surfaceBase`), 4.2 × its trunk radius high (×1.5 for the oldest, ~470), and
+  on it and everywhere else the roots' slabs (`RootedForest.heave`, above). In the middle, the
+  mountain (`RootedForest.mountain`): the Hollow's root lifted the stone 450 at the root's wall,
+  spreading out to 1,400 from the axis. The spires (above) stand on all of it. The rock layers bend
   up with it near the top and lie flat deep down, so cliffs show how far the stone was pushed.
 - Broken (`SplintersShape`): on the rises the stone also cracks into plates ~72 across, each
   pushed up or down and tilted; cracks open between them. Settled: rubble fills the cracks
   partly and lies in slopes under each cliff, grassed over in places (a third of the bare
   rock); small boulders lie on the slopes. Above the cloud, grass.
 - Heaved blocks (`Joints`): the stone's top is cut along its joints into blocks ~80 across
-  (the cells of a jittered grid of points). Every block within 48 of a great root (330–1,320
-  from the axis) was levered up by it: hinged on its bottom edge on the side away from the
+  (the cells of a jittered grid of points). Every block within 48 of a great root (405–3,100
+  from the axis, not under a spire) was levered up by it: hinged on its bottom edge on the side away from the
   root, its edge over the root lifted until its underside clears the root by 3, plus up to
   0.4 rad more for the biggest roots, at most 1.5 rad (nearly on end), and pushed up to a fifth
   of its depth further off. Its depth is 14 + 0.9 × the root's radius + up to 14, at most 55.
@@ -328,73 +435,105 @@ cracks round them, and the hollow tree.
   by moving each block back to where it lay (Rodrigues rotation about the hinge) and testing
   the joint cell there; only blocks whose moved extent covers a column, and not deeper than
   3 into the ground. Built once per seed; the drawn extents are indexed by joint cell.
-- Gorges (`SplintersShape.gorge`): clefts 50–150 across with near-sheer walls, 260–460 deep
-  but never below −5,040 (into the Splinters' solid stone, 750 above the forest), winding across the land in long lines (where `|noise|` at 1/650 is
-  small, masked off in places); none within 420 of the axis or past 1,300. The roots follow
-  the uncut surface, so they bridge them.
+- Gorges (`SplintersShape.gorge`): clefts 50–150 across with near-sheer walls, 380–680 deep
+  but never below 110 above the forest's ceiling, winding across the land in long lines (where
+  `|noise|` at 1/650 is small, masked off in places); none on the mountain (within 1,500 of the
+  axis) or past 3,000. The roots follow the uncut surface, so they bridge
+  them.
 - The shaft is the hollow tree's taproot (below). The breath comes up it, and the shaft's light
   goes down it (`meanRadius` is its hollow's radius).
 - The underside: the forest's ground, grass over dirt facing down, scorched (`BASALT`,
-  `OBSIDIAN`) within 300 of the axis.
+  `OBSIDIAN`) within 700 of the axis.
 - Cost at the bench spot: ~51 MB of chunk meshes; the Cloud Floor's, roots and heaved
-  blocks, ~87 MB, ~5.5 ms a chunk to generate.
+  blocks, ~87 MB, ~5.5 ms a chunk to generate (measured before the layers were deepened and
+  widened; not measured since).
 
 ## The Hollow (`world/gen/roots/HollowTree`)
 
-The first tree of the forest grew on the axis; the geyser's steam killed it and rotted it out,
-and the way down through the Splinters and the forest is its inside. Three generators ask it for
-blocks near the axis before anything else: the Cloud Floor, the Splinters and the dome.
+The first and greatest tree of the forest grew on the axis; the geyser's steam killed it and
+rotted it out, and the way down through the Splinters and the forest is its inside. Three
+generators ask it for blocks near the axis before anything else, and call its `stamp` for the
+mushrooms: the Cloud Floor, the Splinters and the dome.
 
-- The hollow: 100 in radius, ragged ±9.
-- The walls: 30 strands of root grown together, as a fig's trunk is, standing in a ring round
-  the hollow; each wanders round it and in and out, swells and thins, so gaps open between
-  them. Skin `DEADWOOD` with `BARK` furrows running along the strand (and `MOSS` in the
-  forest), `ROTWOOD` inside; rotted through in holes (stride 1). The strands' paths are a
-  table per row built once per seed.
-- The stump, on the Cloud Floor: every strand snapped at its own height, 25–130 above the
-  stone, tapering to a splinter; the Hollow's 15 dead roots pour out of it as tubes, 25–40
-  thick, across the crater and the land (`RootedForest`).
-- The taproot, through the Splinters: strands 13–25 thick on a ring of 109; its middle wanders
-  up to 26 off the axis and back. The steam's minerals streak the faces towards the hollow
-  (`OCHRE`, `SALT`).
-- The trunk, in the forest: strands 25–50 thick on a ring of 126, splaying out to 200 into the
-  ceiling, where 12 dead roots run out as tubes half sunk in it; bracket fungus up the outside.
-  Each strand breaks off within 60 of −6,470, below the canopy, and 2 in 5 hang on as rootlets
-  50–200 long.
-- Inside: bracket-fungus shelves (`FUNGUS`, ringed with `ROTWOOD` on top) every 50–80 blocks
-  from the stump to the break, each on roughly the opposite side from the last and reaching
-  past the middle, so there is no straight view (or fall) from one layer into the next. None
-  within 30 of a layer boundary.
+- The taproot, the behemoth, through the Splinters: a hollow 170 in radius (ragged) inside a
+  solid wall of dead wood 55 thick (`DEADWOOD`, `ROTWOOD` in it), out to 255; its middle wanders
+  up to 60 off the axis and back. Rotted through in windows where a 3D noise is high. Outside
+  the wall, 30 strands of root it grew from, fused, as a fig's trunk is, wandering in and out
+  (the strands' paths are a table per row, built once per seed). The steam's minerals streak
+  the inner face in the stone (`OCHRE`, `SALT`). Where the stone split away from it there is a
+  crevasse round the root in places, up to ~28 wide.
+- The stump, on the Cloud Floor: the root broke out at the summit of the mountain
+  (`RootedForest.mountain`, at ~−6,140), among the tallest spires, and broke off as a dead
+  stump does (`HollowTree.stump`). One shell of wood round the hollow, its top height kept per
+  angle (`stumpTop`, built once per seed): standing up to 400 on one side (a broad lobe ~140°
+  across), ~210 on a lesser stand across from it, ~50–90 between; broken in slats 10–30 round,
+  each snapped at its own height so the top steps sharply, with 3–5 notches where a section fell
+  away; and along the edge splinters 2.5 round and 3 deep at their own heights, up to 58 down.
+  The wall is 55 thick at the foot, flared 26 more there, and thins to a fifth of that at its
+  top. Cracks 2 wide run up its outside; moss climbs 18–58 from the foot, scraps of bark below
+  70, weathered wood above, soft rot inside. A cleft into the hollow, 95 high and pointed, opens
+  under the tall side's flank. The strands stand on it as ribs, ending 35–90% of the way up.
+  Rotten wood is heaped round the foot outside (up to ~25 high, 45 out) and against the inside
+  of the wall. The banks that reach the summit keep 650 clear round it (`Cumulus`), so it
+  stands in open air. Its 15 dead roots, 48–84 thick, pour down
+  the mountain as tubes 1,100–2,000 long (`RootedForest`).
+- The trunk, in the forest: the hollow widens to 280 inside a wall out to 430, the strands
+  splaying out ~330 more into the ceiling. It hangs on through the canopy and ends 230 under it
+  (`BOTTOM`, ~−8,080), where its dead crown spreads, broken off as the stump is, hanging: from
+  `BREAK_TOP` (`BOTTOM` + 30) its wall reaches on down by up to 240 on its long side
+  (`BrokenEnd`, 160 slats round), thinning to 0.3 of its thickness at the edge, splintered (up
+  to 84) and cracked along the grain; its strands stop 35–90% of the way down it as ribs.
+  The hollow stays open below. Its strands' wood stands in ridges along the grain
+  (±1.5, 3 round, 9 long), split along it in places, weathered bare with bark in scraps and
+  moss in patches. Its great roots, tunnels, limbs and crown are
+  `RootedForest`'s (the mother tree, above).
+- Inside: bracket fungus in clusters, as it grows in rotten wood. Every 45–220 blocks (mostly
+  close, now and then a long bare stretch) a cluster of 3–8 brackets: one big one reaching
+  1.05–1.45 × the hollow's radius across it, the rest smaller (0.12–0.57 ×) bunched round and
+  under it. Each cluster is roughly opposite the last, so there is no straight view (or fall)
+  from one layer into the next. A bracket is a half-ellipse in plan, its top domed and sloping
+  to the lip, `STEM` underneath and at the lip, `OCHRE`/`ROTWOOD`/`FUNGUS` in zones on top.
+  Clusters stay 45 clear of the layer boundaries.
+- Mushrooms: 60% of brackets over 25 in reach carry a clump of 3–12 stalked mushrooms
+  (`FineShapes.mushroom`, `CAP` or `MUSHROOM`) part way out on top, one big and the rest
+  smaller, bunched (stride 2 and finer).
 
 ## The Upside-Down Forest and Oceania (`world/gen/dome`)
 
-One chamber 2,000 in radius (`DomeGenerator`): the ceiling is the Splinters' underside, flat
-out to r = 1,100 and then curving 520 down to the wall; the sea fills its floor.
+One chamber (`DomeGenerator`), 4,000 in radius round the forest: the ceiling is the Splinters'
+underside, flat out to r = 2,600 and then curving 450 down to the wall. Below the canopy the
+wall flares out (from −8,000 to −9,250, `wallRadius`) to 5,600 round the sea, and the ceiling
+over the flare is its underside. The sea fills the floor, 800 under the canopy.
 
 - Ceiling: grass over dirt, facing down, scorched round the hollow tree, pushed down into
   slabs along the roots hanging from it (`RootedForest.ceilingHeave`).
 - The forest and its canopy (above, `roots`); bushes on the ground (the ceiling), one per
   26-block cell at 45%; a few vines hanging from the ceiling and moss from the canopy's underside
   (stride 1). The hollow tree's trunk in the middle (above).
-- The sea: `WATER` from −6,600 down to ~−7,080, `BRINE` below (a second surface where they
-  meet), bed of sand and fungus (salt under the brine) at ~−7,370, rising 520 near the wall.
-- The whirlpool: the surface drops as `SEA − VORTEX / r²`, reaching the bed at r = 150, with an
-  open air core straight down into the Drain.
-- The wall carries four old shorelines (−6,440, the beach at the surface, −6,760, −6,920):
+- The sea: `WATER` from −9,400 down to ~−9,880 (`HALOCLINE`), `BRINE` below (a second surface
+  where they meet), bed of sand and fungus (salt under the brine) at ~−10,170, rising near the
+  wall. Over its middle hangs the mother tree's dead crown.
+- The whirlpool: the surface drops as `SEA − VORTEX / r²`, reaching the bed at the Drain's radius
+  (`DrainGenerator.RADIUS`, 48), with an open air core straight down into the Drain. The funnel is
+  small: 300 blocks out the surface has dropped 18, 100 out about 180.
+- The wall carries four old shorelines (−9,260, the beach at the surface, −9,560, −9,720):
   shelves 45 ± 25 wide with ruined `SANDSTONE` walls and pillars on them.
-- Log rafts (`WOOD`) float on the sea, a quarter sunk to the bed. Mushrooms grow on the floating
-  ones (`FineShapes.mushroom`, `MUSHROOM` caps on pale `STEM`): up to four big ones a log, 2.4–5.6
-  tall, each with up to five small ones round it, a quarter to three quarters of a block across.
+- Log rafts float on the sea, a quarter sunk to the bed (`world/water/Rafts` places both). Only
+  the sunken ones are terrain (`WOOD`); the floating ones ride the waves as models, with mushrooms
+  on them (`MUSHROOM` caps on pale `STEM`): up to four clumps a log, a big one 2.4–5.6 tall with
+  up to five small ones round it ([`water.md`](water.md#rafts-worldwaterrafts-renderraftrenderer)).
 
 ## The Drain (`world/gen/drain`)
 
-A `BASALT` shaft 150 in radius. Two helical ledges wind down its wall, one turn per 280 blocks,
-11 deep, each carrying a stream (`WATER`) with a sheet of `FALLING_WATER` spilling off its rim.
-The middle is open all the way down.
+A `BASALT` shaft 48 in radius (`RADIUS`, which the whirlpool above and the Boiler's ceiling
+take theirs from), leaving an open core about 74 across. Two helical ledges wind down its wall,
+one turn per 140 blocks, 11 deep, each carrying a stream (`WATER`) with a sheet of `FALLING_WATER` spilling off its rim.
+The middle is open all the way down. Distant terrain keeps the stream and the sheet a voxel
+thick, up to 8-block voxels, so the screw of water shows the whole way down.
 
 ## The Boiler (`world/gen/boiler`)
 
-The Drain flares (over 130 blocks) into a chamber 750 in radius with its floor at ~−9,300,
+The Drain flares (over 130 blocks, from its 48) into a chamber 750 in radius with its floor at ~−12,200,
 ordered by distance from the core below:
 
 | Ring | Radius | What |
@@ -404,15 +543,15 @@ ordered by distance from the core below:
 | Vents | 420–640 | `BASALT` with hot pools and vent towers 20–140 tall (one per 60-block cell at 60%), `OCHRE`-capped |
 | Crystals | 600–750 and the wall | `CRYSTAL` beams 40–170 long and 5–14 thick, from the floor and the wall; mineral crust on the wall |
 
-A ring of `FALLING_WATER` falls from the Drain's mouth (r 136–152), fraying 150–480 below the
-ceiling.
+A ring of `FALLING_WATER` falls from the Drain's mouth (r 34–50), fraying 150–480 below the
+ceiling. Distant terrain keeps it up to 8-block voxels, and the hot pools at least a voxel deep.
 
 ## The Source (`world/gen/source`)
 
-A cavern 300 in radius and 290 high centred at −9,700, opening up into the Boiler's pit. In it
-the `CORE`, a glowing ball 70 in radius at −9,725, with a bubble of open air 170 around it;
-below −9,880 a `LAVA` lake. Walls: an `OBSIDIAN` skin with lava streaks over `BASALT`. Below
-−10,000 everything is solid.
+A cavern 300 in radius and 290 high centred at −12,600, opening up into the Boiler's pit. In it
+the `CORE`, a glowing ball 70 in radius at −12,625, with a bubble of open air 170 around it;
+below −12,780 a `LAVA` lake. Walls: an `OBSIDIAN` skin with lava streaks over `BASALT`. Below
+−12,900 everything is solid.
 
 `LAVA` and `CORE` glow: the shader lights them by themselves instead of by the light around
 them (`VoxelType.isGlowing`).

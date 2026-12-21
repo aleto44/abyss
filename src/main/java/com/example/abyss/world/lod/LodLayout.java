@@ -11,7 +11,8 @@ import com.example.abyss.world.chunk.Chunk;
  * around the player measured in its own chunks, like the normal render range.
  * <p>
  * A level-L chunk whose eight children all lie in level L-1's region is a <em>hole</em>: the
- * finer level covers it, so it is not loaded. Everything else in the region is loaded. The
+ * finer level covers it, so it is not loaded, unless it lies within {@link #HOLE_RIM} of the hole's
+ * edge (see {@link #isWanted}). Everything else in the region is loaded. The
  * regions are nested, so together the levels cover everything out to the coarsest radius,
  * with detail falling off with distance.
  * <p>
@@ -24,6 +25,8 @@ public final class LodLayout {
     /** Region radius of each coarse level in its own chunks (horizontal, vertical). */
     public static final int RADIUS_H = 8;
     public static final int RADIUS_V = 5;
+    /** How deep into a level's hole, in the finer level's chunks, chunks are loaded anyway. */
+    public static final int HOLE_RIM = 3;
 
     private final int[] centerX = new int[LEVELS + 1];
     private final int[] centerY = new int[LEVELS + 1];
@@ -117,20 +120,34 @@ public final class LodLayout {
 
     /** Whether a coarse chunk is fully covered by the next finer level's region. */
     public boolean inHole(int level, int x, int y, int z) {
+        return inHole(level, x, y, z, 0);
+    }
+
+    /**
+     * Whether a coarse chunk is covered by the next finer level's region shrunk by
+     * {@code rim} of its chunks: deep enough inside the hole that moving a little can't
+     * uncover it.
+     */
+    public boolean inHole(int level, int x, int y, int z, int rim) {
         int fx = x * 2;
         int fy = y * 2;
         int fz = z * 2;
         for (int o = 0; o < 8; o++) {
-            if (!inRegion(level - 1, fx + (o & 1), fy + ((o >> 1) & 1), fz + ((o >> 2) & 1))) {
+            if (!inRegion(level - 1, fx + (o & 1), fy + ((o >> 1) & 1), fz + ((o >> 2) & 1), -rim)) {
                 return false;
             }
         }
         return true;
     }
 
-    /** Whether a coarse chunk should be loaded: in its level's region and not a hole. */
+    /**
+     * Whether a coarse chunk should be loaded: in its level's region and not deep in the hole.
+     * The hole's rim ({@link #HOLE_RIM}) is loaded too though finer terrain covers it, so that
+     * when the player moves and the finer region pulls back, the coarse chunk taking over is
+     * already there.
+     */
     public boolean isWanted(int level, int x, int y, int z) {
-        return inRegion(level, x, y, z) && !inHole(level, x, y, z);
+        return inRegion(level, x, y, z) && !inHole(level, x, y, z, HOLE_RIM);
     }
 
     /** How far the coarsest level reaches horizontally, in blocks. */

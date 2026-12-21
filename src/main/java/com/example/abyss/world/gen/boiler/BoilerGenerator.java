@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.boiler;
 import com.example.abyss.lib.FastNoiseLite;
 import com.example.abyss.world.gen.GridGenerator;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.drain.DrainGenerator;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
@@ -27,10 +28,12 @@ public final class BoilerGenerator extends GridGenerator {
     public static final int BOTTOM = Layer.THE_BOILER.getYEnd();
     public static final float RADIUS = 750f;
     public static final float PIT_RADIUS = 260f;
-    static final int FLOOR = -9300;
+    static final int FLOOR = BOTTOM + 100;
     static final int FLARE = 130;
     private static final int VENT_CELL = 60;
     private static final int CRYSTAL_CELL = 70;
+    /** Coarsest distant terrain that keeps the falling ring. */
+    static final int FALL_MAX_STRIDE = 8;
 
     private final int seed;
     private final FastNoiseLite bulge;
@@ -59,7 +62,7 @@ public final class BoilerGenerator extends GridGenerator {
         }
         float t = clamp01((TOP - y) / (float) FLARE);
         float e = 1f - (1f - t) * (1f - t) * (1f - t);
-        return 150f + (RADIUS - 150f) * e;
+        return DrainGenerator.RADIUS + (RADIUS - DrainGenerator.RADIUS) * e;
     }
 
     @Override
@@ -74,7 +77,7 @@ public final class BoilerGenerator extends GridGenerator {
             colChannel[col] = Math.abs(channels.GetNoise(x, z));
             int h = mix(seed, x, z);
             // The falling ring: each column falls its own way before fraying.
-            colFall[col] = r > 136f && r < 152f && unit(h, 0) < 0.85f ? TOP - 150f - 330f * unit(h, 10) : 1e9f;
+            colFall[col] = r > DrainGenerator.RADIUS - 14f && r < DrainGenerator.RADIUS + 2f && unit(h, 0) < 0.85f ? TOP - 150f - 330f * unit(h, 10) : 1e9f;
         }
     }
 
@@ -112,14 +115,15 @@ public final class BoilerGenerator extends GridGenerator {
                 return VoxelType.OBSIDIAN;
             }
             if (r < 640f) {
-                if (d < 2f && floorNoise.GetNoise(x + 700f, z) > 0.55f) {
+                if (d < Math.max(2f, stride) && floorNoise.GetNoise(x + 700f, z) > 0.55f) {
                     return VoxelType.WATER; // a hot pool
                 }
                 return VoxelType.BASALT;
             }
             return d < Math.max(1f, stride) ? VoxelType.SALT : VoxelType.BASALT;
         }
-        if (stride == 1 && y > colFall[col]) {
+        // The ring is 16 blocks wide, so distant terrain up to 8-block voxels still catches it.
+        if (stride <= FALL_MAX_STRIDE && y > colFall[col]) {
             return VoxelType.FALLING_WATER;
         }
         return VoxelType.AIR;
@@ -141,30 +145,65 @@ public final class BoilerGenerator extends GridGenerator {
         int i1 = Math.floorDiv(ox + last + 20, VENT_CELL);
         int k0 = Math.floorDiv(oz - 20, VENT_CELL);
         int k1 = Math.floorDiv(oz + last + 20, VENT_CELL);
+        float[] v = new float[6];
         for (int k = k0; k <= k1; k++) {
             for (int i = i0; i <= i1; i++) {
-                int h = mix(seed, i, k, 0x7E47);
-                if (unit(h, 0) >= 0.6f) {
+                if (!vent(seed, i, k, v)) {
                     continue;
                 }
-                float x = (i + 0.2f + 0.6f * unit(h, 10)) * VENT_CELL;
-                float z = (k + 0.2f + 0.6f * unit(h, 20)) * VENT_CELL;
-                float r = (float) Math.sqrt(x * x + z * z);
-                if (r < 430f || r > 630f) {
-                    continue;
-                }
-                int h2 = mix(h, 1);
-                float base = FLOOR - 4f;
-                float height = 20f + 120f * unit(h2, 0) * unit(h2, 10);
-                float rb = 4f + 5f * unit(h2, 20);
-                float rt = 1.8f + 2f * unit(mix(h2, 2), 0);
-                float top = base + height;
-                float mid = base + height * 0.55f;
+                float x = v[0];
+                float z = v[1];
+                float base = v[2];
+                float top = base + v[3];
+                float rb = v[4];
+                float rt = v[5];
+                float mid = base + v[3] * 0.55f;
                 rod(out, ox, oy, oz, stride, n, fromRow, toRow, x, base, z, x, mid, z, rb, VoxelType.BASALT, 1);
                 rod(out, ox, oy, oz, stride, n, fromRow, toRow, x, mid, z, x, top - 5f, z, (rb + rt) * 0.5f, VoxelType.BASALT, 1);
                 rod(out, ox, oy, oz, stride, n, fromRow, toRow, x, top - 5f, z, x, top, z, rt + 0.8f, VoxelType.OCHRE, 1);
             }
         }
+    }
+
+    /**
+     * The vent tower in grid cell (i, k), if it has one: x, z, base, height, radius at the base
+     * and at the top, into {@code out}.
+     */
+    private static boolean vent(int seed, int i, int k, float[] out) {
+        int h = mix(seed, i, k, 0x7E47);
+        if (unit(h, 0) >= 0.6f) {
+            return false;
+        }
+        float x = (i + 0.2f + 0.6f * unit(h, 10)) * VENT_CELL;
+        float z = (k + 0.2f + 0.6f * unit(h, 20)) * VENT_CELL;
+        float r = (float) Math.sqrt(x * x + z * z);
+        if (r < 430f || r > 630f) {
+            return false;
+        }
+        int h2 = mix(h, 1);
+        out[0] = x;
+        out[1] = z;
+        out[2] = FLOOR - 4f;
+        out[3] = 20f + 120f * unit(h2, 0) * unit(h2, 10);
+        out[4] = 4f + 5f * unit(h2, 20);
+        out[5] = 1.8f + 2f * unit(mix(h2, 2), 0);
+        return true;
+    }
+
+    /** Where the vent towers' mouths are, x, top, z each, for the steam over them. */
+    public static java.util.List<float[]> ventMouths(long worldSeed) {
+        int seed = (int) (worldSeed ^ 0xB011L);
+        java.util.List<float[]> mouths = new java.util.ArrayList<>();
+        float[] v = new float[6];
+        int reach = 700 / VENT_CELL + 1;
+        for (int k = -reach; k <= reach; k++) {
+            for (int i = -reach; i <= reach; i++) {
+                if (vent(seed, i, k, v)) {
+                    mouths.add(new float[]{v[0], v[2] + v[3], v[1]});
+                }
+            }
+        }
+        return mouths;
     }
 
     /** Giant crystals from the wall and the floor near it. */

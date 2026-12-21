@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The Upside-Down Forest's trees, whole: trunks, limbs and crowns hanging in the chamber, and
- * the roots that grew up from them through the kilometre of stone above (the Splinters) to the
+ * the roots that grew up from them through the stone above (the Splinters) to the
  * rain on top of it. Three generators draw from this one model, each only its own rows: the
  * forest ({@link DomeGenerator}), the stone ({@code SplintersGenerator}) and the land on top
  * ({@code CloudFloorGenerator}), so every root continues exactly where the next layer takes it up.
@@ -49,14 +49,18 @@ public final class RootedForest {
     /** The forest's ceiling: the underside of the stone. */
     public static final int CEILING = Layer.UPSIDE_DOWN_FOREST.getYStart();
     /** Where the top of the stone was before the roots heaved it. */
-    public static final int GROUND = -4790;
+    public static final int GROUND = Layer.CLOUD_FLOOR.getYEnd() + 10;
+    /** The summit of the mountain the Hollow's root lifted round itself, where it broke off. */
+    public static final int SUMMIT = GROUND + 450;
+    /** How far out from the axis that mountain's foot spreads. */
+    public static final float MOUNTAIN_RADIUS = 1400f;
     /** The hollow tree on the axis, round which the geyser's steam keeps other roots away. */
-    public static final float VENT_RADIUS = 110f;
-    /** The lowest leaves stay this far above the sea. */
-    static final float SEA_CLEARANCE = 100f;
+    public static final float VENT_RADIUS = 280f;
+    /** The lowest leaves and limbs: just under the canopy, far above the sea. */
+    static final float LOWEST = Canopy.MID - 110f;
 
     private static final int CELL = 64;
-    private static final int SPAN = 2176;
+    private static final int SPAN = 4224;
     private static final int GRID = 2 * SPAN / CELL;
 
     static final byte BARK = 0;
@@ -70,6 +74,13 @@ public final class RootedForest {
     static final byte GHOST = 5;
     /** Not drawn: the centre line of a root bundle on the forest's ceiling, which heaves it down. */
     static final byte CGHOST = 6;
+    /**
+     * A broken stump of dead wood standing on the land, as {@link BrokenEnd} breaks it: foot at
+     * a (centre and base height), b the height of its tallest side, ra the outside, rb the hollow.
+     */
+    static final byte STUMP = 7;
+    /** Tubes this thick or more decay as the Hollow's wood does: grooved, split, scrappy bark. */
+    static final float DECAY_RADIUS = 12f;
 
     static final int GIANT = 0;
     static final int COLUMN = 1;
@@ -84,6 +95,15 @@ public final class RootedForest {
     }
 
     private static final Map<Long, RootedForest> BY_SEED = new ConcurrentHashMap<>();
+
+    /** Giants: at most this many, this far apart, in a ring this far from the axis. */
+    private static final int GIANTS = 24;
+    private static final float GIANT_SPACING = 720f;
+    private static final double GIANT_IN = 1300.0;
+    private static final double GIANT_OUT = 3300.0;
+    /** The rest of the forest, from the dead tree's clearing nearly to the wall. */
+    private static final double FOREST_IN = DomeGenerator.CLEARING;
+    private static final double FOREST_OUT = DomeGenerator.RADIUS - 120.0;
 
     public static RootedForest forSeed(long seed) {
         return BY_SEED.computeIfAbsent(seed, RootedForest::new);
@@ -120,28 +140,35 @@ public final class RootedForest {
 
     private final List<Tree> trees = new ArrayList<>();
     private final List<Tree> giants = new ArrayList<>();
+    /** Every grown tree's trunk and kind, for the branches and roots that reach between them. */
+    private final List<Trunk> trunks = new ArrayList<>();
+    private final List<Integer> trunkKinds = new ArrayList<>();
     private final float[] domeX;
     private final float[] domeZ;
     private final float[] domeR;
     private final float[] domeH;
+    /** The shards of stone the roots levered up on end, all over the land. */
+    private final Spires spires;
 
     private RootedForest(long seed) {
         SplittableRandom rnd = new SplittableRandom(seed ^ 0x700757L);
+        // The Hollow's own limbs and great roots come first: everything else grew round them.
+        planMother(new SplittableRandom(seed ^ 0x40E7L));
         // Giants, spaced out in a ring round the clearing.
         List<float[]> spots = new ArrayList<>();
-        for (int a = 0; a < 800 && spots.size() < 12; a++) {
+        for (int a = 0; a < 3000 && spots.size() < GIANTS; a++) {
             double angle = rnd.nextDouble() * Math.PI * 2;
-            double r = Math.sqrt(600.0 * 600.0 + rnd.nextDouble() * (1450.0 * 1450.0 - 600.0 * 600.0));
+            double r = Math.sqrt(GIANT_IN * GIANT_IN + rnd.nextDouble() * (GIANT_OUT * GIANT_OUT - GIANT_IN * GIANT_IN));
             float x = (float) (r * Math.cos(angle));
             float z = (float) (r * Math.sin(angle));
             boolean ok = true;
             for (float[] s : spots) {
-                if (Math.hypot(s[0] - x, s[1] - z) < 640) {
+                if (Math.hypot(s[0] - x, s[1] - z) < GIANT_SPACING) {
                     ok = false;
                     break;
                 }
             }
-            if (ok) {
+            if (ok && clearOfMother(x, z, 90f)) {
                 spots.add(new float[]{x, z, (float) r});
             }
         }
@@ -165,14 +192,16 @@ public final class RootedForest {
             domeX[i] = spots.get(i)[0];
             domeZ[i] = spots.get(i)[1];
             domeR[i] = 1.12f * reach[i];
-            domeH[i] = 2.6f * rt * (i == elder ? 1.6f : 1f);
+            domeH[i] = 4.2f * rt * (i == elder ? 1.5f : 1f);
         }
+        spires = new Spires(new SplittableRandom(seed ^ 0x5B1EL), domeX, domeZ, trunkR, reach, elder, tunnelTops,
+                com.example.abyss.world.gen.cloud.CloudFloorGenerator.WALL_RADIUS - 250f);
         for (int i = 0; i < spots.size(); i++) {
             float[] s = spots.get(i);
             float rt = trunkR[i];
             float ceil = ceilingAt(s[0], s[1]);
             float length = Math.min(500f + 130f * (float) rnd.nextDouble() + (i == elder ? 40f : 0f),
-                    ceil - (DomeGenerator.SEA + SEA_CLEARANCE + 60f));
+                    ceil - (LOWEST + 60f));
             Tree t = new Tree(s[0], s[1], rt, length, true, domeR[i], domeH[i]);
             giants.add(t);
             trees.add(t);
@@ -181,13 +210,13 @@ public final class RootedForest {
         // The forest: canopy trees in groves of their own density, spaced by Poisson darts.
         Canopy canopy = new Canopy(seed);
         com.example.abyss.lib.FastNoiseLite grove = GridGenerator.noise(seed ^ 0x6F01L, 1f / 520f, 2);
-        List<float[]> placed = new ArrayList<>();
+        Placed placed = new Placed();
         for (Tree g : giants) {
             placed.add(new float[]{g.x(), g.z(), g.trunkRadius(), 0f});
         }
-        for (int a = 0; a < 9000; a++) {
+        for (int a = 0; a < 36000; a++) {
             double angle = rnd.nextDouble() * Math.PI * 2;
-            double rr = Math.sqrt(330.0 * 330.0 + rnd.nextDouble() * (1900.0 * 1900.0 - 330.0 * 330.0));
+            double rr = Math.sqrt(FOREST_IN * FOREST_IN + rnd.nextDouble() * (FOREST_OUT * FOREST_OUT - FOREST_IN * FOREST_IN));
             float x = (float) (rr * Math.cos(angle));
             float z = (float) (rr * Math.sin(angle));
             float g = 0.5f + 0.5f * grove.GetNoise(x, z);
@@ -195,7 +224,7 @@ public final class RootedForest {
             float rt = 13f + 17f * (float) rnd.nextDouble();
             double kind = rnd.nextDouble();
             double extra = rnd.nextDouble();
-            if (!clear(placed, x, z, rt, spacing)) {
+            if (!clear(placed, x, z, rt, spacing) || !clearOfMother(x, z, rt)) {
                 continue;
             }
             float ceil = ceilingAt(x, z);
@@ -210,14 +239,14 @@ public final class RootedForest {
             tree(rnd, t, 6f * rt + 70f, species);
         }
         // Young trees in the gaps.
-        for (int a = 0; a < 4000; a++) {
+        for (int a = 0; a < 16000; a++) {
             double angle = rnd.nextDouble() * Math.PI * 2;
-            double rr = Math.sqrt(330.0 * 330.0 + rnd.nextDouble() * (1900.0 * 1900.0 - 330.0 * 330.0));
+            double rr = Math.sqrt(FOREST_IN * FOREST_IN + rnd.nextDouble() * (FOREST_OUT * FOREST_OUT - FOREST_IN * FOREST_IN));
             float x = (float) (rr * Math.cos(angle));
             float z = (float) (rr * Math.sin(angle));
             float rt = 4f + 4.5f * (float) rnd.nextDouble();
             double lu = rnd.nextDouble();
-            if (!clear(placed, x, z, rt, 45f)) {
+            if (!clear(placed, x, z, rt, 45f) || !clearOfMother(x, z, rt)) {
                 continue;
             }
             float ceil = ceilingAt(x, z);
@@ -230,10 +259,11 @@ public final class RootedForest {
             trees.add(t);
             tree(rnd, t, 5f * rt + 40f, YOUNG);
         }
+        connect(new SplittableRandom(seed ^ 0xB41DL));
         // Trees that fell: gravity still pulls down, so they lie on top of the canopy.
-        for (int k = 0; k < 45; k++) {
+        for (int k = 0; k < 170; k++) {
             double angle = rnd.nextDouble() * Math.PI * 2;
-            double rr = 420.0 + rnd.nextDouble() * 1350.0;
+            double rr = FOREST_IN + 100.0 + rnd.nextDouble() * (FOREST_OUT - FOREST_IN - 250.0);
             float x = (float) (rr * Math.cos(angle));
             float z = (float) (rr * Math.sin(angle));
             float a = (float) (rnd.nextDouble() * Math.PI);
@@ -261,7 +291,26 @@ public final class RootedForest {
         }
         mat = VoxelType.BARK.id();
         hollowRoots(rnd);
+        compact();
         index();
+    }
+
+    /** Trims the primitive arrays to what was added: the model stays in memory for good. */
+    private void compact() {
+        ax = Arrays.copyOf(ax, count);
+        ay = Arrays.copyOf(ay, count);
+        az = Arrays.copyOf(az, count);
+        bx = Arrays.copyOf(bx, count);
+        by = Arrays.copyOf(by, count);
+        bz = Arrays.copyOf(bz, count);
+        ra = Arrays.copyOf(ra, count);
+        rb = Arrays.copyOf(rb, count);
+        kind = Arrays.copyOf(kind, count);
+        mats = Arrays.copyOf(mats, count);
+        hash = Arrays.copyOf(hash, count);
+        ridge = Arrays.copyOf(ridge, count);
+        minY = Arrays.copyOf(minY, count);
+        maxY = Arrays.copyOf(maxY, count);
     }
 
     /** The trees, giants first. */
@@ -271,6 +320,11 @@ public final class RootedForest {
 
     public List<Tree> giants() {
         return Collections.unmodifiableList(giants);
+    }
+
+    /** The spires standing on the land. */
+    public Spires spires() {
+        return spires;
     }
 
     // ------------------------------------------------------------------ the heaved surface
@@ -296,7 +350,23 @@ public final class RootedForest {
             float peak = s > 0.55f ? (float) Math.pow((s - 0.55f) / 0.45f, 1.5) : 0f;
             sum += domeH[i] * (0.6f * broad + 0.4f * peak);
         }
-        return GROUND + crater(x, z) * sum;
+        for (float[] t : tunnelTops) {
+            float d = (float) Math.hypot(x - t[0], z - t[1]);
+            sum *= GridGenerator.smoothstep(t[2] + 60f, t[2] + 420f, d);
+        }
+        return GROUND + crater(x, z) * sum + mountain((float) Math.sqrt(x * x + z * z));
+    }
+
+    /**
+     * How high the Hollow's root lifted the stone at r from the axis: the highest mountain on
+     * the Cloud Floor, steep near its summit (where the root broke out) and spreading wide at its
+     * foot, as a giant's hill does, only greater.
+     */
+    public static float mountain(float r) {
+        float u = GridGenerator.clamp01((r - HollowTree.OUTER) / (MOUNTAIN_RADIUS - HollowTree.OUTER));
+        float a = (1f - u);
+        float b = 1f - u * u;
+        return (SUMMIT - GROUND) * (0.55f * a * a * (float) Math.sqrt(a) + 0.45f * b * b);
     }
 
     /** 0 at the vent, rising to 1 a few hundred blocks out: how much the roots heaved here. */
@@ -393,9 +463,40 @@ public final class RootedForest {
 
     // ------------------------------------------------------------------ building a tree
 
+    /** Trees placed so far, by 256-block cell, so a new one is checked against its neighbours only. */
+    private static final class Placed {
+        private static final int CELL = 256;
+        private final Map<Long, List<float[]>> cells = new java.util.HashMap<>();
+
+        void add(float[] p) {
+            cells.computeIfAbsent(key(Math.floorDiv((int) p[0], CELL), Math.floorDiv((int) p[1], CELL)),
+                    k -> new ArrayList<>()).add(p);
+        }
+
+        /** Trees within two cells of (x, z): every one a spacing could reach. */
+        List<float[]> near(float x, float z) {
+            List<float[]> out = new ArrayList<>();
+            int cx = Math.floorDiv((int) x, CELL);
+            int cz = Math.floorDiv((int) z, CELL);
+            for (int k = -2; k <= 2; k++) {
+                for (int i = -2; i <= 2; i++) {
+                    List<float[]> l = cells.get(key(cx + i, cz + k));
+                    if (l != null) {
+                        out.addAll(l);
+                    }
+                }
+            }
+            return out;
+        }
+
+        private static long key(int x, int z) {
+            return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
+        }
+    }
+
     /** Whether a trunk of radius rt at (x, z) keeps clear of every tree placed so far. */
-    private static boolean clear(List<float[]> placed, float x, float z, float rt, float spacing) {
-        for (float[] p : placed) {
+    private static boolean clear(Placed placed, float x, float z, float rt, float spacing) {
+        for (float[] p : placed.near(x, z)) {
             float d = (float) Math.hypot(p[0] - x, p[1] - z);
             float need = p[3] == 0f ? 3f * p[2] + 2f * rt + 70f : Math.max(0.5f * (spacing + p[3]), 2.2f * (rt + p[2]) + 15f);
             if (spacing < 50f || p[3] < 50f) {
@@ -426,7 +527,11 @@ public final class RootedForest {
         Trunk trunk = new Trunk(x, z, ceil, length, -x / r * lean, -z / r * lean, rt,
                 (float) Math.cos(ba) * bend, (float) Math.sin(ba) * bend, 0.6f + 0.8f * (float) rnd.nextDouble(),
                 (float) (rnd.nextDouble() * Math.PI * 2), straight ? 0.45f : 0.55f, (float) (rnd.nextDouble() * 6.3));
-        float floor = DomeGenerator.SEA + SEA_CLEARANCE;
+        if (species != YOUNG) {
+            trunks.add(trunk);
+            trunkKinds.add(species);
+        }
+        float floor = LOWEST;
         float end = species == SNAG ? 0.4f + 0.4f * (float) rnd.nextDouble()
                 : species == SPREADER ? 0.4f + 0.2f * (float) rnd.nextDouble() : 1f;
 
@@ -524,6 +629,165 @@ public final class RootedForest {
             underside = false;
         } else {
             youngRoots(rnd, trunk);
+        }
+    }
+
+    /**
+     * What makes the forest one place rather than a stand of separate trees: neighbours reach
+     * each other. Limbs grown out towards the next tree meet its trunk and graft onto it, as
+     * touching branches do, thick and thin; and roots leave the ground (the ceiling) in arches,
+     * sweeping down off it and up again into a neighbour's trunk or its foot, the bigger the
+     * tree the bigger its roots. Between them they are the ways from tree to tree.
+     */
+    private void connect(SplittableRandom rnd) {
+        int n = trunks.size();
+        java.util.Set<Long> done = new java.util.HashSet<>();
+        Integer[] order = new Integer[n];
+        float[] dist = new float[n];
+        for (int i = 0; i < n; i++) {
+            Trunk a = trunks.get(i);
+            boolean giant = trunkKinds.get(i) == GIANT;
+            float reachA = giant ? 950f : 160f + 6f * a.rt;
+            int m = 0;
+            for (int j = 0; j < n; j++) {
+                if (j == i) {
+                    continue;
+                }
+                Trunk b = trunks.get(j);
+                float d = (float) Math.hypot(b.x0 - a.x0, b.z0 - a.z0);
+                if (d < reachA + 4f * b.rt && d > a.rt + b.rt + 30f) {
+                    dist[j] = d;
+                    order[m++] = j;
+                }
+            }
+            java.util.Arrays.sort(order, 0, m, (p, q) -> Float.compare(dist[p], dist[q]));
+            int want = giant ? 5 : 2 + rnd.nextInt(2);
+            for (int c = 0; c < Math.min(want, m); c++) {
+                int j = order[c];
+                long key = Math.min(i, j) * 100000L + Math.max(i, j);
+                if (!done.add(key)) {
+                    continue;
+                }
+                Trunk b = trunks.get(j);
+                boolean dead = trunkKinds.get(i) == SNAG || trunkKinds.get(j) == SNAG;
+                boolean big = giant || trunkKinds.get(j) == GIANT;
+                mat = dead ? VoxelType.DEADWOOD.id() : VoxelType.BARK.id();
+                if (rnd.nextDouble() < (big ? 0.9 : 0.6)) {
+                    bridge(rnd, a, b, dist[j], dead);
+                }
+                if (rnd.nextDouble() < (big ? 0.85 : 0.45)) {
+                    arch(rnd, a, b, dist[j], big);
+                }
+                if (big && rnd.nextDouble() < 0.5) {
+                    bridge(rnd, b, a, dist[j], dead);
+                }
+            }
+        }
+        mat = VoxelType.BARK.id();
+    }
+
+    /** A limb from trunk a grown across to trunk b and grafted onto it, sagging in the middle. */
+    private void bridge(SplittableRandom rnd, Trunk a, Trunk b, float d, boolean dead) {
+        float sa = 0.12f + 0.5f * (float) rnd.nextDouble();
+        float sb = Math.max(0.08f, Math.min(0.75f, sa + (float) (rnd.nextDouble() - 0.5) * 0.35f));
+        float ax = a.x(sa);
+        float ay = a.y(sa);
+        float az = a.z(sa);
+        float bx = b.x(sb);
+        float by = b.y(sb);
+        float bz = b.z(sb);
+        if (Math.min(ay, by) < LOWEST + 40f) {
+            return;
+        }
+        float dx = bx - ax;
+        float dz = bz - az;
+        float l = (float) Math.max(1f, Math.hypot(dx, dz));
+        dx /= l;
+        dz /= l;
+        double roll = rnd.nextDouble();
+        float size = roll < 0.3 ? 0.07f + 0.07f * (float) rnd.nextDouble()
+                : roll < 0.8 ? 0.14f + 0.14f * (float) rnd.nextDouble() : 0.28f + 0.17f * (float) rnd.nextDouble();
+        float r0 = Math.max(1.3f, size * Math.min(a.radius(sa), b.radius(sb)));
+        float sag = l * (0.04f + 0.14f * (float) rnd.nextDouble());
+        float side = (float) (rnd.nextDouble() - 0.5) * 0.3f * l;
+        float x0 = ax + dx * a.radius(sa) * 0.7f;
+        float z0 = az + dz * a.radius(sa) * 0.7f;
+        float x1 = bx - dx * b.radius(sb) * 0.7f;
+        float z1 = bz - dz * b.radius(sb) * 0.7f;
+        int pieces = 5;
+        float qx = x0;
+        float qy = ay;
+        float qz = z0;
+        float qr = r0 * 1.3f;
+        for (int k = 1; k <= pieces; k++) {
+            float u = k / (float) pieces;
+            float bow = (float) Math.sin(Math.PI * u);
+            float x = x0 + (x1 - x0) * u - dz * side * bow;
+            float z = z0 + (z1 - z0) * u + dx * side * bow;
+            float y = Math.max(LOWEST + 20f, ay + (by - ay) * u - sag * bow);
+            // Thinner towards the middle, thickening again where it grafted on.
+            float r = r0 * (1.3f - 0.55f * bow);
+            seg(qx, qy, qz, qr, x, y, z, r, BARK, false, rnd.nextInt());
+            qx = x;
+            qy = y;
+            qz = z;
+            qr = r;
+        }
+        if (!dead && r0 > 2.5f && rnd.nextDouble() < 0.5) {
+            float u = 0.3f + 0.4f * (float) rnd.nextDouble();
+            float bow = (float) Math.sin(Math.PI * u);
+            leaves(rnd, x0 + (x1 - x0) * u - dz * side * bow, ay + (by - ay) * u - sag * bow - 4f,
+                    z0 + (z1 - z0) * u + dx * side * bow, 7f + 3f * r0, LOWEST);
+        }
+    }
+
+    /**
+     * A root of trunk a leaving the ground (the ceiling) at a's foot, arching down and coming up
+     * again into trunk b near its foot, or into the ceiling beside it.
+     */
+    private void arch(SplittableRandom rnd, Trunk a, Trunk b, float d, boolean big) {
+        float h = (float) Math.atan2(b.z0 - a.z0, b.x0 - a.x0);
+        float x0 = a.x0 + (float) Math.cos(h) * 0.85f * a.rt;
+        float z0 = a.z0 + (float) Math.sin(h) * 0.85f * a.rt;
+        float r0 = Math.max(2.5f, (big ? 0.24f + 0.16f * (float) rnd.nextDouble() : 0.18f + 0.17f * (float) rnd.nextDouble()) * a.rt);
+        float y0 = ceilingAt(x0, z0) - 0.3f * r0;
+        boolean intoTrunk = rnd.nextDouble() < 0.6;
+        float sb = 0.04f + 0.2f * (float) rnd.nextDouble();
+        float x1;
+        float y1;
+        float z1;
+        if (intoTrunk) {
+            x1 = b.x(sb) - (float) Math.cos(h) * 0.8f * b.radius(sb);
+            y1 = b.y(sb);
+            z1 = b.z(sb) - (float) Math.sin(h) * 0.8f * b.radius(sb);
+        } else {
+            float off = (float) (rnd.nextDouble() - 0.5) * 2f * b.rt;
+            x1 = b.x0 - (float) Math.cos(h) * (1.4f * b.rt + 20f) - (float) Math.sin(h) * off;
+            z1 = b.z0 - (float) Math.sin(h) * (1.4f * b.rt + 20f) + (float) Math.cos(h) * off;
+            y1 = ceilingAt(x1, z1) - 0.3f * r0;
+        }
+        float l = (float) Math.hypot(x1 - x0, z1 - z0);
+        float sag = 30f + l * (0.18f + 0.3f * (float) rnd.nextDouble());
+        float side = (float) (rnd.nextDouble() - 0.5) * 0.35f * l;
+        float nx = -(z1 - z0) / Math.max(1f, l);
+        float nz = (x1 - x0) / Math.max(1f, l);
+        int pieces = 7;
+        float qx = x0;
+        float qy = y0;
+        float qz = z0;
+        float qr = r0;
+        for (int k = 1; k <= pieces; k++) {
+            float u = k / (float) pieces;
+            float bow = (float) Math.sin(Math.PI * u);
+            float x = x0 + (x1 - x0) * u + nx * side * bow;
+            float z = z0 + (z1 - z0) * u + nz * side * bow;
+            float y = Math.max(LOWEST + 20f, y0 + (y1 - y0) * u - sag * (float) Math.pow(bow, 1.3));
+            float r = r0 * (1f - 0.35f * u);
+            seg(qx, qy, qz, qr, x, y, z, r, ROOT, false, rnd.nextInt());
+            qx = x;
+            qy = y;
+            qz = z;
+            qr = r;
         }
     }
 
@@ -783,7 +1047,7 @@ public final class RootedForest {
     // ------------------------------------------------------------------ roots over the surface
 
     /** Roots on the surface turn back short of the Cloud Floor's wall. */
-    private static final float HALL = 1320f;
+    private static final float HALL = 3120f;
 
     /**
      * A root running out over the stone from (x, y0, z) along heading, as roots run out over
@@ -817,7 +1081,7 @@ public final class RootedForest {
         float curl = (float) (rnd.nextDouble() - 0.5) * 0.2f;
         float sgn = underside ? -1f : 1f;
         float wall = underside ? DomeGenerator.RADIUS - 150f : HALL;
-        float shy = underside ? 320f : HollowTree.INNER + 160f;
+        float shy = underside ? DomeGenerator.CLEARING + 50f : HollowTree.OUTER + 120f;
         float e = sgn * (y0 - face(x, z)) / Math.max(r0, 1f);
         int dive = 0;
         List<float[]> branches = new ArrayList<>();
@@ -987,57 +1251,409 @@ public final class RootedForest {
         return cy + 0.85f * br + 0.25f * r;
     }
 
+    // ------------------------------------------------------------------ the Hollow's own wood
+
+    /** The Hollow's great roots along the ceiling and its limbs, as paths: x, y, z, radius per point. */
+    private final List<float[][]> motherRoots = new ArrayList<>();
+    private final List<float[][]> motherLimbs = new ArrayList<>();
+    private final List<float[]> tunnelTops = new ArrayList<>();
+    /** Points along them (x, z, radius) that other trees keep clear of. */
+    private final List<float[]> motherSpots = new ArrayList<>();
+
     /**
-     * The Hollow's own dead roots: from its stump on the Cloud Floor, great tubes pouring out
-     * over the crater and across the land; under the forest's ceiling, tubes half sunk in it,
-     * spreading from the top of its trunk; and bracket fungus up the outside of the trunk.
+     * Lays out the dead tree's great roots and limbs before anything else grows. Its roots are as
+     * big as the one it sent up through the stone: {@value #MOTHER_ROOTS} of them run out along
+     * the ceiling, mostly hanging out of it, rotted into tubes you can walk through; a few turn
+     * up into the stone and die there, short of the top. Its limbs are dead and broken off.
+     */
+    private void planMother(SplittableRandom rnd) {
+        for (int i = 0; i < MOTHER_ROOTS; i++) {
+            float a = (float) (Math.PI * 2 * (i + 0.5 * (rnd.nextDouble() - 0.5)) / MOTHER_ROOTS);
+            float r0 = 105f + 45f * (float) rnd.nextDouble();
+            float len = 1500f + 1300f * (float) rnd.nextDouble();
+            // Most climbed back up through the stone to the rain and broke out on top: tunnels.
+            boolean climbs = i % 3 != 0;
+            float climbFrom = 0.3f + 0.3f * (float) rnd.nextDouble();
+            int pieces = 14;
+            float[][] p = new float[4][pieces + 1];
+            float heading = a;
+            float d = HollowTree.TRUNK_OUTER + 120f;
+            p[0][0] = (float) Math.cos(a) * d;
+            p[2][0] = (float) Math.sin(a) * d;
+            p[3][0] = r0;
+            p[1][0] = ceilingAt(p[0][0], p[2][0]) - 0.2f * r0;
+            for (int k = 1; k <= pieces; k++) {
+                float f = k / (float) pieces;
+                heading += (float) ((rnd.nextDouble() - 0.5) * 0.35);
+                p[0][k] = p[0][k - 1] + (float) Math.cos(heading) * len / pieces;
+                p[2][k] = p[2][k - 1] + (float) Math.sin(heading) * len / pieces;
+                p[3][k] = r0 * (1f - 0.72f * (float) Math.pow(f, 1.2));
+                float c = ceilingAt(p[0][k], p[2][k]);
+                if (Math.hypot(p[0][k], p[2][k]) > DomeGenerator.RADIUS - 250f) {
+                    // Turned along the wall, and ending there.
+                    p[0][k] = p[0][k - 1];
+                    p[2][k] = p[2][k - 1];
+                    p[3][k] = p[3][k - 1];
+                    pieces = k - 1;
+                    break;
+                }
+                if (climbs && f > climbFrom) {
+                    // Here it turned up through the stone: the hanging part ends, rotted open.
+                    p[0][k] = p[0][k - 1];
+                    p[2][k] = p[2][k - 1];
+                    p[3][k] = p[3][k - 1];
+                    p[1][k] = p[1][k - 1];
+                    tunnel(rnd, p[0][k - 1] + (float) Math.cos(heading) * 0.5f * len / pieces,
+                            p[2][k - 1] + (float) Math.sin(heading) * 0.5f * len / pieces, heading, p[3][k - 1]);
+                    pieces = k - 1;
+                    break;
+                } else {
+                    // Mostly out of the ceiling, sagging off it here and there.
+                    float sag = (k % 4 == 2 && rnd.nextDouble() < 0.6) ? (0.5f + (float) rnd.nextDouble()) * p[3][k] : 0f;
+                    p[1][k] = c - (0.2f + 0.25f * (float) rnd.nextDouble()) * p[3][k] - sag;
+                }
+            }
+            motherRoots.add(trim(p, pieces));
+            for (int k = 0; k <= pieces; k++) {
+                if (p[1][k] < ceilingAt(p[0][k], p[2][k]) + 0.5f * p[3][k]) {
+                    motherSpots.add(new float[]{p[0][k], p[2][k], p[3][k]});
+                }
+            }
+            // Side roots, thinner, along the ceiling.
+            int sides = 1 + rnd.nextInt(3);
+            for (int b = 0; b < sides; b++) {
+                int k0 = 2 + rnd.nextInt(Math.max(1, pieces / 2));
+                if (k0 >= pieces || climbs && k0 / (float) pieces > climbFrom) {
+                    continue;
+                }
+                float h = (float) Math.atan2(p[2][k0 + 1] - p[2][k0], p[0][k0 + 1] - p[0][k0])
+                        + (rnd.nextBoolean() ? 1f : -1f) * (0.6f + 0.5f * (float) rnd.nextDouble());
+                int sp = 7;
+                float[][] q = new float[4][sp + 1];
+                q[0][0] = p[0][k0];
+                q[1][0] = p[1][k0];
+                q[2][0] = p[2][k0];
+                q[3][0] = 0.45f * p[3][k0];
+                float sl = (0.4f + 0.4f * (float) rnd.nextDouble()) * len;
+                for (int k = 1; k <= sp; k++) {
+                    h += (float) ((rnd.nextDouble() - 0.5) * 0.4);
+                    q[0][k] = q[0][k - 1] + (float) Math.cos(h) * sl / sp;
+                    q[2][k] = q[2][k - 1] + (float) Math.sin(h) * sl / sp;
+                    q[3][k] = q[3][0] * (1f - 0.75f * k / sp);
+                    if (Math.hypot(q[0][k], q[2][k]) > DomeGenerator.RADIUS - 250f) {
+                        sp = k - 1;
+                        break;
+                    }
+                    q[1][k] = ceilingAt(q[0][k], q[2][k]) - 0.3f * q[3][k];
+                    motherSpots.add(new float[]{q[0][k], q[2][k], q[3][k]});
+                }
+                if (sp >= 1) {
+                    motherRoots.add(trim(q, sp));
+                }
+            }
+        }
+        // Dead limbs out of the trunk, broken off.
+        int limbs = 6 + rnd.nextInt(3);
+        for (int l = 0; l < limbs; l++) {
+            float a = (float) (Math.PI * 2 * (l + 0.6 * rnd.nextDouble()) / limbs);
+            float y = CEILING - 160f - (CEILING - 160f - (HollowTree.BOTTOM + 120f)) * (float) rnd.nextDouble();
+            float r0 = 45f + 40f * (float) rnd.nextDouble();
+            float len = 350f + 450f * (float) rnd.nextDouble();
+            float elev = 0.2f + 0.45f * (float) rnd.nextDouble();
+            int pieces = 4;
+            float[][] p = new float[4][pieces + 1];
+            float d = HollowTree.TRUNK_OUTER - 30f;
+            p[0][0] = (float) Math.cos(a) * d;
+            p[1][0] = y;
+            p[2][0] = (float) Math.sin(a) * d;
+            p[3][0] = r0;
+            float heading = a;
+            for (int k = 1; k <= pieces; k++) {
+                heading += (float) ((rnd.nextDouble() - 0.5) * 0.4);
+                float e = elev + 0.12f * (k - 1);
+                p[0][k] = p[0][k - 1] + (float) (Math.cos(heading) * Math.cos(e)) * len / pieces;
+                p[2][k] = p[2][k - 1] + (float) (Math.sin(heading) * Math.cos(e)) * len / pieces;
+                p[1][k] = Math.max(LOWEST + 30f, p[1][k - 1] - (float) Math.sin(e) * len / pieces);
+                p[3][k] = r0 * (1f - 0.55f * k / pieces);
+                motherSpots.add(new float[]{p[0][k], p[2][k], p[3][k] + 30f});
+            }
+            motherLimbs.add(p);
+        }
+    }
+
+    /**
+     * A great root of the Hollow that turned up through the stone and broke out on top, long
+     * dead and rotted hollow: a tunnel from the land down into the forest. Its mouth below hangs
+     * open under the ceiling; above, it stands out of the land as a broken stump.
+     */
+    private void tunnel(SplittableRandom rnd, float x, float z, float heading, float r) {
+        int pieces = 5;
+        float[][] t = new float[4][pieces + 1];
+        rnd.nextDouble();
+        // The tube comes up to the land; above it stands the broken stump (hollowRoots).
+        float top = GROUND + mountain((float) Math.hypot(x, z)) + 15f;
+        t[0][0] = x;
+        t[2][0] = z;
+        t[3][0] = r;
+        t[1][0] = ceilingAt(x, z) - 0.7f * r;
+        float run = 120f + 160f * (float) rnd.nextDouble();
+        for (int k = 1; k <= pieces; k++) {
+            float f = k / (float) pieces;
+            heading += (float) ((rnd.nextDouble() - 0.5) * 0.5);
+            // Out and up, steepening: horizontal low down, nearly straight up near the top.
+            float step = run * (1.1f - f);
+            t[0][k] = t[0][k - 1] + (float) Math.cos(heading) * step;
+            t[2][k] = t[2][k - 1] + (float) Math.sin(heading) * step;
+            t[1][k] = t[1][0] + (top - t[1][0]) * GridGenerator.smoothstep(0f, 1f, f);
+            t[3][k] = r * (1f - 0.12f * f);
+        }
+        motherRoots.add(t);
+        tunnelTops.add(new float[]{t[0][pieces], t[2][pieces], t[3][pieces], t[1][pieces] + STUMP_TALL * t[3][pieces]});
+        for (int k = 0; k <= pieces; k++) {
+            motherSpots.add(new float[]{t[0][k], t[2][k], t[3][k]});
+        }
+    }
+
+    /** How tall a tunnel's stump stands at its tallest, in its radii. */
+    private static final float STUMP_TALL = 2.4f;
+    /** How far a stump's shell goes on down under its foot, to meet the land wherever it lies. */
+    private static final float STUMP_ROOTS = 160f;
+
+    /** Where the Hollow's tunnels come out on the land: x, z, radius, height of the broken top. */
+    public List<float[]> tunnelTops() {
+        return Collections.unmodifiableList(tunnelTops);
+    }
+
+    private static float[][] trim(float[][] p, int pieces) {
+        float[][] t = new float[4][];
+        for (int j = 0; j < 4; j++) {
+            t[j] = Arrays.copyOf(p[j], pieces + 1);
+        }
+        return t;
+    }
+
+    /** Whether a trunk of radius rt at (x, z) keeps clear of the Hollow's limbs and great roots. */
+    private boolean clearOfMother(float x, float z, float rt) {
+        for (float[] m : motherSpots) {
+            float need = m[2] + 2f * rt + 50f;
+            float dx = m[0] - x;
+            float dz = m[1] - z;
+            if (dx * dx + dz * dz < need * need) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static final int MOTHER_ROOTS = 9;
+
+    /**
+     * The Hollow's own wood outside the trunk ({@link HollowTree} draws the trunk itself): its
+     * great roots and limbs as planned ({@link #planMother}), with bracket fungus on them and up
+     * the trunk; and on the Cloud Floor, dead roots pouring out of the stump and down the
+     * mountain it lifted.
      */
     private void hollowRoots(SplittableRandom rnd) {
         int n = 15;
         for (int i = 0; i < n; i++) {
             float a = (float) (Math.PI * 2 * (i + 0.6 * (rnd.nextDouble() - 0.5)) / n);
-            float d = HollowTree.INNER + 32f;
-            float y0 = GROUND + 30f + 50f * (float) rnd.nextDouble();
-            float r0 = 12f + 8f * (float) rnd.nextDouble();
-            float len = 450f + 600f * (float) rnd.nextDouble();
+            float d = HollowTree.OUTER + 10f;
+            float r0 = 24f + 18f * (float) rnd.nextDouble();
+            float y0 = surfaceBase((float) Math.cos(a) * d, (float) Math.sin(a) * d) + 0.2f * r0;
+            float len = 1100f + 900f * (float) rnd.nextDouble();
             sprawl(rnd, (float) Math.cos(a) * d, (float) Math.sin(a) * d, y0, a, len, r0, 0, true);
         }
         byte keep = mat;
         mat = VoxelType.DEADWOOD.id();
-        int m = 12;
-        for (int i = 0; i < m; i++) {
-            float a = (float) (Math.PI * 2 * (i + 0.6 * (rnd.nextDouble() - 0.5)) / m);
-            float r = 11f + 7f * (float) rnd.nextDouble();
-            float len = 260f + 380f * (float) rnd.nextDouble();
-            float d = HollowTree.ring(CEILING) + 10f;
-            float qx = (float) Math.cos(a) * d;
-            float qz = (float) Math.sin(a) * d;
-            float qr = r;
-            float qy = CEILING + 0.1f * qr;
-            float heading = a;
-            int pieces = 9;
-            for (int k = 1; k <= pieces; k++) {
-                heading += (float) (rnd.nextDouble() - 0.5) * 0.45f;
-                float x = qx + (float) Math.cos(heading) * len / pieces;
-                float z = qz + (float) Math.sin(heading) * len / pieces;
-                float pr = Math.max(2f, r * (1f - 0.85f * k / pieces));
-                float y = ceilingAt(x, z) + 0.1f * pr;
-                seg(qx, qy, qz, qr, x, y, z, pr, pr >= 5f ? TUBE : ROOT, false, rnd.nextInt());
-                qx = x;
-                qy = y;
-                qz = z;
-                qr = pr;
+        for (float[][] p : motherRoots) {
+            for (int k = 1; k < p[0].length; k++) {
+                byte kind = p[3][k] >= 5f ? TUBE : ROOT;
+                seg(p[0][k - 1], p[1][k - 1], p[2][k - 1], p[3][k - 1], p[0][k], p[1][k], p[2][k], p[3][k], kind, false,
+                        rnd.nextInt());
             }
         }
+        // The tunnels' stumps: broken off as the Hollow's own stump is (BrokenEnd).
+        for (float[] t : tunnelTops) {
+            float base = t[3] - STUMP_TALL * t[2];
+            int i = add(STUMP, rnd.nextInt());
+            ax[i] = t[0];
+            ay[i] = base;
+            az[i] = t[1];
+            bx[i] = t[0];
+            by[i] = t[3];
+            bz[i] = t[1];
+            ra[i] = t[2];
+            rb[i] = 0.65f * t[2];
+            minY[i] = ay[i] - STUMP_ROOTS;
+            maxY[i] = by[i] + 2f;
+        }
+        for (float[][] p : motherLimbs) {
+            for (int k = 1; k < p[0].length; k++) {
+                seg(p[0][k - 1], p[1][k - 1], p[2][k - 1], p[3][k - 1], p[0][k], p[1][k], p[2][k], p[3][k], BARK, false,
+                        rnd.nextInt());
+            }
+            int last = p[0].length - 1;
+            // The broken end: splinters, and stubs of the branches it lost.
+            for (int k = 0; k < 4; k++) {
+                float sa = (float) (rnd.nextDouble() * Math.PI * 2);
+                float sr = p[3][last] * 0.5f;
+                seg(p[0][last] + (float) Math.cos(sa) * sr, p[1][last], p[2][last] + (float) Math.sin(sa) * sr, 0.3f * p[3][last],
+                        p[0][last] + (float) Math.cos(sa) * sr * 0.6f + (p[0][last] - p[0][last - 1]) * 0.15f,
+                        p[1][last] - 0.4f * p[3][last], p[2][last] + (float) Math.sin(sa) * sr * 0.6f
+                                + (p[2][last] - p[2][last - 1]) * 0.15f, 1f, BARK, false, rnd.nextInt());
+            }
+            for (int k = 1; k < last; k++) {
+                float sa = (float) (rnd.nextDouble() * Math.PI * 2);
+                float l = (1.2f + 1.5f * (float) rnd.nextDouble()) * p[3][k];
+                seg(p[0][k], p[1][k], p[2][k], 0.35f * p[3][k], p[0][k] + (float) Math.cos(sa) * l, p[1][k] - 0.5f * l,
+                        p[2][k] + (float) Math.sin(sa) * l, 2f, BARK, false, rnd.nextInt());
+            }
+        }
+        crown(rnd);
         mat = VoxelType.FUNGUS.id();
-        for (int k = 0; k < 40; k++) {
-            float y = HollowTree.BOTTOM + 60f + (CEILING - 180f - HollowTree.BOTTOM - 60f) * (float) rnd.nextDouble();
+        // Bracket fungus in clusters: up the outside of the trunk, and on the limbs.
+        for (int c = 0; c < 16; c++) {
+            float y = HollowTree.BOTTOM + 80f + (CEILING - 200f - HollowTree.BOTTOM - 80f) * (float) rnd.nextDouble();
             float a = (float) (rnd.nextDouble() * Math.PI * 2);
-            float d = HollowTree.ring(y) + 18f;
-            float br = 6f + 10f * (float) rnd.nextDouble();
-            blobMat((float) Math.cos(a) * d, y, (float) Math.sin(a) * d, br, 0.3f, rnd.nextInt());
+            int m = 3 + rnd.nextInt(6);
+            for (int k = 0; k < m; k++) {
+                float yy = y - 40f * (float) rnd.nextDouble();
+                float aa = a + 0.12f * (float) (rnd.nextDouble() - 0.5);
+                float d = HollowTree.TRUNK_OUTER + 8f;
+                float br = k == 0 ? 14f + 12f * (float) rnd.nextDouble() : 4f + 10f * (float) rnd.nextDouble();
+                blobMat((float) Math.cos(aa) * d, yy, (float) Math.sin(aa) * d, br, 0.3f, rnd.nextInt());
+            }
+        }
+        for (float[][] p : motherLimbs) {
+            int k = 1 + rnd.nextInt(p[0].length - 2);
+            int m = 2 + rnd.nextInt(4);
+            for (int j = 0; j < m; j++) {
+                float sa = (float) (rnd.nextDouble() * Math.PI * 2);
+                float br = 4f + 9f * (float) rnd.nextDouble();
+                blobMat(p[0][k] + (float) Math.cos(sa) * p[3][k], p[1][k] - 6f * j, p[2][k] + (float) Math.sin(sa) * p[3][k],
+                        br, 0.3f, rnd.nextInt());
+            }
         }
         mat = keep;
+    }
+
+    /**
+     * The Hollow's crown: where its trunk ends, under the canopy, the great boughs spread out and
+     * down, dead, far below every other tree, over the sea. The biggest rotted hollow near the
+     * trunk; each forks into lesser boughs and those into broken twigs. The middle stays open,
+     * so the way down falls straight out of the trunk.
+     */
+    private void crown(SplittableRandom rnd) {
+        // It hangs well clear of the sea: nothing lower than 420 under the trunk's end.
+        float floor = HollowTree.BOTTOM - 420f;
+        int n = 12 + rnd.nextInt(4);
+        for (int i = 0; i < n; i++) {
+            float a = (float) (Math.PI * 2 * (i + 0.6 * (rnd.nextDouble() - 0.5)) / n);
+            float d = HollowTree.TRUNK_OUTER - 60f;
+            float r0 = 55f + 40f * (float) rnd.nextDouble();
+            float len = 800f + 500f * (float) rnd.nextDouble();
+            float elev = 0.06f + 0.24f * (float) rnd.nextDouble();
+            // A dead tree's crown loses its fine wood first, then its limbs break off: some
+            // boughs are stubs, snapped a third to two thirds of the way out.
+            boolean snapped = rnd.nextDouble() < 0.3;
+            int pieces = snapped ? 2 + rnd.nextInt(3) : 6;
+            float[][] p = bough(rnd, (float) Math.cos(a) * d, HollowTree.BOTTOM + 40f + 90f * (float) rnd.nextDouble(),
+                    (float) Math.sin(a) * d, r0, snapped ? 1f - 0.7f * pieces / 6f : 0.3f, a, elev, 0.05f,
+                    len * pieces / 6f, pieces, floor, DECAY_RADIUS);
+            for (int k = 2; k < pieces; k++) {
+                int forks = 1 + rnd.nextInt(2);
+                for (int f = 0; f < forks; f++) {
+                    float ha = a + (rnd.nextBoolean() ? 1f : -1f) * (0.45f + 0.6f * (float) rnd.nextDouble());
+                    float flen = 250f + 300f * (float) rnd.nextDouble();
+                    // Forks broken off at their own lengths, some right at the bough.
+                    float keep = 0.2f + 0.8f * (float) rnd.nextDouble();
+                    float[][] q = bough(rnd, p[0][k], p[1][k], p[2][k], 0.5f * p[3][k], 1f - 0.7f * keep, ha,
+                            elev + 0.15f + 0.2f * (float) rnd.nextDouble(), 0.1f, flen * keep, keep < 0.5f ? 2 : 4,
+                            floor, DECAY_RADIUS);
+                    // The twigs are long gone: here and there a short stub of a side branch.
+                    if (q[0].length > 4 && rnd.nextDouble() < 0.5) {
+                        int t = 2 + rnd.nextInt(2);
+                        float ta = ha + (float) (rnd.nextDouble() - 0.5) * 2.4f;
+                        bough(rnd, q[0][t], q[1][t], q[2][t], Math.max(2f, 0.45f * q[3][t]), 0.6f, ta,
+                                0.2f + 0.6f * (float) rnd.nextDouble(), 0.1f, 25f + 45f * (float) rnd.nextDouble(),
+                                1, floor, 1e9f);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * One dead bough from (x, y, z) out along heading and down at elev (radians below level),
+     * turning further down each piece by droop, tapering to taper of r0; hollow ({@code TUBE})
+     * where thicker than tubeOver. Ends broken in splinters. Returns its pieces' ends.
+     */
+    private float[][] bough(SplittableRandom rnd, float x, float y, float z, float r0, float taper, float heading,
+                            float elev, float droop, float len, int pieces, float floor, float tubeOver) {
+        float[][] p = new float[4][pieces + 1];
+        p[0][0] = x;
+        p[1][0] = y;
+        p[2][0] = z;
+        p[3][0] = r0;
+        float h = heading;
+        for (int k = 1; k <= pieces; k++) {
+            // Crooked, as old limbs are: each piece kinks its own way, sideways and up or down.
+            float e = Math.max(-0.25f, Math.min(1.35f, elev + (k - 1) * droop + 0.45f * (float) (rnd.nextDouble() - 0.5)));
+            h += (float) ((rnd.nextDouble() - 0.5) * 0.8);
+            float step = len / pieces;
+            p[0][k] = p[0][k - 1] + (float) (Math.cos(h) * Math.cos(e)) * step;
+            p[2][k] = p[2][k - 1] + (float) (Math.sin(h) * Math.cos(e)) * step;
+            p[1][k] = Math.max(floor + p[3][k - 1], p[1][k - 1] - (float) Math.sin(e) * step);
+            p[3][k] = r0 * (1f - (1f - taper) * k / pieces);
+            byte kind = p[3][k - 1] > tubeOver ? TUBE : BARK;
+            seg(p[0][k - 1], p[1][k - 1], p[2][k - 1], p[3][k - 1], p[0][k], p[1][k], p[2][k], p[3][k], kind, false,
+                    rnd.nextInt());
+        }
+        brokenTip(rnd, p, pieces);
+        return p;
+    }
+
+    /**
+     * A limb's broken end, as dead wood breaks ({@link BrokenEnd}): slivers of its rim carrying
+     * on along it, long on one side and short on the rest, round the open end of its hollow.
+     */
+    private void brokenTip(SplittableRandom rnd, float[][] p, int pieces) {
+        float er = p[3][pieces];
+        float ex = p[0][pieces];
+        float ey = p[1][pieces];
+        float ez = p[2][pieces];
+        float dx = ex - p[0][pieces - 1];
+        float dy = ey - p[1][pieces - 1];
+        float dz = ez - p[2][pieces - 1];
+        float l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        dx /= l;
+        dy /= l;
+        dz /= l;
+        // Two directions square to the limb.
+        float flat = (float) Math.sqrt(dx * dx + dz * dz);
+        float ux = flat > 0.2f ? -dz / flat : 1f;
+        float uy = 0f;
+        float uz = flat > 0.2f ? dx / flat : 0f;
+        float vx = dy * uz - dz * uy;
+        float vy = dz * ux - dx * uz;
+        float vz = dx * uy - dy * ux;
+        int seed = rnd.nextInt();
+        int m = er < 6f ? 3 : 7 + rnd.nextInt(4);
+        for (int k = 0; k < m; k++) {
+            float a = (float) (Math.PI * 2 * (k + 0.4 * rnd.nextDouble()) / m);
+            float ca = (float) Math.cos(a);
+            float sa = (float) Math.sin(a);
+            float ring = 0.8f * er;
+            float sx = ex + (ux * ca + vx * sa) * ring - dx * 0.3f * er;
+            float sy = ey + (uy * ca + vy * sa) * ring - dy * 0.3f * er;
+            float sz = ez + (uz * ca + vz * sa) * ring - dz * 0.3f * er;
+            float len = er * (0.3f + 2.4f * BrokenEnd.height(seed, a, m));
+            // Splayed out a little, as the wood springs when it breaks.
+            float out = 0.12f * len;
+            seg(sx, sy, sz, Math.max(0.8f, 0.24f * er),
+                    sx + dx * len + (ux * ca + vx * sa) * out, sy + dy * len + (uy * ca + vy * sa) * out,
+                    sz + dz * len + (uz * ca + vz * sa) * out, 0.6f, BARK, false, rnd.nextInt());
+        }
     }
 
     private void leaves(SplittableRandom rnd, float x, float y, float z, float r, float floor) {
@@ -1158,6 +1774,9 @@ public final class RootedForest {
     float margin(int i) {
         if (kind[i] == LEAF || kind[i] == ROCK) {
             return ra[i];
+        }
+        if (kind[i] == STUMP) {
+            return 1.05f * ra[i];
         }
         float m = Math.max(ra[i], rb[i]);
         return kind[i] == ROOT || kind[i] == TUBE ? m + 1.6f * m + 3f : m;
@@ -1302,8 +1921,143 @@ public final class RootedForest {
                 }
             }
             for (int k = 0; k < nf; k++) {
+                if (f.kind[found[k]] == STUMP) {
+                    stump(out, ox, oy, oz, stride, n, fromRow, toRow, found[k]);
+                }
+            }
+            for (int k = 0; k < nf; k++) {
                 if (f.kind[found[k]] == LEAF) {
                     leaf(out, ox, oy, oz, stride, n, fromRow, toRow, found[k]);
+                }
+            }
+        }
+
+        /**
+         * Primitive i's frame: two directions square to its axis (u, then v), and its length.
+         */
+        private float[] frame(int i) {
+            float dx = f.bx[i] - f.ax[i];
+            float dy = f.by[i] - f.ay[i];
+            float dz = f.bz[i] - f.az[i];
+            float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            float nx = dx / Math.max(len, 1e-4f);
+            float ny = dy / Math.max(len, 1e-4f);
+            float nz = dz / Math.max(len, 1e-4f);
+            float ux;
+            float uy;
+            float uz;
+            float flat = (float) Math.sqrt(nx * nx + nz * nz);
+            if (flat > 0.2f) {
+                ux = -nz / flat;
+                uy = 0f;
+                uz = nx / flat;
+            } else {
+                ux = 1f - nx * nx;
+                uy = -nx * ny;
+                uz = -nx * nz;
+                float l = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
+                ux /= l;
+                uy /= l;
+                uz /= l;
+            }
+            return new float[]{ux, uy, uz, ny * uz - nz * uy, nz * ux - nx * uz, nx * uy - ny * ux, len};
+        }
+
+        /**
+         * A tunnel's broken stump ({@link BrokenEnd}): one shell of wood round the hollow, tall
+         * on one side and broken low on the rest, thinning upward to a splintered edge, cracked
+         * along the grain, mossy at the foot, with a cleft into the hollow and rotten wood heaped
+         * round it.
+         */
+        private void stump(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow, int i) {
+            float big = f.ra[i];
+            float in = f.rb[i];
+            float tall = f.by[i] - f.ay[i];
+            float reach = 1.05f * big;
+            int a0 = Math.max(0, (int) Math.ceil((f.ax[i] - reach - ox) / stride));
+            int a1 = Math.min(n - 1, (int) Math.floor((f.ax[i] + reach - ox) / stride));
+            int b0 = Math.max(0, (int) Math.ceil((f.az[i] - reach - oz) / stride));
+            int b1 = Math.min(n - 1, (int) Math.floor((f.az[i] + reach - oz) / stride));
+            int c0 = Math.max(fromRow, (int) Math.ceil((f.ay[i] - STUMP_ROOTS - oy) / stride));
+            int c1 = Math.min(toRow - 1, (int) Math.floor((f.by[i] - oy) / stride));
+            if (a0 > a1 || b0 > b1 || c0 > c1) {
+                return;
+            }
+            int seed = f.hash[i];
+            int slats = Math.max(10, Math.round(6.2832f * big / 16f));
+            float cleft = BrokenEnd.cleft(seed);
+            float wallW = big - in;
+            byte air = VoxelType.AIR.id();
+            byte dead = VoxelType.DEADWOOD.id();
+            byte rotW = VoxelType.ROTWOOD.id();
+            byte moss = VoxelType.MOSS.id();
+            byte barkW = VoxelType.BARK.id();
+            for (int b = b0; b <= b1; b++) {
+                float dz = oz + b * stride - f.az[i];
+                for (int a = a0; a <= a1; a++) {
+                    float dx = ox + a * stride - f.ax[i];
+                    float r = (float) Math.sqrt(dx * dx + dz * dz);
+                    if (r > reach) {
+                        continue;
+                    }
+                    float ang = (float) Math.atan2(dz, dx);
+                    float top = tall * BrokenEnd.height(seed, ang, slats);
+                    int wx = ox + a * stride;
+                    int wz = oz + b * stride;
+                    float heap = GridGenerator.unit(GridGenerator.mix(seed ^ 0x4EA9, wx / 7, wz / 7), 0);
+                    for (int c = c0; c <= c1; c++) {
+                        float h = oy + c * stride - f.ay[i];
+                        int idx = (c * n + b) * n + a;
+                        if (VoxelType.isGlowing(out[idx])) {
+                            continue;
+                        }
+                        if (r < in) {
+                            out[idx] = air;
+                            continue;
+                        }
+                        float fr = GridGenerator.clamp01(h / top);
+                        float outer = in + wallW * (1f - 0.7f * (float) Math.pow(fr, 1.2));
+                        if (h > 0f && h < 0.35f * big && BrokenEnd.angle(ang, cleft) < 0.22f * (float) Math.sqrt(1f - h / (0.35f * big))) {
+                            // The cleft into the hollow.
+                            if (r < outer + 2f) {
+                                out[idx] = air;
+                            }
+                            continue;
+                        }
+                        float edge = top - BrokenEnd.splinter(seed, ang, in, r - in, 0.3f * big);
+                        if (r < outer && h <= edge) {
+                            if (stride > 1) {
+                                out[idx] = dead;
+                                continue;
+                            }
+                            float depth = outer - r;
+                            if (depth < 0.3f * wallW && BrokenEnd.crack(seed, ang * outer, h, 0.07f)) {
+                                out[idx] = air;
+                                continue;
+                            }
+                            if ((GridGenerator.mix(seed ^ 0x401E, Math.round(ang * outer / 6f), Math.round(h / 16f), Math.round(depth / 6f)) & 31) == 0) {
+                                out[idx] = air; // rotted through
+                                continue;
+                            }
+                            byte w;
+                            if (r - in < 2.5f) {
+                                w = rotW;
+                            } else if (depth < 2.5f) {
+                                float mossLine = 0.1f * tall + 0.12f * tall * heap;
+                                int patch = GridGenerator.mix(seed ^ 0xB4C, Math.round(ang * outer / 9f), Math.round(h / 12f));
+                                if (h < mossLine && (patch & 3) != 0) {
+                                    w = moss;
+                                } else if (h < 0.35f * tall && (patch & 7) < 2) {
+                                    w = barkW;
+                                } else {
+                                    w = dead;
+                                }
+                            } else {
+                                w = GridGenerator.unit(GridGenerator.mix(seed, Math.round(ang * in / 2.5f), Math.round((r - in) / 3f)), 0) > 0.5f ? dead : rotW;
+                            }
+                            out[idx] = w;
+                        }
+                    }
                 }
             }
         }
@@ -1338,6 +2092,12 @@ public final class RootedForest {
             int h = f.hash[i];
             byte moss = VoxelType.MOSS.id();
             byte rot = VoxelType.ROTWOOD.id();
+            // A great dead tube decays as the Hollow's stump does: fused strands showing as
+            // grooves along it, split along the grain, bark in scraps, moss on top.
+            boolean decay = tube && m >= DECAY_RADIUS;
+            float[] fr = decay ? frame(i) : null;
+            int strands = Math.max(6, Math.round(m / 7f));
+            byte barkW = VoxelType.BARK.id();
             // Thin enough that a block's step shows: in a chunk, a surface of quarter-block cubes.
             FineGrid fine = stride == 1 && m <= GridGenerator.SMOOTH_MAX_RADIUS ? FineGrid.active() : null;
             for (int c = c0; c <= c1; c++) {
@@ -1361,11 +2121,43 @@ public final class RootedForest {
                         float qz = pz - dz * t;
                         float r = Math.max(minR, f.ra[i] + (f.rb[i] - f.ra[i]) * t);
                         float q2 = qx * qx + qy * qy + qz * qz;
+                        float theta = 0f;
+                        float along = 0f;
+                        if (decay) {
+                            theta = (float) Math.atan2(qx * fr[3] + qy * fr[4] + qz * fr[5], qx * fr[0] + qy * fr[1] + qz * fr[2]);
+                            along = raw * fr[6];
+                            float groove = 1f - Math.abs((float) Math.cos(theta * strands * 0.5f + along * 0.004f));
+                            r *= 1f - 0.06f * groove;
+                        }
                         if (q2 >= r * r) {
                             continue;
                         }
                         int idx = (c * n + b) * n + a;
                         if (VoxelType.isGlowing(out[idx])) {
+                            continue;
+                        }
+                        if (decay && stride == 1) {
+                            float arc = (theta + 3.1416f) * r;
+                            if (q2 > (0.65f * r) * (0.65f * r) && BrokenEnd.crack(h, arc, along, 0.05f)) {
+                                continue; // split along the grain
+                            }
+                            byte w;
+                            if (q2 > (r - 2.2f) * (r - 2.2f)) {
+                                int strip = (int) Math.floor(arc / 4f);
+                                int peel = GridGenerator.mix(h ^ 0xB4D, strip, (int) Math.floor(along / 28f
+                                        + GridGenerator.unit(GridGenerator.mix(h, strip), 0)));
+                                int patch = GridGenerator.mix(h ^ 0xB4C, Math.round(arc / 9f), Math.round(along / 12f));
+                                if (qy > 0.3f * r && (patch & 3) != 0) {
+                                    w = moss;
+                                } else if ((peel & 7) == 0) {
+                                    w = barkW; // a strip of bark not yet peeled off
+                                } else {
+                                    w = bark;
+                                }
+                            } else {
+                                w = rot;
+                            }
+                            out[idx] = w;
                             continue;
                         }
                         byte w = bark;
@@ -1475,6 +2267,7 @@ public final class RootedForest {
             float l2 = Math.max(1e-4f, dx * dx + dy * dy + dz * dz);
             byte air = VoxelType.AIR.id();
             int h = f.hash[i];
+            float[] fr = m >= DECAY_RADIUS ? frame(i) : null;
             for (int c = c0; c <= c1; c++) {
                 float py = oy + c * stride - f.ay[i];
                 for (int b = b0; b <= b1; b++) {
@@ -1494,10 +2287,24 @@ public final class RootedForest {
                         boolean open = q2 < in * in;
                         if (!open && stride == 1 && q2 < r * r) {
                             // Rotted through.
-                            int wx = ox + a;
-                            int wy = oy + c;
-                            int wz = oz + b;
-                            open = (GridGenerator.mix(h ^ 0x401E, wx / 5, wy / 5, wz / 5) & 7) == 0;
+                            if (fr != null) {
+                                // Rotted through in windows drawn out along the grain.
+                                float theta = (float) Math.atan2(qx * fr[3] + qy * fr[4] + qz * fr[5], qx * fr[0] + qy * fr[1] + qz * fr[2]);
+                                float arc = (theta + 3.1416f) * r / 10f;
+                                float along = raw * fr[6] / 30f;
+                                int ca = (int) Math.floor(arc);
+                                int cl = (int) Math.floor(along);
+                                if ((GridGenerator.mix(h ^ 0x401E, ca, cl) & 15) == 0) {
+                                    float fu = arc - ca - 0.5f;
+                                    float fv = along - cl - 0.5f;
+                                    open = fu * fu + fv * fv < 0.2f;
+                                }
+                            } else {
+                                int wx = ox + a;
+                                int wy = oy + c;
+                                int wz = oz + b;
+                                open = (GridGenerator.mix(h ^ 0x401E, wx / 5, wy / 5, wz / 5) & 7) == 0;
+                            }
                         }
                         if (open) {
                             int idx = (c * n + b) * n + a;

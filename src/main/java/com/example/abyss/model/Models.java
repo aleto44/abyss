@@ -67,4 +67,60 @@ public final class Models {
                 VoxelType.LAVA);
         return b.build();
     }
+
+    /**
+     * Cube size of the delver's parts, in blocks: 16 cubes from feet to crown make the player's
+     * 1.8 blocks.
+     */
+    public static final float DELVER_CUBE = 1.8f / 16f;
+    /** Where the delver's joints are, in its cubes up from the feet: hips and shoulders. */
+    public static final int DELVER_HIP = 6;
+    public static final int DELVER_SHOULDER = 12;
+    /** How far each leg and arm hangs from the middle, in cubes to the side. */
+    public static final int DELVER_LEG_SIDE = 1;
+    public static final int DELVER_ARM_SIDE = 3;
+
+    private static FineModel delverBody;
+    private static FineModel delverLeg;
+    private static FineModel delverArm;
+
+    /**
+     * The delver's body: a torso 4 cubes wide and 2 deep from the hips to the shoulders, and a
+     * head 4 cubes each way with a dark visor across its front. It faces +x; its pivot belongs
+     * at the hips, the middle of its bottom.
+     */
+    public static synchronized FineModel delverBody() {
+        if (delverBody == null) {
+            int torso = DELVER_SHOULDER - DELVER_HIP;
+            delverBody = FineModel.builderInCubes("delver body", 4, torso + 4, 4)
+                    .box(1, 0, 0, 3, torso, 4, VoxelType.CORAL)
+                    .box(0, torso, 0, 4, torso + 4, 4, VoxelType.FUNGUS)
+                    .box(0, torso + 3, 0, 4, torso + 4, 4, VoxelType.BARK)
+                    .box(3, torso + 2, 0, 4, torso + 3, 4, VoxelType.OBSIDIAN)
+                    .build();
+        }
+        return delverBody;
+    }
+
+    /** One of the delver's legs, 2 by 6 by 2 cubes with a dark boot; it hangs from its top. */
+    public static synchronized FineModel delverLeg() {
+        if (delverLeg == null) {
+            delverLeg = FineModel.builderInCubes("delver leg", 2, DELVER_HIP, 2)
+                    .box(0, 1, 0, 2, DELVER_HIP, 2, VoxelType.BARK)
+                    .box(0, 0, 0, 2, 1, 2, VoxelType.OBSIDIAN)
+                    .build();
+        }
+        return delverLeg;
+    }
+
+    /** One of the delver's arms, 2 by 6 by 2 cubes, sleeve and hand; it hangs from its top. */
+    public static synchronized FineModel delverArm() {
+        if (delverArm == null) {
+            delverArm = FineModel.builderInCubes("delver arm", 2, DELVER_SHOULDER - DELVER_HIP, 2)
+                    .box(0, 1, 0, 2, DELVER_SHOULDER - DELVER_HIP, 2, VoxelType.CORAL)
+                    .box(0, 0, 0, 2, 1, 2, VoxelType.FUNGUS)
+                    .build();
+        }
+        return delverArm;
+    }
 }

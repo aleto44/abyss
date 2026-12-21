@@ -168,4 +168,55 @@ class GreedyMesherTest {
         }
         assertTrue(sawOccluded, "the top of block (8,8,8) touches the wall at (9,9,8)");
     }
+
+    @Test
+    void waterCornersJoinSmallStepsOnly() {
+        int none = Integer.MIN_VALUE;
+        // Level water: the corner stays on the block's top.
+        assertEquals(4 * 10, GreedyMesher.waterCorner(new int[]{10, 10, 10, 10}, 10));
+        // A step of one down to two lower columns: halfway.
+        assertEquals(4 * 10 + 2, GreedyMesher.waterCorner(new int[]{11, 11, 10, 10}, 11));
+        assertEquals(4 * 10 + 2, GreedyMesher.waterCorner(new int[]{11, 11, 10, 10}, 10));
+        // A drop of five is a cliff: each side keeps its own height.
+        assertEquals(4 * 15, GreedyMesher.waterCorner(new int[]{15, 15, 10, 10}, 15));
+        assertEquals(4 * 10, GreedyMesher.waterCorner(new int[]{15, 15, 10, 10}, 10));
+        // Banks don't count.
+        assertEquals(4 * 12, GreedyMesher.waterCorner(new int[]{12, none, none, none}, 12));
+    }
+
+    @Test
+    void aStreamSteppingDownSlopesWithoutItsStepFace() {
+        // Water one deep on two levels of ground, stepping down by one at x = 10.
+        Chunk chunk = Chunk.uniform(0, 0, 0, VoxelType.AIR);
+        for (int x = 4; x < 16; x++) {
+            for (int z = 4; z < 8; z++) {
+                int ground = x < 10 ? 6 : 5;
+                for (int y = 0; y < ground; y++) {
+                    chunk.set(x, y, z, VoxelType.STONE.id());
+                }
+                chunk.set(x, ground, z, VoxelType.WATER.id());
+            }
+        }
+        ChunkMeshData mesh = new GreedyMesher().mesh(airAround(chunk));
+        int[] v = mesh.vertices();
+        int start = mesh.allOpaqueQuads() * ChunkMeshData.INTS_PER_QUAD;
+        boolean lifted = false;
+        for (int q = start; q < start + mesh.transparentQuads() * ChunkMeshData.INTS_PER_QUAD; q += 2) {
+            int face = v[q] >>> 24;
+            int x = v[q] & 0xFF;
+            int y = (v[q] >>> 8) & 0xFF;
+            int lift = (byte) (v[q + 1] >>> 24);
+            // No face of the upper water looks out over the lower, at x = 10, between y 6 and 7.
+            if (face == 1 && x == 10 && y >= 6 && y <= 7) {
+                int z = (v[q] >>> 16) & 0xFF;
+                assertFalse(z >= 4 && z <= 8, "a step face at z " + z);
+            }
+            if (face == 2 && x == 10) {
+                // Both levels meet halfway: 7 - 0.5 from above, 6 + 0.5 from below.
+                assertEquals(26, 4 * y + lift, "corner at x 10");
+                lifted = true;
+            }
+        }
+        assertTrue(lifted, "the step's corners are lifted or lowered");
+    }
 }

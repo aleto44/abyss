@@ -18,7 +18,9 @@ import static org.lwjgl.opengl.GL33.*;
  * Each instance is turned by a quarter turn and mirrored as its seed says, so cubes stay on the
  * block grid; it is moved off the block's centre by whole texels, made a little taller or shorter
  * and tinted. Near the end of the range plants sink into the ground, so they don't pop. The tips
- * sway in the wind (on {@link WorldRenderer}'s clock, so still for pictures). Light, shadows and
+ * lean and sway with the wind at the camera ({@link com.example.abyss.world.air.Wind}), more the
+ * stronger it blows, with waves of gusts running across them downwind (on the world's clock,
+ * {@link com.example.abyss.world.air.Air}, so still for pictures). Light, shadows and
  * air are the terrain's ({@link WorldShaders#COMMON}); a plant takes the darkness of the spot it
  * stands in, worked out by the mesher.
  * <p>
@@ -47,6 +49,7 @@ final class PlantRenderer {
             uniform vec3 u_camera;
             uniform float u_time;
             uniform float u_radius;
+            uniform vec2 u_wind;
 
             out vec3 v_rel;
             out vec3 v_world;
@@ -78,10 +81,17 @@ final class PlantRenderer {
                 float sink = 1.0 - smoothstep(0.75 * u_radius, u_radius, dist);
                 p.y *= height * sink;
                 p.xz += shift;
-                // Tips sway in the wind.
+                // Tips lean with the wind and sway in it, waves of gusts running across a meadow
+                // the way the wind blows.
                 vec3 world = u_camera + i_at.xyz;
-                float sway = sin(u_time * 1.7 + world.x * 0.35 + world.z * 0.27) * 0.5 + 0.5;
-                p.xz += vec2(0.8, 0.5) * sway * 0.07 * (p.y * p.y) / 0.25;
+                float speed = length(u_wind);
+                vec2 dir = speed > 0.01 ? u_wind / speed : vec2(0.8, 0.6);
+                float strength = clamp(speed / 6.0, 0.0, 1.6);
+                float along = dot(world.xz, dir);
+                float gust = sin(along * 0.22 - u_time * (0.8 + 0.25 * speed)) * 0.5 + 0.5;
+                float sway = sin(u_time * (1.4 + 0.1 * speed) + world.x * 0.35 + world.z * 0.27) * 0.5 + 0.5;
+                float bend = 0.015 + strength * (0.025 + 0.035 * gust + 0.02 * sway);
+                p.xz += dir * bend * (p.y * p.y) / 0.25;
                 vec3 rel = i_at.xyz + p;
                 gl_Position = u_viewProj * vec4(rel, 1.0);
                 v_rel = rel;
@@ -130,6 +140,7 @@ final class PlantRenderer {
     private final int uViewProj = shader.uniform("u_viewProj");
     private final int uCamera = shader.uniform("u_camera");
     private final int uRadius = shader.uniform("u_radius");
+    private final int uWind = shader.uniform("u_wind");
     private final int uGrassMaterial = shader.uniform("u_grassMaterial");
     private final int vao = glGenVertexArrays();
     private final int modelVbo = glGenBuffers();
@@ -194,7 +205,8 @@ final class PlantRenderer {
     }
 
     /** Draws what was gathered. The caller has set up depth testing and culling for opaque terrain. */
-    void draw(Camera camera, Atmosphere atmosphere, float seconds, ShadowMap shadows, boolean shadowsDrawn) {
+    void draw(Camera camera, Atmosphere atmosphere, float seconds, float windX, float windZ,
+              ShadowMap shadows, boolean shadowsDrawn) {
         int total = 0;
         for (FloatArray list : instances) {
             total += list.size;
@@ -215,6 +227,7 @@ final class PlantRenderer {
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
         glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
         glUniform1f(uRadius, RADIUS);
+        glUniform2f(uWind, windX, windZ);
         uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
         glBindVertexArray(vao);
         glBindBuffer(GL_ARRAY_BUFFER, instanceVbo);

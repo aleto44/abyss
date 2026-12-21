@@ -87,8 +87,8 @@ public final class Atmosphere {
     /** Inside the cloud: almost nothing to see. */
     private static final Mood IN_CLOUD = new Mood(new Color(0.86f, 0.88f, 0.90f, 1f), 0.95f, 22f);
     /** Below the deck's underside and above its top, in blocks. */
-    private static final float DECK_UNDER = -4210f;
-    private static final float DECK_TOP = -4140f;
+    private static final float DECK_UNDER = com.example.abyss.world.gen.cloud.CloudFloorGenerator.DECK_BASE - 25f;
+    private static final float DECK_TOP = com.example.abyss.world.gen.cloud.CloudFloorGenerator.DECK_TOP + 10f;
 
     public final Color fogColor = new Color();
     public float light;

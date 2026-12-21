@@ -70,6 +70,48 @@ tasks.register('captureViews', JavaExec) {
     args = ["--capture=${outDir}"] + (baseline ? ["--baseline=${file(baseline)}"] : []) + (only ? ["--only=${only}"] : [])
 }
 
+// Scripted clips of play: ./gradlew recordClip -Pclip=raft-walk [-Psize=1280x720]
+// Plays the clip at a fixed 30 frames a second in a hidden window, saving each frame to
+// build/clips/NAME/, then makes build/clips/NAME.mp4 with ffmpeg (if it is on the PATH).
+tasks.register('recordClip', JavaExec) {
+    group = 'verification'
+    description = 'Records a scripted clip of play to build/clips/NAME.mp4.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.Main'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def name = project.findProperty('clip') ?: 'raft-walk'
+    def size = project.findProperty('size') ?: '1280x720'
+    def outDir = layout.buildDirectory.dir('clips').get().asFile
+    args = ["--clip=${name}", "--clips-dir=${outDir}", "--size=${size}"]
+    doLast {
+        try {
+            providers.exec {
+                commandLine 'ffmpeg', '-y', '-loglevel', 'error', '-framerate', '30',
+                        '-i', new File(outDir, "${name}/%05d.png").path,
+                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
+                        new File(outDir, "${name}.mp4").path
+            }.result.get()
+            println "Clip: ${new File(outDir, "${name}.mp4")}"
+        } catch (Exception e) {
+            println "Frames in ${new File(outDir, name)}; ffmpeg didn't run (${e.message})"
+        }
+    }
+}
+
+// Pop-in check: ./gradlew swaps [-Pfades=off]
+// Flies fixed paths in a hidden window, measuring how much of the picture each frame's swaps
+// between levels of detail change; writes build/swaps[-nofade]/report.txt and the worst frames.
+tasks.register('swaps', JavaExec) {
+    group = 'verification'
+    description = 'Measures pop-in from level-of-detail swaps along fixed paths.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.Main'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def off = project.findProperty('fades') == 'off'
+    def outDir = layout.buildDirectory.dir(off ? 'swaps-nofade' : 'swaps').get().asFile
+    args = ["--swaps=${outDir}"] + (off ? ['--no-fades'] : [])
+}
+
 // Terrain slices without a window: ./gradlew slice [-Paxis=x|z|y -Pat=N -Pspan=A..B -Py=TOP..BOTTOM -Pscale=N -Pzoom=N]
 // Generates the chunks a plane passes through on the CPU and writes build/slices/*.png plus report.txt;
 // a -diff.png shows what changed since the previous run of the same slice.
@@ -87,4 +129,6 @@ tasks.register('slice', JavaExec) {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // The great trees' model (RootedForest) alone is ~50 MB per seed.
+    maxHeapSize = '2g'
 }

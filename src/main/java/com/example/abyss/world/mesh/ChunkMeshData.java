@@ -4,9 +4,12 @@ package com.example.abyss.world.mesh;
  * CPU-side mesh for one chunk, built on a worker thread. Each vertex is two ints (8 bytes):
  * <pre>
  *   int 0: x | y &lt;&lt; 8 | z &lt;&lt; 16 | face &lt;&lt; 24     (local position 0..32, face 0..5)
- *   int 1: material | ao &lt;&lt; 8 | dark &lt;&lt; 16          (block id, ambient occlusion 0..3,
+ *   int 1: material | ao &lt;&lt; 8 | dark &lt;&lt; 16 | lift &lt;&lt; 24
+ *                                                 (block id, ambient occlusion 0..3,
  *                                                  darkness 0..252 from how closed in the
- *                                                  corner is, 0 for fully lit)
+ *                                                  corner is, 0 for fully lit; lift, a signed
+ *                                                  byte, moves the vertex up in quarter blocks:
+ *                                                  the corners of sloping water surfaces)
  * </pre>
  * Four vertices per quad. Opaque quads come first, then the border of each side (see
  * {@code GreedyMesher}; side d spans quads {@code borderStart[d]} to {@code borderStart[d + 1]},

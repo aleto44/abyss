@@ -32,7 +32,7 @@ public final class Joints {
     public static final float J = 80f;
     /** Fields per heaved block. */
     private static final int F = 26;
-    private static final int SPAN = 20;
+    private static final int SPAN = 42;
     private static final int GRID = 2 * SPAN + 1;
     private static final Map<Long, Joints> BY_SEED = new ConcurrentHashMap<>();
 
@@ -69,6 +69,7 @@ public final class Joints {
             }
         }
         SplintersShape flat = new SplintersShape(seed, false);
+        float[] spireAt = new float[4];
         List<float[]> roots = RootedForest.forSeed(seed).greatRoots();
         float[] out = new float[F * 512];
         int n = 0;
@@ -78,7 +79,8 @@ public final class Joints {
                 float cx = site[0];
                 float cz = site[1];
                 float r = (float) Math.hypot(cx, cz);
-                if (r < 330f || r > 1320f) {
+                if (r < com.example.abyss.world.gen.roots.HollowTree.OUTER + 150f
+                        || r > com.example.abyss.world.gen.cloud.CloudFloorGenerator.WALL_RADIUS - 100f) {
                     continue;
                 }
                 // The nearest great root.
@@ -92,6 +94,11 @@ public final class Joints {
                     }
                 }
                 if (g == null || !flat.ground((int) cx, (int) cz)) {
+                    continue;
+                }
+                // Not where a spire stands: it was levered up whole.
+                flat.forest().spires().sample(cx, cz, spireAt);
+                if (spireAt[0] > 8f) {
                     continue;
                 }
                 int h = GridGenerator.mix(this.seed, i, k);

@@ -12,7 +12,8 @@ import com.example.abyss.world.voxel.VoxelType;
  * <p>
  * Two helical ledges wind down the wall, one turn every {@value #PITCH} blocks, carrying a
  * stream of water each ({@code WATER} on the ledge, a sheet of {@code FALLING_WATER} spilling
- * off its edge), so from inside the shaft looks like a screw of water. The rock is wet basalt.
+ * off its edge), so from inside the shaft looks like a screw of water. Distant terrain keeps
+ * both, a voxel thick, up to 8-block voxels. The rock is wet basalt.
  * (The eruptions from below, which make the Drain deadly at the wrong moment, are not modelled:
  * the world doesn't change over time yet.)
  */
@@ -20,9 +21,13 @@ public final class DrainGenerator extends GridGenerator {
 
     public static final int TOP = Layer.THE_DRAIN.getYStart();
     public static final int BOTTOM = Layer.THE_DRAIN.getYEnd();
-    public static final float RADIUS = 150f;
-    static final float PITCH = 280f;
+    /** The shaft's radius; the whirlpool above narrows to it and the Boiler's ceiling opens at it. */
+    public static final float RADIUS = 48f;
+    /** One turn of each ledge: steeper than in a wider shaft would look, so the screw stays a screw. */
+    static final float PITCH = 140f;
     static final float LEDGE_REACH = 11f;
+    /** Coarsest distant terrain with the water; coarser, a voxel is as big as the ledge. */
+    static final int WATER_MAX_STRIDE = 8;
 
     private final FastNoiseLite rough;
 
@@ -59,11 +64,15 @@ public final class DrainGenerator extends GridGenerator {
             if (below <= 9f && out < reach) {
                 return VoxelType.BASALT;
             }
-            if (phase < 3f && out < LEDGE_REACH - 1f) {
-                return stride == 1 ? VoxelType.WATER : VoxelType.AIR;
+            // The stream on top, at least a voxel deep in distant terrain so every grid column
+            // along the ledge catches it.
+            if (phase < Math.max(3f, stride) && out < LEDGE_REACH - 1f) {
+                return stride <= WATER_MAX_STRIDE ? VoxelType.WATER : VoxelType.AIR;
             }
-            // Spilling off the ledge's rim and falling a way before it frays.
-            if (stride == 1 && out >= LEDGE_REACH && out < LEDGE_REACH + 1f && below < 45f) {
+            // Spilling off the ledge's rim and falling a way before it frays: a block thick,
+            // a voxel in distant terrain, so the screw of water shows from afar.
+            if (stride <= WATER_MAX_STRIDE && out >= LEDGE_REACH && out < LEDGE_REACH + Math.max(1f, stride)
+                    && below < 45f) {
                 return VoxelType.FALLING_WATER;
             }
         }

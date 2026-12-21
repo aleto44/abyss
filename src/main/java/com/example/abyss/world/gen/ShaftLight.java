@@ -24,7 +24,7 @@ public final class ShaftLight {
     public static final int SUN_FULL_Y = 40;
     public static final int SUN_GONE_Y = -650;
     /** Entries in the shaft radius table and the blocks between them, from y = 0 down. */
-    public static final int TABLE = 92;
+    public static final int TABLE = 117;
     public static final int STEP = 112;
     /** The light fades out over {@code FADE_BASE + FADE_SLOPE * radius} past the shaft's edge. */
     public static final float FADE_BASE = 40f;

@@ -4,6 +4,7 @@ import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -11,14 +12,24 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
 import com.example.abyss.WorldConstants;
+import com.example.abyss.console.Commands;
+import com.example.abyss.console.Console;
 import com.example.abyss.debug.DebugOverlay;
 import com.example.abyss.engine.jobs.JobSystem;
 import com.example.abyss.engine.profile.FrameProfiler;
 import com.example.abyss.engine.profile.GpuTimer;
 import com.example.abyss.entity.BlockRaycast;
+import com.example.abyss.entity.Body;
+import com.example.abyss.entity.CameraBoom;
+import com.example.abyss.entity.CameraHeight;
+import com.example.abyss.entity.DoubleTap;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
+import com.example.abyss.entity.Swimming;
+import com.example.abyss.world.water.WaterFlow;
+import com.example.abyss.model.FineModel;
 import com.example.abyss.model.Models;
 import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
@@ -29,13 +40,17 @@ import com.example.abyss.render.SceneTarget;
 import com.example.abyss.render.SkyRenderer;
 import com.example.abyss.render.WorldRenderer;
 import com.example.abyss.world.World;
+import com.example.abyss.world.air.Air;
+import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.gen.island.Waterfalls;
 import com.example.abyss.world.lod.LodLayout;
 import com.example.abyss.world.lod.LodStats;
 import com.example.abyss.world.lod.LodStreamer;
 import com.example.abyss.world.stream.ChunkStreamer;
 import com.example.abyss.world.stream.StreamerStats;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.lang.management.GarbageCollectorMXBean;
@@ -58,15 +73,20 @@ public final class AbyssGame extends ApplicationAdapter {
     private static final double SPAWN_Y = 160;
     private static final double SPAWN_Z = 0.5;
 
-    private static final VoxelType[] HOTBAR = {
+    private final VoxelType[] hotbar = {
             VoxelType.STONE, VoxelType.DIRT, VoxelType.GRASS, VoxelType.WOOD, VoxelType.MUSHROOM,
             VoxelType.CORAL, VoxelType.CRYSTAL, VoxelType.OBSIDIAN, VoxelType.WATER
     };
 
     private final FlythroughBenchmark flythrough;
+    private final SwapRecorder swaps;
     private final ViewCapture capture;
+    /** Set when recording a scripted clip ({@link #forClip}). */
+    private ClipRecorder clip;
 
     private World world;
+    /** Water let loose where the player opens a way for it. */
+    private WaterFlow waterFlow;
     private JobSystem jobs;
     private ChunkStreamer streamer;
     private LodStreamer lodStreamer;
@@ -74,10 +94,33 @@ public final class AbyssGame extends ApplicationAdapter {
     private SceneTarget sceneTarget;
     private SkyRenderer sky;
     private OceanRenderer ocean;
+    /** The world's clock and wind: water, waves, plants and the breath all run on it. */
+    private final Air air = new Air(SEED);
+    private final float[] wind = new float[3];
     private final Camera camera = new Camera();
     private final Atmosphere atmosphere = new Atmosphere();
     private Player player;
     private final PlayerInput input = new PlayerInput();
+    /** Double tap of Space: switches between flying and walking. */
+    private final DoubleTap spaceTap = new DoubleTap();
+    /** F5: the camera stands behind the player, who is drawn as a figure. */
+    private boolean thirdPerson;
+    private final CameraBoom boom = new CameraBoom();
+    private final CameraHeight followHeight = new CameraHeight();
+    /** The player's stand-in, drawn in third person and in captured views that want one. */
+    private PlayerFigure figure;
+    /** Camera head bob while walking (/bob). */
+    private boolean headBob = true;
+    /** The player's eyes this frame: where blocks are aimed from, whichever view is on. */
+    private final Vector3 eye = new Vector3();
+    /** What a camera behind the player hangs from: the eyes, held level through jumps. */
+    private final Vector3 pivot = new Vector3();
+    /** Models put in the world, each with a body that gravity pulls down. */
+    private final List<Thing> things = new ArrayList<>();
+
+    /** A model in the world and the body that moves it. */
+    private record Thing(ModelRenderer.Instance model, Body body) {
+    }
 
     private final FrameProfiler profiler = new FrameProfiler();
     private final FrameProfiler.Scope tickScope = profiler.scope("tick");
@@ -91,6 +134,7 @@ public final class AbyssGame extends ApplicationAdapter {
     private BitmapFont font;
     private ShapeRenderer shapes;
     private DebugOverlay overlay;
+    private Console console;
     private final Matrix4 screenMatrix = new Matrix4();
 
     private float accumulator;
@@ -111,9 +155,22 @@ public final class AbyssGame extends ApplicationAdapter {
     }
 
     private AbyssGame(boolean flythroughBenchmark, float[] startPose, ViewCapture capture) {
+        this(flythroughBenchmark, startPose, capture, null);
+    }
+
+    private AbyssGame(boolean flythroughBenchmark, float[] startPose, ViewCapture capture, SwapRecorder swaps) {
         this.flythrough = flythroughBenchmark ? new FlythroughBenchmark() : null;
         this.startPose = startPose;
         this.capture = capture;
+        this.swaps = swaps;
+    }
+
+    /**
+     * A game that flies fixed paths measuring how much swaps between levels of detail change
+     * the picture, writes its report to {@code outDir} and exits; see {@link SwapRecorder}.
+     */
+    public static AbyssGame forSwaps(java.nio.file.Path outDir, boolean fades) {
+        return new AbyssGame(false, null, null, new SwapRecorder(outDir, fades));
     }
 
     /**
@@ -142,6 +199,16 @@ public final class AbyssGame extends ApplicationAdapter {
         return new AbyssGame(false, null, new ViewCapture(list, outDir, baselineDir));
     }
 
+    /**
+     * A game that plays a scripted clip at a fixed step and saves every frame to
+     * {@code outDir/<name>/}, then exits; see {@link ClipRecorder}.
+     */
+    public static AbyssGame forClip(String name, java.nio.file.Path outDir) {
+        AbyssGame game = new AbyssGame(false, null, null, null);
+        game.clip = new ClipRecorder(name, outDir);
+        return game;
+    }
+
     /** Process exit code after the window closes: non-zero when a capture failed. */
     public int exitCode() {
         return capture != null ? capture.exitCode() : 0;
@@ -150,6 +217,7 @@ public final class AbyssGame extends ApplicationAdapter {
     @Override
     public void create() {
         world = new World();
+        waterFlow = new WaterFlow(world);
         jobs = new JobSystem(WorldConstants.WORKER_THREADS);
         renderer = new WorldRenderer(world);
         streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(SEED), radiusH, radiusV);
@@ -159,11 +227,17 @@ public final class AbyssGame extends ApplicationAdapter {
         sky = new SkyRenderer();
         ocean = new OceanRenderer();
         renderer.setOcean(ocean, sceneTarget);
+        renderer.setWaterfalls(Waterfalls.forSeed(SEED));
+        renderer.setSteam(SEED);
+        renderer.setRafts(SEED);
+        renderer.setAir(air);
         camera.reversedZ = sceneTarget.isReversedZ();
         Gdx.app.log("Abyss", "Depth: " + (camera.reversedZ ? "reversed float (clip control)" : "standard"));
         player = new Player(SPAWN_X, SPAWN_Y, SPAWN_Z);
+        player.air = air;
+        player.ground = new com.example.abyss.world.water.RaftGround(new com.example.abyss.world.water.Rafts(SEED), air.wind);
         player.yaw = 180f;
-        player.flying = true; // start in fly mode for exploring; F toggles walking
+        player.flying = true; // start in fly mode for exploring; a double tap of Space or F toggles walking
         if (startPose != null) {
             player.teleport(startPose[0], startPose[1], startPose[2]);
             player.yaw = startPose[3];
@@ -175,23 +249,42 @@ public final class AbyssGame extends ApplicationAdapter {
         batch = new SpriteBatch();
         font = new BitmapFont();
         shapes = new ShapeRenderer();
+        figure = new PlayerFigure();
         overlay = new DebugOverlay(batch, font, shapes);
 
-        Gdx.input.setInputProcessor(new InputAdapter() {
+        Commands commands = new Commands();
+        console = new Console(commands);
+        GameCommands.register(commands, this, console);
+        Gdx.input.setInputProcessor(new InputMultiplexer(console, new InputAdapter() {
             @Override
             public boolean scrolled(float amountX, float amountY) {
                 int step = amountY > 0 ? 1 : -1;
-                hotbarIndex = Math.floorMod(hotbarIndex + step, HOTBAR.length);
+                hotbarIndex = Math.floorMod(hotbarIndex + step, hotbar.length);
                 return true;
             }
-        });
+        }));
+        if (swaps != null) {
+            vsync = false;
+            Gdx.graphics.setVSync(false);
+            player.noclip = true;
+            showDebug = false;
+            renderer.setFades(swaps.fades());
+        }
         if (flythrough != null || capture != null) {
             vsync = false;
             Gdx.graphics.setVSync(false);
             player.noclip = true;
         }
+        if (clip != null) {
+            vsync = false;
+            Gdx.graphics.setVSync(false);
+            showDebug = false;
+            thirdPerson = true; // the figure is drawn in third person
+        }
         if (capture != null) {
             showDebug = false;
+            // A picture must not catch a swap between levels of detail halfway.
+            renderer.setFades(false);
             capture.useGenerator(new ProceduralGenerator(SEED));
         }
     }
@@ -206,8 +299,19 @@ public final class AbyssGame extends ApplicationAdapter {
     public void render() {
         profiler.beginFrame();
         float dt = Math.min(Gdx.graphics.getDeltaTime(), 0.25f);
+        if (clip != null) {
+            dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
+            clip.beforeFrame(player, air, player.ground,
+                    streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads());
+        }
+        if (swaps != null) {
+            swapStep(dt);
+            return;
+        }
 
-        if (capture == null) {
+        // While the console is open the keyboard is its own; the game reads keys by polling.
+        boolean typing = capture == null && console.capturesKeys();
+        if (capture == null && !typing) {
             handleFrameInput();
         }
 
@@ -219,26 +323,42 @@ public final class AbyssGame extends ApplicationAdapter {
         accumulator += dt;
         int ticks = 0;
         while (accumulator >= TICK_SECONDS && ticks < MAX_TICKS_PER_FRAME) {
-            readMovementInput();
+            if (clip != null) {
+                clip.input(input, player, TICK_SECONDS);
+            } else if (typing) {
+                input.clear();
+            } else {
+                readMovementInput();
+            }
+            air.tick(TICK_SECONDS); // the waves move with the bodies, tick for tick
             player.tick(world, input, TICK_SECONDS);
+            for (Thing thing : things) {
+                thing.body().tick(world, TICK_SECONDS);
+            }
             accumulator -= TICK_SECONDS;
             ticks++;
         }
         if (ticks == MAX_TICKS_PER_FRAME) {
             accumulator = 0;
         }
+        air.frame(accumulator / TICK_SECONDS);
         if (flythrough != null) {
             boolean finished = flythrough.update(player, dt, streamer, renderer.stats());
             if (finished) {
                 Gdx.app.exit();
             }
         }
-        updateCamera(accumulator / TICK_SECONDS);
-        target = capture != null ? null : BlockRaycast.cast(world, camera.position.x, camera.position.y, camera.position.z,
+        updateCamera(accumulator / TICK_SECONDS, dt);
+        placeThings(accumulator / TICK_SECONDS);
+        placeFigure(accumulator / TICK_SECONDS);
+        target = capture != null ? null : BlockRaycast.cast(world, eye.x, eye.y, eye.z,
                 camera.direction.x, camera.direction.y, camera.direction.z, REACH);
-        handleBlockInteraction();
+        if (!typing) {
+            handleBlockInteraction();
+        }
         if (capture == null) {
             faceModels(dt);
+            waterFlow.update(dt);
         }
         tickScope.end();
 
@@ -257,8 +377,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
 
         renderScope.begin();
-        ocean.tick(dt);
-        renderer.tick(dt);
+        applyAir();
         atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
         // GPU time from the shadow pass to the end of post-processing.
         gpuTimer.begin();
@@ -272,12 +391,75 @@ public final class AbyssGame extends ApplicationAdapter {
         gpuTimer.end();
         renderScope.end();
 
+        if (clip != null) {
+            Gdx.gl.glFinish();
+            if (clip.recording() && clip.save(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight())) {
+                Gdx.app.exit();
+            }
+            return; // no HUD in the film
+        }
+
         hudScope.begin();
         drawHud();
         if (showDebug) {
             overlay.render(debugLines(), profiler);
         }
         hudScope.end();
+    }
+
+    /** Hands the world's time to the sea (the world renderer reads it from {@code air} itself). */
+    private void applyAir() {
+        ocean.setTime(air.drawTime());
+        air.wind(camera.position.x, camera.position.y, camera.position.z, wind);
+    }
+
+    /**
+     * Swap recording's frame: draws the scene at this frame's camera before and after the
+     * frame's streaming, uploads and fade progress, and lets {@link SwapRecorder} compare them.
+     */
+    private void swapStep(float dt) {
+        boolean loaded = streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads();
+        boolean recording = swaps.place(player, loaded, dt);
+        if (swaps.finished()) {
+            swaps.write();
+            Gdx.app.exit();
+            return;
+        }
+        updateCamera(0, dt);
+        if (recording) {
+            drawSwapFrame();
+            swaps.readBefore();
+        }
+        streamer.update((float) player.x, (float) player.y, (float) player.z);
+        lodStreamer.update((float) player.x, (float) player.y, (float) player.z, radiusH, radiusV);
+        renderer.setClock(swaps.clock());
+        renderer.uploadPending();
+        if (recording) {
+            drawSwapFrame();
+            swaps.readAfter(renderer.frameEvents());
+            swaps.arrivals.addAll(renderer.arrivals);
+        }
+        renderer.arrivals.clear();
+        if (!recording) {
+            try {
+                Thread.sleep(2);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private void drawSwapFrame() {
+        air.setTime(10f); // water and plants hold still, so only swaps change the picture
+        applyAir();
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
+        renderer.renderShadows(camera);
+        sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
+                atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
+        sky.render(camera, atmosphere);
+        renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
+        sceneTarget.end();
+        Gdx.gl.glFinish();
     }
 
     /**
@@ -297,22 +479,23 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         int width = Gdx.graphics.getBackBufferWidth();
         int height = Gdx.graphics.getBackBufferHeight();
-        ocean.setTime(10f); // the same waves in every run, so pictures can be compared
-        renderer.setTime(10f);
+        air.setTime(10f); // the same waves, water and plants in every run, so pictures can be compared
+        applyAir();
         atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
         renderer.models().clear();
         float[] model = capture.model();
         if (model != null) {
             renderer.models().add(new ModelRenderer.Instance(Models.mushroomWalker(), model[0], model[1], model[2], model[3]));
         }
+        float[] feet = capture.figure();
+        if (feet != null) {
+            figure.pose(feet[0], feet[1], feet[2], camera.yawDegrees, 0f, 0f);
+            figure.show(renderer.models());
+        }
         renderer.renderShadows(camera);
         sceneTarget.begin(width, height, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
-        float[] figure = capture.figure();
-        if (figure != null) {
-            drawFigure(figure[0], figure[1], figure[2]);
-        }
         sceneTarget.end();
         Gdx.gl.glFinish();
         Pixmap frame = ViewCapture.readFrame(width, height);
@@ -329,24 +512,59 @@ public final class AbyssGame extends ApplicationAdapter {
 
     /** Whether the camera is in the sea or in still water (not a waterfall's thin sheet). */
     private boolean cameraInSea() {
-        int block = world.getBlock((int) Math.floor(camera.position.x), (int) Math.floor(camera.position.y),
-                (int) Math.floor(camera.position.z));
-        return block == VoxelType.SEA.id() || block == VoxelType.WATER.id() || block == VoxelType.BRINE.id();
+        // The same surface swimming uses: in Oceania it is the moving one, waves and all.
+        return Swimming.find(world, air, camera.position.x, camera.position.y,
+                camera.position.z, 0.0, cameraWater) && camera.position.y < cameraWater.surface;
     }
+
+    private final Swimming.Water cameraWater = new Swimming.Water();
 
     private boolean cameraInCloud() {
         return world.getBlock((int) Math.floor(camera.position.x), (int) Math.floor(camera.position.y),
                 (int) Math.floor(camera.position.z)) == VoxelType.CLOUD.id();
     }
 
-    private void updateCamera(float alpha) {
-        camera.position.set(
-                (float) MathUtils.lerp((float) player.prevX, (float) player.x, alpha),
-                (float) (MathUtils.lerp((float) player.prevY, (float) player.y, alpha) + Player.EYE_HEIGHT
+    /**
+     * Puts the camera at the player's eyes between the last tick and this one. First person, it
+     * bobs with their stride; third person, it stands behind and looks past them, pulled in
+     * where rock is in the way.
+     */
+    private void updateCamera(float alpha, float dt) {
+        eye.set((float) player.lerpX(alpha),
+                (float) (player.lerpY(alpha) + Player.EYE_HEIGHT
                         + MathUtils.lerp(player.prevStepOffset, player.stepOffset, alpha)),
-                (float) MathUtils.lerp((float) player.prevZ, (float) player.z, alpha));
+                (float) player.lerpZ(alpha));
+        // Behind the player the camera hangs from a point that keeps its height through jumps
+        // (CameraHeight); blocks are still aimed from the eyes.
+        if (clip != null || (thirdPerson && capture == null && swaps == null)) {
+            boolean exact = player.flying || player.noclip;
+            boolean airborne = !player.onGround && player.submerged < 0.25f;
+            double feet = followHeight.update(player.lerpY(alpha), airborne, exact, dt);
+            pivot.set(eye.x, (float) (feet + Player.EYE_HEIGHT), eye.z);
+        } else {
+            followHeight.reset();
+            pivot.set(eye);
+        }
         camera.yawDegrees = player.yaw;
         camera.pitchDegrees = player.pitch;
+        float yaw = player.yaw * MathUtils.degreesToRadians;
+        float pitch = player.pitch * MathUtils.degreesToRadians;
+        if (clip != null) {
+            clip.placeCamera(pivot, camera);
+        } else if (thirdPerson && capture == null && swaps == null) {
+            float dx = MathUtils.cos(pitch) * MathUtils.cos(yaw);
+            float dy = MathUtils.sin(pitch);
+            float dz = MathUtils.cos(pitch) * MathUtils.sin(yaw);
+            float back = boom.update(world, pivot.x, pivot.y, pivot.z, -dx, -dy, -dz, dt);
+            camera.position.set(pivot.x - dx * back, pivot.y - dy * back, pivot.z - dz * back);
+        } else if (headBob && capture == null && swaps == null) {
+            // Sideways is to the right of the view, level with the ground.
+            float side = player.bobSide(alpha);
+            camera.position.set(eye.x - MathUtils.sin(yaw) * side, eye.y + player.bobUp(alpha),
+                    eye.z + MathUtils.cos(yaw) * side);
+        } else {
+            camera.position.set(eye);
+        }
         camera.far = Math.max(reachBlocks(), radiusH * Chunk.SIZE) * 1.3f;
         camera.update();
     }
@@ -373,8 +591,15 @@ public final class AbyssGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.F3)) {
             showDebug = !showDebug;
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
+            setThirdPerson(!thirdPerson);
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
             player.flying = !player.flying;
+        }
+        if (Gdx.input.isCursorCatched() && Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
+                && spaceTap.press(System.nanoTime() * 1e-9)) {
+            player.toggleFlying();
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {
             player.noclip = !player.noclip;
@@ -416,9 +641,9 @@ public final class AbyssGame extends ApplicationAdapter {
             player.flying = true;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.HOME)) {
-            player.teleport(SPAWN_X, SPAWN_Y, SPAWN_Z);
+            toSpawn();
         }
-        for (int i = 0; i < HOTBAR.length; i++) {
+        for (int i = 0; i < hotbar.length; i++) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1 + i)) {
                 hotbarIndex = i;
             }
@@ -426,7 +651,57 @@ public final class AbyssGame extends ApplicationAdapter {
     }
 
     private void changeRenderDistance(int delta) {
-        radiusH = MathUtils.clamp(radiusH + delta, WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
+        setRenderDistance(radiusH + delta);
+    }
+
+    // For the console's commands (GameCommands).
+
+    Player player() {
+        return player;
+    }
+
+    Air air() {
+        return air;
+    }
+
+    boolean isThirdPerson() {
+        return thirdPerson;
+    }
+
+    void setThirdPerson(boolean on) {
+        if (on && !thirdPerson) {
+            boom.reset();
+            followHeight.reset();
+        }
+        thirdPerson = on;
+    }
+
+    boolean isHeadBob() {
+        return headBob;
+    }
+
+    void setHeadBob(boolean on) {
+        headBob = on;
+    }
+
+    void toSpawn() {
+        player.teleport(SPAWN_X, SPAWN_Y, SPAWN_Z);
+    }
+
+    int renderDistance() {
+        return radiusH;
+    }
+
+    VoxelType hand() {
+        return hotbar[hotbarIndex];
+    }
+
+    void setHand(VoxelType block) {
+        hotbar[hotbarIndex] = block;
+    }
+
+    void setRenderDistance(int chunks) {
+        radiusH = MathUtils.clamp(chunks, WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
         radiusV = MathUtils.clamp(Math.round(radiusH * 0.6f), WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
         streamer.setRenderRadius(radiusH, radiusV);
     }
@@ -455,8 +730,9 @@ public final class AbyssGame extends ApplicationAdapter {
 
     /**
      * Puts a mushroom walker ({@link Models#mushroomWalker}) on the ground four blocks in front
-     * of the player, facing them. Shows what models built from small cubes look like; nothing
-     * moves them yet but {@link #faceModels}.
+     * of the player, facing them. Shows what models built from small cubes look like. It has a
+     * body as wide as the model's narrower side and as tall as the model, so it falls when there
+     * is nothing under it; besides that only {@link #faceModels} moves it.
      */
     private void placeModel() {
         double yaw = Math.toRadians(player.yaw);
@@ -471,12 +747,44 @@ public final class AbyssGame extends ApplicationAdapter {
                 break;
             }
         }
-        renderer.models().add(new ModelRenderer.Instance(Models.mushroomWalker(), x, y, z, player.yaw + 180f));
+        FineModel shape = Models.mushroomWalker();
+        ModelRenderer.Instance model = new ModelRenderer.Instance(shape, x, y, z, player.yaw + 180f);
+        double halfWidth = Math.min(shape.sizeX, shape.sizeZ) * FineBlocks.CUBE * 0.5;
+        Body body = new Body(halfWidth, shape.sizeY * FineBlocks.CUBE, x, y, z);
+        things.add(new Thing(model, body));
+        renderer.models().add(model);
     }
 
-    /** Turns every model slowly to face the player. */
+    /** Moves each model to where its body is, between the last tick and this one. */
+    private void placeThings(float alpha) {
+        for (Thing thing : things) {
+            thing.model().x = thing.body().lerpX(alpha);
+            thing.model().y = thing.body().lerpY(alpha);
+            thing.model().z = thing.body().lerpZ(alpha);
+        }
+    }
+
+    /**
+     * Shows the player's stand-in in third person, standing where the player is between the last
+     * tick and this one and striding with them, and hides it otherwise.
+     */
+    private void placeFigure(float alpha) {
+        if (capture != null) {
+            return; // captureStep poses the figure itself
+        }
+        if (!thirdPerson) {
+            figure.hide(renderer.models());
+            return;
+        }
+        figure.pose(player.lerpX(alpha), player.lerpY(alpha), player.lerpZ(alpha), player.yaw,
+                player.stridePhase(alpha), player.strideAmount(alpha));
+        figure.show(renderer.models());
+    }
+
+    /** Turns every model put in the world slowly to face the player. */
     private void faceModels(float dt) {
-        for (ModelRenderer.Instance m : renderer.models()) {
+        for (Thing thing : things) {
+            ModelRenderer.Instance m = thing.model();
             float want = (float) Math.toDegrees(Math.atan2(player.z - m.z, player.x - m.x));
             float turn = ((want - m.yaw) % 360f + 540f) % 360f - 180f;
             m.yaw += turn * Math.min(1f, dt * 2.5f);
@@ -489,43 +797,25 @@ public final class AbyssGame extends ApplicationAdapter {
             return;
         }
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
-            world.setBlock(target.x(), target.y(), target.z(), VoxelType.AIR);
+            if (world.setBlock(target.x(), target.y(), target.z(), VoxelType.AIR)) {
+                waterFlow.wake(target.x(), target.y(), target.z());
+            }
         } else if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
             int px = target.x() + target.normalX();
             int py = target.y() + target.normalY();
             int pz = target.z() + target.normalZ();
-            VoxelType block = HOTBAR[hotbarIndex];
+            VoxelType block = hotbar[hotbarIndex];
             boolean blocksPlayer = block.isSolid() && player.intersectsBlock(px, py, pz) && !player.noclip;
-            if (!blocksPlayer) {
-                world.setBlock(px, py, pz, block);
+            boolean blocksThing = false;
+            for (Thing thing : things) {
+                blocksThing |= block.isSolid() && thing.body().intersectsBlock(px, py, pz);
+            }
+            if (!blocksPlayer && !blocksThing) {
+                if (world.setBlock(px, py, pz, block)) {
+                    waterFlow.wake(px, py, pz);
+                }
             }
         }
-    }
-
-    /**
-     * A figure the player's size (1.8 tall, 0.6 wide) standing with its feet at (x, y, z), in
-     * flat bright colours so it shows against any rock: for judging the size of things in
-     * captured views.
-     */
-    private void drawFigure(float x, float y, float z) {
-        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
-        Gdx.gl.glDepthFunc(camera.depthFunc());
-        shapes.setProjectionMatrix(camera.viewProjection);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        float ox = x - camera.position.x;
-        float oy = y - camera.position.y;
-        float oz = z - camera.position.z;
-        // Legs, body, arms, head: boxes from (x, y, z) to (x + w, y + h, z - d), as ShapeRenderer has it.
-        shapes.setColor(0.12f, 0.16f, 0.30f, 1f);
-        shapes.box(ox - 0.25f, oy, oz + 0.12f, 0.22f, 0.85f, 0.24f);
-        shapes.box(ox + 0.03f, oy, oz + 0.12f, 0.22f, 0.85f, 0.24f);
-        shapes.setColor(0.95f, 0.42f, 0.08f, 1f);
-        shapes.box(ox - 0.27f, oy + 0.85f, oz + 0.14f, 0.54f, 0.65f, 0.28f);
-        shapes.box(ox - 0.39f, oy + 0.80f, oz + 0.11f, 0.12f, 0.68f, 0.22f);
-        shapes.box(ox + 0.27f, oy + 0.80f, oz + 0.11f, 0.12f, 0.68f, 0.22f);
-        shapes.setColor(0.85f, 0.68f, 0.55f, 1f);
-        shapes.box(ox - 0.15f, oy + 1.5f, oz + 0.15f, 0.30f, 0.30f, 0.30f);
-        shapes.end();
     }
 
     private void drawTargetOutline() {
@@ -563,7 +853,7 @@ public final class AbyssGame extends ApplicationAdapter {
 
         batch.setProjectionMatrix(screenMatrix);
         batch.begin();
-        String hand = "[" + (hotbarIndex + 1) + "] " + HOTBAR[hotbarIndex] + "   (1-9 / wheel)";
+        String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + "   (1-9 / wheel)";
         font.draw(batch, hand, width / 2f - 80, 40);
         if (!Gdx.input.isCursorCatched()) {
             font.draw(batch, "Click to play", width / 2f - 40, height / 2f + 40);
@@ -572,6 +862,7 @@ public final class AbyssGame extends ApplicationAdapter {
             font.draw(batch, "Loading terrain...", width / 2f - 55, height / 2f - 30);
         }
         batch.end();
+        console.draw(batch, shapes, font, width);
     }
 
     private List<String> debugLines() {
@@ -597,9 +888,13 @@ public final class AbyssGame extends ApplicationAdapter {
                 player.x, player.y, player.z,
                 Math.floorDiv((int) Math.floor(player.x), 32), Math.floorDiv((int) Math.floor(player.y), 32),
                 Math.floorDiv((int) Math.floor(player.z), 32), atmosphere.layer));
-        lines.add(String.format("Player %s%s%s  velocity %.1f %.1f %.1f",
-                player.flying ? "flying " : "", player.noclip ? "noclip " : "",
-                player.onGround ? "on ground" : "airborne", player.vx, player.vy, player.vz));
+        float t = air.time();
+        lines.add(String.format("Breath %s %+.2f, eruption in %.0f s   wind at camera %.1f %.1f %.1f",
+                Breath.stage(t).name().toLowerCase(java.util.Locale.ROOT), Breath.flow(t), Breath.untilEruption(t),
+                wind[0], wind[1], wind[2]));
+        lines.add(String.format("Player %s%s%s%s  velocity %.1f %.1f %.1f",
+                thirdPerson ? "third person  " : "", player.flying ? "flying " : "", player.noclip ? "noclip " : "",
+                player.onGround ? (player.riding() ? "on a floating log" : "on ground") : "airborne", player.vx, player.vy, player.vz));
         lines.add(String.format("Chunks wanted %d  loaded %d  meshed %d   in flight: gen %d mesh %d   mesh backlog %d",
                 s.wantedChunks(), s.loadedChunks(), s.meshedChunks(), s.genInFlight(), s.meshInFlight(), s.meshBacklog()));
         lines.add(String.format("Workers %d (busy %d, queued %d)   gen %.2f ms/chunk  mesh %.2f ms/chunk   totals %d / %d",
@@ -637,8 +932,8 @@ public final class AbyssGame extends ApplicationAdapter {
         if (target != null) {
             lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
         }
-        lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  F fly  N noclip  PgUp/PgDn +-256  Home spawn");
-        lines.add("LMB mine  RMB place  L distant terrain  C cave culling  G shadows  B bloom  P plants  M model  V vsync  F3 overlay  Esc release mouse");
+        lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  Space x2 or F fly  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
+        lines.add("LMB mine  RMB place  L distant terrain  C cave culling  G shadows  B bloom  P plants  M model  V vsync  F3 overlay  Enter or / console  Esc release mouse");
         return lines;
     }
 

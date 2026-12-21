@@ -27,7 +27,7 @@ public final class SplintersShape {
 
     public static final int PLATE = 72;
     /** Summits higher than this are above the cloud: bright, grassy. */
-    static final int ABOVE_CLOUD = -4170;
+    static final int ABOVE_CLOUD = com.example.abyss.world.gen.cloud.CloudFloorGenerator.DECK_TOP;
 
     private final RootedForest forest;
     private final int seed;
@@ -35,8 +35,16 @@ public final class SplintersShape {
     private final FastNoiseLite patch;
     private final FastNoiseLite strata;
     private final HollowTree hollow;
-    /** The lowest a gorge's floor goes: into the Splinters' stone, 750 above the forest. */
-    private static final float GORGE_FLOOR = -5040f;
+    /** The lowest a gorge's floor goes: deep into the Splinters' stone, still far above the forest. */
+    private static final float GORGE_FLOOR = RootedForest.CEILING + 110f;
+    /** Rips stop this far above the forest's ceiling: the forest stays hidden but for the tunnels. */
+    private static final float RIP_FLOOR = RootedForest.CEILING + 70f;
+    private final FastNoiseLite rip;
+    private final FastNoiseLite ripMask;
+    private final FastNoiseLite torn;
+    /** Gorges cut the land between the mountain's foot and the hall's wall. */
+    private static final float GORGE_IN = RootedForest.MOUNTAIN_RADIUS + 100f;
+    private static final float GORGE_OUT = com.example.abyss.world.gen.cloud.CloudFloorGenerator.WALL_RADIUS - 200f;
     private final FastNoiseLite gorgeLine;
     private final FastNoiseLite gorgeWide;
     private final FastNoiseLite gorgeMask;
@@ -47,6 +55,8 @@ public final class SplintersShape {
     public float top;
     public float lift;
     private final float[] heave = new float[2];
+    private final float[] spire = new float[4];
+    private final float[] ledgeAt = new float[4];
 
     /** The stone broken along its joints, its blocks over the great roots heaved up; null while building it. */
     private final Joints joints;
@@ -68,6 +78,9 @@ public final class SplintersShape {
         gorgeWide = GridGenerator.noise(seed ^ 0x5B31L, 1f / 160f, 1);
         gorgeMask = GridGenerator.noise(seed ^ 0x5B32L, 1f / 900f, 1);
         gorgeDeep = GridGenerator.noise(seed ^ 0x5B33L, 1f / 220f, 1);
+        rip = GridGenerator.noise(seed ^ 0x5B40L, 1f / 170f, 2);
+        ripMask = GridGenerator.noise(seed ^ 0x5B41L, 1f / 520f, 1);
+        torn = GridGenerator.noise(seed ^ 0x5B42L, 1f / 120f, 1);
         joints = jointed ? Joints.forSeed(seed) : null;
     }
 
@@ -87,7 +100,7 @@ public final class SplintersShape {
      * wall. The roots, which grew across before it opened, bridge it.
      */
     public float gorge(int x, int z, float r) {
-        if (r < 420f || r > 1300f) {
+        if (r < GORGE_IN || r > GORGE_OUT) {
             return 0f;
         }
         float m = gorgeMask.GetNoise(x, z);
@@ -100,10 +113,10 @@ public final class SplintersShape {
             return 0f;
         }
         float q = c / w;
-        float fade = GridGenerator.smoothstep(-0.4f, -0.2f, m) * GridGenerator.smoothstep(420f, 520f, r)
-                * GridGenerator.smoothstep(1300f, 1180f, r);
+        float fade = GridGenerator.smoothstep(-0.4f, -0.2f, m) * GridGenerator.smoothstep(GORGE_IN, GORGE_IN + 150f, r)
+                * GridGenerator.smoothstep(GORGE_OUT, GORGE_OUT - 150f, r);
         float q3 = q * q * q;
-        return (260f + 200f * (0.5f + 0.5f * gorgeDeep.GetNoise(x, z))) * fade * (1f - q3 * q3);
+        return (380f + 300f * (0.5f + 0.5f * gorgeDeep.GetNoise(x, z))) * fade * (1f - q3 * q3);
     }
 
     public RootedForest forest() {
@@ -130,12 +143,19 @@ public final class SplintersShape {
         float h = up + heave[0];
         float c = 1f - Math.abs(crag.GetNoise(x, z));
         h += c * c * 0.06f * up;
-        // The hall's ceiling is not far above: the highest summits round off under it.
+        // The spires the roots levered up, standing on it.
+        forest.spires().sample(x, z, spire);
+        float bent = h;
+        h += spire[0];
+        // The cloud deck is above: the highest summits round off under it.
         float hy = RootedForest.GROUND + h;
-        if (hy > -4230f) {
-            hy = -4230f + 80f * (float) Math.tanh((hy + 4230f) / 80f);
+        float roof = com.example.abyss.world.gen.cloud.CloudFloorGenerator.DECK_BASE - 120f;
+        if (hy > roof) {
+            hy = roof + 60f * (float) Math.tanh((hy - roof) / 60f);
         }
-        lift = hy - RootedForest.GROUND;
+        // The stone's layers: bent up with the land, tilted with a spire.
+        // Inside a spire its own: level through a pillar, along a slab's face.
+        lift = spire[3] > 0.5f ? spire[1] : Math.min(bent, hy - RootedForest.GROUND);
         float stress = GridGenerator.clamp01(up / 240f);
 
         // The two nearest plate centres.
@@ -233,6 +253,9 @@ public final class SplintersShape {
         }
         float below = top - y;
         float skin = Math.max(1f, stride);
+        if (y < rock - 6f && ripped(x, y, z)) {
+            return VoxelType.AIR;
+        }
         if (y > rock) {
             // Rubble, settled and grassed over.
             if (below < skin) {
@@ -240,8 +263,14 @@ public final class SplintersShape {
             }
             return below < 3f && stride == 1 ? VoxelType.DIRT : VoxelType.RUBBLE;
         }
-        if (top - rock < 0.5f) {
-            boolean green = patch.GetNoise(x, z) > 0.2f && (lift < 330f || y > ABOVE_CLOUD);
+        if (top - rock < 0.5f && below < 3f) {
+            float p = patch.GetNoise(x, z);
+            boolean green = p > 0.2f && (y < RootedForest.GROUND + 330 || y > ABOVE_CLOUD);
+            if (!green && p > -0.35f && y > RootedForest.GROUND + 40) {
+                // A spire's ledges hold soil, and grass on them.
+                forest.spires().sample(x, z, ledgeAt);
+                green = ledgeAt[2] > 0.5f;
+            }
             if (green && below < skin) {
                 return VoxelType.GRASS;
             }
@@ -253,13 +282,39 @@ public final class SplintersShape {
     }
 
     /**
+     * Whether the stone at (x, y, z) has been torn open: the roots ripped the whole thickness of
+     * the stone apart, in fissures running steeply down through it (sheets where a 3D noise,
+     * stretched upright, crosses zero) and in torn-out chambers where they meet; more in some
+     * places than others. Never within {@link #RIP_FLOOR} of the forest under it, nor round the
+     * Hollow's root.
+     */
+    public boolean ripped(int x, int y, int z) {
+        float r2 = (float) x * x + (float) z * z;
+        if (y < RIP_FLOOR || r2 < 420f * 420f || r2 > 3300f * 3300f) {
+            return false;
+        }
+        float m = 0.5f + 0.5f * ripMask.GetNoise(x, z);
+        // Thinning out to nothing just above the floor.
+        float near = GridGenerator.smoothstep(RIP_FLOOR, RIP_FLOOR + 60f, y);
+        float w = (0.025f + 0.12f * m * m) * near;
+        float n = rip.GetNoise(x, y * 0.4f, z);
+        if (Math.abs(n) < w) {
+            return true;
+        }
+        return m > 0.45f && torn.GetNoise(x, y * 0.7f, z) > 0.78f - 0.25f * (m - 0.45f) * near
+                && Math.abs(n) < 0.25f;
+    }
+
+    /**
      * The stone itself, in layers bent up by the heave: the bands follow the uplift at the top
      * and lie flat deep down.
      */
     public VoxelType stone(int x, int y, int z, float lift) {
         float bend = GridGenerator.smoothstep(RootedForest.CEILING + 50f, RootedForest.GROUND, y);
-        float s = y - lift * bend + 9f * strata.GetNoise(x, z);
-        return Math.floorMod((int) Math.floor(s), 43) < 10 ? VoxelType.SHALE : VoxelType.STONE;
+        float s = y - lift * bend + 3f * strata.GetNoise(x, z);
+        int f = (int) Math.floor(s);
+        // Thick beds of stone between bands of shale, each bed parted by a thin seam.
+        return Math.floorMod(f, 43) < 8 || Math.floorMod(f, 43) == 25 ? VoxelType.SHALE : VoxelType.STONE;
     }
 
     /**
@@ -285,7 +340,7 @@ public final class SplintersShape {
                 if (!ground(x, z)) {
                     continue;
                 }
-                float stress = GridGenerator.clamp01(lift / 240f);
+                float stress = GridGenerator.clamp01((top - RootedForest.GROUND) / 240f);
                 float r = 1.5f + 7.5f * stress * GridGenerator.unit(GridGenerator.mix(h, 1), 0);
                 if (r < 0.5f * stride || top < y0 || top > y1) {
                     continue;

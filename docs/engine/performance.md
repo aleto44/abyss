@@ -175,6 +175,39 @@ unchanged. In captures, the forest's roots view went from 0.75 M near quads to 1
 and the Boiler's barely moved. Rods thicker than 2.5 stay whole blocks because cubes on their
 surface quadrupled the quads.
 
+### Fading level-of-detail swaps, calmer textures, more in distant terrain (2026-12-20)
+
+Swaps between levels of detail fade over 0.6 s with a second terrain program; texel noise fades
+by a pixel's longer footprint; the gardens' trees and the Drain's and Boiler's water are in
+distant terrain up to 8-block voxels. Flythrough, same machine, before: avg 1.55 / 1.63 ms,
+p99 3.96 / 4.04, max 17.9 / 21.3 ms, 1 / 3 frames over 16.7 ms. After: avg 1.87 / 1.69 ms,
+p99 4.46 / 4.22, max 17.4 / 17.7 ms, 1 / 1 frame over 16.7 ms. So about 0.1–0.2 ms more on
+average (the fade pass's extra program switches and draws, and the added distant geometry);
+worst frames unchanged. Not split up further.
+
+### Deeper, wider lower layers (2026-12-20)
+
+The layers below the Throat grew from 6 km to 8.9 km deep and up to 11,200 across (the Cloud
+Floor 6,400 across and 2,600 high, the forest 8,000, the sea 11,200), with ~4× the trees, a few
+hundred stone spires, six root tunnels and the mother tree's crown. Not measured yet: the
+flythrough still stops at y = −6,900 (now inside the Splinters' ripped stone) and the bench
+spots moved, so older numbers don't compare. Known costs: `RootedForest` builds in ~580 ms per seed (was ~140)
+and holds ~50 MB; the test JVM's heap is raised to 2 GB for it. To do: run `bench` and the
+flythrough on the desktop, and decide whether the flythrough should go on down.
+
+### Swaps without gaps (2026-12-21)
+
+Chunks leaving their level's region stay until the coarser chunk over them has arrived, every swap
+cross-fades both ways, and the rim of each hole is loaded ahead. `./gradlew swaps` (fades on):
+fast flying across the Gardens went from 4 frames with over 2 % of the picture jumping at once
+(chunk-sized gaps to the sky) and a worst frame of 2.9 % to none over 0.5 % and a worst of 0.33 %;
+no path has a frame over 2 %. Near chunks arrive 176+ blocks from the camera even falling at
+70 blocks/s. Flythrough on the desktop, same tree, the fix switched off by a temporary flag: avg
+2.10 / 2.13 ms, p99 4.43 / 4.55, max 17.7 / 20.2 ms; on: avg 2.17 / 2.17 ms, p99 4.77 / 4.88, max
+18.4 / 21.7 ms; 1 frame over 16.7 ms either way. So about 0.05 ms on average for the extra coarse
+chunks and hand-over bookkeeping. (Both are slower than the fading entry's numbers above because the
+lower layers grew in between.)
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

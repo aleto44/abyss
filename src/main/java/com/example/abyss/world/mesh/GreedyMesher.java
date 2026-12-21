@@ -38,6 +38,16 @@ import java.util.Arrays;
  * positions in quarter blocks and come last in the mesh. Water and cloud in a fine block aren't drawn (fine quads are
  * drawn with the opaque ones).
  * <p>
+ * <b>Water surfaces.</b> In near chunks a {@code WATER} block's top is not held to the block
+ * grid: each corner sits at the mean surface height of the water columns around it that are
+ * within {@value #WATER_STEP} blocks of each other ({@link #waterCorner}), so a stream stepping
+ * down a ledge, or the whirlpool's terraces, become one sloping surface. The step faces that
+ * slope covers are left out. Every corner is worked out from the blocks round it alone, the
+ * same way from whichever face or chunk asks, so neighbouring faces meet without cracks. Such a
+ * corner is off the block's top by whole quarters of a block, carried in the vertex's last byte
+ * (see {@link ChunkMeshData}); sloping tops are one quad per block, level ones merge as usual.
+ * Distant terrain does the same in its own voxels, looking no further than its bordered buffer.
+ * <p>
  * Not thread-safe: use one instance per worker thread.
  */
 public final class GreedyMesher {
@@ -51,6 +61,17 @@ public final class GreedyMesher {
     private final IntList transparent = new IntList(1 << 10);
     private final IntList plants = new IntList(256);
     private final IntList fine = new IntList(1 << 12);
+    /** The chunk being meshed and its neighbours, for looking further than {@link #padded} reaches. */
+    private Chunk[] hood;
+    /** Water tops that slope, emitted after the rest: padded index, face key, corner offsets. */
+    private final IntList slopedTops = new IntList(256);
+    /** Water columns whose surfaces are at most this far apart join into one sloping surface. */
+    static final int WATER_STEP = 2;
+    /** How far up or down a column's surface is looked for; at least 3 × {@link #WATER_STEP}. */
+    static final int WATER_REACH = 3 * WATER_STEP;
+    private static final int NO_SURFACE = Integer.MIN_VALUE;
+    private final int[] cornerSurfaces = new int[4];
+    private final int[] columnSurfaces = new int[9];
     /** Set while fine cubes are merged: quads go to {@link #fine}. */
     private boolean emittingFine;
     /** The cubes of the fine block being meshed and of its neighbours: 6³, x fastest, then z, then y. */
@@ -101,12 +122,15 @@ public final class GreedyMesher {
         // that distant terrain fills in); an all-rock one may need lids.
         boolean faceless = center.isEmpty() || isBuriedSolid(neighbours);
         fillPadded(neighbours);
+        hood = neighbours;
         openness.reset(neighbours);
         withOpenness = lit(center.pos());
         opaque.clear();
         transparent.clear();
+        slopedTops.clear();
         if (!faceless) {
             meshRegion(new int[]{0, 0, 0}, S);
+            emitSlopedTops();
         }
         int[] borderStart = meshBorders();
         int transparentQuads = transparent.size / ChunkMeshData.INTS_PER_QUAD;
@@ -191,6 +215,7 @@ public final class GreedyMesher {
      */
     public SectionedMeshData meshOctants() {
         coarse = true;
+        hood = null; // only the bordered buffer is known
         opaque.clear();
         transparent.clear();
         int half = S / 2;
@@ -199,7 +224,9 @@ public final class GreedyMesher {
         for (int o = 0; o < 8; o++) {
             opaqueStart[o] = opaque.size / ChunkMeshData.INTS_PER_QUAD;
             transparentStart[o] = transparent.size / ChunkMeshData.INTS_PER_QUAD;
+            slopedTops.clear();
             meshRegion(new int[]{(o & 1) * half, ((o >> 1) & 1) * half, ((o >> 2) & 1) * half}, half);
+            emitSlopedTops();
         }
         opaqueStart[8] = opaque.size / ChunkMeshData.INTS_PER_QUAD;
         int[] borderStart = meshBorders();
@@ -439,7 +466,17 @@ public final class GreedyMesher {
                     || VoxelType.isWater(block) && VoxelType.isWater(neighbour)) {
                 return 0;
             }
-            return (block + 1) | (FULL_LIGHT_AO << 8);
+            int key = (block + 1) | (FULL_LIGHT_AO << 8);
+            if (block == WATER && !VoxelType.isWater(neighbour)) {
+                int up = ni - i;
+                if (up == P * P) {
+                    return waterTopKey(i, key);
+                }
+                if (up != -P * P && isCoveredStep(i, ni)) {
+                    return 0;
+                }
+            }
+            return key;
         }
         if (VoxelType.isOpaque(neighbour)) {
             return 0;
@@ -448,20 +485,242 @@ public final class GreedyMesher {
         if (transparentBlock && (neighbour == block || VoxelType.isWater(block) && VoxelType.isWater(neighbour))) {
             return 0;
         }
+        boolean waterTop = false;
+        if (block == WATER && !VoxelType.isWater(neighbour)) {
+            int up = ni - i;
+            if (up == P * P) {
+                waterTop = true;
+            } else if (up != -P * P && isCoveredStep(i, ni)) {
+                return 0; // under the slope down to the next column's lower surface
+            }
+        }
         int ao0 = ao(ni, -uStride, -vStride);
         int ao1 = ao(ni, uStride, -vStride);
         int ao2 = ao(ni, uStride, vStride);
         int ao3 = ao(ni, -uStride, vStride);
         int aoBits = ao0 | (ao1 << 2) | (ao2 << 4) | (ao3 << 6);
         if (!withOpenness) {
-            return (block + 1) | (aoBits << 8);
+            int key = (block + 1) | (aoBits << 8);
+            return waterTop ? waterTopKey(i, key) : key;
         }
         int dark0 = dark(ni, -uStride, -vStride);
         int dark1 = dark(ni, uStride, -vStride);
         int dark2 = dark(ni, uStride, vStride);
         int dark3 = dark(ni, -uStride, vStride);
         int darkBits = dark0 | (dark1 << 3) | (dark2 << 6) | (dark3 << 9);
-        return (block + 1) | (aoBits << 8) | (darkBits << 16);
+        int key = (block + 1) | (aoBits << 8) | (darkBits << 16);
+        return waterTop ? waterTopKey(i, key) : key;
+    }
+
+    // ------------------------------------------------------------------ water surfaces
+
+    private static final int WATER = VoxelType.WATER.id() & 0xFF;
+
+    /**
+     * The key for a water top at padded index i: {@code key} itself when it is level, so it
+     * merges with its neighbours; otherwise 0, and it is kept for {@link #emitSlopedTops}.
+     */
+    private int waterTopKey(int i, int key) {
+        int x = i % P - 1;
+        int z = i / P % P - 1;
+        int y = i / (P * P) - 1;
+        // Surfaces of the 3 × 3 columns round this one, looked for from this block's level.
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                columnSurfaces[(dx + 1) + (dz + 1) * 3] = surface(x + dx, y, z + dz);
+            }
+        }
+        int top = y + 1;
+        int offsets = 0;
+        // Corners as faceKey orders them for the top face (u = z, v = x): (z-,x-), (z+,x-), (z+,x+), (z-,x+).
+        int[] cx = {0, 0, 1, 1};
+        int[] cz = {0, 1, 1, 0};
+        for (int c = 0; c < 4; c++) {
+            for (int k = 0; k < 4; k++) {
+                int col = (cx[c] + (k & 1)) + (cz[c] + (k >> 1)) * 3;
+                cornerSurfaces[k] = columnSurfaces[col];
+            }
+            int quarters = waterCorner(cornerSurfaces, top) - 4 * top;
+            offsets |= (quarters & 0xFF) << (8 * c);
+        }
+        if (offsets == 0) {
+            return key;
+        }
+        slopedTops.add(i);
+        slopedTops.add(key);
+        slopedTops.add(offsets);
+        return 0;
+    }
+
+    /**
+     * Height of a water surface's corner, in quarter blocks: the mean of the four columns'
+     * surfaces round it ({@code surfaces}, {@link #NO_SURFACE} for none) that are joined to
+     * {@code own}'s by steps of at most {@value #WATER_STEP}, rounded to a quarter.
+     */
+    static int waterCorner(int[] surfaces, int own) {
+        int[] sorted = surfaces.clone();
+        Arrays.sort(sorted);
+        // The run of sorted surfaces, with no gap over WATER_STEP, that holds own.
+        int lo = own;
+        int hi = own;
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (int s : sorted) {
+                if (s == NO_SURFACE) {
+                    continue;
+                }
+                if (s < lo && lo - s <= WATER_STEP) {
+                    lo = s;
+                    grew = true;
+                } else if (s > hi && s - hi <= WATER_STEP) {
+                    hi = s;
+                    grew = true;
+                }
+            }
+        }
+        int sum = 0;
+        int count = 0;
+        for (int s : surfaces) {
+            if (s != NO_SURFACE && s >= lo && s <= hi) {
+                sum += s;
+                count++;
+            }
+        }
+        return Math.round(4f * sum / count);
+    }
+
+    /**
+     * The water surface of the column at (x, z) nearest level y, in chunk-local blocks (the top
+     * of its topmost water block), or {@link #NO_SURFACE}: up from y if (x, y, z) is water,
+     * up through the ground if it is solid (water lying on it), else down through open space;
+     * none past {@value #WATER_REACH}. Asked from any level near it, a column gives the same
+     * answer, which is what keeps neighbouring faces' corners together. In distant terrain a
+     * search reaching past the bordered buffer guesses (the water ends, or lies just below), so
+     * where chunks meet one above the other the two sides can still differ a little.
+     */
+    private int surface(int x, int y, int z) {
+        int b = at(x, y, z);
+        if (b == UNKNOWN) {
+            return NO_SURFACE;
+        }
+        if (VoxelType.isWater(b)) {
+            for (int k = 1; k <= WATER_REACH; k++) {
+                int above = at(x, y + k, z);
+                // Past the buffer, guess the water ends there: a step of one is the likeliest.
+                if (above == UNKNOWN || !VoxelType.isWater(above)) {
+                    return y + k;
+                }
+            }
+            return NO_SURFACE;
+        }
+        if (VoxelType.isSolid(b)) {
+            // Ground: water may lie on it a little higher up.
+            for (int k = 1; k <= WATER_REACH; k++) {
+                int above = at(x, y + k, z);
+                if (above == UNKNOWN) {
+                    return NO_SURFACE;
+                }
+                if (VoxelType.isWater(above)) {
+                    for (int j = k + 1; j <= WATER_REACH; j++) {
+                        int top = at(x, y + j, z);
+                        if (top == UNKNOWN) {
+                            return NO_SURFACE;
+                        }
+                        if (!VoxelType.isWater(top)) {
+                            return y + j;
+                        }
+                    }
+                    return NO_SURFACE;
+                }
+                if (!VoxelType.isSolid(above)) {
+                    return NO_SURFACE;
+                }
+            }
+            return NO_SURFACE;
+        }
+        for (int k = 1; k <= WATER_REACH; k++) {
+            int below = at(x, y - k, z);
+            // Past the buffer, guess water lies just under it, as it does where the buffer ends.
+            if (below == UNKNOWN || VoxelType.isWater(below)) {
+                return y - k + 1;
+            }
+            if (VoxelType.isSolid(below)) {
+                return NO_SURFACE;
+            }
+        }
+        return NO_SURFACE;
+    }
+
+    /**
+     * Whether the side of the water block at padded index i facing open space at ni lies under
+     * the slope down to that column's water: its surface is at most {@value #WATER_STEP} below
+     * this column's.
+     */
+    private boolean isCoveredStep(int i, int ni) {
+        int x = ni % P - 1;
+        int z = ni / P % P - 1;
+        int y = ni / (P * P) - 1;
+        int lower = surface(x, y, z);
+        if (lower == NO_SURFACE) {
+            return false;
+        }
+        int own = surface(i % P - 1, y, i / P % P - 1);
+        return own != NO_SURFACE && own - lower <= WATER_STEP;
+    }
+
+    /** What {@link #at} gives past what is known: the bordered buffer alone, in distant terrain. */
+    private static final int UNKNOWN = -1;
+
+    /**
+     * Block id at chunk-local (x, y, z), anywhere within the chunk's neighbours; in distant
+     * terrain only within the bordered buffer, {@link #UNKNOWN} past it.
+     */
+    private int at(int x, int y, int z) {
+        if (x >= -1 && x <= S && y >= -1 && y <= S && z >= -1 && z <= S) {
+            return padded[pidx(x, y, z)] & 0xFF;
+        }
+        if (hood == null) {
+            return UNKNOWN;
+        }
+        int dx = Math.floorDiv(x, S);
+        int dy = Math.floorDiv(y, S);
+        int dz = Math.floorDiv(z, S);
+        if (dx < -1 || dx > 1 || dy < -1 || dy > 1 || dz < -1 || dz > 1) {
+            return UNKNOWN;
+        }
+        Chunk c = hood[(dx + 1) + (dz + 1) * 3 + (dy + 1) * 9];
+        return c == null ? VoxelType.AIR.id() : c.get(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK);
+    }
+
+    /** The sloping water tops, one quad a block. */
+    private void emitSlopedTops() {
+        for (int k = 0; k < slopedTops.size; k += 3) {
+            int i = slopedTops.data[k];
+            int x = i % P - 1;
+            int z = i / P % P - 1;
+            int y = i / (P * P) - 1;
+            int key = slopedTops.data[k + 1];
+            int offsets = slopedTops.data[k + 2];
+            int material = (key & 0xFF) - 1;
+            int aoBits = (key >>> 8) & 0xFF;
+            int darkBits = key >>> 16;
+            int[] cornerZ = {z, z + 1, z + 1, z};
+            int[] cornerX = {x, x, x + 1, x + 1};
+            int[] off = new int[4];
+            for (int c = 0; c < 4; c++) {
+                off[c] = (byte) (offsets >>> (8 * c));
+            }
+            // Split along the diagonal whose ends are nearer in height, so the fold follows the slope.
+            int startAt = Math.abs(off[0] - off[2]) > Math.abs(off[1] - off[3]) ? 1 : 0;
+            for (int n = 0; n < 4; n++) {
+                int c = (n + startAt) & 3;
+                transparent.add(cornerX[c] | ((y + 1) << 8) | (cornerZ[c] << 16) | (2 << 24));
+                int ao = (aoBits >> (2 * c)) & 3;
+                int dark = (darkBits >> (3 * c)) & 7;
+                transparent.add(material | (ao << 8) | (dark * DARK_STEP << 16) | ((off[c] & 0xFF) << 24));
+            }
+        }
     }
 
     /** Whether light can fall anywhere within reach of the chunk at {@code pos}. */

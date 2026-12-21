@@ -75,16 +75,16 @@ public final class IslandProcessor implements LayerGenerator {
     private final long[] cacheKeys = new long[CACHE_SLOTS];
     private final float[][] cacheHeights = new float[CACHE_SLOTS][];
 
-    /** The waterfalls, stamped in after the ground; null while working them out. */
-    private final java.util.List<IslandWater.Fall> falls;
+    /** The island's water (lakes, streams, waterfalls), stamped in after the ground; null while working it out. */
+    private final IslandWater.Hydrology water;
 
     public IslandProcessor(long seed) {
         this(seed, true);
     }
 
-    /** @param withWater false only while {@link IslandWater} works out the waterfalls from the bare island */
+    /** @param withWater false only while {@link IslandWater} works out the water from the bare island */
     IslandProcessor(long seed, boolean withWater) {
-        this.falls = withWater ? IslandWater.forSeed(seed) : java.util.List.of();
+        this.water = withWater ? IslandWater.forSeed(seed) : null;
         this.shape = new IslandShape(seed);
         this.floaters = new Floaters(seed);
         this.seed = shape.seed();
@@ -121,7 +121,9 @@ public final class IslandProcessor implements LayerGenerator {
         }
         placeTrees(blocks, baseX, baseY, baseZ);
         floaters.stamp(blocks, baseX, baseY, baseZ, 1, SIZE, yStart, toRow);
-        IslandWater.stamp(falls, blocks, baseX, baseY, baseZ, yStart, toRow);
+        if (water != null) {
+            IslandWater.stamp(water, blocks, baseX, baseY, baseZ, yStart, toRow);
+        }
     }
 
     private void fillHeights(int baseX, int baseZ) {
@@ -159,7 +161,22 @@ public final class IslandProcessor implements LayerGenerator {
         }
         floaters.stamp(out, LayerGenerator.sampleCoord(baseX, stride, 0), LayerGenerator.sampleCoord(baseY, stride, 0),
                 LayerGenerator.sampleCoord(baseZ, stride, 0), stride, n, fromRow, toRow);
-        IslandWater.stampCoarse(falls, baseX, baseY, baseZ, stride, n, fromRow, toRow, out);
+        if (water != null) {
+            // Lakes on the town slope are big enough to see from afar; streams are not.
+            for (int col = 0; col < n * n; col++) {
+                Column c = sampleColumns[col];
+                int top = water.lakeTop(c.x, c.z);
+                if (top == Integer.MIN_VALUE || top <= c.top) {
+                    continue;
+                }
+                for (int ry = fromRow; ry < toRow; ry++) {
+                    int wy = LayerGenerator.sampleCoord(baseY, stride, ry);
+                    if (wy > c.top && wy <= top) {
+                        out[ry * n * n + col] = VoxelType.WATER.id();
+                    }
+                }
+            }
+        }
         int visible = 0;
         for (int i = fromRow * n * n; i < toRow * n * n; i++) {
             if (VoxelType.isVisible(out[i])) {

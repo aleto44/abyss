@@ -16,10 +16,16 @@ go down for artifacts, survive, and climb back up with what you found.
 Needs JDK 27 (Gradle's toolchain finds it; Gradle itself runs on 17 or newer). On a Linux
 machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa installed.
 
-Controls: WASD move · Space jump / fly up · Ctrl fly down · Shift sprint · F fly · N noclip ·
+Controls: WASD move · Space jump / fly up / swim up · Ctrl fly down / dive · Shift sprint · Space twice or F fly / walk · F5 third person · N noclip ·
 LMB mine · RMB place · 1–9 or wheel pick block · [ ] render distance · PgUp/PgDn ±256 blocks ·
 Home spawn · L distant terrain · C cave culling · G shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
-Esc release mouse
+Enter or / console · Esc release mouse
+
+Console: Enter opens it, Esc closes it, Tab completes, Up/Down recall. `/tp <layer>` (a name, part of
+one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = where you are), `/layers`,
+`/where` (prints a `/tp` back to here), `/up`/`/down [n]`, `/spawn`, `/fly`, `/noclip`, `/rd [n]`,
+`/block [name]`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
+`warning`), `/clear`, `/help`.
 
 Docs: start at [`docs/README.md`](docs/README.md). Checks and where they run:
 [`docs/engine/checking.md`](docs/engine/checking.md).

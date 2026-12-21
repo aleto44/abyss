@@ -60,6 +60,10 @@ public final class Floaters {
     }
 
     private static final float TREE_MAX = 38f;
+    /** Coarsest distant terrain with trees; past it a crown is smaller than a voxel. */
+    static final int TREE_MAX_STRIDE = 8;
+    /** A crown takes the voxel nearest its centre when it fills at least this share of one. */
+    private static final float CROWN_SHARE = 0.2f;
     private static final float HANGING_MAX = 28f;
 
     static float vineMax(float depth) {
@@ -217,7 +221,8 @@ public final class Floaters {
      * Stamps the islands into rows {@code fromRow} to {@code toRow} (exclusive) of an
      * {@code n}³ grid of block ids (x fastest, then z, then y) whose sample (a, b, c) is the
      * block at {@code (ox + a * stride, oy + c * stride, oz + b * stride)}, only where it is air.
-     * At a stride of 1 (a chunk) vines and trees are drawn as well.
+     * At a stride of 1 (a chunk) vines are drawn as well, and trees up to a stride of
+     * {@value #TREE_MAX_STRIDE}, so a forest still reads as one from afar.
      */
     public void stamp(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow) {
         if (fromRow >= toRow) {
@@ -228,9 +233,9 @@ public final class Floaters {
         for (Isle s : found) {
             stampIsle(s, out, ox, oy, oz, stride, n, fromRow, toRow);
         }
-        if (stride == 1) {
+        if (stride <= TREE_MAX_STRIDE) {
             for (Isle s : found) {
-                trees(s, out, ox, oy, oz, n, fromRow, toRow);
+                trees(s, out, ox, oy, oz, stride, n, fromRow, toRow);
             }
         }
     }
@@ -289,7 +294,7 @@ public final class Floaters {
     }
 
     /** Trees on the island's top, and on the biggest, hanging from its underside. */
-    private void trees(Isle s, byte[] out, int ox, int oy, int oz, int n, int fromRow, int toRow) {
+    private void trees(Isle s, byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow) {
         if (s.radius < 9f) {
             return;
         }
@@ -311,12 +316,79 @@ public final class Floaters {
             if (down) {
                 int start = (int) Math.ceil(column[1]) - 1;
                 int trunk = 6 + (int) (14f * u);
-                drawTree(out, ox, oy, oz, n, fromRow, toRow, px, start, pz, -1, trunk, thick, radius, h);
+                tree(out, ox, oy, oz, stride, n, fromRow, toRow, px, start, pz, -1, trunk, thick, radius, h);
             } else {
                 int ground = (int) Math.floor(column[0]);
                 int trunk = (int) ((7f + 18f * u) * (0.6f + 0.4f * s.lift));
-                drawTree(out, ox, oy, oz, n, fromRow, toRow, px, ground, pz, 1, trunk, thick, radius, h);
+                tree(out, ox, oy, oz, stride, n, fromRow, toRow, px, ground, pz, 1, trunk, thick, radius, h);
             }
+        }
+    }
+
+    private static void tree(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow,
+                             int px, int ground, int pz, int dir, int trunk, int thick, float radius, int hash) {
+        if (stride == 1) {
+            drawTree(out, ox, oy, oz, n, fromRow, toRow, px, ground, pz, dir, trunk, thick, radius, hash);
+        } else {
+            coarseTree(out, ox, oy, oz, stride, n, fromRow, toRow, px, ground, pz, dir, trunk, radius);
+        }
+    }
+
+    /**
+     * {@link #drawTree} for distant terrain: leaves at the grid points inside the crown, and at
+     * the one nearest its centre if the crown fills a fair share of a voxel, so each tree keeps
+     * a crown however the grid falls; the trunk as the grid column nearest it, at a stride of 2
+     * only (coarser, a voxel is several times its width).
+     */
+    private static void coarseTree(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow,
+                                   int px, int ground, int pz, int dir, int trunk, float radius) {
+        int crownY = ground + dir * trunk;
+        float ry = radius * 0.45f;
+        int a0 = Math.max(0, (int) Math.ceil((px - radius - ox) / stride));
+        int a1 = Math.min(n - 1, (int) Math.floor((px + radius - ox) / stride));
+        int b0 = Math.max(0, (int) Math.ceil((pz - radius - oz) / stride));
+        int b1 = Math.min(n - 1, (int) Math.floor((pz + radius - oz) / stride));
+        int c0 = Math.max(fromRow, (int) Math.ceil((crownY - ry - oy) / stride));
+        int c1 = Math.min(toRow - 1, (int) Math.floor((crownY + ry - oy) / stride));
+        for (int c = c0; c <= c1; c++) {
+            float dy = oy + c * stride - crownY;
+            for (int b = b0; b <= b1; b++) {
+                float dz = oz + b * stride - pz;
+                for (int a = a0; a <= a1; a++) {
+                    float dx = ox + a * stride - px;
+                    if ((dx * dx + dz * dz) / (radius * radius) + dy * dy / (ry * ry) <= 1f) {
+                        setCell(out, n, fromRow, toRow, a, b, c, VoxelType.LEAVES, false);
+                    }
+                }
+            }
+        }
+        int an = Math.round((px - ox) / (float) stride);
+        int bn = Math.round((pz - oz) / (float) stride);
+        float crown = 4.18879f * radius * radius * ry;
+        if (crown >= CROWN_SHARE * stride * stride * stride) {
+            setCell(out, n, fromRow, toRow, an, bn, Math.round((crownY - oy) / (float) stride), VoxelType.LEAVES, false);
+        }
+        if (stride == 2) {
+            int lo = Math.min(ground + dir, crownY - dir);
+            int hi = Math.max(ground + dir, crownY - dir);
+            int t0 = Math.max(fromRow, (int) Math.ceil((lo - oy) / (float) stride));
+            int t1 = Math.min(toRow - 1, Math.floorDiv(hi - oy, stride));
+            for (int c = t0; c <= t1; c++) {
+                setCell(out, n, fromRow, toRow, an, bn, c, VoxelType.WOOD, true);
+            }
+        }
+    }
+
+    /** Sets grid cell (a, b, c) to {@code type} if it is in the grid and air (or leaves, when allowed). */
+    private static void setCell(byte[] out, int n, int fromRow, int toRow, int a, int b, int c,
+                                VoxelType type, boolean overwriteLeaves) {
+        if (a < 0 || a >= n || b < 0 || b >= n || c < fromRow || c >= toRow) {
+            return;
+        }
+        int i = (c * n + b) * n + a;
+        byte cur = out[i];
+        if (cur == VoxelType.AIR.id() || overwriteLeaves && cur == VoxelType.LEAVES.id()) {
+            out[i] = type.id();
         }
     }
 

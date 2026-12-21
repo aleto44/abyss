@@ -22,7 +22,7 @@ workshops) are in [`roadmap.md`](roadmap.md). Design intent: little of this is b
 
 ## The world
 
-Eleven layers from the island at the surface to the core at −10,000, each with one impossible
+Eleven layers from the island at the surface to the core at −12,900, each with one impossible
 thing that the rest of it follows from ([`lore.md`](lore.md#the-layers); as built:
 [`../engine/world_generation.md`](../engine/world_generation.md#layers)). From inside a layer you
 can't see the next one, but once you choose to go on, dropping into it is easy.
@@ -32,8 +32,13 @@ can't see the next one, but once you choose to go on, dropping into it is easy.
   what artifacts are for, so each find opens more of the world.
 - **Going up** has no curse or penalty. It is hard only because it is a long climb, and artifacts
   or routes you have established make it faster.
-- **Voxels.** You can dig and build: ladders, shelters, a way past an obstacle. Gear you drop
-  stays where it fell.
+- **Every layer is an adventure.** The surface layers and the Hanging Gardens teach the basics
+  of surviving; the Throat, a sheer climb with few caves, is the first real test.
+- **Voxels.** Everything but the core can be broken, and you can dig and build: ladders,
+  shelters, a way past an obstacle; late artifacts blast holes. The world is alive and slowly
+  grows back over what you broke and what you built, each layer in its own way, so building a
+  shelter that lasts is knowledge too. Gear you drop stays where it fell, slowly buried, never
+  lost ([`destruction_and_regrowth.md`](destruction_and_regrowth.md)).
 
 ## The loop
 

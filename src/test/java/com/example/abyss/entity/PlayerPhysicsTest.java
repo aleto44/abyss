@@ -132,4 +132,111 @@ class PlayerPhysicsTest {
         assertEquals(1, hit.normalY());
         assertNull(BlockRaycast.cast(world, 0.5, 2.6, 0.5, 0, 1, 0, 7), "nothing above");
     }
+
+    @Test
+    void thingsFallAndLand() {
+        World world = flatWorld();
+        Body thing = new Body(0.4, 1.5, 0.5, 8, 0.5);
+        for (int i = 0; i < 120; i++) {
+            thing.tick(world, 1f / 60f);
+        }
+        assertEquals(1.0, thing.y, 1e-6);
+        assertTrue(thing.onGround);
+    }
+
+    @Test
+    void thingFallsWhenGroundIsDugOut() {
+        World world = flatWorld();
+        world.setBlock(0, -5, 0, VoxelType.STONE);
+        Body thing = new Body(0.4, 1.5, 0.5, 1, 0.5);
+        for (int i = 0; i < 30; i++) {
+            thing.tick(world, 1f / 60f);
+        }
+        assertEquals(1.0, thing.y, 1e-6);
+        world.setBlock(0, 0, 0, VoxelType.AIR);
+        for (int i = 0; i < 120; i++) {
+            thing.tick(world, 1f / 60f);
+        }
+        assertEquals(-4.0, thing.y, 1e-6, "on the stone further down");
+    }
+
+    @Test
+    void flyingHoldsHeightAndWalkingFalls() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 10, 0.5);
+        player.flying = true;
+        run(player, world, new PlayerInput(), 60);
+        assertEquals(10.0, player.y, 1e-6);
+        player.toggleFlying();
+        assertFalse(player.flying);
+        run(player, world, new PlayerInput(), 180);
+        assertEquals(1.0, player.y, 1e-6);
+        player.toggleFlying();
+        assertTrue(player.flying);
+    }
+
+    @Test
+    void walkingTurnsNoclipOff() {
+        Player player = new Player(0.5, 10, 0.5);
+        player.noclip = true;
+        player.toggleFlying();
+        assertFalse(player.flying);
+        assertFalse(player.noclip);
+    }
+
+    @Test
+    void doubleTapNeedsTwoQuickPresses() {
+        DoubleTap tap = new DoubleTap();
+        assertFalse(tap.press(1.0));
+        assertTrue(tap.press(1.2));
+        assertFalse(tap.press(1.3), "a third press starts a new pair");
+        assertFalse(tap.press(2.0), "too slow");
+        assertTrue(tap.press(2.25));
+    }
+
+    @Test
+    void walkingBobsTheHeadAndStandingStops() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 1, 0.5);
+        run(player, world, new PlayerInput(), 10);
+        assertEquals(0f, player.bobUp(1f), 1e-6, "no bob standing still");
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        float lowest = 0;
+        float side = 0;
+        for (int i = 0; i < 120; i++) {
+            player.tick(world, input, 1f / 60f);
+            lowest = Math.min(lowest, player.bobUp(1f));
+            side = Math.max(side, Math.abs(player.bobSide(1f)));
+        }
+        assertTrue(player.strideAmount > 0.9f, "walking speed: " + player.strideAmount);
+        assertTrue(lowest < -0.04f, "the eyes dip between steps: " + lowest);
+        assertTrue(side > 0.02f, "and sway: " + side);
+        run(player, world, new PlayerInput(), 120);
+        assertTrue(player.strideAmount < 0.01f, "fades out after stopping: " + player.strideAmount);
+    }
+
+    @Test
+    void flyingDoesNotBob() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 5, 0.5);
+        player.flying = true;
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        run(player, world, input, 60);
+        assertEquals(0f, player.strideAmount, 1e-6);
+    }
+
+    @Test
+    void hardLandingDipsTheEyes() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 12, 0.5);
+        float deepest = 0;
+        for (int i = 0; i < 120; i++) {
+            player.tick(world, new PlayerInput(), 1f / 60f);
+            deepest = Math.min(deepest, player.stepOffset);
+        }
+        assertTrue(deepest < -0.05f, "dipped: " + deepest);
+        assertTrue(player.stepOffset > -0.01f, "and sprang back: " + player.stepOffset);
+    }
 }

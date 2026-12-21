@@ -2,6 +2,7 @@ package com.example.abyss.world.gen.roots;
 
 import com.example.abyss.lib.FastNoiseLite;
 import com.example.abyss.world.gen.GridGenerator;
+import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.dome.DomeGenerator;
 
 /**
@@ -19,7 +20,7 @@ import com.example.abyss.world.gen.dome.DomeGenerator;
 public final class Canopy {
 
     /** Middle of the canopy, well away from the wall. */
-    public static final float MID = -6385f;
+    public static final float MID = Layer.UPSIDE_DOWN_FOREST.getYStart() - 650f;
 
     private final FastNoiseLite mid;
     private final FastNoiseLite top;
@@ -36,7 +37,7 @@ public final class Canopy {
     /** Middle of the canopy at (x, z): rising a little near the wall, always under the ceiling. */
     public float mid(float x, float z) {
         float r = (float) Math.sqrt(x * x + z * z);
-        float m = MID + 60f * mid.GetNoise(x, z) + 50f * GridGenerator.smoothstep(1550f, 1990f, r);
+        float m = MID + 60f * mid.GetNoise(x, z) + 50f * GridGenerator.smoothstep(DomeGenerator.RADIUS - 900f, DomeGenerator.RADIUS - 10f, r);
         return Math.min(m, DomeGenerator.ceiling(r) - 60f);
     }
 

@@ -20,13 +20,13 @@ import com.example.abyss.world.voxel.VoxelType;
 public final class SourceGenerator extends GridGenerator {
 
     public static final int TOP = Layer.THE_SOURCE.getYStart();
-    public static final int CENTRE_Y = -9700;
+    public static final int CENTRE_Y = TOP - 300;
     public static final float CAVERN_RADIUS = 300f;
     static final float CAVERN_HEIGHT = 290f;
     public static final float CORE_RADIUS = 70f;
-    public static final int CORE_Y = -9725;
+    public static final int CORE_Y = TOP - 325;
     static final float STEAM_RADIUS = 170f;
-    static final int LAVA_LEVEL = -9880;
+    static final int LAVA_LEVEL = TOP - 480;
 
     private final FastNoiseLite rough;
     private final FastNoiseLite streaks;

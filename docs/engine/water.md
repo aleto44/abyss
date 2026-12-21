@@ -8,54 +8,285 @@ the generator places it, and it stays where it was put. Flowing water comes late
 | Block | What it is | Drawn as |
 |---|---|---|
 | `SEA` | The open sea around the island, below y = 0 | No faces: `render/OceanRenderer` draws one animated plane at sea level (waves, reflection, depth colour, foam) |
-| `WATER` | Still water at any height: streams on ledges and in the Drain, pools, Oceania's sea | See-through faces where it meets air, with a slow ripple on top (`WorldShaders`) |
+| `WATER` | Still water at any height: streams on ledges and in the Drain, pools, Oceania's sea | See-through faces where it meets air, with a slow ripple on top (`WorldShaders`). The top is a smooth surface, see below |
 | `BRINE` | Oceania's hot, heavy brine under its fresh water | See-through faces, including where it meets `WATER`, so diving you hit a second surface; not in `VoxelType.isWater` for that reason |
-| `FALLING_WATER` | Water falling through the air: waterfall sheets | See-through faces with streaks running down them, thick and thin, at two speeds |
+| `FALLING_WATER` | Water falling through the air: the Drain's and Boiler's sheets | See-through faces with streaks running down them, thick and thin, at two speeds |
+| `WATERFALL` | The pit's waterfall sheets | No faces: `render/WaterfallRenderer` draws each sheet as one curved ribbon, and `render/SprayRenderer` its spray and mist |
 
 - No faces are drawn between two kinds of water (`VoxelType.isWater`), so a stream runs into its
   waterfall, and a waterfall into its pool, without a seam.
 - Water is not solid: the player falls through it (no swimming yet), and it can't be targeted
   for mining. With the camera in `SEA`, `WATER` or `BRINE`, the underwater haze takes over; a
   waterfall's thin sheet doesn't count.
-- Moving water uses `WorldRenderer`'s clock (`tick`), held still for captured views so they
-  compare run to run.
-- Distant terrain keeps waterfall sheets up to 8-block voxels (`IslandWater.MAX_STRIDE`), so
-  they can be seen across the pit; streams and pools are smaller than a coarse voxel and are
-  left out.
+- Moving water runs on the world's clock (`world/air/Air`, see [`air.md`](air.md)), held still
+  for captured views so they compare run to run.
+- Distant terrain keeps the Drain's streams and sheets and the Boiler's falling ring and pools
+  up to 8-block voxels too, a voxel thick, so they don't appear only as you come near.
+- The pit's waterfalls aren't in distant terrain at all: their ribbons are drawn whole, near
+  and far. Streams and pools are smaller than a coarse voxel and are left out.
 
-## Waterfalls in the pit (`world/gen/island/IslandWater`)
+## Smooth surfaces (`world/mesh/GreedyMesher`)
 
-A stream rises at the back of a ledge, by the wall, runs out along the ledge's top and pours off
-its edge:
+Water's top is not drawn in block steps. Each top face's four corners are lifted or lowered, in
+quarter blocks (the vertex's lift byte, see `ChunkMeshData`), to the average surface height of
+the columns that meet there:
 
-- **Where**: up to two per ledge level, at ledges reaching at least 70 blocks out from the wall,
-  not within 0.25 radians of another on the same or the next level. Seed 42 has 14.
-- **Stream**: 7–19 blocks wide. Its surface is level across its width at the height of its
-  middle, stepping down as the ledge falls towards its edge. The ground above the surface is cut
-  away (14 blocks, banks and trees with it), and dips below it are filled.
-- **Sheet**: leaves the edge as wide as the stream. It arcs out up to 9 blocks, thickens from
-  2.5 to 6 blocks and widens by up to 7 blocks on each side as it falls; up close its sides are
-  ragged.
-- **End**: it falls until it hits something. On a ledge it makes a pool, one block deep, in the
-  ground's dips around where it lands. With nothing to land on in 360 blocks it frays into spray
-  over its last 140 blocks and is gone. One that reaches the island's floor (y = −1,500) stops
-  there.
-- **How**: worked out once per seed from the island without water (by walking the ledge's top
-  and following the sheet down with `IslandProcessor.typeAt`), about 0.1 s, then shared by every
-  generator. Chunks and distant samples only stamp the water in, so near and far agree.
+- A column's surface is found by searching up through its water (or down through air onto water
+  below). Columns are only averaged together when their surfaces are within 2 blocks
+  (`WATER_STEP`) of each other, so a pond beside a cliff doesn't sag towards the cliff top.
+- Where a stream steps down by 1–2 blocks the step's side face is dropped: the top slopes down
+  over it instead.
+- Chunks look into their neighbours, so the surface joins across chunk edges. Distant terrain
+  only sees its own bordered buffer and guesses past it (the water goes on level).
+- A sloped top's normal comes from the surface's own slope in the fragment shader.
+
+## Seeing into water (`WorldShaders`, `SceneTarget`)
+
+Before the see-through pass, the scene drawn so far is copied, its colour and its depth
+(`SceneTarget.copyColor`, `copyDepth`). A `WATER` top face seen from above then draws that scene
+itself, opaque, instead of being blended over it:
+
+- **Depth**: from the copy, how many blocks of water lie between the surface and what is behind
+  it, along the view.
+- **Refraction**: what is behind is read a little off to the side, bent by moving ripples and
+  the surface's slope, more in deeper water and less far away. Where the bent look would land
+  on something in front of the water it isn't bent.
+- **Tint**: what is behind loses red first, then green, the deeper it lies, and the water's own
+  colour covers more of it with depth and at grazing angles.
+- **Light on the bed**: in shallow sunlit water (a fraction of a block to about six deep) a net of
+  bright lines wanders over the bed, worked out where the view meets the bed, in the terrain's
+  sixteenth-block texels.
+- **Foam**: where the water is under about a third of a block deep (against a shore, over the
+  lip of a step), white foam in the terrain's sixteenth-block texels, breaking up further out
+  and fizzing slowly.
+- Side faces, and the surface seen from below, keep the old blending: what is behind them is
+  often open air, not water.
+- Without the scene target (no reversed depth) there are no copies and water blends as before.
+
+## Waterfall ribbons and spray (`render/WaterfallRenderer`, `render/SprayRenderer`)
+
+The renderer reads the same sheets the generator fills (`world/gen/island/Waterfalls`, a public
+view of `IslandWater`), so what is drawn is where the water is:
+
+- **Ribbon**: a back and a front surface along the sheet's arc, 72 rows bunched towards the lip,
+  columns every 1.5 blocks. The shader runs streaks down it on the square root of the drop (as
+  a falling body's time goes), roughs its sides, whitens it lower down, and opens holes in a
+  fraying sheet until nothing is left. It is lit and hazed like the terrain.
+- **Spray**: tiny voxel cubes, instanced and flat-shaded, shrinking away at the end of their
+  lives (every effect in the game is in this style). Where a sheet lands, droplets are thrown up
+  and out, harder for a longer fall, fall back and drift off downwind; where one frays, bigger
+  see-through cubes of mist sink and blow away. Each cube's place is a formula of its seed and
+  the world's clock, so a held time gives the same picture. The wind is read once a frame at
+  each fall.
+- Both are skipped when their bounding box is out of view.
+
+## Where water is: drainage (`world/gen/island/IslandWater`)
+
+The island's water comes from rain, worked out once per seed (about a second) from the island
+without water:
+
+- **Grids**: the town slope round the pit, in 4-block cells out to the crest (it falls towards
+  the pit's lip), and each ledge level in the pit, in cells about 3 blocks round and out from the
+  wall (ledge tops fall gently towards their edge). Heights come straight from `IslandShape`.
+- **Flow** (Priority-Flood+ε): from where water leaves a grid (the pit, the sea, the crest, a
+  ledge's edge), the lowest cell next to what is known is taken in next, so each hollow fills to
+  the height it overflows at. Every cell drains to the cell that took it in; rain is added up
+  down that tree.
+- **Lakes**: hollows at least 2 blocks deep and 8 cells big, fed by at least 3 times their own
+  area; the water stands level with the overflow. Bigger or drier hollows stay dry.
+- **Streams**: wherever 60,000 blocks² of rain drain through, wider for more (up to 14 blocks),
+  one block into the ground with 14 blocks cleared above (banks and trees).
+- **Waterfalls**: wherever a stream reaches an edge, lips within 24 blocks of each other joined.
+  The stream is followed out to the real lip, and the sheet falls from there, as wide as the
+  water it carries. It arcs out up to 9 blocks, thickens from 2.5 to 6 blocks and widens by up to
+  7 on each side. It falls until it hits something, making a pool there, and its water joins the
+  ledge it lands on, so falls run down the pit from ledge to ledge. With nothing to land on in
+  360 blocks it frays into spray over its last 140; at the island's floor it stops.
+- **Springs**: only at the grottos at the back of the ledges, each as much as 40,000 blocks² of
+  rain.
+- Seed 42: 70 waterfalls (27 over the pit's lip), 146 lakes, 146 springs, about 210,000 stream
+  blocks.
+- Kept as blocks per chunk column, stamped in after the ground and trees. Lakes on the town slope
+  also show in distant terrain; streams are too small to.
 
 Check them with the `waterfall-*` capture views.
 
-## Still to do
+## Oceania's sea (`world/water/OceaniaSea`, `render/OceaniaRenderer`)
 
-- **Oceania's surface**: its sea is block faces (`dome/DomeGenerator`); a surface drawn like the
-  sea's (`OceanRenderer`) would give waves and depth colour over a large area. The tide (rising
-  and falling with the breath) isn't built.
-- **More waterfalls**: from the pit's lip and out of cave mouths. `IslandWater` covers the
-  island; the Drain and the Boiler draw their own.
-- **Spray**: mist where a sheet lands or frays, so it doesn't just stop.
-- **Flowing water**: when the player digs next to water, let it spread into the new space a
-  limited number of blocks (a bounded update around the edit, not a world simulation), and save
-  the result with the player's other edits.
-- **Swimming**: buoyancy and slower movement in `WATER`; currents in streams and sheets could
-  push the player along or down.
+Oceania's surface is a formula of position and world time (`OceaniaSea`), written once in Java
+for the game and once as GLSL (`OceaniaSea.GLSL`, built from the same numbers) for drawing:
+
+- **Waves**: five Gerstner waves, 23 to 150 blocks long, from one prevailing direction give or
+  take. Their height follows the wind over the sea (`strength`), from a gentle swell to about
+  1.5 blocks. They die away towards the whirlpool. The sea state is one for the whole sea at a
+  time, from the wind's mean speed around a ring over the open water, never from where it is
+  asked: the sea drawn, a swimmer and the logs drawn and stood on all see the same water.
+- **The funnel**: `VORTEX / r²` below the sea, reaching the bed at the Drain's edge (48). As an
+  eruption nears (`Breath.warning`) it is a fifth shallower and turns at a third of the speed.
+- **The tide**: ±1.5 blocks with each breath, high just after the out-breath.
+- **Currents**: the whirlpool's swirl, counter-clockwise from above like the air in its core,
+  `400 / r` blocks a second up to 6, drawing slightly inwards, plus a slow drift across the sea.
+
+The generator fills the sea up to the funnel's level, but its top four blocks (more on the
+funnel's steep sides, and at least two strides in distant terrain) are `SEA`, which has no faces,
+so the only surface drawn is the moving one. `OceaniaRenderer` draws it as rings round the camera
+(close together near it, wide apart far off), each point lifted by the waves, tide and funnel in
+the vertex shader. Per pixel there are:
+
+- the waves' slope, plus ripples carried along by the current;
+- depth from the scene's depth copy: clear and green in the shallows, dark blue deep, foam on the
+  shore;
+- the whirlpool's foam: seven arms wound tight, broken into dashes, turning with the water;
+- white caps on crests when the wind is up;
+- the terrain's light and air.
+
+From below the surface is a bright, murky ceiling. It is drawn only with the camera between the
+Splinters' floor and the Drain.
+
+## Rafts (`world/water/Rafts`, `render/RaftRenderer`)
+
+Oceania's fallen trunks float on it, alone or a few side by side, one chance per 170-block cell
+between 520 blocks from the axis and 200 from the shore. A quarter of them have sunk; those are
+terrain on the bed (`DomeGenerator`). The floating ones are models, not terrain, because they
+move:
+
+- **Riding the swell**: each log's middle sits half a block above the water under it (the
+  average of its two ends and its middle) and it tips along its length with the slope between
+  its ends (`Rafts.pose`). Logs side by side bob apart.
+- **Drawn** (`RaftRenderer`) every frame out to 1,500 blocks, culled to the view. A log is built
+  from shared shapes, so the whole sea needs a few dozen meshes: four radii, lengths in tens of
+  blocks. Within 160 blocks a log is smooth, in quarter cubes like fine blocks: straight lengths,
+  a rounded end each side, and clumps of mushrooms on top (a big one with small ones round it,
+  only above the wood). Further off it is one model in whole blocks. Every piece turns about the
+  log's middle, so they move as one. The sea's shore foam forms round them by itself, from the
+  depth copy. A floating log's sizes are rounded to those shapes where it is made (`Rafts.cell`),
+  so the log drawn and the log stood on are one.
+- **Stood on** (`RaftGround`, `entity/Riding`): see below.
+
+Floating logs can't be mined or built on; nothing else floats yet. See them in the
+`oceania-rafts` view.
+
+### Standing on a log
+
+Moving ground is where games most often feel janky, so this follows the usual character-
+controller practice ("based movement"):
+
+- **One clock.** The logs are a formula of the simulation's time, which advances with the fixed
+  ticks (`Air`). They are drawn at the same in-between moment as the player, so the feet
+  stay on the drawn wood at any frame rate (`RidingTest`: within 0.002 blocks at 37 and 144 fps).
+- **One shape.** `RaftGround` is the drawn log: the top of the quarter-block cubes, in the same
+  tilt about the log's middle and at the same sea state. It looks under the body's whole
+  footprint, not one point, and only where the round top is no steeper than about 49°
+  (`WALKABLE`): the flanks and ends are too steep to stand on.
+- **The body keeps what it stands on** (`Riding`, `MovingGround`). Before moving, the speed of
+  the wood under its feet (from where that spot is now and was a tick ago) becomes its speed
+  at rest. Gravity doesn't build up while standing, and it doesn't trail the log by a tick.
+  After moving, it settles: onto a top within 0.6 above (stepping up, with the eyes eased as on
+  blocks), staying on one that drops away by up to 0.6 while it stands, and onto one it fell
+  through in the tick, so even a fall at terminal speed lands instead of passing through.
+- **Leaving keeps the log's speed.** A jump adds to it, so jumping off a rising log goes higher;
+  walking off a sinking one drops with it.
+- **Solid sides.** A body in a log it doesn't stand on is pushed out: sideways out of a flank or
+  an end, to the log's width at the body's height. Only one whose middle is under the log (a
+  diver) is pushed down, so swimming into a log stops at its side and diving goes under it. Feet
+  on or above the top the body could stand on there are never pushed: the quarter-cube top lies a
+  little inside the round rod, and a body landing through that sliver was shoved sideways. A
+  log's top stands three to six blocks above the water, too high to climb from it.
+
+Only the player rides logs; models put down don't yet (`Body.tick` has no clock).
+
+## Swimming (`entity/Swimming`)
+
+The player floats in water with 72 % of their height under, head out, slowed by drag:
+
+- Space strokes up and Ctrl dives, both at 4.5 blocks a second.
+- Swimming is 3.2 blocks a second, or 4.8 with sprint.
+- At a bank, Space kicks out onto the ground.
+
+In Oceania's open sea the surface is `OceaniaSea`'s, so the swimmer rides the swell they see and
+the current carries them. Everywhere else the surface is the top of the water blocks. A
+waterfall's sheet pushes down at 9 blocks a second. The underwater view uses the same surface.
+
+## Flowing water (`world/water/WaterFlow`)
+
+Water the world was generated with is a source that never runs dry. Open a way for it and it
+flows, one step every 0.2 s, but only at blocks next to a change:
+
+- **Down**: a block under water fills at the same level. In the open it fills as a falling
+  column (`FALLING_WATER`), all the way down.
+- **Sideways**: beside water that rests on something, a block fills one level lower. A source is
+  8, so water runs up to seven blocks across a floor.
+- **Draining**: water that lost what fed it drains away the same way.
+
+Levels can only fall from a source, so the flow always settles, and then it costs nothing. The
+levels of flowing water are kept in `WaterFlow`; what it leaves is ordinary blocks, kept like any
+other edit (the game does not save edits yet). Each step looks at no more than 6,000 blocks, so a
+flood can't stall a frame.
+
+## Steam and mist (`render/SteamRenderer`)
+
+Steam and mist are tiny voxel cubes, like the spray, each a formula of its seed and the world's
+clock. The breath's eruption (`Breath`, the cycle's first twelve seconds, dying away over the
+half minute after) drives them, and pushes too (below):
+
+- **Vents**: steam off each vent tower's mouth in the Boiler (`BoilerGenerator.ventMouths`), a
+  wisp most of the time and a plume in an eruption.
+- **The eruption**: a column of steam boiling up out of the Boiler's pit to its ceiling.
+- **The geyser**: steam shooting up the whirlpool's air core from the Drain to 160 blocks above
+  the sea, turning with the whirlpool, spreading out and falling back.
+- **Sea mist**: banks of faint cubes drifting low over Oceania's sea with the wind. They lie in a
+  600-block tile round the camera that stays put in the world, and fade close to the camera.
+
+Every cube is soft where it meets something: from the scene's depth copy it fades out over its
+last blocks (1.5 for steam, 3 for mist) before whatever is behind it, so mist lying on the sea
+or a shore shows no hard line.
+
+**The push** (`world/air/Eruption`, read through `Air.push`): the same three places blow a body
+upwards with the same timing. The blast leaves the bottom at the eruption's strength then and
+climbs at the steam's speed (72 blocks a second in the Boiler, 96 up the geyser), so it reaches
+the top seconds after it starts below and dies away the same way:
+
+- the column: up to 28 blocks a second at the axis, less towards its edge (156 blocks out);
+- the geyser: up to 36 in the whirlpool's core; over its top it throws outwards at 10;
+- each vent: 14 up its mouth's 2.5 blocks, a quarter of that between eruptions.
+
+`Player` blends its velocity towards the blast's as hard as the blast holds it (3 a second at
+full), so at the axis it is carried up even against gravity, and near the edge it only slows a
+fall. Nothing else is pushed yet, and the blast doesn't hurt.
+
+Captures run at world time 10 s, inside an eruption, so the standard views show it.
+
+## The plan
+
+Water is three separate problems, with different tools:
+
+| Question | How | When it runs |
+|---|---|---|
+| Where is water? | A drainage pass in world generation | Once per seed |
+| How does it move? | Formulas of position and time, and a small simulation only where the player digs | Every frame, cheap |
+| How does it look? | Its own meshes and shaders, not voxel faces | Every frame, on the GPU |
+
+A whole-world fluid simulation is ruled out: an 11 km sea at block resolution is far too
+expensive, would still look blocky drawn as cubes, and would have to be kept in step between co-op
+players. A formula of world time looks the same on every machine for free.
+
+In order:
+
+1. **The air model and the breath's clock.** Done: [`air.md`](air.md). The whirlpool was made
+   small (the Drain narrowed to 48 to match) in the same change.
+2. **Drawing water.** Keep the water blocks for collision, swimming and generation, but stop
+   drawing their faces:
+   - smooth surfaces (done, above);
+   - waterfalls as curved ribbons (done, above);
+   - spray and mist where a sheet lands or frays, drifting with the wind (done, above);
+   - foam where water meets the shore, and refraction (done, above);
+   - light patterns on the bottom of shallow water (done: in the see-through pass).
+3. **The drainage pass.** Done for the island, above. Still to do: rain under the Cloud Floor's
+   deck, and springs from cracks and water-bearing layers in the pit wall (only grottos so far).
+4. **Oceania's surface.** Done, above, rafts riding it included.
+5. **Swimming and currents.** Done, above, for the player and the rafts. Things that fall in are
+   next, from the same formulas.
+6. **Flowing water where the player digs.** Done, above. It still needs saving with the
+   player's edits once those are saved, and one machine in charge of it in co-op.
+7. **Steam and mist.** Done, above, with the eruption's push. Still to do: fog that varies
+   through the air for mist banks thicker than cubes can make, and the blast hurting.

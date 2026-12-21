@@ -29,6 +29,8 @@ public final class SceneTarget {
     private int depthBuffer;
     private int depthCopy;
     private int depthCopyFramebuffer;
+    private int colorCopy;
+    private int colorCopyFramebuffer;
     private int width;
     private int height;
 
@@ -96,6 +98,21 @@ public final class SceneTarget {
         return depthCopy;
     }
 
+    /**
+     * Copies the scene's colour so far into a texture and returns it (the target stays bound),
+     * or 0 when drawing straight to the window: water shows what is behind it from this.
+     */
+    public int copyColor() {
+        if (!reversedZ) {
+            return 0;
+        }
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, colorCopyFramebuffer);
+        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        return colorCopy;
+    }
+
     private void ensureSize(int w, int h) {
         if (framebuffer != 0 && w == width && h == height) {
             return;
@@ -144,6 +161,23 @@ public final class SceneTarget {
         if (status != GL_FRAMEBUFFER_COMPLETE) {
             throw new IllegalStateException("Depth copy framebuffer incomplete: 0x" + Integer.toHexString(status));
         }
+
+        colorCopy = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, colorCopy);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, (java.nio.ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        colorCopyFramebuffer = glGenFramebuffers();
+        glBindFramebuffer(GL_FRAMEBUFFER, colorCopyFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorCopy, 0);
+        status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            throw new IllegalStateException("Colour copy framebuffer incomplete: 0x" + Integer.toHexString(status));
+        }
     }
 
     public void dispose() {
@@ -158,6 +192,8 @@ public final class SceneTarget {
             glDeleteRenderbuffers(depthBuffer);
             glDeleteFramebuffers(depthCopyFramebuffer);
             glDeleteTextures(depthCopy);
+            glDeleteFramebuffers(colorCopyFramebuffer);
+            glDeleteTextures(colorCopy);
             framebuffer = 0;
         }
     }

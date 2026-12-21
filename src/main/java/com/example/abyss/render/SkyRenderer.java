@@ -6,17 +6,14 @@ import static org.lwjgl.opengl.GL33.*;
  * The sky behind the world: a gradient from a pale hazy horizon to blue overhead, with the sun
  * and its glow. It fades away as the camera goes down the pit ({@link Atmosphere#skyAmount}),
  * leaving the force field: the layer's haze looking across, the glow of the shaft's light
- * looking up ({@link Atmosphere#veilUp}) and darkness looking down ({@link Atmosphere#veilDown}).
+ * looking up ({@link Atmosphere#veilUp}) and darkness looking down ({@link Atmosphere#veilDown}),
+ * exactly as terrain at the end of the drawn distance would show, glow through the shaft and all.
  * Drawn first, over the whole screen, without depth.
  */
 public final class SkyRenderer {
 
-    /** Sky colour in a direction; shared with the sea's reflections. Needs the sun uniforms. */
-    static final String SKY_GLSL = """
-            uniform vec3 u_sunDir;
-            uniform vec3 u_sunColor;
-            uniform vec3 u_horizon;
-            uniform vec3 u_zenith;
+    /** The sky's colour in a direction, {@code skyColor(d)}: needs the sun and sky uniforms. */
+    private static final String SKY_FUNCTION = """
 
             vec3 skyColor(vec3 d) {
                 float up = clamp(d.y, -1.0, 1.0);
@@ -28,6 +25,14 @@ public final class SkyRenderer {
             }
             """;
 
+    /** Sky colour in a direction, with its uniforms; shared with the sea's reflections. */
+    static final String SKY_GLSL = """
+            uniform vec3 u_sunDir;
+            uniform vec3 u_sunColor;
+            uniform vec3 u_horizon;
+            uniform vec3 u_zenith;
+            """ + SKY_FUNCTION;
+
     private static final String VERTEX = """
             #version 330 core
             out vec2 v_ndc;
@@ -38,26 +43,31 @@ public final class SkyRenderer {
             }
             """;
 
-    private static final String FRAGMENT = """
-            #version 330 core
+    /**
+     * Over the abyss the sky is what the air shows where no terrain is drawn: the same as terrain
+     * at the end of the drawn distance, fully faded into the haze and lit by the shaft's glow and
+     * the veil a ray picks up on the way ({@code throughAir}), so the edge of drawn terrain
+     * doesn't show against it.
+     */
+    private static final String FRAGMENT = WorldShaders.COMMON + """
             in vec2 v_ndc;
             uniform vec3 u_forward;
             uniform vec3 u_right;
             uniform vec3 u_up;
-            uniform vec3 u_fogColor;
+            uniform vec3 u_camera;
             uniform float u_skyAmount;
-            uniform vec3 u_veilUp;
-            uniform vec3 u_veilDown;
+            uniform vec3 u_horizon;
+            uniform vec3 u_zenith;
             out vec4 fragColor;
-            """ + SKY_GLSL + """
+            """ + SKY_FUNCTION + """
 
             void main() {
                 vec3 d = normalize(u_forward + v_ndc.x * u_right + v_ndc.y * u_up);
                 vec3 c = skyColor(d);
                 float s = dot(d, u_sunDir);
                 c += u_sunColor * smoothstep(0.99955, 0.99975, s) * 2.5;
-                vec3 field = mix(u_fogColor, u_veilUp, smoothstep(0.05, 0.75, d.y));
-                field = mix(field, u_veilDown, smoothstep(0.05, 0.75, -d.y));
+                vec3 rel = d * u_fadeEnd;
+                vec3 field = throughAir(u_fogColor, u_camera + rel, rel, u_fadeEnd);
                 fragColor = vec4(mix(field, c, u_skyAmount), 1.0);
             }
             """;
@@ -67,10 +77,9 @@ public final class SkyRenderer {
     private final int uForward = shader.uniform("u_forward");
     private final int uRight = shader.uniform("u_right");
     private final int uUp = shader.uniform("u_up");
-    private final int uFogColor = shader.uniform("u_fogColor");
+    private final int uCamera = shader.uniform("u_camera");
     private final int uSkyAmount = shader.uniform("u_skyAmount");
-    private final int uVeilUp = shader.uniform("u_veilUp");
-    private final int uVeilDown = shader.uniform("u_veilDown");
+    private final WorldUniforms world = new WorldUniforms(shader);
     private final SunUniforms sun = new SunUniforms(shader);
 
     public void render(Camera camera, Atmosphere atmosphere) {
@@ -93,10 +102,9 @@ public final class SkyRenderer {
         glUniform3f(uForward, fx, fy, fz);
         glUniform3f(uRight, rx * tanX, ry * tanX, rz * tanX);
         glUniform3f(uUp, ux * tanY, uy * tanY, uz * tanY);
-        glUniform3f(uFogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
+        glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
         glUniform1f(uSkyAmount, atmosphere.skyAmount);
-        glUniform3f(uVeilUp, atmosphere.veilUp.r, atmosphere.veilUp.g, atmosphere.veilUp.b);
-        glUniform3f(uVeilDown, atmosphere.veilDown.r, atmosphere.veilDown.g, atmosphere.veilDown.b);
+        world.set(atmosphere, 0f, null, false);
         sun.set();
         glDisable(GL_DEPTH_TEST);
         glDepthMask(false);

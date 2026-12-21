@@ -1,157 +1,222 @@
 package com.example.abyss.entity;
 
 import com.badlogic.gdx.math.MathUtils;
+import com.example.abyss.world.MovingGround;
 import com.example.abyss.world.World;
-import com.example.abyss.world.chunk.Chunk;
-import com.example.abyss.world.voxel.FineBlocks;
-import com.example.abyss.world.voxel.VoxelType;
+import com.example.abyss.world.air.Air;
 
 /**
- * The player body: an axis-aligned box moved by a fixed-rate tick. Position is the centre
- * of the feet, in doubles so collision stays exact far from the origin.
+ * The player body: a {@link Body} steered by {@link PlayerInput}. Walking, it has weight like
+ * everything else: gravity pulls it down, it jumps off the ground and walks up one-block steps.
+ * Flying turns gravity off (Space and Ctrl move up and down); noclip flies through blocks too.
  * <p>
- * Movement is resolved one axis at a time (Y, then X, then Z), clipping against every
- * solid block, and every solid cube of a {@code FINE} block, the box would sweep through. Walking into a one-block step lifts the body onto
- * it, so slopes and ramps can be walked up without jumping; {@link #stepOffset} smooths the
- * lift for the camera. Unloaded chunks count as solid, and the body does not move at all
- * while the chunks around it are still loading.
+ * In water ({@link Swimming}) it floats with its head out, slowed by the water and carried by its
+ * current: Space swims up, Ctrl dives, and the swell lifts and drops it. A waterfall's sheet
+ * pushes it down. The breath's eruption ({@code world/air/Eruption}) blows it up the steam
+ * columns it is caught in. Oceania's floating logs are ground that moves with the swell
+ * ({@link #ground}): it stands on them and rides them ({@link Riding}), and is pushed out of
+ * their sides.
+ * <p>
+ * Walking, the body also keeps a stride ({@link #stridePhase}) that advances with the ground it
+ * covers: the camera bobs with it ({@link #bobUp}, {@link #bobSide}) and a third-person figure
+ * swings its limbs with it. A hard landing dips the eyes and lets them spring back.
  */
-public final class Player {
+public final class Player extends Body {
 
     public static final double HALF_WIDTH = 0.3;
     public static final double HEIGHT = 1.8;
     public static final double EYE_HEIGHT = 1.62;
 
-    private static final double EPSILON = 1e-5;
-    private static final float GRAVITY = 30f;
-    private static final float TERMINAL_VELOCITY = 70f;
     private static final float JUMP_VELOCITY = 8.6f;
     private static final float WALK_SPEED = 4.6f;
     private static final float SPRINT_SPEED = 7.2f;
     private static final float FLY_SPEED = 14f;
     private static final float FLY_FAST_SPEED = 60f;
-    /** Highest step the body walks up without jumping. */
-    static final double STEP_HEIGHT = 1.0;
-    /** How fast the camera catches up with a step, per second. */
-    private static final float STEP_SMOOTHING = 14f;
+    private static final float SWIM_SPEED = 3.2f;
+    private static final float SWIM_FAST_SPEED = 4.8f;
+    private static final float SWIM_UP_SPEED = 4.5f;
+    /** Speed a waterfall's sheet pushes down at. */
+    private static final float FALL_PUSH = 9f;
+    /** Ground covered by one step, in blocks: half a stride cycle. */
+    static final float STEP_LENGTH = 0.85f;
+    /** How far the eyes drop between steps, and sway to each side, at walking speed. */
+    private static final float BOB_HEIGHT = 0.06f;
+    private static final float BOB_SWAY = 0.035f;
+    /** How fast the bob fades in and out, per second. */
+    private static final float BOB_EASE = 8f;
+    /** Landing faster than this (blocks per second) dips the eyes. */
+    private static final float LANDING_DIP_FROM = 5f;
+    private static final float LANDING_DIP_PER_SPEED = 0.012f;
+    private static final float LANDING_DIP_MAX = 0.35f;
 
-    public double x;
-    public double y;
-    public double z;
-    public double prevX;
-    public double prevY;
-    public double prevZ;
-    public float vx;
-    public float vy;
-    public float vz;
     /** Degrees; 0 looks along +X, 90 along +Z. */
     public float yaw;
     /** Degrees; positive looks up. */
     public float pitch;
-    public boolean onGround;
     public boolean flying;
     public boolean noclip;
-    public boolean waitingForChunks;
-    /** Speed of the last landing, for fall damage later. */
-    public float lastImpactSpeed;
-    /**
-     * Added to the eye height: negative just after stepping up, easing back to 0, so the
-     * camera glides up a step instead of jumping.
-     */
-    public float stepOffset;
-    public float prevStepOffset;
+    /** The world's clock and wind, for the sea's waves and currents; null without them. */
+    public Air air;
+    /** Ground that moves on its own (Oceania's floating logs), to stand on and ride; null for none. */
+    public MovingGround ground;
+    private final Riding riding = new Riding();
+    /** How much of the body is in water: 0 to 1. */
+    public float submerged;
+    private final Swimming.Water water = new Swimming.Water();
+    private final float[] blast = new float[4];
+    /** How fast the eruption's push takes hold of the body, per second, at full strength. */
+    private static final float BLAST_GRIP = 3f;
+    /** Radians, kept in [0, 2π): one cycle is two steps, left and right. */
+    public float stridePhase;
+    public float prevStridePhase;
+    /** How much the stride shows: 0 standing or in the air, 1 walking, more sprinting. */
+    public float strideAmount;
+    public float prevStrideAmount;
 
     public Player(double x, double y, double z) {
-        teleport(x, y, z);
-    }
-
-    public void teleport(double nx, double ny, double nz) {
-        x = nx;
-        y = ny;
-        z = nz;
-        prevX = nx;
-        prevY = ny;
-        prevZ = nz;
-        vx = 0;
-        vy = 0;
-        vz = 0;
-        stepOffset = 0;
-        prevStepOffset = 0;
+        super(HALF_WIDTH, HEIGHT, x, y, z);
     }
 
     public void tick(World world, PlayerInput input, float dt) {
-        prevX = x;
-        prevY = y;
-        prevZ = z;
-        prevStepOffset = stepOffset;
         boolean collides = !noclip;
-        waitingForChunks = collides && !surroundingsLoaded(world);
-        if (waitingForChunks) {
+        if (!beginTick(world, collides)) {
             return;
         }
-        applyInput(input, dt);
-        double dx = vx * dt;
-        double dy = vy * dt;
-        double dz = vz * dt;
-        if (!collides) {
-            x += dx;
-            y += dy;
-            z += dz;
+        boolean wasOnGround = onGround;
+        // Moving ground is in the simulation's time, the same moment the water is read at.
+        boolean rides = collides && !flying && ground != null && air != null;
+        float seconds = air != null ? air.time() : 0f;
+        if (rides) {
+            riding.carry(this, ground, seconds, dt);
+        } else {
+            riding.clear();
+        }
+        boolean feelsWater = collides && !flying;
+        boolean wet = feelsWater && Swimming.find(world, air, x, y, z, HEIGHT, water);
+        submerged = wet ? Swimming.submersion(water.surface, y, HEIGHT) : 0f;
+        if (submerged > 0.25f) {
+            swim(input, dt);
+        } else {
+            applyInput(input, dt);
+        }
+        if (feelsWater && water.falling) {
+            vy = Math.min(vy, -FALL_PUSH);
+        }
+        if (collides && air != null && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
+            // The eruption's blast: steam boiling up carries the body with it.
+            float grip = 1f - (float) Math.exp(-dt * BLAST_GRIP * blast[3]);
+            vx += (blast[0] - vx) * grip;
+            vz += (blast[2] - vz) * grip;
+            if (blast[1] > vy) {
+                vy += (blast[1] - vy) * grip;
+                onGround = false;
+            }
+        }
+        move(world, dt, collides, !flying);
+        if (rides) {
+            riding.settle(world, this, ground, seconds, dt, wasOnGround);
+        }
+        stride(dt, wasOnGround);
+    }
+
+    /** Whether it stands on moving ground (a floating log). */
+    public boolean riding() {
+        return riding.riding();
+    }
+
+    @Override
+    public void teleport(double nx, double ny, double nz) {
+        super.teleport(nx, ny, nz);
+        if (riding != null) { // null while the constructor runs
+            riding.clear();
+        }
+    }
+
+    /** Advances the stride by the ground covered, and dips the eyes after a hard landing. */
+    private void stride(float dt, boolean wasOnGround) {
+        prevStridePhase = stridePhase;
+        prevStrideAmount = strideAmount;
+        boolean walking = onGround && !flying && !noclip && submerged < 0.5f;
+        double dx = x - prevX;
+        double dz = z - prevZ;
+        float covered = (float) Math.sqrt(dx * dx + dz * dz);
+        float target = walking ? Math.min(1.5f, covered / dt / WALK_SPEED) : 0f;
+        strideAmount += (target - strideAmount) * (1f - (float) Math.exp(-dt * BOB_EASE));
+        if (walking) {
+            stridePhase += covered * MathUtils.PI / STEP_LENGTH;
+            if (stridePhase >= MathUtils.PI2) {
+                stridePhase -= MathUtils.PI2;
+                prevStridePhase -= MathUtils.PI2;
+            }
+        }
+        if (onGround && !wasOnGround && lastImpactSpeed > LANDING_DIP_FROM) {
+            stepOffset -= Math.min(LANDING_DIP_MAX, (lastImpactSpeed - LANDING_DIP_FROM) * LANDING_DIP_PER_SPEED);
+        }
+    }
+
+    /** Stride phase between the last tick and this one. */
+    public float stridePhase(float alpha) {
+        return MathUtils.lerp(prevStridePhase, stridePhase, alpha);
+    }
+
+    /** Stride amount between the last tick and this one. */
+    public float strideAmount(float alpha) {
+        return MathUtils.lerp(prevStrideAmount, strideAmount, alpha);
+    }
+
+    /**
+     * Head bob, up (always 0 or below): highest over each planted foot, lowest as the weight
+     * passes from one foot to the other.
+     */
+    public float bobUp(float alpha) {
+        float c = MathUtils.cos(stridePhase(alpha));
+        return -BOB_HEIGHT * strideAmount(alpha) * c * c;
+    }
+
+    /** Head bob, sideways (to the right of the view): over the left foot, then the right. */
+    public float bobSide(float alpha) {
+        return BOB_SWAY * strideAmount(alpha) * MathUtils.sin(stridePhase(alpha));
+    }
+
+    /**
+     * Switches between flying and walking (a double tap of Space). Walking means gravity and
+     * collision both apply, so it turns noclip off too.
+     */
+    public void toggleFlying() {
+        boolean fly = !(flying || noclip);
+        flying = fly;
+        if (!fly) {
+            noclip = false;
+        }
+    }
+
+    /** Swimming: steered in the water, carried by its current, floating with the head out. */
+    private void swim(PlayerInput input, float dt) {
+        float yawRad = yaw * MathUtils.degreesToRadians;
+        float fx = MathUtils.cos(yawRad);
+        float fz = MathUtils.sin(yawRad);
+        float moveX = fx * input.forward - fz * input.strafe;
+        float moveZ = fz * input.forward + fx * input.strafe;
+        float length = (float) Math.sqrt(moveX * moveX + moveZ * moveZ);
+        if (length > 1f) {
+            moveX /= length;
+            moveZ /= length;
+        }
+        float speed = input.sprint ? SWIM_FAST_SPEED : SWIM_SPEED;
+        float blend = 1f - (float) Math.exp(-dt * 4f);
+        vx += (moveX * speed + water.cx * submerged - vx) * blend;
+        vz += (moveZ * speed + water.cz * submerged - vz) * blend;
+        if (input.jump != input.descend) {
+            // A stroke up or down beats floating.
+            float target = input.jump ? SWIM_UP_SPEED : -SWIM_UP_SPEED;
+            vy += (target - vy) * blend;
+        } else {
+            vy = Swimming.vertical(vy, submerged, dt);
+        }
+        // Out of the water at the edge: a kick up onto the bank.
+        if (input.jump && onGround && submerged < 0.6f) {
+            vy = riding.groundVy() + JUMP_VELOCITY * 0.8f;
             onGround = false;
-            return;
-        }
-        double movedY = clipAxis(world, 1, dy);
-        y += movedY;
-        boolean hitVertical = Math.abs(movedY - dy) > EPSILON;
-        if (hitVertical) {
-            if (dy < 0) {
-                lastImpactSpeed = -vy;
-            }
-            vy = 0;
-        }
-        onGround = hitVertical && dy < 0;
-        stepOffset *= (float) Math.exp(-dt * STEP_SMOOTHING);
-        double startX = x;
-        double startZ = z;
-        double movedX = clipAxis(world, 0, dx);
-        x += movedX;
-        double movedZ = clipAxis(world, 2, dz);
-        z += movedZ;
-        boolean blocked = Math.abs(movedX - dx) > EPSILON || Math.abs(movedZ - dz) > EPSILON;
-        if (blocked && onGround && !flying) {
-            // Try the same move from one step higher, then settle back onto the ground.
-            double plainX = x;
-            double plainY = y;
-            double plainZ = z;
-            x = startX;
-            z = startZ;
-            double up = clipAxis(world, 1, STEP_HEIGHT);
-            y += up;
-            double stepX = clipAxis(world, 0, dx);
-            x += stepX;
-            double stepZ = clipAxis(world, 2, dz);
-            z += stepZ;
-            y += clipAxis(world, 1, -up);
-            double gained = (stepX * stepX + stepZ * stepZ) - (movedX * movedX + movedZ * movedZ);
-            if (gained > EPSILON && y > plainY + EPSILON) {
-                // Move the camera's starting point up with the body and let stepOffset
-                // carry the difference, so the view eases up instead of snapping.
-                stepOffset -= (float) (y - plainY);
-                prevStepOffset -= (float) (y - plainY);
-                prevY += y - plainY;
-                movedX = stepX;
-                movedZ = stepZ;
-            } else {
-                x = plainX;
-                y = plainY;
-                z = plainZ;
-            }
-        }
-        if (Math.abs(movedX - dx) > EPSILON) {
-            vx = 0;
-        }
-        if (Math.abs(movedZ - dz) > EPSILON) {
-            vz = 0;
         }
     }
 
@@ -180,133 +245,10 @@ public final class Player {
         float blend = 1f - (float) Math.exp(-dt * responsiveness);
         vx += (moveX * speed - vx) * blend;
         vz += (moveZ * speed - vz) * blend;
-        vy = Math.max(vy - GRAVITY * dt, -TERMINAL_VELOCITY);
+        fall(dt);
         if (input.jump && onGround) {
-            vy = JUMP_VELOCITY;
+            vy = riding.groundVy() + JUMP_VELOCITY; // off a rising log, higher
             onGround = false;
         }
-    }
-
-    /**
-     * Returns how far the box can move along one axis (0 = x, 1 = y, 2 = z) before hitting a
-     * solid block, or a solid cube of a {@code FINE} block.
-     */
-    double clipAxis(World world, int axis, double delta) {
-        if (delta == 0) {
-            return 0;
-        }
-        double[] min = {x - HALF_WIDTH, y, z - HALF_WIDTH};
-        double[] max = {x + HALF_WIDTH, y + HEIGHT, z + HALF_WIDTH};
-        int u = (axis + 1) % 3;
-        int v = (axis + 2) % 3;
-        int uFrom = (int) Math.floor(min[u] + EPSILON);
-        int uTo = (int) Math.floor(max[u] - EPSILON);
-        int vFrom = (int) Math.floor(min[v] + EPSILON);
-        int vTo = (int) Math.floor(max[v] - EPSILON);
-        int[] block = new int[3];
-        // Layers of blocks along the axis, nearest first. The layer the box's leading side is in
-        // can hold a fine block's cubes ahead of it; a whole block there would be inside it.
-        if (delta > 0) {
-            int inside = (int) Math.floor(max[axis] - EPSILON);
-            int to = (int) Math.floor(max[axis] + delta);
-            for (int a = inside; a <= to; a++) {
-                double hit = layerHit(world, block, axis, a, a > inside, u, uFrom, uTo, v, vFrom, vTo, min, max, true);
-                if (hit < Double.MAX_VALUE) {
-                    return Math.max(0, Math.min(delta, hit - max[axis]));
-                }
-            }
-            return delta;
-        }
-        int inside = (int) Math.floor(min[axis] + EPSILON);
-        int to = (int) Math.floor(min[axis] + delta);
-        for (int a = inside; a >= to; a--) {
-            double hit = layerHit(world, block, axis, a, a < inside, u, uFrom, uTo, v, vFrom, vTo, min, max, false);
-            if (hit > -Double.MAX_VALUE) {
-                return Math.min(0, Math.max(delta, hit - min[axis]));
-            }
-        }
-        return delta;
-    }
-
-    /**
-     * The nearest face the box would meet in layer {@code a} along the axis, moving forwards
-     * ({@code ahead}) or back: a whole solid block's (only when {@code whole}, a layer the box
-     * isn't in) or a solid cube's of a fine block. ±MAX_VALUE for none.
-     */
-    private static double layerHit(World world, int[] block, int axis, int a, boolean whole,
-                                   int u, int uFrom, int uTo, int v, int vFrom, int vTo,
-                                   double[] min, double[] max, boolean ahead) {
-        double best = ahead ? Double.MAX_VALUE : -Double.MAX_VALUE;
-        block[axis] = a;
-        for (int bu = uFrom; bu <= uTo; bu++) {
-            block[u] = bu;
-            for (int bv = vFrom; bv <= vTo; bv++) {
-                block[v] = bv;
-                int id = world.getBlock(block[0], block[1], block[2]);
-                if (id == VoxelType.FINE.ordinal()) {
-                    double hit = cubeHit(world, block, axis, u, v, min, max, ahead);
-                    best = ahead ? Math.min(best, hit) : Math.max(best, hit);
-                } else if (whole && (id == World.UNLOADED || VoxelType.isSolid(id))) {
-                    best = ahead ? Math.min(best, a) : Math.max(best, a + 1);
-                }
-            }
-        }
-        return best;
-    }
-
-    /** As {@link #layerHit}, for the solid cubes of the fine block at {@code block}. */
-    private static double cubeHit(World world, int[] block, int axis, int u, int v,
-                                  double[] min, double[] max, boolean ahead) {
-        double best = ahead ? Double.MAX_VALUE : -Double.MAX_VALUE;
-        int[] s = new int[3];
-        for (s[1] = 0; s[1] < FineBlocks.N; s[1]++) {
-            for (s[2] = 0; s[2] < FineBlocks.N; s[2]++) {
-                for (s[0] = 0; s[0] < FineBlocks.N; s[0]++) {
-                    double lu = block[u] + s[u] * (double) FineBlocks.CUBE;
-                    double lv = block[v] + s[v] * (double) FineBlocks.CUBE;
-                    if (lu + FineBlocks.CUBE <= min[u] + EPSILON || lu >= max[u] - EPSILON
-                            || lv + FineBlocks.CUBE <= min[v] + EPSILON || lv >= max[v] - EPSILON) {
-                        continue;
-                    }
-                    double lo = block[axis] + s[axis] * (double) FineBlocks.CUBE;
-                    double hi = lo + FineBlocks.CUBE;
-                    if (ahead ? lo < max[axis] - EPSILON : hi > min[axis] + EPSILON) {
-                        continue; // beside or behind the box, not ahead of it
-                    }
-                    int m = world.getCube(block[0], block[1], block[2], FineBlocks.sub(s[0], s[1], s[2]));
-                    if (m != World.UNLOADED && VoxelType.isSolid(m)) {
-                        best = ahead ? Math.min(best, lo) : Math.max(best, hi);
-                    }
-                }
-            }
-        }
-        return best;
-    }
-
-    /** True if the chunks the body touches, plus one chunk below, are loaded. */
-    private boolean surroundingsLoaded(World world) {
-        int cx0 = Math.floorDiv((int) Math.floor(x - HALF_WIDTH - 1), Chunk.SIZE);
-        int cx1 = Math.floorDiv((int) Math.floor(x + HALF_WIDTH + 1), Chunk.SIZE);
-        int cy0 = Math.floorDiv((int) Math.floor(y - 2), Chunk.SIZE);
-        int cy1 = Math.floorDiv((int) Math.floor(y + HEIGHT + 1), Chunk.SIZE);
-        int cz0 = Math.floorDiv((int) Math.floor(z - HALF_WIDTH - 1), Chunk.SIZE);
-        int cz1 = Math.floorDiv((int) Math.floor(z + HALF_WIDTH + 1), Chunk.SIZE);
-        for (int cy = cy0; cy <= cy1; cy++) {
-            for (int cz = cz0; cz <= cz1; cz++) {
-                for (int cx = cx0; cx <= cx1; cx++) {
-                    if (world.getChunk(cx, cy, cz) == null) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    /** True if the body overlaps the given block cell. */
-    public boolean intersectsBlock(int bx, int by, int bz) {
-        return x + HALF_WIDTH > bx && x - HALF_WIDTH < bx + 1
-                && y + HEIGHT > by && y < by + 1
-                && z + HALF_WIDTH > bz && z - HALF_WIDTH < bz + 1;
     }
 }

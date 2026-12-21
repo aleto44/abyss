@@ -58,6 +58,21 @@ public final class FineModel {
         return new Builder(name, width, height, depth);
     }
 
+    /**
+     * Starts a model {@code sizeX} by {@code sizeY} by {@code sizeZ} cubes, for building cube by
+     * cube with {@link Builder#box}. For a model drawn at another size than quarter blocks.
+     */
+    public static Builder builderInCubes(String name, int sizeX, int sizeY, int sizeZ) {
+        return new Builder(name, checked(sizeX), checked(sizeY), checked(sizeZ));
+    }
+
+    private static int checked(int cubes) {
+        if (cubes < 1 || cubes > MAX_CUBES) {
+            throw new IllegalArgumentException("a model is 1 to " + MAX_CUBES + " cubes along each axis: " + cubes);
+        }
+        return cubes;
+    }
+
     /** Fills a model's cubes from shapes, in order: a later shape covers an earlier one. */
     public static final class Builder {
         private final String name;
@@ -67,10 +82,14 @@ public final class FineModel {
         private final byte[] cubes;
 
         private Builder(String name, float width, float height, float depth) {
+            this(name, cubes(width), cubes(height), cubes(depth));
+        }
+
+        private Builder(String name, int sx, int sy, int sz) {
             this.name = name;
-            sx = cubes(width);
-            sy = cubes(height);
-            sz = cubes(depth);
+            this.sx = sx;
+            this.sy = sy;
+            this.sz = sz;
             cubes = new byte[sx * sy * sz];
         }
 
@@ -80,6 +99,21 @@ public final class FineModel {
                 throw new IllegalArgumentException("a model is 0.25 to 63 blocks along each axis: " + blocks);
             }
             return n;
+        }
+
+        /**
+         * Sets the cubes from (x0, y0, z0) up to but not including (x1, y1, z1), in cubes from
+         * the model's corner, to {@code type}; any part outside the model is left out.
+         */
+        public Builder box(int x0, int y0, int z0, int x1, int y1, int z1, VoxelType type) {
+            for (int y = Math.max(0, y0); y < Math.min(sy, y1); y++) {
+                for (int z = Math.max(0, z0); z < Math.min(sz, z1); z++) {
+                    for (int x = Math.max(0, x0); x < Math.min(sx, x1); x++) {
+                        cubes[(y * sz + z) * sx + x] = type.id();
+                    }
+                }
+            }
+            return this;
         }
 
         /** Sets every cube whose centre is inside {@code shape} to {@code type}. */

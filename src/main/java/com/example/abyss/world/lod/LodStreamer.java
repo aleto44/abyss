@@ -36,6 +36,8 @@ public final class LodStreamer {
     }
 
     private static final int UNLOAD_MARGIN = 2;
+    /** How much further a chunk waiting for its coarser replacement may stay. */
+    private static final int KEEP_MARGIN = 3;
     private static final int HOLE_SWEEP_FRAMES = 30;
 
     private final JobSystem jobs;
@@ -203,9 +205,13 @@ public final class LodStreamer {
                 int x = ChunkPos.x(e.key);
                 int y = ChunkPos.y(e.key);
                 int z = ChunkPos.z(e.key);
-                boolean outside = !layout.inRegion(level, x, y, z, UNLOAD_MARGIN);
-                // A queued chunk that became a hole is no longer worth building.
-                boolean pendingHole = !e.value.done && layout.inHole(level, x, y, z);
+                // Past the margin a chunk goes once the coarser chunk over it is there to take
+                // over (or is never coming), so moving never opens a gap.
+                boolean outside = !layout.inRegion(level, x, y, z, UNLOAD_MARGIN)
+                        && (!e.value.done || !layout.inRegion(level, x, y, z, UNLOAD_MARGIN + KEEP_MARGIN)
+                        || parentReady(level, x, y, z));
+                // A queued chunk deep in a hole is no longer worth building.
+                boolean pendingHole = !e.value.done && layout.inHole(level, x, y, z, LodLayout.HOLE_RIM);
                 if (outside || pendingHole) {
                     remove.add(e.key);
                 }
@@ -214,6 +220,21 @@ public final class LodStreamer {
                 unload(level, remove.get(i));
             }
         }
+    }
+
+    /** Whether the coarser chunk over this one is built, or will never be (out of its range). */
+    private boolean parentReady(int level, int x, int y, int z) {
+        if (level == LodLayout.LEVELS) {
+            return true;
+        }
+        int px = Math.floorDiv(x, 2);
+        int py = Math.floorDiv(y, 2);
+        int pz = Math.floorDiv(z, 2);
+        if (!layout.inRegion(level + 1, px, py, pz, UNLOAD_MARGIN)) {
+            return true;
+        }
+        Entry parent = entries[level + 1].get(ChunkPos.pack(px, py, pz));
+        return parent != null && parent.done;
     }
 
     /** Built chunks in a hole stay until finer levels have actually drawn over them. */
@@ -228,7 +249,7 @@ public final class LodStreamer {
                 int x = ChunkPos.x(e.key);
                 int y = ChunkPos.y(e.key);
                 int z = ChunkPos.z(e.key);
-                if (layout.inHole(level, x, y, z) && sink.isCoveredByFiner(level, e.key)) {
+                if (layout.inHole(level, x, y, z, LodLayout.HOLE_RIM) && sink.isCoveredByFiner(level, e.key)) {
                     remove.add(e.key);
                 }
             }

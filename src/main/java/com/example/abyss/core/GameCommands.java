@@ -1,0 +1,296 @@
+package com.example.abyss.core;
+
+import com.example.abyss.console.Commands;
+import com.example.abyss.console.Commands.UsageException;
+import com.example.abyss.console.Console;
+import com.example.abyss.entity.Player;
+import com.example.abyss.world.air.Air;
+import com.example.abyss.world.air.Breath;
+import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.voxel.VoxelType;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** The console commands that act on the game; {@code /help} in the game lists them. */
+final class GameCommands {
+
+    /** Where {@code /tp <layer>} puts you: open air with something to look at, facing it. */
+    record Spot(double x, double y, double z, float yaw, float pitch) {
+    }
+
+    static final Map<Layer, Spot> ARRIVALS = new EnumMap<>(Layer.class);
+
+    static {
+        ARRIVALS.put(Layer.SURFACE, new Spot(1250.5, 160, 0.5, 180, 0));
+        ARRIVALS.put(Layer.THE_EDGE, new Spot(0.5, -380, 350.5, 90, -8));
+        ARRIVALS.put(Layer.FOREST_DEPTHS, new Spot(0.5, -1080, 250.5, 90, -12));
+        ARRIVALS.put(Layer.HANGING_GARDENS, new Spot(0.5, -1700, 0.5, 30, -30));
+        ARRIVALS.put(Layer.THE_THROAT, new Spot(0.5, -3200, 0.5, 30, -30));
+        ARRIVALS.put(Layer.CLOUD_FLOOR, new Spot(300.5, -4310, 200.5, 30, -4));
+        // In the Hollow's taproot, which runs down the middle of the stone.
+        ARRIVALS.put(Layer.THE_SPLINTERS, new Spot(0.5, -6900, 0.5, 90, -20));
+        ARRIVALS.put(Layer.UPSIDE_DOWN_FOREST, new Spot(0.5, -7400, -2600, 90, 6));
+        ARRIVALS.put(Layer.OCEANIA, new Spot(0.5, -9385, -5450, 90, -4));
+        ARRIVALS.put(Layer.THE_DRAIN, new Spot(0.5, -10500, 0.5, 30, -30));
+        ARRIVALS.put(Layer.THE_BOILER, new Spot(0.5, -11900, -650, 90, -16));
+        ARRIVALS.put(Layer.THE_SOURCE, new Spot(0.5, -12520, -240, 90, -12));
+    }
+
+    private GameCommands() {
+    }
+
+    static void register(Commands commands, AbyssGame game, Console console) {
+        commands.add("help", List.of("?"), "/help [command]", "Lists the commands, or explains one.",
+                (args, out) -> help(commands, args, out),
+                before -> before.isEmpty() ? commands.all().stream().map(Commands.Command::name).toList() : List.of());
+
+        commands.add("tp", List.of("teleport", "goto"),
+                "/tp <layer> | /tp <x> <y> <z> [yaw pitch]",
+                "Goes to a layer (by name, part of one, or its number in /layers) or to a position; "
+                        + "~ means where you are now, ~10 ten more. Turns flying on.",
+                (args, out) -> teleport(game, args, out),
+                before -> before.isEmpty() ? layerWords() : List.of());
+
+        commands.add("layers", "/layers", "Lists the layers, their depths, and which one you are in.",
+                (args, out) -> {
+                    Layer here = Layer.forY((int) Math.floor(game.player().y));
+                    for (Layer l : Layer.values()) {
+                        out.info(String.format("%2d  %-20s %6d to %6d%s", l.ordinal() + 1, l.displayName(),
+                                l.getYStart(), l.getYEnd(), l == here ? "   <- you" : ""));
+                    }
+                });
+
+        commands.add("where", List.of("pos"), "/where", "Shows where you are, as a /tp you can use again.",
+                (args, out) -> {
+                    Player p = game.player();
+                    Layer layer = Layer.forY((int) Math.floor(p.y));
+                    out.info(String.format(Locale.ROOT, "%s, %d below its top. /tp %.1f %.1f %.1f %.0f %.0f",
+                            layer.displayName(), layer.getYStart() - (int) Math.floor(p.y),
+                            p.x, p.y, p.z, p.yaw, p.pitch));
+                }, null);
+
+        commands.add("up", List.of(), "/up [blocks]", "Moves you straight up (default 256), flying.",
+                (args, out) -> move(game, args, 1, out), null);
+        commands.add("down", List.of(), "/down [blocks]", "Moves you straight down (default 256), flying.",
+                (args, out) -> move(game, args, -1, out), null);
+
+        commands.add("spawn", List.of("home"), "/spawn", "Back to where the game starts.",
+                (args, out) -> {
+                    game.toSpawn();
+                    out.info("Back at spawn.");
+                }, null);
+
+        commands.add("fly", List.of(), "/fly [on|off]", "Flying (F).",
+                (args, out) -> {
+                    Player p = game.player();
+                    p.flying = onOff(args, p.flying);
+                    out.info("Flying " + (p.flying ? "on." : "off."));
+                }, before -> List.of("on", "off"));
+
+        commands.add("third", List.of("view"), "/third [on|off]", "Third-person view, the player drawn as a figure (F5).",
+                (args, out) -> {
+                    game.setThirdPerson(onOff(args, game.isThirdPerson()));
+                    out.info("Third person " + (game.isThirdPerson() ? "on." : "off."));
+                }, before -> List.of("on", "off"));
+
+        commands.add("bob", List.of(), "/bob [on|off]", "The view bobbing with your steps while walking.",
+                (args, out) -> {
+                    game.setHeadBob(onOff(args, game.isHeadBob()));
+                    out.info("Head bob " + (game.isHeadBob() ? "on." : "off."));
+                }, before -> List.of("on", "off"));
+
+        commands.add("noclip", List.of(), "/noclip [on|off]", "Flying through blocks (N).",
+                (args, out) -> {
+                    Player p = game.player();
+                    p.noclip = onOff(args, p.noclip);
+                    out.info("Noclip " + (p.noclip ? "on." : "off."));
+                }, before -> List.of("on", "off"));
+
+        commands.add("rd", List.of("renderdistance"), "/rd [chunks]",
+                "Shows or sets how many chunks out near terrain is drawn ([ and ]).",
+                (args, out) -> {
+                    if (!args.isEmpty()) {
+                        game.setRenderDistance(parseInt(args.getFirst()));
+                    }
+                    out.info("Render distance " + game.renderDistance() + " chunks.");
+                }, null);
+
+        commands.add("block", List.of("give"), "/block [name]",
+                "Shows or sets the block in your hand (replaces the selected slot).",
+                (args, out) -> {
+                    if (!args.isEmpty()) {
+                        game.setHand(parseBlock(String.join("_", args)));
+                    }
+                    out.info("In hand: " + game.hand().name().toLowerCase(Locale.ROOT) + ".");
+                }, before -> before.isEmpty() ? blockWords() : List.of());
+
+        commands.add("breath", List.of("wind"), "/breath [eruption|out|lull|in|warning]",
+                "Shows the breath and the wind where you are, or jumps the world's clock to the start of a stage.",
+                (args, out) -> breath(game.air(), game.player(), args, out),
+                before -> before.isEmpty() ? List.of("eruption", "out", "lull", "in", "warning") : List.of());
+
+        commands.add("clear", "/clear", "Clears this log.", (args, out) -> console.clear());
+    }
+
+    private static void breath(Air air, Player p, List<String> args, Commands.Output out) {
+        if (!args.isEmpty()) {
+            float phase = switch (args.getFirst().toLowerCase(Locale.ROOT)) {
+                case "eruption", "erupt" -> 0f;
+                case "out" -> 0.04f;
+                case "lull" -> 0.40f;
+                case "in" -> 0.50f;
+                case "warning", "warn" -> 0.86f;
+                default -> throw new UsageException("No stage " + args.getFirst() + ": eruption, out, lull, in or warning.");
+            };
+            float start = air.time() - Breath.phase(air.time()) * Breath.PERIOD;
+            air.setTime(start + phase * Breath.PERIOD + 0.01f);
+        }
+        float t = air.time();
+        float[] w = new float[3];
+        air.wind((float) p.x, (float) p.y, (float) p.z, w);
+        out.info(String.format(Locale.ROOT, "Breath: %s, flow %+.2f, next eruption in %.0f s. Wind here %.1f %.1f %.1f blocks/s (x y z, y up).",
+                Breath.stage(t).name().toLowerCase(Locale.ROOT).replace('_', '-'), Breath.flow(t),
+                Breath.untilEruption(t), w[0], w[1], w[2]));
+    }
+
+    private static void help(Commands commands, List<String> args, Commands.Output out) {
+        if (!args.isEmpty()) {
+            Commands.Command c = commands.get(args.getFirst().replaceFirst("^/", ""));
+            if (c == null) {
+                throw new UsageException("No command /" + args.getFirst() + ".");
+            }
+            out.info(c.usage() + (c.aliases().isEmpty() ? "" : "   (also /" + String.join(", /", c.aliases()) + ")"));
+            out.info("  " + c.help());
+            return;
+        }
+        for (Commands.Command c : commands.all()) {
+            out.info(String.format("%-44s %s", c.usage(), c.help()));
+        }
+        out.info("Tab completes, Up and Down bring back earlier lines, Esc closes.");
+    }
+
+    private static void teleport(AbyssGame game, List<String> args, Commands.Output out) {
+        if (args.isEmpty()) {
+            throw new UsageException("Where to?");
+        }
+        Player p = game.player();
+        if ((args.size() == 3 || args.size() == 5) && args.stream().allMatch(GameCommands::isCoordinate)) {
+            double x = coordinate(args.get(0), p.x);
+            double y = coordinate(args.get(1), p.y);
+            double z = coordinate(args.get(2), p.z);
+            float yaw = args.size() == 5 ? (float) coordinate(args.get(3), p.yaw) : p.yaw;
+            float pitch = args.size() == 5 ? (float) coordinate(args.get(4), p.pitch) : p.pitch;
+            if (y < Layer.BOTTOM || y > Layer.SURFACE.getYStart() + 2000) {
+                throw new UsageException(String.format("y %.0f is outside the world.", y));
+            }
+            go(game, new Spot(x, y, z, yaw, Math.clamp(pitch, -89.5f, 89.5f)));
+            out.info(String.format(Locale.ROOT, "Teleported to %.1f %.1f %.1f (%s).", x, y, z,
+                    Layer.forY((int) Math.floor(y)).displayName()));
+            return;
+        }
+        String words = String.join(" ", args);
+        List<Layer> found = Layer.find(words);
+        if (found.isEmpty()) {
+            throw new UsageException("No layer called \"" + words + "\". /layers lists them.");
+        }
+        if (found.size() > 1) {
+            throw new UsageException("\"" + words + "\" could be "
+                    + String.join(", ", found.stream().map(Layer::displayName).toList()) + ".");
+        }
+        Layer layer = found.getFirst();
+        go(game, ARRIVALS.get(layer));
+        out.info("Teleported to " + layer.displayName() + ".");
+    }
+
+    private static void move(AbyssGame game, List<String> args, int sign, Commands.Output out) {
+        int blocks = args.isEmpty() ? 256 : parseInt(args.getFirst());
+        Player p = game.player();
+        double y = Math.clamp(p.y + sign * blocks, Layer.BOTTOM + 2, Layer.SURFACE.getYStart() + 2000);
+        go(game, new Spot(p.x, y, p.z, p.yaw, p.pitch));
+        out.info(String.format(Locale.ROOT, "Now at y %.0f (%s).", y, Layer.forY((int) Math.floor(y)).displayName()));
+    }
+
+    private static void go(AbyssGame game, Spot spot) {
+        Player p = game.player();
+        p.teleport(spot.x(), spot.y(), spot.z());
+        p.yaw = spot.yaw();
+        p.pitch = spot.pitch();
+        p.flying = true;
+    }
+
+    private static boolean onOff(List<String> args, boolean current) {
+        if (args.isEmpty()) {
+            return !current;
+        }
+        return switch (args.getFirst().toLowerCase(Locale.ROOT)) {
+            case "on", "true", "1", "yes" -> true;
+            case "off", "false", "0", "no" -> false;
+            default -> throw new UsageException("On or off?");
+        };
+    }
+
+    private static boolean isCoordinate(String word) {
+        String number = word.startsWith("~") ? word.substring(1) : word;
+        if (number.isEmpty()) {
+            return word.equals("~");
+        }
+        try {
+            Double.parseDouble(number);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** A number, or ~ (the current value) with an optional number added. */
+    static double coordinate(String word, double current) {
+        if (word.startsWith("~")) {
+            return word.length() == 1 ? current : current + Double.parseDouble(word.substring(1));
+        }
+        return Double.parseDouble(word);
+    }
+
+    private static int parseInt(String word) {
+        try {
+            return Integer.parseInt(word);
+        } catch (NumberFormatException e) {
+            throw new UsageException("\"" + word + "\" is not a whole number.");
+        }
+    }
+
+    private static VoxelType parseBlock(String name) {
+        String want = name.toUpperCase(Locale.ROOT).replace('-', '_');
+        for (VoxelType type : VoxelType.values()) {
+            if (type.name().equals(want) && placeable(type)) {
+                return type;
+            }
+        }
+        throw new UsageException("No block called \"" + name + "\". Tab lists them.");
+    }
+
+    private static boolean placeable(VoxelType type) {
+        return type != VoxelType.AIR && type != VoxelType.FINE;
+    }
+
+    private static List<String> layerWords() {
+        List<String> out = new ArrayList<>();
+        for (Layer l : Layer.values()) {
+            out.add(l.name().toLowerCase(Locale.ROOT).replaceFirst("^the_", ""));
+        }
+        return out;
+    }
+
+    private static List<String> blockWords() {
+        List<String> out = new ArrayList<>();
+        for (VoxelType type : VoxelType.values()) {
+            if (placeable(type)) {
+                out.add(type.name().toLowerCase(Locale.ROOT));
+            }
+        }
+        return out;
+    }
+}
