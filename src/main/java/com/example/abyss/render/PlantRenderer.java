@@ -18,9 +18,11 @@ import static org.lwjgl.opengl.GL33.*;
  * Each instance is turned by a quarter turn and mirrored as its seed says, so cubes stay on the
  * block grid; it is moved off the block's centre by whole texels, made a little taller or shorter
  * and tinted. Near the end of the range plants sink into the ground, so they don't pop. The tips
- * lean and sway with the wind at the camera ({@link com.example.abyss.world.air.Wind}), more the
- * stronger it blows, with waves of gusts running across them downwind (on the world's clock,
- * {@link com.example.abyss.world.air.Air}, so still for pictures). Light, shadows and
+ * bend with the wind at the camera ({@link com.example.abyss.world.air.Wind}): broad gusts cross a
+ * meadow at the wind's speed, plants bow as one passes and straighten behind it, and each quivers a
+ * little on its own (on the world's clock, {@link com.example.abyss.world.air.Air}, so still for
+ * pictures). How far the gusts have come is added up frame by frame ({@link #blow}), never worked
+ * out as time × speed: late in the hour that jumps by whole gusts whenever the speed changes. Light, shadows and
  * air are the terrain's ({@link WorldShaders#COMMON}); a plant takes the darkness of the spot it
  * stands in, worked out by the mesher.
  * <p>
@@ -50,6 +52,7 @@ final class PlantRenderer {
             uniform float u_time;
             uniform float u_radius;
             uniform vec2 u_wind;
+            uniform vec2 u_gusts; // how far the gusts have come, wrapped at GUST_WRAP
 
             out vec3 v_rel;
             out vec3 v_world;
@@ -63,6 +66,25 @@ final class PlantRenderer {
             const vec3 NORMALS[6] = vec3[](
                 vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0),
                 vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
+            const float TAU = 6.2831853;
+
+            float hash(vec2 c) {
+                c = mod(c, 256.0); // repeats, so u_gusts can wrap
+                return fract(sin(c.x * 12.9898 + c.y * 78.233) * 43758.5453);
+            }
+
+            float gustNoise(vec2 p) {
+                vec2 c = floor(p);
+                vec2 f = p - c;
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash(c), hash(c + vec2(1, 0)), f.x),
+                        mix(hash(c + vec2(0, 1)), hash(c + vec2(1, 1)), f.x), f.y);
+            }
+
+            // About this many radians a second, in whole turns an hour: the clock starts over then.
+            float turns(float rate) {
+                return floor(rate * 3600.0 / TAU) * TAU / 3600.0;
+            }
 
             void main() {
                 float seed = i_at.w;
@@ -81,17 +103,23 @@ final class PlantRenderer {
                 float sink = 1.0 - smoothstep(0.75 * u_radius, u_radius, dist);
                 p.y *= height * sink;
                 p.xz += shift;
-                // Tips lean with the wind and sway in it, waves of gusts running across a meadow
-                // the way the wind blows.
-                vec3 world = u_camera + i_at.xyz;
+                // Bent by the gust passing over, along the wind, each blade in an arc that keeps its
+                // length; and quivering a little at a pace of its own, more in the gust.
+                vec2 at = u_camera.xz + i_at.xz;
                 float speed = length(u_wind);
                 vec2 dir = speed > 0.01 ? u_wind / speed : vec2(0.8, 0.6);
-                float strength = clamp(speed / 6.0, 0.0, 1.6);
-                float along = dot(world.xz, dir);
-                float gust = sin(along * 0.22 - u_time * (0.8 + 0.25 * speed)) * 0.5 + 0.5;
-                float sway = sin(u_time * (1.4 + 0.1 * speed) + world.x * 0.35 + world.z * 0.27) * 0.5 + 0.5;
-                float bend = 0.015 + strength * (0.025 + 0.035 * gust + 0.02 * sway);
-                p.xz += dir * bend * (p.y * p.y) / 0.25;
+                float strength = 1.0 - exp(-speed / 5.0);
+                float gust = 0.6 * gustNoise((at - u_gusts) / 24.0) + 0.4 * gustNoise((at - u_gusts) / 8.0);
+                gust = smoothstep(0.22, 0.72, gust);
+                float own = fract(seed * 0.61803 + 0.37 * at.x + 0.71 * at.y);
+                float quiver = (0.012 + 0.07 * strength * (0.3 + 0.7 * gust));
+                float lean = strength * (0.16 + 0.62 * gust) * mix(0.8, 1.2, own)
+                        + quiver * sin(u_time * turns(2.4 + 1.6 * own) + own * 40.0);
+                float across = 0.6 * quiver * sin(u_time * turns(1.7 + 1.3 * own) + own * 90.0);
+                float curve = lean * 2.0; // radians a block
+                float up = p.y;
+                p.xz += dir * (0.5 * curve * up * up) + vec2(-dir.y, dir.x) * (across * up * up);
+                p.y = up * (1.0 - curve * curve * up * up / 6.0);
                 vec3 rel = i_at.xyz + p;
                 gl_Position = u_viewProj * vec4(rel, 1.0);
                 v_rel = rel;
@@ -141,6 +169,7 @@ final class PlantRenderer {
     private final int uCamera = shader.uniform("u_camera");
     private final int uRadius = shader.uniform("u_radius");
     private final int uWind = shader.uniform("u_wind");
+    private final int uGusts = shader.uniform("u_gusts");
     private final int uGrassMaterial = shader.uniform("u_grassMaterial");
     private final int vao = glGenVertexArrays();
     private final int modelVbo = glGenBuffers();
@@ -150,6 +179,19 @@ final class PlantRenderer {
     private final FloatArray[] instances = new FloatArray[Plants.KINDS];
     private FloatBuffer staging = BufferUtils.createFloatBuffer(1 << 16);
     int drawn;
+
+    /** The gust pattern repeats after this many blocks (256 cells of 24, and of 8, both fit). */
+    private static final float GUST_WRAP = 6144f;
+    /** Seconds over which the plants follow a change of the wind at the camera. */
+    private static final float WIND_EASE = 2.5f;
+    private boolean blowing;
+    private float lastSeconds;
+    private float lastX;
+    private float lastZ;
+    private float windX;
+    private float windZ;
+    private float gustX;
+    private float gustZ;
 
     PlantRenderer() {
         FloatArray model = new FloatArray(1 << 14);
@@ -204,9 +246,37 @@ final class PlantRenderer {
         }
     }
 
+    /**
+     * Moves the wind on to this frame's time: eases it towards the wind at the camera and carries
+     * the gusts along with it. After a jump (first frame, the clock set, a teleport) it starts
+     * afresh, so a held picture depends only on its time and place.
+     */
+    private void blow(Camera camera, float seconds, float x, float z) {
+        float dt = seconds - lastSeconds;
+        boolean moved = Math.hypot(camera.position.x - lastX, camera.position.z - lastZ) > 16f;
+        lastSeconds = seconds;
+        lastX = camera.position.x;
+        lastZ = camera.position.z;
+        if (!blowing || dt < 0f || dt > 1f || moved) {
+            blowing = true;
+            windX = x;
+            windZ = z;
+            if (dt == 0f) {
+                gustX = gustZ = 0f;
+            }
+            return;
+        }
+        float k = 1f - (float) Math.exp(-dt / WIND_EASE);
+        windX += (x - windX) * k;
+        windZ += (z - windZ) * k;
+        gustX = (gustX + windX * dt) % GUST_WRAP;
+        gustZ = (gustZ + windZ * dt) % GUST_WRAP;
+    }
+
     /** Draws what was gathered. The caller has set up depth testing and culling for opaque terrain. */
-    void draw(Camera camera, Atmosphere atmosphere, float seconds, float windX, float windZ,
+    void draw(Camera camera, Atmosphere atmosphere, float seconds, float cameraWindX, float cameraWindZ,
               ShadowMap shadows, boolean shadowsDrawn) {
+        blow(camera, seconds, cameraWindX, cameraWindZ);
         int total = 0;
         for (FloatArray list : instances) {
             total += list.size;
@@ -228,6 +298,7 @@ final class PlantRenderer {
         glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
         glUniform1f(uRadius, RADIUS);
         glUniform2f(uWind, windX, windZ);
+        glUniform2f(uGusts, gustX, gustZ);
         uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
         glBindVertexArray(vao);
         glBindBuffer(GL_ARRAY_BUFFER, instanceVbo);

@@ -5,6 +5,9 @@
 ./gradlew bench                        # headless generation / meshing / streaming benchmark, one spot per layer, CPU only
 ./gradlew bench -Players=mycelium,oceania  # ...only those layers' spots
 ./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
+./gradlew distantViews [-Ponly=word,...]  # the same places drawn in blocks and in distant terrain, side by side in build/distant
+./gradlew distant [-Pseed=N -Ponly=word] # what near blocks show that distant terrain doesn't, CPU only, ~45 s
+./gradlew sites -Pcount=24             # maps of where the town and port go to build/sites, CPU only, ~2 s a seed
 ./gradlew run --args=--flythrough      # scripted descent, prints frame-time percentiles
 ./gradlew captureViews                 # renders the standard views to build/captures (hidden window)
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
@@ -12,6 +15,7 @@
 ./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
 ./gradlew swaps                        # pop-in from level-of-detail swaps along fixed paths (hidden window)
 ./gradlew swaps -Pfades=off            # ...the same with swaps not fading, to compare
+./gradlew swaps -Ponly=cloud          # ...only the paths with a word in their name
 ```
 
 Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.gradle`).
@@ -23,6 +27,9 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
+| `sites` | yes, ~2 s a seed | yes, same pictures |
+| `distant` | yes, ~45 s | yes, same numbers |
+| `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
 | `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~8 min for all 75 (estimated: 7 took ~1 min) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
@@ -31,6 +38,13 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 
 Performance claims need the flythrough on the desktop. Record the numbers in
 [`performance.md`](performance.md).
+
+## Town and port sites (`sites`)
+
+Draws the island with the town, port, road and ropeway that `IslandSites` finds on it, one map a seed, to
+`build/sites/`, and prints how much the numbers vary over all of them (`debug/SiteMaps`). `-Pseeds=42,7` names
+the seeds; `-Pcount=N` takes 42 and N − 1 random ones, the same every time, and maps the first 12. A seed with
+no ropeway, too little ground to build on or an open harbour is listed as `poor`.
 
 ## Terrain slices (`slice`)
 
@@ -79,6 +93,41 @@ For a closer look:
 
 Generation is deterministic, so a rerun with no code change reports "no change". To compare
 against an older state, run the same slice there first, or copy `build/slices` aside.
+
+## Near against distant (`distant`)
+
+Finds what is there near by but missing from distant terrain, or thicker or thinner in it (`debug/DistantAudit`), whatever it is:
+nobody has to tell it what was added. At
+each spot it builds a 256-block box twice, from chunks and from distant voxels of 2, 4, 8 and 16 blocks, and looks
+at both from above, below and the four sides. It compares how much of each view every material covers,
+whether patches of the view show another shape altogether, and how thick thin things look: where a material fills
+less than a third of a patch of the view (nets, vines, poles, shelves from the side), how many times as much it fills
+from afar. Blocks made of quarter cubes count for just what the cubes cover. The first nets drawn in distant terrain,
+a whole voxel a strand, come out 6 times too thick and fail; the limit is 2.2 times in 2-block voxels. The spots are named ones, three picked by
+hash in every layer, and one for each thing `placed` lists; every material has to turn up at one of them.
+
+`DistantTerrainTest` runs it with `test` on seed 42 and fails on any finding. When it does:
+
+- Something new is missing: draw it in the distant path
+  ([how](world_generation.md#distant-terrain-sampling)).
+- Something is too thick: make its distant voxels `FINE` and give their cubes in `fineCube`, as the nets and the Hollow's
+  shelf fungi do.
+- It really can't be seen from that far: add a `Waiver` with the reason. There are few; keep it so.
+
+It allows a good deal: small things (2% of a view near by, 6% in 16-block voxels) aren't asked for, and a
+material may shrink to 45% of its near cover in the smallest voxels, 15% in the largest. 32-block voxels
+aren't compared, nor colours, light, plants, falls (drawn whole at any distance) or creatures. `distantViews` looks at those.
+
+## Pictures near against distant (`distantViews`)
+
+Finds what *looks* different in distant terrain (`core/DistantCapture`), at the same spots (one of the three picked in each
+layer), so a structure listed in `DistantAudit.placed` is in it too. It finds a place with a clear view about 160 blocks off and draws it
+twice: with the normal render distance, where it is blocks, and with the smallest, where it is 2-block voxels. Those really begin
+three times as far off, so both pictures are shrunk to a third, then compared in tiles by colour and contrast. The two go side by
+side to `build/distant/PLACE.png`, blocks on the left and the tiles that differ boxed on the right; `report.txt`
+lists the places, the most different first, each with its `--pose`. It fails when more than 10% of a place's tiles differ, or more than
+`KNOWN` allows where the reason is known. It isn't part of `test`, since it needs a window: run it after
+adding something to the world or changing how distant terrain is drawn or lit. Only 2-block voxels are compared.
 
 ## Picture checks (`captureViews`)
 
@@ -133,7 +182,11 @@ first frame.
   (18 s).
 - `powers`: blast, cut, lift and dissolve on a ledge of the Edge (14 s).
 - `floating-rubble`: a blast in the Hanging Gardens, the rubble hanging in the air and settling again (16 s).
+- `eruption`: Oceania's geyser from 640 blocks off, from breaking through the sea to its cloud leaning away (32 s).
 - `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).
+- `meadow-wind`: grass by the pit's lip in the wind (8 s), and `waterfall`: a cascade over the lip (6 s).
+  Both start 2,900 s into the clock's hour, where motion that wrongly multiplies the time by
+  something that varies shakes; at the usual 120 s it hardly shows.
 
 The raft clips pick the thickest log near the `oceania-rafts` view that has a stretch free of mushrooms
 long enough for their path. New clips are a name, a start time, a script of held keys and a
@@ -143,12 +196,15 @@ camera or a place (`Clip.at`), in `ClipRecorder.CLIPS`.
 
 `SwapRecorder` flies fixed paths in a hidden 960×540 window at playing speeds (flying over the
 island, falling through the Gardens at 30 and 70 blocks/s, walking and fast flying there, falling
-out of the Throat through the cloud deck and banks, falling down the Drain; the cloud and Drain
+out of the Throat through the cloud deck and banks, flying level through the banks and climbing
+through them, falling down the Drain; the cloud and Drain
 paths take their heights from `Layer`, so they follow the layers), stepping time by exactly 1/60 s a frame, fades included. Each frame it draws the
 scene twice from the same camera: before that frame's streaming, uploads and fade progress, and
 after. Water and plants hold still, so the pixels that differ are what swaps between levels of
 detail changed that frame, with the camera's own movement taken out. A pop is one frame with many
 changed pixels, a fade the same change spread over many frames, a gap a patch going to sky.
+
+`-Ponly=cloud,drain` flies only the paths whose name contains one of the words.
 
 `build/swaps/report.txt` (or `build/swaps-nofade/` with `-Pfades=off`) gives, per path, the share
 of the picture changed per frame (mean, p99, max, frames over 0.5 % and 2 %), how far from the

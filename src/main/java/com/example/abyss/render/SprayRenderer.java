@@ -2,10 +2,12 @@ package com.example.abyss.render;
 
 import com.badlogic.gdx.utils.FloatArray;
 import com.example.abyss.world.air.Air;
+import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.gen.island.Waterfalls;
 import org.lwjgl.BufferUtils;
 
 import java.nio.FloatBuffer;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
@@ -14,12 +16,14 @@ import static org.lwjgl.opengl.GL33.*;
 /**
  * Spray and mist off the pit's waterfalls, in the game's effect style: tiny voxel cubes,
  * instanced, flat-shaded, shrinking away at the end of their lives.
- * Two kinds:
+ * They are a tenth of a block or so close by, and drawn bigger with distance so the spray still shows
+ * from across the pit. Two kinds:
  * <ul>
  *   <li><b>Landing</b>: where a sheet hits a ledge, droplets are thrown up and out, fall back and
  *       drift off downwind, every few seconds per droplet.</li>
- *   <li><b>Fraying</b>: over the last {@value Waterfalls#FRAY} blocks of a sheet that never
- *       lands, the water turns to mist: bigger, see-through cubes that sink slowly and blow away.</li>
+ *   <li><b>Fraying</b>: where a sheet's water thins out ({@link Waterfalls.Sheet#left}) it turns to
+ *       mist: see-through cubes that sink slowly and blow away. In the Hanging Gardens' thin gravity
+ *       they are fatter drops that hardly sink, wandering off to all sides.</li>
  * </ul>
  * A bit has no state: where it is and how big comes from its seed and the world's clock
  * ({@link Air}), so pictures held at one time come out the same, and so would every player's
@@ -37,7 +41,7 @@ final class SprayRenderer {
     private static final String VERTEX = """
             #version 330 core
             layout(location = 0) in vec4 i_origin; // where the bit starts; w its seed
-            layout(location = 1) in vec4 i_param;  // x which fall, y kind (0 landing, 1 fray), z spread, w scale
+            layout(location = 1) in vec4 i_param;  // x which fall, y kind (0 landing, 1 fray), z spread, w scale (landing) or how thin gravity is (fray)
 
             uniform mat4 u_viewProj;
             uniform vec3 u_camera;
@@ -74,6 +78,8 @@ final class SprayRenderer {
                 vec3 h = hash3(seed * 1.37 + 0.11);
                 vec3 wind = u_wind[int(i_param.x)];
                 vec3 p = i_origin.xyz;
+                // Tiny close by; further off bigger, or spray would be too fine to see across the pit.
+                float far = clamp(length(p - u_camera) / 90.0, 1.0, 3.5);
                 float size;
                 float alpha;
                 if (landing) {
@@ -84,13 +90,16 @@ final class SprayRenderer {
                     float slowed = (1.0 - exp(-1.2 * age)) / 1.2;
                     p += v * slowed + wind * age * 0.8 - vec3(0.0, 1.5 * age * age, 0.0);
                     // A tiny cube that shrinks away.
-                    size = (0.15 + 0.35 * h.y * h.y) * (1.0 - t * t);
+                    size = (0.05 + 0.10 * h.y * h.y) * min(k, 1.3) * far * (1.0 - t * t);
                     alpha = 0.9;
                 } else {
                     // Mist: bigger, paler cubes, sinking slowly, blown away, shrinking out.
-                    p += wind * age + vec3((h.x - 0.5) * 2.0, -2.5 - 1.5 * h.y, (h.z - 0.5) * 2.0) * age;
-                    size = (0.4 + 0.8 * h.y) * smoothstep(0.0, 0.1, t) * (1.0 - t);
-                    alpha = 0.45;
+                    float thin = i_param.w;
+                    p += wind * age * mix(1.0, 0.6, thin)
+                            + vec3((h.x - 0.5) * 2.0, mix(-2.5 - 1.5 * h.y, -0.8 - 1.2 * h.y, thin), (h.z - 0.5) * 2.0)
+                            * (1.0 + 0.8 * thin) * age;
+                    size = (0.08 + 0.20 * h.y * mix(1.0, 1.5 * h.x + 0.3, thin)) * far * smoothstep(0.0, 0.1, t) * (1.0 - t);
+                    alpha = 0.6;
                 }
                 int face = gl_VertexID / 6;
                 vec3 rel = p - u_camera + CORNERS[gl_VertexID] * size;
@@ -141,7 +150,11 @@ final class SprayRenderer {
     private final float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE,
             -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
 
-    SprayRenderer(List<Waterfalls.Sheet> sheets) {
+    SprayRenderer(List<Waterfalls.Sheet> all) {
+        // Rapids only have the foam at their foot.
+        // Tallest first: if there are more falls than fit, the ones that go without are the least.
+        List<Waterfalls.Sheet> sheets = all.stream().filter(s -> !s.rapid())
+                .sorted(Comparator.comparingDouble(s -> s.bottom() - s.top())).toList();
         FloatArray data = new FloatArray(1 << 14);
         int falls = Math.min(sheets.size(), MAX_FALLS);
         windAt = new float[falls * 3];
@@ -150,36 +163,41 @@ final class SprayRenderer {
             Waterfalls.Sheet s = sheets.get(f);
             float lip = s.top() + 1f;
             float height = lip - s.bottom();
+            boolean mist = s.bottom() < s.end() + s.fray();
             if (!s.frays()) {
                 // Bursting up where it lands, across the sheet's width.
                 float half = s.halfWidth(height);
-                float a = (s.inner(height) + s.outer(height)) / 2f;
+                float a = (s.back(height) + s.front(height)) / 2f;
                 // A short fall in a cascade throws up little.
-                int n = (int) ((300 + 90 * half) * Math.max(0.15f, Math.min(1f, height / 60f)));
+                int n = (int) ((300 + 90 * half) * Math.max(0.3f, Math.min(1f, height / 60f)) * s.left(s.bottom()));
                 for (int i = 0; i < n; i++) {
                     float l = (2f * random.nextFloat() - 1f) * half;
-                    float out = a + (random.nextFloat() - 0.5f) * (s.outer(height) - s.inner(height));
+                    float out = a + (random.nextFloat() - 0.5f) * (s.front(height) - s.back(height));
                     add(data, s.ox() + s.ux() * out + s.px() * l, s.bottom() + 0.3f, s.oz() + s.uz() * out + s.pz() * l,
-                            random.nextFloat(), f, 0, 2.5f + 0.15f * half, Math.max(0.7f, Math.min(2.2f, height / 90f)));
+                            random.nextFloat(), f, 0, 2.5f + 0.15f * half, Math.max(0.35f, Math.min(1.8f, (float) Math.sqrt(height / 90f))));
                 }
                 windAt[3 * f + 1] = s.bottom() + 4f;
                 windAt[3 * f] = s.ox() + s.ux() * a;
                 windAt[3 * f + 2] = s.oz() + s.uz() * a;
-            } else {
-                // Mist off the sheet where it frays.
-                int n = 900;
+            }
+            if (mist) {
+                // Mist off the sheet all the way down from where it starts to part.
+                float from = Math.min(lip, s.end() + s.fray());
+                int n = (int) Math.min(2400f, 6.4f * (from - s.bottom()));
                 for (int i = 0; i < n; i++) {
-                    float y = s.bottom() + Waterfalls.FRAY * (float) Math.sqrt(random.nextFloat());
+                    float y = s.bottom() + (from - s.bottom()) * (float) Math.pow(random.nextFloat(), 0.8);
                     float drop = lip - y;
                     float half = s.halfWidth(drop);
-                    float out = s.inner(drop) + random.nextFloat() * (s.outer(drop) - s.inner(drop));
+                    float out = s.back(drop) + random.nextFloat() * (s.front(drop) - s.back(drop));
                     float l = (2f * random.nextFloat() - 1f) * half;
                     add(data, s.ox() + s.ux() * out + s.px() * l, y, s.oz() + s.uz() * out + s.pz() * l,
-                            random.nextFloat(), f, 1, 0f, 1f);
+                            random.nextFloat(), f, 1, 0f, Floaters.lift(y));
                 }
+            }
+            if (s.frays()) {
                 float a = s.outer(height);
                 windAt[3 * f] = s.ox() + s.ux() * a;
-                windAt[3 * f + 1] = s.bottom() + Waterfalls.FRAY / 2f;
+                windAt[3 * f + 1] = s.end() + s.fray() / 2f;
                 windAt[3 * f + 2] = s.oz() + s.uz() * a;
             }
         }

@@ -4,6 +4,7 @@ import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.gen.ShaftLight;
 import com.example.abyss.world.voxel.FineBlocks;
+import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.Arrays;
@@ -16,8 +17,9 @@ import java.util.Arrays;
  * <b>Openness.</b> Each corner of a near chunk's face also gets how open the space in front of
  * it is ({@link Openness}, averaged over the same four blocks as ambient occlusion), turned
  * into light 0..1 ({@link #opennessLight}) and stored as one of {@value #DARK_LEVELS} levels of
- * darkness, so caves darken as they go in and closed pockets are dark. Distant terrain, border
- * faces and chunks no light can reach ({@link ShaftLight#reaches}) are fully open.
+ * darkness, so caves darken as they go in and closed pockets are dark. Distant faces of voxels up to
+ * {@value #DARK_MAX_STRIDE} blocks have it too, one of {@value #DISTANT_SHADES} shades a face ({@link #setAround}).
+ * Larger voxels, border faces and chunks no light can reach ({@link ShaftLight#reaches}) are fully open.
  * <p>
  * <b>Borders.</b> Given the next coarser level of detail around the chunk
  * ({@link #setCoarser}), the mesh also gets, for each of its six sides, the faces needed where
@@ -39,7 +41,7 @@ import java.util.Arrays;
  * drawn with the opaque ones).
  * <p>
  * <b>Water surfaces.</b> In near chunks a {@code WATER} block's top is not held to the block
- * grid: each corner sits at the mean surface height of the water columns around it that are
+ * grid: each corner sits at the mean surface height of the water columns around it (or just above the highest one's bed) that are
  * within {@value #WATER_STEP} blocks of each other ({@link #waterCorner}), so a stream stepping
  * down a ledge, or the whirlpool's terraces, become one sloping surface. The step faces that
  * slope covers are left out. Every corner is worked out from the blocks round it alone, the
@@ -106,6 +108,47 @@ public final class GreedyMesher {
      */
     public void setCoarser(byte[] coarser) {
         this.coarser = coarser;
+    }
+
+    /**
+     * As {@link #setCoarser} for the next {@link #meshOctants}, from the wider grid of
+     * {@code ProceduralGenerator.sampleAround}, which light is worked out from too.
+     *
+     * @param margin how many of its voxels lie past each side of the chunk
+     * @param stride the chunk's own voxels' width, and (x, y, z) its lowest block
+     */
+    public void setAround(byte[] around, int margin, int stride, int x, int y, int z) {
+        int wide = 16 + 2 * margin;
+        for (int cy = 0; cy < C; cy++) {
+            for (int cz = 0; cz < C; cz++) {
+                System.arraycopy(around, ((cy + margin - 1) * wide + cz + margin - 1) * wide + margin - 1,
+                        ownCoarser, (cy * C + cz) * C, C);
+            }
+        }
+        coarser = ownCoarser;
+        int size = S * stride;
+        int m = LIGHT_REACH;
+        withOpenness = stride <= DARK_MAX_STRIDE && ShaftLight.reaches(x - m, y - m, z - m, x + size + m, y + size + m, z + size + m);
+        if (withOpenness) {
+            openness.reset(padded, around, margin, stride);
+        }
+    }
+
+    private final byte[] ownCoarser = new byte[C * C * C];
+    /** Largest distant voxels that darken where they are closed in: past that, cracks and caves are gone anyway. */
+    public static final int DARK_MAX_STRIDE = 4;
+    /** Shades a distant face can have, fewer than near by so that more faces merge. */
+    private static final int DISTANT_SHADES = 4;
+
+    /** The darkness bits, the same in all four corners, of a distant face or cube with voxel {@code n} in front of it. */
+    private int distantDark(int n) {
+        if (!withOpenness) {
+            return 0;
+        }
+        float light = opennessLight(openness.at(n, OPEN_ENOUGH));
+        int shade = DISTANT_SHADES - 1 - Math.round(light * (DISTANT_SHADES - 1));
+        int level = (shade * (DARK_LEVELS - 1) + (DISTANT_SHADES - 1) / 2) / (DISTANT_SHADES - 1);
+        return (level | level << 3 | level << 6 | level << 9) << 16;
     }
 
     /**
@@ -205,6 +248,14 @@ public final class GreedyMesher {
     }
 
     /**
+     * The cubes of the buffer's {@code FINE} voxels, for {@code ProceduralGenerator.sampleCoarse} to fill along
+     * with it. Emptied by {@link #meshOctants}.
+     */
+    public FineGrid distantCubes() {
+        return distantCubes;
+    }
+
+    /**
      * Meshes {@link #borderedBuffer()} as eight independent 16³ octants, so a renderer can
      * draw any subset of them. Octant o covers x half {@code o & 1}, y half
      * {@code (o >> 1) & 1} and z half {@code (o >> 2) & 1}.
@@ -232,13 +283,17 @@ public final class GreedyMesher {
         int[] borderStart = meshBorders();
         int transparentQuads = transparent.size / ChunkMeshData.INTS_PER_QUAD;
         transparentStart[8] = transparentQuads;
-        if (borderStart[6] + transparentQuads == 0) {
+        fine.clear();
+        int[] fineStart = meshDistantCubes();
+        withOpenness = false; // until the next chunk's setAround
+        if (borderStart[6] + transparentQuads + fineStart[8] == 0) {
             return SectionedMeshData.EMPTY;
         }
-        int[] out = new int[opaque.size + transparent.size];
+        int[] out = new int[opaque.size + transparent.size + fine.size];
         System.arraycopy(opaque.data, 0, out, 0, opaque.size);
         System.arraycopy(transparent.data, 0, out, opaque.size, transparent.size);
-        return new SectionedMeshData(out, opaqueStart, borderStart, transparentStart);
+        System.arraycopy(fine.data, 0, out, opaque.size + transparent.size, fine.size);
+        return new SectionedMeshData(out, opaqueStart, borderStart, transparentStart, fineStart);
     }
 
     private void meshRegion(int[] lo, int n) {
@@ -268,6 +323,10 @@ public final class GreedyMesher {
 
     private boolean isOwnSolid(int block) {
         return coarse ? VoxelType.isSolid(block) : VoxelType.isOpaque(block);
+    }
+
+    private static boolean isCloud(int block) {
+        return block == VoxelType.CLOUD.ordinal();
     }
 
     /** Index into {@link #coarser} of the coarse voxel holding own voxel (x, y, z), -1..32. */
@@ -303,11 +362,15 @@ public final class GreedyMesher {
                 int i = pidx(pos[0], pos[1], pos[2]);
                 int block = padded[i] & 0xFF;
                 int coarse = coarser[coarserIndex(out[0], out[1], out[2])] & 0xFF;
-                boolean coarseSolid = VoxelType.isSolid(coarse);
+                // Cloud is drawn opaque, so its seams need closing as rock's do.
+                boolean coarseSolid = VoxelType.isSolid(coarse) || isCloud(coarse);
                 int lid = 0;
                 int cap = 0;
-                if (isOwnSolid(block)) {
-                    if (!coarseSolid && isOwnSolid(padded[i + neighbourOffset] & 0xFF)) {
+                if (isOwnSolid(block) || isCloud(block)) {
+                    int neighbour = padded[i + neighbourOffset] & 0xFF;
+                    // Only where the block has no face of its own on this side.
+                    boolean hidden = isOwnSolid(neighbour) || isCloud(block) && isCloud(neighbour);
+                    if (!coarseSolid && hidden) {
                         lid = (block + 1) | (FULL_LIGHT_AO << 8);
                     }
                 } else if (coarseSolid) {
@@ -466,7 +529,7 @@ public final class GreedyMesher {
                     || VoxelType.isWater(block) && VoxelType.isWater(neighbour)) {
                 return 0;
             }
-            int key = (block + 1) | (FULL_LIGHT_AO << 8);
+            int key = (block + 1) | (FULL_LIGHT_AO << 8) | distantDark(ni);
             if (block == WATER && !VoxelType.isWater(neighbour)) {
                 int up = ni - i;
                 if (up == P * P) {
@@ -555,7 +618,9 @@ public final class GreedyMesher {
     /**
      * Height of a water surface's corner, in quarter blocks: the mean of the four columns'
      * surfaces round it ({@code surfaces}, {@link #NO_SURFACE} for none) that are joined to
-     * {@code own}'s by steps of at most {@value #WATER_STEP}, rounded to a quarter.
+     * {@code own}'s by steps of at most {@value #WATER_STEP}, rounded to a quarter; but never more
+     * than three quarters under the highest of them, whose water may be only one deep: any lower
+     * and the bed's corner would stick out of the water, so it is the lower water that rises to meet it.
      */
     static int waterCorner(int[] surfaces, int own) {
         int[] sorted = surfaces.clone();
@@ -587,7 +652,7 @@ public final class GreedyMesher {
                 count++;
             }
         }
-        return Math.round(4f * sum / count);
+        return Math.max(Math.round(4f * sum / count), 4 * hi - 3);
     }
 
     /**
@@ -822,7 +887,9 @@ public final class GreedyMesher {
                 < 2 * (cornerAo[1] + cornerAo[3]) - cornerDark[1] - cornerDark[3];
         int startAt = flip ? 1 : 0;
 
-        boolean drawnOpaque = emittingBorder || (coarse ? VoxelType.isSolid(material) : VoxelType.isOpaque(material));
+        // Cloud hides nothing from the mesher, but is drawn with the opaque quads: only the depth
+        // test keeps far cloud behind near cloud whatever order the quads come in.
+        boolean drawnOpaque = emittingBorder || isCloud(material) || (coarse ? VoxelType.isSolid(material) : VoxelType.isOpaque(material));
         IntList out = emittingFine ? fine : drawnOpaque ? opaque : transparent;
         int[] p = new int[3];
         for (int k = 0; k < 4; k++) {
@@ -889,6 +956,80 @@ public final class GreedyMesher {
         }
         mergeCells();
         emittingFine = false;
+    }
+
+    private final FineGrid distantCubes = new FineGrid();
+
+    /**
+     * Meshes the cubes of a distant chunk's {@code FINE} voxels into {@link #fine}, octant by octant: only
+     * faces to the open, as dark as the voxel they are in. Voxels since changed by an edit are
+     * no longer {@code FINE} and are passed over.
+     *
+     * @return the octants' quad offsets, and the total
+     */
+    private int[] meshDistantCubes() {
+        int[] start = new int[9];
+        int[] at = new int[3];
+        emittingFine = true;
+        for (int o = 0; o < 8 && distantCubes.count() > 0; o++) {
+            start[o] = fine.size / ChunkMeshData.INTS_PER_QUAD;
+            cells.clear();
+            cellKeys.clear();
+            for (int slot = 0; slot < distantCubes.count(); slot++) {
+                int key = distantCubes.key(slot);
+                int x = key & Chunk.MASK;
+                int z = (key >> Chunk.SHIFT) & Chunk.MASK;
+                int y = key >> (2 * Chunk.SHIFT);
+                int half = S / 2;
+                int dark = distantDark(pidx(x, y, z));
+                if (padded[pidx(x, y, z)] != FINE || (x / half | (y / half) << 1 | (z / half) << 2) != o) {
+                    continue;
+                }
+                for (int sub = 0; sub < FineBlocks.CUBES; sub++) {
+                    int cube = distantCubes.cube(slot, sub);
+                    if (!VoxelType.isVisible(cube)) {
+                        continue;
+                    }
+                    at[0] = x * FineBlocks.N + (sub & 3);
+                    at[1] = y * FineBlocks.N + (sub >> 4);
+                    at[2] = z * FineBlocks.N + (sub >> 2 & 3);
+                    for (int face = 0; face < 6; face++) {
+                        int axis = face >> 1;
+                        int dir = (face & 1) == 0 ? 1 : -1;
+                        at[axis] += dir;
+                        boolean hidden = isDistantCubeSolid(at[0], at[1], at[2]);
+                        at[axis] -= dir;
+                        if (!hidden) {
+                            long cell = ((long) face << 24 | (long) at[axis] << 16
+                                    | (long) at[(axis + 2) % 3] << 8 | at[(axis + 1) % 3]) << 24;
+                            cells.add(cell | cellKeys.size);
+                            cellKeys.add((cube + 1) | (FULL_LIGHT_AO << 8) | dark);
+                        }
+                    }
+                }
+            }
+            mergeCells();
+        }
+        emittingFine = false;
+        distantCubes.clear();
+        Arrays.fill(start, 8, 9, fine.size / ChunkMeshData.INTS_PER_QUAD);
+        return start;
+    }
+
+    /** Whether the cube at (x, y, z), in quarters of a distant voxel, is filled. */
+    private boolean isDistantCubeSolid(int x, int y, int z) {
+        int vx = x >> 2;
+        int vy = y >> 2;
+        int vz = z >> 2;
+        byte id = padded[pidx(vx, vy, vz)];
+        if (id != FINE) {
+            return VoxelType.isSolid(id);
+        }
+        if ((vx | vy | vz) < 0 || vx >= S || vy >= S || vz >= S) {
+            return false;
+        }
+        int slot = distantCubes.find(Chunk.index(vx, vy, vz));
+        return slot >= 0 && VoxelType.isSolid(distantCubes.cube(slot, FineBlocks.sub(x & 3, y & 3, z & 3)));
     }
 
     /** Fine faces gathered over the chunk: face, slice, v, u packed high to low, then the index of its key. */

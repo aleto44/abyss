@@ -11,6 +11,8 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`multiplayer.md`](game/multiplayer.md) | The multiplayer roadmap: what the host decides, what the code needs first, the order to build it |
 | | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, and the ideas so far |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
+| | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, and the shelters people built there (proposals) |
+| | [`town.md`](game/town.md) | The town and the port: what stands where and why, the town hall, the people (proposals) |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
 | | [`inventory_and_ui.md`](game/inventory_and_ui.md) | Physical backpack inventory, encumbrance, diegetic UI |
 | `engine/` | [`architecture.md`](engine/architecture.md) | How the engine works: frame, packages, data formats, streaming, rendering, distant terrain, player, rules |

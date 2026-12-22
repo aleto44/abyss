@@ -97,6 +97,12 @@ final class ClipRecorder {
             return new Clip(name, 120f, 0, 0, 0, script, 0, 0, 0, 0, site);
         }
 
+        /** The same clip starting at another world time. */
+        Clip from(float seconds) {
+            return new Clip(name, seconds, clearBehind, clearAhead, face, script, cameraBearing, cameraPitch, cameraDistance,
+                    cameraSpin, site);
+        }
+
         float seconds() {
             float s = 0;
             for (Step step : script) {
@@ -152,7 +158,15 @@ final class ClipRecorder {
                     Step.use(Powers.Power.BLAST, 1.2f),
                     Step.look(1.5f, 0f, -70f),
                     Step.stand(7f)),
-                    18, -3000, 0, 0, 0));
+                    18, -3000, 0, 0, 0),
+            // Oceania's whirlpool: the last of the warning, then the eruption (it starts below at 600 s).
+            Clip.at("eruption", List.of(Step.stand(32f)),
+                    -640, -9352, 0, 0, 15).from(606f),
+            // Late in the clock's hour, when a mistake that grows with the time would show.
+            Clip.at("meadow-wind", List.of(Step.stand(8f)),
+                    -414, 71.5f, 958, 125, -12).from(2900f),
+            Clip.at("waterfall", List.of(Step.stand(6f)),
+                    -384, 72, 925, 112, -38).from(2900f));
     /** A clump of mushrooms keeps this far from the path, middle to middle (its big cap spreads). */
     private static final float CLUMP_CLEARANCE = Rafts.CLUMP_HALF + 3f;
 

@@ -24,7 +24,7 @@ public final class Eruption {
 
     /** How fast the steam climbs, blocks a second: the column's and the geyser's. */
     static final float COLUMN_CLIMB = 72f;
-    static final float GEYSER_CLIMB = 96f;
+    public static final float GEYSER_CLIMB = 96f;
     /** The updraft at the axis at full strength, blocks a second. */
     static final float COLUMN_UP = 28f;
     static final float GEYSER_UP = 36f;
@@ -36,7 +36,8 @@ public final class Eruption {
     static final float COLUMN_TOP = BoilerGenerator.TOP;
     static final float COLUMN_RADIUS = BoilerGenerator.PIT_RADIUS * 0.6f;
     static final float GEYSER_BOTTOM = DomeGenerator.BOTTOM;
-    static final float GEYSER_TOP = DomeGenerator.SEA + 160f;
+    /** Where the geyser opens out into its crown, high over the sea. */
+    public static final float GEYSER_TOP = DomeGenerator.SEA + 420f;
     static final float GEYSER_RADIUS = DrainGenerator.RADIUS * 0.7f;
     static final float VENT_RADIUS = 2.5f;
     static final float VENT_HEIGHT = 24f;

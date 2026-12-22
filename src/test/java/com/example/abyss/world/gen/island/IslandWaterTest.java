@@ -17,9 +17,9 @@ class IslandWaterTest {
     @Test
     void rainMakesWaterfallsLakesAndSprings() {
         IslandWater.Hydrology water = IslandWater.forSeed(42L);
-        System.out.printf("seed 42: %d waterfalls (%d from the town slope), %d lakes, %d ponds, %d springs, %d stream blocks%n",
+        System.out.printf("seed 42: %d waterfalls (%d from the town slope), %d lakes, %d ponds, %d springs, %d stream blocks, %d rapids%n",
                 water.falls.size(), water.falls.stream().filter(f -> f.level < 0).count(), water.lakes,
-                water.ponds, water.springs, water.streamBlocks);
+                water.ponds, water.springs, water.streamBlocks, water.rapids.size());
         assertTrue(water.falls.size() >= 8, "only " + water.falls.size() + " waterfalls");
         assertTrue(water.falls.stream().anyMatch(f -> f.level < 0), "no waterfall over the pit's lip");
         assertTrue(water.lakes > 0, "no lakes on the town slope");
@@ -133,7 +133,7 @@ class IslandWaterTest {
     @Test
     void theRendererSeesTheSameSheets() {
         List<IslandWater.Fall> falls = IslandWater.falls(42L);
-        List<Waterfalls.Sheet> sheets = Waterfalls.forSeed(42L);
+        List<Waterfalls.Sheet> sheets = Waterfalls.forSeed(42L).stream().filter(s -> !s.rapid()).toList();
         assertEquals(falls.size(), sheets.size());
         IslandWater.Fall f = falls.get(0);
         Waterfalls.Sheet s = sheets.get(0);

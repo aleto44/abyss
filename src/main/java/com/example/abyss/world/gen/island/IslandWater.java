@@ -2,6 +2,8 @@ package com.example.abyss.world.gen.island;
 
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.LongMap;
+import com.example.abyss.world.gen.gardens.Floaters;
+import com.example.abyss.world.gen.gardens.GardensShape;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.ArrayList;
@@ -34,10 +36,11 @@ import java.util.stream.IntStream;
  *       more. Each starts in a pond. Its water is level from bank to bank and only ever steps
  *       down: the ground is cut or built up to fit it ({@link Channel}).</li>
  *   <li><b>Waterfalls</b>: past an edge the water goes on out and down ({@link Builder#cascade}):
- *       down steps as rapids, and wherever there is room below as a sheet of
+ *       down steps as rapids (short sheets), and wherever there is room below as a sheet of
  *       {@link VoxelType#WATERFALL}, as wide as the stream, with a pool where it lands, fall after
- *       fall until it reaches a ledge, whose streams it joins, or after {@value #MAX_FALL} blocks
- *       with nothing below frays into spray.</li>
+ *       fall until it reaches a ledge, whose streams it joins. Water that finds nothing below it
+ *       thins out as it falls and is gone after a while, the later the more of it there is
+ *       ({@link Builder#dissipate}); what leaves the island's floor does so through the Hanging Gardens.</li>
  *   <li><b>Springs</b>: water comes out of the rock only where it has a way out: the grottos at
  *       the back of the ledges, each giving as much as {@value #SPRING} blocks² of rain would.</li>
  * </ul>
@@ -47,9 +50,6 @@ import java.util.stream.IntStream;
  */
 final class IslandWater {
 
-    /** Longest fall before the water has all turned to spray, and how long it takes to fray. */
-    static final int MAX_FALL = 360;
-    static final int FRAY = 140;
     /** Blocks cleared above the water and above cut banks. Trees are never planted there. */
     private static final int CLEAR = 3;
     /** Cell sizes of the town slope's and the ledges' grids, in blocks. */
@@ -89,8 +89,15 @@ final class IslandWater {
         /** The sheet runs from {@code top} down to {@code bottom}. */
         int top;
         int bottom;
+        /** Where its water would all have turned to spray, and over how many blocks above that it thins out. */
+        int end = Integer.MIN_VALUE / 2;
+        int fray = 1;
         /** Whether it frays out instead of landing. */
         boolean frays;
+        /** How far past (ox, oz) the ground under the lip can reach: the water drawn starts falling there. */
+        float lead = 0.75f;
+        /** Whether it lands on a floating island. */
+        boolean adrift;
         /** The water it carries, as blocks² of rain, and where it pours from (-1 the town slope). */
         float flow;
         int level;
@@ -156,10 +163,10 @@ final class IslandWater {
 
         /** Whether the sheet's block at height y has frayed away; a hash decides per block. */
         boolean frayedAt(int x, int y, int z) {
-            if (!frays || y >= bottom + FRAY) {
+            if (y >= end + fray) {
                 return false;
             }
-            float keep = (y - bottom) / (float) FRAY;
+            float keep = (y - end) / (float) fray;
             int h = IslandShape.mix(IslandShape.mix(x * 31 + z, y, 0xFA11), x, z);
             return ((h >>> 8) & 1023) / 1023f > keep * keep;
         }
@@ -176,6 +183,8 @@ final class IslandWater {
     /** All of one island's water. */
     static final class Hydrology {
         final List<Fall> falls;
+        /** Where water goes down a step of three to six blocks: only their line, width and height count. */
+        final List<Fall> rapids;
         /**
          * What the water changes, per chunk column: runs of three ints, x | z &lt;&lt; 5 | kind &lt;&lt; 10
          * (within the chunk column), then the lowest and the highest block. Sorted by x and z; of
@@ -192,9 +201,10 @@ final class IslandWater {
         final int springs;
         final int streamBlocks;
 
-        Hydrology(List<Fall> falls, Map<Long, int[]> runs, int[] lakeTop, int surfaceCells,
+        Hydrology(List<Fall> falls, List<Fall> rapids, Map<Long, int[]> runs, int[] lakeTop, int surfaceCells,
                   List<LongMap<IntArray>> distant, int lakes, int ponds, int springs, int streamBlocks) {
             this.falls = falls;
+            this.rapids = rapids;
             this.runs = runs;
             this.lakeTop = lakeTop;
             this.surfaceCells = surfaceCells;
@@ -463,6 +473,8 @@ final class IslandWater {
             int level;
             int depth;
             int pours;
+            /** Whether it is part of the way down a cascade, whose drops have sheets of their own. */
+            boolean cascade;
         }
 
         final LongMap<Spot> spots = new LongMap<>();
@@ -521,9 +533,9 @@ final class IslandWater {
 
         /**
          * Where a column's water stands more than two blocks over its neighbour's, water pours down
-         * between them; and only a column with water all round it is more than a block deep.
+         * between them, a rapid one block wide (a cascade's own drops have theirs already); and only a column with water all round it is more than a block deep.
          */
-        void join() {
+        void join(List<Fall> rapids) {
             for (LongMap.Entry<Spot> e : new LongMap.Entries<Spot>(spots)) {
                 Spot s = e.value;
                 if (s.past > 0f) {
@@ -536,8 +548,13 @@ final class IslandWater {
                     if (o == null || o.past <= 0f && o.level < s.level) {
                         s.depth = 1;
                     }
-                    if (o != null && o.past <= 0f && s.level - o.level > 2) {
+                    if (o != null && o.past <= 0f && s.level - o.level > 2 && !(s.cascade && o.cascade)) {
                         o.pours = Math.max(o.pours, s.level);
+                        int ux = i == 0 ? 1 : i == 1 ? -1 : 0;
+                        int uz = i == 2 ? 1 : i == 3 ? -1 : 0;
+                        Fall rapid = rapid(x + 0.5f + 0.5f * ux, z + 0.5f + 0.5f * uz, ux, uz, s.level, o.level, 0.5f);
+                        rapid.lead = 0.05f;
+                        rapids.add(rapid);
                     }
                 }
             }
@@ -574,6 +591,10 @@ final class IslandWater {
                     float side = Math.abs(cx * uz - cz * ux);
                     if (t > t0 && t <= t1 && side <= hw + 2f) {
                         lay(bx, bz, side - hw, level, depth, pours);
+                        Spot s = spots.get(columnKey(bx, bz));
+                        if (s != null && s.level == level) {
+                            s.cascade = true;
+                        }
                     }
                 }
             }
@@ -587,8 +608,11 @@ final class IslandWater {
     /** Builds one island's water. */
     private static final class Builder {
         private final IslandProcessor island;
+        private final GardensShape gardens;
+        private final Floaters floaters;
         private final IslandShape shape;
         private final List<Fall> falls = new ArrayList<>();
+        private final List<Fall> rapids = new ArrayList<>();
         private final Map<Long, IntArray> runs = new HashMap<>();
         /** Every column with stream or pond water on it, and its level: x, z, level each. */
         private final IntArray wet = new IntArray();
@@ -605,6 +629,8 @@ final class IslandWater {
 
         Builder(long seed) {
             this.island = new IslandProcessor(seed, false);
+            this.gardens = new GardensShape(seed, island.shape());
+            this.floaters = new Floaters(seed);
             this.islands = ThreadLocal.withInitial(() -> new IslandProcessor(seed, false));
             this.shape = island.shape();
             for (int k = 0; k < IslandShape.LEDGES; k++) {
@@ -620,7 +646,7 @@ final class IslandWater {
             Map<Long, int[]> sorted = new HashMap<>();
             runs.forEach((k, v) -> sorted.put(k, sort(v)));
             falls.sort((a, b) -> Float.compare(b.flow, a.flow));
-            return new Hydrology(List.copyOf(falls), sorted, lakeTop, surfaceCells, distant(), lakes, ponds, springs,
+            return new Hydrology(List.copyOf(falls), List.copyOf(rapids), sorted, lakeTop, surfaceCells, distant(), lakes, ponds, springs,
                     streamBlocks);
         }
 
@@ -705,7 +731,7 @@ final class IslandWater {
          * so no water stands with its side bare.
          */
         private void dig(Channel channel) {
-            channel.join();
+            channel.join(rapids);
             long[] keys = channel.spots.keys().toArray().toArray();
             Arrays.sort(keys);
             int[][] made = new int[keys.length][];
@@ -1298,17 +1324,17 @@ final class IslandWater {
             channel.clearAhead(lip.x, lip.z, ux, uz, hw + Channel.BANK);
             int y = lip.level;
             float t = 0f;
-            while (t < CASCADE_REACH && y > IslandShape.FLOOR_Y + 2) {
+            while (t < CASCADE_REACH && y > IslandShape.FLOOR_Y) {
                 float nx = lip.x + ux * (t + 1f);
                 float nz = lip.z + uz * (t + 1f);
                 int ground = under(nx, nz, y, 6);
                 if (y - ground >= 3 && !covered(nx, nz, y)) {
-                    Fall fall = sheet(lip.x + ux * (t + 0.5f), lip.z + uz * (t + 0.5f), ux, uz, y, hw);
+                    Fall fall = sheet(lip.x + ux * (t + 0.5f), lip.z + uz * (t + 0.5f), ux, uz, y, hw, lip.flow);
                     if (fall != null) {
-                        fall.flow = lip.flow;
                         fall.level = k;
                         falls.add(fall);
-                        if (fall.frays || fall.bottom <= IslandShape.FLOOR_Y + 1) {
+                        clearPath(fall);
+                        if (fall.frays || fall.bottom <= IslandShape.FLOOR_Y + 1 || fall.adrift) {
                             return;
                         }
                         int land = fall.bottom - 1;
@@ -1330,10 +1356,37 @@ final class IslandWater {
                 }
                 int level = covered(nx, nz, y) ? y : Math.min(y, Math.max(ground, y - 6));
                 channel.step(lip.x, lip.z, ux, uz, t + 0.5f, t + 1.5f, hw, level, 1, y - level > 2 ? y : Integer.MIN_VALUE);
+                if (y - level > 2) {
+                    rapids.add(rapid(lip.x + ux * (t + 0.5f), lip.z + uz * (t + 0.5f), ux, uz, y, level, hw));
+                }
                 y = level;
                 t += 1f;
                 if (joins(nx, y, nz, k, lip.flow, hw + 1.5f)) {
                     return;
+                }
+            }
+        }
+
+        /** How far out from a lip scraps of an overhang are cleared out of the falling water's way, and how high up. */
+        private static final float PATH_OUT = 7f;
+        private static final int PATH_UP = 8;
+
+        /** Takes away what is left of an overhang just past a fall's lip: rock hanging in front of the water. */
+        private void clearPath(Fall f) {
+            float side = f.halfWidth + 1f;
+            float reach = side + PATH_OUT;
+            for (int z = (int) Math.floor(f.oz - reach); z <= f.oz + reach; z++) {
+                for (int x = (int) Math.floor(f.ox - reach); x <= f.ox + reach; x++) {
+                    float cx = x + 0.5f - f.ox;
+                    float cz = z + 0.5f - f.oz;
+                    float a = cx * f.ux + cz * f.uz;
+                    if (a <= 0f || a > PATH_OUT || Math.abs(cx * f.px + cz * f.pz) > side) {
+                        continue;
+                    }
+                    IslandProcessor.Column c = island.column(x, z, 1);
+                    if (!VoxelType.isSolid(island.typeAt(c, f.top + PATH_UP + 1, 1).id())) { // else it is a real roof
+                        run(x, z, AIR, f.top, f.top + PATH_UP);
+                    }
                 }
             }
         }
@@ -1353,16 +1406,44 @@ final class IslandWater {
         private int under(float x, float z, int y, int deep) {
             IslandProcessor.Column c = island.column((int) Math.floor(x), (int) Math.floor(z), 1);
             for (int yy = y; yy >= y - deep; yy--) {
-                if (VoxelType.isSolid(island.typeAt(c, yy, 1).id())) {
+                if (solid(c, yy)) {
                     return yy;
                 }
             }
             return y - deep - 1;
         }
 
+        /** Whether the ground is solid at height y of a column: the island's, or below its floor the Hanging Gardens'. */
+        private boolean solid(IslandProcessor.Column c, int y) {
+            return y >= IslandShape.FLOOR_Y ? VoxelType.isSolid(island.typeAt(c, y, 1).id()) : gardens.isRock(c.x, y, c.z);
+        }
+
+        /**
+         * How far a fall can come before its water has all turned to spray: further the more water
+         * there is, and never twice the same. What falls past the island's floor comes into the
+         * gardens' thin gravity, which can't hold a sheet together: it starts to part soon after
+         * and goes on thinning for a few hundred blocks.
+         */
+        private void dissipate(Fall f) {
+            int h = IslandShape.mix((int) f.ox, f.top, (int) f.oz);
+            float u = (h >>> 4 & 1023) / 1023f;
+            float v = (h >>> 16 & 1023) / 1023f;
+            float water = (float) Math.sqrt(f.flow / STREAM_MIN);
+            float reach = 230f + (70f + 60f * u) * water;
+            if (f.top - reach > IslandShape.FLOOR_Y) {
+                f.end = f.top - (int) reach;
+                f.fray = (int) (reach * (0.35f + 0.2f * v));
+            } else {
+                int below = (int) (90f + (110f + 110f * u) * water);
+                f.end = IslandShape.FLOOR_Y - below;
+                f.fray = (int) (below * (0.75f + 0.3f * v));
+            }
+        }
+
         /** The sheet leaving a lip at (x, z) and level y, or null if it would hit something almost at once. */
-        private Fall sheet(float x, float z, float ux, float uz, int y, float hw) {
+        private Fall sheet(float x, float z, float ux, float uz, int y, float hw, float flow) {
             Fall fall = new Fall();
+            fall.flow = flow;
             fall.top = y;
             fall.ox = x;
             fall.oz = z;
@@ -1372,13 +1453,13 @@ final class IslandWater {
             fall.pz = ux;
             fall.halfWidth = hw;
             // Follow the middle of the sheet down until it hits something.
-            int floor = Math.max(y - MAX_FALL, IslandShape.FLOOR_Y + 1);
-            fall.frays = floor == y - MAX_FALL;
-            fall.bottom = floor;
+            dissipate(fall);
+            fall.frays = true;
+            fall.bottom = fall.end;
             int cx = 0;
             int cz = 0;
             IslandProcessor.Column c = null;
-            for (int yy = y; yy >= floor; yy--) {
+            for (int yy = y; yy >= fall.end; yy--) {
                 float drop = y - yy;
                 float out = Fall.arc(drop) + Fall.thickness(drop) / 2f;
                 int bx = (int) Math.floor(x + ux * out);
@@ -1388,8 +1469,10 @@ final class IslandWater {
                     cz = bz;
                     c = island.column(bx, bz, 1);
                 }
-                if (VoxelType.isSolid(island.typeAt(c, yy, 1).id())) {
+                boolean floating = floaters.isSolid(bx, yy, bz);
+                if (floating || solid(c, yy)) {
                     fall.frays = false;
+                    fall.adrift = floating;
                     fall.bottom = yy + 1;
                     break;
                 }
@@ -1428,6 +1511,21 @@ final class IslandWater {
         }
     }
 
+    /** A step down from water at level {@code from} to water at {@code to}, past (x, z) along (ux, uz). */
+    private static Fall rapid(float x, float z, float ux, float uz, int from, int to, float halfWidth) {
+        Fall f = new Fall();
+        f.ox = x;
+        f.oz = z;
+        f.ux = ux;
+        f.uz = uz;
+        f.px = -uz;
+        f.pz = ux;
+        f.top = from;
+        f.bottom = to + 1;
+        f.halfWidth = halfWidth;
+        return f;
+    }
+
     /** Half the width of a stream carrying {@code flow} blocks² of rain. */
     static float streamHalfWidth(float flow) {
         return Math.min(7f, 0.6f + 0.9f * (float) Math.sqrt(flow / STREAM_MIN));
@@ -1443,7 +1541,6 @@ final class IslandWater {
     static void stamp(Hydrology hydrology, IslandShape shape, byte[] blocks, int baseX, int baseY, int baseZ, int fromRow,
                       int toRow) {
         long key = columnKey(Math.floorDiv(baseX, 32), Math.floorDiv(baseZ, 32));
-        byte air = VoxelType.AIR.id();
         int[] runs = hydrology.runs.get(key);
         for (int i = 0; runs != null && i < runs.length; i += 3) {
             int column = runs[i] & 1023;
@@ -1455,11 +1552,17 @@ final class IslandWater {
                     case WATER -> VoxelType.WATER;
                     case GRASS -> VoxelType.GRASS;
                     case DIRT -> VoxelType.DIRT;
-                    case RAPID -> VoxelType.FALLING_WATER;
+                    case RAPID -> VoxelType.WATERFALL; // drawn as a short sheet
                     default -> shape.rock(baseX + (column & 31), baseY + y, baseZ + (column >> 5));
                 }).id();
             }
         }
+        stampFalls(hydrology, blocks, baseX, baseY, baseZ, fromRow, toRow);
+    }
+
+    /** The part of {@link #stamp} that is falls: also for the layer below, which they fall on into. */
+    static void stampFalls(Hydrology hydrology, byte[] blocks, int baseX, int baseY, int baseZ, int fromRow, int toRow) {
+        byte air = VoxelType.AIR.id();
         int y0 = baseY + fromRow;
         int y1 = baseY + toRow - 1;
         int x1 = baseX + 31;

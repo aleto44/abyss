@@ -45,6 +45,8 @@ Four things run through the whole abyss and tie the layers into one system:
 - **The breath.** The abyss breathes in and out on a cycle, so wind runs down the shaft for a
   while, then up. The breath is driven by the boiling at the bottom (see the Boiler).
 
+What lives on each layer: [`ecology.md`](ecology.md).
+
 Each layer is its own adventure. Arriving in one, you can't see the next: something in the world
 hides it (a canopy, a cloud, a bend, a fungus shelf), never a wall of fog. Going on down should
 stay easy once you choose to: you drop through, you don't have to search for a way.
@@ -144,7 +146,7 @@ way back up is hard only because it is a long climb.
 ## The village
 
 A rudimentary village on the green slope between the pit's lip and the crater wall: proof that
-people live above the abyss.
+people live above the abyss. Its layout, buildings and people: [`town.md`](town.md).
 
 - **Why people live there:** artifacts are worth a fortune, and the leader pays for them.
 - **Why it's growing:** it is a gold-rush town, full of new arrivals, scaffolding and half-built

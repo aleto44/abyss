@@ -18,11 +18,11 @@ public final class WorldConstants {
     public static final int MAX_RENDER_RADIUS = 24;
 
     /**
-     * Background worker threads for generation and meshing. Leaves cores for the render
-     * thread, the GL driver thread and the OS.
+     * Background worker threads for generation and meshing: a quarter of the processor's threads,
+     * 2 to 4. Terrain loads somewhat later than with more, but loading never takes over the machine.
      */
     public static final int WORKER_THREADS =
-            Math.max(2, Math.min(10, Runtime.getRuntime().availableProcessors() - 3));
+            Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 4));
 
     private WorldConstants() {
     }

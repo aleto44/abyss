@@ -292,9 +292,10 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /**
      * Draws the shadow map for this frame (see {@link ShadowMap}): near chunks and, in the outer
      * cascades, distant terrain. Call before the scene target is bound; it leaves framebuffer 0
-     * bound and the viewport changed.
+     * bound and the viewport changed. {@code layout} is this frame's, as for {@link #render}.
      */
-    public void renderShadows(Camera camera) {
+    public void renderShadows(Camera camera, LodLayout layout) {
+        lod.setLayout(layout);
         shadowsDrawn = false;
         if (!shadowsOn) {
             return;

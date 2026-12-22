@@ -44,14 +44,19 @@ Blocks per second at any point, the sum of three parts:
 - **Each layer's drift**: a prevailing wind (7 on the surface, 4 over the Cloud Floor, 3 over
   Oceania, 1–1.5 in the forests and the Boiler, under 1 in the narrow places), dying away going
   down into the pit. Its direction veers slowly over minutes. Gusts are noise carried along with
-  the wind, so a gust crosses a meadow as a wave.
+  the wind, so a gust crosses a meadow as a wave. How far they have come is time × speed, so both
+  the speed and the direction they travel at are the layer's fixed ones: anything that varies
+  there is multiplied by up to an hour and throws the whole field about.
 - **The whirlpool's spin**: in its core and down the Drain the air turns with the water,
   anticlockwise from above, 5 a second at the Drain's wall, less towards the warning.
 
 What reads it now:
 
-- **Plants** lean and sway with the wind at the camera, more the stronger it blows, with waves
-  of gusts running across them downwind (`PlantRenderer`).
+- **Plants** (`PlantRenderer`) bend with the wind at the camera, eased over 2.5 s: broad gusts cross a
+  meadow at the wind's speed, each plant bowing in an arc as one passes and straightening behind it,
+  with a slight quiver of its own at a fixed pace. The gusts' way so far is added up frame by
+  frame. It used to be time × speed in the shader, and after some minutes of play the grass
+  shook, each small change of the wind jumping it by whole gusts.
 - **The debug overlay** (F3) and the `/breath` command show the stage, the flow, the time to the
   next eruption and the wind where you are; `/breath out|in|warning|eruption|lull` jumps the
   clock to a stage's start.

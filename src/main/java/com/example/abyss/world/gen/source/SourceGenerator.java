@@ -74,7 +74,7 @@ public final class SourceGenerator extends GridGenerator {
             }
             return VoxelType.AIR;
         }
-        if (open > -4f) {
+        if (open > -Math.max(4f, 1.6f * stride)) {
             // Lava running down the walls in streaks.
             float s = streaks.GetNoise((float) Math.atan2(z, x) * 40f, y / 60f);
             return s > 0.55f && y < CENTRE_Y + 200 ? VoxelType.LAVA : VoxelType.OBSIDIAN;

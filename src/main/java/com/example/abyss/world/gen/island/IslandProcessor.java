@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.island;
 import com.badlogic.gdx.utils.IntArray;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.LayerGenerator;
+import com.example.abyss.world.gen.Strands;
 import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.gen.FineShapes;
@@ -29,9 +30,10 @@ import com.example.abyss.world.voxel.VoxelType;
 public final class IslandProcessor implements LayerGenerator {
 
     private static final int SIZE = VoxelData.SIZE;
-    private static final int PAD = SIZE + 2;
     private static final int TREE_CELL = 7;
     private static final float TREE_MAX_CHANCE = 0.55f;
+    /** The coarsest voxels single trees show in; past it a forest is a canopy in whole voxels. */
+    private static final int TREE_MAX_STRIDE = 16;
     /** Furthest behind the pit's mean wall that the pit changes anything: its grottos. */
     private static final float PIT_REACH = IslandShape.GROTTO_MAX_DEPTH + 10f;
 
@@ -54,7 +56,29 @@ public final class IslandProcessor implements LayerGenerator {
         final float[] ledgeReach = new float[IslandShape.LEDGES];
         final float[] ledgeTop = new float[IslandShape.LEDGES];
         int ledgesKnown;
+        /** What hangs here (see strand), for voxels of size strandStride; 0: not looked up. */
+        int strand;
+        int strandStride;
         float ledgeSurface;
+        /** How far the rock's bands are shifted here; NaN until first needed. */
+        float bandShift;
+
+        /** Sets the position, height and slope and what follows from them, and forgets what was looked up. */
+        void place(int x, int z, float h, float slope) {
+            this.x = x;
+            this.z = z;
+            this.h = h;
+            this.slope = slope;
+            top = (int) Math.floor(h);
+            r = (float) Math.sqrt((double) x * x + (double) z * z);
+            float inv = 1f / Math.max(r, 1f);
+            dx = x * inv;
+            dz = z * inv;
+            rocky = top >= IslandShape.SEA_LEVEL && (slope > 1.25f || top > 560);
+            ledgesKnown = 0;
+            strandStride = 0;
+            bandShift = Float.NaN;
+        }
 
         /** Ground height: the top of the highest solid block is at floor(height). */
         public float height() {
@@ -65,16 +89,13 @@ public final class IslandProcessor implements LayerGenerator {
     private final IslandShape shape;
     private final Floaters floaters;
     private final int seed;
+    private final long worldSeed;
 
-    /** Heights of the chunk's columns plus a one-block border, for slopes. */
-    private final float[] heights = new float[PAD * PAD];
     private final Column[] columns = new Column[SIZE * SIZE];
     private final Column scratch = new Column();
 
-    /** Small direct-mapped cache of chunk column heights: a column of chunks shares them. */
-    private static final int CACHE_SLOTS = 64;
-    private final long[] cacheKeys = new long[CACHE_SLOTS];
-    private final float[][] cacheHeights = new float[CACHE_SLOTS][];
+    /** The grid of the columns last filled, which also keeps the columns just outside it. */
+    private ColumnGrid grid;
 
     /** The island's water (lakes, streams, waterfalls), stamped in after the ground; null while working it out. */
     private final IslandWater.Hydrology water;
@@ -89,10 +110,10 @@ public final class IslandProcessor implements LayerGenerator {
         this.shape = new IslandShape(seed);
         this.floaters = new Floaters(seed);
         this.seed = shape.seed();
+        this.worldSeed = seed;
         for (int i = 0; i < columns.length; i++) {
             columns[i] = new Column();
         }
-        java.util.Arrays.fill(cacheKeys, Long.MIN_VALUE);
     }
 
     public IslandShape shape() {
@@ -107,14 +128,11 @@ public final class IslandProcessor implements LayerGenerator {
         if (yStart >= toRow) {
             return;
         }
-        fillHeights(baseX, baseZ);
+        fillColumns(columns, baseX, baseZ, 1, SIZE);
         byte[] blocks = data.getBlocks();
         for (int lz = 0; lz < SIZE; lz++) {
             for (int lx = 0; lx < SIZE; lx++) {
                 Column c = columns[lz * SIZE + lx];
-                int p = (lz + 1) * PAD + (lx + 1);
-                describe(c, baseX + lx, baseZ + lz, heights[p],
-                        heights[p - 1], heights[p + 1], heights[p - PAD], heights[p + PAD], 1f);
                 for (int ly = yStart; ly < toRow; ly++) {
                     blocks[(ly << 10) | (lz << 5) | lx] = typeAt(c, baseY + ly, 1).id();
                 }
@@ -125,25 +143,6 @@ public final class IslandProcessor implements LayerGenerator {
         if (water != null) {
             IslandWater.stamp(water, shape, blocks, baseX, baseY, baseZ, yStart, toRow);
         }
-    }
-
-    private void fillHeights(int baseX, int baseZ) {
-        long key = ((long) baseX << 32) ^ (baseZ & 0xFFFFFFFFL);
-        int slot = (int) ((baseX / SIZE * 31L + baseZ / SIZE) & (CACHE_SLOTS - 1));
-        if (cacheKeys[slot] == key) {
-            System.arraycopy(cacheHeights[slot], 0, heights, 0, heights.length);
-            return;
-        }
-        for (int j = 0; j < PAD; j++) {
-            for (int i = 0; i < PAD; i++) {
-                heights[j * PAD + i] = shape.height(baseX - 1 + i, baseZ - 1 + j);
-            }
-        }
-        if (cacheHeights[slot] == null) {
-            cacheHeights[slot] = new float[heights.length];
-        }
-        System.arraycopy(heights, 0, cacheHeights[slot], 0, heights.length);
-        cacheKeys[slot] = key;
     }
 
     /** Columns for {@link #sample}, reused between calls. */
@@ -159,6 +158,10 @@ public final class IslandProcessor implements LayerGenerator {
             for (int col = 0; col < n * n; col++, i++) {
                 out[i] = typeAt(sampleColumns[col], wy, stride).id();
             }
+        }
+        if (stride > 1) { // at full detail only chunks grow trees, in fine blocks
+            sampleTrees(out, LayerGenerator.sampleCoord(baseX, stride, 0), LayerGenerator.sampleCoord(baseY, stride, 0),
+                    LayerGenerator.sampleCoord(baseZ, stride, 0), stride, n, fromRow, toRow);
         }
         floaters.stamp(out, LayerGenerator.sampleCoord(baseX, stride, 0), LayerGenerator.sampleCoord(baseY, stride, 0),
                 LayerGenerator.sampleCoord(baseZ, stride, 0), stride, n, fromRow, toRow);
@@ -227,10 +230,21 @@ public final class IslandProcessor implements LayerGenerator {
 
     /**
      * Fills {@code out} with the n × n columns at {@code (x0 + i * stride, z0 + j * stride)}
-     * (index j * n + i), for distant terrain: one height per column, slopes from the
-     * neighbours. Allocates the columns that are missing.
+     * (index j * n + i): one height per column, slopes from the neighbours. Allocates the
+     * columns that are missing. Chunks above and below share them through {@link ColumnGrid}.
      */
     public void fillColumns(Column[] out, int x0, int z0, int stride, int n) {
+        grid = ColumnGrid.find(worldSeed, x0, z0, stride, n);
+        if (grid != null) {
+            for (int i = 0; i < n * n; i++) {
+                if (out[i] == null) {
+                    out[i] = new Column();
+                }
+                grid.restore(i, out[i]);
+            }
+            return;
+        }
+        grid = new ColumnGrid(worldSeed, x0, z0, stride, n);
         int m = n + 2;
         if (gridHeights.length < m * m) {
             gridHeights = new float[m * m];
@@ -249,8 +263,28 @@ public final class IslandProcessor implements LayerGenerator {
                 int p = (j + 1) * m + (i + 1);
                 describe(c, x0 + i * stride, z0 + j * stride, gridHeights[p],
                         gridHeights[p - 1], gridHeights[p + 1], gridHeights[p - m], gridHeights[p + m], stride);
+                grid.keep(j * n + i, c);
             }
         }
+        grid.publish();
+    }
+
+    /** {@link #scratch} as the column at (x, z), just outside the grid last filled, whose spacing is {@code stride}. */
+    private Column outsideColumn(int x, int z, int stride) {
+        if (!grid.restoreOutside(x, z, scratch)) {
+            describe(scratch, x, z, shape.height(x, z),
+                    shape.height(x - stride, z), shape.height(x + stride, z),
+                    shape.height(x, z - stride), shape.height(x, z + stride), stride);
+            grid.keepOutside(scratch);
+        }
+        return scratch;
+    }
+
+    private VoxelType rock(Column c, int y) {
+        if (Float.isNaN(c.bandShift)) {
+            c.bandShift = shape.bandShift(c.x, c.z);
+        }
+        return shape.rock(y, c.bandShift);
     }
 
     private static void copyInto(Column a, Column b) {
@@ -268,27 +302,18 @@ public final class IslandProcessor implements LayerGenerator {
         b.angle = a.angle;
         b.ledgesKnown = a.ledgesKnown;
         b.ledgeSurface = a.ledgeSurface;
+        b.bandShift = a.bandShift;
         System.arraycopy(a.ledgeReach, 0, b.ledgeReach, 0, a.ledgeReach.length);
         System.arraycopy(a.ledgeTop, 0, b.ledgeTop, 0, a.ledgeTop.length);
     }
 
     private void describe(Column c, int x, int z, float h, float hxm, float hxp, float hzm, float hzp, float spacing) {
-        c.x = x;
-        c.z = z;
-        c.h = h;
-        c.top = (int) Math.floor(h);
         float gx = (hxp - hxm) / (2f * spacing);
         float gz = (hzp - hzm) / (2f * spacing);
-        c.slope = (float) Math.sqrt(gx * gx + gz * gz);
-        c.r = (float) Math.sqrt((double) x * x + (double) z * z);
-        float inv = 1f / Math.max(c.r, 1f);
-        c.dx = x * inv;
-        c.dz = z * inv;
+        c.place(x, z, h, (float) Math.sqrt(gx * gx + gz * gz));
         c.angle = (float) Math.atan2(z, x);
         c.pitR = shape.pitRadius(c.dx, c.dz);
-        c.ledgesKnown = 0;
         c.ledgeSurface = c.r < c.pitR + 40f ? shape.ledgeSurface(x, z) : 0f;
-        c.rocky = c.top >= IslandShape.SEA_LEVEL && (c.slope > 1.25f || c.top > 560);
         float trees = 0f;
         boolean land = c.top >= IslandShape.SEA_LEVEL + 3 && !c.rocky;
         if (land && c.r > c.pitR + 25f) {
@@ -306,7 +331,7 @@ public final class IslandProcessor implements LayerGenerator {
     /**
      * The block at height {@code y} of column {@code c}. {@code stride} is the size of a
      * distant-terrain voxel (1 for chunks): the top {@code stride} blocks count as the surface,
-     * and from 2 up, forest shows as leaves on the ground.
+     * and where voxels are too big for trees ({@link #sampleTrees}), forest shows as leaves on the ground.
      */
     public VoxelType typeAt(Column c, int y, int stride) {
         if (y > c.top) {
@@ -321,23 +346,23 @@ public final class IslandProcessor implements LayerGenerator {
         int depth = c.top - y;
         if (c.top < IslandShape.SEA_LEVEL) {
             if (depth < Math.max(3, stride)) {
-                return c.top >= -45 ? VoxelType.SAND : shape.rock(c.x, y, c.z);
+                return c.top >= -45 ? VoxelType.SAND : rock(c, y);
             }
-            return shape.rock(c.x, y, c.z);
+            return rock(c, y);
         }
         if (c.rocky) {
-            return shape.rock(c.x, y, c.z);
+            return rock(c, y);
         }
         if (c.top <= IslandShape.SEA_LEVEL + 2 && c.slope < 0.5f) {
-            return depth < Math.max(4, stride) ? VoxelType.SAND : shape.rock(c.x, y, c.z);
+            return depth < Math.max(4, stride) ? VoxelType.SAND : rock(c, y);
         }
         if (depth < stride || depth == 0) {
-            return stride > 1 && c.trees > 0.3f ? VoxelType.LEAVES : VoxelType.GRASS;
+            return stride > TREE_MAX_STRIDE && c.trees > 0.3f ? VoxelType.LEAVES : VoxelType.GRASS;
         }
         if (depth < 4) {
             return VoxelType.DIRT;
         }
-        return shape.rock(c.x, y, c.z);
+        return rock(c, y);
     }
 
     // ------------------------------------------------------------------ the pit
@@ -353,8 +378,8 @@ public final class IslandProcessor implements LayerGenerator {
         }
         float out = c.r < edge - 40f ? -40f : c.r > edge + 40f ? 40f : shape.wallDepth(c.x, y, c.z, c.r, c.pitR);
         if (out >= 0f) {
-            // Caves are too small to show in distant terrain.
-            if (stride == 1 && wallCave(c, y, c.r - edge)) {
+            // Further off they are too small to show.
+            if (stride <= 2 && wallCave(c, y, c.r - edge)) {
                 return VoxelType.AIR;
             }
             if (out < Math.max(1.5f, stride) && shape.vineCurtain(c.dx, c.dz, y)) {
@@ -366,7 +391,7 @@ public final class IslandProcessor implements LayerGenerator {
         if (ledge != null) {
             return ledge;
         }
-        return stride == 1 ? hanging(c, y, edge - c.r) : VoxelType.AIR;
+        return hanging(c, y, edge - c.r, stride);
     }
 
     /** Share of columns under a ledge in Forest Depths with a vine or root hanging from it. */
@@ -378,15 +403,18 @@ public final class IslandProcessor implements LayerGenerator {
      * from a few blocks under the top terraces to about 50 at the funnel's foot, so going down
      * the forest the hanging growth of the gardens below sets in.
      */
-    private VoxelType hanging(Column c, int y, float s) {
+    private VoxelType hanging(Column c, int y, float s, int stride) {
         if (y > Layer.FOREST_DEPTHS.getYStart() + 40 || s < 0f) {
             return VoxelType.AIR;
         }
-        int h = IslandShape.mix(IslandShape.mix(seed, c.x, 0x4A6), c.z);
-        if (((h >>> 4) & 1023) >= HANGING_SHARE * 1023f) {
+        if (c.strandStride != stride) {
+            c.strandStride = stride;
+            c.strand = Strands.longest(c.x, c.z, stride, this::strand);
+        }
+        if (c.strand == 0) {
             return VoxelType.AIR;
         }
-        float u = ((h >>> 14) & 1023) / 1023f;
+        float u = (c.strand - 1) / 1023f;
         int kFirst = Math.max(0, (int) Math.ceil((IslandShape.LEDGE_FIRST - (y + 260f)) / IslandShape.LEDGE_SPACING));
         int kLast = Math.min(IslandShape.LEDGES - 1, Math.floorDiv(IslandShape.LEDGE_FIRST + 60 - y, IslandShape.LEDGE_SPACING));
         for (int k = kFirst; k <= kLast; k++) {
@@ -400,10 +428,20 @@ public final class IslandProcessor implements LayerGenerator {
             float deep = IslandShape.smoothstep(Layer.FOREST_DEPTHS.getYStart() + 40, IslandShape.FLOOR_Y + 60, top);
             float length = 3f + u * (5f + 45f * deep);
             if (y < underside + 6f && y >= underside - length) {
-                return (h >>> 28) == 0 ? VoxelType.WOOD : VoxelType.VINE;
+                return (hangingHash(c.x, c.z) >>> 28) == 0 ? VoxelType.WOOD : VoxelType.VINE;
             }
         }
         return VoxelType.AIR;
+    }
+
+    private int hangingHash(int x, int z) {
+        return IslandShape.mix(IslandShape.mix(seed, x, 0x4A6), z);
+    }
+
+    /** What hangs in the column at (x, z): 0 for nothing, else 1 to 1024 for short to long. */
+    private int strand(int x, int z) {
+        int h = hangingHash(x, z);
+        return ((h >>> 4) & 1023) >= HANGING_SHARE * 1023f ? 0 : 1 + ((h >>> 14) & 1023);
     }
 
     /** First and last ledge levels whose rock can reach height y. */
@@ -483,12 +521,12 @@ public final class IslandProcessor implements LayerGenerator {
             }
             int depth = (int) Math.floor(top) - y;
             if (depth < Math.max(1, stride)) {
-                return stride > 1 && y < Layer.FOREST_DEPTHS.getYStart() ? VoxelType.LEAVES : VoxelType.GRASS;
+                return stride > TREE_MAX_STRIDE && y < Layer.FOREST_DEPTHS.getYStart() ? VoxelType.LEAVES : VoxelType.GRASS;
             }
             if (depth < 4) {
                 return VoxelType.DIRT;
             }
-            return shape.rock(c.x, y, c.z);
+            return rock(c, y);
         }
         return null;
     }
@@ -553,19 +591,12 @@ public final class IslandProcessor implements LayerGenerator {
                 Column c = treeColumn(px, pz, baseX, baseZ);
                 float chanceRoll = ((hash >>> 20) & 1023) / 1023f;
                 for (int k = kFirst; k <= kLast; k++) {
-                    knowLedge(c, k);
-                    float ledge = c.ledgeReach[k];
-                    if (ledge < 20f) {
+                    int ground = ledgeTreeGround(c, k);
+                    if (ground == Integer.MIN_VALUE) {
                         continue;
                     }
-                    int level = IslandShape.ledgeLevel(k);
-                    float s = IslandShape.wallRadius(level, c.pitR) - c.r;
-                    if (s < 0f || s > ledge * 0.85f - 8f) {
-                        continue;
-                    }
-                    int ground = (int) Math.floor(ledgeTopAt(c, k, s));
                     boolean forest = ground < Layer.FOREST_DEPTHS.getYStart();
-                    if (chanceRoll >= (forest ? 0.75f : 0.2f)) {
+                    if (chanceRoll >= (forest ? FOREST_CHANCE : LEDGE_CHANCE)) {
                         continue;
                     }
                     if (shape.wallDepth(px, ground + 1, pz, c.r, c.pitR) >= 0f) {
@@ -574,25 +605,50 @@ public final class IslandProcessor implements LayerGenerator {
                     if (water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))) {
                         continue; // in the water or on its bank
                     }
-                    int trunk;
-                    int thick;
-                    float radius;
-                    if (forest) {
-                        // The deeper, the bigger: towards the funnel's foot gravity starts to thin
-                        // (see Floaters) and the trees grow tall and broad.
-                        float deep = IslandShape.smoothstep(Layer.FOREST_DEPTHS.getYStart(), IslandShape.FLOOR_Y + 60, ground);
-                        trunk = 9 + (hash >>> 25) % 10 + (int) (16f * deep);
-                        thick = deep > 0.55f ? 3 : (hash & 1) == 0 ? 2 : 1;
-                        radius = 3.8f + ((hash >>> 28) & 3) * 0.8f + 2.5f * deep;
-                    } else {
-                        trunk = 4 + (hash >>> 25) % 4;
-                        thick = 1;
-                        radius = 2.3f + ((hash >>> 28) & 3) * 0.45f;
-                    }
-                    drawTree(blocks, baseX, baseY, baseZ, px, ground, pz, trunk, thick, radius, hash);
+                    float deep = depthInForest(ground);
+                    drawTree(blocks, baseX, baseY, baseZ, px, ground, pz, ledgeTrunk(hash, forest, deep),
+                            ledgeThickness(hash, forest, deep), ledgeCrown(hash, forest, deep), hash);
                 }
             }
         }
+    }
+
+    /** The share of cells with a tree on a ledge of Forest Depths, and on one of The Edge. */
+    private static final float FOREST_CHANCE = 0.75f;
+    private static final float LEDGE_CHANCE = 0.2f;
+
+    /** The block a tree at column c would stand on on ledge k, or MIN_VALUE where none can. */
+    private int ledgeTreeGround(Column c, int k) {
+        knowLedge(c, k);
+        float ledge = c.ledgeReach[k];
+        if (ledge < 20f) {
+            return Integer.MIN_VALUE;
+        }
+        float s = IslandShape.wallRadius(IslandShape.ledgeLevel(k), c.pitR) - c.r;
+        if (s < 0f || s > ledge * 0.85f - 8f) {
+            return Integer.MIN_VALUE;
+        }
+        return (int) Math.floor(ledgeTopAt(c, k, s));
+    }
+
+    /**
+     * How deep in Forest Depths, 0 to 1. The deeper, the bigger the trees: towards the funnel's
+     * foot gravity starts to thin (see Floaters) and they grow tall and broad.
+     */
+    private static float depthInForest(int ground) {
+        return IslandShape.smoothstep(Layer.FOREST_DEPTHS.getYStart(), IslandShape.FLOOR_Y + 60, ground);
+    }
+
+    private static int ledgeTrunk(int hash, boolean forest, float deep) {
+        return forest ? 9 + (hash >>> 25) % 10 + (int) (16f * deep) : 4 + (hash >>> 25) % 4;
+    }
+
+    private static int ledgeThickness(int hash, boolean forest, float deep) {
+        return !forest ? 1 : deep > 0.55f ? 3 : (hash & 1) == 0 ? 2 : 1;
+    }
+
+    private static float ledgeCrown(int hash, boolean forest, float deep) {
+        return forest ? 3.8f + ((hash >>> 28) & 3) * 0.8f + 2.5f * deep : 2.3f + ((hash >>> 28) & 3) * 0.45f;
     }
 
     /**
@@ -658,6 +714,168 @@ public final class IslandProcessor implements LayerGenerator {
         }
     }
 
+    /**
+     * The trees for distant terrain, the same ones {@link #placeTrees} grows, so a forest seen
+     * from across the pit is the one you walk into, up to {@value #TREE_MAX_STRIDE}-block voxels; past
+     * that a broken canopy over the forested ledges. (ox, oy, oz) is the grid's first voxel. A tree stands on the ground the
+     * voxel column it is in shows, which also saves working out the exact ground.
+     */
+    private void sampleTrees(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow) {
+        int y0 = oy + fromRow * stride;
+        int y1 = oy + (toRow - 1) * stride;
+        // Ledge tops with trees reaching into these rows.
+        int kFirst = firstLedge(y1 + stride + 20);
+        int kLast = lastLedge(y0 - stride - 50);
+        if (stride > TREE_MAX_STRIDE) {
+            sampleCanopy(out, oy, stride, n, fromRow, toRow, kFirst, kLast);
+            return;
+        }
+        int reach = 12;
+        int c0x = Math.floorDiv(ox - stride - reach, TREE_CELL);
+        int c1x = Math.floorDiv(ox + n * stride + reach, TREE_CELL);
+        int c0z = Math.floorDiv(oz - stride - reach, TREE_CELL);
+        int c1z = Math.floorDiv(oz + n * stride + reach, TREE_CELL);
+        for (int cz = c0z; cz <= c1z; cz++) {
+            for (int cx = c0x; cx <= c1x; cx++) {
+                int hash = IslandShape.mix(seed, cx, cz);
+                int ledgeHash = IslandShape.mix(IslandShape.mix(seed, 0x1ED6E), cx, cz);
+                float chance = ((hash >>> 20) & 1023) / 1023f;
+                if (chance < TREE_MAX_CHANCE) {
+                    int px = cx * TREE_CELL + (hash >>> 4) % TREE_CELL;
+                    int pz = cz * TREE_CELL + (hash >>> 12) % TREE_CELL;
+                    Column c = distantColumn(px, pz, ox, oz, stride, n);
+                    if (chance < c.trees * TREE_MAX_CHANCE && c.top <= y1 + stride && c.top >= y0 - stride - 16
+                            && (water == null || !water.touches(px, c.top, pz))) {
+                        distantTree(out, ox, oy, oz, stride, n, fromRow, toRow, px, c.top, pz, 4 + (hash >>> 25) % 4, 1,
+                                2.3f + ((hash >>> 28) & 3) * 0.45f, IslandShape.mix(hash, 1));
+                    }
+                }
+                float roll = ((ledgeHash >>> 20) & 1023) / 1023f;
+                if (kFirst > kLast || roll >= FOREST_CHANCE) {
+                    continue;
+                }
+                int px = cx * TREE_CELL + (ledgeHash >>> 4) % TREE_CELL;
+                int pz = cz * TREE_CELL + (ledgeHash >>> 12) % TREE_CELL;
+                if ((double) px * px + (double) pz * pz > IslandShape.PIT_RADIUS * 1.1 * IslandShape.PIT_RADIUS * 1.1) {
+                    continue;
+                }
+                Column c = distantColumn(px, pz, ox, oz, stride, n);
+                for (int k = kFirst; k <= kLast; k++) {
+                    int ground = ledgeTreeGround(c, k);
+                    if (ground == Integer.MIN_VALUE) {
+                        continue;
+                    }
+                    boolean forest = ground < Layer.FOREST_DEPTHS.getYStart();
+                    if (roll >= (forest ? FOREST_CHANCE : LEDGE_CHANCE)
+                            || shape.wallDepth(c.x, ground + 1, c.z, c.r, c.pitR) >= 0f
+                            || water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))) {
+                        continue;
+                    }
+                    float deep = depthInForest(ground);
+                    distantTree(out, ox, oy, oz, stride, n, fromRow, toRow, px, ground, pz, ledgeTrunk(ledgeHash, forest, deep),
+                            ledgeThickness(ledgeHash, forest, deep), ledgeCrown(ledgeHash, forest, deep),
+                            IslandShape.mix(ledgeHash, 1));
+                }
+            }
+        }
+    }
+
+    /** Forest in voxels too big for a tree: leaves over most of the forested ledges, as high as the trees there. */
+    private void sampleCanopy(byte[] out, int oy, int stride, int n, int fromRow, int toRow, int kFirst, int kLast) {
+        for (int k = kFirst; k <= kLast; k++) {
+            for (int col = 0; col < n * n; col++) {
+                Column c = sampleColumns[col];
+                if (c.r > IslandShape.PIT_RADIUS * 1.1f) {
+                    continue;
+                }
+                int ground = ledgeTreeGround(c, k);
+                if (ground == Integer.MIN_VALUE || ground >= Layer.FOREST_DEPTHS.getYStart()
+                        || ((IslandShape.mix(seed, c.x, c.z) >>> 9) & 1023) / 1023f >= FOREST_CHANCE) {
+                    continue;
+                }
+                float deep = depthInForest(ground);
+                float top = ground + 17f + 18f * deep;
+                for (int row = fromRow; row < toRow; row++) {
+                    int y = oy + row * stride;
+                    int i = row * n * n + col;
+                    if (y > ground && y <= top && out[i] == VoxelType.AIR.id()) {
+                        out[i] = VoxelType.LEAVES.id();
+                    }
+                }
+            }
+        }
+    }
+
+    /** The distant column holding (x, z): the grid's own, or for one outside it the one a neighbour's grid has there. */
+    private Column distantColumn(int x, int z, int ox, int oz, int stride, int n) {
+        int half = stride / 2;
+        int i = Math.floorDiv(x - (ox - half), stride);
+        int j = Math.floorDiv(z - (oz - half), stride);
+        if (i >= 0 && i < n && j >= 0 && j < n) {
+            return sampleColumns[j * n + i];
+        }
+        return outsideColumn(ox + i * stride, oz + j * stride, stride);
+    }
+
+    /** One tree in distant voxels. */
+    private static void distantTree(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow,
+                                    int px, int ground, int pz, int trunk, int thick, float radius, int hash) {
+        int crownY = ground + trunk;
+        float r = radius;
+        float ry = radius * 0.85f;
+        int nn = n * n;
+        int half = stride / 2;
+        int an = Math.floorDiv(px - (ox - half), stride);
+        int bn = Math.floorDiv(pz - (oz - half), stride);
+        boolean inGrid = an >= 0 && an < n && bn >= 0 && bn < n;
+        int row0 = Math.max(fromRow, (int) Math.ceil((crownY - ry - oy) / stride));
+        int row1 = Math.min(toRow - 1, (int) Math.floor((crownY + ry - oy) / stride));
+        int b0 = Math.max(0, (int) Math.ceil((pz - r - oz) / stride));
+        int b1 = Math.min(n - 1, (int) Math.floor((pz + r - oz) / stride));
+        int a0 = Math.max(0, (int) Math.ceil((px - r - ox) / stride));
+        int a1 = Math.min(n - 1, (int) Math.floor((px + r - ox) / stride));
+        byte air = VoxelType.AIR.id();
+        for (int row = row0; row <= row1; row++) {
+            float dy = (oy + row * stride - crownY) / ry;
+            for (int b = b0; b <= b1; b++) {
+                float dz = (oz + b * stride - pz) / r;
+                for (int a = a0; a <= a1; a++) {
+                    float dx = (ox + a * stride - px) / r;
+                    int i = row * nn + b * n + a;
+                    float d = dx * dx + dy * dy + dz * dz;
+                    if (d <= 1f && (d <= 0.45f || (IslandShape.mix(hash, a * 31 + b, row) & 3) != 0) && out[i] == air) {
+                        out[i] = VoxelType.LEAVES.id();
+                    }
+                }
+            }
+        }
+        if (!inGrid) {
+            return;
+        }
+        // Voxels about as big as crowns: a tree has the one its crown's middle is in as often as the
+        // crown would fill it seen from above, so there is as much forest and as many gaps in it.
+        if (((hash >>> 3) & 1023) / 1023f * stride * stride < 3.14159f * radius * radius) {
+            int row = Math.floorDiv(crownY - (oy - half), stride);
+            if (row >= fromRow && row < toRow) {
+                int i = row * nn + bn * n + an;
+                if (out[i] == air || out[i] == VoxelType.GRASS.id()) {
+                    out[i] = VoxelType.LEAVES.id();
+                }
+            }
+        }
+        // And as many trunks as cover what the trees' do.
+        if (((hash >>> 13) & 1023) / 1023f * stride > 1.6f * thick) {
+            return;
+        }
+        for (int row = fromRow; row < toRow; row++) {
+            int y = oy + row * stride;
+            int i = row * nn + bn * n + an;
+            if (y > ground && y <= crownY - ry && out[i] == air) {
+                out[i] = VoxelType.WOOD.id();
+            }
+        }
+    }
+
     /** The column under a tree, from the chunk's own columns when it is inside the chunk. */
     private Column treeColumn(int x, int z, int baseX, int baseZ) {
         int lx = x - baseX;
@@ -665,10 +883,7 @@ public final class IslandProcessor implements LayerGenerator {
         if (lx >= 0 && lx < SIZE && lz >= 0 && lz < SIZE) {
             return columns[lz * SIZE + lx];
         }
-        describe(scratch, x, z, shape.height(x, z),
-                shape.height(x - 1, z), shape.height(x + 1, z),
-                shape.height(x, z - 1), shape.height(x, z + 1), 1f);
-        return scratch;
+        return outsideColumn(x, z, 1);
     }
 
     private static void set(byte[] blocks, int lx, int ly, int lz, VoxelType type, boolean overwrite) {

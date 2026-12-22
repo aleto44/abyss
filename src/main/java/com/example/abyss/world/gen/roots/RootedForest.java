@@ -2026,12 +2026,8 @@ public final class RootedForest {
                         }
                         float edge = top - BrokenEnd.splinter(seed, ang, in, r - in, 0.3f * big);
                         if (r < outer && h <= edge) {
-                            if (stride > 1) {
-                                out[idx] = dead;
-                                continue;
-                            }
                             float depth = outer - r;
-                            if (depth < 0.3f * wallW && BrokenEnd.crack(seed, ang * outer, h, 0.07f)) {
+                            if (stride == 1 && depth < 0.3f * wallW && BrokenEnd.crack(seed, ang * outer, h, 0.07f)) {
                                 out[idx] = air;
                                 continue;
                             }
@@ -2040,9 +2036,9 @@ public final class RootedForest {
                                 continue;
                             }
                             byte w;
-                            if (r - in < 2.5f) {
+                            if (r - in < Math.max(2.5f, stride) && depth > stride) {
                                 w = rotW;
-                            } else if (depth < 2.5f) {
+                            } else if (depth < Math.max(2.5f, stride)) {
                                 float mossLine = 0.1f * tall + 0.12f * tall * heap;
                                 int patch = GridGenerator.mix(seed ^ 0xB4C, Math.round(ang * outer / 9f), Math.round(h / 12f));
                                 if (h < mossLine && (patch & 3) != 0) {
@@ -2087,7 +2083,7 @@ public final class RootedForest {
             float l2 = Math.max(1e-4f, dx * dx + dy * dy + dz * dz);
             float minR = stride > 1 ? 0.5f * stride : 0f;
             byte bark = f.mats[i];
-            boolean skin = stride == 1 && f.kind[i] != BARK && m >= 3f;
+            boolean skin = f.kind[i] != BARK && m >= 3f;
             boolean tube = f.kind[i] == TUBE;
             int h = f.hash[i];
             byte moss = VoxelType.MOSS.id();
@@ -2136,13 +2132,14 @@ public final class RootedForest {
                         if (VoxelType.isGlowing(out[idx])) {
                             continue;
                         }
-                        if (decay && stride == 1) {
+                        if (decay) {
                             float arc = (theta + 3.1416f) * r;
-                            if (q2 > (0.65f * r) * (0.65f * r) && BrokenEnd.crack(h, arc, along, 0.05f)) {
+                            if (stride == 1 && q2 > (0.65f * r) * (0.65f * r) && BrokenEnd.crack(h, arc, along, 0.05f)) {
                                 continue; // split along the grain
                             }
                             byte w;
-                            if (q2 > (r - 2.2f) * (r - 2.2f)) {
+                            float bare = stride == 1 ? r - 2.2f : Math.max(0.82f * r, r - stride);
+                            if (q2 > bare * bare) {
                                 int strip = (int) Math.floor(arc / 4f);
                                 int peel = GridGenerator.mix(h ^ 0xB4D, strip, (int) Math.floor(along / 28f
                                         + GridGenerator.unit(GridGenerator.mix(h, strip), 0)));
@@ -2161,10 +2158,11 @@ public final class RootedForest {
                             continue;
                         }
                         byte w = bark;
-                        if (skin && q2 > (r - 1.4f) * (r - 1.4f)) {
-                            int wx = ox + a;
-                            int wy = oy + c;
-                            int wz = oz + b;
+                        float under = Math.max(0f, r - Math.max(1.4f, stride));
+                        if (skin && q2 > under * under) {
+                            int wx = ox + a * stride;
+                            int wy = oy + c * stride;
+                            int wz = oz + b * stride;
                             if (qy > 0.45f * r && (GridGenerator.mix(h, wx >> 2, wz >> 2) & 3) == 0) {
                                 w = moss;
                             } else if ((GridGenerator.mix(h ^ 0x5EED, wx >> 2, wy >> 2, wz >> 2) & 15) == 0) {
@@ -2350,8 +2348,8 @@ public final class RootedForest {
                         if (VoxelType.isGlowing(cur) || isWood(cur)) {
                             continue;
                         }
-                        boolean top = stride == 1 && dy > 0.55f * ry && q > 0.75f * lump * lump
-                                && (GridGenerator.mix(h, (ox + a) >> 2, (oz + b) >> 2) & 1) == 0;
+                        boolean top = dy > 0.55f * ry && q > 0.75f * lump * lump
+                                && (GridGenerator.mix(h, (ox + a * stride) >> 2, (oz + b * stride) >> 2) & 1) == 0;
                         out[idx] = top ? moss : stone;
                     }
                 }
@@ -2366,8 +2364,14 @@ public final class RootedForest {
         private void leaf(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow, int i) {
             float r = f.ra[i];
             float ry = r * f.rb[i];
-            if (stride > 1 && r < 0.4f * stride) {
-                return;
+            boolean lone = stride > 1 && r < 0.5f * stride;
+            if (lone) {
+                // Clumps smaller than a voxel: as many voxels as cover what the clumps do.
+                if (GridGenerator.unit(GridGenerator.mix(f.hash[i], 0x1EAF), 0) * stride * stride >= 3.14159f * r * r) {
+                    return;
+                }
+                r = 0.5f * stride;
+                ry = r;
             }
             int a0 = Math.max(0, (int) Math.ceil((f.ax[i] - r - ox) / stride));
             int a1 = Math.min(n - 1, (int) Math.floor((f.ax[i] + r - ox) / stride));
@@ -2388,7 +2392,7 @@ public final class RootedForest {
                     for (int a = a0; a <= a1; a++) {
                         float dx = ox + a * stride - f.ax[i];
                         float q = (dx * dx + dz * dz) * ir2 + fy;
-                        if (q > 1f) {
+                        if (q > 1f && !lone) {
                             continue;
                         }
                         // A ragged edge: the outer shell is patchy.

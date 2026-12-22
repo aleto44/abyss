@@ -10,6 +10,7 @@ import com.example.abyss.world.gen.source.SourceGenerator;
 import com.example.abyss.world.gen.splinters.SplintersGenerator;
 import com.example.abyss.world.gen.throat.ThroatGenerator;
 import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.mesh.GreedyMesher;
 import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelData;
 
@@ -79,6 +80,20 @@ public class ProceduralGenerator {
     }
 
     /**
+     * The same, with thin things made of smaller cubes (nets): where one runs, the voxel is
+     * {@code FINE} and its 4×4×4 cubes, a quarter of the voxel each, go to {@code cubes}. Without
+     * it such voxels are left as air.
+     */
+    public int sampleCoarse(int baseX, int baseY, int baseZ, int stride, byte[] out, FineGrid cubes) {
+        cubes.begin(baseX, baseY, baseZ);
+        try {
+            return sample(baseX, baseY, baseZ, stride, 34, out);
+        } finally {
+            FineGrid.end();
+        }
+    }
+
+    /**
      * The coarse voxels one level coarser than a chunk's own, just around it: 18³ voxels of
      * {@code 2 * stride} blocks (x fastest, then z, then y) starting one voxel below block
      * {@code (baseX, baseY, baseZ)}, where {@code stride} is the chunk's own voxel size (1 for a
@@ -86,6 +101,21 @@ public class ProceduralGenerator {
      */
     public void sampleCoarser(int baseX, int baseY, int baseZ, int stride, byte[] out) {
         sample(baseX, baseY, baseZ, stride * 2, COARSER_SIZE, out);
+    }
+
+    /** Voxels {@link #sampleAround} goes past each side of a distant chunk: enough for its light ({@code Openness}), at least one. */
+    public static int aroundMargin(int stride) {
+        return stride > GreedyMesher.DARK_MAX_STRIDE ? 1 : (GreedyMesher.LIGHT_REACH + 2 * stride - 1) / (2 * stride);
+    }
+
+    /**
+     * As {@link #sampleCoarser} for a distant chunk, but {@link #aroundMargin} voxels past each side:
+     * {@code 16 + 2 * margin} voxels an axis.
+     */
+    public void sampleAround(int baseX, int baseY, int baseZ, int stride, byte[] out) {
+        int margin = aroundMargin(stride);
+        int back = (margin - 1) * 2 * stride;
+        sample(baseX - back, baseY - back, baseZ - back, stride * 2, 16 + 2 * margin, out);
     }
 
     private int sample(int baseX, int baseY, int baseZ, int stride, int n, byte[] out) {

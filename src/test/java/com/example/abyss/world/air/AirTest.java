@@ -63,4 +63,19 @@ class AirTest {
         wind.at(30f, Layer.THE_DRAIN.getYStart() - 400, 0f, 0.45f * P, w);
         assertTrue(w[2] > 2f, "spin: " + w[2]);
     }
+
+    @Test
+    void lateInTheHourTheWindStillChangesSmoothly() {
+        // The gusts' way so far grows with the time: nothing that varies may multiply it.
+        Wind wind = new Wind(42);
+        float[] a = new float[3];
+        float[] b = new float[3];
+        for (int i = 0; i < 300; i++) {
+            float t = 3300f + 0.5f * i;
+            float y = i % 2 == 0 ? 80f : -150f; // the island, and the Edge where the wind dies away going down
+            wind.at(1200f, y, 40f, t, a);
+            wind.at(1200f, y - 1f, 40f, t + 0.1f, b);
+            assertTrue(Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.35f, "the wind jumps at " + t + " s");
+        }
+    }
 }

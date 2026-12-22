@@ -23,7 +23,7 @@ import com.example.abyss.world.voxel.VoxelType;
  *       be climbed.</li>
  * </ul>
  * At its top and bottom the tube is exactly round, so it meets the gardens' foot and the Cloud
- * Floor's ceiling. Distant terrain leaves out hollows and nets.
+ * Floor's ceiling. Distant terrain leaves out hollows, and nets past {@value #NET_MAX_STRIDE}-block voxels.
  */
 public final class ThroatGenerator extends GridGenerator {
 
@@ -136,7 +136,7 @@ public final class ThroatGenerator extends GridGenerator {
     protected VoxelType block(int col, int x, int y, int z, int stride) {
         float r = colR[col];
         if (r < RADIUS * 0.8f) {
-            return stride == 1 ? net(col, x, y, z) : VoxelType.AIR;
+            return net(x, y, z, stride);
         }
         if (cave != null) {
             VoxelType inside = inCave(cave, x + 0.5f, y, z + 0.5f);
@@ -149,7 +149,7 @@ public final class ThroatGenerator extends GridGenerator {
         }
         float into = r - wall(colAngle[col]) - 3.5f * shaping(y) * polish.GetNoise(x, y * 0.6f, z);
         if (into < 0f) {
-            return stride == 1 ? net(col, x, y, z) : VoxelType.AIR;
+            return net(x, y, z, stride);
         }
         if (stride == 1 && into < 5f && hollow(colAngle[col], y, into)) {
             return VoxelType.AIR;
@@ -229,19 +229,29 @@ public final class ThroatGenerator extends GridGenerator {
     private static final float RING = 0.18f;
     /** How far a block's centre can be from a strand passing through it. */
     private static final float BLOCK_SLACK = 0.87f;
+    /** Largest distant voxels nets are drawn in; past that a strand is well under a pixel wide. */
+    private static final int NET_MAX_STRIDE = 4;
 
     /**
      * Block (x, y, z) in the open tube: {@code FINE} where a net's strand passes through it,
-     * else air. Its cubes come from {@link #fineCube}.
+     * else air. Its cubes come from {@link #fineCube}. The same in distant voxels, or the net would be
+     * a lattice of voxels several times as thick as its strands.
      */
-    private VoxelType net(int col, int x, int y, int z) {
-        return strand(x + 0.5f, y + 0.5f, z + 0.5f, BLOCK_SLACK) ? VoxelType.FINE : VoxelType.AIR;
+    private VoxelType net(int x, int y, int z, int stride) {
+        if (stride > NET_MAX_STRIDE) {
+            return VoxelType.AIR;
+        }
+        float middle = stride == 1 ? 0.5f : 0f; // a distant sample is its voxel's middle already
+        return strand(x + middle, y + middle, z + middle, BLOCK_SLACK * stride) ? VoxelType.FINE : VoxelType.AIR;
     }
 
     @Override
-    protected VoxelType fineCube(int col, float x, float y, float z) {
-        return strand(x, y, z, 0f) ? VoxelType.SILK : VoxelType.AIR;
+    protected VoxelType fineCube(int col, float x, float y, float z, int stride) {
+        // Cubes half a block wide catch the strand if it passes near their middle, so it doesn't break up.
+        return strand(x, y, z, stride == 1 ? 0f : SLACK_PER_STRIDE * stride) ? VoxelType.SILK : VoxelType.AIR;
     }
+
+    private static final float SLACK_PER_STRIDE = 0.06f;
 
     /**
      * Whether (x, y, z) is within {@code slack} of a strand of a net: spokes and rings of silk,

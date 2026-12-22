@@ -75,7 +75,7 @@ public abstract class GridGenerator implements LayerGenerator {
             }
         }
         columns(ox, oy, oz, stride, n, fromRow, toRow);
-        FineGrid fine = stride == 1 ? FineGrid.active() : null;
+        FineGrid fine = FineGrid.active();
         byte fineId = VoxelType.FINE.id();
         for (int c = fromRow; c < toRow; c++) {
             int y = oy + c * stride;
@@ -84,10 +84,15 @@ public abstract class GridGenerator implements LayerGenerator {
             for (int col = 0; col < n * n; col++, i++) {
                 byte id = block(col, colX[col], y, colZ[col], stride).id();
                 if (id == fineId) {
-                    if (fine == null) {
+                    if (fine == null || stride > 1 && !inside(c, col, n)) {
                         id = VoxelType.AIR.id();
+                    } else if (stride > 1) {
+                        int index = (c - 1) << 10 | (col / n - 1) << 5 | (col % n - 1);
+                        fillCubes(fine, fine.freshSample(out, i, index), col, colX[col] - stride / 2,
+                                y - stride / 2, colZ[col] - stride / 2, stride);
+                        continue;
                     } else {
-                        fillCubes(out, i, fine, col, colX[col], y, colZ[col]);
+                        fillCubes(fine, fine.fresh(out, i), col, colX[col], y, colZ[col], 1);
                         continue;
                     }
                 }
@@ -110,21 +115,29 @@ public abstract class GridGenerator implements LayerGenerator {
 
     /**
      * For a block {@link #block} made {@code FINE}: the material of the quarter-block cube
-     * centred at world (x, y, z), in grid column {@code col}.
+     * centred at world (x, y, z), in grid column {@code col}; in distant terrain, of the cube a quarter
+     * of a voxel wide.
      */
-    protected VoxelType fineCube(int col, float x, float y, float z) {
+    protected VoxelType fineCube(int col, float x, float y, float z, int stride) {
         return VoxelType.AIR;
     }
 
-    private void fillCubes(byte[] out, int i, FineGrid fine, int col, int x, int y, int z) {
-        int slot = fine.fresh(out, i);
+    /** Whether a distant sample lies in the chunk itself, not in the border round it. */
+    private static boolean inside(int c, int col, int n) {
+        int a = col % n;
+        int b = col / n;
+        return a > 0 && a < n - 1 && b > 0 && b < n - 1 && c > 0 && c < n - 1;
+    }
+
+    private void fillCubes(FineGrid fine, int slot, int col, int x, int y, int z, int stride) {
+        float cube = stride * FineBlocks.CUBE;
         for (int sy = 0; sy < FineBlocks.N; sy++) {
-            float cy = y + (sy + 0.5f) * FineBlocks.CUBE;
+            float cy = y + (sy + 0.5f) * cube;
             for (int sz = 0; sz < FineBlocks.N; sz++) {
-                float cz = z + (sz + 0.5f) * FineBlocks.CUBE;
+                float cz = z + (sz + 0.5f) * cube;
                 for (int sx = 0; sx < FineBlocks.N; sx++) {
-                    float cx = x + (sx + 0.5f) * FineBlocks.CUBE;
-                    fine.set(slot, FineBlocks.sub(sx, sy, sz), fineCube(col, cx, cy, cz).id());
+                    float cx = x + (sx + 0.5f) * cube;
+                    fine.set(slot, FineBlocks.sub(sx, sy, sz), fineCube(col, cx, cy, cz, stride).id());
                 }
             }
         }

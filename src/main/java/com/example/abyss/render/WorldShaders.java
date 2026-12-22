@@ -95,6 +95,17 @@ final class WorldShaders {
         };
     }
 
+    /** GLSL telling the blocks that are solid but drawn see-through (vines, crystal, silk) from the rest. */
+    private static String solidSeeThrough() {
+        StringBuilder test = new StringBuilder("bool isSolidSeeThrough(int m) {\n    return false");
+        for (int id = 0; id < VoxelType.count(); id++) {
+            if (VoxelType.isSolid(id) && !VoxelType.isOpaque(id)) {
+                test.append(" || m == ").append(id);
+            }
+        }
+        return test.append(";\n}\n").toString();
+    }
+
     private static String patternTable() {
         StringBuilder table = new StringBuilder("const int PATTERN[").append(VoxelType.count()).append("] = int[](");
         for (int id = 0; id < VoxelType.count(); id++) {
@@ -159,6 +170,22 @@ final class WorldShaders {
             """;
 
     /**
+     * What water between the camera and a point does to its colour, with the camera under water:
+     * takes the red first, then hides it, all of it by four times the visibility. The water's own
+     * colour goes by the direction looked in only, brighter up and darker down, so whatever is far
+     * off ends in the same colour as the water beside it and leaves no outline.
+     */
+    static final String WATER_HAZE = """
+            vec3 throughWater(vec3 color, vec3 waterColor, float density, vec3 rel, float dist) {
+                float up = rel.y / max(dist, 1e-3);
+                vec3 water = waterColor * (up > 0.0 ? 1.0 + 1.1 * up * up : 1.0 - 0.65 * smoothstep(0.0, 1.0, -up));
+                float d = dist * density;
+                float haze = max(1.0 - exp(-d), smoothstep(2.0, 4.0, d));
+                return mix(color * exp(-d * vec3(1.2, 0.25, 0.15)), water, haze);
+            }
+            """;
+
+    /**
      * Constants, uniforms, noise, light and air, for any surface in the world. A shader using it
      * calls {@code lightAt} for the light on a point and {@code throughAir} for what the air between
      * the camera and the point does to its colour.
@@ -199,6 +226,7 @@ final class WorldShaders {
             uniform vec4 u_materials[64];
             uniform vec3 u_fogColor;
             uniform float u_fogDensity;
+            uniform int u_underwater;
             uniform float u_fadeStart;
             uniform float u_fadeEnd;
             uniform float u_light;
@@ -219,6 +247,7 @@ final class WorldShaders {
             // Cascades in use: all for the sun, the near ones for the shaft's and the deck's light.
             uniform int u_shadowCascades;
 
+            """ + WATER_HAZE + """
             float hash2(vec2 p) {
                 p = fract(p * vec2(0.1031, 0.1030));
                 p += dot(p, p.yx + 33.33);
@@ -351,8 +380,12 @@ final class WorldShaders {
             }
 
             // What the air between the camera and a point at world (rel from the camera) does to
-            // its colour: haze, the Cloud Floor's mist, the shaft's glow and the veil.
+            // its colour: haze, the Cloud Floor's mist, the shaft's glow and the veil. Under water it
+            // is only the water: glow and veil on top would draw far things back over its haze.
             vec3 throughAir(vec3 color, vec3 world, vec3 rel, float dist) {
+                if (u_underwater == 1) {
+                    return throughWater(color, u_fogColor, u_fogDensity, rel, dist);
+                }
                 float haze = 1.0 - exp(-dist * u_fogDensity);
                 float fog = max(haze, smoothstep(u_fadeStart, u_fadeEnd, dist));
                 color = mix(color, u_fogColor, fog);
@@ -388,7 +421,7 @@ final class WorldShaders {
             const int P_PLAIN = %d, P_ROCK = %d, P_GRASS = %d, P_DIRT = %d, P_SAND = %d, P_WOOD = %d,
                     P_LEAVES = %d, P_STRATA = %d, P_COBBLE = %d, P_SOFT = %d, P_CRYSTAL = %d;
             """.formatted(P_PLAIN, P_ROCK, P_GRASS, P_DIRT, P_SAND, P_WOOD, P_LEAVES, P_STRATA, P_COBBLE,
-                    P_SOFT, P_CRYSTAL)) + patternTable() + """
+                    P_SOFT, P_CRYSTAL)) + patternTable() + solidSeeThrough() + """
 
             // How much of the texel-to-texel noise shows, 0..1: set per pixel before the patterns
             // are asked, falling as a pixel's footprint grows past a texel. Each pixel shows one
@@ -489,6 +522,32 @@ final class WorldShaders {
                 return base * (0.62 + 0.70 * h) * mix(0.75, 1.0, smoothstep(0.15, 0.28, h));
             }
 
+            // The shade of one cell of distant grain, for a pattern: the darks and lights its texels have.
+            float grainShade(int kind, vec3 cell) {
+                float r = hash(cell);
+                if (kind == P_LEAVES) {
+                    // Clumps, and the dark gaps between them.
+                    return r < 0.28 ? 0.48 : 0.86 + 0.46 * (r - 0.28);
+                }
+                float strength = kind == P_WOOD ? 0.55 : kind == P_GRASS ? 0.42 : kind == P_SAND ? 0.14 : 0.36;
+                return 1.0 + strength * (r - 0.5);
+            }
+
+            // What takes over where texels get too small to draw: the same light and dark in cells of
+            // whole blocks, always a pixel or two across, fixed to the world. Without it a distant
+            // surface is one flat colour, and a forest of them looks like a cartoon of one. The cells'
+            // size goes by distance only, so turning the view changes nothing; between two sizes the
+            // one fades into the other. foot: blocks a pixel spans, to fade it out at grazing angles.
+            float distantGrain(int kind, vec3 at, float dist, float foot) {
+                float size = max(0.0, log2(max(dist, 1.0) * 0.0026));
+                float c = exp2(floor(size));
+                // Bark runs up the trunk.
+                vec3 p = kind == P_WOOD ? at * vec3(1.0, 0.25, 1.0) : at;
+                float shade = mix(grainShade(kind, floor(p / c)), grainShade(kind, floor(p / (2.0 * c)) + 0.5),
+                        fract(size));
+                return mix(1.0, shade, 1.0 - smoothstep(1.2, 3.5, foot / c));
+            }
+
             // How strongly the slope between texels tilts the normal.
             float bumpOf(int kind) {
                 const float BUMP[11] = float[](0.0, 1.1, 0.5, 0.7, 0.3, 0.9, 1.0, 0.9, 1.3, 0.5, 0.6);
@@ -556,7 +615,8 @@ final class WorldShaders {
             // Water drawn over the scene behind it: that scene, bent by the ripples and tinted
             // the deeper it lies (red goes first), the water's own colour (surface) over it as
             // it gets deep and at grazing angles, and foam in blocky texels where it is shallow.
-            vec3 seeThroughWater(vec3 surface, vec3 world, vec3 normal, vec3 light, float alpha) {
+            // The air in front (what throughAir does) turns a colour c into c * clear + haze.
+            vec3 seeThroughWater(vec3 surface, vec3 clear, vec3 haze, vec3 world, vec3 normal, vec3 light, float alpha) {
                 vec2 s = gl_FragCoord.xy / u_viewport;
                 float thick = max(waterBehind(s), 0.0);
                 // Bend: ripples moving across, plus the surface's slope; less far off and in
@@ -573,13 +633,15 @@ final class WorldShaders {
                     thick = thickBent;
                 }
                 vec3 behind = texture(u_sceneColor, sb).rgb;
-                behind *= 1.0 + caustics(world, thick, light);
-                vec3 through = behind * exp(-thick * vec3(0.45, 0.16, 0.10));
+                // The scene's copy has the air in it already. That lies in front of the water, which
+                // only takes from what is under it: else far streams are dark lines in the haze.
+                vec3 bed = max(behind - haze, 0.0) * (1.0 + caustics(world, thick, light));
+                vec3 through = bed * exp(-thick * vec3(0.45, 0.16, 0.10)) + min(behind, haze);
                 vec3 view = v_rel / v_dist;
                 float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(normal, -view), 0.0), 5.0);
                 float body = 1.0 - exp(-thick * 0.45);
                 float cover = clamp(mix(0.30, alpha, body) + 0.5 * fresnel, 0.0, 1.0);
-                vec3 color = mix(through, surface, cover);
+                vec3 color = mix(through, surface * clear + haze, cover);
                 // Foam along the shore: thick at the edge, breaking up into blocky texels further
                 // out, drifting and fizzing slowly.
                 float shore = 1.0 - smoothstep(0.0, 0.35, thick);
@@ -588,7 +650,7 @@ final class WorldShaders {
                         + 0.5 * vnoise(texel * 4.1 - u_time * 0.31);
                 float foam = step(1.45 - 1.2 * shore, fizz) * smoothstep(0.0, 0.3, shore);
                 vec3 foamColor = vec3(0.92, 0.95, 0.97) * light;
-                return mix(color, throughAir(foamColor, world, v_rel, v_dist), foam * 0.9);
+                return mix(color, foamColor * clear + haze, foam * 0.9);
             }
 
             #ifdef FADE
@@ -605,6 +667,14 @@ final class WorldShaders {
                     discard;
                 }
             #endif
+                // See-through blocks are drawn without culling, for water seen from below. The far
+                // sides of solid ones (vines) would cover their near sides, lit as facing away: dark from
+                // one side of the world, bright from the other. Blended away, not discarded: a
+                // discard here would cost every opaque block its early depth test.
+                if (!gl_FrontFacing && isSolidSeeThrough(v_material)) {
+                    fragColor = vec4(0.0);
+                    return;
+                }
                 vec3 world = (v_local + u_chunkOrigin) * u_scale;
                 vec3 n = v_normal;
                 // The face's plane: u and v run along tangent t and bitangent b (v up a wall).
@@ -648,6 +718,15 @@ final class WorldShaders {
                         normal = normalize(slope * sign(slope.y));
                     }
                 }
+                if (kind == P_LEAVES) {
+                    // Trees of slightly different greens, some yellowing, some in the dark.
+                    float hue = vnoise((block.xz + block.y * 0.6) / 7.0);
+                    albedo *= mix(vec3(0.80, 0.90, 0.85), vec3(1.16, 1.06, 0.90), hue);
+                }
+                if (detail < 1.0 && kind != P_PLAIN && v_material != CLOUD) {
+                    albedo *= mix(1.0, distantGrain(kind, world - n * 0.5 * min(u_scale, 1.0), v_dist, foot / TEXELS),
+                            1.0 - detail);
+                }
                 float grain = 0.95 + 0.10 * hash(block);
                 // Broad patches of lighter and darker ground, so big areas of one block aren't flat.
                 vec2 xz = (floor(v_local.xz - v_normal.xz * 0.5) + u_chunkOrigin.xz) * u_scale;
@@ -677,15 +756,14 @@ final class WorldShaders {
                 if (v_material == CLOUD) {
                     // Cloud: white, lit softly through itself. Tops catch the light, the flat
                     // undersides go a cool grey, cavities between puffs (the faces' occlusion)
-                    // shade the heap; no grain, no texture. Its edge seen side-on thins out, so
-                    // the outline is soft and the blocks don't show as steps.
+                    // shade the heap; no grain, no texture. Drawn opaque: see-through, its faces
+                    // showed through each other in whatever order they were drawn.
                     float lum = clamp(dot(light, vec3(0.299, 0.587, 0.114)), 0.0, 1.4);
                     float up = 0.5 + 0.5 * n.y;
                     vec3 tint = mix(vec3(0.80, 0.84, 0.90), vec3(1.0, 0.995, 0.98), up);
                     float soft = mix(0.82, 1.0, smoothstep(0.0, 1.0, v_ao));
                     color = tint * soft * (0.78 + 0.32 * lum);
-                    float facing = abs(dot(normalize(v_rel), n));
-                    alpha = mix(0.62, 0.96, smoothstep(0.0, 0.5, facing));
+                    alpha = 1.0;
                 }
                 if (v_material == LAVA || v_material == CORE) {
                     // Hot enough to glow: its own light, whatever falls on it.
@@ -694,8 +772,9 @@ final class WorldShaders {
                 // Only a top face seen from above: behind a side face, or the surface seen from below,
                 // is often open air, not water.
                 if (v_material == WATER && u_seeThrough == 1 && u_model == 0 && n.y > 0.5 && v_rel.y < 0.0) {
-                    fragColor = vec4(seeThroughWater(throughAir(color, place, v_rel, v_dist), world, normal,
-                            light, alpha), 1.0);
+                    vec3 haze = throughAir(vec3(0.0), place, v_rel, v_dist);
+                    vec3 clear = throughAir(vec3(1.0), place, v_rel, v_dist) - haze;
+                    fragColor = vec4(seeThroughWater(color, clear, haze, world, normal, light, alpha), 1.0);
                     return;
                 }
                 fragColor = vec4(throughAir(color, place, v_rel, v_dist), alpha);

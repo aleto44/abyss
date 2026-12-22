@@ -11,7 +11,7 @@ engine rebuild are in [`performance.md`](performance.md).
 1. **Input**: mouse look, toggles (F3, F, N, L, C, G, B, P, V, [ ], PgUp/PgDn, Home, 1–9), M (put a model
    down). `console/Console` is the first input processor: Enter or / opens it, and while it is open
    (and on the frame it closes) the game ignores the keyboard. Its commands (`console/Commands`,
-   filled by `core/GameCommands`) act on the player and settings; `/tp <layer>` goes to a fixed
+   filled by `core/GameCommands`, which also give the suggestions listed while typing) act on the player and settings; `/tp <layer>` goes to a fixed
    arrival spot per layer (`GameCommands.ARRIVALS`).
 2. **Tick** at a fixed 60 Hz (`Air.tick`, the world's clock, then `Player.tick`, then `Body.tick`
    for each model put down); the camera and the models interpolate between ticks, and the world
@@ -34,7 +34,7 @@ engine rebuild are in [`performance.md`](performance.md).
    pit's waterfall ribbons and their spray (`WaterfallRenderer`, `SprayRenderer`), then steam and
    mist (`SteamRenderer`).
    `PostProcess` turns the result into the picture in the window (bloom, tone curve, grade).
-7. **HUD, console log and F3 overlay**.
+7. **F3 overlay, HUD and console log**, the console bottom left and the frame-time graph bottom right.
 
 Each step is a `FrameProfiler` scope shown in the overlay as average and worst over the
 last second. The GPU time from the shadow pass to the end of post-processing is timed too (`GpuTimer`).
@@ -108,7 +108,7 @@ com.example.abyss
 │   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
 ├── entity/                  Body (AABB physics, gravity), Player, Swimming (water's surface over a body),
 │                            Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
-├── console/                 Console (in-game chat line and log), Commands (registry, Tab completion)
+├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)
 └── debug/                   DebugOverlay (F3), EngineBenchmark (./gradlew bench)
 ```
 
@@ -128,7 +128,9 @@ com.example.abyss
   chunk without them costs nothing more. `Chunk.cubeAt` and `World.getCube` read a cube (a whole
   block's cubes are itself). Mining one removes the whole block. Generators write them through
   `FineGrid` (see [`world_generation.md`](world_generation.md#fine-shapes)); a fine block whose
-  cubes all came out the same is stored as that block. Distant terrain never has them.
+  cubes all came out the same is stored as that block. In distant terrain only the Throat's
+  nets and the Hollow's shelf fungi are fine: their cubes are a quarter of a voxel, meshed per octant after the chunk's other quads
+  (`GreedyMesher.meshDistantCubes`, `SectionedMeshData.fineStart`).
 - **Mesh vertex**: 8 bytes. `x, y, z, face` then `material, ao, dark, 0`, all unsigned bytes. Colour
   comes from the material table uniform in the shader, and the face's pattern from its world
   position (see Surfaces below). All chunks share one index buffer (6 indices per quad).
@@ -142,19 +144,26 @@ com.example.abyss
   neighbours. **Unload**: two chunks past the load range (hysteresis).
 - When the player enters a new chunk, the wanted list is rebuilt and sorted by distance.
   Each frame tops up generation jobs from the front of that list, keeping at most
-  `3 × workers` in flight, so the queue never fills with stale far-away work.
+  `8 × workers` in flight, so the queue never fills with stale far-away work.
+- **Moving fast** (from about 30 blocks/s): chunks are ordered by their distance from the way ahead, up to a second of
+  travel or the edge of the range, instead of from the player, so a corridor along it loads first and what is behind
+  last (`priorityOf`, `aim`). Each time the list is sorted, jobs no worker has started are taken back, so chunks that
+  mattered a moment ago don't hold up the way. Distant terrain stands in for what is passed before it loads.
 - A loaded chunk becomes a **mesh candidate** when it or a neighbour arrives, when it
   enters render range, or when an edit comes within 25 blocks of it (the reach of openness,
   below). Candidates with all 26
-  neighbours loaded are meshed nearest-first, at most `2 × workers` at a time. Mesh jobs
+  neighbours loaded are meshed nearest-first, at most `5 × workers` at a time. Mesh jobs
   outrank generation jobs at the same distance.
+- **Workers** are a quarter of the processor's threads, 2 to 4 (`WorldConstants.WORKER_THREADS`), and streams' shared
+  pool gets as many (`Main`; `build.gradle` for the checks without a window), so loading never takes over the machine.
+  The queues are topped up once a frame, so the limits here must be long enough that no worker runs dry in between.
 - Jobs run on workers and post results to concurrent queues; the main thread drains them.
   A result whose job no longer matches the chunk's entry (it was unloaded or re-requested)
   is dropped.
 
 ## Rendering (`WorldRenderer`)
 
-- One VAO and VBO per chunk: opaque quads first, then transparent quads, then the cubes of its fine
+- One VAO and VBO per chunk: opaque quads (and cloud's) first, then transparent quads, then the cubes of its fine
   blocks (drawn with `glDrawElementsBaseVertex`).
 - **Fine blocks**: a `FINE` block has no faces of its own and hides nothing behind it, so its
   neighbours keep theirs. The mesher meshes its cubes at four times the resolution: a face where a
@@ -195,6 +204,12 @@ com.example.abyss
   log seemed to boil). Speckles fade together rather than popping out one by one. What pattern is
   left fades out from 3 texels a pixel and is gone at 24. So turning the view doesn't make the
   ground flicker.
+- **Distant grain** (`distantGrain`): where the texels fade out, light and dark cells of whole blocks take
+  over, fixed to the world and always a pixel or two across: clumps and dark gaps for leaves and vines,
+  streaks up the trunk for wood, less for grass and rock. Without it distant forests were flat
+  green boxes. A cell's size goes by distance alone, one size fading into the next, so turning the view
+  changes nothing; it fades out at grazing angles. Leaves also vary in hue over patches of about 7 blocks, near
+  and far.
 - **Water** (see [`water.md`](water.md)): `WATER` and `FALLING_WATER` are transparent quads.
   No face is drawn between two kinds of water (`VoxelType.isWater`). The fragment shader ripples
   still water and runs streaks down falling water on `WorldRenderer`'s clock (`tick`; held
@@ -230,8 +245,11 @@ com.example.abyss
 - **Cloud** (`CLOUD`) has a look of its own: white, no texture, grain or bump, lit softly
   through itself rather than by the light at the face: tops warm white, undersides a cool grey
   (by the face's normal), the faces' occlusion shading the hollows between puffs, and the
-  surface light only brightening it (0.78 + 0.32 × its brightness). It is nearly opaque face-on
-  (0.96) and thins to 0.62 seen edge-on, so outlines are soft.
+  surface light only brightening it (0.78 + 0.32 × its brightness). Its blocks count
+  as see-through for meshing (rock against it keeps its faces) but its quads are drawn opaque,
+  with the terrain's, and cast no shadows. Blended without depth, distant and fading cloud
+  painted over nearer cloud, in an order that changed as chunks came and went, and the layer
+  flickered whenever the camera moved.
 - **Shadows** (`ShadowMap`): the key light casts shadows: the sun with the camera above
   y ≈ −305, the light breaking through the deck with the camera under the Cloud Floor's deck,
   and the shaft's key light everywhere else. Terrain lit by another light gets none. Four
@@ -260,8 +278,13 @@ com.example.abyss
   the same four blocks as ambient occlusion, stored as one of 8 levels of darkness in the
   vertex, so it merges like AO. Rays stop once a quarter have escaped. Chunks no light can reach
   (`ShaftLight.reaches`: below the sun and away from the shaft's light) skip it, which looks the
-  same because the dim light there isn't scaled. Distant terrain has none, so from afar
-  overhangs and cave mouths are lit as in the open.
+  same because the dim light there isn't scaled. Distant terrain has it too in 2- and 4-block voxels:
+  rays go the same 24 blocks, through the chunk's voxels and then ones twice as wide around it
+  (`ProceduralGenerator.sampleAround`), and a face gets one of 4 shades, not a level for each corner, so
+  more of them merge. Larger voxels are lit as in the open. `DistantDarknessTest` checks it.
+- **See-through solid blocks** (vines, crystal, silk) are drawn unculled along with water, which is seen from
+  below. The shader blends their far sides away: drawn over the near ones and lit as facing
+  away, they made vines dark from one side of the world and bright from the other.
 - **The veil**: the force field also blocks the view straight up and down. Terrain fades by
   its vertical distance from the camera alone (clear for 150 blocks, then 63% at 600): looking
   up into the glow of the shaft's light (`Atmosphere.veilUp`), looking down into darkness
@@ -287,7 +310,7 @@ com.example.abyss
   sixteenth of a block across, the size of a face's texel, built once; each plant within 44 blocks
   is an instance, turned by quarter turns and mirrored so cubes stay on the grid, moved off centre
   by whole texels, scaled in height and tinted from its seed. They sink into the ground over the
-  last quarter of the range instead of popping, sway in the wind on the renderer's clock, and take
+  last quarter of the range instead of popping, bend as gusts pass ([`air.md`](air.md)), and take
   the ground's colour and broad patches. Light, shadows and air are the terrain's (`WorldShaders.COMMON`,
   `WorldUniforms`), lit as if facing half up so a tuft is about as bright as its ground. Instances
   are gathered each frame from visible chunks into one stream buffer. P turns them off.
@@ -333,19 +356,20 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   one is built (or a further 3 chunks on). A coarse chunk in its unload margin no longer draws
   over the next coarser level, which made the two flicker against each other.
 - **Sampling** (each `LayerGenerator.sample`): one point per coarse voxel, straight from the
-  generator's rules, not from full chunks. Detail smaller than a voxel (vines, nets, rain) is
-  left out, so the large shapes stay readable from afar. What makes a place what it is stays,
-  a voxel thick if need be, up to 8-block voxels: the gardens' trees, the Drain's streams and
-  sheets, the Boiler's falling ring and hot pools, the island's waterfalls.
+  generator's rules, not from full chunks. Small detail is left out, but
+  not what a scene is made of, such as hanging vines
+  ([how](world_generation.md#distant-terrain-sampling)). What makes a place what it is stays,
+  a voxel thick if need be, up to 8-block voxels: the island's and the gardens' trees, the Drain's streams
+  and sheets, the Boiler's falling ring and hot pools.
 - **Meshing**: `GreedyMesher.meshOctants()` in coarse mode: no ambient occlusion, and every
   solid block counts as opaque, so see-through blocks buried in rock (vines) emit no faces.
   Chunks that are all air or all solid get an empty mesh and no GPU memory.
-- **Seams** (`GreedyMesher` borders): where two levels meet they disagree. Surfaces sit up to a
+- **Seams** (`GreedyMesher` borders; cloud's are closed like rock's): where two levels meet they disagree. Surfaces sit up to a
   coarse voxel apart, and coarse levels leave small caves out, so a near cave can run
   straight into coarse rock. Each level hides faces against its own data, so without help you
   would see through the rock at the join. So each chunk, near or coarse, is meshed together
   with the next coarser level's voxels just around it (`ProceduralGenerator.sampleCoarser`,
-  18³ voxels), and gets a **border** for each of its six sides:
+  18³ voxels; for a distant chunk the middle of `sampleAround`'s), and gets a **border** for each of its six sides:
   - a *lid* where the chunk has rock and the coarser level open space: the rock's face, which
     the chunk's own neighbour data would hide;
   - a *cap* where the chunk has open space and the coarser level rock: the coarser rock's face,
@@ -357,7 +381,7 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   need caps. The coarsest level has no borders. Cost: about 5% more near quads, about 1 ms more
   per chunk to build (mostly the extra sample), and distant meshes as before.
 - **Jobs**: the shared `JobSystem`, priority (distance in that level's chunks)² · 2 + 3, so
-  near chunks win. At most one job per worker thread is in flight.
+  near chunks win. At most `4 × workers` are in flight.
 - **Edits** are laid over a chunk's samples (`world/edit/DistantEdits`), and chunks with new ones are
   rebuilt every 240 frames; see [`regrowth.md`](regrowth.md#edits-worldedits).
 - **Depth**: `SceneTarget` renders with a 32-bit float depth buffer, `glClipControl(0..1)`
@@ -384,7 +408,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
 - Modes: walking (gravity, jump 8.6, about 1.2 blocks), flying (no gravity; Space up, Ctrl down)
   and noclip (N, flying through blocks). A double tap of Space (`DoubleTap`, within 0.3 s) switches
   between flying and walking, and walking turns noclip off, so gravity and collision both apply;
-  F also toggles flying. The game starts flying.
+  F also toggles flying. The game starts flying. The mouse wheel sets the flying speed while flying or in noclip, a
+  quarter per notch from 14 blocks/s, between 1 and 250 (`/speed n` for an exact one); Shift flies 4.3 times as fast.
+  A colliding player faster than 20 blocks/s looks a quarter of a second ahead and slows down before chunks that
+  aren't loaded (`Body.brakeBeforeUnloaded`), then speeds up again as they arrive.
 - In water (`Swimming`) the player floats with the head out and swims (Space up, Ctrl down), carried
   by Oceania's current on its moving surface; see [`water.md`](water.md#swimming-entityswimming).
   It stands on Oceania's floating logs and rides them (`Riding`: the log's speed is its speed at

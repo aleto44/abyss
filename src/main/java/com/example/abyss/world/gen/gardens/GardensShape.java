@@ -105,6 +105,15 @@ public final class GardensShape {
         return r - wallR - island.wallRoughness(x, y, z);
     }
 
+    /** Whether the chamber's own rock (not a floating island) is at block (x, y, z). */
+    public boolean isRock(int x, int y, int z) {
+        float r = (float) Math.sqrt((float) x * x + (float) z * z);
+        float inv = 1f / Math.max(r, 1f);
+        float dx = x * inv;
+        float dz = z * inv;
+        return wallDepth(x, y, z, r, wallRadius(y, dx, dz, island.pitRadius(dx, dz))) >= 0f;
+    }
+
     /** Vines hanging down the wall's face at direction (dx, dz) and height y. */
     public boolean curtain(float dx, float dz, int y) {
         return curtains.GetNoise(dx * 60f, y / 90f, dz * 60f) > 0.05f;

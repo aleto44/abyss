@@ -57,22 +57,38 @@ class CommandsTest {
         assertTrue(errors.get(1).contains("Where to?") && errors.get(1).contains("/tp <where>"));
     }
 
-    @Test
-    void tabCompletesCommandNames() {
-        Commands c = commands();
-        assertEquals("/teach ", c.complete("/tea").line());
-        Commands.Completion both = c.complete("/t");
-        assertEquals("/t", both.line());
-        assertEquals(List.of("tp", "teach"), both.options());
+    private static List<String> texts(Commands.Suggestions s) {
+        return s.options().stream().map(Commands.Suggestion::text).toList();
     }
 
     @Test
-    void tabCompletesArgumentsAsFarAsTheyAgree() {
+    void suggestsCommandNamesByStartThenByPartOrAlias() {
         Commands c = commands();
-        assertEquals("/tp oceania ", c.complete("/tp oc").line());
-        assertEquals("/tp forest_depths ", c.complete("/tp f").line());
-        assertEquals("/tp edge ", c.complete("/tp E").line());
-        assertEquals("/teach x", c.complete("/teach x").line()); // no options known
-        assertEquals("/tp zz", c.complete("/tp zz").line());
+        assertEquals(List.of("tp", "teach"), texts(c.suggest("/")));
+        assertEquals(List.of("teach"), texts(c.suggest("/tea")));
+        assertEquals(List.of("tp"), texts(c.suggest("/go"))); // its alias
+        assertEquals("/teach ", c.suggest("/tea").accept(0));
+        assertTrue(c.suggest("/zz").hint().contains("No command /zz"));
+    }
+
+    @Test
+    void suggestsForACommandTypedWithoutItsSlash() {
+        Commands c = commands();
+        assertEquals("/tp ", c.suggest("tp").accept(0));
+        assertEquals("/tp oceania ", c.suggest("tp oc").accept(0));
+        assertEquals(Commands.Suggestions.NONE, c.suggest("hello there"));
+        assertEquals(Commands.Suggestions.NONE, c.suggest(""));
+    }
+
+    @Test
+    void suggestsArgumentsAndShowsTheUsage() {
+        Commands c = commands();
+        assertEquals(4, c.suggest("/tp ").options().size());
+        assertEquals("/tp <where>", c.suggest("/tp ").hint());
+        assertEquals("/tp edge ", c.suggest("/tp E").accept(0));
+        assertEquals(List.of("forest_depths", "upside_down_forest"), texts(c.suggest("/tp fores")));
+        assertTrue(c.suggest("/teach x").options().isEmpty()); // no options known
+        assertEquals("/teach", c.suggest("/teach x").hint());
+        assertTrue(c.suggest("/tp zz").options().isEmpty());
     }
 }

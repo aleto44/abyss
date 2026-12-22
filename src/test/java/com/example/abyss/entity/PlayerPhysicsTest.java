@@ -217,6 +217,81 @@ class PlayerPhysicsTest {
     }
 
     @Test
+    void flyingSpeedCanBeTurnedUpAndDown() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 5, 0.5);
+        player.noclip = true;
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        run(player, world, input, 60);
+        assertEquals(Player.FLY_SPEED, player.vx, 0.1);
+        input.sprint = true;
+        run(player, world, input, 60);
+        assertEquals(60, player.vx, 0.1);
+        input.sprint = false;
+
+        player.stepFlySpeed(3);
+        run(player, world, input, 60);
+        assertTrue(player.vx > Player.FLY_SPEED * 1.8f, "faster: " + player.vx);
+        player.stepFlySpeed(-3);
+        assertEquals(Player.FLY_SPEED, player.flySpeed(), 0.01);
+
+        player.stepFlySpeed(100);
+        assertEquals(Player.FLY_SPEED_MAX, player.flySpeed());
+        player.stepFlySpeed(-100);
+        assertEquals(Player.FLY_SPEED_MIN, player.flySpeed());
+    }
+
+    @Test
+    void theFastestFlightStillStopsAtTheFloor() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 25, 0.5);
+        player.flying = true;
+        player.setFlySpeed(Player.FLY_SPEED_MAX);
+        PlayerInput input = new PlayerInput();
+        input.descend = true;
+        input.sprint = true;
+        run(player, world, input, 60);
+        assertEquals(1.0, player.y, 1e-6);
+    }
+
+    @Test
+    void fastFlightBrakesBeforeMissingChunksAndGoesOnWhenTheyCome() {
+        World world = new World();
+        for (int cx = -1; cx <= 3; cx++) {
+            putAir(world, cx);
+        }
+        Player player = new Player(0.5, 5, 5.5);
+        player.flying = true;
+        player.setFlySpeed(Player.FLY_SPEED_MAX);
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        float before = 0;
+        float hardest = 0;
+        for (int i = 0; i < 200 && !player.waitingForChunks; i++) {
+            run(player, world, input, 1);
+            hardest = Math.max(hardest, before - player.vx);
+            before = player.vx;
+        }
+        assertTrue(player.x < 128, "stays in what is loaded: " + player.x);
+        assertTrue(player.vx <= 60, "slowed down on the way: " + player.vx);
+        assertTrue(hardest < Player.FLY_SPEED_MAX * 0.5f, "gently: " + hardest);
+        for (int cx = 4; cx <= 20; cx++) {
+            putAir(world, cx);
+        }
+        run(player, world, input, 40);
+        assertTrue(player.vx > 200, "speeds up again: " + player.vx);
+    }
+
+    private static void putAir(World world, int cx) {
+        for (int cy = -1; cy <= 1; cy++) {
+            for (int cz = -1; cz <= 1; cz++) {
+                world.putChunk(Chunk.uniform(cx, cy, cz, VoxelType.AIR));
+            }
+        }
+    }
+
+    @Test
     void flyingDoesNotBob() {
         World world = flatWorld();
         Player player = new Player(0.5, 5, 0.5);

@@ -102,6 +102,31 @@ public final class FineGrid {
         return slot;
     }
 
+    /**
+     * As {@link #fresh}, for voxel {@code index} (as in a chunk) of a distant chunk, whose samples
+     * have a border: it is sample {@code i} of {@code samples}.
+     */
+    public int freshSample(byte[] samples, int i, int index) {
+        int slot = slotFor(index);
+        Arrays.fill(cubes, slot * FineBlocks.CUBES, (slot + 1) * FineBlocks.CUBES, VoxelType.AIR.id());
+        samples[i] = FINE;
+        return slot;
+    }
+
+    /** How many slots are in use, and the block index each is for. */
+    public int count() {
+        return count;
+    }
+
+    public int key(int slot) {
+        return keys[slot];
+    }
+
+    /** The slot of block {@code index}, or -1 if it was never made fine. */
+    public int find(int index) {
+        return slotOf == null ? -1 : slotOf[index];
+    }
+
     private int slotFor(int index) {
         if (slotOf == null) {
             slotOf = new int[VOLUME];

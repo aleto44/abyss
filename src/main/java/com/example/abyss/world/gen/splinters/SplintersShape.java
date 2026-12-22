@@ -261,9 +261,9 @@ public final class SplintersShape {
             if (below < skin) {
                 return VoxelType.GRASS;
             }
-            return below < 3f && stride == 1 ? VoxelType.DIRT : VoxelType.RUBBLE;
+            return below < 3f && stride <= 2 ? VoxelType.DIRT : VoxelType.RUBBLE;
         }
-        if (top - rock < 0.5f && below < 3f) {
+        if (top - rock < 0.5f && below < Math.max(3f, stride)) {
             float p = patch.GetNoise(x, z);
             boolean green = p > 0.2f && (y < RootedForest.GROUND + 330 || y > ABOVE_CLOUD);
             if (!green && p > -0.35f && y > RootedForest.GROUND + 40) {
@@ -274,7 +274,7 @@ public final class SplintersShape {
             if (green && below < skin) {
                 return VoxelType.GRASS;
             }
-            if (green && below < 3f && stride == 1) {
+            if (green && below < 3f && stride <= 2) {
                 return VoxelType.DIRT;
             }
         }

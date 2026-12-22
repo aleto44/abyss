@@ -30,8 +30,14 @@ public final class Player extends Body {
     private static final float JUMP_VELOCITY = 8.6f;
     private static final float WALK_SPEED = 4.6f;
     private static final float SPRINT_SPEED = 7.2f;
-    private static final float FLY_SPEED = 14f;
-    private static final float FLY_FAST_SPEED = 60f;
+    /** Flying speed at the start, and what it can be set to, in blocks per second. */
+    public static final float FLY_SPEED = 14f;
+    public static final float FLY_SPEED_MIN = 1f;
+    public static final float FLY_SPEED_MAX = 250f;
+    /** Sprinting flies this much faster: 60 blocks per second from {@link #FLY_SPEED}. */
+    private static final float FLY_SPRINT = 60f / 14f;
+    /** One step up or down in flying speed. */
+    private static final float FLY_SPEED_STEP = 1.25f;
     private static final float SWIM_SPEED = 3.2f;
     private static final float SWIM_FAST_SPEED = 4.8f;
     private static final float SWIM_UP_SPEED = 4.5f;
@@ -54,6 +60,7 @@ public final class Player extends Body {
     /** Degrees; positive looks up. */
     public float pitch;
     public boolean flying;
+    private float flySpeed = FLY_SPEED;
     public boolean noclip;
     /** The world's clock and wind, for the sea's waves and currents; null without them. */
     public Air air;
@@ -111,6 +118,9 @@ public final class Player extends Body {
                 vy += (blast[1] - vy) * grip;
                 onGround = false;
             }
+        }
+        if (collides) {
+            brakeBeforeUnloaded(world);
         }
         move(world, dt, collides, !flying);
         if (rides) {
@@ -190,6 +200,21 @@ public final class Player extends Body {
         }
     }
 
+    /** Flying speed without sprinting, in blocks per second. */
+    public float flySpeed() {
+        return flySpeed;
+    }
+
+    /** Sets the flying speed, kept within {@link #FLY_SPEED_MIN} and {@link #FLY_SPEED_MAX}. */
+    public void setFlySpeed(float speed) {
+        flySpeed = MathUtils.clamp(speed, FLY_SPEED_MIN, FLY_SPEED_MAX);
+    }
+
+    /** Flies a quarter faster per step, or slower for negative steps. */
+    public void stepFlySpeed(int steps) {
+        setFlySpeed(flySpeed * (float) Math.pow(FLY_SPEED_STEP, steps));
+    }
+
     /** Swimming: steered in the water, carried by its current, floating with the head out. */
     private void swim(PlayerInput input, float dt) {
         float yawRad = yaw * MathUtils.degreesToRadians;
@@ -232,7 +257,7 @@ public final class Player extends Body {
             moveZ /= length;
         }
         if (flying || noclip) {
-            float speed = input.sprint ? FLY_FAST_SPEED : FLY_SPEED;
+            float speed = input.sprint ? flySpeed * FLY_SPRINT : flySpeed;
             float targetY = (input.jump ? speed : 0) - (input.descend ? speed : 0);
             float blend = 1f - (float) Math.exp(-dt * 10f);
             vx += (moveX * speed - vx) * blend;

@@ -63,6 +63,10 @@ final class SwapRecorder {
                 new Segment("gardens-cross", -500, -1800, 300, 60, 0, 0, 90, 0, -15, 12),
                 // Falling out of the Throat through the cloud deck and the banks under it.
                 new Segment("cloud-fall", 300, CLOUD_TOP - 60, 0, 0, -30, 0, 0, 6, -30, 22),
+                // Flying level through the first bank of clouds, turning; then climbing at a slant
+                // through the banks into the deck.
+                new Segment("cloud-cross", 2400, CLOUD_TOP - 620, -500, -50, 0, 25, 160, 5, -6, 16),
+                new Segment("cloud-climb", 1500, CLOUD_TOP - 1500, 900, 20, 60, -20, 40, 6, 10, 18),
                 // Falling down the Drain, then the same at terminal velocity (both stay inside it).
                 new Segment("drain-fall", 40, DRAIN_TOP - 100, 0, 0, -30, 0, 0, 9, -40, 22),
                 new Segment("drain-dive", 40, DRAIN_TOP - 50, 0, 0, -70, 0, 0, 9, -40, 12));
@@ -94,8 +98,13 @@ final class SwapRecorder {
     private record Worst(String segment, int frame, float score, byte[] before, byte[] after, String events) {
     }
 
-    SwapRecorder(Path outDir, boolean fades) {
-        this.segments = segments();
+    /** Flies the paths whose name contains one of {@code only}'s words; every path when it is null. */
+    SwapRecorder(Path outDir, boolean fades, List<String> only) {
+        this.segments = segments().stream()
+                .filter(s -> only == null || only.stream().anyMatch(s.name()::contains)).toList();
+        if (segments.isEmpty()) {
+            throw new IllegalArgumentException("No path's name contains any of " + only);
+        }
         this.outDir = outDir;
         this.label = fades ? "fades on" : "fades off";
         this.fades = fades;

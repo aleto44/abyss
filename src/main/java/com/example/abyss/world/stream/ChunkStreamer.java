@@ -13,7 +13,9 @@ import com.example.abyss.world.mesh.ChunkMeshData;
 import com.example.abyss.world.mesh.GreedyMesher;
 import com.example.abyss.world.voxel.VoxelData;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
@@ -35,6 +37,8 @@ import java.util.function.Supplier;
 public final class ChunkStreamer {
 
     private static final int UNLOAD_MARGIN = 2;
+    /** How far ahead of a moving player chunks are wanted first, in seconds of travel. */
+    private static final float AHEAD_SECONDS = 1f;
 
     private final World world;
     private DistantEdits edits;
@@ -45,6 +49,8 @@ public final class ChunkStreamer {
     private final LongMap<Entry> entries = new LongMap<>(8192);
     private final ConcurrentLinkedQueue<GenJob> finishedGen = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<MeshJob> finishedMesh = new ConcurrentLinkedQueue<>();
+    /** Generation jobs submitted since the wanted list was last sorted, and those still running then. */
+    private final List<GenJob> submittedGen = new ArrayList<>();
     private final LongArray meshCandidates = new LongArray(1024);
     private final LongArray readyScratch = new LongArray(256);
 
@@ -53,6 +59,10 @@ public final class ChunkStreamer {
     private int centerX = Integer.MIN_VALUE;
     private int centerY;
     private int centerZ;
+    /** Where the player is heading, in chunks from the centre and within range; 0 when slow. */
+    private int aheadX;
+    private int aheadY;
+    private int aheadZ;
     private int radiusH;
     private int radiusV;
     private boolean rangeDirty = true;
@@ -133,17 +143,27 @@ public final class ChunkStreamer {
         return entry != null && entry.inRenderRange && entry.meshedVersion >= 0;
     }
 
-    /** Advances streaming. Call once per frame with the player's position. */
+    /** Advances streaming round a player who stands still, or is moved about by a check. */
     public void update(float px, float py, float pz) {
+        update(px, py, pz, 0f, 0f, 0f);
+    }
+
+    /**
+     * Advances streaming. Call once per frame with the player's position and velocity in blocks
+     * per second: the way ahead of a fast one is loaded before what is beside and behind.
+     */
+    public void update(float px, float py, float pz, float vx, float vy, float vz) {
         int cx = Math.floorDiv((int) Math.floor(px), Chunk.SIZE);
         int cy = Math.floorDiv((int) Math.floor(py), Chunk.SIZE);
         int cz = Math.floorDiv((int) Math.floor(pz), Chunk.SIZE);
         boolean moved = cx != centerX || cy != centerY || cz != centerZ;
-        if (moved || rangeDirty) {
+        boolean turned = aim(vx, vy, vz);
+        if (moved || turned || rangeDirty) {
             centerX = cx;
             centerY = cy;
             centerZ = cz;
             rangeDirty = false;
+            withdrawWaiting();
             rebuildWanted();
             unloadOutOfRange();
         }
@@ -161,6 +181,32 @@ public final class ChunkStreamer {
     private float rangeMetric(int dx, int dy, int dz) {
         float scaledY = dy * (radiusH / (float) radiusV);
         return dx * dx + dz * dz + scaledY * scaledY;
+    }
+
+    /**
+     * Sets the way ahead from the velocity. Returns whether it changed enough to sort the chunks
+     * again; small changes wait, or speeding up would sort them every frame.
+     */
+    private boolean aim(float vx, float vy, float vz) {
+        float perChunk = AHEAD_SECONDS / Chunk.SIZE;
+        float x = vx * perChunk;
+        float y = vy * perChunk;
+        float z = vz * perChunk;
+        float scaledY = y * (radiusH / (float) radiusV);
+        float reach = (float) Math.sqrt(x * x + z * z + scaledY * scaledY);
+        float fit = reach > radiusH ? radiusH / reach : reach < 1f ? 0f : 1f;
+        int ax = Math.round(x * fit);
+        int ay = Math.round(y * fit);
+        int az = Math.round(z * fit);
+        int change = Math.max(Math.abs(ax - aheadX), Math.max(Math.abs(ay - aheadY), Math.abs(az - aheadZ)));
+        boolean stopped = fit == 0f && change > 0;
+        if (change < 2 && !stopped) {
+            return false;
+        }
+        aheadX = ax;
+        aheadY = ay;
+        aheadZ = az;
+        return true;
     }
 
     private boolean withinRange(int dx, int dy, int dz, int shrink) {
@@ -183,8 +229,7 @@ public final class ChunkStreamer {
                         continue;
                     }
                     long pos = ChunkPos.pack(centerX + dx, centerY + dy, centerZ + dz);
-                    int distSq = dx * dx + dy * dy + dz * dz;
-                    sortKeys[count] = ((long) distSq << 32) | count;
+                    sortKeys[count] = (priorityOf(dx, dy, dz) << 32) | count;
                     candidates[count] = pos;
                     count++;
                     Entry entry = entries.get(pos);
@@ -201,6 +246,29 @@ public final class ChunkStreamer {
         }
         wanted = sorted;
         genCursor = 0;
+    }
+
+    /**
+     * Takes back the chunks no worker has started on: what was next from the last place may be
+     * beside or behind the way now, and would hold up what is needed first.
+     */
+    private void withdrawWaiting() {
+        int kept = 0;
+        for (int i = 0; i < submittedGen.size(); i++) {
+            GenJob job = submittedGen.get(i);
+            Entry entry = entries.get(job.pos);
+            if (entry == null || entry.genJob != job) {
+                continue; // finished or unloaded
+            }
+            if (job.isStarted()) {
+                submittedGen.set(kept++, job);
+                continue;
+            }
+            job.cancel();
+            entries.remove(job.pos);
+            genInFlight--;
+        }
+        submittedGen.subList(kept, submittedGen.size()).clear();
     }
 
     private void updateRenderRange(Entry entry, boolean inRange) {
@@ -260,7 +328,7 @@ public final class ChunkStreamer {
     // ------------------------------------------------------------------
 
     private int maxGenInFlight() {
-        return jobs.threadCount() * 3;
+        return jobs.threadCount() * 8; // topped up once a frame: enough that no worker runs dry
     }
 
     private void submitGeneration() {
@@ -278,12 +346,31 @@ public final class ChunkStreamer {
             entry.genJob = new GenJob(pos, priorityOf(dx, dy, dz));
             entries.put(pos, entry);
             genInFlight++;
+            submittedGen.add(entry.genJob);
             jobs.submit(entry.genJob);
         }
     }
 
-    private static long priorityOf(int dx, int dy, int dz) {
-        return (long) dx * dx + (long) dy * dy + (long) dz * dz;
+    /**
+     * How soon a chunk is worth loading, lower first: its squared distance from the player, or for
+     * a fast one from the way ahead, so a corridor along it comes first and what is behind last.
+     */
+    private long priorityOf(int dx, int dy, int dz) {
+        long distance = (long) dx * dx + (long) dy * dy + (long) dz * dz;
+        int length = aheadX * aheadX + aheadY * aheadY + aheadZ * aheadZ;
+        if (length == 0) {
+            return distance;
+        }
+        int along = dx * aheadX + dy * aheadY + dz * aheadZ;
+        if (along <= 0) {
+            return distance * 2;
+        }
+        float t = Math.min(1f, along / (float) length);
+        float x = dx - t * aheadX;
+        float y = dy - t * aheadY;
+        float z = dz - t * aheadZ;
+        // The far end of the way counts a fifth of its distance, so nearer parts still come first.
+        return Math.round(x * x + y * y + z * z + t * t * length / 25f);
     }
 
     private void drainFinishedGeneration() {
@@ -332,7 +419,7 @@ public final class ChunkStreamer {
     // ------------------------------------------------------------------
 
     private int maxMeshInFlight() {
-        return jobs.threadCount() * 2;
+        return jobs.threadCount() * 5;
     }
 
     private void addMeshCandidate(Entry entry) {

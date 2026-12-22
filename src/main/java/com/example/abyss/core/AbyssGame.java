@@ -87,6 +87,7 @@ public final class AbyssGame extends ApplicationAdapter {
     private final FlythroughBenchmark flythrough;
     private final SwapRecorder swaps;
     private final ViewCapture capture;
+    private DistantCapture distant;
     /** Set when recording a scripted clip ({@link #forClip}). */
     private ClipRecorder clip;
 
@@ -173,8 +174,17 @@ public final class AbyssGame extends ApplicationAdapter {
     private int radiusH = WorldConstants.DEFAULT_RENDER_RADIUS_H;
     private int radiusV = WorldConstants.DEFAULT_RENDER_RADIUS_V;
     private boolean showDebug = true;
+    /** How often a second the debug overlay's text is worked out again. */
+    private static final int DEBUG_TEXT_HZ = 8;
+    private List<String> debugText = List.of();
+    private int framesToDebugText;
     private boolean vsync = true;
     private int hotbarIndex;
+    /** When the player last could move, for the HUD's note that terrain is loading. */
+    private long waitingSince = System.nanoTime();
+    /** When the wheel last changed the flying speed: the HUD shows it for a moment. */
+    private long flySpeedShownAt = System.nanoTime() - FLY_SPEED_SHOWN_NANOS;
+    private static final long FLY_SPEED_SHOWN_NANOS = 2_000_000_000L;
     private BlockRaycast.Hit target;
 
     private final float[] startPose;
@@ -201,8 +211,8 @@ public final class AbyssGame extends ApplicationAdapter {
      * A game that flies fixed paths measuring how much swaps between levels of detail change
      * the picture, writes its report to {@code outDir} and exits; see {@link SwapRecorder}.
      */
-    public static AbyssGame forSwaps(java.nio.file.Path outDir, boolean fades) {
-        return new AbyssGame(false, null, null, new SwapRecorder(outDir, fades));
+    public static AbyssGame forSwaps(java.nio.file.Path outDir, boolean fades, java.util.List<String> only) {
+        return new AbyssGame(false, null, null, new SwapRecorder(outDir, fades, only));
     }
 
     /**
@@ -241,6 +251,13 @@ public final class AbyssGame extends ApplicationAdapter {
         return game;
     }
 
+    /** A game that compares pictures of places in blocks and in distant terrain, then exits; see {@link DistantCapture}. */
+    public static AbyssGame forDistant(java.nio.file.Path outDir, java.util.List<String> only) {
+        AbyssGame game = new AbyssGame(false, null, null, null);
+        game.distant = new DistantCapture(outDir, only);
+        return game;
+    }
+
     /** Loads the world saved at {@code file} when it starts, if there is one, and keeps it saved. */
     public AbyssGame savedAt(java.nio.file.Path file) {
         savePath = file;
@@ -249,7 +266,7 @@ public final class AbyssGame extends ApplicationAdapter {
 
     /** Process exit code after the window closes: non-zero when a capture failed. */
     public int exitCode() {
-        return capture != null ? capture.exitCode() : 0;
+        return capture != null ? capture.exitCode() : distant != null ? distant.exitCode() : 0;
     }
 
     @Override
@@ -316,10 +333,24 @@ public final class AbyssGame extends ApplicationAdapter {
             @Override
             public boolean scrolled(float amountX, float amountY) {
                 int step = amountY > 0 ? 1 : -1;
+                if (player.flying || player.noclip) {
+                    if (amountY != 0) {
+                        player.stepFlySpeed(-step); // wheel up: faster
+                        flySpeedShownAt = System.nanoTime();
+                    }
+                    return true;
+                }
                 hotbarIndex = Math.floorMod(hotbarIndex + step, hotbar.length);
                 return true;
             }
         }));
+        if (distant != null) {
+            vsync = false;
+            Gdx.graphics.setVSync(false);
+            showDebug = false;
+            renderer.setFades(false);
+            distant.begin(SEED);
+        }
         if (swaps != null) {
             vsync = false;
             Gdx.graphics.setVSync(false);
@@ -360,6 +391,10 @@ public final class AbyssGame extends ApplicationAdapter {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
             clip.beforeFrame(player, air, player.ground,
                     streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads());
+        }
+        if (distant != null) {
+            distantStep(dt);
+            return;
         }
         if (swaps != null) {
             swapStep(dt);
@@ -433,7 +468,7 @@ public final class AbyssGame extends ApplicationAdapter {
         tickScope.end();
 
         streamScope.begin();
-        streamer.update((float) player.x, (float) player.y, (float) player.z);
+        streamer.update((float) player.x, (float) player.y, (float) player.z, player.vx, player.vy, player.vz);
         lodStreamer.update((float) player.x, (float) player.y, (float) player.z, radiusH, radiusV);
         streamScope.end();
 
@@ -448,10 +483,10 @@ public final class AbyssGame extends ApplicationAdapter {
 
         renderScope.begin();
         applyAir();
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         // GPU time from the shadow pass to the end of post-processing.
         gpuTimer.begin();
-        renderer.renderShadows(camera);
+        renderer.renderShadows(camera, lodStreamer.layout());
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
                 atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
@@ -470,10 +505,14 @@ public final class AbyssGame extends ApplicationAdapter {
         }
 
         hudScope.begin();
-        drawHud();
         if (showDebug) {
-            overlay.render(debugLines(), profiler);
+            if (--framesToDebugText <= 0) { // formatting it costs more than the rest of the HUD
+                debugText = debugLines();
+                framesToDebugText = Math.max(1, Gdx.graphics.getFramesPerSecond() / DEBUG_TEXT_HZ);
+            }
+            overlay.render(debugText, profiler);
         }
+        drawHud();
         hudScope.end();
     }
 
@@ -519,11 +558,40 @@ public final class AbyssGame extends ApplicationAdapter {
         }
     }
 
+    /** The frame of a {@link DistantCapture}: streams until the picture is complete, then takes it. */
+    private void distantStep(float dt) {
+        int radius = distant.renderDistance(WorldConstants.DEFAULT_RENDER_RADIUS_H);
+        if (radiusH != radius) {
+            setRenderDistance(radius);
+        }
+        distant.placePlayer(player);
+        updateCamera(0, dt);
+        streamer.update((float) player.x, (float) player.y, (float) player.z);
+        lodStreamer.update((float) player.x, (float) player.y, (float) player.z, radiusH, radiusV);
+        renderer.uploadPending();
+        boolean loaded = streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads();
+        if (!distant.shouldCapture(dt, loaded)) {
+            try {
+                Thread.sleep(2);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return;
+        }
+        drawSwapFrame();
+        Pixmap frame = ViewCapture.readFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        boolean finished = distant.save(frame);
+        frame.dispose();
+        if (finished) {
+            Gdx.app.exit();
+        }
+    }
+
     private void drawSwapFrame() {
         air.setTime(10f); // water and plants hold still, so only swaps change the picture
         applyAir();
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
-        renderer.renderShadows(camera);
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
+        renderer.renderShadows(camera, lodStreamer.layout());
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
                 atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
@@ -551,7 +619,7 @@ public final class AbyssGame extends ApplicationAdapter {
         int height = Gdx.graphics.getBackBufferHeight();
         air.setTime(10f); // the same waves, water and plants in every run, so pictures can be compared
         applyAir();
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraInCloud());
+        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         renderer.models().clear();
         float[] model = capture.model();
         if (model != null) {
@@ -562,7 +630,7 @@ public final class AbyssGame extends ApplicationAdapter {
             figure.pose(feet[0], feet[1], feet[2], camera.yawDegrees, 0f, 0f);
             figure.show(renderer.models());
         }
-        renderer.renderShadows(camera);
+        renderer.renderShadows(camera, lodStreamer.layout());
         sceneTarget.begin(width, height, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
@@ -998,17 +1066,22 @@ public final class AbyssGame extends ApplicationAdapter {
 
         batch.setProjectionMatrix(screenMatrix);
         batch.begin();
-        String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + "   (1-9 / wheel)"
+        String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + (player.flying || player.noclip ? "   (1-9)" : "   (1-9 / wheel)")
                 + (power == null ? "" : "   left click " + (powers.carried().isEmpty() ? power.does : "puts it down"));
         font.draw(batch, hand, width / 2f - 80, 40);
+        if (System.nanoTime() - flySpeedShownAt < FLY_SPEED_SHOWN_NANOS) {
+            font.draw(batch, String.format("Fly speed %.0f blocks/s", player.flySpeed()), width / 2f - 80, 64);
+        }
         if (!Gdx.input.isCursorCatched()) {
             font.draw(batch, "Click to play", width / 2f - 40, height / 2f + 40);
         }
-        if (player.waitingForChunks) {
+        if (!player.waitingForChunks) {
+            waitingSince = System.nanoTime();
+        } else if (System.nanoTime() - waitingSince > 300_000_000L) { // not for a hitch at high speed
             font.draw(batch, "Loading terrain...", width / 2f - 55, height / 2f - 30);
         }
         batch.end();
-        console.draw(batch, shapes, font, width);
+        console.draw(batch, shapes, font, showDebug ? DebugOverlay.graphLeft(width) - 10 : width);
     }
 
     private List<String> debugLines() {
@@ -1081,7 +1154,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (target != null) {
             lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
         }
-        lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  Space x2 or F fly  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
+        lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  Space x2 or F fly  Wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
         lines.add("LMB mine  RMB place  L distant terrain  C cave culling  G shadows  B bloom  P plants  M model  V vsync  F3 overlay  Enter or / console  Esc release mouse");
         return lines;
     }

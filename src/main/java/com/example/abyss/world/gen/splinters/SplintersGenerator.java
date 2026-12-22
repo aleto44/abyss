@@ -67,6 +67,11 @@ public final class SplintersGenerator extends GridGenerator {
     }
 
     @Override
+    protected VoxelType fineCube(int col, float x, float y, float z, int stride) {
+        return shape.hollow().cube(x, y, z, stride);
+    }
+
+    @Override
     protected VoxelType block(int col, int x, int y, int z, int stride) {
         float r = colR[col];
         if (r < HollowTree.reach()) {
@@ -75,7 +80,7 @@ public final class SplintersGenerator extends GridGenerator {
                 return h;
             }
         }
-        if (y <= BOTTOM + 4 && r < com.example.abyss.world.gen.dome.DomeGenerator.FLAT) {
+        if (y <= BOTTOM + Math.max(4, stride) && r < com.example.abyss.world.gen.dome.DomeGenerator.FLAT) {
             // The forest's ground, facing down.
             if (r < 700f) {
                 return (mix(x, z) & 3) == 0 ? VoxelType.OBSIDIAN : VoxelType.BASALT;
@@ -83,7 +88,7 @@ public final class SplintersGenerator extends GridGenerator {
             if (y <= BOTTOM + Math.max(1, stride)) {
                 return VoxelType.GRASS;
             }
-            return stride == 1 ? VoxelType.DIRT : VoxelType.GRASS;
+            return stride <= 2 ? VoxelType.DIRT : VoxelType.GRASS;
         }
         if (colGround[col]) {
             VoxelType m = shape.material(x, y, z, colRock[col], colTop[col], colLift[col], stride);

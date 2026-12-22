@@ -18,7 +18,8 @@ import com.example.abyss.world.gen.ShaftLight;
  * and colours are fixed here, shared by the sky, the terrain shader and the sea. Sunlight on
  * terrain depends on the terrain's own depth, not the camera's (see {@link WorldShaders}); the
  * sky fades into the layer's haze as the camera goes down the pit. Under the sea the haze turns
- * to murky blue-green and closes in.
+ * to murky blue-green and closes in, darker the deeper the camera is; nothing past four times
+ * its visibility shows at all ({@link WorldShaders#WATER_HAZE}).
  * <p>
  * Deeper down, light comes from the force field, which carries it down the central shaft
  * ({@link #SHAFT_COLOR}, {@link #shaftRadii()}), and veils the view straight up and down:
@@ -54,7 +55,10 @@ public final class Atmosphere {
     /** Extra light level with the camera in the shaft. */
     private static final float IN_SHAFT_LIGHT = 0.20f;
 
-    private static final Mood UNDERWATER = new Mood(new Color(0.05f, 0.24f, 0.30f, 1f), 0.75f, 40f);
+    private static final Mood UNDERWATER = new Mood(new Color(0.05f, 0.24f, 0.30f, 1f), 0.75f, 30f);
+    /** Water darkens towards this share of its light, by 63% of the way in the second number of blocks. */
+    private static final float DEEP_LIGHT = 0.50f;
+    private static final float DEEP_BLOCKS = 45f;
     /** The sky shows fully above this camera height and is gone below the second. */
     private static final float SKY_FULL_Y = -150f;
     private static final float SKY_GONE_Y = -900f;
@@ -101,6 +105,8 @@ public final class Atmosphere {
     /** How much of the sky shows, 1 at the surface down to 0 deep in the pit. */
     public float skyAmount;
     public boolean underwater;
+    /** With the camera under water, the height of the surface over it. */
+    public float waterSurface;
     /** What terrain far above the camera fades into: the shaft's light seen through the field. */
     public final Color veilUp = new Color();
     /** What terrain far below the camera fades into. */
@@ -114,12 +120,15 @@ public final class Atmosphere {
 
     /**
      * Recomputes for a camera at ({@code worldX}, {@code worldY}, {@code worldZ}), with terrain
-     * drawn out to {@code reachBlocks}; {@code inSea} when the camera is in water,
+     * drawn out to {@code reachBlocks}; {@code inSea} when the camera is in water
+     * whose surface over it is at {@code surface},
      * {@code inCloud} when it is in the Cloud Floor's cloud.
      */
-    public void update(float worldX, float worldY, float worldZ, float reachBlocks, boolean inSea, boolean inCloud) {
+    public void update(float worldX, float worldY, float worldZ, float reachBlocks, boolean inSea, float surface,
+                       boolean inCloud) {
         reach = reachBlocks;
         underwater = inSea;
+        waterSurface = surface;
         skyAmount = MathUtils.clamp((worldY - SKY_GONE_Y) / (SKY_FULL_Y - SKY_GONE_Y), 0f, 1f);
         layer = Layer.forY((int) Math.floor(worldY));
         Mood current = MOODS[layer.ordinal()];
@@ -156,8 +165,10 @@ public final class Atmosphere {
         fadeStart = reachBlocks * FADE_START;
         fadeEnd = reachBlocks * FADE_END;
         if (inSea) {
-            fogColor.set(UNDERWATER.fog);
-            light = UNDERWATER.light;
+            float lit = MathUtils.lerp(DEEP_LIGHT, 1f, (float) Math.exp(-Math.max(0f, surface - worldY) / DEEP_BLOCKS));
+            fogColor.set(UNDERWATER.fog).mul(lit);
+            fogColor.a = 1f;
+            light = UNDERWATER.light * lit;
             fogDensity = 1f / UNDERWATER.visibility;
             skyAmount = 0f;
         }

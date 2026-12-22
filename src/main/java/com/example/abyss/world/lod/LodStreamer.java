@@ -79,8 +79,8 @@ public final class LodStreamer {
     private static final class Scratch {
         final ProceduralGenerator generator;
         final GreedyMesher mesher = new GreedyMesher();
-        final byte[] coarser = new byte[ProceduralGenerator.COARSER_SIZE * ProceduralGenerator.COARSER_SIZE
-                * ProceduralGenerator.COARSER_SIZE];
+        /** The next coarser level in and around the chunk: at most 32 voxels an axis. */
+        final byte[] around = new byte[32 * 32 * 32];
 
         Scratch(ProceduralGenerator generator) {
             this.generator = generator;
@@ -326,7 +326,7 @@ public final class LodStreamer {
     // ------------------------------------------------------------------
 
     private int maxInFlight() {
-        return jobs.threadCount();
+        return jobs.threadCount() * 4; // many are empty and done at once, and this is topped up once a frame
     }
 
     private void submit() {
@@ -401,23 +401,27 @@ public final class LodStreamer {
             int size = LodLayout.chunkSize(level);
             byte[] buffer = s.mesher.borderedBuffer();
             int solid = s.generator.sampleCoarse(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
-                    ChunkPos.z(pos) * size, 1 << level, buffer);
+                    ChunkPos.z(pos) * size, 1 << level, buffer, s.mesher.distantCubes());
             if (patch != null) {
                 solid += patch.applyTo(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
                         ChunkPos.z(pos) * size, 1 << level, 34, buffer);
             }
             if (solid == 0) {
                 result = SectionedMeshData.EMPTY;
+                s.mesher.distantCubes().clear();
             } else {
                 // The next coarser level around the chunk, for its borders; the coarsest has none.
                 if (level < LodLayout.LEVELS) {
-                    s.generator.sampleCoarser(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
-                            ChunkPos.z(pos) * size, 1 << level, s.coarser);
+                    int margin = ProceduralGenerator.aroundMargin(1 << level);
+                    int back = (margin - 1) * (2 << level);
+                    s.generator.sampleAround(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
+                            ChunkPos.z(pos) * size, 1 << level, s.around);
                     if (patch != null) {
-                        patch.applyTo(ChunkPos.x(pos) * size, ChunkPos.y(pos) * size, ChunkPos.z(pos) * size,
-                                2 << level, ProceduralGenerator.COARSER_SIZE, s.coarser);
+                        patch.applyTo(ChunkPos.x(pos) * size - back, ChunkPos.y(pos) * size - back,
+                                ChunkPos.z(pos) * size - back, 2 << level, 16 + 2 * margin, s.around);
                     }
-                    s.mesher.setCoarser(s.coarser);
+                    s.mesher.setAround(s.around, margin, 1 << level, ChunkPos.x(pos) * size, ChunkPos.y(pos) * size,
+                            ChunkPos.z(pos) * size);
                 }
                 result = s.mesher.meshOctants();
             }

@@ -84,6 +84,9 @@ public final class BoilerGenerator extends GridGenerator {
     @Override
     protected VoxelType block(int col, int x, int y, int z, int stride) {
         float r = colR[col];
+        if (y < FLOOR && y + stride > FLOOR && r > PIT_RADIUS + 10f && colFloor[col] >= FLOOR) {
+            y = FLOOR; // a distant voxel the floor's surface runs through, though its middle lies under it
+        }
         float wall = meanRadius(y);
         if (y >= FLOOR - 20) {
             float hall = smoothstep(TOP, TOP - FLARE, y);
@@ -95,7 +98,7 @@ public final class BoilerGenerator extends GridGenerator {
         float into = r - wall - 10f * rough.GetNoise(x, y, z);
         if (into >= 0f) {
             // Mineral crust and streaks down the wall.
-            if (into < 3f && y > FLOOR) {
+            if (into < Math.max(3f, 1.6f * stride) && y > FLOOR) {
                 float b = bands.GetNoise(x * 0.3f, y, z * 0.3f);
                 return b > 0.35f ? VoxelType.OCHRE : b < -0.5f ? VoxelType.SALT : VoxelType.BASALT;
             }
@@ -109,7 +112,7 @@ public final class BoilerGenerator extends GridGenerator {
             float d = floor - y;
             if (r < 420f) {
                 // Obsidian with lava channels winding through it.
-                if (colChannel[col] < 0.07f && d < 3f) {
+                if (colChannel[col] < 0.07f && d < Math.max(3f, stride)) {
                     return VoxelType.LAVA;
                 }
                 return VoxelType.OBSIDIAN;

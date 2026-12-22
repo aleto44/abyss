@@ -367,6 +367,11 @@ public final class IslandShape {
         out[1] = top;
     }
 
+    /** The angle at which staircase {@code i} leaves the pit's lip: the top of its first ramp. */
+    double stairHead(int i) {
+        return stairPhase[i] + stairHalfWidth[i][0] * (1f + ENTRY_LENGTH);
+    }
+
     /** Centre angle of staircase {@code i}'s promontory at level {@code k}. */
     private float stairCentre(int i, int k) {
         return stairPhase[i] - k * STAIR_ADVANCE;
@@ -501,7 +506,17 @@ public final class IslandShape {
 
     /** Rock of the island: tan and ochre bands, fading into grey stone from about y = 40 down. */
     public VoxelType rock(int x, int y, int z) {
-        float yy = y + 16f * strata.GetNoise(x, z);
+        return rock(y, bandShift(x, z));
+    }
+
+    /** How far up the bands of {@link #rock} are shifted at a column. */
+    float bandShift(int x, int z) {
+        return 16f * strata.GetNoise(x, z);
+    }
+
+    /** {@link #rock} at a column whose {@link #bandShift} is known. */
+    VoxelType rock(int y, float bandShift) {
+        float yy = y + bandShift;
         int band = Math.floorDiv((int) Math.floor(yy), 5);
         int hash = mix(seed, band);
         if (y < 40 && ((hash >>> 8) & 255) < Math.min(255, (40 - y) * 255 / 260)) {

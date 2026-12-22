@@ -176,13 +176,13 @@ public final class EngineBenchmark {
         long bytes = 0;
         int count = 0;
         int empty = 0;
-        byte[] coarser = new byte[18 * 18 * 18];
+        byte[] around = new byte[32 * 32 * 32];
         for (int y = -1; y <= 1; y++) {
             for (int z = -2; z <= 1; z++) {
                 for (int x = 2; x <= 5; x++) {
                     long t0 = System.nanoTime();
                     int solid = generator.sampleCoarse((cx + x) * size, (cy + y) * size, (cz + z) * size, stride,
-                            mesher.borderedBuffer());
+                            mesher.borderedBuffer(), mesher.distantCubes());
                     long t1 = System.nanoTime();
                     sampleNanos += t1 - t0;
                     count++;
@@ -191,8 +191,8 @@ public final class EngineBenchmark {
                         continue;
                     }
                     if (level < LodLayout.LEVELS) {
-                        generator.sampleCoarser((cx + x) * size, (cy + y) * size, (cz + z) * size, stride, coarser);
-                        mesher.setCoarser(coarser);
+                        generator.sampleAround((cx + x) * size, (cy + y) * size, (cz + z) * size, stride, around);
+                        mesher.setAround(around, ProceduralGenerator.aroundMargin(stride), stride, (cx + x) * size, (cy + y) * size, (cz + z) * size);
                     }
                     com.example.abyss.world.mesh.SectionedMeshData mesh = mesher.meshOctants();
                     meshNanos += System.nanoTime() - t1;

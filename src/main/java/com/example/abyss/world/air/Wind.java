@@ -80,9 +80,12 @@ public final class Wind {
             float angle = 1.1f * i + 1.6f * veer.GetNoise(i * 1000f, seconds * 0.05f);
             float dx = (float) Math.cos(angle);
             float dz = (float) Math.sin(angle);
-            // Gust fronts are carried along by the wind itself.
-            float travel = seconds * drift;
-            float g = gusts.GetNoise(x - dx * travel, y * 0.5f, z - dz * travel);
+            // Gust fronts are carried along the layer's prevailing direction at its prevailing speed.
+            // Both are fixed: the way they have come grows with the time, so anything that varied
+            // (the veering angle, the speed at this height) would sweep the whole field about.
+            float base = 1.1f * i;
+            float travel = seconds * DRIFT[i];
+            float g = gusts.GetNoise(x - (float) Math.cos(base) * travel, y * 0.5f, z - (float) Math.sin(base) * travel);
             float speed = drift * Math.max(0.1f, 1f + 0.9f * g);
             wx += dx * speed;
             wz += dz * speed;

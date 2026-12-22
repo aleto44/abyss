@@ -17,14 +17,14 @@ go down for artifacts, survive, and climb back up with what you found.
 Needs JDK 27 (Gradle's toolchain finds it; Gradle itself runs on 17 or newer). On a Linux
 machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa installed.
 
-Controls: WASD move · Space jump / fly up / swim up · Ctrl fly down / dive · Shift sprint · Space twice or F fly / walk · F5 third person · N noclip ·
-LMB mine · RMB place · 1–9 or wheel pick block · [ ] render distance · PgUp/PgDn ±256 blocks ·
+Controls: WASD move · Space jump / fly up / swim up · Ctrl fly down / dive · Shift sprint · Space twice or F fly / walk · wheel fly speed (while flying) · F5 third person · N noclip ·
+LMB mine · RMB place · 1–9 or wheel (while walking) pick block · [ ] render distance · PgUp/PgDn ±256 blocks ·
 Home spawn · L distant terrain · C cave culling · G shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
 Enter or / console · Esc release mouse
 
 Console: Enter opens it, Esc closes it, Tab completes, Up/Down recall. `/tp <layer>` (a name, part of
 one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = where you are), `/layers`,
-`/where` (prints a `/tp` back to here), `/up`/`/down [n]`, `/spawn`, `/fly`, `/noclip`, `/rd [n]`,
+`/where` (prints a `/tp` back to here), `/up`/`/down [n]`, `/spawn`, `/fly`, `/speed [n]` (fly speed), `/noclip`, `/rd [n]`,
 `/block [name]`, `/grow [days]` (age the world, so digging grows over),
 `/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/save`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
 `warning`), `/clear`, `/help`.

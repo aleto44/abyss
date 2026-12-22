@@ -15,8 +15,10 @@ import java.util.List;
  * Desktop entry point.
  * <ul>
  *   <li>{@code --flythrough}: scripted dive benchmark.</li>
- *   <li>{@code --swaps=DIR [--no-fades]}: flies fixed paths measuring how much swaps between
+ *   <li>{@code --swaps=DIR [--no-fades] [--only=word,...]}: flies fixed paths measuring how much swaps between
  *       levels of detail jump, writes {@code DIR/report.txt} and the worst frames, and exits.</li>
+ *   <li>{@code --distant=DIR [--only=word,...]}: draws places in blocks and in distant terrain, writes both side by side to
+ *       {@code DIR/<place>.png} with {@code DIR/report.txt}, and exits 1 if one differs too much.</li>
  *   <li>{@code --pose=x,y,z,yaw,pitch}: start there instead of at spawn, flying without
  *       collision (handy for checking a view).</li>
  *   <li>{@code --world=NAME}: which saved world to play, kept in {@code .abyss/saves} in the home
@@ -39,6 +41,10 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        // Streams' shared pool (the island's water, worked out at the start) would take every core. It
+        // reads this once, when first used. The checks without a window get it from build.gradle.
+        System.setProperty("java.util.concurrent.ForkJoinPool.common.parallelism",
+                String.valueOf(WorldConstants.WORKER_THREADS));
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Abyss");
         int width = 1600;
@@ -52,6 +58,7 @@ public final class Main {
         String poseText = null;
         Path captureDir = null;
         Path swapsDir = null;
+        Path distantDir = null;
         boolean fades = true;
         Path baselineDir = null;
         List<String[]> views = null;
@@ -71,6 +78,8 @@ public final class Main {
                 }
             } else if (arg.startsWith("--swaps")) {
                 swapsDir = Path.of(arg.startsWith("--swaps=") ? arg.substring("--swaps=".length()) : "build/swaps");
+            } else if (arg.startsWith("--distant=")) {
+                distantDir = Path.of(arg.substring("--distant=".length()));
             } else if (arg.equals("--no-fades")) {
                 fades = false;
             } else if (arg.startsWith("--capture")) {
@@ -106,10 +115,18 @@ public final class Main {
             config.setWindowedMode(960, 540);
             config.setInitialVisible(false);
             config.setResizable(false);
-            new Lwjgl3Application(AbyssGame.forSwaps(swapsDir, fades), config);
+            new Lwjgl3Application(AbyssGame.forSwaps(swapsDir, fades, only), config);
             return;
         }
         config.setWindowedMode(width, height);
+        if (distantDir != null) {
+            createFolder(distantDir);
+            config.setInitialVisible(false);
+            config.setResizable(false);
+            AbyssGame game = AbyssGame.forDistant(distantDir, only);
+            new Lwjgl3Application(game, config);
+            System.exit(game.exitCode());
+        }
         if (clip != null) {
             config.setInitialVisible(false);
             config.setResizable(false);
@@ -128,11 +145,7 @@ public final class Main {
             views = new ArrayList<>();
             views.add(parseView("pose", poseText));
         }
-        try {
-            Files.createDirectories(captureDir);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        createFolder(captureDir);
         config.setInitialVisible(false);
         config.setResizable(false);
         AbyssGame game = AbyssGame.forCapture(views, only, captureDir, baselineDir);
@@ -141,6 +154,14 @@ public final class Main {
         }
         new Lwjgl3Application(game, config);
         System.exit(game.exitCode());
+    }
+
+    private static void createFolder(Path dir) {
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static Path savePath(String worldName) {

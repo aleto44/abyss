@@ -30,15 +30,17 @@ rather than one noise formula with different numbers. The generators below the g
 `GridGenerator`, which runs the same per-block rule for chunks and for distant samples: it
 fills each column's position, distance and angle from the axis once (`columns`), asks
 `block(col, x, y, z, stride)` for every point, then lets the generator draw its objects over
-the result (`stamp`: trees, spires, vents, crystals, with `ball` and `rod`). Detail smaller
-than the stride (vines, nets, rain, small hollows) is left out when `stride > 1`.
+the result (`stamp`: trees, spires, vents, crystals, with `ball` and `rod`). What is smaller than a
+voxel still has to show from afar when there is much of it; see
+[Distant terrain sampling](#distant-terrain-sampling).
 
 ### Fine shapes
 
 In a chunk, a block can be finer than a block: `FINE`, 4 × 4 × 4 cubes a quarter block wide
 with a material each (see [`architecture.md`](architecture.md#data)). While a chunk is generated
 its `FineGrid` is the thread's active one (`FineGrid.active()`), so stamps reach it without
-passing it along; distant samples have none.
+passing it along. Distant terrain has the same for what `block` makes `FINE`: cubes a quarter of a *voxel*
+wide, from `fineCube` with the stride (the Throat's nets and the Hollow's shelf fungi use it; `stamp`s don't).
 
 - `GridGenerator.block` may return `FINE` for a block only partly filled; `fineCube(col, x, y, z)`
   is then asked for each of its cubes, at the cube's centre. At a stride above 1 a `FINE` answer
@@ -130,8 +132,8 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   ledge reaches past 45% of the way to the axis, so the middle stays open. A ledge only depends
   on the direction from the axis and the height, so a column computes each level's reach and top
   once, when first needed.
-- **Caves** (`IslandShape.grotto`, `IslandShape.cave`), only in near chunks (distant terrain
-  leaves them out): 1–3 grottos at the back of each staircase promontory, 12–24 blocks wide,
+- **Caves** (`IslandShape.grotto`, `IslandShape.cave`), in near chunks and 2-block voxels (larger
+  ones leave them out): 1–3 grottos at the back of each staircase promontory, 12–24 blocks wide,
   25–60 deep, 8–15 high under an arched roof, with a floor level with the ledge, narrowing and
   winding as they go in; and winding tunnels a few blocks across (two 3D noises near zero, in
   clusters) in the wall's first 40 blocks from 20 down to −1,000, wider just above a ledge's
@@ -142,10 +144,10 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
 - Ledges in The Edge carry a few small trees; those in Forest Depths a dense forest of big trees
   that grow with depth (trunks 9–18 tall, half of them 2 × 2, at the top; up to 34 tall, 3 × 3,
   with wider crowns at the funnel's foot), and its pit wall has curtains of vines. Distant
-  terrain draws Forest Depths' ledge tops as leaves.
+  terrain shows the same trees (below).
 - **Hanging growth** (`IslandProcessor.hanging`): from a fifth of the columns under a Forest
   Depths ledge hangs a vine (or, one in four, a root): a few blocks long under the top terraces,
-  up to ~50 at the funnel's foot. Near chunks only.
+  up to ~50 at the funnel's foot.
 - **Floating rock**: from −1,080 down, the gardens' floating islands (`Floaters`, below) start
   over the funnel's open middle, as boulders and small islands; the island's generator stamps
   them into its own rows, so one across −1,500 comes out whole.
@@ -157,6 +159,14 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   ponds and streams down it and along the ledges, the waterfalls wherever a stream reaches an edge
   (70 in seed 42, cascading from ledge to ledge) and springs at the grottos. See
   [`water.md`](water.md#where-water-is-drainage-worldgenislandislandwater).
+- **Town and port sites** (`IslandSites`): where the settlement goes, found from the ground and the
+  water once per seed, on first use; nothing uses it yet, so nothing is placed. It tries the head of each of
+  the four staircases with several bays: a plot fit to build on, the nearest fall over the lip, a
+  sheltered shore a ship can reach from the open sea, the cheapest road (Dijkstra on 16-block
+  cells, steepness costing extra), and ropeway towers over the crater wall (spans of 40 to 240 blocks, the
+  rope no steeper than 45°). Takes about half a second a seed once the water is known. Maps and
+  numbers: `./gradlew sites` ([`checking.md`](checking.md#town-and-port-sites-sites)); why:
+  [`town.md`](../game/town.md#on-any-seed).
 - Rock is in 5-block strata of `SANDSTONE` and `OCHRE`, turning to grey `STONE` from y = 40
   down, so the pit's wall is grey below its tan lip.
   Steep ground and anything above ~560 is bare rock; otherwise grass over 4 blocks of dirt.
@@ -166,10 +176,17 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
 - Trees: one candidate per 7-block cell, a ragged leaf crown on a round trunk of quarter-block
   cubes that flares at its foot; trees 2–3 thick (Forest Depths) have 3–4 buttress roots running
   out into the ground.
-- Columns are computed once per chunk on a 34 × 34 grid (slopes from the neighbours).
+- Columns are computed on a grid with a border (slopes from the neighbours), once for all the chunks standing on one
+  another: `ColumnGrid` shares them between workers, for near and distant chunks alike. It may only hold what follows
+  from the seed and the position.
   Chunks wholly above −1,500 skip the density pass; a chunk across −1,500 runs both.
 - Distant terrain uses the same column rules (`IslandProcessor.fillColumns`, `typeAt` with a
-  stride), with trees drawn as leaf-coloured ground. At stride 1 it matches the near chunks
+  stride) and the same trees (`IslandProcessor.sampleTrees`), so the forest seen from across the
+  pit is the one you walk into, up to 16-block voxels: crowns ragged at the edge as near ones are, or, where
+  voxels are as big as crowns, one voxel for as many of the trees as cover the ground their crowns do; and
+  as many trunks as cover what the trees' do, not one a voxel thick for each. In 32-block voxels leaves
+  cover most of Forest Depths' ledges as high as its trees, and forested ground elsewhere is
+  leaf-coloured (`DistantForestTest`). At stride 1 it matches the near chunks
   block for block apart from trees, their fine blocks included (`IslandTest`).
 - Check changes with `./gradlew slice -Paxis=map`: a top-down map with hillshade and contours,
   and a report of pit, ring, crest and coast distances in 32 directions.
@@ -204,10 +221,10 @@ How thin gravity is at a height is `Floaters.lift`: 0 above −1,080, full from 
   lookups; each is drawn column by column (one top and one underside height per column), so a
   chunk costs well under a millisecond.
 
-Distant terrain draws the chamber and the islands' bodies from the same rules, and leaves out
-vines and roots. Trees stay up to 8-block voxels (`Floaters.TREE_MAX_STRIDE`), so a forest reads
-as one from afar: leaves at the grid points inside each crown, plus the point nearest its centre
-when the crown fills a fifth of a voxel, and at 2-block voxels the trunk as one grid column. Not walkable: the islands are spaced with drops and gaps between them.
+Distant terrain draws the chamber, the islands, the vines under both (`Strands`) and the trees, up to
+16-block voxels (`Floaters.TREE_MAX_STRIDE`), from the same rules. An island is never a single voxel thick:
+it would be all grass, seen from below too. The pit's falls come down into the hall and give out at
+their own heights (see [`water.md`](water.md)). Not walkable: the islands are spaced with drops and gaps between them.
 
 ## The Throat (`world/gen/throat`)
 
@@ -224,7 +241,9 @@ out to a circle to meet the gardens' foot and the Cloud Floor's ceiling.
 - Caves (`caves()`, `inCave`): five down its length, 180–360 blocks apart, each on a different side. A landing in the wall
   under a triangular mouth, a crack running up above it to be found by, a passage that bends out of the
   wind, and a room 25 blocks in with grit on its floor. `ThroatCavesTest` walks each from mouth to room.
-- Hollows and nets are drawn at stride 1 only, caves at every stride.
+- Hollows are drawn at stride 1 only, nets up to 4 (as cubes a quarter of a voxel wide, so they stay the
+  thin webs they are; `DistantNetsTest`; past that a strand is well under a pixel), caves at
+  every stride.
 
 ## The Cloud Floor (`world/gen/cloud`)
 
@@ -563,17 +582,36 @@ them (`VoxelType.isGlowing`).
 
 Each generator's `sample` takes one point per coarse voxel straight from its rules, without
 generating full chunks: `IslandProcessor` from its columns, the others from the same
-`block` rule at a stride (`GridGenerator`). Detail smaller than a voxel is left out. Details in
+`block` rule at a stride (`GridGenerator`). Details in
 [`architecture.md`](architecture.md#distant-terrain-worldlod-renderlodmeshes).
+
+**Everything built near the player has to be in distant terrain too**, or it appears out of nothing as they
+come close. `DistantTerrainTest` checks it for every layer and fails when something is missing or much
+overgrown; `./gradlew distant` prints what each spot shows (see
+[`checking.md`](checking.md#near-against-distant-distant)). Things smaller than a voxel are the ones that
+get lost, and there are four ways to keep them:
+
+- **Hanging strands** (vines, roots, moss): `Strands.longest`, the longest of a few of the columns the voxel
+  stands for, with the same per-column rule as near chunks.
+- **Skins** (moss, bark, salt crusts, grass): at least a voxel deep, `depth < Math.max(3f, stride)`. A thing
+  that is grass on top needs a second voxel under it, or it is grass from below as well.
+- **Thin things that make a pattern** (the nets): `FINE` voxels, drawn in quarters. A whole voxel for each
+  strand turned a web into a lattice of beams.
+- **Many small things** (crowns, trunks, bushes): draw a voxel for as many of them, picked by hash, as
+  cover what they all do. Growing each to a voxel buries the ground; dropping each leaves it bare.
 
 ## Rules
 
 - Generation must stay deterministic and seedable: noise comes only from seeded `FastNoiseLite`
   instances, never from `Math.random` or shared mutable state.
 - Each worker thread owns its own generator, `VoxelData` and caches (the streamers keep them in a
-  `ThreadLocal`); a generator is never shared between threads.
+  `ThreadLocal`); a generator is never shared between threads. `ColumnGrid` is the one cache they share: its grids
+  don't change once published, except for columns added in a concurrent map.
 - A processor that has to agree with another on geometry shares its constants (like
   `IslandShape.FLOOR_Y`) instead of copying them.
 - When you add or change a layer, update the table above and `Atmosphere`'s moods.
+- Whatever you add must show in distant terrain (above). A structure also adds the places it stands to
+  `DistantAudit.placed`, one spot per thing built, so the check looks right at it; a new block type fails the
+  check until some spot shows it or `UNSEEN` says why none needs to.
 - Check a generation change with `./gradlew slice` before and after (see
   [`checking.md`](checking.md#terrain-slices-slice)); the second run draws what changed.

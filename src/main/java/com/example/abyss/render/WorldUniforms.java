@@ -31,6 +31,7 @@ final class WorldUniforms {
     private final int time;
     private final int fogColor;
     private final int fogDensity;
+    private final int underwater;
     private final int fadeStart;
     private final int fadeEnd;
     private final int light;
@@ -54,6 +55,7 @@ final class WorldUniforms {
         time = shader.uniform("u_time");
         fogColor = shader.uniform("u_fogColor");
         fogDensity = shader.uniform("u_fogDensity");
+        underwater = shader.uniform("u_underwater");
         fadeStart = shader.uniform("u_fadeStart");
         fadeEnd = shader.uniform("u_fadeEnd");
         light = shader.uniform("u_light");
@@ -82,6 +84,7 @@ final class WorldUniforms {
         glUniform1f(time, seconds);
         glUniform3f(fogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         glUniform1f(fogDensity, atmosphere.fogDensity);
+        glUniform1i(underwater, atmosphere.underwater ? 1 : 0);
         glUniform1f(fadeStart, atmosphere.fadeStart);
         glUniform1f(fadeEnd, atmosphere.fadeEnd);
         glUniform1f(light, atmosphere.light);

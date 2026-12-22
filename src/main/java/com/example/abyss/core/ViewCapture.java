@@ -92,6 +92,7 @@ final class ViewCapture {
                 new View("waterfall-stream", -560, -240, 640, 312, -62),
                 new View("waterfall-lip", -925, 78, 427, 145, -25),
                 new View("waterfall-steps", -384, 78, 925, 112, -30),
+                new View("waterfall-foot", -384, 63, 938, 145, -20),
                 new View("stream-pond", 985, 112, 644, 0, -30),
                 new View("edge-grotto", 626, -222, 644, 47, -6),
                 new View("grotto-mouth", 669, -230, 680, 45, -4),

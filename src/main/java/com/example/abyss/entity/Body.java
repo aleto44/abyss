@@ -21,6 +21,10 @@ public class Body {
 
     public static final float GRAVITY = 30f;
     public static final float TERMINAL_VELOCITY = 70f;
+    /** Below this speed, in blocks per second, missing chunks just stop a body. */
+    private static final double BRAKE_FROM = 20;
+    /** How far ahead a fast body looks for missing chunks, in seconds of travel. */
+    private static final double BRAKE_SECONDS = 0.25;
     /** Highest step a stepping body walks up without jumping. */
     static final double STEP_HEIGHT = 1.0;
     static final double EPSILON = 1e-5;
@@ -108,8 +112,46 @@ public class Body {
         prevY = y;
         prevZ = z;
         prevStepOffset = stepOffset;
-        waitingForChunks = collides && !surroundingsLoaded(world);
+        waitingForChunks = collides && !surroundingsLoaded(world, x, y, z);
         return !waitingForChunks;
+    }
+
+    /**
+     * Slows a fast body down before it reaches chunks that aren't loaded, so it glides up to them
+     * and speeds up again as they arrive instead of stopping dead.
+     */
+    protected final void brakeBeforeUnloaded(World world) {
+        double speed = Math.sqrt((double) vx * vx + (double) vy * vy + (double) vz * vz);
+        if (speed <= BRAKE_FROM) {
+            return;
+        }
+        double free = 0;
+        double look = speed * BRAKE_SECONDS;
+        while (free < look) {
+            double next = Math.min(free + Chunk.SIZE / 2.0, look);
+            if (!loadedAhead(world, speed, next)) {
+                double missing = next;
+                while (missing - free > 0.5) {
+                    double middle = (free + missing) / 2;
+                    if (loadedAhead(world, speed, middle)) {
+                        free = middle;
+                    } else {
+                        missing = middle;
+                    }
+                }
+                float slow = (float) (Math.max(BRAKE_FROM, free / BRAKE_SECONDS) / speed);
+                vx *= slow;
+                vy *= slow;
+                vz *= slow;
+                return;
+            }
+            free = next;
+        }
+    }
+
+    private boolean loadedAhead(World world, double speed, double blocks) {
+        double t = blocks / speed;
+        return surroundingsLoaded(world, x + vx * t, y + vy * t, z + vz * t);
     }
 
     /** Gravity for one tick, down to terminal velocity. */
@@ -341,8 +383,8 @@ public class Body {
         return false;
     }
 
-    /** True if the chunks the body touches, plus one chunk below, are loaded. */
-    private boolean surroundingsLoaded(World world) {
+    /** True if the chunks the body would touch at (x, y, z), and just below, are loaded. */
+    private boolean surroundingsLoaded(World world, double x, double y, double z) {
         int cx0 = Math.floorDiv((int) Math.floor(x - halfWidth - 1), Chunk.SIZE);
         int cx1 = Math.floorDiv((int) Math.floor(x + halfWidth + 1), Chunk.SIZE);
         int cy0 = Math.floorDiv((int) Math.floor(y - 2), Chunk.SIZE);

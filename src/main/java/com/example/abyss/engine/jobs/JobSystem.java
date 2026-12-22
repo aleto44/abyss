@@ -18,6 +18,7 @@ public final class JobSystem {
         private final long priority;
         private final long sequence = SEQUENCE.getAndIncrement();
         private volatile boolean cancelled;
+        private volatile boolean started;
 
         protected Job(long priority) {
             this.priority = priority;
@@ -31,6 +32,11 @@ public final class JobSystem {
 
         public boolean isCancelled() {
             return cancelled;
+        }
+
+        /** Whether a worker has taken it up. One that hasn't can be cancelled without wasting work. */
+        public boolean isStarted() {
+            return started;
         }
 
         @Override
@@ -93,6 +99,7 @@ public final class JobSystem {
             if (job.isCancelled()) {
                 continue;
             }
+            job.started = true;
             busy.incrementAndGet();
             try {
                 job.execute();

@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.cloud;
 import com.example.abyss.lib.FastNoiseLite;
 import com.example.abyss.world.gen.GridGenerator;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.Strands;
 import com.example.abyss.world.gen.roots.HollowTree;
 import com.example.abyss.world.gen.roots.RootedForest;
 import com.example.abyss.world.gen.splinters.SplintersShape;
@@ -52,6 +53,7 @@ public final class CloudFloorGenerator extends GridGenerator {
     /** Per grid column: the deck's top and underside, and the land. */
     private final float[] deckTop = new float[34 * 34];
     private final float[] deckBase = new float[34 * 34];
+    private final boolean[] colRain = new boolean[34 * 34];
     /** Per grid column and bank: the cloud's underside and top, or top below base where there is none. */
     private static final int SPANS = 10;
     private final float[] cloudSpan = new float[34 * 34 * SPANS * 2];
@@ -89,6 +91,7 @@ public final class CloudFloorGenerator extends GridGenerator {
         for (int col = 0; col < n * n; col++) {
             int x = colX[col];
             int z = colZ[col];
+            colRain[col] = stride <= 2 && Strands.longest(x, z, stride, this::rain) > 0;
             float b = billow.GetNoise(x, z);
             float f = billowFine.GetNoise(x, z);
             // Its top a sea of cloud, heaped in soft rounded swells.
@@ -167,7 +170,7 @@ public final class CloudFloorGenerator extends GridGenerator {
                 }
             }
         }
-        if (stride == 1 && y < deckBase[col] && rain(x, z)) {
+        if (y < deckBase[col] && colRain[col]) {
             return VoxelType.FALLING_WATER;
         }
         return VoxelType.AIR;
@@ -183,8 +186,8 @@ public final class CloudFloorGenerator extends GridGenerator {
         land.hollow().stamp(out, ox, oy, oz, stride, n, fromRow, toRow);
     }
 
-    /** Whether a thin stream of rain falls in the column at (x, z). */
-    private boolean rain(int x, int z) {
-        return (mix(seed ^ 0x2A1, x, z) & 32767) < 2;
+    /** 1 where a thin stream of rain falls in the column at (x, z). */
+    private int rain(int x, int z) {
+        return (mix(seed ^ 0x2A1, x, z) & 32767) < 2 ? 1 : 0;
     }
 }

@@ -57,7 +57,7 @@ public final class OceanRenderer {
             uniform float u_fogDensity;
             uniform float u_light;
             out vec4 fragColor;
-            """ + SkyRenderer.SKY_GLSL + """
+            """ + SkyRenderer.SKY_GLSL + WorldShaders.WATER_HAZE + """
 
             const vec3 SHALLOW = vec3(0.16, 0.58, 0.58);
             const vec3 DEEP = vec3(0.025, 0.14, 0.26);
@@ -113,7 +113,7 @@ public final class OceanRenderer {
                 if (v_rel.y > 0.0) {
                     // Under the sea, looking up at the surface.
                     vec3 c = mix(DEEP * 1.8, vec3(0.45, 0.66, 0.70), pow(max(-view.y, 0.0), 2.0));
-                    fragColor = vec4(mix(c * u_light, u_fogColor, fog), 0.92);
+                    fragColor = vec4(throughWater(c * u_light, u_fogColor, u_fogDensity, v_rel, dist), 0.92);
                     return;
                 }
 

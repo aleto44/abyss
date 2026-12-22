@@ -64,6 +64,7 @@ final class ShadowMap {
     private static final String VERTEX = """
             #version 330 core
             layout(location = 0) in vec4 a_pos;
+            layout(location = 1) in vec4 a_data;
             uniform mat4 u_lightMat;
             uniform vec3 u_chunkOffset;
             uniform float u_scale;
@@ -71,8 +72,12 @@ final class ShadowMap {
             uniform vec3 u_pivot;
             void main() {
                 gl_Position = u_lightMat * vec4(u_rotation * ((a_pos.xyz - u_pivot) * u_scale) + u_chunkOffset, 1.0);
+                // Cloud is drawn with the opaque quads but casts no shadow: all its corners go to one point.
+                if (int(a_data.x) == %d) {
+                    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+                }
             }
-            """;
+            """.formatted(com.example.abyss.world.voxel.VoxelType.CLOUD.ordinal());
     private static final String FRAGMENT = """
             #version 330 core
             void main() {

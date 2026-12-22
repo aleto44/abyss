@@ -238,6 +238,97 @@ y ≈ −305 the sun casts nothing and nothing changed.
 2.56 / 2.58 ms, p99 5.64 / 5.44, p99.9 9.19 / 7.92, max 20.3 / 19.7, frames over 16.7 ms 3 / 1: no
 difference to see.
 
+### Trees in distant terrain, waterfalls as closed sheets (2026-12-21)
+
+The island's trees show up to 8-block voxels, and 200 rapids are drawn as sheets of their own. Captures,
+distant quads before / after: `forest-ledges` 239k / 324k, `forest-funnel` 444k / 519k, `edge-ledges` 325k /
+343k, `ring` 333k / 349k. Flythrough, two runs each, alternating, before: avg 2.67 / 2.89 ms, p99 5.74 / 6.10,
+1 / 3 frames over 16.7 ms; after: avg 2.76 / 2.82 ms, p99 5.82 / 6.05, 6 / 0 frames: no difference beyond the
+runs' own.
+
+### Vines, trees and all else in distant terrain, falls into the gardens (2026-12-21)
+
+Strands in distant terrain, trees up to 16-block voxels, distant grain in the shader, and falls that go on into
+the Hanging Gardens. Captures, distant quads before / after: `edge-ledges` 343k / 352k, `forest-ledges`
+324k / 372k, `forest-funnel` 519k / 692k, `gardens-dome` 524k / 701k, `gardens-shaft` 508k / 690k (100 / 135 MB of
+GPU memory, the most of these). Flythrough, two runs each, alternating, before: avg 4.08 / 2.85 ms, p99 15.67 / 6.13;
+after: avg 2.72 / 2.57 ms, p99 5.94 / 5.61, 5 / 6 frames over 16.7 ms. The first "before" run was disturbed, and
+"after" had another change to clouds and shadows in it, so this shows no slowdown, not a gain. An earlier four
+runs of this change alone, with tests running beside them: 2.90 / 3.00 before, 3.03 / 3.28 after.
+
+### Darkness and cliff caves in distant terrain (2026-12-21)
+
+2- and 4-block voxels are dark where closed in, 2-block voxels have the pit wall's caves, and the far sides of vines
+are no longer shaded. Flythrough, two runs each, alternating, before: avg 2.28 / 2.39 ms, p99 6.03 / 6.25, 8 / 2 frames over
+16.7 ms; after: avg 1.82 / 1.95 ms, p99 4.58 / 5.05, 0 / 1 over (that one 40.8 ms). Another copy of the game was running beside
+all four. Probably the vines: nothing else in it draws less.
+
+Building distant terrain costs more (`bench`, ms to mesh a chunk and quads a chunk, before / after): Cloud Floor 2-block voxels
+3.8–5.6 / 9.5 ms and 1,360 / 1,594 quads, 4-block 4.4–6.3 / 8.5 ms and 3,682 / 4,413; Hanging Gardens 2-block 2.6–2.9 / 4.8 ms and
+1,071 / 1,112. On the surface nothing measurable. With 8 shades and 8-block voxels too it was 1,685, 4,746 and 5,628 (from
+4,853) quads in the Cloud Floor, for no visible gain. Loading everything near from nothing takes as long as before.
+
+### Less CPU (2026-12-21)
+
+Loading terrain kept up to 10 workers busy, and working out the island's water used every core. Now: 4 workers, and 4 threads
+for streams; columns shared by all the chunks standing on one another (`ColumnGrid`); the shift of the rock's bands worked
+out once a column, not once a block; the F3 text worked out 8 times a second, not every frame. The world is the same
+block for block (hashes of 1,820 near and distant pieces on each of seeds 42 and 7).
+
+The game in a hidden window at 144 Hz, processor cores in use on average, one run each, before / after:
+
+| | Before | After |
+|---|---|---|
+| Start, before the first frame | 5.6 | 3.6 |
+| First 7 s at spawn, loading | 6.5 | 4.1 |
+| Flying at 14 blocks/s | 1.0 | 0.8 |
+| Flying at 60 blocks/s | 4.4 | 2.8 |
+| Standing still, all loaded | 0.6 | 0.6 |
+| First 7 s at (260, −2300, 0) | 8.8 | 5.2 |
+
+The workers' own CPU time for loading at spawn and for flying at 60 blocks/s fell by over 40%. Falling at 60 blocks/s from
+−2,300 to −3,900, no chunk within 3 of the player was missing, before or after. Flythrough after: 4.6 cores on average, 5.3 at
+most (about 10 before, from one 5 s sample), avg 2.90 ms, p99 6.27, max 10.17, none over 16.7 ms.
+
+The price is loading from nothing in the lower layers: `bench` settles in 15.4 s in the Splinters and 11.5 s in the Cloud
+Floor, 1 to 7 s elsewhere, nearest chunks first. At the flythrough's 140 blocks/s near chunks fall behind down there and
+distant terrain stands in.
+
+### Travelling fast (2026-12-21)
+
+For delvers who cross the map in seconds: the way ahead loads first, and the player brakes before missing chunks instead of
+stopping dead. Straight flights with collision, 4 workers, asked for 1,071 blocks/s; the average includes speeding up. Other
+jobs ran on the machine in the "before" runs, so take them as rough:
+
+| Route | Before: blocks/s, time frozen | After: blocks/s, time frozen |
+|---|---|---|
+| Down the pit | 325, 48% | 889, 0% |
+| Clouds | 290 and 996, 69% and 1% | 1,044, 0% |
+| Oceania | 637, 30% | 1,050, 0% |
+| Splinters | 315 and 315, 54% and 58% | 988, 0% |
+
+At 250 blocks/s the same routes and one across the pit ran at full speed, never frozen (before: up to 26% of the time).
+Processor use after: 3.7 to 5.6 cores. Not looked at yet: how the terrain beside the way looks at such speeds, where
+distant terrain stands in for near chunks.
+
+### The whirlpool's eruption (2026-12-21)
+
+GPU time of the frame (shadows, world, post) with and without the geyser's 74,800 cubes over the sea,
+alternating frame by frame from a still camera, median of 300 each, on an RTX 3080 Ti. Worst of 15, 25
+and 40 s into the cycle:
+
+| Camera | 1600×900: without → with | 2560×1440: without → with |
+|---|---|---|
+| 640 blocks away | 0.85 → 1.04 ms | 1.54 → 1.79 ms |
+| 200 blocks away | 0.81 → 1.28 ms | 1.47 → 2.35 ms |
+| 70 blocks away, the cloud filling the view | 0.78 → 2.07 ms | 1.43 → 4.40 ms |
+| Inside the cloud | 0.81 → 1.39 ms | 1.48 → 2.71 ms |
+
+The cost grows with the pixels the see-through cubes cover, not with their number: up close at 1440p it
+is 3 ms. If a weaker GPU needs it cheaper, draw fewer, more solid cubes near the camera. It is only drawn
+from about 8 to 100 s into each 300 s cycle. Other programs were using the GPU during the run. CPU time
+wasn't measured.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

@@ -21,9 +21,12 @@ Which checks are possible depends on the machine:
 | `./gradlew test` | yes | yes |
 | `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | yes | yes, compare runs on the same machine only |
 | `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
+| `./gradlew distantViews [-Ponly=word,...]` (the same places drawn in blocks and in distant terrain, side by side, differences boxed) | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
+| `./gradlew distant [-Pseed=N -Ponly=word]` (what near blocks show that distant terrain doesn't, or shows thicker or thinner, at spots in every layer; `test` runs it too, on seed 42; CPU only) | yes, ~45 s | yes |
+| `./gradlew sites [-Pseeds=42,7 \| -Pcount=N]` (maps of where the town, port, road and ropeway go on each seed, and how the numbers vary; CPU only) | yes, ~2 s a seed | yes |
 | `./gradlew captureViews [-Pbaseline=DIR] [-Ponly=word,...]` (pictures of fixed views; two views per lower layer, named after it) | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, software rendering, ~8 min for all 75 |
-| `./gradlew recordClip -Pclip=raft-walk\|raft-ride\|powers\|floating-rubble\|falling-rubble` (a scripted clip of play filmed at 30 fps to `build/clips/NAME.mp4`; needs ffmpeg) | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow |
-| `./gradlew swaps [-Pfades=off]` (pop-in from level-of-detail swaps along fixed paths: share of the picture changed per frame, worst frames as pictures) | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow |
+| `./gradlew recordClip -Pclip=raft-walk\|raft-ride\|powers\|floating-rubble\|falling-rubble\|eruption` (a scripted clip of play filmed at 30 fps to `build/clips/NAME.mp4`; needs ffmpeg) | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow |
+| `./gradlew swaps [-Pfades=off] [-Ponly=word,...]` (pop-in from level-of-detail swaps along fixed paths: share of the picture changed per frame, worst frames as pictures) | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow |
 | `./gradlew run --args=--flythrough` (frame times) | yes | no: numbers would be meaningless |
 | Playing it | yes | no |
 
@@ -33,6 +36,10 @@ Which checks are possible depends on the machine:
 - A world generation change: run `slice` (and a zoomed crop of the area touched) before and after; the second run's
   `-diff.png` and report show what moved. Use `captureViews` for how it looks in the game, at milestones.
   Options: [`docs/engine/checking.md`](docs/engine/checking.md#terrain-slices-slice).
+- Anything added to the world must show in distant terrain, as thick as it is, and `DistantTerrainTest` fails if it doesn't.
+  Run `distantViews` too: it catches what only looks different (colour, light). A new
+  structure adds the places it stands to `DistantAudit.placed`:
+  [`docs/engine/checking.md`](docs/engine/checking.md#near-against-distant-distant).
 - Performance claims need the flythrough on the desktop; record results in
   [`docs/engine/performance.md`](docs/engine/performance.md). On the server, say that it wasn't measured.
 - On the server, Gradle plus the game use 2–4 GB of RAM next to the live services; don't run two at once.

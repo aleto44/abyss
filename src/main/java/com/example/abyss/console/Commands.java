@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * The console's commands: a name, its usage and help, what it does, and optionally what its
- * arguments can be (for Tab). Knows nothing of the game or of drawing; {@code core/GameCommands}
+ * arguments can be (for suggestions). Knows nothing of the game or of drawing; {@code core/GameCommands}
  * fills it and {@link Console} runs lines through it.
  */
 public final class Commands {
@@ -43,8 +43,22 @@ public final class Commands {
                           Handler handler, Completer completer) {
     }
 
-    /** What Tab did: the line to show now, and the options to list when there were several. */
-    public record Completion(String line, List<String> options) {
+    /** Something the word being typed could become, and what it means (may be empty). */
+    public record Suggestion(String text, String detail) {
+    }
+
+    /**
+     * What could come next on a line: {@code head} is the line before the word being typed,
+     * {@code typed} that word so far, {@code hint} the usage of the command being given its
+     * arguments, or what's wrong with its name (may be empty).
+     */
+    public record Suggestions(String head, String typed, List<Suggestion> options, String hint) {
+        static final Suggestions NONE = new Suggestions("", "", List.of(), "");
+
+        /** The line with an option filled in and a space after it, ready for the next word. */
+        public String accept(int option) {
+            return head + options.get(option).text() + " ";
+        }
     }
 
     private final Map<String, Command> byName = new LinkedHashMap<>();
@@ -97,57 +111,54 @@ public final class Commands {
     }
 
     /**
-     * Tab on a line starting with "/": completes the command name, or the argument being typed
-     * when the command knows its options. One match is filled in with a space after it; several
-     * are filled in as far as they agree and listed.
+     * What the word being typed could be: a command name, or an argument when the command knows
+     * its options. Words that start with what's typed come first, then those that contain it.
+     * A line without its "/" gets suggestions when it starts like a command, and accepting one
+     * adds the "/".
      */
-    public Completion complete(String line) {
-        if (!line.startsWith("/")) {
-            return new Completion(line, List.of());
+    public Suggestions suggest(String line) {
+        boolean slash = line.startsWith("/");
+        String body = slash ? line.substring(1) : line;
+        if (!slash && body.isBlank()) {
+            return Suggestions.NONE;
         }
-        String body = line.substring(1);
         int lastSpace = body.lastIndexOf(' ');
-        List<String> options = new ArrayList<>();
-        String typed;
-        if (lastSpace < 0) {
-            typed = body;
-            for (Command c : commands) {
-                options.add(c.name());
-            }
-        } else {
-            typed = body.substring(lastSpace + 1);
-            List<String> words = tokenize(body.substring(0, lastSpace));
-            Command command = words.isEmpty() ? null : get(words.getFirst());
-            if (command == null || command.completer() == null) {
-                return new Completion(line, List.of());
-            }
-            options.addAll(command.completer().options(words.subList(1, words.size())));
-        }
+        String typed = body.substring(lastSpace + 1);
         String lower = typed.toLowerCase(Locale.ROOT);
-        List<String> matches = new ArrayList<>();
-        for (String option : options) {
-            if (option.toLowerCase(Locale.ROOT).startsWith(lower)) {
-                matches.add(option);
+        List<Suggestion> starting = new ArrayList<>();
+        List<Suggestion> containing = new ArrayList<>();
+        if (lastSpace < 0) {
+            for (Command c : commands) {
+                Suggestion suggestion = new Suggestion(c.name(), c.help());
+                if (c.name().startsWith(lower)) {
+                    starting.add(suggestion);
+                } else if (slash && (c.name().contains(lower) || c.aliases().stream().anyMatch(a -> a.startsWith(lower)))) {
+                    containing.add(suggestion);
+                }
             }
+            starting.addAll(containing);
+            String hint = slash && starting.isEmpty() ? "No command /" + typed + ". /help lists them." : "";
+            return new Suggestions("/", typed, starting, hint);
         }
-        if (matches.isEmpty()) {
-            return new Completion(line, List.of());
+        List<String> words = tokenize(body.substring(0, lastSpace));
+        Command command = words.isEmpty() ? null : get(words.getFirst());
+        if (command == null) {
+            return slash && !words.isEmpty()
+                    ? new Suggestions("", typed, List.of(), "No command /" + words.getFirst() + ". /help lists them.")
+                    : Suggestions.NONE;
         }
-        String head = line.substring(0, line.length() - typed.length());
-        if (matches.size() == 1) {
-            return new Completion(head + matches.getFirst() + " ", List.of());
-        }
-        String common = matches.getFirst();
-        for (String m : matches) {
-            int n = 0;
-            while (n < common.length() && n < m.length()
-                    && Character.toLowerCase(common.charAt(n)) == Character.toLowerCase(m.charAt(n))) {
-                n++;
+        if (command.completer() != null) {
+            for (String option : command.completer().options(words.subList(1, words.size()))) {
+                String o = option.toLowerCase(Locale.ROOT);
+                if (o.startsWith(lower)) {
+                    starting.add(new Suggestion(option, ""));
+                } else if (o.contains(lower)) {
+                    containing.add(new Suggestion(option, ""));
+                }
             }
-            common = common.substring(0, n);
+            starting.addAll(containing);
         }
-        String filled = common.length() > typed.length() ? head + common : line;
-        return new Completion(filled, matches);
+        return new Suggestions("/" + body.substring(0, lastSpace + 1), typed, starting, command.usage());
     }
 
     /** Splits on whitespace. */

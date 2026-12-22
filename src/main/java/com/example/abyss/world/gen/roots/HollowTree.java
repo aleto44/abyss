@@ -439,7 +439,12 @@ public final class HollowTree {
         int row = y - Y_MIN;
         float in = inner(y, dx, dz);
         if (r < in) {
-            return y >= BOTTOM - 60 && y < SUMMIT + 40 ? fungus(x, y, z, r, stride) : null;
+            if (y < BOTTOM - 60 || y >= SUMMIT + 40) {
+                return null;
+            }
+            VoxelType f = fungus(x, y, z, r, stride);
+            // Two voxels of 4 or 8 are far thicker than a bracket: it is drawn in their quarters.
+            return f != VoxelType.AIR && (stride == 4 || stride == 8) ? VoxelType.FINE : f;
         }
         float wall = wallRadius(y);
         if (y < BREAK_TOP + 60) {
@@ -464,6 +469,16 @@ public final class HollowTree {
             }
         }
         return null;
+    }
+
+    /** What fills the cube centred at (x, y, z), a quarter as wide as a distant voxel of {@code stride}, that {@link #block} made {@code FINE}. */
+    public VoxelType cube(float x, float y, float z, int stride) {
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        float r = (float) Math.sqrt((float) bx * bx + (float) bz * bz);
+        float inv = 1f / Math.max(r, 1f);
+        VoxelType t = block(bx, (int) Math.floor(y), bz, r, bx * inv, bz * inv, stride / 4);
+        return t == null ? VoxelType.AIR : t;
     }
 
     /**
@@ -511,24 +526,21 @@ public final class HollowTree {
             }
             return r < out + 2f && y < SUMMIT + top + 2f ? VoxelType.AIR : null;
         }
-        if (stride > 1) {
-            return VoxelType.DEADWOOD;
-        }
         // Cracks running up the wall, where the wood split along its grain.
         float depth = out - r;
         int crack = (int) Math.floor(a * out / 2f);
         float cu = GridGenerator.unit(GridGenerator.mix(crack * 17 + 3, (int) Math.floor(y / 40f)), 8);
-        if (cu < 0.07f && depth < 9f) {
+        if (stride == 1 && cu < 0.07f && depth < 9f) {
             return VoxelType.AIR;
         }
         if (rot.GetNoise(x, y * 0.6f, z) > 0.64f) {
             return VoxelType.AIR;
         }
-        if (r - in < 3f) {
+        if (r - in < Math.max(3f, stride) && depth > stride) {
             // Inside: soft dark rot.
             return VoxelType.ROTWOOD;
         }
-        if (depth < 2.5f) {
+        if (depth < Math.max(2.5f, stride)) {
             // The outside: moss up from the foot, scraps of bark low down, the rest weathered bare.
             float mossLine = 18f + 30f * heap + 10f * holes.GetNoise(x * 0.5f, z * 0.5f);
             if (h < mossLine && holes.GetNoise(x * 0.7f, y * 0.4f, z * 0.7f) > -0.3f) {
@@ -553,11 +565,8 @@ public final class HollowTree {
         float wall = endWall(f);
         float edge = endAt(s.endSeed, a) + BrokenEnd.splinter(s.endSeed, a, in, r - in, 70f);
         if (r < wall && y >= edge) {
-            if (stride > 1) {
-                return VoxelType.DEADWOOD;
-            }
             float depth = wall - r;
-            if (depth < 0.3f * (wall - in) && BrokenEnd.crack(s.endSeed, a * wall, y, 0.07f)) {
+            if (stride == 1 && depth < 0.3f * (wall - in) && BrokenEnd.crack(s.endSeed, a * wall, y, 0.07f)) {
                 return VoxelType.AIR;
             }
             return wallBlock(x, y, z, r - in, false, stride);
@@ -567,17 +576,14 @@ public final class HollowTree {
 
     /** The solid wall, {@code depth} into it from the hollow. */
     private VoxelType wallBlock(int x, int y, int z, float depth, boolean stone, int stride) {
-        if (stride > 1) {
-            return VoxelType.DEADWOOD;
-        }
         if (rot.GetNoise(x, y * 0.6f, z) > 0.52f) {
             // Rotted through: a window into the crevasse, or a cave in the wood.
             return VoxelType.AIR;
         }
-        if (depth < 2.5f) {
+        if (depth < Math.max(2.5f, stride)) {
             // The inside face: soft rot, the steam's minerals streaking it in the stone.
             if (stone && streaks.GetNoise(x, y * 0.15f, z) > 0.2f) {
-                return Math.floorMod(y, 7) < 2 ? VoxelType.OCHRE : VoxelType.SALT;
+                return Math.floorMod(Math.floorDiv(y, stride), 7) < 2 ? VoxelType.OCHRE : VoxelType.SALT;
             }
             return holes.GetNoise(x * 0.5f, y * 0.12f, z * 0.5f) > 0.1f ? VoxelType.DEADWOOD : VoxelType.ROTWOOD;
         }
@@ -609,11 +615,8 @@ public final class HollowTree {
             if (d2 >= sr * sr) {
                 continue;
             }
-            if (stride > 1) {
-                return VoxelType.DEADWOOD;
-            }
             float skin = sr - (float) Math.sqrt(d2);
-            if (sr > 8f && skin < 0.4f * sr && BrokenEnd.crack(i * 7919 + 13, arc, y, 0.05f)) {
+            if (stride == 1 && sr > 8f && skin < 0.4f * sr && BrokenEnd.crack(i * 7919 + 13, arc, y, 0.05f)) {
                 // Split along the grain.
                 return VoxelType.AIR;
             }
@@ -621,7 +624,7 @@ public final class HollowTree {
                 // Rotted through.
                 return VoxelType.AIR;
             }
-            if (skin < 2.2f) {
+            if (skin < Math.max(2.2f, stride)) {
                 // Weathered bare, bark left in scraps, moss in patches where it stays wet.
                 int patch = GridGenerator.mix(i * 31 + 5, Math.round(arc / 9f), Math.round(y / 12f));
                 if (!stone && (patch & 3) == 0 && holes.GetNoise(x * 0.4f + 90f, y * 0.2f, z * 0.4f) > 0f) {
@@ -687,14 +690,12 @@ public final class HollowTree {
         float t = (float) Math.sqrt(q);
         float topY = k.y() + k.thick() * (0.75f * (1f - t * t) - 0.35f * t);
         float underY = k.y() - k.thick() * 0.35f * (1f - t) - 0.6f;
-        float bottom = Math.min(underY, topY - Math.max(1f, stride));
+        float bottom = Math.min(underY, topY - Math.max(1f, Math.min(8f, stride)));
         if (y > topY + 0.5f * stride || y < bottom - 0.5f * stride) {
             return null;
         }
-        if (stride > 1) {
-            return VoxelType.FUNGUS;
-        }
-        if (y < underY + 0.8f || t > 0.94f) {
+        // From afar two voxels thick: the pores under the zoned top.
+        if (stride > 1 ? y < topY - 0.5f * stride || t > 0.88f : y < underY + 0.8f || t > 0.94f) {
             return VoxelType.STEM;
         }
         float zoneT = t + 0.06f * zone.GetNoise(x, z);

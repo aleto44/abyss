@@ -11,11 +11,15 @@ import com.example.abyss.engine.profile.FrameProfiler;
 
 import java.util.List;
 
-/** Draws the F3 text panel and a frame-time graph (green under 16.7 ms, red over 33 ms). */
+/** Draws the F3 text panel and a frame-time graph at the bottom right (green under 16.7 ms, red over 33 ms). */
 public final class DebugOverlay {
 
     private static final float LINE_HEIGHT = 17f;
     private static final float GRAPH_HEIGHT_PER_MS = 3f;
+    private static final float GRAPH_BAR_WIDTH = 2f;
+    private static final float GRAPH_WIDTH = FrameProfiler.HISTORY * GRAPH_BAR_WIDTH;
+    /** Above the HUD's bottom row. */
+    private static final float GRAPH_BOTTOM = 54f;
 
     private final SpriteBatch batch;
     private final BitmapFont font;
@@ -26,6 +30,11 @@ public final class DebugOverlay {
         this.batch = batch;
         this.font = font;
         this.shapes = shapes;
+    }
+
+    /** Where the graph starts from the left; the console, at the bottom left, stays short of it. */
+    public static float graphLeft(int width) {
+        return width - GRAPH_WIDTH - 14;
     }
 
     public void render(List<String> lines, FrameProfiler profiler) {
@@ -45,7 +54,7 @@ public final class DebugOverlay {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(0f, 0f, 0f, 0.55f);
         shapes.rect(4, height - panelHeight - 4, panelWidth + 12, panelHeight);
-        drawGraph(profiler);
+        drawGraph(profiler, graphLeft(width) + 4);
         shapes.end();
 
         batch.setProjectionMatrix(screen);
@@ -55,27 +64,25 @@ public final class DebugOverlay {
             font.draw(batch, line, 10, y);
             y -= LINE_HEIGHT;
         }
-        font.draw(batch, "frame time (ms): 16.7 / 33.3 lines", 10, 12 + 100 * GRAPH_HEIGHT_PER_MS / 3f + 14);
+        font.draw(batch, "frame time (ms): 16.7 / 33.3 lines", graphLeft(width) + 4,
+                GRAPH_BOTTOM + 34 * GRAPH_HEIGHT_PER_MS + 20);
         batch.end();
     }
 
-    private void drawGraph(FrameProfiler profiler) {
-        float baseX = 10;
-        float baseY = 10;
-        float barWidth = 2;
-        float graphWidth = FrameProfiler.HISTORY * barWidth;
+    private void drawGraph(FrameProfiler profiler, float baseX) {
+        float baseY = GRAPH_BOTTOM;
         float graphHeight = 34 * GRAPH_HEIGHT_PER_MS;
         shapes.setColor(0f, 0f, 0f, 0.55f);
-        shapes.rect(baseX - 4, baseY - 4, graphWidth + 8, graphHeight + 8);
+        shapes.rect(baseX - 4, baseY - 4, GRAPH_WIDTH + 8, graphHeight + 8);
         for (int i = 0; i < FrameProfiler.HISTORY; i++) {
             float ms = profiler.frameMsAt(i);
             Color color = ms > 33.4f ? Color.RED : (ms > 16.8f ? Color.ORANGE : Color.GREEN);
             shapes.setColor(color);
             float barHeight = Math.min(ms, 34f) * GRAPH_HEIGHT_PER_MS;
-            shapes.rect(baseX + i * barWidth, baseY, barWidth - 0.5f, barHeight);
+            shapes.rect(baseX + i * GRAPH_BAR_WIDTH, baseY, GRAPH_BAR_WIDTH - 0.5f, barHeight);
         }
         shapes.setColor(1f, 1f, 1f, 0.5f);
-        shapes.rect(baseX, baseY + 16.7f * GRAPH_HEIGHT_PER_MS, graphWidth, 1);
-        shapes.rect(baseX, baseY + 33.3f * GRAPH_HEIGHT_PER_MS, graphWidth, 1);
+        shapes.rect(baseX, baseY + 16.7f * GRAPH_HEIGHT_PER_MS, GRAPH_WIDTH, 1);
+        shapes.rect(baseX, baseY + 33.3f * GRAPH_HEIGHT_PER_MS, GRAPH_WIDTH, 1);
     }
 }

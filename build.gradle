@@ -49,7 +49,7 @@ tasks.register('bench', JavaExec) {
     description = 'Measures chunk generation, meshing and streaming throughput at one spot per layer.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.example.abyss.debug.EngineBenchmark'
-    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
     def layers = project.findProperty('layers')
     args = layers ? ["--layers=${layers}"] : []
 }
@@ -98,7 +98,7 @@ tasks.register('recordClip', JavaExec) {
     }
 }
 
-// Pop-in check: ./gradlew swaps [-Pfades=off]
+// Pop-in check: ./gradlew swaps [-Pfades=off] [-Ponly=word,...]
 // Flies fixed paths in a hidden window, measuring how much of the picture each frame's swaps
 // between levels of detail change; writes build/swaps[-nofade]/report.txt and the worst frames.
 tasks.register('swaps', JavaExec) {
@@ -110,6 +110,9 @@ tasks.register('swaps', JavaExec) {
     def off = project.findProperty('fades') == 'off'
     def outDir = layout.buildDirectory.dir(off ? 'swaps-nofade' : 'swaps').get().asFile
     args = ["--swaps=${outDir}"] + (off ? ['--no-fades'] : [])
+    if (project.hasProperty('only')) {
+        args "--only=${project.property('only')}"
+    }
 }
 
 // Terrain slices without a window: ./gradlew slice [-Paxis=x|z|y -Pat=N -Pspan=A..B -Py=TOP..BOTTOM -Pscale=N -Pzoom=N]
@@ -120,15 +123,56 @@ tasks.register('slice', JavaExec) {
     description = 'Draws terrain slices to build/slices (no window, CPU only).'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.example.abyss.debug.TerrainSlicer'
-    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
     def outDir = layout.buildDirectory.dir('slices').get().asFile
     // Not 'name' or 'depth': every Gradle project already has those properties.
     def opts = ['axis', 'at', 'span', 'y', 'scale', 'zoom', 'label', 'seed'].findAll { project.hasProperty(it) }
     args = ["--out=${outDir}"] + opts.collect { "--${it}=${project.property(it)}" }
 }
 
+// Where the town and the port go: ./gradlew sites [-Pseeds=42,7 | -Pcount=60]
+// Draws a map of the settlement found on each seed (the first 12 of a count) to build/sites, and prints
+// the spread of what was found.
+tasks.register('sites', JavaExec) {
+    group = 'verification'
+    description = 'Maps the town, port, road and ropeway found on some seeds to build/sites (CPU only).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.SiteMaps'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def outDir = layout.buildDirectory.dir('sites').get().asFile
+    args = ["--out=${outDir}"] + ['seeds', 'count'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
+}
+
+// What near blocks show that distant terrain doesn't: ./gradlew distant [-Pseed=N] [-Ponly=word in a spot's name]
+// Prints what is seen of each material at each place looked at, near and at each voxel size, and what is missing.
+tasks.register('distant', JavaExec) {
+    group = 'verification'
+    description = 'Compares near blocks with distant terrain all over the world (CPU only).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.DistantAudit'
+    jvmArgs = ['-Xmx4g', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    args = [project.findProperty('seed') ?: '42', project.findProperty('only') ?: '']
+}
+
+// How distant terrain looks beside the blocks it stands for: ./gradlew distantViews [-Ponly=word,...]
+// Draws every place 'distant' looks at twice from the same spot, in blocks and in distant voxels, to
+// build/distant/PLACE.png (blocks on the left), and fails if one looks too different. Needs a GPU (or xvfb-run).
+tasks.register('distantViews', JavaExec) {
+    group = 'verification'
+    description = 'Compares pictures of places in blocks and in distant terrain.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.Main'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    args = ["--distant=${layout.buildDirectory.dir('distant').get().asFile}"]
+    if (project.hasProperty('only')) {
+        args "--only=${project.property('only')}"
+    }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
     // The great trees' model (RootedForest) alone is ~50 MB per seed.
     maxHeapSize = '2g'
+    // Like the game (Main): streams' shared pool must not take every core.
+    systemProperty 'java.util.concurrent.ForkJoinPool.common.parallelism', '4'
 }

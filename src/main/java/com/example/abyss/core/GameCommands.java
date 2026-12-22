@@ -90,26 +90,37 @@ final class GameCommands {
                     Player p = game.player();
                     p.flying = onOff(args, p.flying);
                     out.info("Flying " + (p.flying ? "on." : "off."));
-                }, before -> List.of("on", "off"));
+                }, before -> before.isEmpty() ? List.of("on", "off") : List.of());
+
+        commands.add("speed", List.of("flyspeed"), "/speed [blocks per second]",
+                "Shows or sets how fast you fly (mouse wheel while flying); Shift goes about four times as fast.",
+                (args, out) -> {
+                    Player p = game.player();
+                    if (!args.isEmpty()) {
+                        p.setFlySpeed(parseInt(args.getFirst()));
+                    }
+                    out.info(String.format(Locale.ROOT, "Fly speed %.0f blocks/s (%.0f to %.0f, normally %.0f).",
+                            p.flySpeed(), Player.FLY_SPEED_MIN, Player.FLY_SPEED_MAX, Player.FLY_SPEED));
+                }, null);
 
         commands.add("third", List.of("view"), "/third [on|off]", "Third-person view, the player drawn as a figure (F5).",
                 (args, out) -> {
                     game.setThirdPerson(onOff(args, game.isThirdPerson()));
                     out.info("Third person " + (game.isThirdPerson() ? "on." : "off."));
-                }, before -> List.of("on", "off"));
+                }, before -> before.isEmpty() ? List.of("on", "off") : List.of());
 
         commands.add("bob", List.of(), "/bob [on|off]", "The view bobbing with your steps while walking.",
                 (args, out) -> {
                     game.setHeadBob(onOff(args, game.isHeadBob()));
                     out.info("Head bob " + (game.isHeadBob() ? "on." : "off."));
-                }, before -> List.of("on", "off"));
+                }, before -> before.isEmpty() ? List.of("on", "off") : List.of());
 
         commands.add("noclip", List.of(), "/noclip [on|off]", "Flying through blocks (N).",
                 (args, out) -> {
                     Player p = game.player();
                     p.noclip = onOff(args, p.noclip);
                     out.info("Noclip " + (p.noclip ? "on." : "off."));
-                }, before -> List.of("on", "off"));
+                }, before -> before.isEmpty() ? List.of("on", "off") : List.of());
 
         commands.add("rd", List.of("renderdistance"), "/rd [chunks]",
                 "Shows or sets how many chunks out near terrain is drawn ([ and ]).",
@@ -211,7 +222,7 @@ final class GameCommands {
         for (Commands.Command c : commands.all()) {
             out.info(String.format("%-44s %s", c.usage(), c.help()));
         }
-        out.info("Tab completes, Up and Down bring back earlier lines, Esc closes.");
+        out.info("Tab takes the marked suggestion, Up and Down pick another (or bring back earlier lines), Esc closes.");
     }
 
     private static void teleport(AbyssGame game, List<String> args, Commands.Output out) {

@@ -36,6 +36,15 @@ class GreedyMesherTest {
     }
 
     @Test
+    void cloudIsDrawnWithTheOpaqueQuadsButHidesNothing() {
+        Chunk chunk = withBlocks(new int[][]{{4, 4, 4}}, VoxelType.STONE);
+        chunk.set(5, 4, 4, VoxelType.CLOUD.id());
+        ChunkMeshData mesh = new GreedyMesher().mesh(airAround(chunk));
+        assertEquals(0, mesh.transparentQuads(), "see-through quads aren't depth sorted, so cloud would flicker");
+        assertEquals(6 + 5, mesh.opaqueQuads(), "the stone keeps its face against the cloud");
+    }
+
+    @Test
     void cubeOfBlocksMergesToSixQuads() {
         int[][] cube = new int[27][];
         int i = 0;
@@ -132,6 +141,23 @@ class GreedyMesherTest {
     }
 
     @Test
+    void cloudSeamsAreClosedLikeRock() {
+        Chunk[] cloud = new Chunk[27];
+        Arrays.fill(cloud, Chunk.uniform(0, 0, 0, VoxelType.CLOUD));
+        GreedyMesher mesher = new GreedyMesher();
+        mesher.setCoarser(coarserOf(VoxelType.AIR));
+        ChunkMeshData lids = mesher.mesh(cloud);
+        Chunk[] air = new Chunk[27];
+        Arrays.fill(air, Chunk.uniform(0, 0, 0, VoxelType.AIR));
+        mesher.setCoarser(coarserOf(VoxelType.CLOUD));
+        ChunkMeshData caps = mesher.mesh(air);
+        for (int face = 0; face < 6; face++) {
+            assertEquals(1, side(lids, face), "one lid on side " + face);
+            assertEquals(1, side(caps, face), "one cap on side " + face);
+        }
+    }
+
+    @Test
     void openSpaceMeetingCoarseRockGetsCaps() {
         GreedyMesher mesher = new GreedyMesher();
         mesher.setCoarser(coarserOf(VoxelType.STONE));
@@ -182,6 +208,9 @@ class GreedyMesherTest {
         assertEquals(4 * 10, GreedyMesher.waterCorner(new int[]{15, 15, 10, 10}, 10));
         // Banks don't count.
         assertEquals(4 * 12, GreedyMesher.waterCorner(new int[]{12, none, none, none}, 12));
+        // Down steep steps the corner stays over the bed of the highest, a block under its surface.
+        assertEquals(4 * 14 - 3, GreedyMesher.waterCorner(new int[]{14, 12, 12, 10}, 14));
+        assertEquals(4 * 14 - 3, GreedyMesher.waterCorner(new int[]{14, 12, 12, 10}, 10));
     }
 
     @Test

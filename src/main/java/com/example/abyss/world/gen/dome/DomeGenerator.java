@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.dome;
 import com.example.abyss.lib.FastNoiseLite;
 import com.example.abyss.world.gen.GridGenerator;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.Strands;
 import com.example.abyss.world.gen.drain.DrainGenerator;
 import com.example.abyss.world.gen.roots.Canopy;
 import com.example.abyss.world.gen.roots.HollowTree;
@@ -172,8 +173,7 @@ public final class DomeGenerator extends GridGenerator {
             colSurface[col] = SEA - VORTEX / Math.max(r * r, 1f);
             colBand[col] = SURFACE_BAND + 2.5f * (2f * VORTEX / Math.max(r * r * r, 1f));
             colHalo[col] = HALOCLINE + 2.5f * waves.GetNoise(x, z);
-            int h = mix(seed, x, z);
-            colVine[col] = r > CLEARING && unit(h, 0) < 0.012f ? 4 + (int) (30f * unit(h, 10) * unit(h, 20)) : 0;
+            colVine[col] = r > CLEARING ? Strands.longest(x, z, stride, Math.clamp(stride / 2, 2, 6), this::vine) : 0;
             if (r > RADIUS + 80f || canopy.hole(x, z)) {
                 colCanopyTop[col] = Float.NEGATIVE_INFINITY;
                 colCanopyBottom[col] = 0f;
@@ -183,11 +183,26 @@ public final class DomeGenerator extends GridGenerator {
                 colCanopyBottom[col] = canopy.bottom(x, z, m);
             }
             // Moss and vines hanging from the canopy's underside, over the sea.
-            colMoss[col] = unit(h, 20) < 0.06f ? 3 + (int) (40f * unit(mix(h, 3), 0) * unit(mix(h, 3), 10)) : 0;
+            colMoss[col] = Strands.longest(x, z, stride, Math.clamp(stride / 2, 2, 6), this::moss);
         }
     }
 
+    private int vine(int x, int z) {
+        int h = mix(seed, x, z);
+        return unit(h, 0) < 0.012f ? 4 + (int) (30f * unit(h, 10) * unit(h, 20)) : 0;
+    }
+
+    private int moss(int x, int z) {
+        int h = mix(seed, x, z);
+        return unit(h, 20) < 0.06f ? 3 + (int) (40f * unit(mix(h, 3), 0) * unit(mix(h, 3), 10)) : 0;
+    }
+
     // ------------------------------------------------------------------ blocks
+
+    @Override
+    protected VoxelType fineCube(int col, float x, float y, float z, int stride) {
+        return hollow.cube(x, y, z, stride);
+    }
 
     @Override
     protected VoxelType block(int col, int x, int y, int z, int stride) {
@@ -199,7 +214,7 @@ public final class DomeGenerator extends GridGenerator {
             if (d < Math.max(1f, stride)) {
                 return VoxelType.GRASS;
             }
-            return d < 4f && stride == 1 ? VoxelType.DIRT : VoxelType.STONE;
+            return d < 4f && stride <= 2 ? VoxelType.DIRT : VoxelType.STONE;
         }
         if (r < HollowTree.reach()) {
             VoxelType h = hollow.block(x, y, z, r, colDx[col], colDz[col], stride);
@@ -226,7 +241,7 @@ public final class DomeGenerator extends GridGenerator {
                 }
                 return fungus.GetNoise(x, z) > 0.55f ? VoxelType.MUSHROOM : VoxelType.SAND;
             }
-            return d < 5f && stride == 1 ? VoxelType.DIRT : VoxelType.BASALT;
+            return d < 5f && stride <= 2 ? VoxelType.DIRT : VoxelType.BASALT;
         }
         if (y <= colSurface[col]) {
             if (y < colHalo[col]) {
@@ -241,11 +256,11 @@ public final class DomeGenerator extends GridGenerator {
             if (y >= under) {
                 return VoxelType.LEAVES;
             }
-            if (stride == 1 && y > under - colMoss[col]) {
+            if (y > under - colMoss[col]) {
                 return VoxelType.VINE;
             }
         }
-        if (stride == 1 && colVine[col] > 0 && y > ceil - colVine[col]) {
+        if (colVine[col] > 0 && y > ceil - colVine[col]) {
             return VoxelType.VINE;
         }
         return VoxelType.AIR;
@@ -259,12 +274,14 @@ public final class DomeGenerator extends GridGenerator {
         }
         for (int level : SHORES) {
             float d = level - y;
-            if (d < -30f || d > 34f) {
+            if (d < -30f || d > 34f + stride) {
                 continue;
             }
             float width = 45f + 25f * bulge.GetNoise(colDx[col] * 9f + level, 0f, colDz[col] * 9f);
             float s = -into; // how far out from the wall
-            if (d >= 0f && d < 30f && s < width * (1f - (d / 30f) * (d / 30f))) {
+            // From afar never a single voxel: that would be all grass or sand, seen from below too.
+            float deep = Math.max(0f, d - 2f * stride) / 30f;
+            if (d >= 0f && d < Math.max(30f, 2f * stride) && s < width * (1f - (stride == 1 ? d * d / 900f : deep * deep))) {
                 if (d < Math.max(1f, stride)) {
                     if (level == SEA + 2) {
                         return VoxelType.SAND;
@@ -273,7 +290,7 @@ public final class DomeGenerator extends GridGenerator {
                 }
                 return VoxelType.STONE;
             }
-            if (d < 0f && stride <= 2) {
+            if (d < 0f) {
                 VoxelType ruin = ruin(col, level, -d, s, width, stride);
                 if (ruin != null) {
                     return ruin;
@@ -308,7 +325,9 @@ public final class DomeGenerator extends GridGenerator {
         if (s1 <= s0 + 4f || Math.abs(t) > half || s < s0 || s > s1) {
             return null;
         }
-        boolean edge = Math.abs(t) > half - 1f || s < s0 + 1f || s > s1 - 1f;
+        // Walls a block thick, a voxel from afar, or most of them would fall between the grid's columns.
+        float thick = stride;
+        boolean edge = Math.abs(t) > half - thick || s < s0 + thick || s > s1 - thick;
         if (!edge) {
             return null;
         }
@@ -336,7 +355,7 @@ public final class DomeGenerator extends GridGenerator {
         }
         forest.stamp(out, ox, oy, oz, stride, n, fromRow, toRow);
         hollow.stamp(out, ox, oy, oz, stride, n, fromRow, toRow);
-        if (stride <= 4) {
+        if (stride <= 16) {
             shrubs(out, ox, oy, oz, stride, n, fromRow, toRow, last, y1);
         }
     }
@@ -369,7 +388,12 @@ public final class DomeGenerator extends GridGenerator {
                 int h2 = mix(h, 1);
                 float br = 3.5f + 6f * unit(h2, 0);
                 if (br < 0.5f * stride) {
-                    continue;
+                    // As many bushes a voxel wide as cover what they do.
+                    float share = br / (0.5f * stride);
+                    if (unit(h2, 20) >= share * share) {
+                        continue;
+                    }
+                    br = 0.5f * stride;
                 }
                 float c = ceiling(r);
                 ball(out, ox, oy, oz, stride, n, fromRow, toRow, x, c - br * 0.45f, z, br, 0.7f, VoxelType.LEAVES, 0);

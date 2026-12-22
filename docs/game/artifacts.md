@@ -42,7 +42,7 @@ Drawn under "Found" in [`mockups/delver.html`](mockups/delver.html), on five unk
   drift up and away. Colour alone would fail colour-blind players, and the tutorial has one more
   thing to point at.
 - **A blue artifact shows no rarity** until it is known.
-- **Colours** use the lore's rarities: common white, rare green, unique orange, one of a kind (the
+- **Colours** use the lore's rarities: common white, rare green, unique purple, one of a kind (the
   legendary ones) gold and brighter. No rarity uses blue or anything near it.
 - **An augment is never put on by accident.** Because it is for life, it takes a slow, deliberate
   hold, and letting go stops it.
@@ -67,6 +67,23 @@ Names are placeholders. "Blue" means pros and cons.
 | The Early Map | Draws places as they will be after the next regrowth or tide |
 | Upward Bucket | Pour it and the water falls up: swim up the column |
 
+### Tools: proposed, not decided
+
+Drawn under "New tools" in [`mockups/delver.html`](mockups/delver.html), with the five above that had no picture.
+
+| Tool | How it plays |
+|---|---|
+| Folding Stair | Throw it down and it unfolds into twenty steps. Pull the last one to fold it up |
+| Swapping Scales | Touch a pan to each of two things and they trade weights until you close it |
+| Bottle of Breath | Uncork it in the wind to fill it, and again later to let all that wind out at once |
+| Ledge Chalk | A line drawn on a wall becomes a ledge one hand deep. It rubs off after a while |
+| Hurry Can | Water a plant and it grows ten years while you pour. It hurries regrowth too |
+| Slow Candle | Everything in its light but you moves at a quarter speed. It burns down for good |
+| Stubborn Cork | Push it into anything and that thing floats |
+| Echo Shell | Keeps the last ten seconds it heard, and plays them where you throw it |
+| Open Umbrella | Nothing falling gets past it. Held in a fall, it slows you |
+| Homesick Compass | Set it down and it points to that place from then on |
+
 ### Augments: kept
 
 What each looks like grown in is in [`character_design.md`](character_design.md#the-first-augments).
@@ -84,6 +101,26 @@ Powers can still be tuned.
 | Hollow Chest | Nothing to press: a hole through your chest, and you carry a good deal more. The breath whistles through it, so what hunts by sound hears you when the wind blows | Blue |
 | Passenger | Nothing to press: a small hooded head on your shoulder turns to look at artifacts nearby | Rarity |
 | Small Weather | Hold the key and mist gathers round you to hide in. In the heat it rains on you and cools you | Rarity |
+
+### Augments: proposed, not decided
+
+Drawn at three stages under "New augments" in the mockups.
+
+| Augment | How it plays | Marked |
+|---|---|---|
+| Spare Hands | Nothing to press: once per fall they grab the edge you slipped off. They can also carry a light while you climb | Rarity |
+| Bell Throat | Hold the key and call: the echo draws the walls around you for a few seconds. Whatever hunts by sound heard it | Blue |
+| Boulder | Hold the key to turn to stone: nothing hurts you, you can't move, and you weigh what a boulder weighs | Rarity |
+| Spring Shins | Hold jump and let go: five blocks after one trip, fifteen grown in, with landings to match | Rarity |
+| Spinneret | Hold the key at a surface: a line runs to it from your wrist and holds you | Rarity |
+| Tidal Blood | Nothing to press: light on the out-breath, heavy on the in-breath | Blue |
+| Feelers | Nothing to press: they bend toward the nearest living thing, through rock and in the dark | Rarity |
+| Hungry Pack | Throw it junk and it makes food. Unfed for a day, it starts on what you carry | Blue |
+| Moult | Tap the key to step out of a husk that hunters go for. A new skin takes a few minutes | Rarity |
+
+**Synergy ideas:** Spinneret + Floater Sacs (a long thread carries you on the out-breath); Boulder + Spring
+Shins (come down through a floor); Boulder + Ember Heart (stand in lava while you hold still); Bell Throat +
+Hollow Chest (the call reaches a whole cavern).
 
 **Synergies kept:** Steam Gills, Gas Sails, Smouldering Bark and Root Grip
 ([`character_design.md`](character_design.md#the-first-augments)).

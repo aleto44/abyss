@@ -59,6 +59,9 @@ final class LodMeshes {
         int[] opaqueStart;
         int[] borderStart;
         int[] transparentStart;
+        /** Quads of voxels made of smaller cubes, per octant, after {@code fineBase}. */
+        int[] fineStart;
+        int fineBase;
         int bytes;
         int drawMask;
         /** {@link #uncoveredOctants} for frame {@link #maskFrame}. */
@@ -315,6 +318,8 @@ final class LodMeshes {
         lod.opaqueStart = mesh.opaqueStart();
         lod.borderStart = mesh.borderStart();
         lod.transparentStart = mesh.transparentStart();
+        lod.fineStart = mesh.fineStart();
+        lod.fineBase = mesh.fineBase();
     }
 
     // ------------------------------------------------------------------
@@ -507,25 +512,35 @@ final class LodMeshes {
             } else {
                 drawRuns(lod.drawMask, lod.opaqueStart, 0);
                 drawBorders(lod.borderStart, coarserSides(lod));
+                drawFine(lod, lod.drawMask, uChunkOrigin, uScale);
             }
         }
         for (int i = 0; i < fadingOut.size; i++) {
             GpuLod lod = fadingOut.get(i);
             int[] start = transparent ? lod.transparentStart : lod.opaqueStart;
-            if (start[8] == 0) {
+            boolean cubes = !transparent && lod.fineStart[8] > 0;
+            if (start[8] == 0 && !cubes) {
                 continue;
             }
             bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
             for (int o = 0; o < 8; o++) {
-                if (start[o + 1] == start[o]) {
+                if (start[o + 1] == start[o] && !(cubes && lod.fineStart[o + 1] > lod.fineStart[o])) {
                     continue;
                 }
                 if ((lod.fadingOut & (1 << o)) != 0) {
                     glUniform2f(uFade, progress(lod.fadeOutAt[o]), 0f);
                     drawRuns(1 << o, start, transparent ? lod.borderStart[6] : 0);
+                    if (cubes) {
+                        drawFine(lod, 1 << o, uChunkOrigin, uScale);
+                        bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
+                    }
                 } else if ((lod.fadingInOctants & (1 << o)) != 0 && (lod.trackMask & (1 << o)) != 0) {
                     glUniform2f(uFade, progress(lod.fadeInAt[o]), 1f);
                     drawRuns(1 << o, start, transparent ? lod.borderStart[6] : 0);
+                    if (cubes) {
+                        drawFine(lod, 1 << o, uChunkOrigin, uScale);
+                        bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
+                    }
                 }
             }
         }
@@ -540,6 +555,7 @@ final class LodMeshes {
             bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
             drawRuns(lod.drawMask, lod.opaqueStart, 0);
             drawBorders(lod.borderStart, coarserSides(lod));
+            drawFine(lod, lod.drawMask, uChunkOrigin, uScale);
             drawnChunks++;
         }
     }
@@ -641,6 +657,17 @@ final class LodMeshes {
             }
             o = end;
         }
+    }
+
+    /** Draws the bound chunk's quads counted in quarter voxels, leaving the scale at a quarter of its level's. */
+    private void drawFine(GpuLod lod, int mask, int uChunkOrigin, int uScale) {
+        if (lod.fineStart[8] == 0) {
+            return;
+        }
+        float scale = (1 << lod.level) * WorldRenderer.FINE_SCALE;
+        glUniform3f(uChunkOrigin, lod.originX / scale, lod.originY / scale, lod.originZ / scale);
+        glUniform1f(uScale, scale);
+        drawRuns(mask, lod.fineStart, lod.fineBase);
     }
 
     private static void bind(GpuLod lod, Camera camera, int uChunkOffset, int uChunkOrigin, int uScale) {
