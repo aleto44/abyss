@@ -170,7 +170,7 @@ final class ClipRecorder {
             Clip.at("meadow-wind", List.of(Step.stand(8f)),
                     -414, 71.5f, 958, 125, -12).from(2900f),
             Clip.at("waterfall", List.of(Step.stand(6f)),
-                    -384, 72, 925, 112, -38).from(2900f));
+                    309, 51, 967, -54, -34).from(2900f));
     /** A clump of mushrooms keeps this far from the path, middle to middle (its big cap spreads). */
     private static final float CLUMP_CLEARANCE = Rafts.CLUMP_HALF + 3f;
 

@@ -108,7 +108,7 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
 | Part | Where (distance from the axis) | Shape |
 |---|---|---|
 | Pit | 0 to ~1,000 | Open down to y = −1,500 through The Edge and Forest Depths, its wall noisy within ±22 blocks and leaning in 8% down to −1,000; from there a funnel narrows it to ~350 at −1,500, where the Hanging Gardens' shaft carries on. Ledges stand out from the wall (below). The biggest thing on the island |
-| Town slope | ~1,000 to ~1,620 | Rolling grass rising from ~70 above the sea at the lip to ~230 at the crater wall, lightly wooded; room for a town later |
+| Town slope | ~1,000 to ~1,620 | Rolling grass rising from ~70 above the sea at the lip to ~230 at the crater wall, lightly wooded, with 4 to 8 shallow vales, a lake or two in each (`Vales`); room for a town later |
 | Crater wall | ~1,620 to ~1,900 | Steep sandstone and ochre wall up to a crest 380–730 high, broken into separate spires and saddles (highest point ~780) |
 | Outer slopes | ~1,900 to the coast | Fall to the sea in spurs and valleys, forest where it isn't too steep or high (trees stop at ~500) |
 | Coast | ~2,500 to ~3,800, ragged | Sand beaches |
@@ -155,12 +155,13 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   flat.
 - Sea level is y = 0. Open space below it and above the ground is `SEA`, which has no faces;
   `render/OceanRenderer` draws the water surface.
-- **Water** (`IslandWater`): a drainage pass from rain makes the lakes on the town slope, the
-  ponds and streams down it and along the ledges, the waterfalls wherever a stream reaches an edge
-  (70 in seed 42, cascading from ledge to ledge) and springs at the grottos. See
+- **Water** (`IslandWater`): a drainage pass from rain fills the few lakes in the town slope's vales (`Vales`), runs
+  streams out of them and along the ledges, with waterfalls wherever a stream reaches an edge
+  (153 in seed 42, cascading from ledge to ledge) and springs at some grottos. See
   [`water.md`](water.md#where-water-is-drainage-worldgenislandislandwater).
-- **Town and port sites** (`IslandSites`): where the settlement goes, found from the ground and the
-  water once per seed, on first use. It tries the head of each of
+- **Town and port sites** (`IslandSites`): where the settlement goes, found once per seed, on first use. The staircase and
+  the bay are chosen on the ground as it would be without vales or water, so a change to those doesn't move the town to
+  another; the exact spots then on the real ground. It tries the head of each of
   the four staircases with several bays: a plot fit to build on, the nearest fall over the lip, a
   sheltered shore a ship can reach from the open sea, the cheapest road (Dijkstra on 16-block
   cells, steepness costing extra; a rough line, which `Road` turns into a path), and ropeway towers over the crater wall (spans of 40 to 240 blocks, the

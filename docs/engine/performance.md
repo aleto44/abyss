@@ -415,6 +415,13 @@ frame over 16.7.
 People appear 20 to 25 s after the game starts (three seeds, `Life` alone on a low-priority thread, nothing else running); most of it is
 finding ways between their places. The town stands empty until then.
 
+### A few lakes instead of many ponds (2026-12-22)
+
+Seed 42 has 10 lakes and about 90,000 stream blocks instead of 149 lakes, 90 ponds and 205,000. `bench` for the island's layers, two runs
+each, alternating, before / after: chunks in the town 34.5, 35.3 / 26.0, 28.6 ms to generate, 15.8, 16.4 / 14.4, 15.0 to mesh (3,141 / 2,991
+quads each); loading round the town 2.31, 2.10 / 2.76, 2.43 s; the other spots and distant terrain the same within the
+runs' own spread. The town's layout changed too, so its numbers aren't the water's alone. Frame times weren't measured.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

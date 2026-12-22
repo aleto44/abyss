@@ -409,6 +409,9 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   - a *cap* where the chunk has open space and the coarser level rock: the coarser rock's face,
     looking into the chunk.
 
+  Water standing higher on one side than on the other gets the same, but only on the four sides: a sheet lying on
+  its surface would pass for its bed, and the shader would draw the lake as foam.
+
   Borders are stored after the chunk's other opaque quads, side by side, and a side's border is
   drawn only when the coarser level is what is drawn beyond that side (`WorldRenderer`
   `distantSides`, `LodMeshes.coarserSides`). All-air near chunks are meshed too, since they can

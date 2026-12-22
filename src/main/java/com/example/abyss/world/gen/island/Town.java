@@ -698,6 +698,11 @@ public final class Town {
                         byte type = mostly(s, cx, my, cz, stride * 4, counts);
                         if (type != Model.NONE) {
                             out[i] = type;
+                        } else if (now == VoxelType.PLANK.id() && stride > 2
+                                && mostly(s, cx, my + stride * 4, cz, stride * 4, counts) == Model.NONE) {
+                            // A floor on legs, a block thick, with too little of the house over it to be drawn:
+                            // from above that is the roof, not a platform.
+                            out[i] = roof(s, cx, cz, stride * 4, counts, now);
                         }
                         continue;
                     }
@@ -719,6 +724,30 @@ public final class Town {
                 }
             }
         }
+    }
+
+    /** What shows of a model from above in a square {@code size} small cubes wide: its commonest material, or {@code none}. */
+    private static byte roof(Site s, int cx, int cz, int size, int[] counts, byte none) {
+        Model m = s.model();
+        java.util.Arrays.fill(counts, 0);
+        int step = size / 8 | 1;
+        int best = none;
+        for (int z = cz; z < cz + size; z += step) {
+            for (int x = cx; x < cx + size; x += step) {
+                int u = across(s, x, z);
+                int v = back(s, x, z);
+                int y = m.height + Model.MARGIN;
+                while (y >= 0 && (m.at(u, y, v) == Model.NONE || m.at(u, y, v) == AIR)) {
+                    y--;
+                }
+                if (y >= 0) {
+                    int type = m.at(u, y, v);
+                    counts[type]++;
+                    best = counts[type] > counts[best] ? type : best;
+                }
+            }
+        }
+        return (byte) best;
     }
 
     /**

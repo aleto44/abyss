@@ -375,6 +375,14 @@ public final class GreedyMesher {
                     }
                 } else if (coarseSolid) {
                     cap = (coarse + 1) | (FULL_LIGHT_AO << 8);
+                } else if (axis != 1) {
+                    // The side of water standing higher on one side of the border than on the other. Not on top
+                    // or below: a sheet right on a surface would pass for its bed, and be drawn as foam.
+                    if (block == WATER && !VoxelType.isWater(coarse) && VoxelType.isWater(padded[i + neighbourOffset] & 0xFF)) {
+                        lid = (block + 1) | (FULL_LIGHT_AO << 8);
+                    } else if (coarse == WATER && !VoxelType.isWater(block)) {
+                        cap = (coarse + 1) | (FULL_LIGHT_AO << 8);
+                    }
                 }
                 mask[u + v * S] = lid;
                 caps[u + v * S] = cap;

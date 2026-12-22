@@ -9,6 +9,7 @@ import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.Town;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownPlan;
+import com.example.abyss.world.gen.island.Waterfalls;
 import com.example.abyss.entity.Player;
 import com.example.abyss.render.RenderStats;
 import com.example.abyss.world.chunk.Chunk;
@@ -96,14 +97,6 @@ final class ViewCapture {
                 new View("forest-funnel", 0, -1380, -100, 90, -20),
                 new View("edge-path", 0, -436, 870, 30, -4),
                 new View("model-walker", 0, -436, 870, 30, 4, Kind.MODEL),
-                new View("waterfall-spray", 100, -160, -430, 261, -12),
-                new View("waterfall-landing", -300, -420, 330, 133, -10),
-                new View("waterfall-close", -420, -330, 470, 130, -14),
-                new View("waterfall-stream", -560, -240, 640, 312, -62),
-                new View("waterfall-lip", -925, 78, 427, 145, -25),
-                new View("waterfall-steps", -384, 78, 925, 112, -30),
-                new View("waterfall-foot", -384, 63, 938, 145, -20),
-                new View("stream-pond", 985, 112, 644, 0, -30),
                 new View("edge-grotto", 626, -222, 644, 47, -6),
                 new View("grotto-mouth", 669, -230, 680, 45, -4),
                 new View("shaft-upper", 0, -900, 0, 90, -20),
@@ -162,8 +155,57 @@ final class ViewCapture {
                 new View("boiler-floor", 0, -11900, -650, 90, -16),
                 new View("boiler-crystals", 350, -12050, 0, 0, -4),
                 new View("source-core", 0, -12520, -240, 90, -12)));
+        waterViews(views);
         views.addAll(townViews());
         return views;
+    }
+
+    /** The lakes and their streams, and the falls: wherever this seed has them. */
+    private static void waterViews(List<View> views) {
+        IslandShape shape = new IslandShape(AbyssGame.SEED);
+        int n = 0;
+        for (float[] at : shape.lakeBasins()) {
+            // From down the slope and to one side, high enough to see the stream run in and out.
+            double r = Math.hypot(at[0], at[1]);
+            double ux = at[0] / r;
+            double uz = at[1] / r;
+            float level = shape.height(at[0], at[1]);
+            if (++n <= 4) {
+                look(views, "lake-" + n, at[0] - ux * 100 - uz * 110, level + 75, at[1] - uz * 100 + ux * 110, at[0], level, at[1], 10);
+            }
+            if (n == 1) {
+                double x = at[0] - uz * 110;
+                double z = at[1] + ux * 110;
+                look(views, "lake-shore", x, shape.height((float) x, (float) z) + 4, z, at[0], level + 6, at[1], 10);
+                // A quarter of the slope from above, as when flying over it.
+                x = at[0] - ux * 60 - uz * 700;
+                z = at[1] - uz * 60 + ux * 700;
+                look(views, "lake-vale", x, 330, z, at[0], level, at[1], 10);
+                look(views, "lake-vale-back", at[0] - ux * 60 + uz * 700, 330, at[1] - uz * 60 - ux * 700, at[0], level, at[1], 10);
+            }
+        }
+        List<Waterfalls.Sheet> sheets = Waterfalls.forSeed(AbyssGame.SEED);
+        sheets.stream().filter(s -> !s.rapid() && s.top() > 20).findFirst().ifPresent(s -> {
+            // Up on the bank: the stream comes to its lip in a cut.
+            float bank = shape.height((float) (s.ox() - s.ux() * 28 + s.px() * 12), (float) (s.oz() - s.uz() * 28 + s.pz() * 12));
+            fall(views, "waterfall-lip", s, -28, 12, Math.max(s.top() + 11, bank + 8), 0, s.top());
+            fall(views, "waterfall-close", s, 55, 22, s.top() - 6, 4, s.top() - 16);
+            fall(views, "waterfall-far", s, 420, 160, s.top() + 30, 0, s.top() - 90);
+        });
+        sheets.stream().filter(s -> !s.rapid() && !s.frays() && s.top() < 20 && s.top() > -500 && s.top() - s.bottom() > 40).findFirst().ifPresent(s -> {
+            fall(views, "waterfall-landing", s, 42, 18, s.bottom() + 12, 6, s.bottom() + 6);
+            fall(views, "waterfall-stream", s, 30, 30, s.bottom() + 70, 14, s.bottom());
+        });
+        sheets.stream().filter(s -> s.frays()).findFirst().ifPresent(s ->
+                fall(views, "waterfall-spray", s, 150, 40, s.end() + 40, 10, s.end() + 50));
+        sheets.stream().filter(Waterfalls.Sheet::rapid).max(java.util.Comparator.comparingDouble(Waterfalls.Sheet::startHalfWidth)).ifPresent(s ->
+                fall(views, "waterfall-steps", s, 16, 12, s.top() + 7, 0, s.bottom()));
+    }
+
+    /** From {@code out} blocks in front of a fall's lip and {@code side} beside it, to a point {@code to} blocks in front. */
+    private static void fall(List<View> views, String name, Waterfalls.Sheet s, double out, double side, double y, double to, double ty) {
+        look(views, name, s.ox() + s.ux() * out + s.px() * side, y, s.oz() + s.uz() * out + s.pz() * side, s.ox() + s.ux() * to, ty,
+                s.oz() + s.uz() * to, 10);
     }
 
     /** The town and the port, wherever the plan put them: from above, and at a building's door, a few blocks off. */

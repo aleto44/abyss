@@ -15,7 +15,7 @@ import com.example.abyss.world.voxel.VoxelType;
  *       the Hanging Gardens' shaft. It is the biggest thing on the island.</li>
  *   <li><b>The ring</b>: a rolling slope about {@value #RING_WIDTH} blocks wide, rising from
  *       about 70 blocks above the sea at the pit's lip to about 230 at the foot of the crater
- *       wall, where the town will stand.</li>
+ *       wall, where the town stands. A few vales wind down it, with lakes in them ({@link Vales}).</li>
  *   <li><b>The crater wall</b>, rising steeply to a crest of separate spires 450–750 high.</li>
  *   <li><b>The outer slopes</b>, running down to a ragged coast about
  *       {@value #COAST_RADIUS} blocks out, cut by ridges and gullies.</li>
@@ -142,8 +142,18 @@ public final class IslandShape {
                 grottos[k][j] = g.get(j);
             }
         }
+        double[] heads = new double[STAIRS];
+        for (int i = 0; i < STAIRS; i++) {
+            heads[i] = stairHead(i);
+        }
+        vales = new Vales(this.seed, heads, this::natural, this::ledgeSurface, (dx, dz) -> {
+            float pitR = pitRadius(dx, dz);
+            return new float[]{pitR, wallFoot(dx, dz, pitR)};
+        });
     }
 
+    /** The valleys and lake basins of the ring. */
+    private final Vales vales;
     private final FastNoiseLite curtains;
     private final FastNoiseLite caveA;
     private final FastNoiseLite caveB;
@@ -178,15 +188,30 @@ public final class IslandShape {
         return PIT_RADIUS * (1f + 0.05f * around(dx, dz, 3f, 101f) + 0.025f * around(dx, dz, 9f, 131f));
     }
 
+    /** How far out the crater wall's foot is in a direction whose pit radius is {@code pitR}. */
+    float wallFoot(float dx, float dz, float pitR) {
+        return pitR + RING_WIDTH + 70f * around(dx, dz, 3f, 11f);
+    }
+
     /** Ground height at a column: the top of the highest solid block is at floor(height). */
     public float height(float x, float z) {
+        return vales.shape(x, z, (float) Math.sqrt(x * x + z * z), natural(x, z));
+    }
+
+    /** The middles of the lake basins on the ring, x and z of each. */
+    public java.util.List<float[]> lakeBasins() {
+        return vales.lakes();
+    }
+
+    /** {@link #height} without the vales. */
+    float natural(float x, float z) {
         float r = (float) Math.sqrt(x * x + z * z);
         float inv = 1f / Math.max(r, 1f);
         float dx = x * inv;
         float dz = z * inv;
 
         float pitR = pitRadius(dx, dz);
-        float ringOuter = pitR + RING_WIDTH + 70f * around(dx, dz, 3f, 11f);
+        float ringOuter = wallFoot(dx, dz, pitR);
         float crestR = ringOuter + CREST_OFFSET + 50f * around(dx, dz, 4f, 23f);
         // Crest height: a broad swell around the circle plus finer variation, which belongs to the
         // crest only (carried down the outer slopes it draws streaks along the fall line).

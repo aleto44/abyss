@@ -47,6 +47,9 @@ Draws the island with the town, the port, and the path and ropeway built between
 the seeds; `-Pcount=N` takes 42 and N − 1 random ones, the same every time, and maps the first 12. A seed missing
 a kind of building, or with no ropeway, too little ground to build on or an open harbour is listed as `poor`.
 
+It also draws the slope round the pit with its lakes, streams and falls from above (`seedN-water.png`, 2 blocks a pixel)
+and prints how many there are. `-Ponly=water` does only that.
+
 ## Terrain slices (`slice`)
 
 The quick loop for world generation. It generates the chunks a plane passes through with the
@@ -135,7 +138,7 @@ adding something to the world or changing how distant terrain is drawn or lit. O
 This is how to check rendering on a machine nobody is looking at (the laptop server, or an
 agent). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
 island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
-waterfalls (`waterfall-*`), a pond a stream starts from (`stream-pond`), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
+waterfalls (`waterfall-*`), the lakes and their vales (`lake-*`; these two are placed by the seed's water, so they follow it when it changes), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
 shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
 its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-dome`) and its foot
 (`gardens-foot`), and two or more views per layer below: `throat-shaft`/`-wall`/`-cave` (a cave's mouth from the shaft)/`-cave-room` (inside it), `cloud-above`/`-below`/`-banks` (across the banks of cloud under the deck),

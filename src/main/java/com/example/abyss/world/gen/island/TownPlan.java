@@ -192,7 +192,7 @@ public final class TownPlan {
         for (float slope = 1; slope < 1.7f; slope += 0.3f) {
             for (int clearance = 12; clearance >= 6; clearance -= 3) {
                 for (int height : PASS_ROPE) {
-                    List<Tower> rope = IslandSites.towers(shape, end, new Tower(pass, height), clearance, slope, true,
+                    List<Tower> rope = IslandSites.towers(shape::height, end, new Tower(pass, height), clearance, slope, true,
                             (x, z) -> l.standing(x, z, 5) || leaving(l, x, z) || water.touches(x, (int) Math.floor(shape.height(x, z)), z));
                     if (!rope.isEmpty()) {
                         return rope;

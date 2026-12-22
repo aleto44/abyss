@@ -12,13 +12,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
 
 /**
  * Where the island's water is, worked out from rain: a drainage pass over the ground, once per
- * seed. Rain falls everywhere; the water runs downhill, fills the ground's hollows until they
- * overflow, gathers into streams, and pours off wherever a stream reaches an edge. So every pond
- * has the rain to fill it and every waterfall a stream behind it.
+ * seed. Rain falls everywhere and the water runs downhill, most of it unseen in the soil. It fills the
+ * few big hollows until they overflow; from there it runs on as a stream, and pours off where that
+ * reaches an edge. So every stream comes from a lake, a waterfall or a spring, and every waterfall has a
+ * stream behind it.
  * <ul>
  *   <li><b>Grids</b>: the town slope round the pit (square cells of {@value #SURFACE_CELL}
  *       blocks), which falls towards the pit's lip, and each ledge level in the pit (a ring of
@@ -29,11 +31,11 @@ import java.util.stream.IntStream;
  *       known is taken in next, so a hollow is filled to the height it overflows at. Each cell
  *       drains to the cell that took it in, and the water reaching it is added up down that
  *       tree.</li>
- *   <li><b>Lakes</b>: a hollow at least a block deep holds water if what drains into it is at
- *       least {@value #LAKE_FEED} times its own area (less, and it dries up). One a stream runs
- *       through is always full.</li>
- *   <li><b>Streams</b>: wherever at least {@value #STREAM_MIN} blocks² drain through, wider for
- *       more. Each starts in a pond. Its water is level from bank to bank and only ever steps
+ *   <li><b>Lakes</b>: a hollow of the town slope at least {@value #LAKE_MIN_CELLS} cells big holds water if
+ *       enough drains into it for a stream to run out again (less, and it is dry). Most lie in the basins
+ *       {@link Vales} makes, which water from the foot of the crater wall feeds as well as rain.</li>
+ *   <li><b>Streams</b>: below a lake, a fall's landing or a spring, wherever at least {@value #STREAM_MIN}
+ *       blocks² drain through, wider for more. Its water is level from bank to bank and only ever steps
  *       down: the ground is cut or built up to fit it ({@link Channel}).</li>
  *   <li><b>Waterfalls</b>: past an edge the water goes on out and down ({@link Builder#cascade}):
  *       down steps as rapids (short sheets), and wherever there is room below as a sheet of
@@ -41,8 +43,9 @@ import java.util.stream.IntStream;
  *       fall until it reaches a ledge, whose streams it joins. Water that finds nothing below it
  *       thins out as it falls and is gone after a while, the later the more of it there is
  *       ({@link Builder#dissipate}); what leaves the island's floor does so through the Hanging Gardens.</li>
- *   <li><b>Springs</b>: water comes out of the rock only where it has a way out: the grottos at
- *       the back of the ledges, each giving as much as {@value #SPRING} blocks² of rain would.</li>
+ *   <li><b>Springs</b>: water comes out of the rock only where it has a way out: one in
+ *       {@value #SPRING_ONE_IN} of the grottos at the back of the ledges, each with a pool at its mouth and as much
+ *       water as {@value #SPRING} blocks² of rain.</li>
  * </ul>
  * Kept as runs of blocks per column ({@link Hydrology}), so chunks only stamp the water in; lakes
  * and streams also show in distant terrain. Sheets have no faces: the renderer draws them from
@@ -65,16 +68,17 @@ final class IslandWater {
     /** Catchment, in blocks² of rain, for a stream and for a waterfall. */
     static final float STREAM_MIN = 60_000f;
     static final float FALL_MIN = STREAM_MIN;
-    /** A hollow holds a lake if this many times its own area drains into it. */
-    static final float LAKE_FEED = 3f;
-    /** Deepest a cell must be under the overflow height to count as lake, and the largest lake. */
+    /** How deep a hollow must be under the height it overflows at to hold a lake, and the smallest and largest lake. */
     private static final float LAKE_DEPTH = 2f;
-    private static final int LAKE_MIN_CELLS = 8;
+    static final int LAKE_MIN_CELLS = 100;
     private static final int LAKE_MAX_CELLS = 3000;
+    /** How far from the pit's lip a lake keeps. */
+    private static final float LAKE_OFF_LIP = 80f;
     /** The shortest drop that makes a sheet; anything less is a step in the rapids. */
     static final int FALL_DROP = 7;
-    /** What a grotto's spring gives, as blocks² of rain. */
-    static final float SPRING = 40_000f;
+    /** What a grotto's spring gives, as blocks² of rain, and how many grottos there are to a spring. */
+    static final float SPRING = STREAM_MIN;
+    static final int SPRING_ONE_IN = 4;
     /** One waterfall's sheet. */
     static final class Fall {
         /** Where the water leaves the edge: the middle of the lip, at height {@code top}. */
@@ -98,6 +102,8 @@ final class IslandWater {
         float lead = 0.75f;
         /** Whether it lands on a floating island. */
         boolean adrift;
+        /** Whether it is the first its stream makes on the way down from its lip. */
+        boolean first;
         /** The water it carries, as blocks² of rain, and where it pours from (-1 the town slope). */
         float flow;
         int level;
@@ -197,12 +203,11 @@ final class IslandWater {
         /** Per distant-terrain level (stride 1 &lt;&lt; level), the streams' surface heights in each voxel column. */
         private final List<LongMap<IntArray>> distant;
         final int lakes;
-        final int ponds;
         final int springs;
         final int streamBlocks;
 
         Hydrology(List<Fall> falls, List<Fall> rapids, Map<Long, int[]> runs, int[] lakeTop, int surfaceCells,
-                  List<LongMap<IntArray>> distant, int lakes, int ponds, int springs, int streamBlocks) {
+                  List<LongMap<IntArray>> distant, int lakes, int springs, int streamBlocks) {
             this.falls = falls;
             this.rapids = rapids;
             this.runs = runs;
@@ -210,9 +215,14 @@ final class IslandWater {
             this.surfaceCells = surfaceCells;
             this.distant = distant;
             this.lakes = lakes;
-            this.ponds = ponds;
             this.springs = springs;
             this.streamBlocks = streamBlocks;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("%d lakes, %d springs, %d waterfalls (%d from the town slope), %d rapids, %d blocks of stream", lakes,
+                    springs, falls.size(), falls.stream().filter(f -> f.level < 0).count(), rapids.size(), streamBlocks);
         }
 
         /** Whether the generator puts still water at block (x, y, z). */
@@ -263,6 +273,10 @@ final class IslandWater {
 
         /** The top block of a town-slope lake at column (x, z), or MIN_VALUE: for distant terrain. */
         int lakeTop(int x, int z) {
+            return lakeTop(lakeTop, surfaceCells, x, z);
+        }
+
+        private static int lakeTop(int[] lakeTop, int surfaceCells, int x, int z) {
             int i = Math.floorDiv(x + (int) SURFACE_REACH, SURFACE_CELL);
             int j = Math.floorDiv(z + (int) SURFACE_REACH, SURFACE_CELL);
             if (i < 0 || j < 0 || i >= surfaceCells || j >= surfaceCells) {
@@ -621,7 +635,6 @@ final class IslandWater {
         private final ThreadLocal<IslandProcessor> islands;
         private final float[] ledgeOut = new float[2];
         private int lakes;
-        private int ponds;
         private int springs;
         private int streamBlocks;
         private int[] lakeTop = new int[0];
@@ -646,7 +659,7 @@ final class IslandWater {
             Map<Long, int[]> sorted = new HashMap<>();
             runs.forEach((k, v) -> sorted.put(k, sort(v)));
             falls.sort((a, b) -> Float.compare(b.flow, a.flow));
-            return new Hydrology(List.copyOf(falls), List.copyOf(rapids), sorted, lakeTop, surfaceCells, distant(), lakes, ponds, springs,
+            return new Hydrology(List.copyOf(falls), List.copyOf(rapids), sorted, lakeTop, surfaceCells, distant(), lakes, springs,
                     streamBlocks);
         }
 
@@ -812,7 +825,8 @@ final class IslandWater {
 
         /**
          * Lays a grid's streams into {@code channel}: the water of every cell that drains
-         * {@link #STREAM_MIN} or more and is {@code drawn}, from a pond at each head down to the lips.
+         * {@link #STREAM_MIN} or more and is {@code drawn}, down to the lips. One that no lake and no fall
+         * feeds is a spring, and starts in a pool.
          * {@code px} and {@code pz} are the cells' middles, and come back moved to the stream's
          * smoothed course; {@code lake} holds each lake cell's level (MIN_VALUE elsewhere), and
          * {@code from} the level water arrives at from a fall (MAX_VALUE elsewhere). Returns each
@@ -897,7 +911,7 @@ final class IslandWater {
                     }
                 }
                 if (lake[c] == Integer.MIN_VALUE && up[c] < 0 && from[c] == Integer.MAX_VALUE) {
-                    // A head: the stream runs out of a pond just uphill, smaller on steep ground.
+                    // A spring: the stream runs out of a pool just uphill, smaller on steep ground.
                     int e = c;
                     for (int k = 0; k < 4 && f.down[e] >= 0; k++) {
                         e = f.down[e];
@@ -914,7 +928,6 @@ final class IslandWater {
                     }
                     channel.pond(px[c] + dx / len * 0.7f * radius, pz[c] + dz / len * 0.7f * radius, level[c], radius,
                             radius > 8f ? 4 : 3, hash);
-                    ponds++;
                 }
             }
             return level;
@@ -993,6 +1006,10 @@ final class IslandWater {
             for (int c = 0; c < rain.length; c++) {
                 rain[c] = kind[c] == 1 ? SURFACE_CELL * SURFACE_CELL : 0f;
             }
+            for (float[] b : shape.lakeBasins()) {
+                int c = Math.floorDiv((int) (b[1] + SURFACE_REACH), SURFACE_CELL) * n + Math.floorDiv((int) (b[0] + SURFACE_REACH), SURFACE_CELL);
+                rain[c] += STREAM_MIN;
+            }
             Flow f = flow(grid, rain);
             // Only what ends in the pit runs as a stream; what goes over the crest is left out.
             boolean[] drawn = new boolean[n * n];
@@ -1000,7 +1017,11 @@ final class IslandWater {
                 int c = f.order[i];
                 drawn[c] = f.down[c] >= 0 ? drawn[f.down[c]] : kind[f.exitVia[c]] == 2;
             }
-            int[] lake = surfaceLakes(grid, f, n, h, drawn);
+            int[] lake = surfaceLakes(grid, f, n, h);
+            boolean[] fed = below(f, c -> lake[c] != Integer.MIN_VALUE && f.acc[c] >= STREAM_MIN);
+            for (int c = 0; c < n * n; c++) {
+                drawn[c] &= fed[c];
+            }
             float[] px = new float[n * n];
             float[] pz = new float[n * n];
             for (int c = 0; c < n * n; c++) {
@@ -1010,17 +1031,39 @@ final class IslandWater {
             int[] from = new int[n * n];
             Arrays.fill(from, Integer.MAX_VALUE);
             Channel channel = new Channel();
-            int[] level = streams(channel, f, drawn, px, pz, lake, from, shape::height, 9f, 17f);
+            int[] level = streams(channel, f, drawn, px, pz, lake, from, shape::height, 0f, 0f);
             pour(channel, f, drawn, px, pz, level, -1);
+            // In a lake there is water already, and a bank would stand in it.
+            for (long key : channel.spots.keys().toArray().toArray()) {
+                int x = (int) (key >> 32);
+                int z = (int) key;
+                int top = lakeTopAt(x, z);
+                if (top != Integer.MIN_VALUE && Math.floor(shape.height(x, z)) < top) {
+                    channel.spots.remove(key);
+                }
+            }
             dig(channel);
         }
 
-        /** Marks the town slope's lakes, writes their water, and keeps their tops for distant terrain. */
-        private int[] surfaceLakes(Grid g, Flow f, int n, float[] h, boolean[] drawn) {
-            boolean[] deep = new boolean[n * n];
-            for (int c = 0; c < n * n; c++) {
-                deep[c] = g.land(c) && f.filled[c] - h[c] >= LAKE_DEPTH;
+        private int lakeTopAt(int x, int z) {
+            return Hydrology.lakeTop(lakeTop, surfaceCells, x, z);
+        }
+
+        /** The cells water from a source runs through: the sources and all below them. */
+        private static boolean[] below(Flow f, IntPredicate source) {
+            boolean[] fed = new boolean[f.down.length];
+            for (int i = f.count - 1; i >= 0; i--) {
+                int c = f.order[i];
+                fed[c] |= source.test(c);
+                if (fed[c] && f.down[c] >= 0) {
+                    fed[f.down[c]] = true;
+                }
             }
+            return fed;
+        }
+
+        /** Marks the town slope's lakes, writes their water, and keeps their tops for distant terrain. */
+        private int[] surfaceLakes(Grid g, Flow f, int n, float[] h) {
             boolean[] lake = new boolean[n * n];
             int[] level = new int[n * n];
             Arrays.fill(level, Integer.MIN_VALUE);
@@ -1030,47 +1073,45 @@ final class IslandWater {
             Arrays.fill(lakeTop, Integer.MIN_VALUE);
             int[] nb = new int[8];
             IntArray part = new IntArray();
-            IntArray stack = new IntArray();
-            for (int s = 0; s < n * n; s++) {
-                if (!deep[s] || done[s]) {
+            // From where each hollow overflows inwards: the cells it fills are those under that height.
+            for (int o = 0; o < f.count; o++) {
+                int s = f.order[o];
+                if (done[s] || f.filled[s] <= h[s]) {
                     continue;
                 }
+                float spill = f.filled[f.down[s]];
                 part.clear();
-                stack.clear();
-                stack.add(s);
+                part.add(s);
                 done[s] = true;
-                float spill = Float.MAX_VALUE;
                 float fed = 0f;
-                boolean through = false; // a stream runs through it
-                while (stack.size > 0) {
-                    int c = stack.pop();
-                    part.add(c);
+                float deepest = 0f;
+                for (int at = 0; at < part.size; at++) {
+                    int c = part.get(at);
                     fed = Math.max(fed, f.acc[c]);
-                    through |= drawn[c] && f.acc[c] >= STREAM_MIN;
+                    deepest = Math.max(deepest, spill - h[c]);
                     int k = g.neighbours(c, nb);
                     for (int i = 0; i < k; i++) {
                         int m = nb[i];
-                        if (m < 0) {
-                            continue;
-                        }
-                        if (deep[m] && !done[m]) {
+                        if (m >= 0 && g.land(m) && !done[m] && h[m] < spill && f.filled[m] >= spill) {
                             done[m] = true;
-                            stack.add(m);
+                            part.add(m);
                         }
                     }
-                    spill = Math.min(spill, f.filled[c]);
                 }
-                float area = part.size * (float) (SURFACE_CELL * SURFACE_CELL);
-                if (!through && (part.size > LAKE_MAX_CELLS || part.size < LAKE_MIN_CELLS || fed < LAKE_FEED * area)) {
-                    continue; // too big to fill, a puddle, or not enough rain: dry
+                if (deepest < LAKE_DEPTH || part.size < LAKE_MIN_CELLS || part.size > LAKE_MAX_CELLS || fed < STREAM_MIN
+                        || !onSlope(s, n)) {
+                    continue; // a puddle, too big to fill, too little rain, or a bad place for one: dry
                 }
                 lakes++;
                 // The water stands level with where it overflows.
                 int top = (int) Math.floor(spill);
                 IntArray cells = new IntArray(part);
                 for (int i = 0; i < part.size; i++) {
-                    lake[part.get(i)] = true;
-                    level[part.get(i)] = top;
+                    int c = part.get(i);
+                    if (Math.floor(h[c]) < top) { // else too shallow for a block of water: the stream out is cut through it
+                        lake[c] = true;
+                        level[c] = top;
+                    }
                 }
                 // And the ring round it that stands at least as high as that: block by block, some
                 // of its columns dip below the water too.
@@ -1102,6 +1143,15 @@ final class IslandWater {
                 }
             }
             return level;
+        }
+
+        /** Whether a cell is neither on the crater wall, whose peaks have hollows all over, nor right by the lip. */
+        private boolean onSlope(int c, int n) {
+            float x = surfaceX(c, n);
+            float z = surfaceZ(c, n);
+            float r = (float) Math.sqrt(x * x + z * z);
+            float pitR = shape.pitRadius(x / r, z / r);
+            return r > pitR + LAKE_OFF_LIP && r < shape.wallFoot(x / r, z / r, pitR) + 30f;
         }
 
         // -------------------------------------------------------------- the ledges
@@ -1180,7 +1230,8 @@ final class IslandWater {
             for (int c = 0; c < n; c++) {
                 rain[c] = land[c] ? LEDGE_CELL * LEDGE_CELL : 0f;
             }
-            // Springs where a grotto opens at the back of the ledge (counted once, at its first cell).
+            // Springs where some of the grottos open at the back of the ledge (counted once, at a grotto's first cell).
+            boolean[] source = new boolean[n];
             for (int a = 0; a < na; a++) {
                 if (!land[a]) {
                     continue;
@@ -1190,8 +1241,10 @@ final class IslandWater {
                 float angle = (float) (-Math.PI + (a + 0.5) * 2 * Math.PI / na);
                 float prev = angle - (float) (2 * Math.PI / na);
                 if (shape.grotto(k, angle, edge[a] + 4f, 4f, y, floor)
-                        && !shape.grotto(k, prev, edge[a] + 4f, 4f, y, floor)) {
+                        && !shape.grotto(k, prev, edge[a] + 4f, 4f, y, floor)
+                        && Integer.remainderUnsigned(IslandShape.mix(shape.seed(), k, a) >>> 5, SPRING_ONE_IN) == 0) {
                     rain[a] += SPRING;
+                    source[a] = true;
                     springs++;
                 }
             }
@@ -1206,10 +1259,12 @@ final class IslandWater {
                 into[i] = ledgeCell(in.x, in.z, na, ns, land, edge);
                 if (into[i] >= 0) {
                     rain[into[i]] += in.flow;
+                    source[into[i]] = true;
                     from[into[i]] = Math.min(from[into[i]], in.ground);
                 }
             }
             Flow f = flow(grid, rain);
+            boolean[] drawn = below(f, c -> source[c]);
             float[] px = new float[n];
             float[] pz = new float[n];
             int[] lake = new int[n];
@@ -1218,7 +1273,7 @@ final class IslandWater {
                 px[c] = cellX(c, na, edge, dxs);
                 pz[c] = cellZ(c, na, edge, dzs);
             }
-            int[] level = streams(channel, f, land, px, pz, lake, from, (x, z) -> ledgeHeight(k, x, z), 5f, 7f);
+            int[] level = streams(channel, f, drawn, px, pz, lake, from, (x, z) -> ledgeHeight(k, x, z), 5f, 7f);
             for (int i = 0; i < into.length; i++) {
                 Landing in = landings.get(i);
                 channel.pond(in.x, in.z, in.ground, in.pool, 3, IslandShape.mix(Math.round(in.x), Math.round(in.z), k));
@@ -1226,7 +1281,7 @@ final class IslandWater {
                     channel.stretch(in.x, in.z, in.ground, px[into[i]], pz[into[i]], level[into[i]], streamHalfWidth(in.flow));
                 }
             }
-            pour(channel, f, land, px, pz, level, k);
+            pour(channel, f, drawn, px, pz, level, k);
             dig(channel);
         }
 
@@ -1324,6 +1379,7 @@ final class IslandWater {
             channel.clearAhead(lip.x, lip.z, ux, uz, hw + Channel.BANK);
             int y = lip.level;
             float t = 0f;
+            boolean first = true;
             while (t < CASCADE_REACH && y > IslandShape.FLOOR_Y) {
                 float nx = lip.x + ux * (t + 1f);
                 float nz = lip.z + uz * (t + 1f);
@@ -1332,6 +1388,8 @@ final class IslandWater {
                     Fall fall = sheet(lip.x + ux * (t + 0.5f), lip.z + uz * (t + 0.5f), ux, uz, y, hw, lip.flow);
                     if (fall != null) {
                         fall.level = k;
+                        fall.first = first;
+                        first = false;
                         falls.add(fall);
                         clearPath(fall);
                         if (fall.frays || fall.bottom <= IslandShape.FLOOR_Y + 1 || fall.adrift) {

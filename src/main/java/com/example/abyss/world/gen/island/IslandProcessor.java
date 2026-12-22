@@ -178,7 +178,8 @@ public final class IslandProcessor implements LayerGenerator {
                 }
                 for (int ry = fromRow; ry < toRow; ry++) {
                     int wy = LayerGenerator.sampleCoord(baseY, stride, ry);
-                    if (wy > c.top && wy <= top) {
+                    // The voxel at the surface is water even where the bed fills most of it: else lakes shrink from afar.
+                    if (wy <= top && (wy > c.top || wy + stride > top)) {
                         out[ry * n * n + col] = VoxelType.WATER.id();
                     }
                 }

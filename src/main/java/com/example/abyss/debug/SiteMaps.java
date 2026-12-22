@@ -44,6 +44,9 @@ public final class SiteMaps {
     /** Pixels a block, and blocks across, on the maps of the town and the port. */
     private static final int CLOSE = 3;
     private static final int ACROSS = 460;
+    /** Blocks a pixel on the map of the water, and how far from the axis it reaches. */
+    private static final int WATER_BLOCKS = 2;
+    private static final int WATER_REACH = 1950;
 
     private SiteMaps() {
     }
@@ -51,6 +54,7 @@ public final class SiteMaps {
     public static void main(String[] args) throws IOException {
         File out = new File("build/sites");
         List<Long> seeds = new ArrayList<>(List.of(42L));
+        boolean waterOnly = false;
         for (String a : args) {
             String value = a.substring(a.indexOf('=') + 1);
             if (a.startsWith("--out=")) {
@@ -60,6 +64,8 @@ public final class SiteMaps {
                 for (String s : value.split(",")) {
                     seeds.add(Long.parseLong(s.trim()));
                 }
+            } else if (a.startsWith("--only=")) {
+                waterOnly = value.equals("water");
             } else if (a.startsWith("--count=")) {
                 // The same random seeds every time, after 42.
                 Random random = new Random(1);
@@ -69,6 +75,13 @@ public final class SiteMaps {
             }
         }
         out.mkdirs();
+        for (long seed : seeds.subList(0, Math.min(MAPS, seeds.size()))) {
+            System.out.println("seed " + seed + ": " + IslandSites.forWater(seed));
+            ImageIO.write(water(seed), "png", new File(out, "seed" + seed + "-water.png"));
+        }
+        if (waterOnly) {
+            return;
+        }
         List<Settlement> found = new ArrayList<>();
         List<Plan> plans = new ArrayList<>();
         long start = System.nanoTime();
@@ -221,6 +234,34 @@ public final class SiteMaps {
         g.dispose();
         return image;
     }
+
+    /** The slope round the pit from above, with its lakes and streams, and those on the ledges below its lip. */
+    private static BufferedImage water(long seed) {
+        int size = 2 * WATER_REACH / WATER_BLOCKS;
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        IntStream.range(0, size).parallel().forEach(j -> {
+            IslandShape shape = SHAPES.get().computeIfAbsent(seed, IslandShape::new);
+            for (int i = 0; i < size; i++) {
+                int x = i * WATER_BLOCKS - WATER_REACH;
+                int z = j * WATER_BLOCKS - WATER_REACH;
+                int rgb = colour(shape, x, z);
+                for (int k = 0; k < WATER_BLOCKS * WATER_BLOCKS; k++) {
+                    int bx = x + k % WATER_BLOCKS;
+                    int bz = z + k / WATER_BLOCKS;
+                    if (IslandSites.isLake(seed, bx, bz)) {
+                        rgb = 0x1F5FD0;
+                    } else if (IslandSites.isWater(seed, bx, (int) Math.floor(shape.height(bx, bz)), bz)) {
+                        rgb = 0x3F86E6;
+                    }
+                }
+                image.setRGB(i, j, rgb);
+            }
+        });
+        return image;
+    }
+
+    /** Shapes aren't thread-safe. */
+    private static final ThreadLocal<java.util.Map<Long, IslandShape>> SHAPES = ThreadLocal.withInitial(java.util.HashMap::new);
 
     private static int colour(IslandShape shape, float x, float z) {
         float r = (float) Math.hypot(x, z);

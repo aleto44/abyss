@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
@@ -24,7 +25,9 @@ import java.util.stream.IntStream;
  *   <li><b>Ropeway</b>: straight from the same yard to a low point in the crater wall, and from there
  *       straight to the quay, on towers.</li>
  * </ol>
- * All four staircases are tried, each with several bays, and the best whole is taken.
+ * All four staircases are tried, each with several bays, and the best whole is taken. That is judged on the
+ * ground as it is without its vales ({@link Vales}): each staircase has one with a stream, so they needn't decide.
+ * Everything is then placed on the ground as it really is.
  */
 public final class IslandSites {
 
@@ -94,15 +97,18 @@ public final class IslandSites {
     private static final Map<Long, Settlement> BY_SEED = new ConcurrentHashMap<>();
 
     private final IslandShape shape;
+    /** Null while only the ground is judged. */
     private final IslandWater.Hydrology water;
+    private final Vales.Ground land;
     private final float[] height = new float[N * N];
 
     private IslandSites(IslandShape shape, IslandWater.Hydrology water) {
         this.shape = shape;
         this.water = water;
+        this.land = water == null ? shape::natural : shape::height;
         IntStream.range(0, N).parallel().forEach(j -> {
             for (int i = 0; i < N; i++) {
-                height[j * N + i] = shape.height(at(i), at(j));
+                height[j * N + i] = land.at(at(i), at(j));
             }
         });
     }
@@ -122,9 +128,22 @@ public final class IslandSites {
         return false;
     }
 
+    /** Whether a column is part of a lake on the town slope: for maps. */
+    public static boolean isLake(long seed, int x, int z) {
+        return IslandWater.forSeed(seed).lakeTop(x, z) != Integer.MIN_VALUE;
+    }
+
+    /** Works the island's water out, if it isn't yet, and says in a line what there is. */
+    public static String forWater(long seed) {
+        return IslandWater.forSeed(seed).toString();
+    }
+
     /** Works the settlement out afresh. */
     static Settlement find(long seed) {
-        return new IslandSites(new IslandShape(seed), IslandWater.forSeed(seed)).find();
+        IslandShape shape = new IslandShape(seed);
+        Choice best = new IslandSites(shape, null).choose();
+        IslandSites real = new IslandSites(shape, IslandWater.forSeed(seed));
+        return real.best(best.stair, List.of(best.bay)).orElseThrow(() -> new IllegalStateException("no way from the pit to the sea")).site;
     }
 
     // ------------------------------------------------------------------ choosing
@@ -136,21 +155,21 @@ public final class IslandSites {
     private record Bay(int quay, int mooring, float shelter, int flat) {
     }
 
-    private record Choice(Settlement site, double cost) {
+    private record Choice(Settlement site, int stair, Bay bay, double cost) {
     }
 
-    private Settlement find() {
+    private Choice choose() {
         List<Bay> bays = bays();
         return IntStream.range(0, IslandShape.STAIRS).parallel()
-                .mapToObj(i -> best(town(i), bays))
-                .flatMap(List::stream)
+                .mapToObj(i -> best(i, bays))
+                .flatMap(Optional::stream)
                 .min(Comparator.comparingDouble(Choice::cost))
-                .orElseThrow(() -> new IllegalStateException("no way from the pit to the sea"))
-                .site;
+                .orElseThrow(() -> new IllegalStateException("no way from the pit to the sea"));
     }
 
-    /** The best port and ways for a town, as a list of one, or empty if it has none. */
-    private List<Choice> best(Town town, List<Bay> bays) {
+    /** The best port and ways for a town at the head of a staircase, or empty if it has none. */
+    private Optional<Choice> best(int stair, List<Bay> bays) {
+        Town town = town(stair);
         double[] cost = new double[N * N];
         int[] from = new int[N * N];
         roads(cell(town.yard), cost, from);
@@ -175,10 +194,10 @@ public final class IslandSites {
                     + 10 * Math.max(0, town.gate.distance(town.hoist) - 200);
             if (best == null || c < best.cost) {
                 best = new Choice(new Settlement(town.gate, town.yard, town.hoist, quay, spot(b.mooring), pass(ropeway),
-                        town.buildable, b.shelter, road(b.quay, from), ropeway), c);
+                        town.buildable, b.shelter, road(b.quay, from), ropeway), stair, b, c);
             }
         }
-        return best == null ? List.of() : List.of(best);
+        return Optional.ofNullable(best);
     }
 
     private static double length(List<Tower> ropeway) {
@@ -196,7 +215,7 @@ public final class IslandSites {
 
     /** Goods go by rope, so a block of it matters more than one of road; a harbour open to the sea costs too, and one with nowhere to build. */
     private static double ropeCost(double length, Bay bay) {
-        return 2 * length + 2500 * (1 - bay.shelter) + 40 * Math.max(0, ROOMY - bay.flat);
+        return 2.25 * length + 2500 * (1 - bay.shelter) + 40 * Math.max(0, ROOMY - bay.flat);
     }
 
     // ------------------------------------------------------------------ the town
@@ -227,9 +246,9 @@ public final class IslandSites {
         }
         Spot gate = polar(angle, lip + 12);
         Spot hoist = null;
-        for (IslandWater.Fall f : water.falls) {
-            // The falls that leave the town slope at the pit's lip.
-            if (f.level < 0 && f.top > 30) {
+        for (IslandWater.Fall f : water == null ? List.<IslandWater.Fall>of() : water.falls) {
+            // The falls that leave the town slope at the pit's lip, not those further down.
+            if (f.level < 0 && f.first) {
                 Spot s = new Spot((int) Math.floor(f.ox), f.top, (int) Math.floor(f.oz));
                 if (hoist == null || s.distance(gate) < hoist.distance(gate)) {
                     hoist = s;
@@ -462,7 +481,7 @@ public final class IslandSites {
 
     private List<Tower> towers(Spot a, Spot b) {
         // Stations at both ends, all of the lowest height, so the two legs meet at the pass.
-        return towers(shape, new Tower(a, 12), new Tower(b, 12), ROPE_CLEARANCE, ROPE_SLOPE, false, (x, z) -> false);
+        return towers(land, new Tower(a, 12), new Tower(b, 12), ROPE_CLEARANCE, ROPE_SLOPE, false, (x, z) -> false);
     }
 
     /**
@@ -472,7 +491,7 @@ public final class IslandSites {
      * @param low   whether the rope starts lower than it may hang elsewhere, at a station
      * @param taken where no tower can stand
      */
-    static List<Tower> towers(IslandShape shape, Tower first, Tower last, int clearance, float slope, boolean low, Road.Taken taken) {
+    static List<Tower> towers(Vales.Ground land, Tower first, Tower last, int clearance, float slope, boolean low, Road.Taken taken) {
         Spot a = first.foot;
         Spot b = last.foot;
         int step = 4;
@@ -484,15 +503,15 @@ public final class IslandSites {
         for (int i = 0; i <= n; i++) {
             int px = Math.round(a.x + (b.x - a.x) * i / (float) n);
             int pz = Math.round(a.z + (b.z - a.z) * i / (float) n);
-            ground[i] = new Spot(px, (int) Math.floor(shape.height(px, pz)), pz);
+            ground[i] = new Spot(px, (int) Math.floor(land.at(px, pz)), pz);
             for (float d = -step / 2f; d <= step / 2f; d++) {
                 float t = (i + d / step) / n;
                 float px1 = a.x + (b.x - a.x) * t;
                 float pz1 = a.z + (b.z - a.z) * t;
-                peak[i] = Math.max(peak[i], shape.height(px1, pz1));
+                peak[i] = Math.max(peak[i], land.at(px1, pz1));
                 // The two sides of the rope hang either side of the line.
                 for (int side = -4; low && side <= 4; side += 8) {
-                    peak[i] = Math.max(peak[i], shape.height(px1 - (float) ((b.z - a.z) / (n * along)) * side, pz1 + (float) ((b.x - a.x) / (n * along)) * side));
+                    peak[i] = Math.max(peak[i], land.at(px1 - (float) ((b.z - a.z) / (n * along)) * side, pz1 + (float) ((b.x - a.x) / (n * along)) * side));
                 }
             }
         }
@@ -557,13 +576,13 @@ public final class IslandSites {
     }
 
     private boolean lake(int x, int z) {
-        return water.lakeTop(x, z) != Integer.MIN_VALUE;
+        return water != null && water.lakeTop(x, z) != Integer.MIN_VALUE;
     }
 
     /** Rise over run across 48 blocks: what a building's foundations have to take up. */
     private float slope(int x, int z) {
-        return (float) Math.hypot(shape.height(x + 24, z) - shape.height(x - 24, z),
-                shape.height(x, z + 24) - shape.height(x, z - 24)) / 48f;
+        return (float) Math.hypot(land.at(x + 24, z) - land.at(x - 24, z),
+                land.at(x, z + 24) - land.at(x, z - 24)) / 48f;
     }
 
     private Spot polar(double angle, double r) {
@@ -571,7 +590,7 @@ public final class IslandSites {
     }
 
     private Spot ground(int x, int z) {
-        return new Spot(x, (int) Math.floor(shape.height(x, z)), z);
+        return new Spot(x, (int) Math.floor(land.at(x, z)), z);
     }
 
     private static float at(int i) {

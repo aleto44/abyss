@@ -17,13 +17,10 @@ class IslandWaterTest {
     @Test
     void rainMakesWaterfallsLakesAndSprings() {
         IslandWater.Hydrology water = IslandWater.forSeed(42L);
-        System.out.printf("seed 42: %d waterfalls (%d from the town slope), %d lakes, %d ponds, %d springs, %d stream blocks, %d rapids%n",
-                water.falls.size(), water.falls.stream().filter(f -> f.level < 0).count(), water.lakes,
-                water.ponds, water.springs, water.streamBlocks, water.rapids.size());
+        System.out.println("seed 42: " + water);
         assertTrue(water.falls.size() >= 8, "only " + water.falls.size() + " waterfalls");
         assertTrue(water.falls.stream().anyMatch(f -> f.level < 0), "no waterfall over the pit's lip");
         assertTrue(water.lakes > 0, "no lakes on the town slope");
-        assertTrue(water.ponds > 20, "streams that start from nothing");
         for (IslandWater.Fall f : water.falls) {
             assertTrue(f.flow >= IslandWater.FALL_MIN, "a waterfall without the water for it");
             assertTrue(f.top - f.bottom >= 6, "a waterfall that hardly falls");
@@ -46,6 +43,49 @@ class IslandWaterTest {
                 }
             }
             assertTrue(found, "no stream behind the fall at " + f.ox + ", " + f.top + ", " + f.oz);
+        }
+    }
+
+    @Test
+    void aFewLakesFeedAllTheStreamsOfTheTownSlope() {
+        for (long seed : new long[]{42L, 7L, -1155869325L}) {
+            IslandWater.Hydrology water = IslandWater.forSeed(seed);
+            IslandShape shape = new IslandShape(seed);
+            assertTrue(water.lakes >= 5 && water.lakes <= 16, "seed " + seed + " has " + water.lakes + " lakes");
+            for (float[] at : shape.lakeBasins()) {
+                assertTrue(water.lakeTop((int) at[0], (int) at[1]) != Integer.MIN_VALUE,
+                        "seed " + seed + ": no lake in the basin at " + at[0] + ", " + at[1]);
+            }
+            // Every stretch of stream, in cells of two blocks, joins up with a lake.
+            int n = 1950;
+            boolean[] wet = new boolean[n * n];
+            for (int c = 0; c < n * n; c++) {
+                int x = 2 * (c % n) - n;
+                int z = 2 * (c / n) - n;
+                float r = (float) Math.hypot(x, z);
+                wet[c] = r > shape.pitRadius(x / r, z / r) + 6f && water.streamsAt(x, z, 2) != null;
+            }
+            boolean[] seen = new boolean[n * n];
+            for (int s = 0; s < n * n; s++) {
+                if (!wet[s] || seen[s]) {
+                    continue;
+                }
+                java.util.ArrayDeque<Integer> next = new java.util.ArrayDeque<>(List.of(s));
+                seen[s] = true;
+                boolean fed = false;
+                while (!next.isEmpty()) {
+                    int c = next.poll();
+                    for (int k = 0; k < 9; k++) {
+                        int m = c + k % 3 - 1 + (k / 3 - 1) * n;
+                        fed |= water.lakeTop(2 * (m % n) - n, 2 * (m / n) - n) != Integer.MIN_VALUE;
+                        if (wet[m] && !seen[m]) {
+                            seen[m] = true;
+                            next.add(m);
+                        }
+                    }
+                }
+                assertTrue(fed, "seed " + seed + ": a stream from nothing at " + (2 * (s % n) - n) + ", " + (2 * (s / n) - n));
+            }
         }
     }
 
@@ -86,7 +126,8 @@ class IslandWaterTest {
                             // Open beside it, with no water at most two down (a step, which the mesher slopes over).
                             if (at(chunks, x + d[0], y, z + d[1]) == VoxelType.AIR
                                     && at(chunks, x + d[0], y - 1, z + d[1]) != VoxelType.WATER
-                                    && at(chunks, x + d[0], y - 2, z + d[1]) != VoxelType.WATER) {
+                                    && at(chunks, x + d[0], y - 2, z + d[1]) != VoxelType.WATER
+                                    && !underSheet(chunks, x, y, z)) {
                                 bare++;
                                 if (where.length() < 1500) {
                                     where.append(String.format("%d,%d,%d by fall %.0f,%d,%.0f u %.2f,%.2f%n", x, y, z, f.ox, f.top, f.oz, f.ux, f.uz));
@@ -98,8 +139,18 @@ class IslandWaterTest {
             }
         }
         System.out.printf("%d of %d water blocks near lips have a bare side%n%s", bare, wet, where);
-        // What is left is the corners of lips and the backs of pools, behind the sheet.
+        // What is left is the corners of lips.
         assertTrue(bare < wet * 3 / 100, bare + " bare sides on " + wet + " blocks");
+    }
+
+    /** Whether a sheet comes down within a few blocks: it hides the back of the pool it lands in. */
+    private static boolean underSheet(java.util.Map<String, VoxelData> chunks, int x, int y, int z) {
+        for (int k = 0; k < 49; k++) {
+            if (at(chunks, x + k % 7 - 3, y + 3, z + k / 7 - 3) == VoxelType.WATERFALL) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test

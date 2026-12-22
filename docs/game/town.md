@@ -38,9 +38,10 @@ The generator works all of this out (`IslandSites` for steps 1 to 5, `TownPlan` 
 
 1. **Pit gate.** The four staircases down exist on every seed. Each head is a candidate.
 2. **Town ground.** Behind the head, a plot about 300 x 230 that is mostly gentler than about 1 in 3.
-3. **Hoist and smithy.** On the nearest stream that falls into the pit, which turns their wheels.
+3. **Hoist and smithy.** On the nearest stream that falls into the pit, which turns their wheels. It comes out of a lake
+   in a vale beside the town.
 4. **Port.** Shore with deep water a ship can reach from the open sea, land round most of it, and flat low
-   ground behind. Take the staircase and port with the easiest road between them.
+   ground behind. Take the staircase and port with the easiest road between them, and the shortest ropeway.
 5. **Path and ropeway.** The path is the easiest way on foot between the two, narrow and mostly bare earth, gentle
    enough to pull a cart along: it climbs in hairpins, crosses streams and gaps on timber bridges, and goes through the
    thin crests of the crater wall in short propped tunnels. The ropeway goes straighter, over a low point in the wall,
@@ -82,7 +83,7 @@ warehouses.
 | | Lowest | Typical | Highest |
 |---|---|---|---|
 | Share of the town plot fit to build on | 0.79 | 0.92 | 0.99 |
-| Pit gate to the stream's fall | 18 | 88 | 295 |
+| Pit gate to the stream's fall (12 seeds, 2026-12-22, since streams come from lakes) | 212 | 229 | 317 |
 | Share of directions the harbour is sheltered from | 0.60 | 0.82 | 1.00 |
 | Road, blocks | 4,224 | 5,064 | 6,136 |
 | Steepest 80 blocks of road | 0.21 | 0.28 | 0.40 |
