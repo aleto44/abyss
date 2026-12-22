@@ -22,8 +22,18 @@ final class Actor {
     /** What there is to do. */
     enum Doing {
         WALK, STAND, TALK, LISTEN, LEAN, SIT, SIT_EAT, HAMMER, SAW, PUSH, SWEEP, HOE, KNEAD, SCRUB, FISH, WRITE, READ, WEIGH, STIR, LIFT, PLACE,
-        CRANK, PLANE, MEND, HAUL, DRINK, PRAY, PLAY, WAVE, PICK, POUR, LOOK_OUT
+        CRANK, PLANE, MEND, HAUL, DRINK, PRAY, PLAY, WAVE, PICK, POUR, LOOK_OUT,
+        CHOP, SAW_OVER, SAW_UNDER
     }
+
+    /** How high two people have the ends of a long saw, one over and one under the log, how far it goes up and down, and how fast. */
+    static final float OVER = 33;
+    static final float UNDER = 51;
+    static final float STROKE = 6;
+    static final double SAWING = 2 * Math.PI * 18 / 46;
+
+    /** How high every bench, stool and chair is, in blocks. */
+    static final float SEAT = 0.5f;
 
     final Affine[] at = new Affine[32];
     // What this moment asks for: hands in units from the hips' rest, forward z, left x.
@@ -33,6 +43,8 @@ final class Actor {
     private float twist;
     private float lean;
     private float drop;
+    /** How far down the hips are when they rest on a seat. */
+    private float seated;
     private float nod;
     private float look;
     private final float[] footL = new float[3];
@@ -108,6 +120,7 @@ final class Actor {
         set(right, -9.2f * w, 25.6f, 1.6f);
         set(footL, 3.5f, 3, 0);
         set(footR, -3.5f, 3, 0);
+        seated = 28 - 3 - SEAT / (Look.UNIT * l.tall);
         bend = 0;
         twist = 0;
         lean = 0;
@@ -198,9 +211,9 @@ final class Actor {
     private void work(Doing doing, float t, float step, float pace) {
         switch (doing) {
             case SIT, SIT_EAT, WRITE, MEND -> {
-                drop = 13;
-                set(footL, 4, 3, 9);
-                set(footR, -4, 3, 9);
+                drop = seated;
+                set(footL, 4, 3, 11.5f);
+                set(footR, -4, 3, 11.5f);
                 set(left, 5, 29, 9);
                 set(right, -5, 29, 9);
                 look = sin(t * 0.27) * 0.5f;
@@ -277,6 +290,29 @@ final class Actor {
                 set(left, 3, 27 + 12 * up, 13 - 4 * up);
                 bend = 0.4f - 0.35f * up;
             }
+            case CHOP -> {
+                // From over the right shoulder into the trunk, and a moment to get it out again.
+                float p = t * 0.55f % 1;
+                float up = p < 0.62f ? ease(p / 0.62f) : 1 - ease((p - 0.62f) / 0.1f);
+                set(right, 1 - 9 * up, 31 + 14 * up, 14 - 10 * up);
+                set(left, 4 - 6 * up, 28 + 8 * up, 8 - 1 * up);
+                bend = 0.3f - 0.25f * up;
+                twist = -0.3f * up;
+                nod = 0.1f;
+                set(footR, -5, 3, -5);
+                set(footL, 5, 3, 5);
+            }
+            case SAW_OVER, SAW_UNDER -> {
+                // The two of them have the same saw between them: see Machines.PitSaw.
+                float up = STROKE * sin(t * SAWING);
+                boolean over = doing == Doing.SAW_OVER;
+                float high = (over ? OVER : UNDER) + up;
+                set(right, -3.4f, high, over ? 12 : 9);
+                set(left, 3.4f, high, over ? 12 : 9);
+                nod = over ? 0.45f : -0.3f;
+                set(footR, -5, 3, over ? 0 : -4);
+                set(footL, 5, 3, over ? 0 : 3);
+            }
             case FISH -> {
                 float jig = 0.8f * sin(t * 1.3) + 0.5f * sin(t * 3.7);
                 set(right, -4, 29, 5);
@@ -342,7 +378,7 @@ final class Actor {
                     set(right, -5.4f, 34.5f, 11);
                 }
             }
-            case SACK, BOARDS -> {
+            case SACK, BOARDS, LOG -> {
                 set(right, -7, 44, 7.6f);
                 bend += 0.12f;
             }
@@ -368,7 +404,7 @@ final class Actor {
                     set(right, -7, 33, 9);
                 }
             }
-            case BROOM, HOE, PICK, PADDLE -> {
+            case BROOM, HOE, PICK, PADDLE, AXE -> {
                 if (doing == Doing.WALK || doing == Doing.STAND || doing == Doing.LISTEN || doing == Doing.TALK) {
                     set(right, -8, 41, 4);
                     set(left, -5.6f, 30, 7);

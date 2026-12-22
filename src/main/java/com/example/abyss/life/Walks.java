@@ -203,8 +203,21 @@ final class Walks {
         return out;
     }
 
+    /** Where things swing by overhead: x, z, a half length one way and the other. */
+    private final List<double[]> swings = new ArrayList<>();
+
+    /** From now on people go round here if they can. */
+    void avoid(double x, double z, double wide, double deep) {
+        swings.add(new double[]{x, z, wide, deep});
+    }
+
     /** How hard a square is to walk on, for what is underfoot. */
     private double effort(int i, int j, int h) {
+        for (double[] s : swings) {
+            if (Math.abs(i * 0.5 - s[0]) < s[2] && Math.abs(j * 0.5 - s[1]) < s[3]) {
+                return 9;
+            }
+        }
         int id = blocks.cube(i * 2, h - 1, j * 2);
         VoxelType t = VoxelType.byId(id);
         return switch (t) {
@@ -223,7 +236,52 @@ final class Walks {
     }
 
     /** Ways found, by where they start: the way back is the same squares. */
-    private final Map<Long, Map<Long, List<Long>>> found = new HashMap<>();
+    private Map<Long, Map<Long, List<Long>>> found = new HashMap<>();
+    /** The same for carts, and whether one of those is being looked for. */
+    private Map<Long, Map<Long, List<Long>>> foundWide = new HashMap<>();
+    private boolean wide;
+
+    /** A way for a cart, which needs room to both sides: further from walls and banks where it can be. */
+    Route wide(double[] from, double[] to) {
+        flip();
+        try {
+            return find(from, to);
+        } finally {
+            flip();
+        }
+    }
+
+    private void flip() {
+        wide = !wide;
+        Map<Long, Map<Long, List<Long>>> other = foundWide;
+        foundWide = found;
+        found = other;
+    }
+
+    /** How much of what is one and a half blocks around a square would be in the way of a cart's wheels. */
+    private int narrow(long at) {
+        int out = 0;
+        for (int s = 0; s < 12; s++) {
+            int[] step = STEPS[s % 8];
+            int far = s < 4 ? 3 : 2;
+            int f = floor(i(at) + step[0] * far, j(at) + step[1] * far, h(at));
+            out += f != NONE && Math.abs(f - h(at)) <= 2 ? 0 : s < 4 ? 1 : 2;
+        }
+        return out;
+    }
+
+    /** The top of what is under a point, from a block over it to two below, or NaN: a wall, or nothing. */
+    double ground(double x, double y, double z) {
+        int cx = (int) Math.floor(x * 4);
+        int cz = (int) Math.floor(z * 4);
+        int top = (int) Math.floor(y * 4) + 4;
+        for (int k = top; k > top - 13; k--) {
+            if (VoxelType.isSolid(blocks.cube(cx, k, cz))) {
+                return k == top ? Double.NaN : (k + 1) / 4.0;
+            }
+        }
+        return Double.NaN;
+    }
 
     Route find(long from, long to) {
         List<Long> back = found.getOrDefault(to, Map.of()).get(from);
@@ -412,7 +470,25 @@ final class Walks {
 
     private List<Long> search(long from, long to) {
         double crow = Math.hypot(i(from) - i(to), j(from) - j(to));
-        int most = (int) Math.min(MOST, 60_000 + 6 * crow * crow);
+        return search(from, to, (int) Math.min(MOST, 60_000 + 6 * crow * crow));
+    }
+
+    /** A way over open ground, given up soon: for somewhere that is as good as any other. */
+    Route easy(long from, long to) {
+        Map<Long, List<Long>> back = found.getOrDefault(to, Map.of());
+        if (back.containsKey(from)) {
+            List<Long> way = back.get(from);
+            return way == null ? null : trace(way.reversed());
+        }
+        Map<Long, List<Long>> there = found.computeIfAbsent(from, k -> new HashMap<>());
+        if (!there.containsKey(to)) {
+            there.put(to, search(from, to, 25_000));
+        }
+        List<Long> way = there.get(to);
+        return way == null ? null : trace(way);
+    }
+
+    private List<Long> search(long from, long to, int most) {
         if (shut(to) || shut(from)) {
             return null;
         }
@@ -455,7 +531,7 @@ final class Walks {
                 }
                 int rise = Math.abs(h(next[s]) - h);
                 double c = sofar + (s > 3 ? 1.414 : 1) * effort(i(next[s]), j(next[s]), h(next[s])) + 0.3 * tight
-                        + (rise > 2 ? 2.5 * rise : 0.35 * rise);
+                        + (rise > 2 ? 2.5 * rise : 0.35 * rise) + (wide ? 1.2 * narrow(next[s]) : 0);
                 Double old = cost.get(next[s]);
                 if (old == null || c < old) {
                     cost.put(next[s], c);
@@ -611,6 +687,20 @@ final class Walks {
             float[] out = Arrays.copyOf(a, a.length + b.length);
             System.arraycopy(b, 0, out, a.length, b.length);
             return out;
+        }
+
+        /** Whether some of it is as steep as stairs: nothing for a cart. */
+        boolean steep() {
+            double[] a = new double[4];
+            double[] b = new double[4];
+            for (double d = 0; d + 8 < length(); d += 2) {
+                point(d, a);
+                point(d + 8, b);
+                if (Math.abs(b[1] - a[1]) > 4) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Along a path that is already there, a little to the right of its middle. */

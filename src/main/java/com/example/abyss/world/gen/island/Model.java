@@ -113,6 +113,9 @@ final class Model {
                 });
     }
 
+    /** Whether it is a roof on posts, which one looks up into: from afar it isn't filled, as a house is. */
+    boolean hollow;
+
     /**
      * A gable roof over a box, its eaves at {@code y} above the box's edge, with air under it.
      *

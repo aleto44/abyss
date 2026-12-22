@@ -1,15 +1,20 @@
 package com.example.abyss.life;
 
+import com.example.abyss.life.Look.Held;
 import com.example.abyss.model.FineModel;
 import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.util.ArrayDeque;
+import java.util.EnumMap;
+import java.util.Map;
+
 import static com.example.abyss.world.voxel.VoxelType.*;
 
 /**
- * What people work: the cars on the lifts' ropes, the bars of the capstans they walk round, and the crates on the long rope
- * between town and port. Each is where the time says ({@link Mover}), and its load changes when whoever loads it does so.
+ * What people work: the cars on the lifts' ropes, the bars of the capstans they walk round, the crates on the long rope
+ * between town and port, carts, and the long saw of the timber yard. Each is where the time says ({@link Mover}), and its load changes when whoever loads it does so.
  */
 final class Machines {
 
@@ -218,32 +223,56 @@ final class Machines {
     /** From the rope down to a crate's bottom, in cubes: low enough to be loaded by hand in the stations. */
     private static final int DROP = 19;
 
-    static final class RopeCrate extends Mover {
-        private static final FineModel FULL = hanging(true);
-        private static final FineModel EMPTY = hanging(false);
-        private final TownMap.Rope rope;
-        private final int crate;
-        private final double[] at = new double[5];
+    /** Says what is in a crate that stands at a station, some seconds after it came: goods, 0 to 2, and 4 more with boards. */
+    interface Handling {
+        int at(double since);
+    }
 
-        RopeCrate(TownMap.Rope rope, int crate) {
-            super(FULL, 4.5f, DROP, 4.5f);
-            this.rope = rope;
-            this.crate = crate;
+    static final class RopeCrate extends Mover {
+        private static final int BOARDS = 4;
+        private static final FineModel[] MODELS = new FineModel[BOARDS + 3];
+
+        static {
+            for (int k = 0; k < MODELS.length; k++) {
+                MODELS[k] = k == 3 ? MODELS[0] : hanging(k % BOARDS, k >= BOARDS);
+            }
         }
 
-        private static FineModel hanging(boolean full) {
+        private final TownMap.Rope rope;
+        private final int crate;
+        private final Handling town;
+        private final Handling port;
+        private final double[] at = new double[4];
+
+        RopeCrate(TownMap.Rope rope, int crate, Handling town, Handling port) {
+            super(MODELS[0], 4.5f, DROP, 4.5f);
+            this.rope = rope;
+            this.crate = crate;
+            this.town = town;
+            this.port = port;
+        }
+
+        private static FineModel hanging(int goods, boolean boards) {
             int n = 9;
             FineModel.Builder b = FineModel.builderInCubes("rope crate", n, DROP + 1, n);
-            b.box(1, 0, 1, n - 1, 5, n - 1, PLANK);
-            b.box(2, 1, 2, n - 2, 5, n - 2, AIR);
+            // Low sides, to reach over.
+            b.box(1, 0, 1, n - 1, 3, n - 1, PLANK);
+            b.box(2, 1, 2, n - 2, 3, n - 2, AIR);
             for (int k = 0; k < 4; k++) {
                 int x = (k & 1) == 0 ? 0 : n - 1;
                 int z = k < 2 ? 0 : n - 1;
-                b.box(Math.min(x, n - 2), 0, Math.min(z, n - 2), Math.min(x, n - 2) + 2, 5, Math.min(z, n - 2) + 2, TIMBER);
-                line(b, x, 5, z, n / 2, DROP - 1, n / 2, DEADWOOD);
+                b.box(Math.min(x, n - 2), 0, Math.min(z, n - 2), Math.min(x, n - 2) + 2, 4, Math.min(z, n - 2) + 2, TIMBER);
+                line(b, x, 4, z, n / 2, DROP - 1, n / 2, DEADWOOD);
             }
-            if (full) {
-                b.box(2, 1, 2, n - 2, 5, n - 2, CANVAS).box(3, 5, 2, n - 3, 6, n - 2, CANVAS).box(2, 5, 4, 4, 7, n - 2, CLOTH).box(5, 5, 2, 7, 6, 5, PLANK);
+            if (goods > 0) {
+                crate(b, 2, 1, 2, 4);
+            }
+            if (goods > 1) {
+                b.box(6, 1, 2, 7, 3, 7, CANVAS).box(2, 1, 6, 7, 4, 7, CANVAS).box(3, 5, 2, 7, 7, 6, CANVAS).box(4, 5, 2, 5, 7, 6, THATCH);
+            }
+            if (boards) {
+                // On end, for they are longer than it is.
+                b.box(3, 1, 3, 6, 11, 4, PLANK).box(3, 1, 4, 6, 10, 5, DEADWOOD).box(3, 1, 5, 6, 11, 6, PLANK).box(2, 6, 2, 7, 7, 3, THATCH);
             }
             b.box(n / 2 - 1, DROP - 1, n / 2, n / 2 + 2, DROP + 1, n / 2 + 1, IRON);
             return b.build();
@@ -251,61 +280,263 @@ final class Machines {
 
         @Override
         void at(double seconds, Pose out) {
-            rope.at(crate, seconds, at);
+            TownMap.Rope.Leg leg = rope.at(crate, seconds, at);
+            double since = seconds - Math.floor(seconds / rope.every()) * rope.every();
             out.x = at[0];
             out.y = at[1];
             out.z = at[2];
             out.yaw = at[3];
-            out.model = at[4] > 0 ? FULL : EMPTY;
+            out.model = MODELS[switch (leg) {
+                case UP -> 2;
+                case DOWN -> BOARDS;
+                case AT_TOWN -> town.at(since);
+                case AT_PORT -> port.at(since);
+            }];
             out.gone = false;
         }
     }
 
-    // ------------------------------------------------------------------ carts
+    // ------------------------------------------------------------------ the long saw
 
-    /** A cart someone pulls: it follows its puller, who is where a timeline says. */
-    static final class Cart extends Mover {
-        private static final FineModel MODEL = cart();
-        private final Timeline puller;
-        private final double offset;
-        private final Timeline.Moment m = new Timeline.Moment();
+    /** The saw that two pull up and down between them, one on the log and one under it. */
+    static final class PitSaw extends Mover {
+        /** Seconds from one spell of work to the next, and how long each is: a whole number of strokes. */
+        static final double SPELL = 60;
+        static final double WORK = 46;
+        private final FineModel model;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final double yaw;
 
-        Cart(Timeline puller, double offset) {
-            super(MODEL, 14, 0, 6.5f);
-            this.puller = puller;
-            this.offset = offset;
+        /** @param y the feet of the one below; {@code over} those of the other, in blocks above that */
+        PitSaw(double x, double y, double z, double yaw, double over) {
+            this(saw((int) Math.round((over + (Actor.OVER - Actor.UNDER) * Look.UNIT) * 4)), x, y, z, yaw);
         }
 
-        private static FineModel cart() {
-            // Shafts to the front (+x), two wheels, sacks and a crate.
-            FineModel.Builder b = FineModel.builderInCubes("cart", 22, 11, 13);
-            b.box(3, 4, 2, 15, 5, 11, PLANK).box(3, 5, 2, 15, 7, 3, PLANK).box(3, 5, 10, 15, 7, 11, PLANK).box(3, 5, 2, 4, 7, 11, PLANK);
-            b.box(14, 4, 3, 22, 5, 4, TIMBER).box(14, 4, 9, 22, 5, 10, TIMBER).box(20, 4, 3, 21, 5, 10, TIMBER);
-            for (int z : new int[]{1, 11}) {
-                for (int y = 0; y < 8; y++) {
-                    for (int x = 5; x < 13; x++) {
-                        double d = Math.hypot(x - 8.5, y - 3.5);
-                        if (d < 4.2 && (d > 2.9 || x == 8 || y == 3 || d < 1)) {
-                            b.box(x, y, z, x + 1, y + 1, z + 1, d > 2.9 ? TIMBER : WOOD);
-                        }
-                    }
-                }
-            }
-            b.box(8, 3, 1, 9, 4, 12, IRON);
-            crate(b, 5, 5, 3, 4);
-            b.box(5, 5, 7, 9, 8, 10, CANVAS).box(10, 5, 3, 14, 8, 6, CANVAS).box(10, 5, 6, 14, 7, 10, CANVAS).box(10, 8, 4, 13, 9, 6, CLOTH);
+        private PitSaw(FineModel m, double x, double y, double z, double yaw) {
+            super(m, 1, 0.5f, 1.5f);
+            model = m;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+        }
+
+        private static FineModel saw(int tall) {
+            FineModel.Builder b = FineModel.builderInCubes("pit saw", 2, tall + 1, 3);
+            b.box(0, 1, 1, 2, tall, 2, IRON).box(0, 0, 0, 1, 1, 3, WOOD).box(0, tall, 0, 1, tall + 1, 3, WOOD);
             return b.build();
         }
 
         @Override
         void at(double seconds, Pose out) {
-            puller.at(seconds + offset, m);
-            // The pivot is between the shafts, where the puller walks.
-            out.x = m.x - 0.3 * Math.cos(m.yaw);
-            out.z = m.z - 0.3 * Math.sin(m.yaw);
+            double u = seconds % SPELL;
+            out.x = x;
+            out.y = y + (Actor.UNDER + (u < WORK ? Actor.STROKE * Math.sin(u * Actor.SAWING) : 0)) * Look.UNIT;
+            out.z = z;
+            out.yaw = yaw;
+            out.model = model;
+            out.gone = false;
+        }
+    }
+
+    /** Something that lies where it is. */
+    static final class Still extends Mover {
+        private final FineModel model;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final double yaw;
+
+        Still(FineModel model, double x, double y, double z, double yaw) {
+            super(model, model.sizeX / 2f, 0, model.sizeZ / 2f);
+            this.model = model;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+        }
+
+        /** Logs in a heap, some with their ends cut fresh. */
+        static FineModel logs(int across, int rows) {
+            FineModel.Builder b = FineModel.builderInCubes("logs", 22, rows * 3 + 1, across * 4);
+            for (int row = 0; row < rows; row++) {
+                for (int k = 0; k < across - row; k++) {
+                    log(b, (k * 5 + row * 3) % 3, 20 + (k * 7 + row) % 3, row * 3, k * 4 + row * 2);
+                }
+            }
+            return b.build();
+        }
+
+        @Override
+        void at(double seconds, Pose out) {
+            out.x = x;
+            out.y = y;
+            out.z = z;
+            out.yaw = yaw;
+            out.model = model;
+            out.gone = false;
+        }
+    }
+
+    /** A log along x, four cubes thick without its corners. */
+    private static void log(FineModel.Builder b, int x0, int x1, int y, int z) {
+        b.box(x0, y, z + 1, x1, y + 4, z + 3, WOOD).box(x0, y + 1, z, x1, y + 3, z + 4, WOOD);
+        b.box(x0, y + 1, z + 1, x0 + 1, y + 3, z + 3, PLANK).box(x1 - 1, y + 1, z + 1, x1, y + 3, z + 3, PLANK);
+    }
+
+    // ------------------------------------------------------------------ carts
+
+    /**
+     * A cart someone pulls ({@link Carter}): it is where a timeline says that its puller's place is, between the shafts and behind
+     * the bar across their ends. What the timeline has them hold is what lies in it.
+     */
+    static final class Cart extends Mover {
+        /** Where along the model the puller stands: the bar is as far ahead as their hands. */
+        private static final float PULLER = 21.5f - 1.8f;
+        /** Blocks from there back to the wheels. */
+        private static final double AXLE = (PULLER - 8) / 4;
+        private static final Map<Held, FineModel> LOADED = new EnumMap<>(Held.class);
+        private static final FineModel EMPTY = cart(null);
+
+        static {
+            for (Held h : new Held[]{Held.SACK, Held.LOG, Held.BOARDS}) {
+                LOADED.put(h, cart(h));
+            }
+        }
+
+        private final Timeline line;
+        private final double offset;
+        private final Timeline.Moment m = new Timeline.Moment();
+        /** Which way it points and how it tips with the ground, every {@value #EACH} seconds of its line. */
+        private static final double EACH = 0.25;
+        private final float[] yaws;
+        private final float[] tilts;
+
+        Cart(Timeline line, double offset, Walks walks) {
+            super(EMPTY, PULLER, 0, 5);
+            this.line = line;
+            this.offset = offset;
+            int n = (int) Math.ceil(line.length / EACH) + 1;
+            yaws = new float[n];
+            tilts = new float[n];
+            // The wheels go where the puller went before them; where they turn it on the spot, there is only which way they face.
+            ArrayDeque<double[]> trail = new ArrayDeque<>();
+            double x = Double.NaN;
+            double z = 0;
+            double faces = 0;
+            for (int k = 0; k < n; k++) {
+                line.at(Math.min(k * EACH, line.length - 1e-3), m);
+                boolean stands = Math.hypot(m.x - x, m.z - z) < 1e-4;
+                if (Double.isNaN(x) || stands && Math.abs(m.yaw - faces) > 1e-4) {
+                    trail.clear();
+                    trail.addFirst(new double[]{m.x - Math.cos(m.yaw) * AXLE * 1.1, m.z - Math.sin(m.yaw) * AXLE * 1.1});
+                }
+                if (!stands || trail.size() == 1) {
+                    trail.addFirst(new double[]{m.x, m.z});
+                }
+                x = m.x;
+                z = m.z;
+                faces = m.yaw;
+                double yaw = behind(trail, x, z);
+                yaws[k] = (float) (k == 0 ? yaw : yaws[k - 1] + Math.IEEEremainder(yaw - yaws[k - 1], 2 * Math.PI));
+                tilts[k] = tilt(x, m.y, z, yaw, walks);
+            }
+        }
+
+        /** The way from where the trail was an axle's distance off to its end. */
+        private static double behind(ArrayDeque<double[]> trail, double x, double z) {
+            double[] near = trail.getFirst();
+            for (double[] p : trail) {
+                double d = Math.hypot(p[0] - x, p[1] - z);
+                if (d >= AXLE) {
+                    double before = Math.hypot(near[0] - x, near[1] - z);
+                    double t = (AXLE - before) / Math.max(1e-6, d - before);
+                    near = new double[]{near[0] + (p[0] - near[0]) * t, near[1] + (p[1] - near[1]) * t};
+                    while (trail.getLast() != p) {
+                        trail.removeLast();
+                    }
+                    break;
+                }
+                near = p;
+            }
+            return Math.atan2(z - near[1], x - near[0]);
+        }
+
+        /** From the puller's feet to the ground under the wheels. */
+        private static float tilt(double x, double y, double z, double yaw, Walks walks) {
+            double cos = Math.cos(yaw);
+            double sin = Math.sin(yaw);
+            double sum = 0;
+            int n = 0;
+            for (double side : new double[]{-0.9, 0, 0.9}) {
+                // Along the ground from one to the other: on steps it may be a good way up or down.
+                double g = y;
+                for (int k = 1; k <= 8 && !Double.isNaN(g); k++) {
+                    double back = AXLE * k / 8;
+                    g = walks.ground(x - cos * back - sin * side, g, z - sin * back + cos * side);
+                }
+                if (!Double.isNaN(g)) {
+                    sum += g - y;
+                    n++;
+                }
+            }
+            return n == 0 ? 0 : (float) -Math.atan2(Math.clamp(sum / n, -2.5, 2.5), AXLE);
+        }
+
+        /** Which way it points at a time of its line: whoever pulls it does too, with both hands on the bar. */
+        double yaw(double when) {
+            return between(yaws, when);
+        }
+
+        private double between(float[] of, double when) {
+            double k = (when % line.length + line.length) % line.length / EACH;
+            int i = Math.min((int) k, of.length - 2);
+            return of[i] + (of[i + 1] - of[i]) * Math.min(1, k - i);
+        }
+
+        private static FineModel cart(Held load) {
+            // Long shafts to the front (+x) with a bar across, two wheels, and what it carries.
+            FineModel.Builder b = FineModel.builderInCubes("cart", 26, 13, 10);
+            b.box(2, 4, 2, 14, 5, 8, PLANK).box(2, 5, 2, 14, 7, 3, PLANK).box(2, 5, 7, 14, 7, 8, PLANK).box(2, 5, 2, 3, 7, 8, PLANK);
+            b.box(9, 3, 2, 22, 4, 3, TIMBER).box(9, 3, 7, 22, 4, 8, TIMBER).box(21, 3, 2, 22, 4, 8, TIMBER);
+            for (int z : new int[]{1, 8}) {
+                for (int y = 0; y < 8; y++) {
+                    for (int x = 4; x < 12; x++) {
+                        double d = Math.hypot(x - 7.5, y - 3.5);
+                        if (d < 4.2 && (d > 2.9 || x == 7 || y == 3 || d < 1)) {
+                            b.box(x, y, z, x + 1, y + 1, z + 1, d > 2.9 ? TIMBER : WOOD);
+                        }
+                    }
+                }
+            }
+            b.box(7, 3, 1, 8, 4, 9, IRON);
+            if (load == Held.SACK) {
+                crate(b, 4, 5, 3, 4);
+                b.box(9, 5, 3, 13, 8, 5, CANVAS).box(9, 5, 5, 13, 7, 7, CANVAS).box(9, 8, 3, 12, 9, 5, CLOTH).box(5, 9, 4, 8, 11, 7, CANVAS);
+            } else if (load == Held.LOG) {
+                // Too thick to lie between the sides.
+                log(b, 0, 15, 7, 2);
+                log(b, 1, 16, 7, 5);
+                b.box(8, 10, 2, 9, 11, 8, THATCH);
+            } else if (load == Held.BOARDS) {
+                for (int k = 0; k < 5; k++) {
+                    b.box(3 + k % 2, 5 + k, 3, 15 + k % 2, 6 + k, 7, k % 2 == 0 ? PLANK : DEADWOOD);
+                }
+            }
+            return b.build();
+        }
+
+        @Override
+        void at(double seconds, Pose out) {
+            line.at(seconds + offset, m);
+            out.x = m.x;
+            out.z = m.z;
             out.y = m.y;
-            out.yaw = m.yaw;
-            out.model = MODEL;
+            out.yaw = between(yaws, seconds + offset);
+            out.tilt = between(tilts, seconds + offset);
+            out.model = m.held == null ? EMPTY : LOADED.get(m.held);
             out.gone = false;
         }
     }

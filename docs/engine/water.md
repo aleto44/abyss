@@ -7,7 +7,7 @@ the generator places it, and it stays where it was put. Flowing water comes late
 
 | Block | What it is | Drawn as |
 |---|---|---|
-| `SEA` | The open sea around the island, below y = 0 | No faces: `render/OceanRenderer` draws one animated plane at sea level (waves, reflection, depth colour, foam) |
+| `SEA` | The open sea around the island, below y = 0 | No faces: `render/OceanRenderer` draws one animated plane a tenth of a block under sea level (waves, reflection, depth colour, foam). Exactly at sea level it flickered through the shore rocks and beaches whose tops are level with the sea; now those are dry, with foam at their edges |
 | `WATER` | Still water at any height: streams on ledges and in the Drain, pools, Oceania's sea | See-through faces where it meets air, with a slow ripple on top (`WorldShaders`). The top is a smooth surface, see below |
 | `BRINE` | Oceania's hot, heavy brine under its fresh water | See-through faces, including where it meets `WATER`, so diving you hit a second surface; not in `VoxelType.isWater` for that reason |
 | `FALLING_WATER` | Water falling through the air: the Drain's and Boiler's sheets | See-through faces with streaks running down them, thick and thin, at two speeds |
@@ -111,14 +111,20 @@ without water:
   ledge's edge), the lowest cell next to what is known is taken in next, so each hollow fills to
   the height it overflows at. Every cell drains to the cell that took it in; rain is added up
   down that tree.
-- **Lakes**: hollows at least 2 blocks deep and 8 cells big, fed by at least 3 times their own
-  area; the water stands level with the overflow. Bigger or drier hollows stay dry, unless a stream
-  runs through: then the hollow is always full.
-- **Streams**: wherever 60,000 blocks² of rain drain through, wider for more (up to 14 blocks).
-  Their course is the grid's, with the corners eased out. Water that would leave over the crest
-  isn't drawn.
-  - **They start in ponds.** Every head that no lake or fall feeds gets one just uphill, 5 to 17
-    blocks in radius (smaller on steep ground and on ledges), up to 4 deep.
+- **Vales** (`Vales`, part of `IslandShape`'s ground): left to itself the town slope is an even ramp, and
+  its rain ran down it in some 45 streams side by side. So 4 to 8 vales, up to 22 blocks deep and 190 to a side, gather it:
+  one beside the head of each staircase (200 blocks along the lip, clear of the town's plot and of the lifts) and in most gaps
+  between those another. In each a lake lies on a bench a third to half of the way up, 70 to 110 blocks across one way and
+  more the other, and in about half a smaller tarn under the crater wall runs down into it. The bench is mostly cut into the slope,
+  with a low rim that has a gap where the vale goes on down.
+- **Lakes**: on the town slope, hollows at least 2 blocks deep and 100 cells big that a stream's worth of rain
+  runs into (each vale's basins have a spring for that); the water stands level with the overflow. Everything smaller stays
+  dry. No other water stands on the slope: no puddles.
+  - Their surfaces are at multiples of 8, where voxels of up to 8 blocks have their tops too, so no step shows across
+    a lake where one voxel size meets the next. A basin is slid along its vale to where such a height fits.
+- **Streams**: below the lakes, and below where falls land and one in four of the grottos in the pit, wherever 60,000 blocks²
+  of rain drain through; wider for more (up to 14 blocks). Their course is the grid's, with the corners eased out. So every
+  stream on the slope comes out of a lake, and reaches the lip as one fall. Rain elsewhere isn't drawn.
   - **The water is level from bank to bank** and only ever steps down on its way. The ground is made
     to fit it (`Builder.dig`): cut with sloping banks where it stands higher, built up under the water
     and along its edge where it is lower. Cliffs are left standing. No tree grows on what was changed.
@@ -135,13 +141,13 @@ without water:
   (`Waterfalls.stamp`), and one that meets a floating island lands on it and goes no further.
 - **Sheets** leave the lip exactly as wide as the stream, arc out up to 9 blocks, thicken from 2.5 to 6
   blocks and widen by up to 7 on each side.
-- **Springs**: only at the grottos at the back of the ledges, each as much as 40,000 blocks² of
-  rain.
-- Seed 42: 249 rapids and 267 waterfalls, 149 lakes, 90 ponds, 146
-  springs, about 205,000 stream blocks.
+- **Springs**: only at one in four of the grottos at the back of the ledges, each as much as a stream needs.
+- Seed 42: 10 lakes, 153 waterfalls (13 of them from the town slope), 143 rapids, 32 springs, about 90,000 stream blocks.
+  Twelve seeds: 10 to 16 lakes, 150 to 233 waterfalls. A map of any seed's: `./gradlew sites -Pseeds=N -Ponly=water`.
 - Kept as runs of blocks per chunk column, stamped in after the ground and trees.
 
-Check them with the `waterfall-*` and `stream-pond` capture views. `IslandWaterTest` checks that hardly
+Check them with the `lake-*` and `waterfall-*` capture views, which go wherever the seed has its water. `IslandWaterTest`
+checks that there are few lakes, one in every basin, that every stream on the slope is joined to one, that hardly
 any water near a lip stands with its side bare, and that streams show in distant terrain.
 
 ## Oceania's sea (`world/water/OceaniaSea`, `render/OceaniaRenderer`)

@@ -39,6 +39,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
 | `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
+| the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*WayTest' --tests '*LifeTest'` |
 | what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest'` (~40 s) |
 
 A change to one value or method usually needs one class out of its row. Then:
@@ -90,6 +91,9 @@ Draws the island with the town, the port, and the path and ropeway built between
 `build/sites/`, with a close-up of the streets and plots of each (`seedN-town.png`, `seedN-port.png`), and prints how much the numbers vary over all of them (`debug/SiteMaps`; those for the road and ropeway are of the rough plan in `IslandSites`). `-Pseeds=42,7` names
 the seeds; `-Pcount=N` takes 42 and N − 1 random ones, the same every time, and maps the first 12. A seed missing
 a kind of building, or with no ropeway, too little ground to build on or an open harbour is listed as `poor`.
+
+It also draws the slope round the pit with its lakes, streams and falls from above (`seedN-water.png`, 2 blocks a pixel)
+and prints how many there are. `-Ponly=water` does only that.
 
 ## Terrain slices (`slice`)
 
@@ -179,7 +183,7 @@ adding something to the world or changing how distant terrain is drawn or lit. O
 This is how to check rendering on a machine nobody is looking at (the laptop server, or an
 agent). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
 island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
-waterfalls (`waterfall-*`), a pond a stream starts from (`stream-pond`), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
+waterfalls (`waterfall-*`), the lakes and their vales (`lake-*`; these two are placed by the seed's water, so they follow it when it changes), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
 shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
 its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-dome`) and its foot
 (`gardens-foot`), and two or more views per layer below: `throat-shaft`/`-wall`/`-cave` (a cave's mouth from the shaft)/`-cave-room` (inside it), `cloud-above`/`-below`/`-banks` (across the banks of cloud under the deck),
@@ -188,7 +192,7 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 `forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it: the mother tree's roots), `forest-bridges` (limbs and arching roots between trees), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
 trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
-`source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see) and `inside-*` views find their
+`source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see; `life-with-ROLE`, or `life-with-ROLE-2` for the second of them, from beside whoever that is, wherever they are then) and `inside-*` views find their
 place from the plan. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
 `player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's stand-in (`PlayerFigure`, 1.8 tall, orange top)

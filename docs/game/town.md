@@ -38,9 +38,10 @@ The generator works all of this out (`IslandSites` for steps 1 to 5, `TownPlan` 
 
 1. **Pit gate.** The four staircases down exist on every seed. Each head is a candidate.
 2. **Town ground.** Behind the head, a plot about 300 x 230 that is mostly gentler than about 1 in 3.
-3. **Hoist and smithy.** On the nearest stream that falls into the pit, which turns their wheels.
+3. **Hoist and smithy.** On the nearest stream that falls into the pit, which turns their wheels. It comes out of a lake
+   in a vale beside the town.
 4. **Port.** Shore with deep water a ship can reach from the open sea, land round most of it, and flat low
-   ground behind. Take the staircase and port with the easiest road between them.
+   ground behind. Take the staircase and port with the easiest road between them, and the shortest ropeway.
 5. **Path and ropeway.** The path is the easiest way on foot between the two, narrow and mostly bare earth, gentle
    enough to pull a cart along: it climbs in hairpins, crosses streams and gaps on timber bridges, and goes through the
    thin crests of the crater wall in short propped tunnels. The ropeway goes straighter, over a low point in the wall,
@@ -51,16 +52,20 @@ The generator works all of this out (`IslandSites` for steps 1 to 5, `TownPlan` 
    the Wall of Names stands across the water. Lanes leave High Street along the contours, with steps between
    them. They cross streams on bridges.
 8. **Buildings.** The pickiest choose first. An inn and the outfitters want the lip near the gate; the assayer
-   and the map house the square; the smithy, sawmill and wash-house the stream; the granary the yard; the
-   first farms dry ground far from the pit; fields the gentle top of the slope.
+   and the map house the square; the smithy and wash-house the stream; the granary and the timber yard the ropeway's
+   yard; the first farms dry ground far from the pit; fields the gentle top of the slope. Trees are felled at the edge of
+   the nearest wood, away from streets and water, and Wood Path joins that to the timber yard. Homes keep 30 blocks from its middle,
+   or the wood would be felled for them.
 9. **Homes** fill both sides of what is left, about 150 buildings in all. Stone stands round the farms, plaster
    near the hall and the yard, planks beyond, and tents at the edge on the hoist's side.
 10. **The port** is laid the same way: a jetty to deep water, Quay Street along the shore, the ropeway station
     and four warehouses nearest the quay, then the harbour office, tavern and chandler, with boats and fish
     off to the side and a lighthouse out along the shore.
 
-11. **Stations on the lip**, up to three within 520 blocks of the gate, 120 apart, each over a ledge of the Edge that a rope
-    can reach with nothing in the way, and each with a path from the nearest street.
+11. **Stations on the lip**, up to three within 520 blocks of the gate, each over a ledge of the Edge that a rope
+    can reach with nothing in the way, and each with a path from the nearest street. They are there to open up the abyss, so
+    they are chosen together to land far from each other: at least 260 blocks apart below, 600 if they can. At the top
+    they may stand 40 apart.
 
 So the logic stays and the map changes. Buildings keep to the world's axes whatever way the street runs, each
 with its floor level with the street at its door, and the ground cut back above. Below, what holds it up goes
@@ -82,7 +87,7 @@ warehouses.
 | | Lowest | Typical | Highest |
 |---|---|---|---|
 | Share of the town plot fit to build on | 0.79 | 0.92 | 0.99 |
-| Pit gate to the stream's fall | 18 | 88 | 295 |
+| Pit gate to the stream's fall (12 seeds, 2026-12-22, since streams come from lakes) | 212 | 229 | 317 |
 | Share of directions the harbour is sheltered from | 0.60 | 0.82 | 1.00 |
 | Road, blocks | 4,224 | 5,064 | 6,136 |
 | Steepest 80 blocks of road | 0.21 | 0.28 | 0.40 |
@@ -115,19 +120,34 @@ warehouses.
 
 Every kind of building has its own design (`Buildings`), in quarter-block cubes, with an inside: hearths,
 beds, tables, shelves, stairs to the upper floors. Homes and shops come in four variants, mirrored or not.
+Every floor can be walked to, up to the map house's tower, with room over one's head (`BuildingsTest`), and the smallest home has
+space to move round the table.
 Doors stand open. Not as in the pictures yet: the roots round the town hall, the leader and the curtain, the
 smithy's water wheel, and cranes on the quay.
 
 **The ropeway** is one endless rope round a flat wheel in each station, over timber towers 12 to 60 blocks tall. People
-walk the bars under the wheel round to turn it. Crates hang on it every 46 blocks, full towards the town and empty on the way
-back, and move with it.
+walk the bars under the wheel round to turn it. Crates hang on it about every 46 blocks, spaced so that when one hangs in the
+town's station another hangs in the port's. Then those at the bars stop, for at least 14 seconds: in the town goods and sacks
+are lifted out and boards put in, in the port the other way round. A round of moving and standing takes 35 to 45 seconds. What waits
+is stacked along the walls, clear of the crates.
+
+**Timber.** Lumberjacks fell trees at the edge of the nearest wood, among stumps, and pile up the logs. A carter takes them to the
+timber yard, where they lie in a pile until two sawyers cut them over a pit, one on the log and one below. The boards dry in stacks, and are carried to
+the ropeway, for the shipyard, and into town; what is left over heats the bakery's oven. A timber master keeps the count.
+
+**The woods** are real ones, dense inside with glades and old trees, broadleaf below and firs higher up. Trees are cut down under
+the ropeway, along the path and round buildings.
 
 **The stations on the lip** are the quicker way down the first stretch. Two cars hang on one rope, so the one going down helps
 the other up, and a crew walks a capstan round for the rest. A car waits at the platform while it is loaded, at least 18
 seconds, and the ride takes about half a minute to a minute and a half. Anyone can step on. Each has a keeper with a book, a crew at the
 bars, and a hand at each end who empties and fills the car: goods go down, and below, finds are sorted, packed into crates and sent
 up. Tents and a fire stand behind the lower one. On 48 seeds each had one to three of them, mostly three, and nothing in the cars' way.
-They end on ledges of the Edge, between about 110 and 390 blocks down; past that a delver is on their own.
+They end on ledges of the Edge, between about 40 and 310 blocks down; past that a delver is on their own.
+
+**Delvers of the first ranks** work from the lower stations: up to three from each, 30 to 130 blocks out on the ledges and seldom near
+each other. They look about, dig where something shows, weigh it in their hand, and bring it to the station's bench, where it is
+sorted, booked and sent up.
 
 **A trading ship** calls every 20 minutes and lies at the jetty for five. She takes in her sails as she comes, a plank goes over, and
 two sailors carry crates down it, which dockers take away. Where the bay is a dead end she backs out before turning; where there is
@@ -159,9 +179,9 @@ what they do: the assayer, the leader's veiled servants, the hoist keeper, the m
 master book), the outfitter, the cook at the Last Lamp, the goatherd, a fisher, an old delver with a
 grown-in arm of bark, a ship's master, a child in a delver's hood, and the dock worker.
 
-**How they live now.** About 190 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
+**How they live now.** About 210 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
 cools, washers scrub and hang out cloth, farmers hoe and carry in grain, porters bring crates from the ropeway to the
-shops, servants carry for the hall, children run about, and others stroll, sit down to eat, and stop to talk. They walk the streets, go through
+shops, carters pull handcarts over the pass (two together, for the path has no room to pass one), people sit at the Wall of Names, servants carry for the hall, children run about, and others stroll, sit down to eat, and stop to talk. They walk the streets, go through
 doors and over bridges, and wait if you stand in their way. It is always day, so nobody sleeps. They don't answer, buy or sell yet.
 
 **Animals.** Gulls circle over the port, stand on the jetty and hang round the fish racks and the lighthouse. Hens and a dog are at the farms, cats in the

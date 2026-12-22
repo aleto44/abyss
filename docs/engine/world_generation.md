@@ -108,7 +108,7 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
 | Part | Where (distance from the axis) | Shape |
 |---|---|---|
 | Pit | 0 to ~1,000 | Open down to y = −1,500 through The Edge and Forest Depths, its wall noisy within ±22 blocks and leaning in 8% down to −1,000; from there a funnel narrows it to ~350 at −1,500, where the Hanging Gardens' shaft carries on. Ledges stand out from the wall (below). The biggest thing on the island |
-| Town slope | ~1,000 to ~1,620 | Rolling grass rising from ~70 above the sea at the lip to ~230 at the crater wall, lightly wooded; room for a town later |
+| Town slope | ~1,000 to ~1,620 | Rolling grass rising from ~70 above the sea at the lip to ~230 at the crater wall, lightly wooded, with 4 to 8 shallow vales, a lake or two in each (`Vales`); room for a town later |
 | Crater wall | ~1,620 to ~1,900 | Steep sandstone and ochre wall up to a crest 380–730 high, broken into separate spires and saddles (highest point ~780) |
 | Outer slopes | ~1,900 to the coast | Fall to the sea in spurs and valleys, forest where it isn't too steep or high (trees stop at ~500) |
 | Coast | ~2,500 to ~3,800, ragged | Sand beaches |
@@ -155,12 +155,13 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   flat.
 - Sea level is y = 0. Open space below it and above the ground is `SEA`, which has no faces;
   `render/OceanRenderer` draws the water surface.
-- **Water** (`IslandWater`): a drainage pass from rain makes the lakes on the town slope, the
-  ponds and streams down it and along the ledges, the waterfalls wherever a stream reaches an edge
-  (70 in seed 42, cascading from ledge to ledge) and springs at the grottos. See
+- **Water** (`IslandWater`): a drainage pass from rain fills the few lakes in the town slope's vales (`Vales`), runs
+  streams out of them and along the ledges, with waterfalls wherever a stream reaches an edge
+  (153 in seed 42, cascading from ledge to ledge) and springs at some grottos. See
   [`water.md`](water.md#where-water-is-drainage-worldgenislandislandwater).
-- **Town and port sites** (`IslandSites`): where the settlement goes, found from the ground and the
-  water once per seed, on first use. It tries the head of each of
+- **Town and port sites** (`IslandSites`): where the settlement goes, found once per seed, on first use. The staircase and
+  the bay are chosen on the ground as it would be without vales or water, so a change to those doesn't move the town to
+  another; the exact spots then on the real ground. It tries the head of each of
   the four staircases with several bays: a plot fit to build on, the nearest fall over the lip, a
   sheltered shore a ship can reach from the open sea, the cheapest road (Dijkstra on 16-block
   cells, steepness costing extra; a rough line, which `Road` turns into a path), and ropeway towers over the crater wall (spans of 40 to 240 blocks, the
@@ -191,16 +192,18 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
     Where that is still a lot of digging the search runs again with those places dearer. It is kept in tiles of 128 blocks,
     each a `TownGround`.
   - `Ropeway` hangs an endless rope between the stations, on timber towers. `TownPlan` picks each station together with
-    its towers, trying other plots until a rope clears the ground on both its sides all the way to the pass. The rope and the crates on
-    it are quarter-block cubes listed by chunk, drawn in distant terrain only in 2-block voxels: a rope is a quarter block thick.
+    its towers, trying other plots until a rope clears the ground on both its sides all the way to the pass. Where a station
+    stands with its back to a slope the ground in front is dug off for the crates (`TownGround.lane`), and no tree grows that would
+    reach them (`Ropeway.over`). The rope and the crates on it are quarter-block cubes listed by chunk, drawn in distant terrain only in 2-block voxels: a rope is a quarter block thick.
     Only the still parts are blocks; the crates move (`life/Machines`).
   - `Lift` finds places for the stations on the lip: every pair of a spot there and one on a ledge below is judged by the
-    ground first, then sounded block by block for room for the platforms, the ropes and the cars, sampled every 0.7 blocks. It draws both
-    platforms, and its path is a `Road` to the nearest street.
+    ground first, then sounded block by block for room for the platforms, the ropes and the cars, sampled every 0.7 blocks. The best 260
+    are kept, and the set of up to three is chosen from them together: one by one, the first took the spot that left no room for
+    others. How far apart they land counts most. It draws both platforms, and its path is a `Road` to the nearest street.
   - `TownMap` is what `life/` reads: every building with its floor and which way it faces, the streets, paths, lifts and stations.
   - Where one street comes in on another's bridge, the rail is left open there (`TownGround.openRails`).
   - `Town` stamps all of it into chunks and into distant voxels. Distant houses are solid; in 2- and 4-block voxels they are
-    `FINE`. From 4 cubes up, a voxel's material is picked by its share of the wall, so frames and windows neither
+    `FINE`, and a roof on posts is not filled (`Model.hollow`). From 4 cubes up, a voxel's material is picked by its share of the wall, so frames and windows neither
     vanish nor take over, and in 8-block voxels and up as many voxels stand as fill what the houses do.
 
   It is worked out on four low-priority threads, started with the game (`Town.prepare`). Chunks wait only for where the
@@ -215,7 +218,9 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   must be smooth around the circle, or it is smeared down the slopes as streaks along the
   fall line. Fine crest detail fades out within 200 blocks of the crest.
 - Trees: one candidate per 7-block cell, a ragged leaf crown on a round trunk of quarter-block
-  cubes that flares at its foot; trees 2–3 thick (Forest Depths) have 3–4 buttress roots running
+  cubes that flares at its foot. On the slopes `IslandShape.forest` says where woods are, and how dense: up to 88% of cells inside, with
+  glades. Inside they grow taller, one in 32 is old and twice as thick, and from about y = 120 to 230 firs take over. `IslandProcessor.trees` lists
+  those in a square, for whoever fells them. In the abyss trees 2–3 thick (Forest Depths) have 3–4 buttress roots running
   out into the ground.
 - Columns are computed on a grid with a border (slopes from the neighbours), once for all the chunks standing on one
   another: `ColumnGrid` shares them between workers, for near and distant chunks alike. It may only hold what follows

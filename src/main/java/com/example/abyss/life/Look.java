@@ -37,8 +37,8 @@ final class Look {
     /** Things held or worn for work: on the right hand, the left, the chest, or between both hands with its foot at the lower one. */
     enum Held {
         HAMMER(ELBOW_R), MUG(ELBOW_R), QUILL(ELBOW_R), SPOON(ELBOW_R), TONGS(ELBOW_L), LEDGER(ELBOW_L), FISH(ELBOW_L), STAFF(ELBOW_L),
-        CRATE(WAIST), CHEST(WAIST), BOARDS(WAIST), SACK(WAIST), TRAY(WAIST), FIND(WAIST), BASKET(WAIST), BOOK(WAIST), PACK(WAIST), YOKE(WAIST), LOAF(WAIST), NET(WAIST),
-        BROOM(-1), HOE(-1), ROD(-1), SAW(-1), PICK(-1), PADDLE(-1);
+        CRATE(WAIST), CHEST(WAIST), BOARDS(WAIST), LOG(WAIST), SACK(WAIST), TRAY(WAIST), FIND(WAIST), BASKET(WAIST), BOOK(WAIST), PACK(WAIST), YOKE(WAIST), LOAF(WAIST), NET(WAIST),
+        BROOM(-1), HOE(-1), ROD(-1), SAW(-1), PICK(-1), PADDLE(-1), AXE(-1);
 
         final int on;
 
@@ -477,6 +477,11 @@ final class Look {
                     q.put(box(-8.6f + k * 0.4f, 46.4f + k * 1.3f, -22, -3.4f + k * 0.4f, 47.4f + k * 1.3f, 24), k == 1 ? 0x84603a : PLANK);
                 }
             }
+            case LOG -> {
+                q.put(rod(-6.6f, 48.6f, -20, -6.6f, 48, 24, 3.2f), TIMBER);
+                q.put(rod(-6.6f, 48.6f, -20.6f, -6.6f, 48.6f, -20, 2.5f), PLANK);
+                q.put(rod(-6.6f, 48, 24, -6.6f, 48, 24.6f, 2.5f), PLANK);
+            }
             case SACK -> {
                 q.put(egg(-6, 46.6f, -1.4f, 4.2f, 3.6f, 8), CANVAS);
                 q.put(rod(-6, 46, 6, -6, 46, 8.4f, 1.6f, 2.2f), CANVAS);
@@ -565,6 +570,11 @@ final class Look {
                 q.put(rod(0, -20, 0, 0, 14, 0, 0.7f), WOOD);
                 q.put(rod(0, 14, -8, 0, 16, 0, 0.6f, 1.3f), IRON);
                 q.put(rod(0, 16, 0, 0, 14, 8, 1.3f, 0.6f), IRON);
+            }
+            case AXE -> {
+                q.put(rod(0, -14, 0, 0, 12, 0, 0.7f), WOOD);
+                q.put(box(-0.7f, 7.6f, -1, 0.7f, 11.6f, 3), IRON);
+                q.put(box(-0.5f, 6.8f, 3, 0.5f, 12.4f, 5.4f), GREY);
             }
             case PADDLE -> {
                 q.put(rod(0, -26, 0, 0, 8, 0, 0.7f), WOOD);

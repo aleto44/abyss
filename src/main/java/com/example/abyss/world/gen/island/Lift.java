@@ -6,6 +6,10 @@ import com.example.abyss.world.gen.island.TownPlan.Plot;
 import com.example.abyss.world.gen.island.TownPlan.Street;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -39,11 +43,19 @@ public final class Lift {
     /** Seconds over which a car gets up to speed. */
     private static final float EASE = 3f;
 
-    /** How many there are if the ground allows, and the ledges they would best go down to. */
-    private static final int[] LEDGES = {1, 2, 0};
-    /** The furthest along the lip from the pit gate, and between two stations at least. */
+    /** How many there are at most, and how many places for them are weighed against each other. */
+    private static final int MOST_LIFTS = 3;
+    private static final int MOST_OPTIONS = 260;
+    /** What having one more is worth, in blocks one would rather not walk. */
+    private static final int WORTH = 500;
+    /** The furthest along the lip from the pit gate, and between two stations up there at least. */
     private static final int FURTHEST = 520;
-    private static final int APART = 120;
+    private static final int APART = 40;
+    /** How far apart their feet would best be, so each opens up a part of the abyss of its own, and the least that will do. */
+    private static final int SPREAD = 600;
+    private static final int NEAREST = 260;
+    /** Furthest a foot is from the pit gate, along x or z: see Town.REACH. */
+    private static final int MOST = 770;
     private static final float LONGEST = 430f;
 
     /** Blocks a station's model is across, and how far it goes down below the floor. */
@@ -187,39 +199,114 @@ public final class Lift {
             gate = plan.site().gate();
         }
 
+        /** One that looks at the same ground at the same time, for another thread: only what it has looked up is its own. */
+        private Finder(Finder of) {
+            seed = of.seed;
+            plan = of.plan;
+            town = of.town;
+            shape = of.shape;
+            blocks = of.blocks;
+            water = of.water;
+            gate = of.gate;
+        }
+
+        /** A lift that could be, and the stretch of the lip it is on. */
+        private record Option(Candidate at, Lift lift, int lip) {
+        }
+
+        /**
+         * All of them at once, for the first to be put would often take the place that leaves none for the next: those with ground
+         * to stand on, the best of each stretch, then the set of them that costs least together.
+         */
         List<Lift> find() {
-            List<Candidate> all = candidates();
-            List<Lift> out = new ArrayList<>();
-            for (int want : LEDGES) {
-                List<Candidate> best = all.stream()
-                        .filter(c -> out.stream().allMatch(l -> Math.hypot(l.topX - c.x, l.topZ - c.z) > APART && Math.hypot(l.footX - c.toX, l.footZ - c.toZ) > 60))
-                        .sorted(Comparator.comparingDouble(c -> c.cost + 70 * Math.abs(c.ledge - want))).toList();
-                List<Candidate> cutOff = new ArrayList<>();
-                for (Candidate c : best) {
-                    // Where one station had no way to it, its neighbours have none either.
-                    if (cutOff.stream().anyMatch(o -> Math.hypot(o.x - c.x, o.z - c.z) < 35)) {
-                        continue;
-                    }
-                    Candidate fit = fitted(c);
-                    if (fit == null) {
-                        continue;
-                    }
-                    Lift lift = new Lift(out.size(), fit);
-                    if (crosses(lift, out)) {
-                        continue;
-                    }
+            Map<Integer, List<Candidate>> stretches = candidates().stream().sorted(Comparator.comparingDouble(Candidate::cost))
+                    .collect(Collectors.groupingBy(c -> stretch(c.x, c.z, 30), LinkedHashMap::new, Collectors.toList()));
+            List<Option> best = stretches.entrySet().parallelStream().flatMap(e -> new Finder(this).fitting(e.getKey(), e.getValue()).stream()).toList();
+            // A stretch of the lip no path comes to is no good to any of them.
+            Map<Integer, Option> ways = new LinkedHashMap<>();
+            best.forEach(o -> ways.merge(o.lip, o, (p, q) -> q.at.cost < p.at.cost ? q : p));
+            Set<Integer> reached = ways.values().parallelStream().filter(o -> path(o.lift) != null).map(Option::lip).collect(Collectors.toSet());
+            List<Option> left = new ArrayList<>(best.stream().filter(o -> reached.contains(o.lip))
+                    .sorted(Comparator.comparingDouble(o -> o.at.cost)).limit(MOST_OPTIONS).toList());
+            while (true) {
+                List<Option> chosen = choose(left);
+                List<Lift> out = new ArrayList<>();
+                Option bad = null;
+                for (Option o : chosen) {
+                    Lift lift = new Lift(out.size(), o.at);
                     lift.road = path(lift);
-                    if (lift.road != null) {
-                        out.add(lift);
+                    if (lift.road == null || out.stream().anyMatch(l -> l.onto(lift.road) || lift.onto(l.road))) {
+                        bad = o;
                         break;
                     }
-                    cutOff.add(c);
-                    if (cutOff.size() > 9) {
-                        break;
+                    out.add(lift);
+                }
+                if (bad == null) {
+                    return out;
+                }
+                left.remove(bad);
+            }
+        }
+
+        /** The cheapest that fits from a stretch of the lip to each stretch of each ledge. */
+        private List<Option> fitting(int lip, List<Candidate> cheapestFirst) {
+            Map<List<Integer>, Option> out = new LinkedHashMap<>();
+            for (Candidate c : cheapestFirst) {
+                List<Integer> to = List.of(stretch(c.toX, c.toZ, 60), c.ledge);
+                Candidate fit = out.containsKey(to) ? null : fitted(c);
+                if (fit != null) {
+                    out.put(to, new Option(fit, new Lift(0, fit), lip));
+                }
+            }
+            return List.copyOf(out.values());
+        }
+
+        private static int stretch(double x, double z, int blocks) {
+            return (int) Math.floor(Math.atan2(z, x) * IslandShape.PIT_RADIUS / blocks);
+        }
+
+        /** The {@value #MOST_LIFTS} or fewer that cost least together: far apart below, on ledges of their own, nearest the gate first. */
+        private List<Option> choose(List<Option> from) {
+            int n = from.size();
+            double[][] pair = new double[n][n];
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 1; j < n; j++) {
+                    pair[i][j] = pair[j][i] = together(from.get(i), from.get(j));
+                }
+            }
+            double least = 0;
+            List<Option> best = List.of();
+            for (int i = 0; i < n; i++) {
+                double one = from.get(i).at.cost - WORTH;
+                if (one < least) {
+                    least = one;
+                    best = List.of(from.get(i));
+                }
+                for (int j = i + 1; j < n; j++) {
+                    double two = one + from.get(j).at.cost - WORTH + pair[i][j];
+                    if (two < least) {
+                        least = two;
+                        best = List.of(from.get(i), from.get(j));
+                    }
+                    for (int k = j + 1; k < n && two < Double.POSITIVE_INFINITY; k++) {
+                        double three = two + from.get(k).at.cost - WORTH + pair[i][k] + pair[j][k];
+                        if (three < least) {
+                            least = three;
+                            best = List.of(from.get(i), from.get(j), from.get(k));
+                        }
                     }
                 }
             }
-            return out;
+            return best;
+        }
+
+        /** What it costs to have both of these. */
+        private static double together(Option a, Option b) {
+            double feet = Math.hypot(a.at.toX - b.at.toX, a.at.toZ - b.at.toZ);
+            if (feet < NEAREST || Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) < APART || a.lift.crosses(b.lift) || b.lift.crosses(a.lift)) {
+                return Double.POSITIVE_INFINITY;
+            }
+            return Math.max(0, SPREAD - feet) * 0.5 + (a.at.ledge == b.at.ledge ? 70 : 0);
         }
 
         /** Every pair of a place on the lip and one on a ledge that a rope could join, by what is quick to tell. */
@@ -243,7 +330,7 @@ public final class Lift {
                 }
                 for (float[] f : feet) {
                     double away = Math.hypot(f[0] - x, f[2] - z) + 2;
-                    if (away > LONGEST || away < 70 || Math.abs(f[0] - gate.x()) > 610 || Math.abs(f[2] - gate.z()) > 610) {
+                    if (away > LONGEST || away < 70 || Math.abs(f[0] - gate.x()) > MOST || Math.abs(f[2] - gate.z()) > MOST) {
                         continue;
                     }
                     double wx = (f[0] - x) / away;
@@ -252,13 +339,13 @@ public final class Lift {
                     double out0 = -(wx * dx + wz * dz);
                     double drop = shape.height((float) (x + 4 * dx), (float) (z + 4 * dz)) - f[1];
                     double slope = drop / (away - 2 * LEVEL);
-                    if (out0 < 0.35 || slope < 0.3 || slope > 1.35) {
+                    if (out0 < 0.2 || slope < 0.3 || slope > 1.35) {
                         continue;
                     }
                     // The lip is two blocks out from the middle of the platform.
                     int px = (int) Math.round(x - 2 * wx);
                     int pz = (int) Math.round(z - 2 * wz);
-                    double cost = Math.abs(Math.abs(along) - 130) / 3.0 + 90 * Math.abs(slope - 0.8) + Math.abs(away - 200) / 4 + 40 * (1 - out0) + f[4];
+                    double cost = Math.abs(Math.abs(along) - 130) / 3.0 + 90 * Math.abs(slope - 0.8) + Math.abs(away - 300) / 6 + 15 * (1 - out0) + f[4];
                     out.add(new Candidate(px, Float.NaN, pz, f[0], f[1], f[2], (int) f[3], cost));
                 }
             }
@@ -402,37 +489,28 @@ public final class Lift {
             return true;
         }
 
-        private boolean crosses(Lift l, List<Lift> others) {
-            for (Lift o : others) {
-                for (double s = 0; s < l.length; s += 8) {
-                    double x = l.x(s, 0);
-                    double z = l.z(s, 0);
-                    double t = (x - o.topX) * o.dirX + (z - o.topZ) * o.dirZ;
-                    if (t > -12 && t < o.length + 12 && Math.abs(-(x - o.topX) * o.dirZ + (z - o.topZ) * o.dirX) < 14) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
         /** A path from the nearest street to the back of the platform, or null if there is no way. */
         private Road path(Lift l) {
             double bx = l.x(-8, 0);
             double bz = l.z(-8, 0);
             Spot end = new Spot((int) Math.floor(bx), (int) l.topY - 1, (int) Math.floor(bz));
-            Spot start = null;
-            for (Street s : plan.town().streets()) {
-                for (Spot p : s.path()) {
-                    if (!s.name().equals("Steps") && (start == null || p.distance(end) < start.distance(end))) {
-                        start = p;
+            List<Spot> near = plan.town().streets().stream().filter(t -> !t.name().equals("Steps")).flatMap(t -> t.path().stream())
+                    .filter(p -> p.distance(end) >= 16).sorted(Comparator.comparingDouble(p -> p.distance(end))).toList();
+            List<Spot> tried = new ArrayList<>();
+            // Where the nearest street is shut in by houses, another may not be.
+            for (Spot from : near) {
+                if (tried.size() < 4 && tried.stream().allMatch(t -> t.distance(from) > 30)) {
+                    tried.add(from);
+                    Road road = path(l, from, end);
+                    if (road != null) {
+                        return road;
                     }
                 }
             }
-            if (start == null || start.distance(end) < 16) {
-                return null;
-            }
-            Spot from = start;
+            return null;
+        }
+
+        private Road path(Lift l, Spot from, Spot end) {
             List<Spot> rough = new ArrayList<>(List.of(from));
             // Round behind the lip, which bends.
             double a = Math.atan2(from.z(), from.x());
@@ -471,6 +549,31 @@ public final class Lift {
                 return false;
             }
             if (shape.inPit(px, (int) Math.floor(shape.height(px, pz)) - 1, pz, r, shape.pitRadius(px / r, pz / r))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether another's rope comes too near this one's. */
+    private boolean crosses(Lift o) {
+        for (double s = 0; s < length; s += 8) {
+            double x = x(s, 0) - o.topX;
+            double z = z(s, 0) - o.topZ;
+            double t = x * o.dirX + z * o.dirZ;
+            if (t > -12 && t < o.length + 12 && Math.abs(-x * o.dirZ + z * o.dirX) < 14) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether another lift's path runs over the platform on the lip. */
+    private boolean onto(Road way) {
+        for (int i = 0; i < way.x.length; i++) {
+            double a = (way.x[i] - topX) * dirX + (way.z[i] - topZ) * dirZ;
+            double b = -(way.x[i] - topX) * dirZ + (way.z[i] - topZ) * dirX;
+            if (a > -13 && Math.abs(b) < 9) {
                 return true;
             }
         }

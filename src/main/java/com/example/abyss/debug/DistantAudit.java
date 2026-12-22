@@ -3,6 +3,7 @@ package com.example.abyss.debug;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.ShaftLight;
+import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.Town;
 import com.example.abyss.world.gen.island.TownPlan;
@@ -218,7 +219,7 @@ public final class DistantAudit {
     static List<Spot> placed(long seed) {
         List<Spot> spots = new ArrayList<>();
         for (TownPlan.Kind kind : List.of(TownPlan.Kind.TOWN_HALL, TownPlan.Kind.YARD, TownPlan.Kind.FARM, TownPlan.Kind.FIELD,
-                TownPlan.Kind.TENT, TownPlan.Kind.WAREHOUSE, TownPlan.Kind.LIGHTHOUSE)) {
+                TownPlan.Kind.TENT, TownPlan.Kind.WAREHOUSE, TownPlan.Kind.LIGHTHOUSE, TownPlan.Kind.SAWMILL)) {
             Town.places(seed, kind).stream().limit(1).forEach(p ->
                     spots.add(new Spot(kind.name().toLowerCase(Locale.ROOT).replace('_', ' '), p[0], p[1], p[2])));
         }
@@ -226,6 +227,9 @@ public final class DistantAudit {
             Town.onLegs(seed, stone).stream().limit(1).forEach(p ->
                     spots.add(new Spot(stone ? "on arches" : "on posts", p[0], p[1], p[2])));
         }
+        // A lake on the town slope, and the stream out of it.
+        new IslandShape(seed).lakeBasins().stream().limit(1).forEach(p ->
+                spots.add(new Spot("lake", (int) p[0], (int) new IslandShape(seed).height(p[0], p[1]), (int) p[1])));
         // The path between the town and the port: in the open, on a bridge, at a tunnel; and the ropeway over it.
         List<float[]> way = Town.way(seed);
         for (int kind = 0; kind < 3; kind++) {

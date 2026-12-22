@@ -15,7 +15,7 @@ import com.example.abyss.world.voxel.VoxelType;
  *       the Hanging Gardens' shaft. It is the biggest thing on the island.</li>
  *   <li><b>The ring</b>: a rolling slope about {@value #RING_WIDTH} blocks wide, rising from
  *       about 70 blocks above the sea at the pit's lip to about 230 at the foot of the crater
- *       wall, where the town will stand.</li>
+ *       wall, where the town stands. A few vales wind down it, with lakes in them ({@link Vales}).</li>
  *   <li><b>The crater wall</b>, rising steeply to a crest of separate spires 450–750 high.</li>
  *   <li><b>The outer slopes</b>, running down to a ragged coast about
  *       {@value #COAST_RADIUS} blocks out, cut by ridges and gullies.</li>
@@ -90,6 +90,7 @@ public final class IslandShape {
     private final FastNoiseLite islets;
     private final FastNoiseLite pitWall;
     private final FastNoiseLite forest;
+    private final FastNoiseLite glades;
     private final FastNoiseLite strata;
     private final int seed;
 
@@ -105,6 +106,7 @@ public final class IslandShape {
         islets = noise(seed ^ 0x8188L, 1f / 520f, FastNoiseLite.FractalType.FBm, 3);
         pitWall = noise(seed ^ 0x9299L, 1f / 38f, FastNoiseLite.FractalType.FBm, 3);
         forest = noise(seed ^ 0xA3AAL, 1f / 420f, FastNoiseLite.FractalType.FBm, 3);
+        glades = noise(seed ^ 0xA3ABL, 1f / 46f, null, 1);
         strata = noise(seed ^ 0xB4BBL, 1f / 380f, null, 1);
         curtains = noise(seed ^ 0xC5CCL, 1f, FastNoiseLite.FractalType.FBm, 2);
         caveA = noise(seed ^ 0xD6DDL, 1f / 64f, null, 1);
@@ -142,8 +144,18 @@ public final class IslandShape {
                 grottos[k][j] = g.get(j);
             }
         }
+        double[] heads = new double[STAIRS];
+        for (int i = 0; i < STAIRS; i++) {
+            heads[i] = stairHead(i);
+        }
+        vales = new Vales(this.seed, heads, this::natural, this::ledgeSurface, (dx, dz) -> {
+            float pitR = pitRadius(dx, dz);
+            return new float[]{pitR, wallFoot(dx, dz, pitR)};
+        });
     }
 
+    /** The valleys and lake basins of the ring. */
+    private final Vales vales;
     private final FastNoiseLite curtains;
     private final FastNoiseLite caveA;
     private final FastNoiseLite caveB;
@@ -178,15 +190,30 @@ public final class IslandShape {
         return PIT_RADIUS * (1f + 0.05f * around(dx, dz, 3f, 101f) + 0.025f * around(dx, dz, 9f, 131f));
     }
 
+    /** How far out the crater wall's foot is in a direction whose pit radius is {@code pitR}. */
+    float wallFoot(float dx, float dz, float pitR) {
+        return pitR + RING_WIDTH + 70f * around(dx, dz, 3f, 11f);
+    }
+
     /** Ground height at a column: the top of the highest solid block is at floor(height). */
     public float height(float x, float z) {
+        return vales.shape(x, z, (float) Math.sqrt(x * x + z * z), natural(x, z));
+    }
+
+    /** The middles of the lake basins on the ring, x and z of each. */
+    public java.util.List<float[]> lakeBasins() {
+        return vales.lakes();
+    }
+
+    /** {@link #height} without the vales. */
+    float natural(float x, float z) {
         float r = (float) Math.sqrt(x * x + z * z);
         float inv = 1f / Math.max(r, 1f);
         float dx = x * inv;
         float dz = z * inv;
 
         float pitR = pitRadius(dx, dz);
-        float ringOuter = pitR + RING_WIDTH + 70f * around(dx, dz, 3f, 11f);
+        float ringOuter = wallFoot(dx, dz, pitR);
         float crestR = ringOuter + CREST_OFFSET + 50f * around(dx, dz, 4f, 23f);
         // Crest height: a broad swell around the circle plus finer variation, which belongs to the
         // crest only (carried down the outer slopes it draws streaks along the fall line).
@@ -499,9 +526,15 @@ public final class IslandShape {
         return n > 0.55f - 0.35f * fadeIn;
     }
 
-    /** How much forest grows at a column, 0..1, before slope and height limits. */
-    public float forest(float x, float z) {
-        return smoothstep(-0.2f, 0.35f, forest.GetNoise(x, z));
+    /**
+     * How much forest grows at a column, 0..1, before slope and height limits: woods with glades in them, and between the woods
+     * only a tree here and there. By the pit there are fewer of them, for the town and its fields.
+     */
+    public float forest(float x, float z, boolean byThePit) {
+        float n = forest.GetNoise(x, z);
+        float wood = byThePit ? smoothstep(0.04f, 0.2f, n) : smoothstep(-0.08f, 0.12f, n);
+        float glade = wood > 0 ? smoothstep(0.42f, 0.62f, glades.GetNoise(x, z)) : 0;
+        return 0.045f + 0.955f * wood * (1 - 0.94f * glade);
     }
 
     /** Rock of the island: tan and ochre bands, fading into grey stone from about y = 40 down. */

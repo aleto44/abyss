@@ -175,6 +175,31 @@ class GreedyMesherTest {
     }
 
     @Test
+    void waterStandingHigherThanCoarserWaterIsClosedAtTheSidesOnly() {
+        byte[] full = new byte[Chunk.VOLUME];
+        Arrays.fill(full, VoxelType.WATER.id());
+        Chunk[] lake = new Chunk[27];
+        Arrays.fill(lake, Chunk.uniform(0, 0, 0, VoxelType.WATER));
+        lake[13] = Chunk.fromBlocks(0, 0, 0, full);
+        GreedyMesher mesher = new GreedyMesher();
+        mesher.setCoarser(coarserOf(VoxelType.AIR));
+        ChunkMeshData above = mesher.mesh(lake);
+        Chunk[] air = new Chunk[27];
+        Arrays.fill(air, Chunk.uniform(0, 0, 0, VoxelType.AIR));
+        mesher.setCoarser(coarserOf(VoxelType.WATER));
+        ChunkMeshData below = mesher.mesh(air);
+        mesher.setCoarser(coarserOf(VoxelType.WATER));
+        ChunkMeshData level = mesher.mesh(lake);
+        for (int face = 0; face < 6; face++) {
+            // A sheet lying on a surface would look like a bed right under it, and draw the lake as foam.
+            int sheets = face == 2 || face == 3 ? 0 : 1;
+            assertEquals(sheets, side(above, face), "water beside open coarse terrain, side " + face);
+            assertEquals(sheets, side(below, face), "open space beside coarse water, side " + face);
+            assertEquals(0, side(level, face), "water meets water on side " + face);
+        }
+    }
+
+    @Test
     void waterGoesToTransparentPassAndHidesInternalFaces() {
         Chunk chunk = withBlocks(new int[][]{{1, 1, 1}, {2, 1, 1}}, VoxelType.WATER);
         ChunkMeshData mesh = new GreedyMesher().mesh(airAround(chunk));

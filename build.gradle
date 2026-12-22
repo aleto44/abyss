@@ -130,7 +130,7 @@ tasks.register('slice', JavaExec) {
     args = ["--out=${outDir}"] + opts.collect { "--${it}=${project.property(it)}" }
 }
 
-// Where the town and the port go: ./gradlew sites [-Pseeds=42,7 | -Pcount=60]
+// Where the town and the port go, and the water: ./gradlew sites [-Pseeds=42,7 | -Pcount=60] [-Ponly=water]
 // Draws a map of the settlement found on each seed (the first 12 of a count) to build/sites, and prints
 // the spread of what was found.
 tasks.register('sites', JavaExec) {
@@ -140,7 +140,7 @@ tasks.register('sites', JavaExec) {
     mainClass = 'com.example.abyss.debug.SiteMaps'
     jvmArgs = ['-Xms1g', '-Xmx3g', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
     def outDir = layout.buildDirectory.dir('sites').get().asFile
-    args = ["--out=${outDir}"] + ['seeds', 'count'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
+    args = ["--out=${outDir}"] + ['seeds', 'count', 'only'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
 }
 
 // What near blocks show that distant terrain doesn't: ./gradlew distant [-Pseed=N] [-Ponly=word in a spot's name]

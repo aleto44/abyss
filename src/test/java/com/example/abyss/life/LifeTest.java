@@ -40,7 +40,15 @@ class LifeTest {
         List<Mover> movers = new ArrayList<>();
         Cast cast = Life.cast(seed, movers);
         List<String> out = new ArrayList<>(cast.lost);
+        // A round nobody can walk is left out without a word where any place would do, so count them.
+        for (String role : List.of("young delver", "lumberjack", "log carter", "sawyer")) {
+            if (cast.people.stream().noneMatch(p -> p.role.equals(role))) {
+                out.add("no " + role);
+            }
+        }
         people(cast, movers, out);
+        crates(cast, movers, out);
+        carts(cast, movers, out);
         ship(cast, movers, seed, out);
         for (Lift l : cast.map.lifts) {
             ride(l, movers, out);
@@ -65,7 +73,9 @@ class LifeTest {
                 }
                 boolean sits = m.doing == Doing.SIT || m.doing == Doing.SIT_EAT;
                 String fault = null;
-                if (solid(cast, m.x, m.y + 1.1, m.z) || !sits && solid(cast, m.x, m.y + 1.6, m.z)) {
+                if (sits && m.into >= 1 && !p.role.equals("boatman") && (!solid(cast, m.x, m.y + 0.4, m.z) || solid(cast, m.x, m.y + 0.6, m.z))) {
+                    fault = "beside the seat";
+                } else if (solid(cast, m.x, m.y + 1.1, m.z) || !sits && solid(cast, m.x, m.y + 1.6, m.z)) {
                     fault = "in a wall";
                 } else {
                     boolean stands = false;
@@ -92,6 +102,90 @@ class LifeTest {
             }
         });
     }
+
+    /** The crates on the long rope: nothing of a station or of what stands in it is in their way, and nobody of its crew. */
+    private static void crates(Cast cast, List<Mover> movers, List<String> out) {
+        if (cast.map.rope == null) {
+            return;
+        }
+        List<Mover> crates = movers.stream().filter(m -> m instanceof Machines.RopeCrate).toList();
+        List<Person> crew = cast.people.stream().filter(p -> p.role.startsWith("rope")).toList();
+        Mover.Pose pose = new Mover.Pose();
+        Timeline.Moment m = new Timeline.Moment();
+        Map<String, Integer> wrong = new TreeMap<>();
+        for (double t = 0; t < cast.map.rope.every() * 2; t += 0.25) {
+            for (Mover c : crates) {
+                c.at(t, pose);
+                double bottom = pose.y - c.pivotY / 4;
+                for (int k = 0; k < 25; k++) {
+                    double a = (k % 5 - 2) * 0.55;
+                    double b = (k / 5 - 2) * 0.55;
+                    double x = pose.x + Math.cos(pose.yaw) * a - Math.sin(pose.yaw) * b;
+                    double z = pose.z + Math.sin(pose.yaw) * a + Math.cos(pose.yaw) * b;
+                    for (double up : new double[]{0.1, 1.2, 2.3}) {
+                        int id = cast.walks.blocks.cube((int) Math.floor(x * 4), (int) Math.floor((bottom + up) * 4), (int) Math.floor(z * 4));
+                        if (VoxelType.isSolid(id)) {
+                            wrong.merge("a crate of the rope goes through " + VoxelType.byId(id) + " about " + 8 * Math.floorDiv((int) x, 8) + ", " + 8 * Math.floorDiv((int) bottom, 8) + ", " + 8 * Math.floorDiv((int) z, 8), 1, Integer::sum);
+                        }
+                    }
+                }
+                for (Person p : crew) {
+                    p.doings.at(t, m);
+                    double dx = m.x - pose.x;
+                    double dz = m.z - pose.z;
+                    double a = Math.abs(dx * Math.cos(pose.yaw) + dz * Math.sin(pose.yaw));
+                    double b = Math.abs(-dx * Math.sin(pose.yaw) + dz * Math.cos(pose.yaw));
+                    if (Math.max(a, b) < 1.3 && Math.abs(m.y - bottom) < 2) {
+                        wrong.merge("a crate of the rope runs into a " + p.role + " at " + m.doing, 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        // A corner may brush a tower where the rope bends, or somebody hurry past.
+        wrong.forEach((k, v) -> {
+            if (v > 12) {
+                out.add(k + ", " + v + " times");
+            }
+        });
+    }
+
+    /** The bed of a cart, over its wheels' hubs, goes through no bank and no wall. */
+    private static void carts(Cast cast, List<Mover> movers, List<String> out) {
+        Mover.Pose pose = new Mover.Pose();
+        int n = 0;
+        for (Mover c : movers) {
+            if (!(c instanceof Machines.Cart)) {
+                continue;
+            }
+            int in = 0;
+            Map<String, Integer> where = new TreeMap<>();
+            for (double t = 0; t < 1800; t += 0.5) {
+                c.at(t, pose);
+                boolean hit = false;
+                for (int k = 0; k < 8; k++) {
+                    double a = -1.5 - (k >> 1) * 0.95;
+                    double b = (k & 1) == 0 ? -0.95 : 0.95;
+                    double up = 1.35;
+                    double ahead = a * Math.cos(pose.tilt) - up * Math.sin(pose.tilt);
+                    double high = a * Math.sin(pose.tilt) + up * Math.cos(pose.tilt);
+                    double x = pose.x + ahead * Math.cos(pose.yaw) - b * Math.sin(pose.yaw);
+                    double z = pose.z + ahead * Math.sin(pose.yaw) + b * Math.cos(pose.yaw);
+                    if (solid(cast, x, pose.y + high, z)) {
+                        hit = true;
+                        where.merge(8 * Math.floorDiv((int) x, 8) + ", " + (int) pose.y + ", " + 8 * Math.floorDiv((int) z, 8), 1, Integer::sum);
+                    }
+                }
+                in += hit ? 1 : 0;
+            }
+            n++;
+            if (in > 3600 * CLIPS) {
+                out.add("cart " + n + " is in something " + in / 36 + "% of the time: " + where);
+            }
+        }
+    }
+
+    /** How much of its time a cart may brush something: where a path turns back on itself. */
+    private static final double CLIPS = 0.03;
 
     private static boolean solid(Cast cast, double x, double y, double z) {
         return VoxelType.isSolid(cast.walks.blocks.cube((int) Math.floor(x * 4), (int) Math.floor(y * 4), (int) Math.floor(z * 4)));

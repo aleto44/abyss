@@ -47,7 +47,7 @@ public final class Town {
     private static final int ROOF = 4;
 
     /** Furthest anything built is from the gate or the quay: the plan's square lies a little off them. */
-    private static final int REACH = 640;
+    private static final int REACH = 800;
 
     /** How near the rough way the path and the ropeway keep, with what they need beside them. */
     private static final int BESIDE = Road.ASIDE + 40;
@@ -220,7 +220,7 @@ public final class Town {
                 return true;
             }
         }
-        return inTheWay(x, y, z);
+        return ropeway.over(x, y, z) || inTheWay(x, y, z);
     }
 
     /** Whether a tree on a ledge would stand in a lift's way. */
@@ -403,8 +403,39 @@ public final class Town {
                     }
                 }
             }
+            case TownGround.STUMPS -> stumps(blocks, at, x, baseY, z, fromRow, toRow, was, fine);
             case TownGround.PAVED -> pave(g, c, blocks, at, baseY, fromRow, toRow, was, bare, fine);
             default -> deck(g, c, blocks, at, x, baseY, z, fromRow, toRow, was, fine);
+        }
+    }
+
+    /** What feet, dragged logs and chips have left of the forest floor. */
+    private static VoxelType trodden(int x, int z) {
+        int patch = IslandShape.mix(Math.floorDiv(x + z, 5), Math.floorDiv(x - z, 5), 12) >>> 9 & 1023;
+        int h = IslandShape.mix(x, z, 78) >>> 9 & 1023;
+        return h < 60 ? VoxelType.PLANK : h < 200 + patch / 2 ? VoxelType.DIRT : VoxelType.GRASS;
+    }
+
+    /** Blocks between stumps, about. */
+    private static final int FELLED = 6;
+
+    private static void stumps(byte[] blocks, int at, int x, int baseY, int z, int fromRow, int toRow, int was, FineGrid fine) {
+        int ly = was - baseY;
+        if (ly >= fromRow && ly < toRow) {
+            blocks[ly << 10 | at] = trodden(x, z).id();
+        }
+        int h = IslandShape.mix(Math.floorDiv(x, FELLED), Math.floorDiv(z, FELLED), 79) >>> 7;
+        if (++ly < fromRow || ly >= toRow || Math.floorMod(x, FELLED) != h % (FELLED - 1) || Math.floorMod(z, FELLED) != (h >> 6) % (FELLED - 1) || (h >> 12) % 4 == 0) {
+            return;
+        }
+        int slot = fine.fresh(blocks, ly << 10 | at);
+        int tall = 2 + (h >> 14 & 1);
+        for (int k = 0; k < FineBlocks.CUBES; k++) {
+            boolean corner = ((k & 3) == 0 || (k & 3) == 3) && ((k >> 2 & 3) == 0 || (k >> 2 & 3) == 3);
+            int y = k >> 4;
+            if (y < tall && !(corner && y > 0)) {
+                fine.set(slot, k, (y == tall - 1 ? VoxelType.PLANK : VoxelType.WOOD).id());
+            }
         }
     }
 
@@ -637,6 +668,7 @@ public final class Town {
             // Rows with bare earth between them: as much of each as near by.
             case TownGround.FIELD -> (IslandShape.mix(c, 31) >>> 9 & 7) < 3 ? VoxelType.CROP : VoxelType.DIRT;
             case TownGround.FIELD_WALL -> VoxelType.COBBLE;
+            case TownGround.STUMPS -> trodden(g.x0 + c % g.width, g.z0 + c / g.width);
             default -> g.cover(c);
         };
         for (int row = fromRow; row < toRow; row++) {
@@ -698,6 +730,11 @@ public final class Town {
                         byte type = mostly(s, cx, my, cz, stride * 4, counts);
                         if (type != Model.NONE) {
                             out[i] = type;
+                        } else if (now == VoxelType.PLANK.id() && stride > 2
+                                && mostly(s, cx, my + stride * 4, cz, stride * 4, counts) == Model.NONE) {
+                            // A floor on legs, a block thick, with too little of the house over it to be drawn:
+                            // from above that is the roof, not a platform.
+                            out[i] = roof(s, cx, cz, stride * 4, counts, now);
                         }
                         continue;
                     }
@@ -719,6 +756,30 @@ public final class Town {
                 }
             }
         }
+    }
+
+    /** What shows of a model from above in a square {@code size} small cubes wide: its commonest material, or {@code none}. */
+    private static byte roof(Site s, int cx, int cz, int size, int[] counts, byte none) {
+        Model m = s.model();
+        java.util.Arrays.fill(counts, 0);
+        int step = size / 8 | 1;
+        int best = none;
+        for (int z = cz; z < cz + size; z += step) {
+            for (int x = cx; x < cx + size; x += step) {
+                int u = across(s, x, z);
+                int v = back(s, x, z);
+                int y = m.height + Model.MARGIN;
+                while (y >= 0 && (m.at(u, y, v) == Model.NONE || m.at(u, y, v) == AIR)) {
+                    y--;
+                }
+                if (y >= 0) {
+                    int type = m.at(u, y, v);
+                    counts[type]++;
+                    best = counts[type] > counts[best] ? type : best;
+                }
+            }
+        }
+        return (byte) best;
     }
 
     /**
@@ -758,7 +819,7 @@ public final class Town {
         float share = filled / (float) all;
         boolean stands = size < 32 ? share >= 0.5f
                 : share * 2 > (IslandShape.mix(IslandShape.mix(cx, cz, 5), cy, size) >>> 8 & 1023) / 1024f;
-        if (!stands) {
+        if (!stands || best < 0 && m.hollow) {
             return Model.NONE;
         }
         if (best >= 0 && size >= 4) {

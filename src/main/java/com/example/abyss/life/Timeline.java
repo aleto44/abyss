@@ -146,6 +146,11 @@ final class Timeline {
             return add(new Part(r, speed, 0, 0, 0, 0, Doing.WALK, held, held, 0, r.length() / speed));
         }
 
+        /** Along a way with a cart behind. */
+        Builder haul(Route r, float speed) {
+            return add(new Part(r, speed, 0, 0, 0, 0, Doing.HAUL, null, null, 0, r.length() / speed));
+        }
+
         Builder stay(double x, double y, double z, double yaw, Doing doing, Held held, double secs) {
             return add(new Part(null, 0, x, y, z, yaw, doing, held, held, 0, secs));
         }

@@ -28,12 +28,12 @@ public final class TownPlan {
 
     /** What stands on a plot, with its size: along the street, and back from it. */
     public enum Kind {
-        TOWN_HALL(36, 56), SQUARE(28, 22, true), YARD(26, 20, true), ROPE_STATION(12, 14),
-        HOIST_HOUSE(8, 8), WALL_OF_NAMES(16, 4), INN(14, 12), OUTFITTER(10, 9), ASSAYER(9, 8), MAP_HOUSE(9, 9),
-        SMITHY(10, 9), SAWMILL(12, 9), WASH_HOUSE(8, 6), BAKERY(9, 9), GRANARY(10, 12), FARM(13, 9), FIELD(28, 18),
-        HOUSE(8, 8), LONG_HOUSE(11, 8), SMALL_HOUSE(7, 7), TENT(6, 6),
-        WAREHOUSE(12, 14), HARBOUR_OFFICE(10, 9), TAVERN(13, 11), CHANDLER(10, 9), BOAT_SHED(12, 18),
-        FISH_RACKS(12, 8), LIGHTHOUSE(8, 8);
+        TOWN_HALL(36, 56), SQUARE(28, 22, true), YARD(26, 20, true), ROPE_STATION(16, 18),
+        HOIST_HOUSE(8, 8), WALL_OF_NAMES(18, 10), INN(16, 14), OUTFITTER(12, 11), ASSAYER(11, 10), MAP_HOUSE(13, 12),
+        SMITHY(10, 9), SAWMILL(18, 14), WASH_HOUSE(8, 6), BAKERY(11, 11), GRANARY(10, 12), FARM(14, 10), FIELD(28, 18), CUTTING(22, 16),
+        HOUSE(10, 10), LONG_HOUSE(13, 10), SMALL_HOUSE(9, 9), TENT(7, 7),
+        WAREHOUSE(12, 14), HARBOUR_OFFICE(12, 11), TAVERN(15, 13), CHANDLER(12, 11), BOAT_SHED(12, 18),
+        FISH_RACKS(12, 8), LIGHTHOUSE(10, 10);
 
         final int front;
         final int deep;
@@ -48,6 +48,11 @@ public final class TownPlan {
             this.front = front;
             this.deep = deep;
             this.open = open;
+        }
+
+        /** Ground that is used as it lies, slope and all. */
+        public boolean rough() {
+            return this == FIELD || this == CUTTING;
         }
 
         boolean home() {
@@ -171,7 +176,7 @@ public final class TownPlan {
             }
         }
         for (int i = 1; i < rope.size(); i++) {
-            l.keepClear(rope.get(i - 1).foot(), rope.get(i).foot(), 5);
+            l.keepClear(rope.get(i - 1).foot(), rope.get(i).foot(), 9);
             l.keepOff(rope.get(i).foot(), 6);
         }
         return rope;
@@ -188,11 +193,11 @@ public final class TownPlan {
 
     /** Towers from a station's end to the pass; empty if the ground doesn't allow any. */
     private List<Tower> rope(Layout l, Tower end, Spot pass) {
-        // Best well clear of the ground and no steeper than it must be; crates still pass six blocks over it.
+        // Best well clear of the ground and no steeper than it must be; crates still pass over it, where the rope sags most too.
         for (float slope = 1; slope < 1.7f; slope += 0.3f) {
-            for (int clearance = 12; clearance >= 6; clearance -= 3) {
+            for (int clearance = 12; clearance >= 8; clearance -= 2) {
                 for (int height : PASS_ROPE) {
-                    List<Tower> rope = IslandSites.towers(shape, end, new Tower(pass, height), clearance, slope, true,
+                    List<Tower> rope = IslandSites.towers(shape::height, end, new Tower(pass, height), clearance, slope, true,
                             (x, z) -> l.standing(x, z, 5) || leaving(l, x, z) || water.touches(x, (int) Math.floor(shape.height(x, z)), z));
                     if (!rope.isEmpty()) {
                         return rope;
@@ -258,7 +263,10 @@ public final class TownPlan {
         first(l, Kind.INN, Age.PLANK, lip, all, 8, near(gate));
         // On a stream, for the wheel; the washing above the smoke.
         l.place(Kind.SMITHY, Age.FIELD_STONE, all, 8, (x, z) -> 3 * l.toWater(x, z) + near(heart).at(x, z) / 2);
-        l.place(Kind.SAWMILL, Age.PLANK, all, 8, (x, z) -> 3 * l.toWater(x, z) + near(top).at(x, z) / 2);
+        // Logs come down from the woods to it, and its boards go on by the rope.
+        Plot saws = l.place(Kind.SAWMILL, Age.PLANK, all, 8, near(top));
+        saws = saws == null ? l.place(Kind.SAWMILL, Age.PLANK, all, 13, near(top)) : saws;
+        cutting(l, saws == null ? top : saws.door(), heart);
         l.place(Kind.WASH_HOUSE, Age.PLASTER, all, 7, (x, z) -> 3 * l.toWater(x, z) - l.back(x, z) / 2);
         first(l, Kind.BAKERY, Age.PLASTER, named(all, "High Street"), all, 8, near(heart));
         l.place(Kind.GRANARY, Age.FIELD_STONE, all, 8, near(top));
@@ -334,6 +342,39 @@ public final class TownPlan {
                 return;
             }
             l.giveUp(wall);
+        }
+    }
+
+    /** Where the town fells its timber: at the edge of the nearest wood, with a path from the saws. */
+    private void cutting(Layout l, Spot saws, Spot heart) {
+        List<Plot> cutOff = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            Plot cut = l.placeNear(Kind.CUTTING, Age.PLANK, saws.x(), saws.z(), 200, 11, (x, z) -> {
+                double away = Math.hypot(x - saws.x(), z - saws.z());
+                if (away < 45 || Math.hypot(x - heart.x(), z - heart.z()) < 70 || l.back(x, z) < 45
+                        || cutOff.stream().anyMatch(p -> Math.hypot(p.middleX() - x, p.middleZ() - z) < 40)) {
+                    return Double.POSITIVE_INFINITY;
+                }
+                double open = 0;
+                for (int k = 0; k < 8; k++) {
+                    double far = k % 2 == 0 ? 15 : 24;
+                    double tx = x + far * Math.cos(k * Math.PI / 4);
+                    double tz = z + far * Math.sin(k * Math.PI / 4);
+                    // No tree stands by a street or in the water.
+                    open += l.standing((int) tx, (int) tz, 4) ? 0.8 : Math.max(0, 0.8 - shape.forest((float) tx, (float) tz, l.back(x, z) < IslandShape.RING_WIDTH));
+                }
+                return open > 3.6 ? Double.POSITIVE_INFINITY : away / 3 + 16 * open;
+            });
+            if (cut == null) {
+                return;
+            }
+            if (l.street("Wood Path", 3, saws, cut.door(), 0.2f, false, 0)) {
+                // Homes keep away, or the wood would be felled for them.
+                l.keepClear(middle(cut), middle(cut), 30);
+                return;
+            }
+            l.giveUp(cut);
+            cutOff.add(cut);
         }
     }
 

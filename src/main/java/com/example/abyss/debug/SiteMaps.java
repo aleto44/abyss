@@ -44,6 +44,9 @@ public final class SiteMaps {
     /** Pixels a block, and blocks across, on the maps of the town and the port. */
     private static final int CLOSE = 3;
     private static final int ACROSS = 460;
+    /** Blocks a pixel on the map of the water, and how far from the axis it reaches. */
+    private static final int WATER_BLOCKS = 2;
+    private static final int WATER_REACH = 1950;
 
     private SiteMaps() {
     }
@@ -51,6 +54,7 @@ public final class SiteMaps {
     public static void main(String[] args) throws IOException {
         File out = new File("build/sites");
         List<Long> seeds = new ArrayList<>(List.of(42L));
+        boolean waterOnly = false;
         for (String a : args) {
             String value = a.substring(a.indexOf('=') + 1);
             if (a.startsWith("--out=")) {
@@ -60,6 +64,8 @@ public final class SiteMaps {
                 for (String s : value.split(",")) {
                     seeds.add(Long.parseLong(s.trim()));
                 }
+            } else if (a.startsWith("--only=")) {
+                waterOnly = value.equals("water");
             } else if (a.startsWith("--count=")) {
                 // The same random seeds every time, after 42.
                 Random random = new Random(1);
@@ -69,6 +75,13 @@ public final class SiteMaps {
             }
         }
         out.mkdirs();
+        for (long seed : seeds.subList(0, Math.min(MAPS, seeds.size()))) {
+            System.out.println("seed " + seed + ": " + IslandSites.forWater(seed));
+            ImageIO.write(water(seed), "png", new File(out, "seed" + seed + "-water.png"));
+        }
+        if (waterOnly) {
+            return;
+        }
         List<Settlement> found = new ArrayList<>();
         List<Plan> plans = new ArrayList<>();
         long start = System.nanoTime();
@@ -116,7 +129,7 @@ public final class SiteMaps {
     }
 
     private static void spreadPlaces(String name, List<Place> places) {
-        spreadOf(name + ", buildings", places, p -> p.plots().stream().filter(b -> !b.kind().open && b.kind() != Kind.FIELD).count());
+        spreadOf(name + ", buildings", places, p -> p.plots().stream().filter(b -> !b.kind().open && !b.kind().rough()).count());
         spreadOf(name + ", streets", places, p -> p.streets().size());
         spreadOf(name + ", steepest 24", places, p -> p.streets().stream().filter(t -> !t.name().equals("Steps") && !t.name().equals("Light Path"))
                 .mapToDouble(t -> steepest(t.path(), 24)).max().orElse(0));
@@ -222,6 +235,34 @@ public final class SiteMaps {
         return image;
     }
 
+    /** The slope round the pit from above, with its lakes and streams, and those on the ledges below its lip. */
+    private static BufferedImage water(long seed) {
+        int size = 2 * WATER_REACH / WATER_BLOCKS;
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        IntStream.range(0, size).parallel().forEach(j -> {
+            IslandShape shape = SHAPES.get().computeIfAbsent(seed, IslandShape::new);
+            for (int i = 0; i < size; i++) {
+                int x = i * WATER_BLOCKS - WATER_REACH;
+                int z = j * WATER_BLOCKS - WATER_REACH;
+                int rgb = colour(shape, x, z);
+                for (int k = 0; k < WATER_BLOCKS * WATER_BLOCKS; k++) {
+                    int bx = x + k % WATER_BLOCKS;
+                    int bz = z + k / WATER_BLOCKS;
+                    if (IslandSites.isLake(seed, bx, bz)) {
+                        rgb = 0x1F5FD0;
+                    } else if (IslandSites.isWater(seed, bx, (int) Math.floor(shape.height(bx, bz)), bz)) {
+                        rgb = 0x3F86E6;
+                    }
+                }
+                image.setRGB(i, j, rgb);
+            }
+        });
+        return image;
+    }
+
+    /** Shapes aren't thread-safe. */
+    private static final ThreadLocal<java.util.Map<Long, IslandShape>> SHAPES = ThreadLocal.withInitial(java.util.HashMap::new);
+
     private static int colour(IslandShape shape, float x, float z) {
         float r = (float) Math.hypot(x, z);
         if (r < 1100 && r < shape.pitRadius(x / Math.max(r, 1), z / Math.max(r, 1))) {
@@ -304,7 +345,7 @@ public final class SiteMaps {
             int z = (p.z() - z0) * CLOSE;
             int w = p.width() * CLOSE;
             int d = p.depth() * CLOSE;
-            g.setColor(new Color(p.kind().open ? 0xE9D6A0 : p.kind() == Kind.FIELD ? 0xC9B24A : p.kind() == Kind.TOWN_HALL ? 0xE0A92E
+            g.setColor(new Color(p.kind().open ? 0xE9D6A0 : p.kind() == Kind.CUTTING ? 0x6E8B3D : p.kind() == Kind.FIELD ? 0xC9B24A : p.kind() == Kind.TOWN_HALL ? 0xE0A92E
                     : switch (p.age()) {
                         case FIELD_STONE -> 0x8D9199;
                         case PLASTER -> 0xD98C6A;
@@ -314,7 +355,7 @@ public final class SiteMaps {
             g.fillRect(x, z, w, d);
             g.setColor(Color.DARK_GRAY);
             g.drawRect(x, z, w, d);
-            if (!p.kind().open && p.kind() != Kind.FIELD) {
+            if (!p.kind().open && !p.kind().rough()) {
                 g.setColor(Color.BLACK);
                 g.fillRect(x + w / 2 - 2 + p.faceX() * (w / 2 - 2), z + d / 2 - 2 + p.faceZ() * (d / 2 - 2), 5, 5);
             }
