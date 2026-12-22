@@ -169,8 +169,19 @@ tasks.register('distantViews', JavaExec) {
     }
 }
 
+// Three sizes of run (docs/engine/checking.md, "Which tests to run"):
+//   ./gradlew test --tests '*PlayerPhysicsTest'   only what a change touches, slow ones included if named
+//   ./gradlew test                                everything not tagged "slow"
+//   ./gradlew test -Pall                          everything
 tasks.named('test') {
-    useJUnitPlatform()
+    def named = gradle.startParameter.taskNames.any { it == '--tests' || it.startsWith('--tests=') }
+    useJUnitPlatform {
+        if (!named && !project.hasProperty('all')) {
+            excludeTags 'slow'
+        }
+    }
+    // Several test classes at once where there are cores for it: 4 on the desktop, 2 on the laptop server.
+    maxParallelForks = Math.max(1, Math.min(4, Runtime.runtime.availableProcessors().intdiv(4)))
     // The great trees' model (RootedForest) alone is ~50 MB per seed.
     maxHeapSize = '2g'
     // Like the game (Main): streams' shared pool must not take every core.

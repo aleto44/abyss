@@ -26,9 +26,11 @@ final class Ropeway {
 
     /** From the middle of the line to each side of the rope: the radius of the wheels. */
     static final float SIDE = 3.5f;
+    /** How much higher it leaves a station than it goes round the wheel there: over what is in the street. */
+    static final float RISE = 1;
     /** Blocks of rope between crates, about. */
-    private static final int CRATES = 46;
-    /** Blocks a second: as fast as the crew walks the bars round. */
+    static final int CRATES = 46;
+    /** Blocks a second between two stops: as fast as the crew walks the bars round. */
     static final float SPEED = 2.2f;
     /** Blocks between the points of the {@link #loop}. */
     private static final float POINTS = 1.5f;
@@ -43,6 +45,13 @@ final class Ropeway {
     /** By chunk ({@link #key}): block index << 6 | cube in the block, and 21 bits up, the material. */
     private final Map<Long, int[]> cubes = new HashMap<>();
     private final Map<Long, Integer> used = new HashMap<>();
+
+    /** The lowest the crates hang by squares of {@value #SQUARE} blocks, wherever a tree could reach them. */
+    private final Map<Long, Float> lowest = new HashMap<>();
+    private static final int SQUARE = 4;
+    /** Blocks from the ground to a tall tree's top, and out from its trunk to where its crown ends with a crate's half beside it. */
+    private static final int TREE = 24;
+    private static final int CROWN = 7;
 
     /** The rope as crates go round on it, or null without a ropeway. */
     Line line;
@@ -90,6 +99,23 @@ final class Ropeway {
         loop.addAll(hang(left));
         round(loop, middle.getLast(), left[left.length - 1]);
         this.line = new Line(loop, up.size(), turned);
+        for (float[] p : loop) {
+            for (int j = -CROWN; j <= CROWN; j += SQUARE - 1) {
+                for (int i = -CROWN; i <= CROWN; i += SQUARE - 1) {
+                    lowest.merge(square(p[0] + i, p[2] + j), p[1] - 6, Math::min);
+                }
+            }
+        }
+    }
+
+    private static long square(double x, double z) {
+        return Math.floorDiv((int) Math.floor(x), SQUARE) * 0x100000000L + Math.floorDiv((int) Math.floor(z), SQUARE);
+    }
+
+    /** Whether a tree on the ground here would grow into the way of the crates: they are cut down all along it. */
+    boolean over(int x, int y, int z) {
+        Float low = lowest.get(square(x, z));
+        return low != null && y + TREE > low;
     }
 
     /** Half way round a wheel from a point on its rim, away from the line. */
@@ -132,7 +158,6 @@ final class Ropeway {
         final float[] z;
         /** How far along each point is, and last, how long the whole loop. */
         final float[] at;
-        final int crates;
         /** Where the way up to the town ends, and where the way back starts. */
         final float top;
         final float back;
@@ -151,19 +176,12 @@ final class Ropeway {
                 at[i] = i == 0 ? 0 : at[i - 1] + (float) Math.sqrt((x[i] - x[i - 1]) * (x[i] - x[i - 1])
                         + (y[i] - y[i - 1]) * (y[i] - y[i - 1]) + (z[i] - z[i - 1]) * (z[i] - z[i - 1]));
             }
-            crates = Math.round(at[n] / CRATES);
             top = at[up - 1];
             back = at[turned];
         }
 
         float length() {
             return at[at.length - 1];
-        }
-
-        /** How far along a crate is. */
-        double along(int crate, double seconds) {
-            double s = (crate * (double) length() / crates + seconds * SPEED) % length();
-            return s < 0 ? s + length() : s;
         }
 
         /** The rope at a distance along: x, y, z, and the way it goes there, level. */
@@ -201,7 +219,7 @@ final class Ropeway {
 
     private static float[] roof(Site s, Spot towards) {
         Spot at = TownPlan.exit(s.plot(), towards, s.floor());
-        return new float[]{at.x(), s.floor() + TownPlan.STATION_ROPE, at.z()};
+        return new float[]{at.x(), s.floor() + TownPlan.STATION_ROPE + RISE, at.z()};
     }
 
     /** One side of the rope: every point moved off the middle, square to the way through it. */

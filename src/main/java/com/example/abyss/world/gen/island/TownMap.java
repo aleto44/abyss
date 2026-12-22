@@ -60,56 +60,95 @@ public final class TownMap {
     public record Way(float[] x, float[] y, float[] z) {
     }
 
-    /** The rope between town and port, and the crates that go round on it for ever: full up to the town, empty back. */
+    /**
+     * The rope between town and port, and the crates that go round with it for ever: goods up to the town, boards back. It stops
+     * each time a crate has come to where it is unloaded, which is at both ends at once, and goes on when that is done.
+     */
     public static final class Rope {
+        /** Seconds a crate is at least at a station's end, and those the crew needs to get the rope going, or to stop it. */
+        private static final double STAND = 14;
+        private static final double EASE = 3;
+
         private final Ropeway.Line line;
         private final int crates;
-        private final double speed;
-        /** Where on the loop a crate is furthest round the wheel, in the town's station and in the port's. */
+        private final double spacing;
+        private final double every;
+        private final double travel;
+        /** Radians the wheels turn for every block of rope. */
+        private final double turn;
+        /** Where on the loop a crate stands in the town's station and in the port's: furthest round the wheel, or a step from there. */
         private final double town;
         private final double port;
 
         private Rope(Ropeway.Line line) {
             this.line = line;
-            crates = line.crates;
+            double length = line.length();
+            // An even number, so that there is one at each end at the same time.
+            crates = 2 * (int) Math.max(1, Math.rint(length / Ropeway.CRATES / 2));
+            spacing = length / crates;
+            double way = spacing / Ropeway.SPEED + EASE;
             // The clock starts over every hour, and by then every crate must have come back to where it was.
-            speed = Math.max(1, Math.round(3600 * Ropeway.SPEED / line.length())) * (double) line.length() / 3600;
-            town = (line.top + line.back) / 2.0;
-            port = line.length() - Math.PI * Ropeway.SIDE / 2;
+            int rounds = (int) Math.max(1, Math.floor(3600 / (crates * (way + STAND))));
+            every = 3600.0 / (rounds * crates);
+            travel = Math.min(every - STAND, Math.max(way, every * 0.6));
+            double far = rounds * length;
+            turn = Math.rint(far / (2 * Math.PI * Ropeway.SIDE)) * 2 * Math.PI / far;
+            double top = (line.top + line.back) / 2.0;
+            double foot = length - Math.PI * Ropeway.SIDE / 2;
+            town = top + (foot - top - length / 2) / 2;
+            port = town + length / 2;
         }
 
         public int crates() {
             return crates;
         }
 
-        /** Seconds between one crate and the next. */
+        /** Seconds from one stop to the next. The clock starts with one. */
         public double every() {
-            return line.length() / crates / speed;
+            return every;
         }
 
-        /** Radians a second that the wheels turn. */
-        public double turning() {
-            return speed / Ropeway.SIDE;
+        /** Seconds the rope stands still each time. */
+        public double stands() {
+            return every - travel;
         }
 
-        /** Seconds until, after the clock's start, the first crate is furthest round the wheel of a station. */
-        public double first(boolean atPort) {
-            return (atPort ? port : town) % (line.length() / crates) / speed;
+        /** Blocks the rope has moved since the clock's start. */
+        private double moved(double seconds) {
+            double k = Math.floor(seconds / every);
+            double t = (seconds - k * every - stands()) / travel;
+            return (k + (t <= 0 ? 0 : eased(t, EASE / travel))) * spacing;
         }
 
-        /** That place on the rope, and the way it goes there: x, y, z, radians. */
+        /** From 0 to 1, getting up to speed over the first {@code a} of the way and slower again over the last. */
+        private static double eased(double t, double a) {
+            double v = 1 / (1 - a);
+            return t < a ? v * t * t / (2 * a) : t > 1 - a ? 1 - v * (1 - t) * (1 - t) / (2 * a) : v * (t - a / 2);
+        }
+
+        /** Radians that the wheels have turned since the clock's start. */
+        public double turned(double seconds) {
+            return moved(seconds) * turn;
+        }
+
+        /** Where crates stand at a station, and the way the rope goes there: x, y, z, radians. */
         public double[] end(boolean atPort) {
             double[] out = new double[4];
             line.point(atPort ? port : town, out);
             return out;
         }
 
-        /** Where a crate hangs from the rope: x, y, z, the way it goes in radians, and whether it is full (1) or empty (0). */
-        public void at(int crate, double seconds, double[] out) {
-            double s = (crate * (double) line.length() / crates + seconds * speed) % line.length();
-            s = s < 0 ? s + line.length() : s;
-            line.point(s, out);
-            out[4] = s < town || s >= port ? 1 : 0;
+        /** What a crate is about. */
+        public enum Leg {UP, AT_TOWN, DOWN, AT_PORT}
+
+        /** Where a crate hangs from the rope: x, y, z and the way it goes in radians. */
+        public Leg at(int crate, double seconds, double[] out) {
+            double from = crate * spacing + moved(seconds);
+            double s = (town + from) % line.length();
+            line.point(s < 0 ? s + line.length() : s, out);
+            long k = Math.floorMod((long) Math.floor(seconds / every) + crate, (long) crates);
+            boolean stands = seconds - Math.floor(seconds / every) * every < stands();
+            return k == 0 && stands ? Leg.AT_TOWN : k == crates / 2 && stands ? Leg.AT_PORT : k < crates / 2 ? Leg.DOWN : Leg.UP;
         }
     }
 
@@ -135,9 +174,9 @@ public final class TownMap {
                 all.add(new Building(p.kind(), p.age(), p.x(), s.floor() + 1, p.z(), p.width(), p.depth(), p.faceX(), p.faceZ(), s.mirrored(), k == 1));
             }
         }
-        // Fields follow the slope: nothing stands on them.
+        // Fields and the cutting follow the slope: nothing stands on them.
         for (Plot p : plan.town().plots()) {
-            if (p.kind() == Kind.FIELD) {
+            if (p.kind().rough()) {
                 all.add(new Building(p.kind(), p.age(), p.x(), p.floor() + 1, p.z(), p.width(), p.depth(), p.faceX(), p.faceZ(), false, false));
             }
         }

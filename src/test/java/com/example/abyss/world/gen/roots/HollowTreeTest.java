@@ -4,12 +4,14 @@ import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The dead tree the shaft runs through, and the canopy: each layer hides the next. */
+@Tag("slow")
 class HollowTreeTest {
 
     private static final int SIZE = VoxelData.SIZE;

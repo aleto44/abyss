@@ -341,11 +341,13 @@ com.example.abyss
 Who lives there and what they do: [`town.md`](../game/town.md#people).
 
 - **Worked out once.** `Life.cast` reads the town as it stands (`TownMap`) on a low-priority thread and gives everybody a `Timeline`:
-  stops (`Stage`, `Townsfolk`, `LiftCrew`), and the way between them. After that where someone is at a time is looked up, so
+  stops (`Stage`, `Townsfolk`, `LiftCrew`, `RopeCrew`, `Timber`, `Carter`, `Delvers`), and the way between them. After that where someone is at a time is looked up, so
   whoever is too far to be seen costs nothing. A place that can't be reached is dropped and listed in `Cast.lost`.
 - **Ways** (`Walks`): a search over the world's own blocks, generated for it, in steps a person can take, with room for the
-  shoulders and head. The streets and paths are a network joined up first, and people take it for the long part of a way.
-- **One clock.** Machines (`Machines`, `Ships`: cars, crates, capstans, ships) are pure functions of the world's time and
+  shoulders and head. The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
+  ways of their own (`Walks.wide`), further from walls and banks, and none over steps. A cart's wheels follow where its puller went,
+  and it tips with the ground.
+- **One clock.** Machines (`Machines`, `Ships`: cars, crates, capstans, the pit saw, ships) are pure functions of the world's time and
   repeat within its hour, so whoever loads a car sees the crate leave as it appears in their arms. People run on the same time less
   what they have been held up by a player in the way.
 - **Ground that moves** (`Decks`, `Mover`): cars, decks and the gangplank carry a player like a raft does (`MovingGround`, `Riding`).
@@ -353,8 +355,8 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
 - **Animals** (`Wild`): by cells of 96 blocks round the player, the same ones each time. Those that walk step on the blocks that are
   there now; birds fly loops or perch.
-- `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, the ships afloat and clear of the
-  jetty, and a player who rides each car down.
+- `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, a seat under whoever sits, the ships afloat and clear of the
+  jetty, the ropeway's crates and the carts through nothing solid, and a player who rides each car down.
 
 ## Distant terrain (`world/lod`, `render/LodMeshes`)
 

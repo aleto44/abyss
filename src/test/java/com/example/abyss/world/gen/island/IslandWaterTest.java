@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.island;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -46,6 +47,7 @@ class IslandWaterTest {
         }
     }
 
+    @Tag("slow")
     @Test
     void aFewLakesFeedAllTheStreamsOfTheTownSlope() {
         for (long seed : new long[]{42L, 7L, -1155869325L}) {
@@ -107,6 +109,7 @@ class IslandWaterTest {
         return c == null ? null : c.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));
     }
 
+    @Tag("slow")
     @Test
     void waterNeverStandsWithItsSideBare() {
         ProceduralGenerator generator = new ProceduralGenerator(42L);

@@ -5,6 +5,7 @@ import com.example.abyss.world.gen.island.TownGround.Site;
 import com.example.abyss.world.gen.island.TownPlan.Kind;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What {@link Town} builds can be lived in: every building can be walked to, and stands in the world as drawn. */
+@Tag("slow")
 class TownTest {
 
     /** The highest step a player walks up without jumping, and further down than one would like. */

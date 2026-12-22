@@ -15,6 +15,8 @@ abstract class Mover {
         double y;
         double z;
         double yaw;
+        /** How far its front is tipped up, in radians. */
+        double tilt;
         /** What it looks like then: the load comes and goes. */
         FineModel model;
         /** Not there at all. */

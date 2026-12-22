@@ -192,16 +192,18 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
     Where that is still a lot of digging the search runs again with those places dearer. It is kept in tiles of 128 blocks,
     each a `TownGround`.
   - `Ropeway` hangs an endless rope between the stations, on timber towers. `TownPlan` picks each station together with
-    its towers, trying other plots until a rope clears the ground on both its sides all the way to the pass. The rope and the crates on
-    it are quarter-block cubes listed by chunk, drawn in distant terrain only in 2-block voxels: a rope is a quarter block thick.
+    its towers, trying other plots until a rope clears the ground on both its sides all the way to the pass. Where a station
+    stands with its back to a slope the ground in front is dug off for the crates (`TownGround.lane`), and no tree grows that would
+    reach them (`Ropeway.over`). The rope and the crates on it are quarter-block cubes listed by chunk, drawn in distant terrain only in 2-block voxels: a rope is a quarter block thick.
     Only the still parts are blocks; the crates move (`life/Machines`).
   - `Lift` finds places for the stations on the lip: every pair of a spot there and one on a ledge below is judged by the
-    ground first, then sounded block by block for room for the platforms, the ropes and the cars, sampled every 0.7 blocks. It draws both
-    platforms, and its path is a `Road` to the nearest street.
+    ground first, then sounded block by block for room for the platforms, the ropes and the cars, sampled every 0.7 blocks. The best 260
+    are kept, and the set of up to three is chosen from them together: one by one, the first took the spot that left no room for
+    others. How far apart they land counts most. It draws both platforms, and its path is a `Road` to the nearest street.
   - `TownMap` is what `life/` reads: every building with its floor and which way it faces, the streets, paths, lifts and stations.
   - Where one street comes in on another's bridge, the rail is left open there (`TownGround.openRails`).
   - `Town` stamps all of it into chunks and into distant voxels. Distant houses are solid; in 2- and 4-block voxels they are
-    `FINE`. From 4 cubes up, a voxel's material is picked by its share of the wall, so frames and windows neither
+    `FINE`, and a roof on posts is not filled (`Model.hollow`). From 4 cubes up, a voxel's material is picked by its share of the wall, so frames and windows neither
     vanish nor take over, and in 8-block voxels and up as many voxels stand as fill what the houses do.
 
   It is worked out on four low-priority threads, started with the game (`Town.prepare`). Chunks wait only for where the
@@ -216,7 +218,9 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   must be smooth around the circle, or it is smeared down the slopes as streaks along the
   fall line. Fine crest detail fades out within 200 blocks of the crest.
 - Trees: one candidate per 7-block cell, a ragged leaf crown on a round trunk of quarter-block
-  cubes that flares at its foot; trees 2–3 thick (Forest Depths) have 3–4 buttress roots running
+  cubes that flares at its foot. On the slopes `IslandShape.forest` says where woods are, and how dense: up to 88% of cells inside, with
+  glades. Inside they grow taller, one in 32 is old and twice as thick, and from about y = 120 to 230 firs take over. `IslandProcessor.trees` lists
+  those in a square, for whoever fells them. In the abyss trees 2–3 thick (Forest Depths) have 3–4 buttress roots running
   out into the ground.
 - Columns are computed on a grid with a border (slopes from the neighbours), once for all the chunks standing on one
   another: `ColumnGrid` shares them between workers, for near and distant chunks alike. It may only hold what follows

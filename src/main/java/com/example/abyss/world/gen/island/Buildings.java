@@ -18,10 +18,10 @@ import static com.example.abyss.world.voxel.VoxelType.*;
  * The age sets the materials: field stone under thatch, plaster in dark frames under tiles, planks
  * under slate, canvas on poles. Doorways stand open, a block and a quarter wide and over two high.
  */
-final class Buildings {
+public final class Buildings {
 
-    /** Cubes from one floor to the next: three blocks and the boards. */
-    private static final int STOREY = 13;
+    /** Cubes from one floor to the next: three and a half blocks and the boards, so that nobody meets a ceiling on the stairs. */
+    static final int STOREY = 15;
     private static final int VARIANTS = 4;
 
     private static final Map<String, Model> DRAWN = new ConcurrentHashMap<>();
@@ -44,7 +44,7 @@ final class Buildings {
         this.rise = rise;
         this.raised = raised && !onArches(kind, age);
         this.salt = kind.ordinal() * 31 + variant;
-        m = new Model(kind.front, kind.deep, kind == Kind.TOWN_HALL ? 46 : kind == Kind.LIGHTHOUSE ? 32 : 20);
+        m = new Model(kind.front, kind.deep, kind == Kind.TOWN_HALL ? 46 : kind == Kind.LIGHTHOUSE ? 32 : 24);
         r = m.width - 1;
         b = m.depth - 1;
     }
@@ -167,8 +167,8 @@ final class Buildings {
             case BAKERY -> bakery();
             case GRANARY -> granary();
             case FARM -> farm();
-            case FIELD -> {
-                // Follows the ground: Town draws it.
+            case FIELD, CUTTING -> {
+                // They follow the ground: Town draws them.
             }
             case HOUSE, LONG_HOUSE, SMALL_HOUSE -> home();
             case TENT -> tent();
@@ -322,11 +322,11 @@ final class Buildings {
     }
 
     private void table(int x0, int z0, int x1, int z1) {
-        m.box(x0, 3, z0, x1, 3, z1, PLANK);
+        m.box(x0, 2, z0, x1, 2, z1, PLANK);
         for (int k = 0; k < 4; k++) {
             int x = (k & 1) == 0 ? x0 : x1;
             int z = k < 2 ? z0 : z1;
-            m.box(x, 0, z, x, 2, z, TIMBER);
+            m.box(x, 0, z, x, 1, z, TIMBER);
         }
     }
 
@@ -364,18 +364,68 @@ final class Buildings {
         }
     }
 
-    /** Stairs up along the right wall, from the front, to the floor above, and the hole they come up through. */
+    /** Stairs up along the right wall to the floor above, and the hole they come up through, open over all of them. */
     private void stairs(Walls w, int storey) {
         int y0 = storey * STOREY;
         int x = w.x1 - 6;
         // Every other flight runs the other way, so one doesn't come up under the next.
         boolean turn = (storey & 1) == 1;
-        int from = turn ? w.z1 - 4 : w.z0 + 4;
+        int from = turn ? w.z1 - 6 : w.z0 + 6;
         int way = turn ? -1 : 1;
-        m.box(x, y0 + STOREY - 1, Math.min(from + way * 2, from + way * STOREY), x + 4, y0 + STOREY - 1,
-                Math.max(from + way * 2, from + way * STOREY), AIR);
+        int last = from + way * (STOREY - 1);
+        m.box(x, y0 + STOREY - 1, Math.min(from, last), x + 4, y0 + STOREY - 1, Math.max(from, last), AIR);
         for (int k = 0; k < STOREY; k++) {
             m.box(x, y0 + Math.max(0, k - 1), from + way * k, x + 4, y0 + k, from + way * k, TIMBER);
+        }
+    }
+
+    /**
+     * Steps winding up inside a round tower, each a wedge from the post in the middle to the wall, to a floor whose top is at
+     * {@code top}. The floor is open over the last of them. Only what is hollow is filled.
+     *
+     * @param start the direction the lowest step is in
+     * @param every cubes up for each time round
+     */
+    private void winding(float cx, float cz, float radius, float post, int top, double start, int every, VoxelType floor) {
+        m.round(cx, cz, post, 0, top - 1, 0, (x, y, z) -> TIMBER);
+        int r = (int) Math.ceil(radius);
+        for (int z = (int) cz - r; z <= cz + r; z++) {
+            for (int x = (int) cx - r; x <= cx + r; x++) {
+                double d = Math.hypot(x - cx, z - cz);
+                if (d > radius || d <= post) {
+                    continue;
+                }
+                double round = (Math.atan2(z - cz, x - cx) - start) / (2 * Math.PI);
+                round -= Math.floor(round);
+                int highest = 0;
+                for (int n = 0; every * (round + n) < top; n++) {
+                    highest = (int) (every * (round + n));
+                    for (int y = Math.max(0, highest - 1); y <= highest; y++) {
+                        inside(x, y, z, PLANK);
+                    }
+                }
+                boolean open = top - highest <= HEADROOM;
+                for (int y = top - 2; y < top && !open; y++) {
+                    inside(x, y, z, floor);
+                }
+            }
+        }
+    }
+
+    /** Cubes over a stair that nothing is built in: whoever climbs is over seven tall. */
+    private static final int HEADROOM = 15;
+
+    private void inside(int x, int y, int z, VoxelType type) {
+        if (m.at(x, y, z) == AIR.id()) {
+            m.set(x, y, z, type);
+        }
+    }
+
+    /** A bench to sit on, its seat as high as a knee. */
+    private void bench(int x0, int z, int x1) {
+        m.box(x0, 1, z, x1, 1, z + 2, PLANK);
+        for (int x : new int[]{x0 + 1, x1 - 1}) {
+            m.box(x, 0, z, x, 0, z + 2, TIMBER);
         }
     }
 
@@ -430,6 +480,7 @@ final class Buildings {
         for (int z : new int[]{z0, z1 - 1}) {
             m.box(x0, tall, z, x1, tall, z + 1, TIMBER);
         }
+        m.hollow = true;
         return m.gable(x0, z0, x1, z1, tall + 1, ridgeAlongX, pitch, 3, skin, this::boards);
     }
 
@@ -437,16 +488,18 @@ final class Buildings {
 
     private void home() {
         boolean small = kind == Kind.SMALL_HOUSE;
-        int storeys = age == Age.PLASTER && !small || age == Age.PLANK && salt % 4 == 1 ? 2 : 1;
+        int storeys = !small && (age == Age.PLASTER || age == Age.PLANK && salt % 4 == 1) ? 2 : 1;
         // Thatch and slate shed rain at different slopes, and the ridge follows the longer side or faces the street.
         float pitch = age == Age.FIELD_STONE ? 1.1f : age == Age.PLASTER ? 0.95f : 0.7f;
         boolean along = kind == Kind.LONG_HOUSE || salt % 2 == 0;
         Walls w = house(3, 3, r - 3, b - 3 - salt % 3, storeys, along, pitch);
         int back = w.z1 - 2;
         hearth(w, (w.z0 + w.z1) / 2 + 2, w.top + 3);
-        table((r + 1) / 2 - 1, back - 9, (r + 1) / 2 + 4, back - 5);
-        stool((r + 1) / 2, back - 3);
-        stool((r + 1) / 2 + 2, back - 12);
+        // The table under the front window, out of the way.
+        int table = kind == Kind.LONG_HOUSE ? 10 : 6;
+        table(w.x0 + 3, w.z0 + 3, w.x0 + 3 + table, w.z0 + 6);
+        stool(w.x0 + 4, w.z0 + 8);
+        stool(w.x0 + 1 + table, w.z0 + 8);
         VoxelType blanket = new VoxelType[]{CLOTH, SLATE, MOSS, OCHRE}[salt % 4];
         if (storeys > 1) {
             stairs(w, 0);
@@ -471,17 +524,17 @@ final class Buildings {
         m.box(x0 + 1, -1, 4, x1 - 1, -1, b - 3, salt % 2 == 0 ? CANVAS : PLANK);
         for (int z = 3; z <= b - 2; z++) {
             for (int x = x0; x <= x1; x++) {
-                int top = 11 - Math.round(1.05f * Math.abs(x - mid));
+                int top = 13 - Math.round(1.05f * Math.abs(x - mid));
                 boolean closed = z >= b - 3;
                 for (int y = 0; y <= top; y++) {
                     m.set(x, y, z, y > top - 2 || closed ? (hash(x / 4, y / 4, z / 5) < 90 ? CLOTH : CANVAS) : AIR);
                 }
             }
         }
-        m.box(mid, 0, 2, mid, 13, 2, TIMBER);
-        m.box(mid, 12, 2, mid, 12, b - 2, TIMBER);
-        m.box(mid - 5, 0, 8, mid - 3, 1, 16, salt % 3 == 0 ? CLOTH : MOSS);
-        crate(mid + 3, 0, 12, 3);
+        m.box(mid, 0, 2, mid, 15, 2, TIMBER);
+        m.box(mid, 14, 2, mid, 14, b - 2, TIMBER);
+        m.box(mid - 8, 0, 11, mid - 5, 1, 19, salt % 3 == 0 ? CLOTH : MOSS);
+        crate(mid + 4, 0, 16, 3);
         // A cold ring of stones, or one still burning.
         for (int k = 0; k < 8; k++) {
             m.set(r - 2 + (int) Math.round(2 * Math.cos(k * 0.785)), 0, 1 + (int) Math.round(2 * Math.sin(k * 0.785)), COBBLE);
@@ -492,8 +545,9 @@ final class Buildings {
     private void farm() {
         Walls w = house(3, 3, r - 3, b - 4, 1, true, 1.15f);
         hearth(w, 14, w.top + 3);
-        table(r / 2 - 4, b - 14, r / 2 + 3, b - 10);
-        stool(r / 2 - 2, b - 16);
+        table(w.x1 - 14, w.z0 + 3, w.x1 - 5, w.z0 + 6);
+        stool(w.x1 - 12, w.z0 + 8);
+        stool(w.x1 - 7, w.z0 + 8);
         bed(w.x1 - 5, 0, b - 15, CLOTH);
         bed(w.x1 - 10, 0, b - 15, MOSS);
         shelves(w.x0 + 8, w.x0 + 14, w.z1 - 2);
@@ -513,12 +567,12 @@ final class Buildings {
         m.box(w.x0 + 12, 0, back - 8, w.x1 - 12, 4, back - 6, (x, y, z) -> y == 4 ? PLANK : boards(x, y, z));
         shelves(w.x0 + 12, w.x1 - 12, back);
         barrel(w.x1 - 11, 0, back - 4);
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < (r > 60 ? 3 : 2); k++) {
             int x = w.x0 + 12 + k * 14;
             table(x, w.z0 + 13, x + 5, w.z0 + 17);
             stool(x - 3, w.z0 + 14);
             stool(x + 7, w.z0 + 14);
-            m.set(x + 2, 4, w.z0 + 15, LAMP);
+            m.set(x + 2, 3, w.z0 + 15, LAMP);
         }
         for (int s = 0; s < storeys - 1; s++) {
             stairs(w, s);
@@ -531,11 +585,8 @@ final class Buildings {
             bed(wall + 6, y, back - 8, OCHRE);
         }
         sign(w.x1 - 4, 13, w.z0, kind == Kind.INN ? CLOTH : SLATE);
-        for (int x : new int[]{w.x0 + 3, w.x1 - 14}) {
-            m.box(x, 2, 1, x + 8, 2, 2, PLANK);
-            m.box(x + 1, 0, 1, x + 1, 1, 2, TIMBER);
-            m.box(x + 7, 0, 1, x + 7, 1, 2, TIMBER);
-        }
+        bench(w.x0 + 3, 1, w.x0 + 11);
+        bench(w.x1 - 14, 1, w.x1 - 6);
     }
 
     private void shop() {
@@ -578,25 +629,26 @@ final class Buildings {
 
     private void mapHouse() {
         Walls w = house(3, 3, r - 3, b - 3, 1, true, 0.8f);
-        table(r / 2 - 5, b - 17, r / 2 + 4, b - 11);
-        m.box(r / 2 - 4, 4, b - 16, r / 2 + 3, 4, b - 12, (x, y, z) -> hash(x, 1, z) < 160 ? OCHRE : CANVAS);
-        shelves(w.x0 + 3, w.x1 - 3, w.z1 - 2);
+        table(w.x0 + 9, 22, w.x0 + 18, 28);
+        m.box(w.x0 + 10, 3, 23, w.x0 + 17, 3, 27, (x, y, z) -> hash(x, 1, z) < 160 ? OCHRE : CANVAS);
         // The tower they watch the sky from, on the back corner.
-        float cx = r - 8.5f;
-        float cz = b - 8.5f;
-        m.round(cx, cz, 8, 0, 34, 2, this::stone);
-        m.box((int) cx - 9, 0, (int) cz - 2, (int) cx - 5, 9, (int) cz + 2, AIR);
-        for (int k = 0; k < 34; k++) {
-            // A stair winding up inside.
-            double a = k * 0.42 + 2.6;
-            m.beam(cx, k, cz, cx + (float) Math.cos(a) * 5, k, cz + (float) Math.sin(a) * 5, 1f, TIMBER);
+        float cx = r - 10.5f;
+        float cz = b - 10.5f;
+        shelves(w.x0 + 3, (int) cx - 13, w.z1 - 2);
+        int tall = 40;
+        m.round(cx, cz, 10.5f, 0, tall - 1, 2, this::stone);
+        m.box((int) cx - 11, 0, (int) cz - 2, (int) cx - 7, 9, (int) cz + 2, AIR);
+        m.round(cx, cz, 11.5f, tall - 2, tall, 2.5f, (x, y, z) -> TIMBER);
+        winding(cx, cz, 9, 1.2f, tall, Math.PI + 0.35, 30, TIMBER);
+        for (int y = 14; y < tall - 6; y += 9) {
+            m.box((int) cx + 7, y, (int) cz, (int) cx + 11, y + 3, (int) cz + 1, (a, c, d) -> m.at(a, c, d) == AIR.id() || m.empty(a, c, d) ? null : GLASS);
         }
-        m.round(cx, cz, 9, 35, 36, 0, (x, y, z) -> TIMBER);
-        m.box((int) cx - 9, 37, (int) cz - 9, (int) cx + 9, 46, (int) cz + 9, (x, y, z) -> {
-            double d = Math.sqrt((x - cx) * (x - cx) + (y - 37) * (y - 37) + (z - cz) * (z - cz));
-            return d > 8.2 ? null : d < 7 ? AIR : (x - (int) cx) % 4 == 0 ? IRON : GLASS;
+        m.box((int) cx - 11, tall + 1, (int) cz - 11, (int) cx + 11, tall + 13, (int) cz + 11, (x, y, z) -> {
+            double d = Math.sqrt((x - cx) * (x - cx) + (y - tall - 1) * (y - tall - 1) + (z - cz) * (z - cz));
+            return d > 10.8 ? null : d < 9.6 ? AIR : (x - (int) cx) % 4 == 0 ? IRON : GLASS;
         });
-        m.beam(cx, 38, cz, cx + 5, 44, cz - 6, 1, GOLD);
+        m.beam(cx, tall, cz, cx, tall + 7, cz, 0.8f, IRON);
+        m.beam(cx - 1, tall + 7, cz + 1, cx + 4, tall + 11, cz - 4, 0.9f, GOLD);
     }
 
     private void smithy() {
@@ -627,20 +679,62 @@ final class Buildings {
         m.box(x, y - 2, z, x, y - 1, z, LAMP);
     }
 
+    /**
+     * The timber yard: logs come in at the front and lie in a pile, two people saw them into boards in the shed, one over the log
+     * and one under it, and the boards dry in stacks beside it.
+     */
     private void sawmill() {
-        shed(3, 3, r - 3, b - 3, 14, true, 0.6f, this::boards);
-        // A log halfway through the saw.
-        m.box(8, 0, 15, r - 8, 3, 21, (x, y, z) -> y == 3 || x % 12 < 2 ? TIMBER : null);
-        m.beam(6, 6, 18, r - 16, 6, 18, 2.4f, WOOD);
-        m.box(r - 16, 4, 16, r - 8, 6, 20, (x, y, z) -> y % 2 == 0 ? PLANK : null);
-        m.box(r / 2 - 6, 3, 18, r / 2 + 6, 14, 18, (x, y, z) -> Math.hypot(x - r / 2.0, y - 7) < 5.5 ? IRON : null);
-        for (int k = 0; k < 4; k++) {
-            m.box(6, k * 2, b - 10, 26, k * 2, b - 5, (x, y, z) -> z % 3 == 0 ? null : PLANK);
+        m.box(0, -4, 0, r, -1, b, (x, y, z) -> hash(x / 3, 1, z / 3) < 420 ? DIRT : hash(x, 2, z) < 160 ? PLANK : RUBBLE);
+        shed(30, 14, r - 2, b - 4, 24, true, 0.55f, this::slate);
+        // The log on its trestles, over the head of whoever saws from below; half of it is boards already.
+        for (int x : new int[]{35, SAW - 5, SAW + 6, r - 8}) {
+            m.beam(x, 0, SAW_LINE - 5, x, 8, SAW_LINE - 3, 0.9f, TIMBER);
+            m.beam(x, 0, SAW_LINE + 5, x, 8, SAW_LINE + 3, 0.9f, TIMBER);
+            m.box(x, 7, SAW_LINE - 4, x + 1, 8, SAW_LINE + 4, TIMBER);
         }
-        for (int k = 0; k < 5; k++) {
-            m.beam(30 + (k % 3) * 4 + (k / 3) * 2, 1.5f + (k / 3) * 3.5f, 5, 30 + (k % 3) * 4 + (k / 3) * 2, 1.5f + (k / 3) * 3.5f, 11, 1.8f, WOOD);
+        m.beam(34, 11, SAW_LINE, SAW, 11, SAW_LINE, 2.3f, WOOD);
+        m.box(SAW + 1, 9, SAW_LINE - 2, r - 6, 13, SAW_LINE + 2, (x, y, z) -> z == SAW_LINE ? null : PLANK);
+        m.box(SAW + 1, 13, SAW_LINE, r - 6, 13, SAW_LINE, PLANK);
+        // Steps up to a stage beside it.
+        m.box(36, 12, SAW_LINE + 6, r - 6, 13, SAW_LINE + 9, PLANK);
+        for (int x : new int[]{37, SAW, r - 7}) {
+            m.box(x, 0, SAW_LINE + 9, x, 11, SAW_LINE + 9, TIMBER);
         }
+        for (int k = 0; k < 14; k++) {
+            m.box(37 + k, Math.max(0, k - 1), SAW_LINE + 10, 37 + k, k, SAW_LINE + 14, TIMBER);
+        }
+        // Where the clerk counts it all.
+        table(34, 17, 41, 20);
+        m.box(35, 3, 18, 38, 3, 19, CANVAS);
+        lamp(38, 23, 17);
+        // Logs as they came, behind pegs.
+        for (int k = 0; k < 12; k++) {
+            int row = k < 5 ? 0 : k < 9 ? 1 : 2;
+            int in = k - (row == 0 ? 0 : row == 1 ? 5 : 9);
+            float z = 6 + in * 4.4f + row * 2.2f;
+            m.beam(5 + hash(k, 3, 3) % 3, 2 + row * 3.8f, z, 23 + hash(k, 4, 3) % 4, 2 + row * 3.8f, z, 2.1f, WOOD);
+        }
+        for (int x : new int[]{8, 21}) {
+            m.box(x, 0, 3, x, 6, 3, TIMBER);
+            m.box(x, 0, 26, x, 6, 26, TIMBER);
+        }
+        // Boards drying, with sticks between the layers for the air.
+        for (int stack = 0; stack < 2; stack++) {
+            int z0 = 32 + stack * 11;
+            int tall = 4 + hash(stack, 5, 5) % 3;
+            for (int k = 0; k < tall; k++) {
+                m.box(5, k * 2 + 1, z0, 25, k * 2 + 1, z0 + 7, (x, y, z) -> (z - z0) % 3 == 2 ? null : PLANK);
+                for (int x : new int[]{7, 15, 23}) {
+                    m.box(x, k * 2, z0, x, k * 2, z0 + 7, TIMBER);
+                }
+            }
+        }
+        sign(33, 22, 16, PLANK);
     }
+
+    /** Where the saw cuts: along the front, and back from it. */
+    public static final int SAW = 50;
+    public static final int SAW_LINE = 30;
 
     private void washHouse() {
         shed(2, 2, r - 2, b - 2, 12, true, 0.7f, (x, y, z) -> TILE);
@@ -719,26 +813,34 @@ final class Buildings {
         int top = shed(2, 2, r - 2, b - 2, 24, false, 0.55f, this::slate);
         m.box(2, 0, 2, 3, 12, b - 2, this::boards);
         m.box(r - 3, 0, 2, r - 2, 12, b - 2, this::boards);
-        // The great wheel lies flat under the roof, turned by people walking its bars round; Ropeway hangs the rope.
+        // The great wheel lies flat under the roof, turned by people walking its bars round; Ropeway hangs the rope. Wheel
+        // and bars turn, so they are drawn with those who push them (life/Machines).
         float cx = r / 2f;
         float cz = b / 2f;
-        m.round(cx, cz, 14, 19, 21, 0, (x, y, z) -> {
-            double d = Math.hypot(x - cx, z - cz);
-            return d > 11.5 || Math.abs(x - cx) < 1.2 || Math.abs(z - cz) < 1.2 ? IRON : null;
-        });
         m.box((int) cx - 1, 0, (int) cz - 1, (int) cx + 1, top - 4, (int) cz + 1, TIMBER);
-        // The bars turn with those who push them, so they are drawn with them (life/Machines). What waits is stacked
-        // no higher than the crates on the rope pass over it.
-        for (int k = 0; k < 6; k++) {
-            crate(k < 3 ? 5 : r - 8, 0, 6 + (k % 3) * 5, 3);
+        m.box(4, 22, (int) cz - 1, r - 4, 24, (int) cz + 1, TIMBER);
+        // What waits: goods along one wall, boards along the other, at both ends and well clear of the crates that go round.
+        for (int end = 0; end < 2; end++) {
+            for (int k = 0; k < 4; k++) {
+                int z = 5 + (k % 3) * 5;
+                crate(5, k / 3 * 4, end == 0 ? z : b - 3 - z, 3);
+            }
+            for (int k = 0; k < 3; k++) {
+                int z = 4;
+                int y = k * 2;
+                m.box(r - 10 + k, y, end == 0 ? z : b - z - 14, r - 5, y, end == 0 ? z + 14 : b - z, (x, c, d) -> (x & 1) == 0 ? PLANK : DEADWOOD);
+                m.box(r - 9 + k, y + 1, end == 0 ? z + 3 : b - z - 3, r - 6, y + 1, end == 0 ? z + 3 : b - z - 3, TIMBER);
+                m.box(r - 9 + k, y + 1, end == 0 ? z + 11 : b - z - 11, r - 6, y + 1, end == 0 ? z + 11 : b - z - 11, TIMBER);
+            }
         }
-        lamp(10, 23, 5);
-        lamp(r - 10, 23, 5);
+        lamp(12, 23, 6);
+        lamp(r - 12, 23, b - 6);
     }
 
     private void wallOfNames() {
         // Laid by many hands: its top was never level.
-        m.box(1, -4, 6, r - 1, 24, 10, (x, y, z) -> {
+        int z0 = b - 9;
+        m.box(1, -4, z0, r - 1, 24, z0 + 4, (x, y, z) -> {
             double top = 21 + 2.5 * Math.sin(x * 0.11 + salt) - Math.abs(x - r / 2.0) * 0.09;
             if (y > top) {
                 return null;
@@ -747,17 +849,24 @@ final class Buildings {
                 return MOSS;
             }
             // Names cut in rows, darker than the face.
-            boolean face = z == 6 && y > 3 && y < 18 && y % 3 != 0 && x % 11 != 0;
+            boolean face = z == z0 && y > 3 && y < 18 && y % 3 != 0 && x % 11 != 0;
             return face && hash(x / 2, y / 3, 9) < 560 ? SHALE : STONE;
         });
-        m.box(0, -1, 0, r, -1, 5, this::stone);
-        for (int k = 0; k < 9; k++) {
+        m.box(0, -1, 0, r, -1, z0 - 1, this::stone);
+        for (int k = 0; k < 10; k++) {
             int x = 4 + k * 7;
-            m.box(x, 0, 4, x + 1, 0, 5, STONE);
-            m.set(x, 1, 5, k % 4 == 1 ? IRON : LAMP);
+            m.box(x, 0, z0 - 2, x + 1, 0, z0 - 1, STONE);
+            m.set(x, 1, z0 - 1, k % 4 == 1 ? IRON : LAMP);
         }
-        m.box(r / 2 - 5, 0, 1, r / 2 + 5, 2, 2, (x, y, z) -> y == 2 || Math.abs(x - r / 2) == 5 ? PLANK : null);
+        // Benches well back from it, in two rows, those behind looking between those in front.
+        for (int k = 0; k < 5; k++) {
+            int x = WALL_BENCHES[k][0];
+            bench(x - 6, WALL_BENCHES[k][1], x + 6);
+        }
     }
+
+    /** The middle of each bench at the Wall of Names, and how far back from the front it stands. */
+    public static final int[][] WALL_BENCHES = {{12, 13}, {36, 13}, {59, 13}, {24, 4}, {48, 4}};
 
     // ------------------------------------------------------------------ open ground
 
@@ -883,7 +992,7 @@ final class Buildings {
         Walls w = house(3, 3, r - 3, b - 3, 2, true, 0.8f);
         int back = w.z1 - 2;
         table(w.x0 + 7, back - 9, w.x0 + 16, back - 5);
-        m.box(w.x0 + 9, 4, back - 8, w.x0 + 13, 4, back - 6, CANVAS);
+        m.box(w.x0 + 9, 3, back - 8, w.x0 + 13, 3, back - 6, CANVAS);
         shelves(w.x0 + 4, w.x1 - 9, back);
         stairs(w, 0);
         chimney(w.x0 + 2, w.z1 - 6, STOREY, w.top + 2);
@@ -959,31 +1068,29 @@ final class Buildings {
         int tall = 88;
         m.box(0, 0, 0, r, tall, b, (x, y, z) -> {
             double d = Math.hypot(x - c, z - c);
-            double out = 14.5 - y * 0.055;
+            double out = 18 - y * 0.055;
             return d > out ? null : d < out - 2.5 ? AIR : y / 18 % 2 == 1 ? CLOTH : y < 4 ? stone(x, y, z) : PLASTER;
         });
-        for (int k = 0; k < tall - 1; k++) {
-            // Steps round the inside, wide enough to climb, with a post in the middle.
-            double a = k * 0.13 - 1.2;
-            for (int q = 2; q < 9; q++) {
-                for (int w = -1; w <= 1; w++) {
-                    double at = a + w * 0.12;
-                    m.set((int) Math.round(c + Math.cos(at) * q), k, (int) Math.round(c + Math.sin(at) * q), PLANK);
-                }
-            }
-        }
-        m.round(c, c, 1.6f, 0, tall, 0, (x, y, z) -> TIMBER);
         doorway((int) c, 0);
         m.box((int) c - 2, 0, 0, (int) c + 2, 9, 5, AIR);
         // The lamp room: a gallery, panes, the light, a cap.
-        m.round(c, c, 13, tall, tall + 1, 0, (x, y, z) -> Math.hypot(x - c, z - c) < 8 && Math.atan2(z - c, x - c) > 1.4 ? AIR : TIMBER);
-        m.round(c, c, 13, tall + 2, tall + 5, 1, (x, y, z) -> y == tall + 5 || (x + z) % 4 == 0 ? IRON : null);
-        m.round(c, c, 8, tall + 2, tall + 14, 1.2f, (x, y, z) -> (x - (int) c) % 5 == 0 && z != (int) c ? IRON : GLASS);
-        m.round(c, c, 3, tall + 4, tall + 10, 0, (x, y, z) -> LAMP);
-        for (int k = 0; k < 9; k++) {
-            m.round(c, c, 10 - k * 1.1f, tall + 15 + k, tall + 15 + k, 0, (x, y, z) -> TILE);
+        m.round(c, c, 16.5f, tall, tall + 1, 0, (x, y, z) -> Math.hypot(x - c, z - c) < 10.7 ? AIR : TIMBER);
+        winding(c, c, 15.5f, 1.6f, tall + 2, -Math.PI / 2 + 0.3, 32, TIMBER);
+        for (int k = 0; k < 4; k++) {
+            // A window over every half turn, to see the steps by.
+            int y = 16 + k * 18;
+            int side = k % 2 == 0 ? 1 : -1;
+            m.box((int) c - 1, y, (int) c + side * 12 - 6, (int) c + 1, y + 4, (int) c + side * 12 + 6, (a, d, z) ->
+                    m.at(a, d, z) == PLASTER.id() || m.at(a, d, z) == CLOTH.id() ? GLASS : null);
         }
-        m.round(c, c, 1.6f, tall + 24, tall + 26, 0, (x, y, z) -> GOLD);
+        m.round(c, c, 16.5f, tall + 2, tall + 5, 1, (x, y, z) -> y == tall + 5 || (x + z) % 4 == 0 ? IRON : null);
+        m.round(c, c, 11, tall + 2, tall + 14, 1.2f, (x, y, z) -> (x - (int) c) % 5 == 0 && z != (int) c ? IRON : GLASS);
+        m.box((int) c + 8, tall + 2, (int) c - 2, (int) c + 12, tall + 11, (int) c + 2, AIR);
+        m.round(c, c, 3, tall + 2, tall + 10, 0, (x, y, z) -> y < tall + 4 ? IRON : LAMP);
+        for (int k = 0; k < 10; k++) {
+            m.round(c, c, 13 - k * 1.3f, tall + 15 + k, tall + 15 + k, 0, (x, y, z) -> TILE);
+        }
+        m.round(c, c, 1.6f, tall + 25, tall + 27, 0, (x, y, z) -> GOLD);
     }
 
     // ------------------------------------------------------------------ the town hall

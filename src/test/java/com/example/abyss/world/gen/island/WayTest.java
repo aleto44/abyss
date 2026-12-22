@@ -4,6 +4,7 @@ import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -15,6 +16,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The path and the ropeway between the town and the port, looked at in the blocks they are made of. */
+@Tag("slow")
 class WayTest {
 
     /** A step a player walks up without jumping, and one a cart is pulled over. */

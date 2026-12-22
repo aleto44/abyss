@@ -38,6 +38,7 @@ final class Cast {
     final TownMap map;
     final Walks walks;
     final Random random;
+    final long seed;
     final List<Person> people = new ArrayList<>();
     /** Ways looked for and not found, for tests. */
     final List<String> lost = new ArrayList<>();
@@ -48,6 +49,7 @@ final class Cast {
     Cast(TownMap map, Walks walks, long seed) {
         this.map = map;
         this.walks = walks;
+        this.seed = seed;
         random = new Random(seed * 31 + 7);
     }
 
@@ -101,11 +103,18 @@ final class Cast {
     Timeline line(String role, double speed, List<Stop> stops) {
         List<Stop> can = new ArrayList<>();
         List<Long> feet = new ArrayList<>();
+        boolean loose = false; // so far only somewhere that may as well be left out
         for (Stop s : stops) {
             long at = walks.stand(s.x, s.y, s.z, 2.2);
+            if (loose && can.size() == 1 && at >= 0 && !anywhere.contains(s.x) && route(feet.getLast(), at) == null) {
+                // Nobody gets out of there: it goes, not the place that matters.
+                can.clear();
+                feet.clear();
+            }
             if (at < 0 && !anywhere.contains(s.x)) {
                 lost.add(role + ": nowhere to stand at " + (int) s.x + ", " + (int) s.y + ", " + (int) s.z + " for " + s.doing);
             } else if (at >= 0 && (can.isEmpty() || route(feet.getLast(), at) != null)) {
+                loose = can.isEmpty() && anywhere.contains(s.x);
                 can.add(settled(s, at));
                 feet.add(at);
             } else if (!anywhere.contains(s.x)) {
@@ -170,7 +179,7 @@ final class Cast {
 
     private static double pace(Held load) {
         return load == null ? 1 : switch (load) {
-            case CRATE, CHEST, SACK, PACK, YOKE, BOARDS -> 0.82;
+            case CRATE, CHEST, SACK, PACK, YOKE, BOARDS, LOG -> 0.82;
             case TRAY -> 0.7;
             default -> 0.95;
         };

@@ -510,7 +510,7 @@ public final class IslandSites {
                 float pz1 = a.z + (b.z - a.z) * t;
                 peak[i] = Math.max(peak[i], land.at(px1, pz1));
                 // The two sides of the rope hang either side of the line.
-                for (int side = -4; low && side <= 4; side += 8) {
+                for (int side = -5; low && side <= 5; side += 10) {
                     peak[i] = Math.max(peak[i], land.at(px1 - (float) ((b.z - a.z) / (n * along)) * side, pz1 + (float) ((b.x - a.x) / (n * along)) * side));
                 }
             }

@@ -129,7 +129,7 @@ public final class SiteMaps {
     }
 
     private static void spreadPlaces(String name, List<Place> places) {
-        spreadOf(name + ", buildings", places, p -> p.plots().stream().filter(b -> !b.kind().open && b.kind() != Kind.FIELD).count());
+        spreadOf(name + ", buildings", places, p -> p.plots().stream().filter(b -> !b.kind().open && !b.kind().rough()).count());
         spreadOf(name + ", streets", places, p -> p.streets().size());
         spreadOf(name + ", steepest 24", places, p -> p.streets().stream().filter(t -> !t.name().equals("Steps") && !t.name().equals("Light Path"))
                 .mapToDouble(t -> steepest(t.path(), 24)).max().orElse(0));
@@ -345,7 +345,7 @@ public final class SiteMaps {
             int z = (p.z() - z0) * CLOSE;
             int w = p.width() * CLOSE;
             int d = p.depth() * CLOSE;
-            g.setColor(new Color(p.kind().open ? 0xE9D6A0 : p.kind() == Kind.FIELD ? 0xC9B24A : p.kind() == Kind.TOWN_HALL ? 0xE0A92E
+            g.setColor(new Color(p.kind().open ? 0xE9D6A0 : p.kind() == Kind.CUTTING ? 0x6E8B3D : p.kind() == Kind.FIELD ? 0xC9B24A : p.kind() == Kind.TOWN_HALL ? 0xE0A92E
                     : switch (p.age()) {
                         case FIELD_STONE -> 0x8D9199;
                         case PLASTER -> 0xD98C6A;
@@ -355,7 +355,7 @@ public final class SiteMaps {
             g.fillRect(x, z, w, d);
             g.setColor(Color.DARK_GRAY);
             g.drawRect(x, z, w, d);
-            if (!p.kind().open && p.kind() != Kind.FIELD) {
+            if (!p.kind().open && !p.kind().rough()) {
                 g.setColor(Color.BLACK);
                 g.fillRect(x + w / 2 - 2 + p.faceX() * (w / 2 - 2), z + d / 2 - 2 + p.faceZ() * (d / 2 - 2), 5, 5);
             }

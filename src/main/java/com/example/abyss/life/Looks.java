@@ -58,7 +58,16 @@ final class Looks {
     }
 
     static Look sawyer(int dice) {
-        return body(Look.of(pick(new int[]{0x9a4a3a, GREEN, 0x6f8894}, dice, 5), 0x4b443a), dice).size(1.12f, 1.02f).shortSleeves().boots(LEATHER, true).holds(Held.SAW, Held.BOARDS);
+        return body(Look.of(pick(new int[]{0x9a4a3a, GREEN, 0x6f8894}, dice, 5), 0x4b443a), dice).size(1.12f, 1.02f).shortSleeves().boots(LEATHER, true).holds(Held.BOARDS, Held.LOG);
+    }
+
+    static Look lumberjack(int dice) {
+        return body(Look.of(pick(new int[]{0x9a4a3a, GREEN, OCHRE}, dice, 30), 0x3f4540), dice).size(1.14f, 1.02f).boots(BOOT, true)
+                .hat((dice & 2) == 0 ? "woolly" : "flat", (dice & 2) == 0 ? RED : 0x3e4a52).holds(Held.AXE, Held.LOG);
+    }
+
+    static Look timberMaster() {
+        return Look.of(GREEN, 0x4b443a).size(1.06f, 1).skin(SKIN_TAN).hair(HAIR_GREY, "braid").coat(0x5a4c38, 14).hat("wide", LEATHER2).belt(GOLD2).holds(Held.LEDGER, Held.QUILL);
     }
 
     static Look washer(int dice) {
@@ -102,7 +111,7 @@ final class Looks {
 
     static Look delver(int dice) {
         Look l = body(Look.of(SHIRT, TROUSER), dice).coat(pick(new int[]{0x4a6662, 0x6a4a34, 0x5a5f4a, 0x74502f}, dice, 9), 18).boots(BOOT, true)
-                .scarf(pick(new int[]{SCARF, OCHRE, TEALCLOTH, PURPLE}, dice, 10)).holds(Held.MUG, Held.PACK, Held.FIND);
+                .scarf(pick(new int[]{SCARF, OCHRE, TEALCLOTH, PURPLE}, dice, 10)).holds(Held.MUG, Held.PACK, Held.FIND, Held.PICK);
         l.glove = 0x4a3426;
         l.cuff = LEATHER;
         l.barkArm = dice % 5 == 0;
@@ -141,11 +150,11 @@ final class Looks {
     }
 
     static Look docker(int dice) {
-        return body(Look.of(pick(TOPS, dice, 15), 0x3f4540), dice).size(1.12f, 1.01f).shortSleeves().hat((dice & 3) == 0 ? "flat" : null, 0x3e4a52).holds(Held.CRATE, Held.SACK);
+        return body(Look.of(pick(TOPS, dice, 15), 0x3f4540), dice).size(1.12f, 1.01f).shortSleeves().hat((dice & 3) == 0 ? "flat" : null, 0x3e4a52).holds(Held.CRATE, Held.SACK, Held.BOARDS);
     }
 
     static Look porter(int dice) {
-        return body(Look.of(pick(TOPS, dice, 16), TROUSER), dice).boots(LEATHER, true).hat((dice & 1) == 0 ? "wide" : null, THATCH).scarf(SCARF).holds(Held.PACK, Held.SACK, Held.YOKE, Held.CHEST, Held.CRATE);
+        return body(Look.of(pick(TOPS, dice, 16), TROUSER), dice).boots(LEATHER, true).hat((dice & 1) == 0 ? "wide" : null, THATCH).scarf(SCARF).holds(Held.PACK, Held.SACK, Held.YOKE, Held.CHEST, Held.CRATE, Held.LOG, Held.BOARDS);
     }
 
     static Look builder(int dice) {
