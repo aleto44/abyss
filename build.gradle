@@ -169,10 +169,23 @@ tasks.register('distantViews', JavaExec) {
     }
 }
 
+// Three sizes of run (docs/engine/checking.md, "Which tests to run"):
+//   ./gradlew test --tests '*PlayerPhysicsTest'   only what a change touches, slow ones included if named
+//   ./gradlew test                                everything not tagged "slow"
+//   ./gradlew test -Pall                          everything
 tasks.named('test') {
-    useJUnitPlatform()
-    // The great trees' model (RootedForest) alone is ~50 MB per seed.
-    maxHeapSize = '2g'
-    // Like the game (Main): streams' shared pool must not take every core.
-    systemProperty 'java.util.concurrent.ForkJoinPool.common.parallelism', '4'
+    def named = gradle.startParameter.taskNames.any { it == '--tests' || it.startsWith('--tests=') }
+    useJUnitPlatform {
+        if (!named && !project.hasProperty('all')) {
+            excludeTags 'slow'
+        }
+    }
+    // One process runs several tests at once (src/test/resources/junit-platform.properties), each with a town or a layer in
+    // memory; the great trees' model (RootedForest) alone is ~50 MB per seed.
+    maxHeapSize = '4g'
+    // The town is worked out on threads that give way to everything else, which is right in the game. Here tests wait for it, and
+    // with a game or another build running those threads would hardly get a turn.
+    jvmArgs '-XX:-UseThreadPriorities'
+    // Half the processor's threads, as for the tests themselves: the game (Main) keeps to 4, but here nobody is waiting for a frame.
+    systemProperty 'java.util.concurrent.ForkJoinPool.common.parallelism', Math.max(2, Runtime.runtime.availableProcessors().intdiv(2))
 }

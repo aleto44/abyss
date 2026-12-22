@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen.island;
 
+import com.example.abyss.lib.MinQueue;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 import com.example.abyss.world.gen.island.TownPlan.Age;
 import com.example.abyss.world.gen.island.TownPlan.Kind;
@@ -10,7 +11,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.PriorityQueue;
 import java.util.stream.IntStream;
 
 /**
@@ -203,17 +203,15 @@ final class Layout {
         Arrays.fill(cost, Double.MAX_VALUE);
         cost[start] = 0;
         from[start] = -1;
-        record Reached(double cost, int cell) {
-        }
-        PriorityQueue<Reached> next = new PriorityQueue<>((p, q) -> Double.compare(p.cost, q.cost));
-        next.add(new Reached(0, start));
+        MinQueue next = new MinQueue();
+        next.add(0, start);
         while (!next.isEmpty()) {
-            Reached r = next.poll();
-            int c = r.cell;
+            int c = (int) next.poll();
+            double sofar = next.cost();
             if (c == end) {
                 break;
             }
-            if (r.cost > cost[c]) {
+            if (sofar > cost[c]) {
                 continue;
             }
             for (int[] s : STEPS) {
@@ -239,11 +237,11 @@ final class Layout {
                 if (seaside) {
                     by *= 1 + Math.max(0, toSea[m] - 14) / 8;
                 }
-                double sum = r.cost + run * by;
+                double sum = sofar + run * by;
                 if (sum < cost[m]) {
                     cost[m] = sum;
                     from[m] = c;
-                    next.add(new Reached(sum, m));
+                    next.add(sum, m);
                 }
             }
         }

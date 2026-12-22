@@ -65,6 +65,8 @@ public final class HollowTree {
     private static final int[] BOUNDARIES = {Layer.CLOUD_FLOOR.getYEnd(), Layer.THE_SPLINTERS.getYEnd()};
     /** How far the taproot's middle wanders off the axis. */
     private static final float WANDER = 60f;
+    /** More than the noise in {@link #inner} ever narrows the hollow by. */
+    private static final float INNER_ROUGH = 15f;
     /** How far the trunk's strands splay out into the ceiling. */
     private static final float FLARE = 330f;
     /** Where the trunk's broken end begins: its wall reaches down from here, further on its long side. */
@@ -437,8 +439,13 @@ public final class HollowTree {
             dz = z / Math.max(r, 1f);
         }
         int row = y - Y_MIN;
-        float in = inner(y, dx, dz);
-        if (r < in) {
+        float wall = wallRadius(y);
+        float hollow = hollowRadius(y);
+        // The hollow's edge is only worth working out near it: not well inside, nor outside the wall, where nothing asks for it.
+        boolean inside = r < hollow - INNER_ROUGH;
+        boolean outside = r >= wall && y >= BREAK_TOP + 60;
+        float in = inside || outside ? hollow : inner(y, dx, dz);
+        if (inside || !outside && r < in) {
             if (y < BOTTOM - 60 || y >= SUMMIT + 40) {
                 return null;
             }
@@ -446,7 +453,6 @@ public final class HollowTree {
             // Two voxels of 4 or 8 are far thicker than a bracket: it is drawn in their quarters.
             return f != VoxelType.AIR && (stride == 4 || stride == 8) ? VoxelType.FINE : f;
         }
-        float wall = wallRadius(y);
         if (y < BREAK_TOP + 60) {
             VoxelType e = brokenEnd(x, y, z, r, in, dx, dz, stride);
             if (e != null) {
@@ -669,6 +675,11 @@ public final class HollowTree {
      * top is zoned brown to tan, the lip and the pores underneath pale.
      */
     private VoxelType bracketBlock(Bracket k, int x, int y, int z, int stride) {
+        // Most brackets asked about are nowhere near: above or below its thickest, or past its longest reach (below).
+        if (y > k.y() + 0.75f * k.thick() + 0.5f * stride + 0.1f
+                || y < k.y() - 0.35f * k.thick() - Math.clamp(stride, 1f, 8f) - 0.5f * stride - 0.1f) {
+            return null;
+        }
         float hr = hollowRadius(k.y());
         float ca = (float) Math.cos(k.a());
         float sa = (float) Math.sin(k.a());
@@ -678,6 +689,10 @@ public final class HollowTree {
         float out = -(px * ca + pz * sa);
         float along = -px * sa + pz * ca;
         if (out < -6f) {
+            return null;
+        }
+        float most = Math.max(0f, out) / (k.reach() * 1.07f);
+        if (most * most + along / k.half() * (along / k.half()) >= 1.001f) {
             return null;
         }
         float reach = k.reach() * (1f + 0.05f * inner.GetNoise(x * 0.3f, k.y(), z * 0.3f));

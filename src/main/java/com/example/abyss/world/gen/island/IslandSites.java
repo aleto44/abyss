@@ -1,12 +1,12 @@
 package com.example.abyss.world.gen.island;
 
+import com.example.abyss.lib.MinQueue;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
@@ -96,13 +96,17 @@ public final class IslandSites {
     private final IslandShape shape;
     private final IslandWater.Hydrology water;
     private final float[] height = new float[N * N];
+    /** Where no road goes: the sea, the pit and lakes. */
+    private final boolean[] closed = new boolean[N * N];
 
     private IslandSites(IslandShape shape, IslandWater.Hydrology water) {
         this.shape = shape;
         this.water = water;
         IntStream.range(0, N).parallel().forEach(j -> {
             for (int i = 0; i < N; i++) {
-                height[j * N + i] = shape.height(at(i), at(j));
+                int c = j * N + i;
+                height[c] = shape.height(at(i), at(j));
+                closed[c] = height[c] <= 1f || overPit(i, j) || lake((int) at(i), (int) at(j));
             }
         });
     }
@@ -356,14 +360,14 @@ public final class IslandSites {
     /** The cheapest way over land from a cell to every other (Dijkstra). */
     private void roads(int start, double[] cost, int[] from) {
         Arrays.fill(cost, Double.MAX_VALUE);
-        PriorityQueue<Reached> next = new PriorityQueue<>(Comparator.comparingDouble(Reached::cost));
+        MinQueue next = new MinQueue();
         cost[start] = 0;
         from[start] = -1;
-        next.add(new Reached(0, start));
+        next.add(0, start);
         while (!next.isEmpty()) {
-            Reached r = next.poll();
-            int c = r.cell;
-            if (r.cost > cost[c]) {
+            int c = (int) next.poll();
+            double sofar = next.cost();
+            if (sofar > cost[c]) {
                 continue;
             }
             int i = c % N;
@@ -375,17 +379,17 @@ public final class IslandSites {
                     continue;
                 }
                 int m = b * N + a;
-                if (height[m] <= 1f || overPit(a, b) || lake((int) at(a), (int) at(b))) {
+                if (closed[m]) {
                     continue;
                 }
                 double run = CELL * Math.hypot(s[0], s[1]);
                 double grade = Math.abs(height[m] - height[c]) / run;
-                double by = r.cost + run * (1 + Math.pow(grade / EASY_GRADE, 2.5)
+                double by = sofar + run * (1 + Math.pow(grade / EASY_GRADE, 2.5)
                         + 40 * Math.max(0, grade - STEEP_GRADE) / STEEP_GRADE);
                 if (by < cost[m]) {
                     cost[m] = by;
                     from[m] = c;
-                    next.add(new Reached(by, m));
+                    next.add(by, m);
                 }
             }
         }

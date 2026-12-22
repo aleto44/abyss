@@ -222,14 +222,16 @@ public final class DomeGenerator extends GridGenerator {
                 return h;
             }
         }
-        float wall = wallRadius(y) + 60f * bulge.GetNoise(colDx[col] * 3f, y / 400f, colDz[col] * 3f);
-        if (r > wall - 120f) {
-            VoxelType w = wallBlock(col, x, y, z, r, wall, stride);
+        // Noise is only asked for where it can matter: it moves the wall by some 60 blocks and the whirlpool's core by 3.
+        float mean = wallRadius(y);
+        if (r > mean - 200f) {
+            float wall = mean + 60f * bulge.GetNoise(colDx[col] * 3f, y / 400f, colDz[col] * 3f);
+            VoxelType w = r > wall - 120f ? wallBlock(col, x, y, z, r, wall, stride) : null;
             if (w != null) {
                 return w;
             }
         }
-        if (r < DRAIN_RADIUS + 3f * rough.GetNoise(x, z) && y < SEA) {
+        if (y < SEA && r < DRAIN_RADIUS + 5f && r < DRAIN_RADIUS + 3f * rough.GetNoise(x, z)) {
             return VoxelType.AIR; // the whirlpool's hollow core, down to the Drain
         }
         float bedY = colBed[col];

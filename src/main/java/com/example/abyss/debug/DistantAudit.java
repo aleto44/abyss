@@ -310,8 +310,9 @@ public final class DistantAudit {
 
     /** How many times as much of the view from above a thin material covers in one box as in another. */
     static double timesAsThick(Box near, Box far, VoxelType type) {
-        Seen a = new Seen(near.blocks, near.cubes, near.blocks);
-        return new Seen(far.blocks, far.cubes, near.blocks).thin(a, 0, type, 8).times();
+        short[][] starts = Seen.starts(near.blocks);
+        Seen a = new Seen(near.blocks, near.cubes, near.blocks, starts);
+        return new Seen(far.blocks, far.cubes, near.blocks, starts).thin(a, 0, type, 8).times();
     }
 
     private static boolean waived(VoxelType t, int stride, int view, float share) {
@@ -327,7 +328,8 @@ public final class DistantAudit {
         int y0 = low(spot.y);
         int z0 = low(spot.z);
         fillNear(x0, y0, z0);
-        Seen a = new Seen(near, nearCubes, near);
+        short[][] starts = Seen.starts(near);
+        Seen a = new Seen(near, nearCubes, near, starts);
         List<Finding> findings = new ArrayList<>();
         Set<VoxelType> seen = EnumSet.noneOf(VoxelType.class);
         for (VoxelType t : VoxelType.values()) {
@@ -346,7 +348,7 @@ public final class DistantAudit {
                 break;
             }
             fillFar(x0, y0, z0, stride);
-            Seen b = new Seen(far, farCubes, near);
+            Seen b = new Seen(far, farCubes, near, starts);
             for (int view = 0; view < 3; view++) {
                 for (VoxelType t : VoxelType.values()) {
                     float n = a.share(view, t);
@@ -431,12 +433,17 @@ public final class DistantAudit {
             cubes[i] = type.id();
         }
 
-        /** What fills the quarter block (x, y, z), counted in quarter blocks from the box's corner. */
-        byte get(int x, int y, int z) {
+        /** Where the cubes of the voxel round the quarter block (x, y, z) start, or -1 if it has none; counted in quarter blocks from the box's corner. */
+        int voxel(int x, int y, int z) {
             int size = 4 * stride;
             int slot = slots.get(at(x / size * stride, y / size * stride, z / size * stride), -1);
-            return slot < 0 ? VoxelType.AIR.id()
-                    : cubes[slot * FineBlocks.CUBES + FineBlocks.sub(x % size / stride, y % size / stride, z % size / stride)];
+            return slot < 0 ? -1 : slot * FineBlocks.CUBES;
+        }
+
+        /** What fills the quarter block (x, y, z) of a {@link #voxel}. */
+        byte get(int voxel, int x, int y, int z) {
+            int size = 4 * stride;
+            return voxel < 0 ? VoxelType.AIR.id() : cubes[voxel + FineBlocks.sub(x % size / stride, y % size / stride, z % size / stride)];
         }
     }
 
@@ -536,28 +543,86 @@ public final class DistantAudit {
         final int[][][] patches = new int[6][PER_VIEW * PER_VIEW][256];
 
         /**
-         * @param box  the blocks to look at
+         * @param box   the blocks to look at
          * @param cubes what its {@code FINE} ones are made of
-         * @param near the near blocks: the rays start from the same places whichever box is looked at
+         * @param near  the near blocks: the rays start from the same places whichever box is looked at
+         * @param from  how deep in each ray starts, from {@link #starts} of the near blocks
          */
-        Seen(byte[] box, Cubes cubes, byte[] near) {
+        Seen(byte[] box, Cubes cubes, byte[] near, short[][] from) {
             for (int dir = 0; dir < 6; dir++) {
-                for (int v = 0; v < BOX; v++) {
-                    for (int u = 0; u < BOX; u++) {
-                        int from;
-                        int step;
-                        switch (dir) {
-                            case 0 -> { from = at(u, BOX - 1, v); step = -BOX * BOX; }
-                            case 1 -> { from = at(u, 0, v); step = BOX * BOX; }
-                            case 2 -> { from = at(0, v, u); step = 1; }
-                            case 3 -> { from = at(BOX - 1, v, u); step = -1; }
-                            case 4 -> { from = at(u, v, 0); step = BOX; }
-                            default -> { from = at(u, v, BOX - 1); step = -BOX; }
+                Arrays.fill(depth[dir], NOTHING);
+                byte[] inside = new byte[BOX * BOX];
+                for (int ray = 0; ray < BOX * BOX; ray++) {
+                    if (from[dir][ray] != NOTHING) {
+                        inside[ray] = near[first(dir, ray) + from[dir][ray] * STEP[dir]];
+                    }
+                }
+                // Along x a ray's blocks lie next to each other in memory. Along y and z those of all rays at one depth do.
+                if (STEP[dir] == 1 || STEP[dir] == -1) {
+                    for (int ray = 0; ray < BOX * BOX; ray++) {
+                        int open = from[dir][ray] == NOTHING ? 0 : 0xFFFF;
+                        int i = first(dir, ray) + from[dir][ray] * STEP[dir];
+                        for (int d = from[dir][ray]; d < BOX && open != 0; d++, i += STEP[dir]) {
+                            if (VoxelType.isVisible(box[i]) && box[i] != inside[ray]) {
+                                open = pass(box, cubes, dir, ray, d, i, open);
+                            }
                         }
-                        ray(box, cubes, near, dir, v * BOX + u, from, step);
+                    }
+                    continue;
+                }
+                char[] open = new char[BOX * BOX];
+                int left = 0;
+                for (int ray = 0; ray < BOX * BOX; ray++) {
+                    if (from[dir][ray] != NOTHING) {
+                        open[ray] = 0xFFFF;
+                        left++;
+                    }
+                }
+                for (int d = 0; d < BOX && left > 0; d++) {
+                    for (int v = 0; v < BOX; v++) {
+                        int row = v * BOX;
+                        int i = first(dir, row) + d * STEP[dir];
+                        for (int u = 0; u < BOX; u++) {
+                            byte id = box[i + u];
+                            int ray = row + u;
+                            if (!VoxelType.isVisible(id) || open[ray] == 0 || from[dir][ray] > d || id == inside[ray]) {
+                                continue;
+                            }
+                            open[ray] = (char) pass(box, cubes, dir, ray, d, i + u, open[ray]);
+                            left -= open[ray] == 0 ? 1 : 0;
+                        }
                     }
                 }
             }
+        }
+
+        /** From one block of a ray to the next, per direction. */
+        private static final int[] STEP = {-BOX * BOX, BOX * BOX, 1, -1, BOX, -BOX};
+
+        /** The block a ray meets first. */
+        private static int first(int dir, int ray) {
+            int u = ray % BOX;
+            int v = ray / BOX;
+            return switch (dir) {
+                case 0 -> at(u, BOX - 1, v);
+                case 1 -> at(u, 0, v);
+                case 2 -> at(0, v, u);
+                case 3 -> at(BOX - 1, v, u);
+                case 4 -> at(u, v, 0);
+                default -> at(u, v, BOX - 1);
+            };
+        }
+
+        /** How deep in each ray starts, per direction: at the box's side, in its middle, or {@link #NOTHING} for nowhere. */
+        static short[][] starts(byte[] near) {
+            short[][] from = new short[6][BOX * BOX];
+            for (int dir = 0; dir < 6; dir++) {
+                for (int ray = 0; ray < BOX * BOX; ray++) {
+                    int i = first(dir, ray);
+                    from[dir][ray] = open(near, i, dir) ? 0 : open(near, i + BOX / 2 * STEP[dir], dir) ? BOX / 2 : NOTHING;
+                }
+            }
+            return from;
         }
 
         /** Whether a ray can start at block i: in the open, with open space round it, not in a crack in the rock. */
@@ -585,43 +650,33 @@ public final class DistantAudit {
             return VoxelType.isVisible(id) && id != VoxelType.WATER.id() && id != VoxelType.BRINE.id();
         }
 
-        private void ray(byte[] box, Cubes cubes, byte[] near, int dir, int ray, int i, int step) {
-            depth[dir][ray] = NOTHING;
-            int from = open(near, i, dir) ? 0 : BOX / 2;
-            i += from * step;
-            if (from > 0 && !open(near, i, dir)) {
-                return;
+        /** Takes a ray through a block with something in it: which of its sixteenths, of those in {@code open}, go on past that. */
+        private int pass(byte[] box, Cubes cubes, int dir, int ray, int d, int i, int open) {
+            if (box[i] != FINE) {
+                meet(dir, ray, d, box[i], Integer.bitCount(open));
+                return 0;
             }
-            byte inside = near[i];
-            int open = 0xFFFF;
-            for (int d = from; d < BOX && open != 0; d++, i += step) {
-                if (!VoxelType.isVisible(box[i]) || box[i] == inside) {
-                    continue;
-                }
-                if (box[i] != FINE) {
-                    meet(dir, ray, d, box[i], Integer.bitCount(open));
-                    return;
-                }
-                int x = 4 * (i % BOX);
-                int z = 4 * (i / BOX % BOX);
-                int y = 4 * (i / BOX / BOX);
-                for (int bit = 0; bit < 16; bit++) {
-                    for (int k = 0; k < 4 && (open >> bit & 1) != 0; k++) {
-                        int deep = step > 0 ? k : 3 - k;
-                        int u = bit & 3;
-                        int v = bit >> 2;
-                        byte cube = switch (dir) {
-                            case 0, 1 -> cubes.get(x + u, y + deep, z + v);
-                            case 2, 3 -> cubes.get(x + deep, y + v, z + u);
-                            default -> cubes.get(x + u, y + v, z + deep);
-                        };
-                        if (VoxelType.isVisible(cube)) {
-                            open &= ~(1 << bit);
-                            meet(dir, ray, d, cube, 1);
-                        }
+            int x = 4 * (i % BOX);
+            int z = 4 * (i / BOX % BOX);
+            int y = 4 * (i / BOX / BOX);
+            int voxel = cubes.voxel(x, y, z);
+            for (int bit = 0; bit < 16; bit++) {
+                for (int k = 0; k < 4 && (open >> bit & 1) != 0; k++) {
+                    int deep = STEP[dir] > 0 ? k : 3 - k;
+                    int u = bit & 3;
+                    int v = bit >> 2;
+                    byte cube = switch (dir) {
+                        case 0, 1 -> cubes.get(voxel, x + u, y + deep, z + v);
+                        case 2, 3 -> cubes.get(voxel, x + deep, y + v, z + u);
+                        default -> cubes.get(voxel, x + u, y + v, z + deep);
+                    };
+                    if (VoxelType.isVisible(cube)) {
+                        open &= ~(1 << bit);
+                        meet(dir, ray, d, cube, 1);
                     }
                 }
             }
+            return open;
         }
 
         /** Counts sixteenths of a ray that meet a material at a depth; the ray's own is the first it meets. */

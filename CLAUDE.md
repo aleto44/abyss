@@ -18,11 +18,13 @@ Which checks are possible depends on the machine:
 
 | Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
 |---|---|---|
-| `./gradlew test` | yes | yes |
+| `./gradlew test --tests '*NameTest'` (only the tests named, slow ones included) | yes, ~3 s plus the tests | yes |
+| `./gradlew test` (every test not tagged `slow`) | yes, ~20 s | yes |
+| `./gradlew test -Pall` (every test) | yes, about a minute | yes, slower |
 | `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | yes | yes, compare runs on the same machine only |
 | `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
 | `./gradlew distantViews [-Ponly=word,...]` (the same places drawn in blocks and in distant terrain, side by side, differences boxed) | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `./gradlew distant [-Pseed=N -Ponly=word]` (what near blocks show that distant terrain doesn't, or shows thicker or thinner, at spots in every layer; `test` runs it too, on seed 42; CPU only) | yes, ~45 s | yes |
+| `./gradlew distant [-Pseed=N -Ponly=word]` (what near blocks show that distant terrain doesn't, or shows thicker or thinner, at spots in every layer; `DistantTerrainTest` runs it too, on seed 42; CPU only) | yes, ~45 s | yes |
 | `./gradlew sites [-Pseeds=42,7 \| -Pcount=N]` (maps of where the town, port, road and ropeway go on each seed, with their streets and building plots, and how the numbers vary; CPU only) | yes, ~4 s a seed | yes |
 | `./gradlew captureViews [-Pbaseline=DIR] [-Ponly=word,...]` (pictures of fixed views; two views per lower layer, named after it; `town-`, `port-`, `building-`, `legs-` and `inside-` for the town, `path-` and `ropeway-` for the way to the port, `lift-` for the stations on the lip, `life-` for people, ships and animals) | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, software rendering, ~12 min for all of them |
 | `./gradlew recordClip -Pclip=raft-walk\|raft-ride\|powers\|floating-rubble\|falling-rubble\|eruption\|station-ride\|ship-comes\|square` (a scripted clip of play filmed at 30 fps to `build/clips/NAME.mp4`; needs ffmpeg) | yes, ~3 min a clip (`station-ride` 8) | `xvfb-run -a ./gradlew recordClip`, very slow |
@@ -30,13 +32,21 @@ Which checks are possible depends on the machine:
 | `./gradlew run --args=--flythrough[=town\|town-empty]` (frame times: down the abyss, or in the town with and without its people) | yes | no: numbers would be meaningless |
 | Playing it | yes | no |
 
+- **Run only the tests a change can break**, not the whole suite after each edit. Name them with `--tests`, from the table in
+  [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run). A changed number or message needs its own
+  test class and nothing more (the flying speed: `--tests '*PlayerPhysicsTest'`); a docs change needs none.
+  - `./gradlew test`: once, when a change to code is finished and reaches past one package.
+  - `./gradlew test -Pall`: once, before committing a change to world generation, `world/voxel` or `life`. Not while working on it,
+    and not for anything else unless Alex asks. Nothing changed since the last pass means no rerun.
+  - Tests run side by side and share what is worked out per seed. How to write one that fits:
+    [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run).
 - A rendering change: capture a baseline from the commit before it (copy `build/captures` somewhere outside
   `build/`), then run `captureViews -Pbaseline=that-folder` after. Look at the pictures, not just the verdict.
   A baseline from either machine works on the other. Details: [`docs/engine/checking.md`](docs/engine/checking.md).
 - A world generation change: run `slice` (and a zoomed crop of the area touched) before and after; the second run's
   `-diff.png` and report show what moved. Use `captureViews` for how it looks in the game, at milestones.
   Options: [`docs/engine/checking.md`](docs/engine/checking.md#terrain-slices-slice).
-- Anything added to the world must show in distant terrain, as thick as it is, and `DistantTerrainTest` fails if it doesn't.
+- Anything added to the world must show in distant terrain, as thick as it is, and `DistantTerrainTest` (tagged `slow`: name it, or use `-Pall`) fails if it doesn't.
   Run `distantViews` too: it catches what only looks different (colour, light). A new
   structure adds the places it stands to `DistantAudit.placed`:
   [`docs/engine/checking.md`](docs/engine/checking.md#near-against-distant-distant).

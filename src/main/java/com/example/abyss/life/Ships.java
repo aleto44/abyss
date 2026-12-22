@@ -1,5 +1,7 @@
 package com.example.abyss.life;
 
+import com.badlogic.gdx.utils.IntIntMap;
+import com.example.abyss.lib.MinQueue;
 import com.example.abyss.life.Actor.Doing;
 import com.example.abyss.life.Look.Held;
 import com.example.abyss.life.Machines.Load;
@@ -9,10 +11,10 @@ import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.gen.island.TownMap;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
 
 import static com.example.abyss.world.voxel.VoxelType.*;
 
@@ -161,8 +163,8 @@ final class Ships {
                 double outWorst = 1e9;
                 // Straight along the head until the last of the hull is clear of it, if there is room; and as rounded as goes.
                 for (int ahead = 40; ahead >= 19; ahead -= 7) {
-                    List<double[]> a = s.way(x - c * ahead, z - n * ahead);
-                    List<double[]> b = s.way(x + c * ahead, z + n * ahead);
+                    List<double[]> a = inWorst > 0 ? s.way(x - c * ahead, z - n * ahead) : null;
+                    List<double[]> b = outWorst > 0 ? s.way(x + c * ahead, z + n * ahead) : null;
                     for (int passes = 60; passes > 3; passes /= 3) {
                         if (a != null && inWorst > 0) {
                             List<double[]> way = new ArrayList<>(a.reversed());
@@ -319,7 +321,14 @@ final class Ships {
         /** The least depth to go by, and whether it must be that deep all round too. */
         private final float deep;
         private final boolean wide;
-        private final Map<Long, Float> depths = new HashMap<>();
+        private final Map<Long, List<double[]>> ways = new HashMap<>();
+        /** The squares come by so far, numbered; and of each by its number, where it is, how deep, how dear, and how it was got to. */
+        private final IntIntMap cells = new IntIntMap(1 << 14);
+        private long[] keys = new long[1 << 14];
+        private float[] depths = new float[1 << 14];
+        private double[] prices = new double[1 << 14];
+        private double[] costs = new double[1 << 14];
+        private int[] before = new int[1 << 14];
 
         Search(IslandShape shape, double x, double z, float deep, boolean wide) {
             this.deep = deep;
@@ -330,69 +339,119 @@ final class Ships {
             far = OUT;
         }
 
-        private float height(int i, int j) {
-            return depths.computeIfAbsent((long) i << 32 | j & 0xFFFFFFFFL, k -> shape.height((float) (x0 + i * Lane.CELL), (float) (z0 + j * Lane.CELL)));
+        /** The number of a square; they are never as many as 32,768 squares from the berth. */
+        private int cell(int i, int j) {
+            int key = i << 16 | j & 0xFFFF;
+            int n = cells.get(key, -1);
+            if (n < 0) {
+                n = cells.size;
+                cells.put(key, n);
+                if (n == keys.length) {
+                    keys = Arrays.copyOf(keys, n * 2);
+                    depths = Arrays.copyOf(depths, n * 2);
+                    prices = Arrays.copyOf(prices, n * 2);
+                    costs = Arrays.copyOf(costs, n * 2);
+                    before = Arrays.copyOf(before, n * 2);
+                }
+                keys[n] = key(i, j);
+                depths[n] = Float.NaN;
+                prices[n] = Double.NaN;
+                costs[n] = Double.POSITIVE_INFINITY;
+            }
+            return n;
+        }
+
+        private float height(int cell) {
+            float h = depths[cell];
+            if (Float.isNaN(h)) {
+                h = shape.height((float) (x0 + (int) (keys[cell] >> 32) * Lane.CELL), (float) (z0 + (int) keys[cell] * Lane.CELL));
+                depths[cell] = h;
+            }
+            return h;
+        }
+
+        private double price(int cell) {
+            double p = prices[cell];
+            if (Double.isNaN(p)) {
+                p = cost((int) (keys[cell] >> 32), (int) keys[cell]);
+                prices[cell] = p;
+            }
+            return p;
         }
 
         /** The dearer the shallower it is around; infinite where it would run aground. */
         private double cost(int i, int j) {
-            float worst = height(i, j);
+            float here = height(cell(i, j));
+            float worst = here;
             for (int k = 0; k < 4; k++) {
-                worst = Math.max(worst, height(i + (k == 0 ? 1 : k == 1 ? -1 : 0), j + (k == 2 ? 1 : k == 3 ? -1 : 0)));
+                worst = Math.max(worst, height(cell(i + (k == 0 ? 1 : k == 1 ? -1 : 0), j + (k == 2 ? 1 : k == 3 ? -1 : 0))));
             }
-            return (wide ? worst : height(i, j)) > deep ? Double.POSITIVE_INFINITY : 1 + 4 * Math.max(0, 1 + worst / 30.0);
-        }
-
-        private record Open(double cost, int i, int j) {
+            return (wide ? worst : here) > deep ? Double.POSITIVE_INFINITY : 1 + 4 * Math.max(0, 1 + worst / 30.0);
         }
 
         /** From a place out to where the sea is open all round; null if there is no way. */
         List<double[]> way(double x, double z) {
             int si = (int) Math.round((x - x0) / Lane.CELL);
             int sj = (int) Math.round((z - z0) / Lane.CELL);
-            Map<Long, Double> cost = new HashMap<>();
-            Map<Long, Long> before = new HashMap<>();
-            PriorityQueue<Open> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost, b.cost));
-            open.add(new Open(0, si, sj));
-            cost.put(key(si, sj), 0.0);
+            // The way in on one side of the berth is the way out on the other.
+            List<double[]> cells = ways.computeIfAbsent(key(si, sj), k -> search(si, sj));
+            if (cells.isEmpty()) {
+                return null;
+            }
+            List<double[]> out = new ArrayList<>(cells);
+            out.set(0, new double[]{x, z});
+            return out;
+        }
+
+        /** The middles of the squares on the way out from one; empty if there is none. */
+        private List<double[]> search(int si, int sj) {
+            Arrays.fill(costs, 0, cells.size, Double.POSITIVE_INFINITY);
+            MinQueue open = new MinQueue();
+            int start = cell(si, sj);
+            costs[start] = 0;
+            before[start] = -1;
+            open.add(0, start);
             int limit = 90_000;
             while (!open.isEmpty() && limit-- > 0) {
-                Open o = open.poll();
-                if (o.cost > cost.get(key(o.i, o.j))) {
+                int at = (int) open.poll();
+                double sofar = open.cost();
+                if (sofar > costs[at]) {
                     continue;
                 }
-                double px = x0 + o.i * Lane.CELL;
-                double pz = z0 + o.j * Lane.CELL;
-                if (Math.hypot(px - x0, pz - z0) > far && Math.hypot(px, pz) > Math.hypot(x0, z0) + far * 0.5) {
+                int i = (int) (keys[at] >> 32);
+                int j = (int) keys[at];
+                double px = x0 + i * Lane.CELL;
+                double pz = z0 + j * Lane.CELL;
+                double off = Math.hypot(px - x0, pz - z0);
+                if (off > far && Math.hypot(px, pz) > Math.hypot(x0, z0) + far * 0.5) {
                     List<double[]> out = new ArrayList<>();
-                    for (Long k = key(o.i, o.j); k != null; k = before.get(k)) {
-                        out.addFirst(new double[]{x0 + (int) (k >> 32) * Lane.CELL, z0 + (int) (long) k * Lane.CELL});
+                    for (int k = at; k >= 0; k = before[k]) {
+                        out.add(new double[]{x0 + (int) (keys[k] >> 32) * Lane.CELL, z0 + (int) keys[k] * Lane.CELL});
                     }
-                    out.set(0, new double[]{x, z});
-                    return out;
+                    return out.reversed();
                 }
                 for (int di = -1; di <= 1; di++) {
                     for (int dj = -1; dj <= 1; dj++) {
                         if (di == 0 && dj == 0) {
                             continue;
                         }
-                        double c = cost(o.i + di, o.j + dj);
+                        int to = cell(i + di, j + dj);
+                        double c = price(to);
                         // Near the berth it has been sounded already.
-                        if (Double.isInfinite(c) && Math.hypot(px - x0, pz - z0) > 40) {
+                        if (Double.isInfinite(c) && off > 40) {
                             continue;
                         }
-                        c = Double.isInfinite(c) ? height(o.i + di, o.j + dj) < -3.5f ? 30 : Double.POSITIVE_INFINITY : c;
-                        double next = o.cost + c * (di != 0 && dj != 0 ? 1.414 : 1);
-                        long k = key(o.i + di, o.j + dj);
-                        if (next < cost.getOrDefault(k, Double.POSITIVE_INFINITY)) {
-                            cost.put(k, next);
-                            before.put(k, key(o.i, o.j));
-                            open.add(new Open(next, o.i + di, o.j + dj));
+                        c = Double.isInfinite(c) ? height(to) < -3.5f ? 30 : Double.POSITIVE_INFINITY : c;
+                        double next = sofar + c * (di != 0 && dj != 0 ? 1.414 : 1);
+                        if (next < costs[to]) {
+                            costs[to] = next;
+                            before[to] = at;
+                            open.add(next, to);
                         }
                     }
                 }
             }
-            return null;
+            return List.of();
         }
 
         private static long key(int i, int j) {

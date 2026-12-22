@@ -6,7 +6,10 @@ import com.example.abyss.world.gen.island.TownPlan.Place;
 import com.example.abyss.world.gen.island.TownPlan.Plan;
 import com.example.abyss.world.gen.island.TownPlan.Plot;
 import com.example.abyss.world.gen.island.TownPlan.Street;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -15,19 +18,18 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Tag("slow")
 class TownPlanTest {
 
-    private static final long[] SEEDS = {42L, 1749940626L, -1155869325L, 431529176L, 1761283695L, -953841937L};
     /** What a town or a port isn't itself without. */
     private static final Set<Kind> TOWN = EnumSet.of(Kind.TOWN_HALL, Kind.SQUARE, Kind.YARD, Kind.ROPE_STATION,
             Kind.HOIST_HOUSE, Kind.INN, Kind.OUTFITTER, Kind.ASSAYER, Kind.MAP_HOUSE, Kind.SMITHY, Kind.FARM, Kind.FIELD);
     private static final Set<Kind> PORT = EnumSet.of(Kind.WAREHOUSE, Kind.HARBOUR_OFFICE, Kind.ROPE_STATION, Kind.TAVERN);
 
-    @Test
-    void everySeedHasATownAndAPortThatWork() {
-        for (long seed : SEEDS) {
-            assertEquals(List.of(), problems(seed));
-        }
+    @ParameterizedTest
+    @ValueSource(longs = {42, 1749940626, -1155869325, 431529176, 1761283695, -953841937})
+    void everySeedHasATownAndAPortThatWork(long seed) {
+        assertEquals(List.of(), problems(seed));
     }
 
     static List<String> problems(long seed) {
@@ -119,6 +121,6 @@ class TownPlanTest {
 
     @Test
     void theSameSeedGivesTheSamePlan() {
-        assertEquals(TownPlan.plan(42L, IslandSites.forSeed(42L)), TownPlan.plan(42L, IslandSites.forSeed(42L)));
+        assertEquals(TownPlan.forSeed(42L), TownPlan.plan(42L, IslandSites.forSeed(42L)));
     }
 }

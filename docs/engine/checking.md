@@ -1,7 +1,9 @@
 # Checking a change
 
 ```
-./gradlew test                         # unit tests (generation, chunks, mesher, player physics)
+./gradlew test --tests '*PlayerPhysicsTest'  # only the tests named, slow ones included
+./gradlew test                         # every test not tagged slow, ~20 s
+./gradlew test -Pall                   # every test, about a minute
 ./gradlew bench                        # headless generation / meshing / streaming benchmark, one spot per layer, CPU only
 ./gradlew bench -Players=mycelium,oceania  # ...only those layers' spots
 ./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
@@ -21,11 +23,53 @@
 
 Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.gradle`).
 
+## Which tests to run
+
+Run the tests a change can break while working on it, not everything. `--tests` takes several patterns
+(`--tests '*.entity.*' --tests '*RaftsTest'`) and runs slow tests too when they are named.
+
+| Changed | Run (`./gradlew test` with) |
+|---|---|
+| `console`, `core` | `--tests '*.console.*' --tests '*.core.*'` |
+| `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
+| `model`, `render` | `--tests '*.render.*' --tests '*.core.*' --tests '*FineBlocksTest'`, and the picture checks |
+| `life` | `--tests '*LifeTest'` (~20 s) |
+| `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
+| `world/air`, `world/water` | `--tests '*.air.*' --tests '*.water.*' --tests '*RidingTest'` |
+| `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
+| `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
+| one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
+| what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest'` (~40 s) |
+
+A change to one value or method usually needs one class out of its row. Then:
+
+- `./gradlew test` once, when a finished change reaches past one package.
+- `./gradlew test -Pall` once, before committing a change to world generation, `world/voxel` or `life`.
+
+**Slow tests** carry `@Tag("slow")`, on the class or the method: those that take more than about 3 seconds,
+which build whole towns, forests or layers on several seeds. Tag a new one that does. The plain run leaves them out
+(`build.gradle`), so nothing but `-Pall` or naming them runs them.
+
+**Tests run at once**, methods too, in one process on half the processor's threads (`src/test/resources/junit-platform.properties`),
+with a heap of up to 4 GB. An island's water, its town and the great trees are kept by seed, so tests of the same seed share them
+instead of each working them out. So, for a new test:
+
+- Keep nothing in a static field that a test changes. Each method has its own instance of the class.
+- Look at several seeds with `@ParameterizedTest`, a seed each, not in a loop: they then run side by side. Use the seeds other
+  tests use (42, 1749940626, -1155869325, 431529176) before new ones: a new one costs a whole island.
+- Look at single blocks through `GeneratedBlocks`, which keeps each chunk, rather than making a chunk for every block.
+- One that goes by real time is `@Isolated`, and waits for all it asserts, not for a sign of it: jobs finish in any order.
+- One that takes far longer than the rest gets an `@Order`, so it starts first and isn't left running alone at the end.
+
+Two `test` runs in the
+same clone at the same time overwrite each other's results, and one fails with an `EOFException` though no test did: run it again
+once the other is done.
+
 ## Where each check runs
 
 | Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
 |---|---|---|
-| `test` | yes | yes |
+| `test` | yes, ~20 s; `-Pall` about a minute | yes, slower |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
 | `sites` | yes, ~4 s a seed | yes, same pictures |
@@ -107,7 +151,7 @@ from afar. Blocks made of quarter cubes count for just what the cubes cover. The
 a whole voxel a strand, come out 6 times too thick and fail; the limit is 2.2 times in 2-block voxels. The spots are named ones, three picked by
 hash in every layer, and one for each thing `placed` lists; every material has to turn up at one of them.
 
-`DistantTerrainTest` runs it with `test` on seed 42 and fails on any finding. When it does:
+`DistantTerrainTest` (tagged `slow`, so with `test -Pall` or by name) runs it on seed 42 and fails on any finding. When it does:
 
 - Something new is missing: draw it in the distant path
   ([how](world_generation.md#distant-terrain-sampling)).
@@ -144,7 +188,7 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 `forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it: the mother tree's roots), `forest-bridges` (limbs and arching roots between trees), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
 trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
-`source-core`. The `town-*`, `port-above`, `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see) and `inside-*` views find their
+`source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see) and `inside-*` views find their
 place from the plan. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
 `player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's stand-in (`PlayerFigure`, 1.8 tall, orange top)

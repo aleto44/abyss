@@ -740,6 +740,12 @@ final class TownGround {
 
     /** Draws the ground beside streets and buildings up or down to them. */
     private void banks() {
+        // How far off each column around one is, worked out once: this runs for every column of a town.
+        int across = 2 * BANKS + 1;
+        float[] far = new float[across * across];
+        for (int k = 0; k < far.length; k++) {
+            far[k] = (float) Math.hypot(k % across - BANKS, k / across - BANKS) - 1;
+        }
         for (int c = 0; c < kind.length; c++) {
             if (kind[c] != WILD && kind[c] != RAISED) {
                 continue;
@@ -754,7 +760,7 @@ final class TownGround {
                     if (kind[o] != PAVED && kind[o] != PLOT && kind[o] != RAISED || bored[o] != 0) {
                         continue;
                     }
-                    float d = (float) Math.hypot(i - cx, j - cz) - 1;
+                    float d = far[(j - cz + BANKS) * across + i - cx + BANKS];
                     if (d > BANKS - 1) {
                         continue;
                     }

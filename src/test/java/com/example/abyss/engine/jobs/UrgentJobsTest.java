@@ -1,5 +1,6 @@
 package com.example.abyss.engine.jobs;
 
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CountDownLatch;
@@ -8,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Isolated("goes by real time")
 class UrgentJobsTest {
 
     private static JobSystem.Job job(Runnable work) {

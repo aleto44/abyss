@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen.island;
 
+import com.example.abyss.lib.MinQueue;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 
 import java.util.ArrayList;
@@ -8,7 +9,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
 import java.util.Set;
 
 /**
@@ -305,8 +305,6 @@ final class Road {
 
     // ------------------------------------------------------------------ the way
 
-    private record Reached(double cost, int state) {
-    }
 
     /** The ground near the rough way, in cells of {@value #CELL} blocks, to look for the way on. */
     private final class Search {
@@ -402,25 +400,26 @@ final class Road {
             double[] cost = new double[n * 16];
             int[] from = new int[n * 16];
             Arrays.fill(cost, Double.MAX_VALUE);
-            PriorityQueue<Reached> next = new PriorityQueue<>((p, q) -> Double.compare(p.cost, q.cost));
+            MinQueue next = new MinQueue();
             for (int s = 0; s < 16; s++) {
                 cost[start * 16 + s] = 0;
                 from[start * 16 + s] = -1;
-                next.add(new Reached(0, start * 16 + s));
+                next.add(0, start * 16 + s);
             }
             int last = -1;
             while (!next.isEmpty()) {
-                Reached r = next.poll();
-                if (r.cost > cost[r.state]) {
+                int state = (int) next.poll();
+                double sofar = next.cost();
+                if (sofar > cost[state]) {
                     continue;
                 }
-                int c = r.state / 16;
+                int c = state / 16;
                 if (c == end) {
-                    last = r.state;
+                    last = state;
                     break;
                 }
                 for (int s = 0; s < 16; s++) {
-                    int turn = Math.abs(s - r.state % 16);
+                    int turn = Math.abs(s - state % 16);
                     turn = Math.min(turn, 16 - turn);
                     int m = number[all[c] + steps[s][1] * w + steps[s][0]];
                     if (turn > 6 || m < 0 || kind[m] == 2) {
@@ -430,10 +429,10 @@ final class Road {
                     double grade = Math.abs(height[m] - height[c]) / run;
                     double by = run * (1 + Math.pow(grade / EASY, 2) + 60 * Math.max(0, grade - STEEP) / STEEP + (kind[m] == 1 ? 5 : 0) + extra[m])
                             + (turn < 2 ? 0.5 * turn : turn == 2 ? 3 : 14 * (turn - 2));
-                    if (r.cost + by < cost[m * 16 + s]) {
-                        cost[m * 16 + s] = r.cost + by;
-                        from[m * 16 + s] = r.state;
-                        next.add(new Reached(r.cost + by, m * 16 + s));
+                    if (sofar + by < cost[m * 16 + s]) {
+                        cost[m * 16 + s] = sofar + by;
+                        from[m * 16 + s] = state;
+                        next.add(sofar + by, m * 16 + s);
                     }
                 }
             }

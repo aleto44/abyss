@@ -1,32 +1,27 @@
 package com.example.abyss.world.gen.roots;
 
 import com.example.abyss.world.gen.Layer;
-import com.example.abyss.world.gen.ProceduralGenerator;
-import com.example.abyss.world.voxel.VoxelData;
+import com.example.abyss.world.gen.dome.DomeGenerator;
+import com.example.abyss.world.gen.GeneratedBlocks;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The dead tree the shaft runs through, and the canopy: each layer hides the next. */
+@Tag("slow")
 class HollowTreeTest {
 
-    private static final int SIZE = VoxelData.SIZE;
-    private final ProceduralGenerator generator = new ProceduralGenerator(42L);
-
-    private final java.util.Map<Long, byte[]> chunks = new java.util.HashMap<>();
+    private final GeneratedBlocks world = new GeneratedBlocks(42L);
 
     private VoxelType at(int x, int y, int z) {
-        int cx = Math.floorDiv(x, SIZE);
-        int cy = Math.floorDiv(y, SIZE);
-        int cz = Math.floorDiv(z, SIZE);
-        long key = ((long) cx & 0xFFFFF) << 40 | ((long) cy & 0xFFFFF) << 20 | ((long) cz & 0xFFFFF);
-        byte[] blocks = chunks.computeIfAbsent(key, k -> generator.generateChunk(cx, cy, cz).getBlocks().clone());
-        int lx = Math.floorMod(x, SIZE);
-        int ly = Math.floorMod(y, SIZE);
-        int lz = Math.floorMod(z, SIZE);
-        return VoxelType.byId(blocks[(ly * SIZE + lz) * SIZE + lx]);
+        return world.at(x, y, z);
     }
 
     /** Whether something solid lies in the column at (x, z) between y0 (above) and y1. */
@@ -124,9 +119,9 @@ class HollowTreeTest {
     @Test
     void theFungusGrowsInClusters() {
         // Several brackets to a cluster: most of them lie within 40 blocks of height of another.
-        int clustered = 0;
-        int n = 0;
-        for (int y = RootedForest.SUMMIT - 60; y > HollowTree.BOTTOM + 100; y -= 4) {
+        int heights = (RootedForest.SUMMIT - 60 - (HollowTree.BOTTOM + 100) + 3) / 4;
+        long n = IntStream.range(0, heights).parallel().filter(k -> {
+            int y = RootedForest.SUMMIT - 60 - 4 * k;
             int cx = Math.round(HollowTree.wanderX(y));
             int cz = Math.round(HollowTree.wanderZ(y));
             boolean any = false;
@@ -136,29 +131,24 @@ class HollowTreeTest {
                 VoxelType v = at(cx + (int) Math.round(Math.cos(t) * r), y, cz + (int) Math.round(Math.sin(t) * r));
                 any = v == VoxelType.FUNGUS || v == VoxelType.STEM || v == VoxelType.OCHRE;
             }
-            if (any) {
-                n++;
-            }
-        }
+            return any;
+        }).count();
         assertTrue(n > 30, "fungus at " + n + " heights against the wall");
     }
 
     @Test
     void fromTheForestYouSeeTheCanopyNotTheSea() {
-        int seen = 0;
-        int total = 0;
+        List<int[]> columns = new ArrayList<>();
         for (int x = -3600; x <= 3600; x += 300) {
             for (int z = -3600; z <= 3600; z += 300) {
                 double r = Math.hypot(x, z);
-                if (r < 1000 || r > 3700) {
-                    continue;
-                }
-                total++;
-                if (!blocked(x, z, (int) Canopy.MID + 120, com.example.abyss.world.gen.dome.DomeGenerator.SEA)) {
-                    seen++;
+                if (r >= 1000 && r <= 3700) {
+                    columns.add(new int[]{x, z});
                 }
             }
         }
+        int total = columns.size();
+        long seen = columns.parallelStream().filter(c -> !blocked(c[0], c[1], (int) Canopy.MID + 120, DomeGenerator.SEA)).count();
         assertTrue(seen <= 0.05 * total, "columns open to the sea: " + seen + " of " + total);
     }
 }

@@ -5,7 +5,11 @@ import com.example.abyss.world.gen.dome.DomeGenerator;
 import com.example.abyss.world.gen.source.SourceGenerator;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,16 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProceduralGeneratorTest {
 
     private static final int SIZE = VoxelData.SIZE;
-    private final ProceduralGenerator generator = new ProceduralGenerator(42L);
+    private final GeneratedBlocks world = new GeneratedBlocks(42L);
 
     private VoxelType at(int x, int y, int z) {
-        VoxelData c = generator.generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
-        return c.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));
+        return world.at(x, y, z);
     }
 
     private boolean chunkHas(int x, int y, int z, VoxelType type) {
-        VoxelData c = generator.generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
-        for (byte b : c.getBlocks()) {
+        for (byte b : world.chunk(x, y, z)) {
             if (b == type.id()) {
                 return true;
             }
@@ -79,21 +81,21 @@ class ProceduralGeneratorTest {
     }
 
     @Test
+    @Tag("slow")
     void theSplintersAreTornStoneWithAShaftThrough() {
         // Ripped apart through its thickness, but closed over the forest except for the tunnels.
-        int mid = 0;
-        int low = 0;
-        int total = 0;
         int ym = (Layer.THE_SPLINTERS.getYStart() + Layer.THE_SPLINTERS.getYEnd()) / 2;
+        List<int[]> columns = new ArrayList<>();
         for (int x = -2400; x <= 2400; x += 197) {
             for (int z = -2400; z <= 2400; z += 179) {
                 if (Math.hypot(x, z) > 420) {
-                    mid += at(x, ym, z).isSolid() ? 1 : 0;
-                    low += at(x, Layer.THE_SPLINTERS.getYEnd() + 30, z).isSolid() ? 1 : 0;
-                    total++;
+                    columns.add(new int[]{x, z});
                 }
             }
         }
+        int total = columns.size();
+        long mid = columns.parallelStream().filter(c -> at(c[0], ym, c[1]).isSolid()).count();
+        long low = columns.parallelStream().filter(c -> at(c[0], Layer.THE_SPLINTERS.getYEnd() + 30, c[1]).isSolid()).count();
         assertTrue(mid < 0.97 * total && mid > 0.6 * total, "solid in the middle: " + mid + " of " + total);
         assertTrue(low > 0.88 * total, "solid over the forest: " + low + " of " + total);
         // The shaft is open down the axis where the layers meet.

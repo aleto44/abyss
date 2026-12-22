@@ -4,12 +4,14 @@ import com.example.abyss.engine.jobs.JobSystem;
 import com.example.abyss.world.World;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.mesh.ChunkMeshData;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Chunks for somebody moving fast: the way ahead first, and nothing lost by changing course. */
+@Isolated("goes by real time")
 class FastTravelTest {
 
     private static final int RADIUS_H = 5;
@@ -70,13 +72,23 @@ class FastTravelTest {
     @Test
     void aVeryFastFlightFindsItsWayLoadedPastTheRange() throws InterruptedException {
         int far = 125 + 30; // 30 chunks on, with a range of 5
-        for (int i = 0; i < 20_000 && world.getChunk(far, 18, 0) == null; i++) {
+        // All of it: two jobs run at once, so the last chunk may be done before one nearer by.
+        for (int i = 0; i < 20_000 && !loaded(125, far); i++) {
             streamer.update(4000, 600, 10, 1200, 0, 0);
             Thread.sleep(1);
         }
         for (int cx = 125; cx <= far; cx++) {
             assertTrue(world.getChunk(cx, 18, 0) != null, "chunk " + (cx - 125) + " of the way");
         }
+    }
+
+    private boolean loaded(int from, int to) {
+        for (int cx = from; cx <= to; cx++) {
+            if (world.getChunk(cx, 18, 0) == null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Test

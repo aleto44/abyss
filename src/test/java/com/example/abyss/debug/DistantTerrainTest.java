@@ -1,5 +1,7 @@
 package com.example.abyss.debug;
 
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * after adding something, teach its generator's {@code sampleCoarse} path to draw it at strides
  * over 1; {@code ./gradlew distant} prints what each spot shows near by and at each distance.
  */
+@Order(1)
+@Tag("slow")
 class DistantTerrainTest {
 
     @Test

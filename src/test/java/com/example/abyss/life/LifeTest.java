@@ -10,6 +10,8 @@ import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -21,6 +23,8 @@ import java.util.TreeMap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Whoever lives and works on the island: that they find their ways there, on real ground, whatever the seed. */
+@Order(2)
+@Tag("slow")
 class LifeTest {
 
     private static final float DT = 1f / 60;

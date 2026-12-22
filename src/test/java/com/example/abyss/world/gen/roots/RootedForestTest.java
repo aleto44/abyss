@@ -1,8 +1,8 @@
 package com.example.abyss.world.gen.roots;
 
-import com.example.abyss.world.gen.ProceduralGenerator;
-import com.example.abyss.world.voxel.VoxelData;
+import com.example.abyss.world.gen.GeneratedBlocks;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,15 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The great trees and the stone they heaved, across the three layers that draw them. */
+@Tag("slow")
 class RootedForestTest {
 
     private static final long SEED = 42L;
-    private static final int SIZE = VoxelData.SIZE;
-    private final ProceduralGenerator generator = new ProceduralGenerator(SEED);
+    private final GeneratedBlocks world = new GeneratedBlocks(SEED);
 
     private VoxelType at(int x, int y, int z) {
-        VoxelData c = generator.generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
-        return c.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));
+        return world.at(x, y, z);
     }
 
     @Test

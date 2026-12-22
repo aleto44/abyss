@@ -1,5 +1,6 @@
 package com.example.abyss.life;
 
+import com.example.abyss.lib.MinQueue;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.island.TownMap;
@@ -221,9 +222,6 @@ final class Walks {
         return a < 0 || b < 0 ? null : find(a, b);
     }
 
-    private record Open(double guess, double cost, long at) {
-    }
-
     /** Ways found, by where they start: the way back is the same squares. */
     private final Map<Long, Map<Long, List<Long>>> found = new HashMap<>();
 
@@ -420,16 +418,17 @@ final class Walks {
         }
         LongMap<Double> cost = new LongMap<>(1 << 12);
         LongMap<Long> before = new LongMap<>(1 << 12);
-        PriorityQueue<Open> open = new PriorityQueue<>((p, q) -> Double.compare(p.guess, q.guess));
-        open.add(new Open(0, 0, from));
+        MinQueue open = new MinQueue();
+        open.add(0, 0, from);
         cost.put(from, 0.0);
         int ti = i(to);
         int tj = j(to);
         int done = 0;
         long[] next = new long[8];
         while (!open.isEmpty() && done < most) {
-            Open o = open.poll();
-            if (o.at == to) {
+            long at = open.poll();
+            double sofar = open.cost();
+            if (at == to) {
                 searched += done;
                 List<Long> way = new ArrayList<>();
                 for (Long k = to; k != null; k = before.get(k)) {
@@ -437,13 +436,13 @@ final class Walks {
                 }
                 return way.reversed();
             }
-            if (o.cost > cost.get(o.at)) {
+            if (sofar > cost.get(at)) {
                 continue;
             }
             done++;
-            int i = i(o.at);
-            int j = j(o.at);
-            int h = h(o.at);
+            int i = i(at);
+            int j = j(at);
+            int h = h(at);
             int tight = 0;
             for (int s = 0; s < 8; s++) {
                 int f = floor(i + STEPS[s][0], j + STEPS[s][1], h);
@@ -455,14 +454,14 @@ final class Walks {
                     continue; // blocked, or cutting a corner
                 }
                 int rise = Math.abs(h(next[s]) - h);
-                double c = o.cost + (s > 3 ? 1.414 : 1) * effort(i(next[s]), j(next[s]), h(next[s])) + 0.3 * tight
+                double c = sofar + (s > 3 ? 1.414 : 1) * effort(i(next[s]), j(next[s]), h(next[s])) + 0.3 * tight
                         + (rise > 2 ? 2.5 * rise : 0.35 * rise);
                 Double old = cost.get(next[s]);
                 if (old == null || c < old) {
                     cost.put(next[s], c);
-                    before.put(next[s], o.at);
+                    before.put(next[s], at);
                     double away = Math.hypot(i(next[s]) - ti, j(next[s]) - tj);
-                    open.add(new Open(c + away * 1.15, c, next[s]));
+                    open.add(c + away * 1.15, c, next[s]);
                 }
             }
         }

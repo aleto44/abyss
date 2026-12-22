@@ -3,31 +3,32 @@ package com.example.abyss.world.gen.island;
 import com.example.abyss.world.gen.island.IslandSites.Settlement;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 import com.example.abyss.world.gen.island.IslandSites.Tower;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("slow")
 class IslandSitesTest {
 
-    private static final long[] SEEDS = {42L, 7L, -1155869325L, 431529176L, 1761283695L, 26273138L};
-
-    @Test
-    void everySeedHasATownAPortAndWaysBetweenThem() {
-        for (long seed : SEEDS) {
-            IslandShape shape = new IslandShape(seed);
-            Settlement s = IslandSites.find(seed);
-            String on = " on seed " + seed + ": " + s.gate() + " to " + s.quay();
-            assertTrue(s.buildable() > 0.75f, "too little ground to build on, " + s.buildable() + on);
-            assertTrue(s.gate().distance(s.hoist()) < 350, "no stream near the town" + on);
-            assertTrue(shape.height(s.mooring().x(), s.mooring().z()) < -IslandSites.MOORING, "shallow mooring" + on);
-            assertTrue(s.quay().y() >= 1 && s.quay().distance(s.mooring()) <= 100, "a quay away from its water" + on);
-            assertTrue(s.shelter() >= 0.6f, "an open harbour" + on);
-            road(s, shape, on);
-            ropeway(s, shape, on);
-        }
+    @ParameterizedTest
+    @ValueSource(longs = {42, 7, -1155869325, 431529176, 1761283695, 26273138})
+    void everySeedHasATownAPortAndWaysBetweenThem(long seed) {
+        IslandShape shape = new IslandShape(seed);
+        Settlement s = IslandSites.forSeed(seed);
+        String on = " on seed " + seed + ": " + s.gate() + " to " + s.quay();
+        assertTrue(s.buildable() > 0.75f, "too little ground to build on, " + s.buildable() + on);
+        assertTrue(s.gate().distance(s.hoist()) < 350, "no stream near the town" + on);
+        assertTrue(shape.height(s.mooring().x(), s.mooring().z()) < -IslandSites.MOORING, "shallow mooring" + on);
+        assertTrue(s.quay().y() >= 1 && s.quay().distance(s.mooring()) <= 100, "a quay away from its water" + on);
+        assertTrue(s.shelter() >= 0.6f, "an open harbour" + on);
+        road(s, shape, on);
+        ropeway(s, shape, on);
     }
 
     private static void road(Settlement s, IslandShape shape, String on) {
@@ -65,6 +66,6 @@ class IslandSitesTest {
 
     @Test
     void theSameSeedGivesTheSameSettlement() {
-        assertEquals(IslandSites.find(42L), IslandSites.find(42L));
+        assertEquals(IslandSites.forSeed(42L), IslandSites.find(42L));
     }
 }
