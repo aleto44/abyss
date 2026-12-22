@@ -29,6 +29,8 @@ public final class EngineBenchmark {
     /** One spot per layer, on terrain near the shaft. */
     private static final Spot[] ALL_SPOTS = {
             new Spot(Layer.SURFACE, 1250, 160, 0),
+            // The middle of the town.
+            new Spot(Layer.SURFACE, -760, 90, 740),
             new Spot(Layer.THE_EDGE, 690, -300, 650),
             new Spot(Layer.FOREST_DEPTHS, 700, -1100, 400),
             new Spot(Layer.HANGING_GARDENS, 300, -1900, 200),

@@ -4,6 +4,11 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
+import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.gen.island.Lift;
+import com.example.abyss.world.gen.island.Town;
+import com.example.abyss.world.gen.island.TownMap;
+import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.entity.Player;
 import com.example.abyss.render.RenderStats;
 import com.example.abyss.world.chunk.Chunk;
@@ -54,8 +59,13 @@ final class ViewCapture {
     /**
      * A camera position to capture. For {@link Kind#EYE} and {@link Kind#THIRD} views y is
      * where to start looking down for the ground (up, if it starts inside rock).
+     * People and what they work are where they are at {@code time}, in seconds.
      */
-    record View(String name, float x, float y, float z, float yaw, float pitch, Kind kind) {
+    record View(String name, float x, float y, float z, float yaw, float pitch, Kind kind, float time) {
+        View(String name, float x, float y, float z, float yaw, float pitch, Kind kind) {
+            this(name, x, y, z, yaw, pitch, kind, 10);
+        }
+
         View(String name, float x, float y, float z, float yaw, float pitch) {
             this(name, x, y, z, yaw, pitch, Kind.FREE);
         }
@@ -72,7 +82,7 @@ final class ViewCapture {
      * the shaft and one by its wall in each layer below.
      */
     static List<View> standardViews() {
-        return List.of(
+        List<View> views = new ArrayList<>(List.of(
                 new View("island-from-sea", 0, 1700, 7000, 270, -17),
                 new View("crater", 0, 1700, 3000, 270, -33),
                 new View("ring", 1250, 150, 0, 180, 0),
@@ -151,7 +161,205 @@ final class ViewCapture {
                 new View("drain-wall", -28, -10800, 0, 0, -12),
                 new View("boiler-floor", 0, -11900, -650, 90, -16),
                 new View("boiler-crystals", 350, -12050, 0, 0, -4),
-                new View("source-core", 0, -12520, -240, 90, -12));
+                new View("source-core", 0, -12520, -240, 90, -12)));
+        views.addAll(townViews());
+        return views;
+    }
+
+    /** The town and the port, wherever the plan put them: from above, and at a building's door, a few blocks off. */
+    private static List<View> townViews() {
+        List<View> views = new ArrayList<>();
+        above(views, "town-above", TownPlan.Kind.TOWN_HALL, 190, 120);
+        above(views, "town-hall", TownPlan.Kind.TOWN_HALL, 48, 9);
+        above(views, "town-square", TownPlan.Kind.SQUARE, 11, 6);
+        above(views, "town-yard", TownPlan.Kind.YARD, 26, 9);
+        above(views, "port-above", TownPlan.Kind.WAREHOUSE, 150, 80);
+        for (TownPlan.Kind kind : TownPlan.Kind.values()) {
+            if (!kind.open && kind != TownPlan.Kind.TOWN_HALL) {
+                above(views, "building-" + kind.name().toLowerCase(Locale.ROOT).replace('_', '-'), kind, 13, 3.5f);
+            }
+        }
+        for (boolean stone : new boolean[]{false, true}) {
+            int n = 0;
+            for (int[] p : Town.onLegs(AbyssGame.SEED, stone)) {
+                above(views, "legs-" + (stone ? "stone-" : "timber-") + ++n, p, 15, 0.5f);
+            }
+        }
+        ways(views);
+        lifts(views);
+        life(views);
+        inside(views, "inside-inn", TownPlan.Kind.INN);
+        inside(views, "inside-house", TownPlan.Kind.HOUSE);
+        inside(views, "inside-hall", TownPlan.Kind.TOWN_HALL);
+        return views;
+    }
+
+    /** Looks at the first building of a kind from {@code back} blocks in front of its middle and {@code up} over its floor. */
+    private static void above(List<View> views, String name, TownPlan.Kind kind, float back, float up) {
+        for (int[] p : Town.places(AbyssGame.SEED, kind).stream().limit(1).toList()) {
+            above(views, name, p, back, up);
+        }
+    }
+
+    private static void above(List<View> views, String name, int[] p, float back, float up) {
+        // A little to one side, to see two walls.
+        float dx = p[3] * back + p[4] * back * 0.5f;
+        float dz = p[4] * back + p[3] * back * 0.5f;
+        views.add(new View(name, p[0] + dx, p[1] + up - 1.6f, p[2] + dz, (float) Math.toDegrees(Math.atan2(-dz, -dx)),
+                -(float) Math.toDegrees(Math.atan2(up - 3, Math.hypot(dx, dz)))));
+    }
+
+    /** People at their work, from as near as somebody who walks by; and a lift through a round of loading. */
+    private static void life(List<View> views) {
+        TownMap map = TownMap.of(AbyssGame.SEED);
+        at(views, "life-square", map, TownPlan.Kind.SQUARE, 62, 8, 9, 50, 50, 4);
+        at(views, "life-stall", map, TownPlan.Kind.SQUARE, 26, -8, 7, 12, 14, 5);
+        at(views, "life-smithy", map, TownPlan.Kind.SMITHY, 38, -4, 7, 22, 14, 4);
+        at(views, "life-sawmill", map, TownPlan.Kind.SAWMILL, 4, -10, 9, 22, 18, 5);
+        at(views, "life-wash-house", map, TownPlan.Kind.WASH_HOUSE, 38, -8, 9, 16, 16, 4);
+        at(views, "life-bakery", map, TownPlan.Kind.BAKERY, 28, 14, 7, 10, 14, 5);
+        at(views, "life-inn", map, TownPlan.Kind.INN, 38, 10, 7, 18, 26, 4);
+        at(views, "life-tavern", map, TownPlan.Kind.TAVERN, 38, 10, 7, 18, 26, 4);
+        at(views, "life-rope-station", map, TownPlan.Kind.ROPE_STATION, 60, -16, 9, 24, 28, 6);
+        at(views, "life-hall", map, TownPlan.Kind.TOWN_HALL, 72, 40, 7, 60, 100, 6);
+        at(views, "life-hall-front", map, TownPlan.Kind.TOWN_HALL, 40, -40, 7, 72, 0, 7);
+        at(views, "life-hoist", map, TownPlan.Kind.HOIST_HOUSE, 18, -18, 9, 15, 9, 4);
+        at(views, "life-field", map, TownPlan.Kind.FIELD, 74, 20, 14, 58, 37, 9);
+        at(views, "life-boat-shed", map, TownPlan.Kind.BOAT_SHED, 40, 0, 9, 14, 36, 6);
+        at(views, "life-fish-racks", map, TownPlan.Kind.FISH_RACKS, 44, -10, 8, 20, 14, 5);
+        at(views, "life-warehouse", map, TownPlan.Kind.WAREHOUSE, 40, -26, 8, 20, 10, 5);
+        for (Lift l : map.lifts.stream().limit(1).toList()) {
+            for (int k = 0; k < 6; k++) {
+                // Counted from when the first car comes in.
+                float t = (float) (3 + k * 3.3 + l.cycle() - l.at(0));
+                lift(views, "life-lift-top-" + k, l, 4, -4.4f, 2.6f, 0.4f, 1.8f, l.topY, t);
+                lift(views, "life-lift-foot-" + k, l, l.length - 4, 4.4f, 2.6f, l.length - 0.4f, -1.8f, l.footY, t);
+            }
+            look(views, "life-lift-ride", l.x(2.5, 1.6), l.topY + 2.2, l.z(2.5, 1.6), l.x(28, 0), l.topY - 13, l.z(28, 0), (float) (l.pause() + 9 + l.cycle() - l.at(0)));
+        }
+        // The jetty from the quay, and a stretch of the path.
+        double dx = map.site.mooring().x() - map.site.quay().x();
+        double dz = map.site.mooring().z() - map.site.quay().z();
+        double d = Math.hypot(dx, dz);
+        views.add(new View("life-jetty", (float) (map.site.quay().x() - dx / d * 6), 5, (float) (map.site.quay().z() - dz / d * 6), (float) Math.toDegrees(Math.atan2(dz, dx)), -7));
+        ship(views, "life-ship-far", map, dx / d, dz / d, 0, 40, 8, 420);
+        ship(views, "life-ship-near", map, dx / d, dz / d, -10, 26, 7, 575);
+        ship(views, "life-ship-moored", map, dx / d, dz / d, -18, 14, 7, 740);
+        ship(views, "life-ship-deck", map, dx / d, dz / d, 5, 13, 7.6f, 700);
+        views.add(new View("life-ship-side", (float) (map.site.mooring().x() + dx / d * 5 - dz / d * 45), 9, (float) (map.site.mooring().z() + dz / d * 5 + dx / d * 45),
+                (float) Math.toDegrees(Math.atan2(-dx, dz)), -4, Kind.FREE, 740));
+        at(views, "life-farm", map, TownPlan.Kind.FARM, 60, -26, 7, 34, -4, 1);
+        IslandShape shape = new IslandShape(AbyssGame.SEED);
+        map.all(TownPlan.Kind.FIELD).stream().max(java.util.Comparator.comparingInt(TownMap.Building::y)).ifPresent(f -> {
+            double[] to = f.at(f.front() / 2.0, f.deep() + 40);
+            double[] from = f.at(f.front() / 2.0 + 40, f.deep() + 40);
+            look(views, "life-goats", from[0], shape.height((float) from[0], (float) from[1]) + 4.5, from[1], to[0], shape.height((float) to[0], (float) to[1]) + 1.5, to[1], 10);
+        });
+        ship(views, "life-gulls", map, dx / d, dz / d, -20, 3.5, 5, 60);
+        ship(views, "life-unload", map, dx / d, dz / d, -9, 5, 5.5f, 655);
+        for (Lift l : map.lifts.stream().limit(1).toList()) {
+            look(views, "life-rim", l.x(-18, 6), l.topY + 9, l.z(-18, 6), l.x(90, -10), l.topY + 12, l.z(90, -10), 10);
+        }
+    }
+
+    /** Towards the jetty's head from {@code along} blocks beyond it, some blocks aside. */
+    private static void ship(List<View> views, String name, TownMap map, double dx, double dz, double along, double side, float up, float time) {
+        double x = map.site.mooring().x();
+        double z = map.site.mooring().z();
+        look(views, name, x + dx * along - dz * side, up, z + dz * along + dx * side, x + dx * 6, 5, z + dz * 6, time);
+    }
+
+    /** From one spot in a building to another: quarter blocks along its front, back from it, and up. */
+    private static void at(List<View> views, String name, TownMap map, TownPlan.Kind kind, double u, double v, double up, double tu, double tv, double tup) {
+        for (TownMap.Building b : map.all(kind).stream().limit(1).toList()) {
+            double[] from = b.at(u, v);
+            double[] to = b.at(tu, tv);
+            look(views, name, from[0], b.y() + up / 4, from[1], to[0], b.y() + tup / 4, to[1], 10);
+        }
+    }
+
+    private static void lift(List<View> views, String name, Lift l, float s, float side, float up, float toS, float toSide, float floor, float time) {
+        look(views, name, l.x(s, side), floor + up, l.z(s, side), l.x(toS, toSide), floor + 0.8, l.z(toS, toSide), time);
+    }
+
+    private static void look(List<View> views, String name, double x, double y, double z, double tx, double ty, double tz, float time) {
+        views.add(new View(name, (float) x, (float) y - 1.6f, (float) z, (float) Math.toDegrees(Math.atan2(tz - z, tx - x)),
+                (float) Math.toDegrees(Math.atan2(ty - y, Math.hypot(tx - x, tz - z))), Kind.FREE, time));
+    }
+
+    /** Each ropeway down from the lip: its upper station from the pit, the way up to it, and its lower station. */
+    private static void lifts(List<View> views) {
+        for (Lift l : Town.lifts(AbyssGame.SEED)) {
+            from(views, "lift-" + l.number + "-top", l, 17, 13, 6, l.topY, 0);
+            from(views, "lift-" + l.number + "-path", l, -24, 7, 5, l.topY, 0);
+            from(views, "lift-" + l.number + "-foot", l, l.length - 17, 14, 7, l.footY, l.length);
+            from(views, "lift-" + l.number + "-down", l, -1, 0, 1.4f, l.topY, 60);
+        }
+    }
+
+    /** A view from a place by a lift's line, {@code up} over a floor, to the middle of the line somewhere along it. */
+    private static void from(List<View> views, String name, Lift l, float along, float side, float up, float floor, float to) {
+        double x = l.x(along, side);
+        double z = l.z(along, side);
+        double dx = l.x(to, 0) - x;
+        double dz = l.z(to, 0) - z;
+        double y = floor + up;
+        double at = to == 60 ? l.rope(60) - Lift.HANG : floor + 2.5;
+        views.add(new View(name, (float) x, (float) y, (float) z, (float) Math.toDegrees(Math.atan2(dz, dx)),
+                (float) Math.toDegrees(Math.atan2(at - y - 1.6, Math.hypot(dx, dz)))));
+    }
+
+    /** The path between the town and the port, walked: climbing, at a hairpin, a bridge and a tunnel; and the ropeway beside a tower. */
+    private static void ways(List<View> views) {
+        List<float[]> way = Town.way(AbyssGame.SEED);
+        for (int k = 1; k <= 4; k++) {
+            along(views, "path-" + k, way, way.size() * k / 5);
+        }
+        for (int kind = 1; kind <= 2; kind++) {
+            // The longest stretch of its kind, from a few steps before it.
+            int best = -1;
+            int most = 0;
+            for (int i = 0; i < way.size(); i++) {
+                int from = i;
+                while (i < way.size() && way.get(i)[3] == kind) {
+                    i++;
+                }
+                if (i - from > most) {
+                    most = i - from;
+                    best = from;
+                }
+            }
+            if (best >= 0) {
+                along(views, kind == 1 ? "path-bridge" : "path-tunnel", way, Math.max(0, best - 9));
+            }
+        }
+        List<int[]> towers = Town.towers(AbyssGame.SEED);
+        for (int k = 1; k < towers.size(); k += Math.max(1, towers.size() / 4)) {
+            int[] at = towers.get(k);
+            int[] to = towers.get(k - 1);
+            double away = Math.hypot(to[0] - at[0], to[2] - at[2]);
+            float dx = (float) ((to[0] - at[0]) / away);
+            float dz = (float) ((to[2] - at[2]) / away);
+            // Beside the line, at the height of the rope, looking along it past the tower.
+            views.add(new View("ropeway-" + k, at[0] - dx * 34 - dz * 16, at[1] + at[3] - 4, at[2] - dz * 34 + dx * 16,
+                    (float) Math.toDegrees(Math.atan2(dz, dx)) - 18, -8));
+        }
+    }
+
+    private static void along(List<View> views, String name, List<float[]> way, int i) {
+        float[] at = way.get(i);
+        float[] to = way.get(Math.min(way.size() - 1, i + 14));
+        views.add(new View(name, at[0], at[1] + 0.6f, at[2], (float) Math.toDegrees(Math.atan2(to[2] - at[2], to[0] - at[0])),
+                (float) Math.toDegrees(Math.atan2(to[1] - at[1], 14)) - 6));
+    }
+
+    /** Stands just inside a building's door. */
+    private static void inside(List<View> views, String name, TownPlan.Kind kind) {
+        for (int[] p : Town.places(AbyssGame.SEED, kind).stream().limit(1).toList()) {
+            float back = kind == TownPlan.Kind.TOWN_HALL ? 21 : 2.6f;
+            views.add(new View(name, p[0] + p[3] * back, p[1], p[2] + p[4] * back,
+                    (float) Math.toDegrees(Math.atan2(-p[4], -p[3])), -6));
+        }
     }
 
     /** Frames in a row the scene must be fully loaded before it counts as finished. */
@@ -206,6 +414,11 @@ final class ViewCapture {
     /** The feet of the figure to draw in the current view, or null when there is none. */
     float[] figure() {
         return views.get(index).kind() == Kind.THIRD ? feet : null;
+    }
+
+    /** What time it is for the people in the current view. */
+    float time() {
+        return views.get(index).time();
     }
 
     /** Puts the player at the current view; call every frame before streaming. */

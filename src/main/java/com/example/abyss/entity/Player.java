@@ -33,9 +33,11 @@ public final class Player extends Body {
     /** Flying speed at the start, and what it can be set to, in blocks per second. */
     public static final float FLY_SPEED = 14f;
     public static final float FLY_SPEED_MIN = 1f;
-    public static final float FLY_SPEED_MAX = 250f;
+    public static final float FLY_SPEED_MAX = 700f;
     /** Sprinting flies this much faster: 60 blocks per second from {@link #FLY_SPEED}. */
     private static final float FLY_SPRINT = 60f / 14f;
+    /** How quickly the velocity follows the steering in flight, per second. */
+    static final float FLY_RESPONSE = 10f;
     /** One step up or down in flying speed. */
     private static final float FLY_SPEED_STEP = 1.25f;
     private static final float SWIM_SPEED = 3.2f;
@@ -94,7 +96,7 @@ public final class Player extends Body {
         boolean rides = collides && !flying && ground != null && air != null;
         float seconds = air != null ? air.time() : 0f;
         if (rides) {
-            riding.carry(this, ground, seconds, dt);
+            riding.carry(world, this, ground, seconds, dt);
         } else {
             riding.clear();
         }
@@ -259,12 +261,14 @@ public final class Player extends Body {
         if (flying || noclip) {
             float speed = input.sprint ? flySpeed * FLY_SPRINT : flySpeed;
             float targetY = (input.jump ? speed : 0) - (input.descend ? speed : 0);
-            float blend = 1f - (float) Math.exp(-dt * 10f);
+            steerTo(moveX * speed, targetY, moveZ * speed, dt);
+            float blend = 1f - (float) Math.exp(-dt * FLY_RESPONSE);
             vx += (moveX * speed - vx) * blend;
             vz += (moveZ * speed - vz) * blend;
             vy += (targetY - vy) * blend;
             return;
         }
+        steers = false;
         float speed = input.sprint ? SPRINT_SPEED : WALK_SPEED;
         float responsiveness = onGround ? 20f : 3f;
         float blend = 1f - (float) Math.exp(-dt * responsiveness);

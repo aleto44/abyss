@@ -1,10 +1,13 @@
 # The town and the port
 
-What stands on the surface, where, and why. Design proposals from the 2026-12-21 workshop: none of it is
-built or settled. Who lives there and what the leader is: [`lore.md`](lore.md#the-village). Pictures, on the
+What stands on the surface, where, and why. The town and the port are built in the world, on any seed, with
+people at their work, animals, and ships that call. A path and a ropeway join them, and stations on the pit's lip let down
+cars to the ledges. There is nothing to buy yet and nobody to talk to. Deeper in the abyss nothing is built. The designs are proposals from the 2026-12-21 workshop. Who lives there and what the leader is: [`lore.md`](lore.md#the-village). Pictures, on the
 real terrain: [`mockups/delver.html`](mockups/delver.html), "Town and port", "Buildings" and "People".
 
 **The rule:** every building is there for a reason a player could guess.
+
+**Worked by hand:** there are no vehicles and no engines. People walk, carry, and pull carts, and turn the ropeway themselves.
 
 ## Where things are (seed 42)
 
@@ -15,7 +18,7 @@ they are an example of what the rules below should produce.
 |---|---|---|
 | Port | (−1345, 2290) | The one inlet that is sheltered, 10–27 deep, and has flat ground behind it |
 | Pass | (−788, 1908), 375 high | The lowest notch in the crater wall (440–780) between port and town |
-| Ropeway | Port, pass, town yard: ~1,630 blocks | Cargo goes straight over. The road round takes ~4,870 blocks |
+| Ropeway | Port, pass, town yard: ~1,630 blocks | Cargo goes straight over. The path is longer and climbs |
 | Ropeway yard | (−764, 908), top of town | Crates arrive at the top and only ever go downhill |
 | High Street | From the yard to the square | Joins what comes off the ships to what comes out of the pit |
 | Town hall and Weighing Square | (−749, 762) and (−749, 735) | Where the two meet, so no find gets past the leader |
@@ -30,43 +33,105 @@ they are an example of what the rules below should produce.
 
 ## On any seed
 
-Steps 1 to 5 are built (`IslandSites`, [`world_generation.md`](../engine/world_generation.md)): the
-generator works out where these places are, but puts nothing there yet. Steps 6 and 7 are proposals. No
-coordinates are stored: it looks for the kind of place each thing needs. The same seed always gives the same
-town.
+The generator works all of this out (`IslandSites` for steps 1 to 5, `TownPlan` for the rest,
+[`world_generation.md`](../engine/world_generation.md)), and builds it (`Town`). No coordinates are stored: it looks for the kind of place each thing needs. The same seed always gives the same town.
 
 1. **Pit gate.** The four staircases down exist on every seed. Each head is a candidate.
 2. **Town ground.** Behind the head, a plot about 300 x 230 that is mostly gentler than about 1 in 3.
 3. **Hoist and smithy.** On the nearest stream that falls into the pit, which turns their wheels.
 4. **Port.** Shore with deep water a ship can reach from the open sea, land round most of it, and flat low
    ground behind. Take the staircase and port with the easiest road between them.
-5. **Road and ropeway.** The road is the cheapest path between the two, with steepness costing extra. The
-   ropeway goes straighter, over a low point in the crater wall, and ends at the top of town.
-6. **Streets.** High Street joins the ropeway yard to the pit gate, bending with the slope. The town hall and
-   square go where it meets Lip Row. Lanes follow the contours.
-7. **Buildings.** Each kind lists what it needs, and takes the best free plot: an inn wants the lip, a smithy
-   the stream, the first farms the driest ground, the newcomers whatever is left. Foundations fill the
-   slope under each.
+5. **Path and ropeway.** The path is the easiest way on foot between the two, narrow and mostly bare earth, gentle
+   enough to pull a cart along: it climbs in hairpins, crosses streams and gaps on timber bridges, and goes through the
+   thin crests of the crater wall in short propped tunnels. The ropeway goes straighter, over a low point in the wall,
+   and ends near the top of town.
+6. **Square and town hall.** Just above the gate, where the ground takes both, the hall on the uphill side.
+7. **Streets.** Each is the easiest way over the ground. High Street runs from the yard to the square, Gate
+   Street on to the gate, Lip Row along the lip on the side away from the hoist, Hoist Lane to the falls, and
+   the Wall of Names stands across the water. Lanes leave High Street along the contours, with steps between
+   them. They cross streams on bridges.
+8. **Buildings.** The pickiest choose first. An inn and the outfitters want the lip near the gate; the assayer
+   and the map house the square; the smithy, sawmill and wash-house the stream; the granary the yard; the
+   first farms dry ground far from the pit; fields the gentle top of the slope.
+9. **Homes** fill both sides of what is left, about 150 buildings in all. Stone stands round the farms, plaster
+   near the hall and the yard, planks beyond, and tents at the edge on the hoist's side.
+10. **The port** is laid the same way: a jetty to deep water, Quay Street along the shore, the ropeway station
+    and four warehouses nearest the quay, then the harbour office, tavern and chandler, with boats and fish
+    off to the side and a lighthouse out along the shore.
 
-So the logic stays and the map changes: another seed can have a longer High Street, or its old quarter on the
-other side. Buildings are designs with a few variable parts (length, storeys, age), not one fixed town.
+11. **Stations on the lip**, up to three within 520 blocks of the gate, 120 apart, each over a ledge of the Edge that a rope
+    can reach with nothing in the way, and each with a path from the nearest street.
 
-**Tested on 200 seeds** (seed 42 and 199 random ones, 2026-12-21, `./gradlew sites`). Every seed got all of it:
+So the logic stays and the map changes. Buildings keep to the world's axes whatever way the street runs, each
+with its floor level with the street at its door, and the ground cut back above. Below, what holds it up goes
+with how far the slope falls away under it:
+
+| Fall under the floor | What it stands on |
+|---|---|
+| Up to 2 blocks | A low stone footing |
+| 3 to 5 blocks | Legs, with the slope running on underneath: braced timber posts, each on a stone, under plaster, plank and canvas; arches under field stone, the wash house's trough and the bakery's oven |
+| More | No home is built there. The few working buildings a place can't do without look for gentler ground first, and stand on longer legs if there is none |
+
+Homes of field stone are planned only where a footing will do; on steeper plots by the farms a plank house
+stands instead. The town hall, the lighthouse, the Wall of Names and open squares are solid, and keep to gentle ground. Streets are ramps in quarter-block steps, dug in and
+banked up so that nobody has to jump. On well over 100 seeds every building could be walked to from the square or the
+warehouses.
+
+**Tested on 200 seeds** (seed 42 and 199 random ones, 2026-12-21, `./gradlew sites`):
 
 | | Lowest | Typical | Highest |
 |---|---|---|---|
-| Share of the town plot fit to build on | 0.76 | 0.9 | 0.99 |
-| Pit gate to the stream's fall | 18 | 85 | 260 |
-| Share of directions the harbour is sheltered from | 0.65 | 0.87 | 1.00 |
-| Road, blocks | 4,117 | 4,970 | 6,381 |
-| Steepest 80 blocks of road | 0.22 | 0.28 | 0.40 |
-| Ropeway, blocks | 1,392 | 1,880 | 2,457 |
-| Ropeway towers | 8 | 11 | 15 |
+| Share of the town plot fit to build on | 0.79 | 0.92 | 0.99 |
+| Pit gate to the stream's fall | 18 | 88 | 295 |
+| Share of directions the harbour is sheltered from | 0.60 | 0.82 | 1.00 |
+| Road, blocks | 4,224 | 5,064 | 6,136 |
+| Steepest 80 blocks of road | 0.21 | 0.28 | 0.40 |
+| Ropeway, blocks | 1,396 | 2,108 | 2,701 |
+| Ropeway towers | 8 | 12 | 15 |
+| Buildings in the town | 87 | 148 | 227 |
+| Steepest 24 blocks of a town street (not steps) | 0.21 | 0.32 | 0.47 |
+| Buildings in the port | 15 | 58 | 107 |
+| Steepest 24 blocks of a port street | 0.12 | 0.40 | 0.96 |
 
-- On seed 42 it picks the same staircase and bay as the hand-picked layout above; the yard and the pass
-  differ, so the coordinates in the table above are still the hand-picked ones.
-- The road is a route, not a surface: it follows the ground in 16-block steps, and its steepest parts will
-  need switchbacks, steps or cuttings.
+- On every seed the streets all join up, every door is on a street, and nothing overlaps or stands in water.
+- Where the coast is steep the port is only a hamlet: on 4 of the 200 it has 4 to 6 homes. About one town in
+  forty has no tents, and one port had no room for a lighthouse.
+- On seed 42 it picks the same staircase and inlet as the hand-picked layout above, but not the same spots, so
+  the coordinates in the table above are still the hand-picked ones.
+- The road and ropeway rows are of the rough plan. What is built, on 52 seeds (2026-12-22):
+
+| | Lowest | Typical | Highest |
+|---|---|---|---|
+| Path, blocks | 2,184 | 4,019 | 6,249 |
+| Its steepest 20 blocks | 0.28 | 0.30 | 0.46 |
+| Of it on bridges | 17 | 79 | 253 |
+| Of it in tunnels | 41 | 116 | 171 |
+| Ropeway towers | 7 | 10 | 15 |
+
+  On 104 seeds the path could be walked from end to end without a jump, and the ropeway's rope, crates and towers were clear of the
+  ground, streets and buildings.
+
+## What is built
+
+Every kind of building has its own design (`Buildings`), in quarter-block cubes, with an inside: hearths,
+beds, tables, shelves, stairs to the upper floors. Homes and shops come in four variants, mirrored or not.
+Doors stand open. Not as in the pictures yet: the roots round the town hall, the leader and the curtain, the
+smithy's water wheel, and cranes on the quay.
+
+**The ropeway** is one endless rope round a flat wheel in each station, over timber towers 12 to 60 blocks tall. People
+walk the bars under the wheel round to turn it. Crates hang on it every 46 blocks, full towards the town and empty on the way
+back, and move with it.
+
+**The stations on the lip** are the quicker way down the first stretch. Two cars hang on one rope, so the one going down helps
+the other up, and a crew walks a capstan round for the rest. A car waits at the platform while it is loaded, at least 18
+seconds, and the ride takes about half a minute to a minute and a half. Anyone can step on. Each has a keeper with a book, a crew at the
+bars, and a hand at each end who empties and fills the car: goods go down, and below, finds are sorted, packed into crates and sent
+up. Tents and a fire stand behind the lower one. On 48 seeds each had one to three of them, mostly three, and nothing in the cars' way.
+They end on ledges of the Edge, between about 110 and 390 blocks down; past that a delver is on their own.
+
+**A trading ship** calls every 20 minutes and lies at the jetty for five. She takes in her sails as she comes, a plank goes over, and
+two sailors carry crates down it, which dockers take away. Where the bay is a dead end she backs out before turning; where there is
+no room at the jetty she anchors off it. One or two small boats fish further out.
 
 ## Three ages in one street
 
@@ -84,7 +149,7 @@ canvas from last month. Knowing the ages lets a player read how old a street is.
 ## The port
 
 The quay is too shallow for a loaded trader, so a jetty runs out to where the bottom drops away. Cranes swing
-crates to four warehouses, which hold them until a ropeway car is free. The shipyard has the calm corner; the
+crates to four warehouses, which hold them until there is room on the ropeway. The shipyard has the calm corner; the
 fishermen, who were there first, keep the beach. The harbour light stands on the spit.
 
 ## People
@@ -94,9 +159,19 @@ what they do: the assayer, the leader's veiled servants, the hoist keeper, the m
 master book), the outfitter, the cook at the Last Lamp, the goatherd, a fisher, an old delver with a
 grown-in arm of bark, a ship's master, a child in a delver's hood, and the dock worker.
 
+**How they live now.** About 190 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
+cools, washers scrub and hang out cloth, farmers hoe and carry in grain, porters bring crates from the ropeway to the
+shops, servants carry for the hall, children run about, and others stroll, sit down to eat, and stop to talk. They walk the streets, go through
+doors and over bridges, and wait if you stand in their way. It is always day, so nobody sleeps. They don't answer, buy or sell yet.
+
+**Animals.** Gulls circle over the port, stand on the jetty and hang round the fish racks and the lighthouse. Hens and a dog are at the farms, cats in the
+streets, and swallows round the big roofs. A herd of goats is above the fields, with a few by each lower station.
+Out on the slopes there are goats, sheep and hares, on the beaches crabs and gulls, and off the gate bonedroppers turn over the pit.
+Those on the ground graze, look up, and run if you come too near.
+
 ## Open
 
 - Names of the town, the port and the leader.
-- Whether a town may flatten ground, and how much, or must take the slope as it is.
-- Whether a player can ride the hoist and the ropeway.
+- Whether a player can ride the ropeway to the port. (The stations' cars: yes.)
+- What a ride costs, once there is money.
 - Whether the Wall of Names shows real players' dead characters.

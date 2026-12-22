@@ -8,6 +8,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * One pool of background workers pulling from a single priority queue. Lower priority
  * values run first. Cancelled jobs are skipped when dequeued. Callers keep the queue short
  * (they submit only a few jobs ahead), so priorities stay meaningful as the player moves.
+ * <p>
+ * Urgent jobs can't wait for a worker to finish what it is doing: a few helpers do nothing else and sleep the rest of
+ * the time, and every worker takes them before anything in the queue.
  */
 public final class JobSystem {
 
@@ -50,7 +53,9 @@ public final class JobSystem {
     }
 
     private final PriorityBlockingQueue<Job> queue = new PriorityBlockingQueue<>();
+    private final PriorityBlockingQueue<Job> urgent = new PriorityBlockingQueue<>();
     private final Thread[] workers;
+    private final Thread[] helpers;
     private final AtomicInteger busy = new AtomicInteger();
     private volatile boolean running = true;
 
@@ -63,6 +68,17 @@ public final class JobSystem {
             workers[i] = worker;
             worker.start();
         }
+        helpers = new Thread[Math.max(1, threadCount / 2)];
+        for (int i = 0; i < helpers.length; i++) {
+            helpers[i] = new Thread(this::helpLoop, "abyss-helper-" + i);
+            helpers[i].setDaemon(true);
+            helpers[i].start();
+        }
+    }
+
+    /** Submits a job that somebody is about to need. */
+    public void submitUrgent(Job job) {
+        urgent.add(job);
     }
 
     public void submit(Job job) {
@@ -70,7 +86,7 @@ public final class JobSystem {
     }
 
     public int queuedCount() {
-        return queue.size();
+        return queue.size() + urgent.size();
     }
 
     public int busyCount() {
@@ -86,29 +102,49 @@ public final class JobSystem {
         for (Thread worker : workers) {
             worker.interrupt();
         }
+        for (Thread helper : helpers) {
+            helper.interrupt();
+        }
     }
 
     private void workLoop() {
         while (running) {
             Job job;
             try {
-                job = queue.take();
+                job = urgent.poll();
+                if (job == null) {
+                    job = queue.take();
+                }
             } catch (InterruptedException e) {
                 return;
             }
-            if (job.isCancelled()) {
-                continue;
-            }
-            job.started = true;
-            busy.incrementAndGet();
+            run(job);
+        }
+    }
+
+    private void helpLoop() {
+        while (running) {
             try {
-                job.execute();
-            } catch (Throwable t) {
-                System.err.println("[jobs] " + job.getClass().getSimpleName() + " failed: " + t);
-                t.printStackTrace();
-            } finally {
-                busy.decrementAndGet();
+                run(urgent.take());
+            } catch (InterruptedException e) {
+                return;
             }
+        }
+    }
+
+    private void run(Job job) {
+        if (job.isCancelled()) {
+            return;
+        }
+        job.started = true;
+        busy.incrementAndGet();
+        try {
+            job.execute();
+        } catch (Throwable t) {
+            System.err.println("[jobs] " + job.getClass().getSimpleName() + " failed: " + t);
+            t.printStackTrace();
+        } finally {
+            busy.decrementAndGet();
         }
     }
 }

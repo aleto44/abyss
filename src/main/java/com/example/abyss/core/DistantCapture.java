@@ -50,6 +50,12 @@ final class DistantCapture {
      */
     private static final Map<String, Float> KNOWN = Map.of(
             "the-edge-1", 0.13f,
+            // The slope, the stream and, by the lighthouse, the cliff and the beach: the buildings match.
+            "farm", 0.13f,
+            "lighthouse", 0.35f,
+            "on-arches", 0.12f,
+            // The sunlit cliff behind it, as at the edge.
+            "path-bridge", 0.15f,
             "the-source-1", 0.15f);
 
     private record View(String name, float x, float y, float z, float yaw, float pitch) {

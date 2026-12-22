@@ -1,0 +1,185 @@
+package com.example.abyss.life;
+
+import com.example.abyss.life.Look.Held;
+
+import static com.example.abyss.life.Look.*;
+
+/** Who there is: how each kind of person dresses, and strangers of every sort. */
+final class Looks {
+
+    private Looks() {
+    }
+
+    private static final int[] SKINS = {SKIN, SKIN, SKIN_TAN, SKIN_DARK, SKIN_LIGHT, 0x8f6446};
+    private static final int[] HAIRS = {HAIR, HAIR, 0x1f1712, 0x6b4a2c, HAIR_RED, HAIR_GREY, 0xa98a54};
+    private static final String[] CUTS = {"short", "long", "bun", "bob", "braid", "bald", "short"};
+    private static final int[] TOPS = {SHIRT, 0xb7c4c9, 0x8c5a3c, GREEN, 0x7d6a8a, OCHRE, 0x6f8894, CREAM, 0x9a4a3a};
+
+    private static int pick(int[] from, int dice, int salt) {
+        return from[Math.floorMod(dice * 31 + salt * 17 ^ dice >>> 5, from.length)];
+    }
+
+    /** Someone's body and hair: anyone's. */
+    private static Look body(Look l, int dice) {
+        l.skin(pick(SKINS, dice, 1));
+        String cut = CUTS[Math.floorMod(dice >>> 3, CUTS.length)];
+        int hair = pick(HAIRS, dice, 2);
+        l.hair(hair, cut);
+        if ((cut.equals("short") || cut.equals("bald")) && (dice & 1) == 0) {
+            l.beard(hair, 1 + (dice >>> 7) % 4);
+        }
+        return l.size(0.9f + (dice >>> 4 & 7) * 0.035f, 0.94f + (dice >>> 8 & 7) * 0.016f);
+    }
+
+    static Look crew(int dice) {
+        Look l = body(Look.of(pick(TOPS, dice, 3), TROUSER), dice).shortSleeves().size(1.12f, 1);
+        return (dice & 4) == 0 ? l.hat("kerchief", pick(new int[]{RED, NAVY, OCHRE}, dice, 4)) : l;
+    }
+
+    static Look hand(int dice) {
+        return body(Look.of(0x8c5a3c, 0x3f4540), dice).apron(LEATHER2, 17).hat("flat", 0x3e4a52).size(1.08f, 1.01f).holds(Held.CRATE, Held.CHEST);
+    }
+
+    static Look clerk(int dice) {
+        return body(Look.of(WHITE, 0x3c3a44), dice).coat(NAVY, 17).goggles().holds(Held.FIND, Held.LEDGER, Held.QUILL);
+    }
+
+    static Look keeper() {
+        return Look.of(SHIRT, 0x39424a).hair(HAIR_GREY, "short").beard(HAIR_GREY, 4).coat(MAROON, 12).hat("tri", MAROON).belt(GOLD2).holds(Held.LEDGER, Held.QUILL);
+    }
+
+    static Look smith() {
+        return Look.of(0x6b4436, 0x35312d).size(1.24f, 1.03f).skin(SKIN_TAN).hair(HAIR, "bald").beard(HAIR, 6).shortSleeves().apron(LEATHER, 13).gloves(0x4a3426)
+                .holds(Held.HAMMER, Held.TONGS);
+    }
+
+    static Look apprentice() {
+        return Look.of(OCHRE, TROUSER).size(0.9f, 0.9f).hair(HAIR_RED, "short").shortSleeves().apron(LEATHER2, 15);
+    }
+
+    static Look sawyer(int dice) {
+        return body(Look.of(pick(new int[]{0x9a4a3a, GREEN, 0x6f8894}, dice, 5), 0x4b443a), dice).size(1.12f, 1.02f).shortSleeves().boots(LEATHER, true).holds(Held.SAW, Held.BOARDS);
+    }
+
+    static Look washer(int dice) {
+        return body(Look.of(pick(TOPS, dice, 6), TROUSER), dice).robe(pick(new int[]{0x6d7f8a, 0x8a5a4a, 0x5f6a4a}, dice, 7), 0.16f).apron(WHITE, 9).shortSleeves()
+                .hat("kerchief", WHITE).holds(Held.BASKET);
+    }
+
+    static Look baker() {
+        return Look.of(WHITE, 0x6a5a48).size(1.14f, 0.98f).belly().hair(HAIR_GREY, "short").apron(CREAM, 11).hat("woolly", WHITE).shortSleeves().holds(Held.LOAF);
+    }
+
+    static Look innkeeper(boolean port) {
+        return Look.of(port ? 0x6f8894 : 0x9a4a3a, TROUSER).size(1.16f, 1).belly().hair(port ? HAIR : HAIR_RED, "short").beard(port ? HAIR : HAIR_RED, 5).apron(CREAM, 12).shortSleeves()
+                .holds(Held.MUG);
+    }
+
+    static Look cook() {
+        return Look.of(CREAM, TROUSER).size(1.05f, 0.95f).skin(SKIN_DARK).hair(HAIR, "bun").robe(0x8a5a4a, 0.15f).apron(WHITE, 9).shortSleeves().holds(Held.SPOON, Held.BASKET);
+    }
+
+    static Look outfitter(int dice) {
+        return body(Look.of(SHIRT, 0x3c3a44), dice).coat(pick(new int[]{0x4a6662, 0x6a4a34, NAVY}, dice, 8), 16).scarf(OCHRE).holds(Held.BROOM, Held.LEDGER, Held.QUILL);
+    }
+
+    static Look assayer() {
+        return Look.of(BLACK, BLACK).size(0.92f, 1.03f).skin(SKIN_LIGHT).hair(HAIR_GREY, "bun").robe(BLACK, 0.12f).belt(GOLD).goggles().scarf(WHITE).holds(Held.FIND);
+    }
+
+    /** The leader's: all alike, and no face to be seen. */
+    static Look servant() {
+        return Look.of(CREAM, CREAM).size(0.92f, 1).robe(CREAM, 0.12f).belt(GOLD).hat("hood", CREAM).veiled().holds(Held.TRAY);
+    }
+
+    static Look guard() {
+        return Look.of(MAROON, 0x35312d).size(1.1f, 1.05f).coat(MAROON, 15).belt(GOLD).boots(BOOT, true).hat("tri", BLACK).holds(Held.STAFF);
+    }
+
+    static Look mapKeeper() {
+        return Look.of(PURPLE, 0x3c3a44).size(0.9f, 0.97f).skin(SKIN_DARK).hair(HAIR_WHITE, "short").beard(HAIR_WHITE, 9).robe(PURPLE, 0.14f).goggles().holds(Held.BOOK, Held.QUILL);
+    }
+
+    static Look delver(int dice) {
+        Look l = body(Look.of(SHIRT, TROUSER), dice).coat(pick(new int[]{0x4a6662, 0x6a4a34, 0x5a5f4a, 0x74502f}, dice, 9), 18).boots(BOOT, true)
+                .scarf(pick(new int[]{SCARF, OCHRE, TEALCLOTH, PURPLE}, dice, 10)).holds(Held.MUG, Held.PACK, Held.FIND);
+        l.glove = 0x4a3426;
+        l.cuff = LEATHER;
+        l.barkArm = dice % 5 == 0;
+        return (dice & 8) == 0 ? l.hat("hood", HOOD) : l.goggles();
+    }
+
+    private static final int TEALCLOTH = 0x3f7a78;
+
+    static Look oldDelver() {
+        Look l = Look.of(0x6f6a5a, TROUSER).size(0.92f, 0.96f).hair(HAIR_WHITE, "long").beard(HAIR_WHITE, 10).shawl(0x6a4a34).holds(Held.STAFF, Held.MUG);
+        l.barkArm = true;
+        return l;
+    }
+
+    static Look goatherd() {
+        return Look.of(0x7d6a4a, TROUSER).skin(SKIN_TAN).hair(HAIR, "braid").shawl(HIDE).hat("wide", THATCH).boots(LEATHER, true).holds(Held.STAFF);
+    }
+
+    static Look farmer(int dice) {
+        Look l = body(Look.of(pick(TOPS, dice, 11), 0x5a4c38), dice).hat("wide", THATCH).boots(LEATHER, true).holds(Held.HOE, Held.BASKET, Held.SACK);
+        return (dice & 2) == 0 ? l.robe(0x7a6a4a, 0.15f).apron(CREAM, 10) : l.shortSleeves();
+    }
+
+    static Look fisher(int dice) {
+        return body(Look.of(pick(new int[]{0xb7c4c9, NAVY, CREAM}, dice, 12), 0x3f4a50), dice).boots(0x2c2622, true).hat((dice & 1) == 0 ? "woolly" : "wide", (dice & 1) == 0 ? RED : THATCH)
+                .holds(Held.ROD, Held.FISH, Held.NET, Held.BASKET);
+    }
+
+    static Look captain() {
+        return Look.of(WHITE, 0x2b2f38).size(1.1f, 1.04f).hair(HAIR_GREY, "long").beard(HAIR_GREY, 6).coat(NAVY, 10).belt(GOLD).boots(BLACK, true).hat("tri", NAVY).holds(Held.LEDGER, Held.QUILL);
+    }
+
+    static Look sailor(int dice) {
+        return body(Look.of(pick(new int[]{WHITE, 0xb7c4c9, 0x6f8894}, dice, 13), NAVY), dice).shortSleeves().hat("kerchief", pick(new int[]{RED, NAVY, OCHRE}, dice, 14))
+                .holds(Held.CRATE, Held.SACK);
+    }
+
+    static Look docker(int dice) {
+        return body(Look.of(pick(TOPS, dice, 15), 0x3f4540), dice).size(1.12f, 1.01f).shortSleeves().hat((dice & 3) == 0 ? "flat" : null, 0x3e4a52).holds(Held.CRATE, Held.SACK);
+    }
+
+    static Look porter(int dice) {
+        return body(Look.of(pick(TOPS, dice, 16), TROUSER), dice).boots(LEATHER, true).hat((dice & 1) == 0 ? "wide" : null, THATCH).scarf(SCARF).holds(Held.PACK, Held.SACK, Held.YOKE, Held.CHEST, Held.CRATE);
+    }
+
+    static Look builder(int dice) {
+        return body(Look.of(pick(TOPS, dice, 17), 0x4b443a), dice).shortSleeves().apron(LEATHER2, 18).holds(Held.HAMMER, Held.BOARDS);
+    }
+
+    static Look harbourClerk() {
+        return Look.of(WHITE, 0x3c3a44).size(0.9f, 0.98f).skin(SKIN_DARK).hair(HAIR, "short").coat(0x3f6f9a, 14).hat("flat", NAVY).goggles().holds(Held.LEDGER, Held.QUILL);
+    }
+
+    static Look lightKeeper() {
+        return Look.of(0x6f8894, 0x3f4a50).size(1, 0.98f).hair(HAIR_WHITE, "short").beard(HAIR_WHITE, 5).coat(OCHRE, 13).hat("woolly", NAVY).holds(Held.BROOM);
+    }
+
+    static Look seller(int dice) {
+        return body(Look.of(pick(TOPS, dice, 18), TROUSER), dice).robe(pick(new int[]{0x6d7f8a, MAROON, 0x5f6a4a, 0x7a6a4a}, dice, 19), 0.15f).apron(CREAM, 12).holds(Held.BASKET, Held.LOAF);
+    }
+
+    static Look townsfolk(int dice) {
+        Look l = body(Look.of(pick(TOPS, dice, 20), pick(new int[]{TROUSER, 0x3f4540, 0x5a4c38}, dice, 21)), dice);
+        switch (Math.floorMod(dice >>> 6, 5)) {
+            case 0 -> l.robe(pick(new int[]{0x6d7f8a, 0x8a5a4a, 0x5f6a4a, 0x7d6a8a}, dice, 22), 0.15f).shawl(pick(TOPS, dice, 23));
+            case 1 -> l.coat(pick(new int[]{0x4a6662, 0x6a4a34, 0x5a5f4a}, dice, 24), 15);
+            case 2 -> l.robe(pick(new int[]{MAROON, 0x3f4a50, 0x7a6a4a}, dice, 25), 0.14f).hat("kerchief", CREAM);
+            case 3 -> l.hat("flat", 0x3e4a52).scarf(pick(TOPS, dice, 26));
+            default -> l.shortSleeves();
+        }
+        return l.holds(Held.BASKET, Held.BROOM, Held.MUG);
+    }
+
+    static Look child(int dice) {
+        Look l = body(Look.of(pick(TOPS, dice, 27), pick(new int[]{TROUSER, 0x5a4c38}, dice, 28)), dice).size(1.06f, 0.62f + (dice & 3) * 0.03f);
+        l.beard = -1;
+        l.hair(pick(HAIRS, dice & 63, 29), new String[]{"short", "bob", "braid"}[Math.floorMod(dice, 3)]);
+        return l.shortSleeves();
+    }
+}

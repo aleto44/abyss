@@ -2,15 +2,21 @@ package com.example.abyss.core;
 
 import com.example.abyss.entity.Player;
 import com.example.abyss.render.RenderStats;
+import com.example.abyss.world.gen.island.Lift;
+import com.example.abyss.world.gen.island.TownMap;
+import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.stream.ChunkStreamer;
 import com.example.abyss.world.stream.StreamerStats;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Scripted camera run for measuring real frame times: spirals down the abyss from the
  * surface to the deepest layer at high speed, then prints frame-time percentiles.
- * Start with {@code ./gradlew run --args=--flythrough}.
+ * Start with {@code ./gradlew run --args=--flythrough}. {@code --flythrough=town} circles the square, a station on the
+ * lip and the jetty instead, and prints each on its own; {@code --flythrough=town-empty} does so with nobody there.
  */
 final class FlythroughBenchmark {
 
@@ -29,9 +35,61 @@ final class FlythroughBenchmark {
     private boolean started;
     private double angle;
 
+    /** A place of the town to circle: its middle, how high over it, how far out. */
+    private record Place(String name, double x, double y, double z, double radius) {
+    }
+
+    private static final float ROUND_SECONDS = 12;
+
+    /** Where to circle, or empty for the way down. */
+    private final List<Place> places = new ArrayList<>();
+    /** Whether anybody lives there. */
+    final boolean peopled;
+    private int place;
+
+    /** @param route "" for the way down, "town" or "town-empty" */
+    FlythroughBenchmark(String route) {
+        peopled = !route.equals("town-empty");
+        if (route.startsWith("town")) {
+            TownMap map = TownMap.of(AbyssGame.SEED);
+            TownMap.Building square = map.all(TownPlan.Kind.SQUARE).getFirst();
+            double[] middle = square.at(square.front() / 2.0, square.deep() / 2.0);
+            places.add(new Place("square", middle[0], square.y() + 9, middle[1], 26));
+            Lift lift = map.lifts.getFirst();
+            places.add(new Place("station", lift.topX, lift.topY + 7, lift.topZ, 22));
+            places.add(new Place("port", map.site.quay().x(), 16, map.site.quay().z(), 45));
+        }
+    }
+
+    /** Circles a place once it has loaded, then the next. */
+    private boolean rounds(Player player, float dt, boolean ready) {
+        Place p = places.get(place);
+        started |= elapsed > WARMUP_SECONDS && ready;
+        if (started) {
+            record(dt * 1000f);
+            angle += 2 * Math.PI / ROUND_SECONDS * dt;
+        }
+        player.teleport(p.x + Math.cos(angle) * p.radius, p.y, p.z + Math.sin(angle) * p.radius);
+        player.yaw = (float) Math.toDegrees(angle) + 180;
+        player.pitch = -18;
+        if (angle >= 2 * Math.PI) {
+            System.out.println("[flythrough] " + p.name + (peopled ? "" : ", empty"));
+            printSummary();
+            frames = 0;
+            angle = 0;
+            elapsed = 0;
+            started = false;
+            place++;
+        }
+        return place == places.size();
+    }
+
     /** Moves the player along the path. Returns true when the run is over. */
-    boolean update(Player player, float dt, ChunkStreamer streamer, RenderStats render) {
+    boolean update(Player player, float dt, ChunkStreamer streamer, RenderStats render, boolean ready) {
         elapsed += dt;
+        if (!places.isEmpty()) {
+            return rounds(player, dt, ready);
+        }
         if (!started) {
             player.teleport(SPIRAL_RADIUS, START_Y, 0);
             boolean warm = elapsed > WARMUP_SECONDS && streamer.isSettled();

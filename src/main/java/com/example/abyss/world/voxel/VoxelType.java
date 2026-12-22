@@ -79,7 +79,35 @@ public enum VoxelType {
      */
     WATERFALL(false, true, new Color(0.62f, 0.78f, 0.88f, 0.72f)),
     /** The ridged shell of the Throat's limpets. */
-    SHELL    (true,  false, new Color(0.55f, 0.45f, 0.40f, 1f));
+    SHELL    (true,  false, new Color(0.55f, 0.45f, 0.40f, 1f)),
+
+    // What people build with (world/gen/island/Buildings).
+    /** Lime plaster, gone a little yellow. */
+    PLASTER  (true,  false, new Color(0.80f, 0.74f, 0.62f, 1f)),
+    /** Sawn boards, weathered. */
+    PLANK    (true,  false, new Color(0.56f, 0.43f, 0.29f, 1f)),
+    /** Dark squared beams: frames, posts, sills. */
+    TIMBER   (true,  false, new Color(0.27f, 0.19f, 0.13f, 1f)),
+    /** Rounded grey stones laid close: streets, foundations, the oldest walls. */
+    COBBLE   (true,  false, new Color(0.47f, 0.46f, 0.44f, 1f)),
+    /** Fired clay roof tiles. */
+    TILE     (true,  false, new Color(0.56f, 0.27f, 0.18f, 1f)),
+    /** Split slate, for roofs. */
+    SLATE    (true,  false, new Color(0.29f, 0.32f, 0.38f, 1f)),
+    THATCH   (true,  false, new Color(0.62f, 0.51f, 0.29f, 1f)),
+    /** Sailcloth: tents, awnings, sacks. */
+    CANVAS   (true,  false, new Color(0.79f, 0.73f, 0.58f, 1f)),
+    /** Dyed cloth. */
+    CLOTH    (true,  false, new Color(0.55f, 0.15f, 0.13f, 1f)),
+    /** Window panes: light comes through. */
+    GLASS    (true,  true,  new Color(0.52f, 0.66f, 0.70f, 0.45f)),
+    /** A lamp's flame or a bed of coals: glows by itself. */
+    LAMP     (true,  false, new Color(1.00f, 0.72f, 0.34f, 1f)),
+    MARBLE   (true,  false, new Color(0.84f, 0.82f, 0.78f, 1f)),
+    GOLD     (true,  false, new Color(0.83f, 0.62f, 0.20f, 1f)),
+    IRON     (true,  false, new Color(0.25f, 0.25f, 0.27f, 1f)),
+    /** Ripening grain. */
+    CROP     (true,  false, new Color(0.67f, 0.58f, 0.24f, 1f));
 
     private static final VoxelType[] BY_ID = values();
     private static final boolean[] OPAQUE = new boolean[256];
@@ -140,7 +168,7 @@ public enum VoxelType {
     /** Lights itself: drawn at full brightness whatever light falls on it. */
     public static boolean isGlowing(int id) {
         int i = id & 0xFF;
-        return i == LAVA.ordinal() || i == CORE.ordinal();
+        return i == LAVA.ordinal() || i == CORE.ordinal() || i == LAMP.ordinal();
     }
 
     /** Any kind of water: no faces are drawn between two of them. */

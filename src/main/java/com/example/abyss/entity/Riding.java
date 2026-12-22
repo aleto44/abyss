@@ -44,6 +44,10 @@ public final class Riding {
     private float groundVy;
     private final MovingGround.Contact contact = new MovingGround.Contact();
     private final double[] push = new double[3];
+    private final double[] way = new double[2];
+    /** The level speed of the ground last stood on: kept in the air, until the body lands. */
+    private double driftX;
+    private double driftZ;
 
     /** Whether the body stands on moving ground. */
     public boolean riding() {
@@ -57,26 +61,60 @@ public final class Riding {
 
     /** Lets go: after a teleport, or while flying. */
     public void clear() {
+        letGo();
+        driftX = 0;
+        driftZ = 0;
+    }
+
+    private void letGo() {
         piece = null;
         groundVy = 0f;
     }
 
     /** Before the body moves: what it stands on carries it, at that spot's speed. */
-    public void carry(Body body, MovingGround ground, float seconds, float dt) {
+    public void carry(World world, Body body, MovingGround ground, float seconds, float dt) {
         if (piece == null) {
             groundVy = 0f;
+            if (body.onGround) {
+                driftX = 0;
+                driftZ = 0;
+            }
+            shift(world, body, driftX * dt, driftZ * dt);
             return;
         }
-        double now = ground.top(piece, body.x, body.z, body.halfWidth, seconds);
         double before = ground.top(piece, body.x, body.z, body.halfWidth, seconds - dt);
-        if (Double.isNaN(now) || Double.isNaN(before)) {
+        way[0] = 0;
+        way[1] = 0;
+        if (seconds >= dt) {
+            ground.carried(piece, body.x, body.z, seconds - dt, seconds, way);
+        }
+        double now = ground.top(piece, body.x + way[0], body.z + way[1], body.halfWidth, seconds);
+        if (Double.isNaN(now) || Double.isNaN(before) || Math.hypot(way[0], way[1]) > MAX_GROUND_SPEED * dt) {
             clear();
             return;
         }
+        driftX = way[0] / dt;
+        driftZ = way[1] / dt;
+        shift(world, body, way[0], way[1]);
         if (seconds >= dt) {
             groundVy = clampSpeed((float) ((now - before) / dt));
         }
         body.vy = groundVy;
+    }
+
+    /** Moves the body level, unless something is in the way. */
+    private void shift(World world, Body body, double dx, double dz) {
+        double hw = body.halfWidth;
+        double nx = body.x + dx;
+        double nz = body.z + dz;
+        // A little off the floor: it may be on its way up or down.
+        if ((dx != 0 || dz != 0) && !Body.overlapsSolid(world, nx - hw, body.y + 0.3, nz - hw, nx + hw, body.y + body.height, nz + hw)) {
+            body.x = nx;
+            body.z = nz;
+        } else if (dx != 0 || dz != 0) {
+            driftX = 0;
+            driftZ = 0;
+        }
     }
 
     /**
@@ -113,7 +151,7 @@ public final class Riding {
             groundVy = vy;
             stood = piece;
         } else {
-            clear();
+            letGo();
         }
         if (ground.pushOut(body.x, body.y, body.z, hw, body.height, stood, seconds, push)) {
             double nx = body.x + push[0];
@@ -138,11 +176,13 @@ public final class Riding {
     }
 
     /** The upward speed of a piece at the body's spot, from its top now and a tick ago. */
-    private static float speedAt(MovingGround ground, Object piece, Body body, double top, float seconds, float dt) {
+    private float speedAt(MovingGround ground, Object piece, Body body, double top, float seconds, float dt) {
         if (seconds < dt) {
             return 0f;
         }
-        double before = ground.top(piece, body.x, body.z, body.halfWidth, seconds - dt);
+        // Where the spot now underfoot was.
+        ground.carried(piece, body.x, body.z, seconds, seconds - dt, way);
+        double before = ground.top(piece, body.x + way[0], body.z + way[1], body.halfWidth, seconds - dt);
         return Double.isNaN(before) ? 0f : clampSpeed((float) ((top - before) / dt));
     }
 

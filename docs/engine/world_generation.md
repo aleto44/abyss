@@ -160,13 +160,54 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   (70 in seed 42, cascading from ledge to ledge) and springs at the grottos. See
   [`water.md`](water.md#where-water-is-drainage-worldgenislandislandwater).
 - **Town and port sites** (`IslandSites`): where the settlement goes, found from the ground and the
-  water once per seed, on first use; nothing uses it yet, so nothing is placed. It tries the head of each of
+  water once per seed, on first use. It tries the head of each of
   the four staircases with several bays: a plot fit to build on, the nearest fall over the lip, a
   sheltered shore a ship can reach from the open sea, the cheapest road (Dijkstra on 16-block
-  cells, steepness costing extra), and ropeway towers over the crater wall (spans of 40 to 240 blocks, the
+  cells, steepness costing extra; a rough line, which `Road` turns into a path), and ropeway towers over the crater wall (spans of 40 to 240 blocks, the
   rope no steeper than 45°). Takes about half a second a seed once the water is known. Maps and
   numbers: `./gradlew sites` ([`checking.md`](checking.md#town-and-port-sites-sites)); why:
   [`town.md`](../game/town.md#on-any-seed).
+- **Streets and plots** (`TownPlan`, on the ground kept by `Layout`): the town and the port laid out on
+  those sites, once per seed, on first use. The ground is a 640-block square in
+  2-block cells. A street is a cheapest path over it, lanes keeping off other streets; a plot is an
+  axis-aligned rectangle on free, dry ground, the best by a wish of its own (near the gate, by the water,
+  far from it). Takes about a second a seed once the sites are known. `TownPlanTest` checks that streets join up and
+  every door is on one.
+- **The town built** (`Town`), stamped over the finished island, after the water. Its parts:
+  - `TownGround` makes the ground fit: per column, what it became (bank, street, deck, plot, field) and its new
+    height. A street's height follows the smoothed ground, climbs at most 0.75 a block, is kept at the height of
+    any street or square it meets, and clears a stream by two blocks; it is stored for each quarter of a block, so
+    ramps are smooth. Ground within 8 blocks is drawn up or down to it. Buildings then take the street's height.
+    Where the ground falls more than 2 blocks below a floor the plot is `RAISED`: open underneath, with legs
+    (`Buildings.legs`, a model as tall as the fall) kept beside the sites; a home more than 5 above it is left out.
+    `Layout` steers buildings away from both.
+  - `Buildings` draws each kind as a `Model`: an array of quarter-block cubes, with its hollow parts marked so they
+    clear the ground. Models are shared by all buildings of a kind, age and variant.
+  - `Road` is the path from the end of one Port Road to the other, for people and hand carts: 3 blocks wide, bare earth.
+    Within 88 blocks of the rough line it searches 6-block cells in 16 directions, so that a turn costs something and
+    steep ground is climbed in hairpins. Its height is then kept to at most 0.3 a block, or up to 0.46 where the
+    gentler path would need too much digging. Up to 5 blocks are cut and 4 filled; over more it is a timber bridge, and
+    more than 7 below the ground a propped tunnel, which also goes straight through crests up to 36 blocks thick.
+    Where that is still a lot of digging the search runs again with those places dearer. It is kept in tiles of 128 blocks,
+    each a `TownGround`.
+  - `Ropeway` hangs an endless rope between the stations, on timber towers. `TownPlan` picks each station together with
+    its towers, trying other plots until a rope clears the ground on both its sides all the way to the pass. The rope and the crates on
+    it are quarter-block cubes listed by chunk, drawn in distant terrain only in 2-block voxels: a rope is a quarter block thick.
+    Only the still parts are blocks; the crates move (`life/Machines`).
+  - `Lift` finds places for the stations on the lip: every pair of a spot there and one on a ledge below is judged by the
+    ground first, then sounded block by block for room for the platforms, the ropes and the cars, sampled every 0.7 blocks. It draws both
+    platforms, and its path is a `Road` to the nearest street.
+  - `TownMap` is what `life/` reads: every building with its floor and which way it faces, the streets, paths, lifts and stations.
+  - Where one street comes in on another's bridge, the rail is left open there (`TownGround.openRails`).
+  - `Town` stamps all of it into chunks and into distant voxels. Distant houses are solid; in 2- and 4-block voxels they are
+    `FINE`. From 4 cubes up, a voxel's material is picked by its share of the wall, so frames and windows neither
+    vanish nor take over, and in 8-block voxels and up as many voxels stand as fill what the houses do.
+
+  It is worked out on four low-priority threads, started with the game (`Town.prepare`). Chunks wait only for where the
+  two places and the ways between are, unless they are within 640 blocks of a place or 128 of a way. Trees keep 4 blocks off (`Town.clear`). A new kind of
+  building needs its size in `TownPlan.Kind`, a place in the plan and a drawing. `TownTest` walks to every door,
+  `WayTest` walks the whole path in the generated blocks and checks that the towers, the rope and the
+  cars' ways are clear of everything, and `LifeTest` follows everybody for an hour.
 - Rock is in 5-block strata of `SANDSTONE` and `OCHRE`, turning to grey `STONE` from y = 40
   down, so the pit's wall is grey below its tan lip.
   Steep ground and anything above ~560 is bare rock; otherwise grass over 4 blocks of dirt.

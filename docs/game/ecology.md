@@ -31,6 +31,9 @@ What lives on each layer, what feeds it, and what it tells a player who watches.
 | The Boiler | Sulphur and minerals from the vents | Vent worms, glass crabs | Kettlebacks | Heat |
 | The Source | The core | The Undecided (an idea) | | |
 
+**Built so far:** the harmless ones of the surface (goats, sheep, hares, hens, dogs, cats, crabs, gulls, swallows) and the
+bonedroppers that circle off the gate ([`town.md`](town.md#people)). They keep away from the player and can't be hurt yet.
+
 ## What a player can learn, and what blasting does
 
 | Layer | The tell | If you blast it |

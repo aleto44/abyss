@@ -3,6 +3,9 @@ package com.example.abyss.debug;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.ShaftLight;
+import com.example.abyss.world.gen.island.Lift;
+import com.example.abyss.world.gen.island.Town;
+import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelData;
@@ -121,7 +124,8 @@ public final class DistantAudit {
             VoxelType.WATERFALL, "no faces: falls are drawn whole at any distance (WaterfallRenderer)",
             VoxelType.FINE, "stands for its cubes' materials",
             VoxelType.CORAL, "only in models",
-            VoxelType.SHELL, "only in models");
+            VoxelType.SHELL, "only in models",
+            VoxelType.LAMP, "a flame a quarter block wide");
 
     /** Something missing or wrong at a spot. */
     public record Finding(Spot spot, int stride, String what) {
@@ -144,6 +148,7 @@ public final class DistantAudit {
             new Waiver(VoxelType.DIRT, 2, 0.04f, "soil shows a block high at steps in the ground"),
             new Waiver(VoxelType.DIRT, 4, 1f, "soil is three blocks deep under its grass, bared at steps and undersides: less than a voxel"),
             new Waiver(VoxelType.FALLING_WATER, 4, 1f, "rain is a block wide: from 500 blocks a hair, and a pole if drawn a voxel wide"),
+            new Waiver(VoxelType.SAND, 4, 0.07f, "a strip of beach under a steep shore, whose slope is measured over a voxel"),
             new Waiver(VoxelType.SHALE, 16, 1f, "bands of a few blocks in the stone"),
             new Waiver(VoxelType.BRINE, 8, 1f, "under clear water, waving by less than a voxel"),
             new Waiver(VoxelType.SILK, 8, 1f, "a strand is half a block wide or less: well under a pixel from 700 blocks"));
@@ -207,10 +212,38 @@ public final class DistantAudit {
 
     /**
      * Where the generators put things that stand in one place only: each structure adds a spot per
-     * thing it builds here, so the audit looks right at it. None are built yet.
+     * thing it builds here, so the audit looks right at it: of the town, the buildings that stand out and
+     * enough of the rest to see everything it is built of.
      */
     static List<Spot> placed(long seed) {
-        return List.of();
+        List<Spot> spots = new ArrayList<>();
+        for (TownPlan.Kind kind : List.of(TownPlan.Kind.TOWN_HALL, TownPlan.Kind.YARD, TownPlan.Kind.FARM, TownPlan.Kind.FIELD,
+                TownPlan.Kind.TENT, TownPlan.Kind.WAREHOUSE, TownPlan.Kind.LIGHTHOUSE)) {
+            Town.places(seed, kind).stream().limit(1).forEach(p ->
+                    spots.add(new Spot(kind.name().toLowerCase(Locale.ROOT).replace('_', ' '), p[0], p[1], p[2])));
+        }
+        for (boolean stone : new boolean[]{false, true}) {
+            Town.onLegs(seed, stone).stream().limit(1).forEach(p ->
+                    spots.add(new Spot(stone ? "on arches" : "on posts", p[0], p[1], p[2])));
+        }
+        // The path between the town and the port: in the open, on a bridge, at a tunnel; and the ropeway over it.
+        List<float[]> way = Town.way(seed);
+        for (int kind = 0; kind < 3; kind++) {
+            int k = kind;
+            way.stream().skip(way.size() / 4).filter(p -> p[3] == k).findFirst().ifPresent(p -> spots.add(new Spot(
+                    k == 0 ? "path" : k == 1 ? "path bridge" : "path tunnel", (int) p[0], (int) p[1], (int) p[2])));
+        }
+        List<int[]> towers = Town.towers(seed);
+        if (!towers.isEmpty()) {
+            int[] t = towers.get(towers.size() / 2);
+            spots.add(new Spot("ropeway", t[0], t[1] + t[3] / 2, t[2]));
+        }
+        // The stations on the pit's lip, and the ones on the ledges under them.
+        for (Lift l : Town.lifts(seed).stream().limit(1).toList()) {
+            spots.add(new Spot("rim station", (int) l.topX, (int) l.topY, (int) l.topZ));
+            spots.add(new Spot("ledge station", (int) l.footX, (int) l.footY, (int) l.footZ));
+        }
+        return spots;
     }
 
     /** The spots the pictures are taken at ({@code core/DistantCapture}): all but the second and third picked in a layer. */

@@ -23,8 +23,15 @@ public class Body {
     public static final float TERMINAL_VELOCITY = 70f;
     /** Below this speed, in blocks per second, missing chunks just stop a body. */
     private static final double BRAKE_FROM = 20;
-    /** How far ahead a fast body looks for missing chunks, in seconds of travel. */
-    private static final double BRAKE_SECONDS = 0.25;
+    /**
+     * How far ahead a fast body looks for missing chunks, in seconds of travel. Longer brakes more gently but also more
+     * often for nothing: in a turn, how far off the expected way is grows with the square of it.
+     */
+    private static final double BRAKE_SECONDS = 0.07;
+    /** How quickly the turning follows the direction, per second: soon enough for a turn, too slow for a twitch. */
+    private static final double TURN_RESPONSE = 12;
+    /** Longest move along one axis at a time, in blocks; less than the path loaded beside a fast player is wide. */
+    private static final float LONGEST_MOVE = 3f;
     /** Highest step a stepping body walks up without jumping. */
     static final double STEP_HEIGHT = 1.0;
     static final double EPSILON = 1e-5;
@@ -45,6 +52,19 @@ public class Body {
     public float vx;
     public float vy;
     public float vz;
+    /** Whether it steers somewhere, the velocity that would be, and how that turns: an axis as long as the radians per second. */
+    boolean steers;
+    double aimX;
+    double aimY;
+    double aimZ;
+    double turnX;
+    double turnY;
+    double turnZ;
+    private double lastDirX;
+    private double lastDirY;
+    private double lastDirZ;
+    private final Course course = new Course();
+    private final Course lastFree = new Course();
     public boolean onGround;
     public boolean waitingForChunks;
     /** Speed of the last landing, for fall damage later. */
@@ -126,32 +146,53 @@ public class Body {
             return;
         }
         double free = 0;
-        double look = speed * BRAKE_SECONDS;
-        while (free < look) {
-            double next = Math.min(free + Chunk.SIZE / 2.0, look);
-            if (!loadedAhead(world, speed, next)) {
-                double missing = next;
-                while (missing - free > 0.5) {
-                    double middle = (free + missing) / 2;
-                    if (loadedAhead(world, speed, middle)) {
-                        free = middle;
-                    } else {
-                        missing = middle;
-                    }
+        double step = Chunk.SIZE / 4.0;
+        course.from(this);
+        for (double ahead = 0; ahead < BRAKE_SECONDS; ) {
+            lastFree.from(course);
+            double seconds = step / Math.max(BRAKE_FROM, course.speed());
+            course.advance(seconds);
+            if (!surroundingsLoaded(world, course.x, course.y, course.z)) {
+                if (step > 0.5) { // closer to the edge, in smaller steps
+                    course.from(lastFree);
+                    step = 0.5;
+                    continue;
                 }
-                float slow = (float) (Math.max(BRAKE_FROM, free / BRAKE_SECONDS) / speed);
+                float slow = (float) Math.min(1, Math.max(BRAKE_FROM, free / BRAKE_SECONDS) / speed);
                 vx *= slow;
                 vy *= slow;
                 vz *= slow;
                 return;
             }
-            free = next;
+            free += step;
+            ahead += seconds;
         }
     }
 
-    private boolean loadedAhead(World world, double speed, double blocks) {
-        double t = blocks / speed;
-        return surroundingsLoaded(world, x + vx * t, y + vy * t, z + vz * t);
+    /** Takes note of the velocity a body is steering to, and how that turns, for {@link Course}. Once per tick. */
+    protected final void steerTo(float toX, float toY, float toZ, float dt) {
+        aimX = toX;
+        aimY = toY;
+        aimZ = toZ;
+        double speed = Math.sqrt(aimX * aimX + aimY * aimY + aimZ * aimZ);
+        if (speed <= BRAKE_FROM) {
+            steers = false;
+            turnX = turnY = turnZ = 0;
+            return;
+        }
+        double dirX = aimX / speed;
+        double dirY = aimY / speed;
+        double dirZ = aimZ / speed;
+        if (steers) {
+            double blend = 1 - Math.exp(-dt * TURN_RESPONSE);
+            turnX += ((lastDirY * dirZ - lastDirZ * dirY) / dt - turnX) * blend;
+            turnY += ((lastDirZ * dirX - lastDirX * dirZ) / dt - turnY) * blend;
+            turnZ += ((lastDirX * dirY - lastDirY * dirX) / dt - turnZ) * blend;
+        }
+        steers = true;
+        lastDirX = dirX;
+        lastDirY = dirY;
+        lastDirZ = dirZ;
     }
 
     /** Gravity for one tick, down to terminal velocity. */
@@ -161,9 +202,21 @@ public class Body {
 
     /**
      * Moves the body by its velocity for one tick. Without {@code collides} it passes through
-     * everything; with {@code steps} it walks up one-block steps while on the ground.
+     * everything; with {@code steps} it walks up one-block steps while on the ground. The axes go one
+     * after another, so a fast move is made in short parts: a slanting one stays close to its straight line.
      */
     protected final void move(World world, float dt, boolean collides, boolean steps) {
+        float farthest = Math.max(Math.abs(vx), Math.max(Math.abs(vy), Math.abs(vz))) * dt;
+        int parts = collides ? Math.max(1, (int) Math.ceil(farthest / LONGEST_MOVE)) : 1;
+        boolean landed = false;
+        for (int i = 0; i < parts; i++) {
+            movePart(world, dt / parts, collides, steps);
+            landed |= onGround;
+        }
+        onGround = landed && vy <= 0;
+    }
+
+    private void movePart(World world, float dt, boolean collides, boolean steps) {
         double dx = vx * dt;
         double dy = vy * dt;
         double dz = vz * dt;

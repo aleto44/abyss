@@ -3,6 +3,7 @@ package com.example.abyss.world.lod;
 import com.badlogic.gdx.utils.LongArray;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.engine.jobs.JobSystem;
+import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.edit.DistantEdits;
 import com.example.abyss.world.gen.ProceduralGenerator;
@@ -26,6 +27,13 @@ import java.util.function.Supplier;
  * Main thread only, apart from the jobs it submits.
  */
 public final class LodStreamer {
+
+    /** From this speed, in blocks per second, the way ahead decides the order. */
+    private static final float FAST_FROM = 40f;
+    /** The velocity the order was last made for; 0 when slow. */
+    private float headX;
+    private float headY;
+    private float headZ;
 
     /** Receives meshes on the main thread and says what finer levels already cover. */
     public interface Sink {
@@ -138,11 +146,19 @@ public final class LodStreamer {
      * the chunk streamer uses.
      */
     public void update(float px, float py, float pz, int l0RadiusH, int l0RadiusV) {
+        update(px, py, pz, 0f, 0f, 0f, l0RadiusH, l0RadiusV);
+    }
+
+    /**
+     * As {@link #update(float, float, float, int, int)}, for a player moving at this many blocks per second: what
+     * lies along the way ahead is built first, and what will be passed in a moment after what stays in sight.
+     */
+    public void update(float px, float py, float pz, float vx, float vy, float vz, int l0RadiusH, int l0RadiusV) {
         boolean changed = layout.update(px, py, pz, l0RadiusH, l0RadiusV);
         if (!enabled) {
             return;
         }
-        if (changed) {
+        if (head(vx, vy, vz) || changed) {
             rebuildWanted();
             unloadOutOfRange();
         }
@@ -158,6 +174,22 @@ public final class LodStreamer {
     }
 
     /** Builds chunks again whose blocks changed; the old mesh is drawn until the new one is there. */
+    /** Takes over the velocity if it differs enough from the last to sort by it again. */
+    private boolean head(float vx, float vy, float vz) {
+        float speed = (float) Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (speed < FAST_FROM) {
+            vx = vy = vz = 0f;
+        }
+        float change = Math.abs(vx - headX) + Math.abs(vy - headY) + Math.abs(vz - headZ);
+        if (change == 0f || speed >= FAST_FROM && change < Math.max(FAST_FROM, speed / 4f)) {
+            return false;
+        }
+        headX = vx;
+        headY = vy;
+        headZ = vz;
+        return true;
+    }
+
     private void rebuildOutdated() {
         boolean left = false;
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
@@ -217,7 +249,7 @@ public final class LodStreamer {
                         if (entries[level].containsKey(pos)) {
                             continue;
                         }
-                        keys[count] = (priorityOf(dx, dy, dz) << 32) | count;
+                        keys[count] = (priorityOf(level, dx, dy, dz) << 32) | count;
                         levels[count] = level;
                         positions[count] = pos;
                         count++;
@@ -237,6 +269,25 @@ public final class LodStreamer {
     }
 
     /** Same scale as the chunk streamer's priorities, measured in this level's chunks. */
+    /** The order to build in: by distance from the next second's travel, all in the level's own chunks. */
+    private long priorityOf(int level, int dx, int dy, int dz) {
+        float perChunk = 1f / (Chunk.SIZE << level);
+        float x = headX * perChunk;
+        float y = headY * perChunk;
+        float z = headZ * perChunk;
+        float length = x * x + y * y + z * z;
+        if (length == 0f) {
+            return priorityOf(dx, dy, dz);
+        }
+        float t = Math.max(0f, Math.min(1f, (dx * x + dy * y + dz * z) / length));
+        // The chunks passed in a second, squared: the more, the shorter this level's detail is of use.
+        return (long) (square(dx - t * x) + square(dy - t * y) + square(dz - t * z) + length);
+    }
+
+    private static float square(float v) {
+        return v * v;
+    }
+
     private static long priorityOf(int dx, int dy, int dz) {
         return ((long) dx * dx + (long) dy * dy + (long) dz * dz) * 2 + 3;
     }
@@ -351,7 +402,7 @@ public final class LodStreamer {
         int dx = ChunkPos.x(pos) - layout.centerX(level);
         int dy = ChunkPos.y(pos) - layout.centerY(level);
         int dz = ChunkPos.z(pos) - layout.centerZ(level);
-        entry.job = new LodJob(level, pos, priorityOf(dx, dy, dz), edits == null ? null : edits.patch(level, pos));
+        entry.job = new LodJob(level, pos, priorityOf(level, dx, dy, dz), edits == null ? null : edits.patch(level, pos));
         inFlight++;
         jobs.submit(entry.job);
     }

@@ -66,4 +66,32 @@ class FastTravelTest {
             assertTrue(world.getChunk(125 + dx, 18, 0) != null, "chunk " + dx + " is there");
         }
     }
+
+    @Test
+    void aVeryFastFlightFindsItsWayLoadedPastTheRange() throws InterruptedException {
+        int far = 125 + 30; // 30 chunks on, with a range of 5
+        for (int i = 0; i < 20_000 && world.getChunk(far, 18, 0) == null; i++) {
+            streamer.update(4000, 600, 10, 1200, 0, 0);
+            Thread.sleep(1);
+        }
+        for (int cx = 125; cx <= far; cx++) {
+            assertTrue(world.getChunk(cx, 18, 0) != null, "chunk " + (cx - 125) + " of the way");
+        }
+    }
+
+    @Test
+    void whatWasLoadedForAnOldWayGoesAgain() throws InterruptedException {
+        int far = 125 + 30;
+        for (int i = 0; i < 20_000 && world.getChunk(far, 18, 0) == null; i++) {
+            streamer.update(4000, 600, 10, 1200, 0, 0);
+            Thread.sleep(1);
+        }
+        assertTrue(world.getChunk(far, 18, 0) != null, "the way was loaded");
+        for (int i = 0; i < 60_000 && !(streamer.isSettled() && world.getChunk(far, 18, 0) == null); i++) {
+            streamer.update(4000, 600, 10);
+            Thread.sleep(1);
+        }
+        assertTrue(world.getChunk(far, 18, 0) == null, "unloaded once nobody is going there");
+        assertTrue(streamer.isSettled(), "settles after stopping");
+    }
 }

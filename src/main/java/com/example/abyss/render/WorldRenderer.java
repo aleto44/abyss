@@ -105,6 +105,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     private OceaniaRenderer oceania;
     private SteamRenderer steam;
     private RaftRenderer rafts;
+    /** People, animals and what they carry; null until {@link #setStage}. */
+    private com.example.abyss.life.Stage stage;
+    private LifeRenderer life;
     private float windX;
     private float windZ;
     private final int uScale;
@@ -297,6 +300,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     public void renderShadows(Camera camera, LodLayout layout) {
         lod.setLayout(layout);
         shadowsDrawn = false;
+        if (stage != null) {
+            life.upload(stage);
+        }
         if (!shadowsOn) {
             return;
         }
@@ -336,6 +342,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                 rafts.drawShadows(camera, shadows.uChunkOffset, shadows.uScale, shadows.uRotation, shadows.uPivot,
                         ShadowMap.RADIUS[i] * 1.5f);
             }
+            if (stage != null) {
+                life.drawShadows(stage, shadows, i);
+            }
             // Distant terrain casts the sun's shadows too: a far mountain shades the ground here.
             if (shadows.light() == ShadowMap.SUN) {
                 lod.drawShadowCasters(camera, shadows, i);
@@ -348,6 +357,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** Models placed in the world, drawn every frame (see {@link ModelRenderer}). */
     public java.util.List<ModelRenderer.Instance> models() {
         return models.instances();
+    }
+
+    /** Models that are placed anew each frame, apart from {@link #models}: clear it and fill it. */
+    public java.util.List<ModelRenderer.Instance> movingModels() {
+        return models.moving;
     }
 
     /** Models drawn last frame. */
@@ -618,6 +632,20 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         rafts = new RaftRenderer(seed, indexBuffer);
     }
 
+    /** Draws whoever is on this stage each frame; with {@code gradually}, those who come in sight at once appear over some frames. */
+    public void setStage(com.example.abyss.life.Stage stage, boolean gradually) {
+        this.stage = stage;
+        if (life == null) {
+            life = new LifeRenderer(indexBuffer);
+        }
+        life.most = gradually ? 3 : Integer.MAX_VALUE;
+    }
+
+    /** Figures drawn last frame, and their quads. */
+    public long[] lifeDrawn() {
+        return life == null ? new long[2] : new long[]{life.drawn, life.quads};
+    }
+
     /**
      * The world's clock and wind ({@link Air}): water, plants and spray move on its time, plants
      * lean with the wind at the camera, spray drifts with the wind where it is.
@@ -716,6 +744,10 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         if (drawLod) {
             lod.drawOpaque(camera, uChunkOffset, uChunkOrigin, uScale);
             glUniform1f(uScale, 1f);
+        }
+        if (stage != null) {
+            life.draw(stage, camera, atmosphere, time, shadows, shadowsDrawn);
+            shader.use();
         }
         if (powers != null && air != null) {
             debris.draw(camera, atmosphere, air, powers, shadows, shadowsDrawn);
@@ -1132,6 +1164,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         if (rafts != null) {
             rafts.dispose();
+        }
+        if (life != null) {
+            life.dispose();
         }
         models.dispose();
         glDeleteBuffers(indexBuffer);

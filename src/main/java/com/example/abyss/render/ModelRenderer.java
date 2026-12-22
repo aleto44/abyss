@@ -1,7 +1,6 @@
 package com.example.abyss.render;
 
 import com.example.abyss.model.FineModel;
-import com.example.abyss.model.ModelMesher;
 import com.example.abyss.world.mesh.ChunkMeshData;
 import com.example.abyss.world.voxel.FineBlocks;
 import org.lwjgl.BufferUtils;
@@ -60,6 +59,8 @@ public final class ModelRenderer {
     private final int indexBuffer;
     private final Map<FineModel, Gpu> meshes = new IdentityHashMap<>();
     private final List<Instance> instances = new ArrayList<>();
+    /** Those that somebody else sets anew each frame ({@code life.Life}). */
+    final List<Instance> moving = new ArrayList<>();
     private final float[] rotation = new float[9];
     /** Instances drawn last frame. */
     int drawn;
@@ -78,7 +79,7 @@ public final class ModelRenderer {
         if (gpu != null) {
             return gpu;
         }
-        int[] vertices = ModelMesher.mesh(model);
+        int[] vertices = model.mesh();
         gpu = new Gpu();
         gpu.quads = vertices.length / ChunkMeshData.INTS_PER_QUAD;
         gpu.vao = glGenVertexArrays();
@@ -133,7 +134,7 @@ public final class ModelRenderer {
     void draw(Camera camera, int uChunkOffset, int uChunkOrigin, int uScale, int uRotation, int uPivot, int uModel,
               float maxDistance) {
         drawn = 0;
-        if (instances.isEmpty()) {
+        if (instances.isEmpty() && moving.isEmpty()) {
             return;
         }
         if (uChunkOrigin >= 0) {
@@ -142,11 +143,13 @@ public final class ModelRenderer {
         if (uModel >= 0) {
             glUniform1i(uModel, 1);
         }
-        for (Instance in : instances) {
+        for (int i = 0; i < instances.size() + moving.size(); i++) {
+            Instance in = i < instances.size() ? instances.get(i) : moving.get(i - instances.size());
             float ox = (float) (in.x - camera.position.x);
             float oy = (float) (in.y - camera.position.y);
             float oz = (float) (in.z - camera.position.z);
-            if (ox * ox + oy * oy + oz * oz > maxDistance * maxDistance) {
+            // Whoever moves them leaves out what is too far; that a shadow needn't be cast they don't know.
+            if ((i < instances.size() || uModel < 0) && ox * ox + oy * oy + oz * oz > maxDistance * maxDistance) {
                 continue;
             }
             Gpu gpu = gpu(in.model);

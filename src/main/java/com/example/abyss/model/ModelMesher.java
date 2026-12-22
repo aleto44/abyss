@@ -1,12 +1,11 @@
 package com.example.abyss.model;
 
 import com.example.abyss.world.mesh.ChunkMeshData;
-import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.Arrays;
 
 /**
- * Builds a {@link FineModel}'s mesh: the faces of its cubes towards air, coplanar faces of one
+ * Builds the mesh of a {@link FineModel}, or of any {@link Cubes}: the faces of its cubes towards air, coplanar faces of one
  * material and ambient occlusion merged into larger quads, in the chunk vertex format
  * ({@link ChunkMeshData}) with positions counted in cubes. Nothing is dark: a model's light is
  * worked out where it is drawn.
@@ -17,8 +16,8 @@ public final class ModelMesher {
     }
 
     /** The model's quads, four vertices of two ints each. */
-    public static int[] mesh(FineModel model) {
-        int[] size = {model.sizeX, model.sizeY, model.sizeZ};
+    public static int[] mesh(Cubes model) {
+        int[] size = {model.sizeX(), model.sizeY(), model.sizeZ()};
         IntList out = new IntList();
         int[] pos = new int[3];
         for (int face = 0; face < 6; face++) {
@@ -50,15 +49,15 @@ public final class ModelMesher {
     }
 
     /** 0 for no face, else (material + 1) | ambient occlusion corners &lt;&lt; 8 (as the chunk mesher's). */
-    private static int faceKey(FineModel m, int[] p, int axis, int dir, int ua, int va) {
+    private static int faceKey(Cubes m, int[] p, int axis, int dir, int ua, int va) {
         int cube = m.cube(p[0], p[1], p[2]);
-        if (!VoxelType.isVisible(cube)) {
+        if (!m.visible(cube)) {
             return 0;
         }
         int[] n = p.clone();
         n[axis] += dir;
         int neighbour = m.cube(n[0], n[1], n[2]);
-        if (VoxelType.isOpaque(neighbour) || neighbour == cube) {
+        if (m.opaque(neighbour) || neighbour == cube) {
             return 0;
         }
         int ao0 = ao(m, n, ua, va, -1, -1);
@@ -68,19 +67,19 @@ public final class ModelMesher {
         return (cube + 1) | ((ao0 | (ao1 << 2) | (ao2 << 4) | (ao3 << 6)) << 8);
     }
 
-    private static int ao(FineModel m, int[] n, int ua, int va, int du, int dv) {
+    private static int ao(Cubes m, int[] n, int ua, int va, int du, int dv) {
         int[] a = n.clone();
         a[ua] += du;
         int[] b = n.clone();
         b[va] += dv;
         int[] c = a.clone();
         c[va] += dv;
-        int side1 = VoxelType.isOpaque(m.cube(a[0], a[1], a[2])) ? 1 : 0;
-        int side2 = VoxelType.isOpaque(m.cube(b[0], b[1], b[2])) ? 1 : 0;
+        int side1 = m.opaque(m.cube(a[0], a[1], a[2])) ? 1 : 0;
+        int side2 = m.opaque(m.cube(b[0], b[1], b[2])) ? 1 : 0;
         if (side1 == 1 && side2 == 1) {
             return 0;
         }
-        int corner = VoxelType.isOpaque(m.cube(c[0], c[1], c[2])) ? 1 : 0;
+        int corner = m.opaque(m.cube(c[0], c[1], c[2])) ? 1 : 0;
         return 3 - side1 - side2 - corner;
     }
 

@@ -3,6 +3,7 @@ package com.example.abyss.world.stream;
 import com.badlogic.gdx.utils.LongArray;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.engine.jobs.JobSystem;
+import com.example.abyss.entity.Course;
 import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.chunk.ChunkConnectivity;
@@ -39,6 +40,21 @@ public final class ChunkStreamer {
     private static final int UNLOAD_MARGIN = 2;
     /** How far ahead of a moving player chunks are wanted first, in seconds of travel. */
     private static final float AHEAD_SECONDS = 1f;
+    /** The same for the path of a player who is turning: further on, it would be other chunks a moment later. */
+    private static final float TURNING_AHEAD_SECONDS = 0.4f;
+    /** From this speed, in blocks per second, the chunks a player will pass through go before everything else. */
+    private static final float PATH_FROM = 40f;
+    /** Jobs in flight for the path, per worker. */
+    private static final int PATH_IN_FLIGHT = 4;
+    /** How long a chunk stays loaded after the path left it, or a wavering turn would load the same ones again and again. */
+    private static final long LINGER_NANOS = 1_000_000_000L;
+    /** Puts the path's jobs in front of all others, whose priorities start at 0. */
+    private static final long PATH_PRIORITY = 1_000_000;
+    /** How far to each side of the straight way its chunks are loaded, in blocks: the body and a little steering. */
+    private static final float PATH_MARGIN = 4f;
+    /** How that grows along the path of a turning player, in blocks per second ahead, and the most it grows to. */
+    private static final float MARGIN_PER_SECOND = 150f;
+    private static final float MOST_MARGIN = 20f;
 
     private final World world;
     private DistantEdits edits;
@@ -51,6 +67,14 @@ public final class ChunkStreamer {
     private final ConcurrentLinkedQueue<MeshJob> finishedMesh = new ConcurrentLinkedQueue<>();
     /** Generation jobs submitted since the wanted list was last sorted, and those still running then. */
     private final List<GenJob> submittedGen = new ArrayList<>();
+    /** The chunks a fast player is about to pass through, nearest first; they may lie past the load range. */
+    private final LongArray path = new LongArray(256);
+    private final LongMap<Boolean> onPath = new LongMap<>();
+    private final Course straight = new Course();
+    /** When the path was last laid; 0 once what lingers from it has been looked through. */
+    private long pathAt;
+    /** The chunks a fast player passes in a second, squared; 0 when slow. */
+    private long passing;
     private final LongArray meshCandidates = new LongArray(1024);
     private final LongArray readyScratch = new LongArray(256);
 
@@ -75,6 +99,100 @@ public final class ChunkStreamer {
     private final AtomicLong meshNanos = new AtomicLong();
     private final AtomicLong meshCount = new AtomicLong();
 
+    /**
+     * Lists the chunks on the way ahead, a second of travel long. However fast that is they are few,
+     * a chunk or two for every 32 blocks, so a player can outrun the scenery but not the ground.
+     */
+    private void layPath(Course course) {
+        path.clear();
+        onPath.clear();
+        passing = 0;
+        float speed = (float) course.speed();
+        if (speed < PATH_FROM) {
+            return;
+        }
+        pathAt = System.nanoTime();
+        passing = (long) (speed / Chunk.SIZE * (speed / Chunk.SIZE));
+        float length = course.isTurning() ? TURNING_AHEAD_SECONDS : AHEAD_SECONDS;
+        for (double ahead = 0; ahead <= length; ) {
+            double x = course.x;
+            double y = course.y;
+            double z = course.z;
+            double seconds = Chunk.SIZE / 4.0 / Math.max(PATH_FROM, course.speed());
+            course.advance(seconds);
+            ahead += seconds;
+            // Turning, what is expected is some blocks off, the more the further ahead.
+            double side = course.isTurning() ? Math.min(MOST_MARGIN, PATH_MARGIN + ahead * MARGIN_PER_SECOND) : PATH_MARGIN;
+            for (int cy = chunkAt(y - PATH_MARGIN); cy <= chunkAt(y + PATH_MARGIN); cy++) {
+                for (int cz = chunkAt(z - side); cz <= chunkAt(z + side); cz++) {
+                    for (int cx = chunkAt(x - side); cx <= chunkAt(x + side); cx++) {
+                        long pos = ChunkPos.pack(cx, cy, cz);
+                        if (!onPath.containsKey(pos)) {
+                            onPath.put(pos, Boolean.TRUE);
+                            path.add(pos);
+                            Entry entry = entries.get(pos);
+                            if (entry != null) {
+                                entry.onPathAt = pathAt;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static int chunkAt(double block) {
+        return Math.floorDiv((int) Math.floor(block), Chunk.SIZE);
+    }
+
+    /**
+     * Submits what the path still lacks, ahead of every other job, on top of the usual number in flight. Only a few
+     * at a time, the nearest: a turn sweeps the far end over chunks that nobody will reach.
+     */
+    private void submitPath() {
+        int waitingOnPath = dropOldPath();
+        int most = PATH_IN_FLIGHT * jobs.threadCount();
+        for (int i = 0; i < path.size && waitingOnPath < most; i++) {
+            long pos = path.get(i);
+            Entry entry = entries.get(pos);
+            if (entry != null) {
+                boolean waiting = entry.genJob != null && !entry.genJob.onPath && !entry.genJob.isStarted();
+                if (!waiting) {
+                    continue;
+                }
+                entry.genJob.cancel(); // queued as scenery: again, in front
+                entries.remove(pos);
+                genInFlight--;
+            }
+            submitGeneration(pos, i - PATH_PRIORITY, true);
+            waitingOnPath++;
+        }
+    }
+
+    /** Takes back what was submitted for a path the player has turned away from; returns how many jobs remain. */
+    private int dropOldPath() {
+        int remaining = 0;
+        int kept = 0;
+        for (int i = 0; i < submittedGen.size(); i++) {
+            GenJob job = submittedGen.get(i);
+            Entry entry = entries.get(job.pos);
+            if (entry == null || entry.genJob != job) {
+                continue; // finished or unloaded
+            }
+            if (job.onPath && !job.isStarted() && !onPath.containsKey(job.pos)) {
+                job.cancel();
+                entries.remove(job.pos);
+                genInFlight--;
+                genCursor = 0; // it may be wanted as scenery
+                continue;
+            }
+            remaining += job.onPath ? 1 : 0;
+            submittedGen.set(kept++, job);
+        }
+        submittedGen.subList(kept, submittedGen.size()).clear();
+        return remaining;
+    }
+
     private static final class Entry {
         final long pos;
         GenJob genJob;
@@ -84,6 +202,8 @@ public final class ChunkStreamer {
         boolean meshCandidate;
         boolean forceRemesh;
         int meshedVersion = -1;
+        /** When it was last on the path, or 0. */
+        long onPathAt;
 
         Entry(long pos) {
             this.pos = pos;
@@ -153,11 +273,17 @@ public final class ChunkStreamer {
      * per second: the way ahead of a fast one is loaded before what is beside and behind.
      */
     public void update(float px, float py, float pz, float vx, float vy, float vz) {
+        update(px, py, pz, vx, vy, vz, straight.from(px, py, pz, vx, vy, vz));
+    }
+
+    /** As above, for a player who may be turning: the chunks to pass through are those on the course. */
+    public void update(float px, float py, float pz, float vx, float vy, float vz, Course course) {
         int cx = Math.floorDiv((int) Math.floor(px), Chunk.SIZE);
         int cy = Math.floorDiv((int) Math.floor(py), Chunk.SIZE);
         int cz = Math.floorDiv((int) Math.floor(pz), Chunk.SIZE);
         boolean moved = cx != centerX || cy != centerY || cz != centerZ;
         boolean turned = aim(vx, vy, vz);
+        layPath(course);
         if (moved || turned || rangeDirty) {
             centerX = cx;
             centerY = cy;
@@ -167,8 +293,13 @@ public final class ChunkStreamer {
             rebuildWanted();
             unloadOutOfRange();
         }
+        if (pathAt != 0 && path.isEmpty() && System.nanoTime() - pathAt > LINGER_NANOS) {
+            pathAt = 0;
+            unloadOutOfRange();
+        }
         drainFinishedGeneration();
         drainFinishedMeshes();
+        submitPath();
         submitGeneration();
         submitMeshing();
     }
@@ -260,7 +391,7 @@ public final class ChunkStreamer {
             if (entry == null || entry.genJob != job) {
                 continue; // finished or unloaded
             }
-            if (job.isStarted()) {
+            if (job.isStarted() || job.onPath && onPath.containsKey(job.pos)) {
                 submittedGen.set(kept++, job);
                 continue;
             }
@@ -281,12 +412,14 @@ public final class ChunkStreamer {
 
     private void unloadOutOfRange() {
         LongArray toRemove = new LongArray();
+        long now = System.nanoTime();
         for (LongMap.Entry<Entry> e : entries) {
             long pos = e.key;
             int dx = ChunkPos.x(pos) - centerX;
             int dy = ChunkPos.y(pos) - centerY;
             int dz = ChunkPos.z(pos) - centerZ;
-            boolean keep = withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN);
+            boolean keep = withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN) || onPath.containsKey(pos)
+                    || e.value.chunk != null && e.value.onPathAt != 0 && now - e.value.onPathAt < LINGER_NANOS;
             if (!keep) {
                 toRemove.add(pos);
             } else {
@@ -338,15 +471,23 @@ public final class ChunkStreamer {
             if (entries.containsKey(pos)) {
                 continue;
             }
-            Entry entry = new Entry(pos);
-            int dx = ChunkPos.x(pos) - centerX;
-            int dy = ChunkPos.y(pos) - centerY;
-            int dz = ChunkPos.z(pos) - centerZ;
-            entry.inRenderRange = withinRange(dx, dy, dz, 0);
-            entry.genJob = new GenJob(pos, priorityOf(dx, dy, dz));
-            entries.put(pos, entry);
-            genInFlight++;
-            submittedGen.add(entry.genJob);
+            // As in LodStreamer: the more chunks are passed in a second, the later their detail comes.
+            submitGeneration(pos, priorityOf(ChunkPos.x(pos) - centerX, ChunkPos.y(pos) - centerY,
+                    ChunkPos.z(pos) - centerZ) + passing, false);
+        }
+    }
+
+    private void submitGeneration(long pos, long priority, boolean onPath) {
+        Entry entry = new Entry(pos);
+        entry.inRenderRange = withinRange(ChunkPos.x(pos) - centerX, ChunkPos.y(pos) - centerY,
+                ChunkPos.z(pos) - centerZ, 0);
+        entry.genJob = new GenJob(pos, priority, onPath);
+        entries.put(pos, entry);
+        genInFlight++;
+        submittedGen.add(entry.genJob);
+        if (onPath) {
+            jobs.submitUrgent(entry.genJob);
+        } else {
             jobs.submit(entry.genJob);
         }
     }
@@ -393,9 +534,13 @@ public final class ChunkStreamer {
         final long pos;
         volatile Chunk result;
 
-        GenJob(long pos, long priority) {
+        /** Whether it was submitted for the path, in front of the rest. */
+        final boolean onPath;
+
+        GenJob(long pos, long priority, boolean onPath) {
             super(priority * 2);
             this.pos = pos;
+            this.onPath = onPath;
         }
 
         @Override

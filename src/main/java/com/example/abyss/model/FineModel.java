@@ -14,7 +14,7 @@ import com.example.abyss.world.voxel.VoxelType;
  * stands, is the middle of its bottom: cube coordinates ({@link #sizeX} / 2, 0, {@link #sizeZ} / 2).
  * Up to 63 blocks along each axis (252 cubes).
  */
-public final class FineModel {
+public final class FineModel implements Cubes {
 
     /** Most cubes along an axis: positions must fit a vertex byte. */
     public static final int MAX_CUBES = 252;
@@ -24,6 +24,7 @@ public final class FineModel {
     public final int sizeY;
     public final int sizeZ;
     private final byte[] cubes;
+    private volatile int[] mesh;
 
     private FineModel(String name, int sizeX, int sizeY, int sizeZ, byte[] cubes) {
         this.name = name;
@@ -33,12 +34,47 @@ public final class FineModel {
         this.cubes = cubes;
     }
 
+    /** Its quads ({@link ModelMesher}), worked out the first time they are asked for; any thread may. */
+    public int[] mesh() {
+        int[] m = mesh;
+        if (m == null) {
+            mesh = m = ModelMesher.mesh(this);
+        }
+        return m;
+    }
+
     /** Material of cube (x, y, z), air outside the model. */
+    @Override
     public int cube(int x, int y, int z) {
         if (x < 0 || y < 0 || z < 0 || x >= sizeX || y >= sizeY || z >= sizeZ) {
             return VoxelType.AIR.ordinal();
         }
         return cubes[(y * sizeZ + z) * sizeX + x] & 0xFF;
+    }
+
+    @Override
+    public int sizeX() {
+        return sizeX;
+    }
+
+    @Override
+    public int sizeY() {
+        return sizeY;
+    }
+
+    @Override
+    public int sizeZ() {
+        return sizeZ;
+    }
+
+    @Override
+    public boolean visible(int cube) {
+        return VoxelType.isVisible(cube);
+    }
+
+    @Override
+    public boolean opaque(int cube) {
+        return VoxelType.isOpaque(cube);
     }
 
     /** Cubes that aren't air. */

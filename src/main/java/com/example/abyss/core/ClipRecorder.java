@@ -9,6 +9,9 @@ import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.world.MovingGround;
 import com.example.abyss.world.air.Air;
+import com.example.abyss.world.gen.island.Lift;
+import com.example.abyss.world.gen.island.TownMap;
+import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.water.Rafts;
 
@@ -19,6 +22,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Records a scripted clip of play: the real game loop, run at a fixed {@link #FRAME} of game
@@ -92,7 +96,7 @@ final class ClipRecorder {
                     cameraSpin, null);
         }
 
-        /** A clip flown at x, y, z (feet), yaw, pitch, seen through the player's eyes. */
+        /** A clip flown at x, y, z (feet), yaw, pitch, seen through the player's eyes; on foot with a 1 after those. */
         static Clip at(String name, List<Step> script, float... site) {
             return new Clip(name, 120f, 0, 0, 0, script, 0, 0, 0, 0, site);
         }
@@ -181,10 +185,52 @@ final class ClipRecorder {
     private Step current;
     private Powers.Power use;
 
+    /** Clips of the town: their places depend on where the seed puts it. */
+    private static final List<String> TOWN = List.of("station-ride", "ship-comes", "square");
+
+    private static Optional<Clip> town(String name) {
+        if (!TOWN.contains(name)) {
+            return Optional.empty();
+        }
+        TownMap map = TownMap.of(AbyssGame.SEED);
+        return Optional.of(switch (name) {
+            case "station-ride" -> {
+                // Into the first car a few seconds before it leaves, and down with it.
+                Lift l = map.lifts.getFirst();
+                float t = 120;
+                while (l.at(t) > 1) {
+                    t += 0.5f;
+                }
+                t += Math.max(0, l.pause() - 6);
+                double side = Lift.side(0) - 0.55;
+                double s = l.along(0, t);
+                yield Clip.at(name, List.of(Step.look(4, 0, -3), Step.look(8, 4, 0), Step.look(16, -4, 0), Step.look(8, 4, 0), Step.look(l.trip() - 20, 0, 0.3f)),
+                        (float) l.x(s, side), l.topY + 0.05f, (float) l.z(s, side), (float) Math.toDegrees(Math.atan2(l.dirZ, l.dirX)), -2, 1).from(t);
+            }
+            case "ship-comes" -> {
+                double dx = map.site.mooring().x() - map.site.quay().x();
+                double dz = map.site.mooring().z() - map.site.quay().z();
+                double d = Math.hypot(dx, dz);
+                double x = map.site.mooring().x() - dx / d * 26 - dz / d * 17;
+                double z = map.site.mooring().z() - dz / d * 26 + dx / d * 17;
+                yield Clip.at(name, List.of(Step.stand(32)), (float) x, 5, (float) z,
+                        (float) Math.toDegrees(Math.atan2(map.site.mooring().z() + dz / d * 6 - z, map.site.mooring().x() + dx / d * 6 - x)), 3).from(580);
+            }
+            default -> {
+                TownMap.Building square = map.all(TownPlan.Kind.SQUARE).getFirst();
+                double[] from = square.at(62, 8);
+                double[] to = square.at(56, 54);
+                yield Clip.at(name, List.of(Step.look(8, 3, 0), Step.look(8, -3, 0)), (float) from[0], square.y() + 0.7f, (float) from[1],
+                        (float) Math.toDegrees(Math.atan2(to[1] - from[1], to[0] - from[0])) - 12, -4);
+            }
+        });
+    }
+
     ClipRecorder(String name, Path outDir) {
         this.clip = CLIPS.stream().filter(c -> c.name.equals(name)).findFirst()
+                .or(() -> town(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList()));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -250,6 +296,7 @@ final class ClipRecorder {
             player.pitch = clip.site[4];
             settled = loaded ? settled + 1 : 0;
             recording = settled >= SETTLE_FRAMES;
+            player.flying = !recording || clip.site.length < 6;
             air.setTime(clip.startTime);
             return;
         }

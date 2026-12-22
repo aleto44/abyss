@@ -1,0 +1,459 @@
+package com.example.abyss.life;
+
+import static com.example.abyss.life.Look.ELBOW_L;
+import static com.example.abyss.life.Look.ELBOW_R;
+import static com.example.abyss.life.Look.HIPS;
+import static com.example.abyss.life.Look.HIP_L;
+import static com.example.abyss.life.Look.HIP_R;
+import static com.example.abyss.life.Look.JOINTS;
+import static com.example.abyss.life.Look.KNEE_L;
+import static com.example.abyss.life.Look.KNEE_R;
+import static com.example.abyss.life.Look.NECK;
+import static com.example.abyss.life.Look.SHOULDER_L;
+import static com.example.abyss.life.Look.SHOULDER_R;
+import static com.example.abyss.life.Look.WAIST;
+
+/**
+ * Turns a person's joints to what they are doing at a moment. Hands and feet are put where the work needs them and the
+ * elbows and knees follow. One is shared by everyone, main thread only.
+ */
+final class Actor {
+
+    /** What there is to do. */
+    enum Doing {
+        WALK, STAND, TALK, LISTEN, LEAN, SIT, SIT_EAT, HAMMER, SAW, PUSH, SWEEP, HOE, KNEAD, SCRUB, FISH, WRITE, READ, WEIGH, STIR, LIFT, PLACE,
+        CRANK, PLANE, MEND, HAUL, DRINK, PRAY, PLAY, WAVE, PICK, POUR, LOOK_OUT
+    }
+
+    final Affine[] at = new Affine[32];
+    // What this moment asks for: hands in units from the hips' rest, forward z, left x.
+    private final float[] left = new float[3];
+    private final float[] right = new float[3];
+    private float bend;
+    private float twist;
+    private float lean;
+    private float drop;
+    private float nod;
+    private float look;
+    private final float[] footL = new float[3];
+    private final float[] footR = new float[3];
+
+    Actor() {
+        for (int i = 0; i < at.length; i++) {
+            at[i] = new Affine();
+        }
+    }
+
+    // The same of what they were at before, while they change over.
+    private final float[] was = new float[18];
+
+    /**
+     * Works out every joint's matrix into {@link #at}.
+     *
+     * @param look how they are built
+     * @param x    the feet, from the camera
+     * @param m    what they are at
+     * @param head how far the head is turned to the left on top of the work, radians
+     */
+    void pose(Look look, float x, float y, float z, Timeline.Moment m, float head) {
+        if (m.into < 1) {
+            want(look, m.before, m.beforeSince, m.beforeStep, m.beforePace, m.held);
+            wants(false, 0);
+        }
+        want(look, m.doing, m.since, m.step, m.pace, m.held);
+        if (m.into < 1) {
+            wants(true, m.into);
+        }
+        this.look += head;
+        solve(look, x, y, z, (float) m.yaw);
+        hold(look, m.held);
+    }
+
+    /** Puts what is wanted aside, or mixes what was put aside in. */
+    private void wants(boolean mix, float into) {
+        float[] flat = {bend, twist, lean, drop, nod, look};
+        for (int i = 0; i < 18; i++) {
+            float[] from = i < 3 ? left : i < 6 ? right : i < 9 ? footL : i < 12 ? footR : flat;
+            int k = i < 12 ? i % 3 : i - 12;
+            if (mix) {
+                from[k] = was[i] + (from[k] - was[i]) * into;
+            } else {
+                was[i] = from[k];
+            }
+        }
+        bend = flat[0];
+        twist = flat[1];
+        lean = flat[2];
+        drop = flat[3];
+        nod = flat[4];
+        look = flat[5];
+    }
+
+    private void want(Look look, Doing doing, float t, float step, float pace, Look.Held held) {
+        rest(look);
+        switch (doing) {
+            case WALK -> walk(step, pace);
+            case STAND, LISTEN, LEAN, LOOK_OUT -> stand(doing, t);
+            case TALK, WAVE, PRAY, PLAY -> talk(doing, t);
+            default -> work(doing, t, step, pace);
+        }
+        if (held != null) {
+            carry(held, doing, t);
+        }
+    }
+
+    private void rest(Look l) {
+        float w = l.wide;
+        set(left, 9.2f * w, 25.6f, 1.6f);
+        set(right, -9.2f * w, 25.6f, 1.6f);
+        set(footL, 3.5f, 3, 0);
+        set(footR, -3.5f, 3, 0);
+        bend = 0;
+        twist = 0;
+        lean = 0;
+        drop = 0;
+        nod = 0;
+        this.look = 0;
+    }
+
+    private static void set(float[] p, float x, float y, float z) {
+        p[0] = x;
+        p[1] = y;
+        p[2] = z;
+    }
+
+    private static float sin(double a) {
+        return (float) Math.sin(a);
+    }
+
+    private static float cos(double a) {
+        return (float) Math.cos(a);
+    }
+
+    private void walk(float step, float pace) {
+        float reach = 11 * pace;
+        float lift = 4 * pace;
+        footL[2] = sin(step) * reach;
+        footL[1] = 3 + Math.max(0, cos(step)) * lift;
+        footR[2] = -sin(step) * reach;
+        footR[1] = 3 + Math.max(0, -cos(step)) * lift;
+        drop = Math.abs(sin(step)) * 1.3f * pace;
+        left[2] = 1.6f - sin(step) * 6.5f * pace;
+        left[1] = 25.6f + Math.abs(sin(step)) * 1.4f * pace;
+        right[2] = 1.6f + sin(step) * 6.5f * pace;
+        right[1] = left[1];
+        twist = -sin(step) * 0.07f * pace;
+        bend = 0.05f * pace;
+    }
+
+    private void stand(Doing doing, float t) {
+        float sway = sin(t * 0.7);
+        lean = sway * 0.018f;
+        drop = 0.15f + 0.15f * sin(t * 1.9);
+        look = sin(t * 0.31) * sin(t * 0.13 + 1) * 0.7f;
+        if (doing == Doing.LEAN) {
+            set(left, 3, 33, 6.4f);
+            set(right, -3, 32, 7);
+            lean = 0.05f;
+        } else if (doing == Doing.LOOK_OUT) {
+            set(right, -3.6f, 50.5f, 8.4f);
+            set(left, 8.2f, 29, 1);
+            look = sin(t * 0.24) * 0.9f;
+        } else if (doing == Doing.LISTEN) {
+            look *= 0.3f;
+            nod = Math.max(0, sin(t * 1.7) * sin(t * 0.4)) * 0.2f;
+        }
+    }
+
+    private void talk(Doing doing, float t) {
+        stand(Doing.LISTEN, t);
+        switch (doing) {
+            case WAVE -> {
+                set(right, -13 + 3 * sin(t * 7), 55, 4);
+                look = 0;
+            }
+            case PRAY -> {
+                set(left, 1, 38, 8);
+                set(right, -1, 38, 8);
+                nod = 0.45f;
+                bend = 0.12f;
+            }
+            case PLAY -> {
+                float hop = Math.abs(sin(t * 4.4));
+                drop = -5 * hop;
+                footL[1] = 3;
+                footR[1] = 3 + 6 * Math.max(0, sin(t * 2.2));
+                set(left, 13, 38 + 9 * hop, 2);
+                set(right, -13, 38 + 9 * hop, 2);
+            }
+            default -> {
+                float say = 0.5f + 0.5f * sin(t * 0.9);
+                set(right, -7 + 2 * sin(t * 2.3), 32 + 5 * say + 1.6f * sin(t * 4.1), 9);
+                set(left, 8, 29 + 3 * say * sin(t * 1.3), 7);
+                nod = 0.06f * sin(t * 3.1);
+            }
+        }
+    }
+
+    private void work(Doing doing, float t, float step, float pace) {
+        switch (doing) {
+            case SIT, SIT_EAT, WRITE, MEND -> {
+                drop = 13;
+                set(footL, 4, 3, 9);
+                set(footR, -4, 3, 9);
+                set(left, 5, 29, 9);
+                set(right, -5, 29, 9);
+                look = sin(t * 0.27) * 0.5f;
+                if (doing == Doing.SIT_EAT) {
+                    float up = Math.max(0, sin(t * 0.8));
+                    set(right, -3 - 2 * (1 - up), 33 + 13 * up, 9 - 1.4f * up);
+                } else if (doing == Doing.WRITE) {
+                    set(right, -2 + 2.4f * sin(t * 1.1) + 0.5f * sin(t * 9), 33.5f, 12);
+                    set(left, 5, 33.5f, 11);
+                    nod = 0.4f;
+                    look = 0.05f;
+                    bend = 0.1f;
+                } else if (doing == Doing.MEND) {
+                    set(right, -2 - 5 * Math.max(0, sin(t * 2)), 33 + 5 * Math.max(0, sin(t * 2)), 11);
+                    set(left, 2.4f, 32, 11);
+                    nod = 0.4f;
+                    look = 0;
+                }
+            }
+            case HAMMER -> {
+                // Up slowly, down fast.
+                float p = t * 0.75f % 1;
+                float up = p < 0.7f ? ease(p / 0.7f) : 1 - ease((p - 0.7f) / 0.12f);
+                set(right, -7.5f, 29 + 21 * up, 13 - 7 * up);
+                set(left, 6, 31, 12);
+                bend = 0.28f - 0.2f * up;
+                nod = 0.25f;
+                twist = 0.1f * up;
+                set(footR, -4.5f, 3, -4);
+                set(footL, 4, 3, 5);
+            }
+            case SAW, PLANE, SCRUB, KNEAD -> {
+                float push = sin(t * (doing == Doing.KNEAD ? 2.6 : 3.4));
+                float low = doing == Doing.SAW ? 29 : doing == Doing.SCRUB ? 24 : 28;
+                set(right, -4, low, 12 + 4 * push);
+                set(left, 4, low + (doing == Doing.KNEAD ? 1.4f * push : 0), 12 + (doing == Doing.SCRUB ? -4 : 4) * push);
+                bend = (doing == Doing.SCRUB ? 0.5f : 0.3f) + 0.06f * push;
+                nod = 0.3f;
+                set(footR, -4.5f, 3, -5);
+                set(footL, 4, 3, 5);
+            }
+            case PUSH, HAUL -> {
+                walk(step, pace);
+                set(right, -7, 34, 13);
+                set(left, 7, 34, 13);
+                bend = 0.35f;
+            }
+            case CRANK -> {
+                float a = t * 3.4f;
+                set(right, -4, 34 + 6 * sin(a), 12 + 5 * cos(a));
+                set(left, 4, 34 + 6 * sin(a), 12 + 5 * cos(a));
+                bend = 0.2f - 0.08f * sin(a);
+                set(footR, -4.5f, 3, -4);
+                set(footL, 4, 3, 5);
+            }
+            case SWEEP, HOE -> {
+                float s = sin(t * (doing == Doing.HOE ? 2 : 2.8));
+                if (doing == Doing.HOE) {
+                    float up = Math.max(0, s);
+                    set(right, -2, 38 + 12 * up, 9 - 3 * up);
+                    set(left, 3, 29 + 9 * up, 14);
+                    bend = 0.32f - 0.22f * up;
+                } else {
+                    set(right, -2 + s, 39, 7);
+                    set(left, 3 + 5 * s, 28, 12);
+                    twist = 0.16f * s;
+                    bend = 0.14f;
+                }
+                nod = 0.25f;
+            }
+            case PICK -> {
+                float up = ease(0.5f + 0.5f * sin(t * 2.4));
+                set(right, -3, 38 + 16 * up, 8);
+                set(left, 3, 27 + 12 * up, 13 - 4 * up);
+                bend = 0.4f - 0.35f * up;
+            }
+            case FISH -> {
+                float jig = 0.8f * sin(t * 1.3) + 0.5f * sin(t * 3.7);
+                set(right, -4, 29, 5);
+                set(left, 1, 34 + jig, 13);
+                look = 0.1f * sin(t * 0.4);
+                nod = 0.12f;
+            }
+            case READ, WEIGH, STIR, POUR -> {
+                set(left, 5.4f, 34.5f, 10);
+                set(right, -5.4f, 34.5f, 10);
+                nod = 0.35f;
+                if (doing == Doing.WEIGH) {
+                    set(right, -3.4f + 1.4f * sin(t * 0.9), 36 + 2 * sin(t * 1.4), 12);
+                } else if (doing == Doing.STIR) {
+                    set(right, -4 + 2.6f * cos(t * 2.6), 33, 12 + 2.6f * sin(t * 2.6));
+                    bend = 0.15f;
+                } else if (doing == Doing.READ && t % 9 < 1.2f) {
+                    float p = t % 9 / 1.2f;
+                    set(right, -5 + 9 * p, 36 + 3 * sin(p * Math.PI), 12);
+                }
+            }
+            case DRINK -> {
+                stand(Doing.STAND, t);
+                float up = Math.max(0, sin(t * 0.6) * 2 - 1);
+                set(right, -6 + 3.6f * up, 33 + 13 * up, 9 - 1.6f * up);
+                nod = -0.2f * up;
+            }
+            case LIFT, PLACE -> {
+                float down = Math.abs(sin(t * 2.62));
+                bend = 0.2f + 0.7f * down;
+                drop = 4 * down;
+                set(left, 6, 32 - 12 * down, 11);
+                set(right, -6, 32 - 12 * down, 11);
+                nod = -0.2f * down;
+            }
+            default -> stand(Doing.STAND, t);
+        }
+    }
+
+    private static float ease(float t) {
+        t = Math.clamp(t, 0f, 1f);
+        return t * t * (3 - 2 * t);
+    }
+
+    /** Hands where a load needs them, whatever the feet do. */
+    private void carry(Look.Held held, Doing doing, float t) {
+        switch (held) {
+            case CRATE, CHEST, BASKET, LOAF, TRAY, FIND -> {
+                if (doing == Doing.LIFT || doing == Doing.PLACE) {
+                    return; // the hands go down with it
+                }
+                float up = held == Look.Held.TRAY ? 35 : held == Look.Held.FIND ? 33.5f : held == Look.Held.BASKET ? 31 : 30.5f;
+                float out = held == Look.Held.FIND ? 2.4f : 7;
+                set(left, out, up, 10.6f);
+                set(right, -out, up, 10.6f);
+                if (held == Look.Held.CRATE || held == Look.Held.CHEST) {
+                    bend -= 0.07f;
+                }
+            }
+            case BOOK -> {
+                set(left, 5.4f, 34.5f, 11);
+                if (doing == Doing.WALK) {
+                    set(right, -5.4f, 34.5f, 11);
+                }
+            }
+            case SACK, BOARDS -> {
+                set(right, -7, 44, 7.6f);
+                bend += 0.12f;
+            }
+            case NET -> set(right, -8.4f, 41, 4);
+            case PACK -> {
+                set(left, 4.6f, 38, 5.6f);
+                set(right, -4.6f, 38, 5.6f);
+                bend += 0.2f;
+                nod -= 0.12f;
+            }
+            case YOKE -> {
+                set(left, 13, 43.4f, 0);
+                set(right, -13, 43.4f, 0);
+            }
+            case STAFF -> {
+                if (doing == Doing.WALK || doing == Doing.STAND || doing == Doing.LISTEN || doing == Doing.LOOK_OUT) {
+                    set(left, 10, 33, 8 + left[2] * 0.2f);
+                }
+            }
+            case FISH, LEDGER -> set(left, 6.6f, 33, 9);
+            case MUG -> {
+                if (doing != Doing.DRINK && doing != Doing.SIT_EAT) {
+                    set(right, -7, 33, 9);
+                }
+            }
+            case BROOM, HOE, PICK, PADDLE -> {
+                if (doing == Doing.WALK || doing == Doing.STAND || doing == Doing.LISTEN || doing == Doing.TALK) {
+                    set(right, -8, 41, 4);
+                    set(left, -5.6f, 30, 7);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the joints
+
+    private void solve(Look l, float x, float y, float z, float yaw) {
+        Affine root = at[HIPS].stand(x, y, z, yaw, Look.UNIT * l.tall);
+        root.move(0, 28 - drop, 0);
+        Affine waist = at[WAIST].set(root).move(0, 2, 0).turn(twist).roll(lean).pitch(bend);
+        at[NECK].set(waist).move(0, 15.5f, 0.4f).turn(Math.clamp(look, -1.1f, 1.1f)).pitch(nod - bend * 0.5f);
+        float w = l.wide;
+        // The hands' places are for an upright chest; they go with it when it bends.
+        limb(waist, SHOULDER_L, ELBOW_L, 6.8f * w, 13, 0, 8.6f * w, 4, 0.4f, 9.2f * w, -4.4f, 1.6f, left[0], left[1] - 30, left[2], 0.5f, -0.3f, -1);
+        limb(waist, SHOULDER_R, ELBOW_R, -6.8f * w, 13, 0, -8.6f * w, 4, 0.4f, -9.2f * w, -4.4f, 1.6f, right[0], right[1] - 30, right[2], -0.5f, -0.3f, -1);
+        limb(root, HIP_L, KNEE_L, 3.1f, -1, 0, 3.4f, -13, 0.6f, 3.5f, -25, 0, footL[0], footL[1] - 28 + drop, footL[2], 0.1f, 0, 1);
+        limb(root, HIP_R, KNEE_R, -3.1f, -1, 0, -3.4f, -13, 0.6f, -3.5f, -25, 0, footR[0], footR[1] - 28 + drop, footR[2], -0.1f, 0, 1);
+    }
+
+    /**
+     * Two bones from a socket to a place, bending towards a side. All points are in the space of {@code on}.
+     *
+     * @param sx the socket at rest; e the middle joint at rest; h the end at rest; t where the end should be
+     */
+    private void limb(Affine on, int upper, int lower, float sx, float sy, float sz, float ex, float ey, float ez, float hx, float hy, float hz,
+                      float tx, float ty, float tz, float px, float py, float pz) {
+        float a = length(ex - sx, ey - sy, ez - sz);
+        float b = length(hx - ex, hy - ey, hz - ez);
+        float dx = tx - sx;
+        float dy = ty - sy;
+        float dz = tz - sz;
+        float d = length(dx, dy, dz);
+        float reach = Math.clamp(d, Math.abs(a - b) + 0.5f, a + b - 0.05f);
+        dx /= d;
+        dy /= d;
+        dz /= d;
+        float along = (a * a - b * b + reach * reach) / (2 * reach);
+        float out = (float) Math.sqrt(Math.max(0, a * a - along * along));
+        // The side it bends to, square to the way to the hand.
+        float dot = px * dx + py * dy + pz * dz;
+        px -= dot * dx;
+        py -= dot * dy;
+        pz -= dot * dz;
+        float n = Math.max(1e-4f, length(px, py, pz));
+        float mx = sx + dx * along + px / n * out;
+        float my = sy + dy * along + py / n * out;
+        float mz = sz + dz * along + pz / n * out;
+        float kx = sx + dx * reach;
+        float ky = sy + dy * reach;
+        float kz = sz + dz * reach;
+        at[upper].set(on).move(sx, sy, sz).swing((ex - sx) / a, (ey - sy) / a, (ez - sz) / a, (mx - sx) / a, (my - sy) / a, (mz - sz) / a);
+        at[lower].set(on).move(mx, my, mz).swing((hx - ex) / b, (hy - ey) / b, (hz - ez) / b, (kx - mx) / b, (ky - my) / b, (kz - mz) / b);
+    }
+
+    private static float length(float x, float y, float z) {
+        return (float) Math.sqrt(x * x + y * y + z * z);
+    }
+
+    /** Shows what is held and nothing else. */
+    private void hold(Look l, Look.Held held) {
+        for (int i = 0; i < l.holds.length; i++) {
+            Look.Held h = l.holds[i];
+            Affine a = at[JOINTS + i];
+            // Tongs go with the hammer.
+            boolean shown = h == held || held == Look.Held.HAMMER && h == Look.Held.TONGS || held == Look.Held.LEDGER && h == Look.Held.QUILL;
+            if (!shown) {
+                a.set(at[WAIST]).hide();
+            } else if (h.on >= 0) {
+                a.set(at[h.on]);
+            } else {
+                float dx = right[0] - left[0];
+                float dy = right[1] - left[1];
+                float dz = right[2] - left[2];
+                float n = Math.max(1e-3f, length(dx, dy, dz));
+                if (h == Look.Held.ROD) {
+                    n = -n;
+                }
+                a.set(at[WAIST]).move(right[0], right[1] - 30, right[2]).swing(0, 1, 0, dx / n, dy / n, dz / n);
+            }
+        }
+    }
+}

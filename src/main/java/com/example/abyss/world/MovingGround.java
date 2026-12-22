@@ -31,6 +31,15 @@ public interface MovingGround {
     double top(Object piece, double x, double z, double halfWidth, float seconds);
 
     /**
+     * How far the spot (x, z) of a piece, as it was at {@code from}, has gone by {@code to}, into out[0] (x) and out[1] (z): 0 for ground
+     * that only rises and falls.
+     */
+    default void carried(Object piece, double x, double z, float from, float to, double[] out) {
+        out[0] = 0;
+        out[1] = 0;
+    }
+
+    /**
      * The move that takes a box (feet at y, {@code height} tall) out of every piece it overlaps,
      * but the one it stands on ({@code standing}, or null), into out[0..2] (x, y, z): out of a
      * side, or down from under a piece the box's middle is under.

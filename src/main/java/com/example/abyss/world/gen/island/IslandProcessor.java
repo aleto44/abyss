@@ -142,6 +142,9 @@ public final class IslandProcessor implements LayerGenerator {
         floaters.stamp(blocks, baseX, baseY, baseZ, 1, SIZE, yStart, toRow);
         if (water != null) {
             IslandWater.stamp(water, shape, blocks, baseX, baseY, baseZ, yStart, toRow);
+            if (Town.possible(worldSeed, baseX, baseY + yStart, baseZ, SIZE, baseY + toRow)) {
+                Town.forSeed(worldSeed).stamp(blocks, baseX, baseY, baseZ, yStart, toRow, bareIsland(columns));
+            }
         }
     }
 
@@ -181,6 +184,10 @@ public final class IslandProcessor implements LayerGenerator {
                 }
             }
         }
+        if (water != null && townNear(baseX, baseY, baseZ, stride, n)) {
+            Town.forSeed(worldSeed).sample(out, LayerGenerator.sampleCoord(baseX, stride, 0), LayerGenerator.sampleCoord(baseY, stride, 0),
+                    LayerGenerator.sampleCoord(baseZ, stride, 0), stride, n, fromRow, toRow, bareIsland(sampleColumns));
+        }
         int visible = 0;
         for (int i = fromRow * n * n; i < toRow * n * n; i++) {
             if (VoxelType.isVisible(out[i])) {
@@ -188,6 +195,41 @@ public final class IslandProcessor implements LayerGenerator {
             }
         }
         return visible;
+    }
+
+    private static Town.Ground bareIsland(Column[] of) {
+        return new Town.Ground() {
+            @Override
+            public int top(int column) {
+                return of[column].top;
+            }
+
+            @Override
+            public boolean bare(int column) {
+                return of[column].rocky;
+            }
+        };
+    }
+
+    private boolean townNear(int baseX, int baseY, int baseZ, int stride, int n) {
+        return Town.possible(worldSeed, baseX - stride, baseY - stride, baseZ - stride, n * stride, baseY + n * stride);
+    }
+
+    /** Whether the town or the port has cleared a tree away. */
+    private boolean felled(int x, int ground, int z) {
+        return water != null && Town.possible(worldSeed, x, ground, z, 1, ground) && Town.forSeed(worldSeed).clear(x, ground, z);
+    }
+
+    /** Whether a tree on a ledge gave way to a station or a rope. */
+    private boolean cleared(int x, int ground, int z) {
+        return water != null && Town.possible(worldSeed, x, ground, z, 1, ground + 40) && Town.forSeed(worldSeed).inTheWay(x, ground, z);
+    }
+
+    /** The bare island's column at a place, for {@link #typeAt}. */
+    Column column(int x, int z) {
+        Column c = new Column();
+        describe(c, x, z, shape.height(x, z), shape.height(x - 1, z), shape.height(x + 1, z), shape.height(x, z - 1), shape.height(x, z + 1), 1);
+        return c;
     }
 
     /** Turns the ground of a distant column to water where a stream runs over it, so streams don't appear only close by. */
@@ -552,8 +594,8 @@ public final class IslandProcessor implements LayerGenerator {
                 if (chance >= c.trees * TREE_MAX_CHANCE) {
                     continue;
                 }
-                if (water != null && water.touches(px, c.top, pz)) {
-                    continue; // in the water or on its bank
+                if (water != null && water.touches(px, c.top, pz) || felled(px, c.top, pz)) {
+                    continue; // in the water or on its bank, or in town
                 }
                 int trunk = 4 + (hash >>> 25) % 4;
                 float radius = 2.3f + ((hash >>> 28) & 3) * 0.45f;
@@ -604,6 +646,9 @@ public final class IslandProcessor implements LayerGenerator {
                     }
                     if (water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))) {
                         continue; // in the water or on its bank
+                    }
+                    if (cleared(px, ground, pz)) {
+                        continue;
                     }
                     float deep = depthInForest(ground);
                     drawTree(blocks, baseX, baseY, baseZ, px, ground, pz, ledgeTrunk(hash, forest, deep),
@@ -745,7 +790,7 @@ public final class IslandProcessor implements LayerGenerator {
                     int pz = cz * TREE_CELL + (hash >>> 12) % TREE_CELL;
                     Column c = distantColumn(px, pz, ox, oz, stride, n);
                     if (chance < c.trees * TREE_MAX_CHANCE && c.top <= y1 + stride && c.top >= y0 - stride - 16
-                            && (water == null || !water.touches(px, c.top, pz))) {
+                            && (water == null || !water.touches(px, c.top, pz)) && !felled(px, c.top, pz)) {
                         distantTree(out, ox, oy, oz, stride, n, fromRow, toRow, px, c.top, pz, 4 + (hash >>> 25) % 4, 1,
                                 2.3f + ((hash >>> 28) & 3) * 0.45f, IslandShape.mix(hash, 1));
                     }
@@ -768,7 +813,8 @@ public final class IslandProcessor implements LayerGenerator {
                     boolean forest = ground < Layer.FOREST_DEPTHS.getYStart();
                     if (roll >= (forest ? FOREST_CHANCE : LEDGE_CHANCE)
                             || shape.wallDepth(c.x, ground + 1, c.z, c.r, c.pitR) >= 0f
-                            || water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))) {
+                            || water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))
+                            || cleared(px, ground, pz)) {
                         continue;
                     }
                     float deep = depthInForest(ground);

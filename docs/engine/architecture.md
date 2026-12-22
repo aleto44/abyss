@@ -95,6 +95,7 @@ com.example.abyss
 │   ├── PostProcess          bloom, tone curve and grade, into the window
 │   ├── ShadowMap            cascaded shadow map of the key light
 │   ├── PlantRenderer        grass tufts, flowers and moss: instanced models of sixteenth-block cubes
+│   ├── LifeRenderer         people and animals: jointed figures of tiny cubes, drawn instanced
 │   ├── ModelRenderer        models placed in the world, turned about their feet
 │   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
 │   ├── Atmosphere           per-layer haze colour, visibility, light level; sun, sky, shaft light and veil
@@ -106,6 +107,7 @@ com.example.abyss
 │   ├── SteamRenderer        steam off the Boiler's vents, the eruption, the geyser, sea mist: tiny cubes
 │   ├── RaftRenderer         Oceania's floating logs as models riding the waves, built from shared pieces
 │   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
+├── life/                    who lives on the island and what they move (Life runs it; see below)
 ├── entity/                  Body (AABB physics, gravity), Player, Swimming (water's surface over a body),
 │                            Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
 ├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)
@@ -149,6 +151,18 @@ com.example.abyss
   travel or the edge of the range, instead of from the player, so a corridor along it loads first and what is behind
   last (`priorityOf`, `aim`). Each time the list is sorted, jobs no worker has started are taken back, so chunks that
   mattered a moment ago don't hold up the way. Distant terrain stands in for what is passed before it loads.
+- **The path** (from 40 blocks/s): the chunks a player will pass through in the next second, with 4 blocks to each side,
+  go before every other job, and may lie past the load range (`layPath`, `submitPath`). It follows the player's `Course`:
+  where they steer, which the velocity only reaches about a tenth of a second later, and how fast that is turning. In a
+  turn it is 0.4 seconds long and widens to 20 blocks a side, as the expected way is some blocks off. The brake looks along
+  the same course. Chunks that leave the path stay loaded for a second, and at most four per worker are on order at a time.
+  They are urgent jobs (`JobSystem.submitUrgent`): helper threads, half as many as the workers, do only those and sleep
+  otherwise, so a turn doesn't wait for scenery being built. They are one or a few per 32
+  blocks at any speed, so a player outruns the scenery long before the ground. `Body.move` makes fast moves in parts of at
+  most 3 blocks, so a slanting flight stays on that path.
+- Scenery is ordered by use while moving fast, near chunks and distant terrain alike: its distance from the way ahead,
+  plus the square of how many such chunks are passed in a second. The big shapes that stay in sight come before detail that
+  would be behind a moment later (`LodStreamer.priorityOf`).
 - A loaded chunk becomes a **mesh candidate** when it or a neighbour arrives, when it
   enters render range, or when an edit comes within 25 blocks of it (the reach of openness,
   below). Candidates with all 26
@@ -322,6 +336,26 @@ com.example.abyss
 - The OpenGL context is LibGDX's default compatibility profile; the world renderer calls
   GL 3.3 through LWJGL directly. It leaves VAO 0 bound and face culling off for LibGDX's 2D batches.
 
+## Life on the surface (`life/`)
+
+Who lives there and what they do: [`town.md`](../game/town.md#people).
+
+- **Worked out once.** `Life.cast` reads the town as it stands (`TownMap`) on a low-priority thread and gives everybody a `Timeline`:
+  stops (`Stage`, `Townsfolk`, `LiftCrew`), and the way between them. After that where someone is at a time is looked up, so
+  whoever is too far to be seen costs nothing. A place that can't be reached is dropped and listed in `Cast.lost`.
+- **Ways** (`Walks`): a search over the world's own blocks, generated for it, in steps a person can take, with room for the
+  shoulders and head. The streets and paths are a network joined up first, and people take it for the long part of a way.
+- **One clock.** Machines (`Machines`, `Ships`: cars, crates, capstans, ships) are pure functions of the world's time and
+  repeat within its hour, so whoever loads a car sees the crate leave as it appears in their arms. People run on the same time less
+  what they have been held up by a player in the way.
+- **Ground that moves** (`Decks`, `Mover`): cars, decks and the gangplank carry a player like a raft does (`MovingGround`, `Riding`).
+- **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses.
+  `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
+- **Animals** (`Wild`): by cells of 96 blocks round the player, the same ones each time. Those that walk step on the blocks that are
+  there now; birds fly loops or perch.
+- `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, the ships afloat and clear of the
+  jetty, and a player who rides each car down.
+
 ## Distant terrain (`world/lod`, `render/LodMeshes`)
 
 Coarse copies of the world let the player see the whole shaft and wide layers, out to
@@ -409,8 +443,8 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   and noclip (N, flying through blocks). A double tap of Space (`DoubleTap`, within 0.3 s) switches
   between flying and walking, and walking turns noclip off, so gravity and collision both apply;
   F also toggles flying. The game starts flying. The mouse wheel sets the flying speed while flying or in noclip, a
-  quarter per notch from 14 blocks/s, between 1 and 250 (`/speed n` for an exact one); Shift flies 4.3 times as fast.
-  A colliding player faster than 20 blocks/s looks a quarter of a second ahead and slows down before chunks that
+  quarter per notch from 14 blocks/s, between 1 and 700 (`/speed n` for an exact one); Shift flies 4.3 times as fast.
+  A colliding player faster than 20 blocks/s looks 0.07 seconds ahead and slows down before chunks that
   aren't loaded (`Body.brakeBeforeUnloaded`), then speeds up again as they arrive.
 - In water (`Swimming`) the player floats with the head out and swims (Space up, Ctrl down), carried
   by Oceania's current on its moving surface; see [`water.md`](water.md#swimming-entityswimming).

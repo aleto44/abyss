@@ -84,12 +84,12 @@ final class WorldShaders {
             case STONE, BASALT, OBSIDIAN -> P_ROCK;
             case GRASS -> P_GRASS;
             case DIRT -> P_DIRT;
-            case SAND, SALT -> P_SAND;
-            case WOOD, BARK, DEADWOOD, ROTWOOD -> P_WOOD;
-            case LEAVES, VINE, MOSS -> P_LEAVES;
-            case SANDSTONE, OCHRE, WINDSTONE, SHALE, SHELL -> P_STRATA;
-            case RUBBLE -> P_COBBLE;
-            case MUSHROOM, FUNGUS, CORAL, STEM, CAP -> P_SOFT;
+            case SAND, SALT, PLASTER, CANVAS, CLOTH, MARBLE -> P_SAND;
+            case WOOD, BARK, DEADWOOD, ROTWOOD, PLANK, TIMBER, THATCH -> P_WOOD;
+            case LEAVES, VINE, MOSS, CROP -> P_LEAVES;
+            case SANDSTONE, OCHRE, WINDSTONE, SHALE, SHELL, TILE, SLATE -> P_STRATA;
+            case RUBBLE, COBBLE -> P_COBBLE;
+            case MUSHROOM, FUNGUS, CORAL, STEM, CAP, GOLD, IRON -> P_SOFT;
             case CRYSTAL -> P_CRYSTAL;
             default -> P_PLAIN;
         };
@@ -211,6 +211,7 @@ final class WorldShaders {
             const float FADE_SLOPE = %s;
             const int WATER = %d;
             const int FALLING_WATER = %d;
+            const int LAMP = %d;
             const int LAVA = %d;
             const int CORE = %d;
             const int DIRT = %d;
@@ -408,7 +409,7 @@ final class WorldShaders {
                     GLOW_SAMPLES, GLOW_DEPTH, GLOW_MAX, GLOW_CLEAR, CLOSED_LIGHT,
                     Float.toString(ShaftLight.FADE_BASE), Float.toString(ShaftLight.FADE_SLOPE),
                     VoxelType.WATER.ordinal(), VoxelType.FALLING_WATER.ordinal(),
-                    VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
+                    VoxelType.LAMP.ordinal(), VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
                     VoxelType.CLOUD.ordinal(), TEXELS,
                     ShadowMap.CASCADES, ShadowMap.SIZE, vec(ShadowMap.BREAK_DIR));
 
@@ -765,7 +766,7 @@ final class WorldShaders {
                     color = tint * soft * (0.78 + 0.32 * lum);
                     alpha = 1.0;
                 }
-                if (v_material == LAVA || v_material == CORE) {
+                if (v_material == LAVA || v_material == CORE || v_material == LAMP) {
                     // Hot enough to glow: its own light, whatever falls on it.
                     color = albedo * (v_material == CORE ? 1.3 : 1.0) * (0.80 + 0.35 * grain);
                 }

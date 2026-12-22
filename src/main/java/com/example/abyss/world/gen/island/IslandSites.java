@@ -19,7 +19,7 @@ import java.util.stream.IntStream;
  *       {@value #PLOT_DEPTH} back, as much of it as possible dry and gentle enough to build on.</li>
  *   <li><b>Hoist</b>: where the nearest stream falls into the pit, to turn the wheel.</li>
  *   <li><b>Port</b>: a shore with deep water that a ship can reach from the open sea, land round
- *       most of it, and flat low ground behind.</li>
+ *       most of it, and as much flat low ground behind as can be had.</li>
  *   <li><b>Road</b>: the easiest way from the top of the town to the quay, steepness costing extra.</li>
  *   <li><b>Ropeway</b>: straight from the same yard to a low point in the crater wall, and from there
  *       straight to the quay, on towers.</li>
@@ -86,6 +86,8 @@ public final class IslandSites {
     private static final double STEEP_GRADE = 0.32;
     /** Bays looked at closely for each staircase. */
     private static final int BAYS = 6;
+    /** Cells of flat low ground that a port has room on. */
+    private static final int ROOMY = 70;
     /** Passes tried for each ropeway. */
     private static final int PASSES = 40;
 
@@ -110,6 +112,16 @@ public final class IslandSites {
         return BY_SEED.computeIfAbsent(seed, IslandSites::find);
     }
 
+    /** Whether a stream or a lake stands within a few blocks of height y at a column: for maps. */
+    public static boolean isWater(long seed, int x, int y, int z) {
+        for (int d = -4; d <= 3; d++) {
+            if (IslandWater.forSeed(seed).isWater(x, y + d, z)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Works the settlement out afresh. */
     static Settlement find(long seed) {
         return new IslandSites(new IslandShape(seed), IslandWater.forSeed(seed)).find();
@@ -120,8 +132,8 @@ public final class IslandSites {
     private record Town(Spot gate, Spot yard, Spot hoist, float buildable) {
     }
 
-    /** A place for a port: its cells on the shore and in deep water. */
-    private record Bay(int quay, int mooring, float shelter) {
+    /** A place for a port: its cells on the shore and in deep water, and how many cells of flat low ground it has. */
+    private record Bay(int quay, int mooring, float shelter, int flat) {
     }
 
     private record Choice(Settlement site, double cost) {
@@ -182,9 +194,9 @@ public final class IslandSites {
         return ropeway.stream().map(Tower::foot).max(Comparator.comparingInt(Spot::y)).orElse(null);
     }
 
-    /** Goods go by rope, so a block of it matters more than one of road; a harbour open to the sea costs too. */
+    /** Goods go by rope, so a block of it matters more than one of road; a harbour open to the sea costs too, and one with nowhere to build. */
     private static double ropeCost(double length, Bay bay) {
-        return 2 * length + 2500 * (1 - bay.shelter);
+        return 2 * length + 2500 * (1 - bay.shelter) + 40 * Math.max(0, ROOMY - bay.flat);
     }
 
     // ------------------------------------------------------------------ the town
@@ -258,11 +270,11 @@ public final class IslandSites {
                     for (int a = -8; a <= 8; a++) {
                         int k = c + b * N + a;
                         double d = CELL * Math.hypot(a, b);
-                        if (open[k] && height[k] < -MOORING && d < nearest) {
+                        if (open[k] && height[k] < -MOORING && d < nearest && overWater(c, k)) {
                             nearest = d;
                             mooring = k;
                         }
-                        if (d <= 130 && height[k] > 1f && height[k] < 26f && Math.hypot(height[k + 1] - height[k - 1],
+                        if (d <= 130 && height[k] > 3f && height[k] < 26f && Math.hypot(height[k + 1] - height[k - 1],
                                 height[k + N] - height[k - N]) < 0.25 * 2 * CELL) {
                             flat++;
                         }
@@ -271,12 +283,27 @@ public final class IslandSites {
                 if (mooring >= 0 && flat >= minFlat) {
                     float shelter = shelter(mooring);
                     if (shelter >= minShelter) {
-                        row.add(new Bay(c, mooring, shelter));
+                        row.add(new Bay(c, mooring, shelter, flat));
                     }
                 }
             }
             return row.stream();
         }).toList();
+    }
+
+    /** Whether a jetty from a shore out to a mooring has beach and water under it all the way, not a headland. */
+    private boolean overWater(int quay, int mooring) {
+        int di = mooring % N - quay % N;
+        int dj = mooring / N - quay / N;
+        int steps = 2 * Math.max(Math.abs(di), Math.abs(dj));
+        for (int s = 1; s < steps; s++) {
+            int i = quay % N + Math.round(di * s / (float) steps);
+            int j = quay / N + Math.round(dj * s / (float) steps);
+            if (height[j * N + i] > (s * 3 <= steps ? height[quay] + 1 : 1.5f)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Water a ship can reach from the edge of the map. */
@@ -433,8 +460,21 @@ public final class IslandSites {
         return top;
     }
 
-    /** The fewest, then lowest, towers that hold a straight rope clear of the ground from a to b. */
     private List<Tower> towers(Spot a, Spot b) {
+        // Stations at both ends, all of the lowest height, so the two legs meet at the pass.
+        return towers(shape, new Tower(a, 12), new Tower(b, 12), ROPE_CLEARANCE, ROPE_SLOPE, false, (x, z) -> false);
+    }
+
+    /**
+     * The fewest, then lowest, towers that hold a straight rope clear of the ground from one to another; empty if
+     * there are none.
+     *
+     * @param low   whether the rope starts lower than it may hang elsewhere, at a station
+     * @param taken where no tower can stand
+     */
+    static List<Tower> towers(IslandShape shape, Tower first, Tower last, int clearance, float slope, boolean low, Road.Taken taken) {
+        Spot a = first.foot;
+        Spot b = last.foot;
         int step = 4;
         int n = Math.max(1, (int) Math.ceil(a.distance(b) / step));
         double along = a.distance(b) / n;
@@ -442,10 +482,18 @@ public final class IslandSites {
         // The highest ground of the stretch round each step, block by block: rocks are narrower than a step.
         float[] peak = new float[n + 1];
         for (int i = 0; i <= n; i++) {
-            ground[i] = ground(Math.round(a.x + (b.x - a.x) * i / (float) n), Math.round(a.z + (b.z - a.z) * i / (float) n));
+            int px = Math.round(a.x + (b.x - a.x) * i / (float) n);
+            int pz = Math.round(a.z + (b.z - a.z) * i / (float) n);
+            ground[i] = new Spot(px, (int) Math.floor(shape.height(px, pz)), pz);
             for (float d = -step / 2f; d <= step / 2f; d++) {
                 float t = (i + d / step) / n;
-                peak[i] = Math.max(peak[i], shape.height(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t));
+                float px1 = a.x + (b.x - a.x) * t;
+                float pz1 = a.z + (b.z - a.z) * t;
+                peak[i] = Math.max(peak[i], shape.height(px1, pz1));
+                // The two sides of the rope hang either side of the line.
+                for (int side = -4; low && side <= 4; side += 8) {
+                    peak[i] = Math.max(peak[i], shape.height(px1 - (float) ((b.z - a.z) / (n * along)) * side, pz1 + (float) ((b.x - a.x) / (n * along)) * side));
+                }
             }
         }
         int[] tall = {12, 20, 30, 45, TOWER_MAX};
@@ -453,7 +501,6 @@ public final class IslandSites {
         double[] cost = new double[(n + 1) * k];
         int[] from = new int[(n + 1) * k];
         Arrays.fill(cost, Double.MAX_VALUE);
-        // Stations at both ends, all of the lowest height, so the two legs meet at the pass.
         cost[0] = 0;
         from[0] = -1;
         int reach = (int) (SPAN_MAX / along);
@@ -464,21 +511,23 @@ public final class IslandSites {
                 if (sofar == Double.MAX_VALUE) {
                     continue;
                 }
-                double y0 = ground[i].y + tall[h];
+                double y0 = i == 0 ? first.top() : ground[i].y + tall[h];
                 // The steepest the rope has to climb to clear the ground passed so far.
                 double need = -Double.MAX_VALUE;
                 for (int m = i + 1; m <= Math.min(n, i + reach); m++) {
-                    for (int g = 0; g < (m == n ? 1 : k); g++) {
-                        double y1 = ground[m].y + tall[g];
+                    double clear = low ? Math.min(clearance, 4 + m * along / 3) : clearance;
+                    boolean stands = m == n || !taken.at(ground[m].x, ground[m].z);
+                    for (int g = 0; stands && g < (m == n ? 1 : k); g++) {
+                        double y1 = m == n ? last.top() : ground[m].y + tall[g];
                         double by = sofar + 60 + tall[g];
                         // The rope has to clear the rock beside the tower too.
-                        if (m - i >= least && y1 >= peak[m] + ROPE_CLEARANCE
-                                && (y1 - y0) / (m - i) >= need && Math.abs(y1 - y0) <= ROPE_SLOPE * along * (m - i) && by < cost[m * k + g]) {
+                        if (m - i >= (low && i == 0 ? 3 : least) && y1 >= peak[m] + clear
+                                && (y1 - y0) / (m - i) >= need && Math.abs(y1 - y0) <= slope * along * (m - i) && by < cost[m * k + g]) {
                             cost[m * k + g] = by;
                             from[m * k + g] = i * k + h;
                         }
                     }
-                    need = Math.max(need, (peak[m] + ROPE_CLEARANCE - y0) / (m - i));
+                    need = Math.max(need, (peak[m] + clear - y0) / (m - i));
                 }
             }
         }
@@ -487,7 +536,7 @@ public final class IslandSites {
         }
         List<Tower> out = new ArrayList<>();
         for (int t = n * k; t >= 0; t = from[t]) {
-            out.add(new Tower(ground[t / k], tall[t % k]));
+            out.add(t == 0 ? first : t == n * k ? last : new Tower(ground[t / k], tall[t % k]));
         }
         return out.reversed();
     }

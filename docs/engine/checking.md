@@ -7,8 +7,9 @@
 ./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
 ./gradlew distantViews [-Ponly=word,...]  # the same places drawn in blocks and in distant terrain, side by side in build/distant
 ./gradlew distant [-Pseed=N -Ponly=word] # what near blocks show that distant terrain doesn't, CPU only, ~45 s
-./gradlew sites -Pcount=24             # maps of where the town and port go to build/sites, CPU only, ~2 s a seed
+./gradlew sites -Pcount=24             # maps of where the town and port go to build/sites, CPU only, ~4 s a seed
 ./gradlew run --args=--flythrough      # scripted descent, prints frame-time percentiles
+./gradlew run --args=--flythrough=town # ...round the square, a station on the lip and the port (town-empty: with nobody there)
 ./gradlew captureViews                 # renders the standard views to build/captures (hidden window)
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
 ./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
@@ -27,7 +28,7 @@ Toolchain: JDK 27, Gradle 9.9, LibGDX 1.14.2 with LWJGL forced to 3.4.3 (`build.
 | `test` | yes | yes |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `sites` | yes, ~2 s a seed | yes, same pictures |
+| `sites` | yes, ~4 s a seed | yes, same pictures |
 | `distant` | yes, ~45 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
 | `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~8 min for all 75 (estimated: 7 took ~1 min) |
@@ -41,10 +42,10 @@ Performance claims need the flythrough on the desktop. Record the numbers in
 
 ## Town and port sites (`sites`)
 
-Draws the island with the town, port, road and ropeway that `IslandSites` finds on it, one map a seed, to
-`build/sites/`, and prints how much the numbers vary over all of them (`debug/SiteMaps`). `-Pseeds=42,7` names
-the seeds; `-Pcount=N` takes 42 and N − 1 random ones, the same every time, and maps the first 12. A seed with
-no ropeway, too little ground to build on or an open harbour is listed as `poor`.
+Draws the island with the town, the port, and the path and ropeway built between them, one map a seed, to
+`build/sites/`, with a close-up of the streets and plots of each (`seedN-town.png`, `seedN-port.png`), and prints how much the numbers vary over all of them (`debug/SiteMaps`; those for the road and ropeway are of the rough plan in `IslandSites`). `-Pseeds=42,7` names
+the seeds; `-Pcount=N` takes 42 and N − 1 random ones, the same every time, and maps the first 12. A seed missing
+a kind of building, or with no ropeway, too little ground to build on or an open harbour is listed as `poor`.
 
 ## Terrain slices (`slice`)
 
@@ -143,7 +144,8 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 `forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it: the mother tree's roots), `forest-bridges` (limbs and arching roots between trees), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
 trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
-`source-core`. Six more stand a player on the Cloud Floor, for the size of things:
+`source-core`. The `town-*`, `port-above`, `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see) and `inside-*` views find their
+place from the plan. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
 `player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's stand-in (`PlayerFigure`, 1.8 tall, orange top)
 from 6 back and 2.4 up. These views (`View.Kind` `EYE` and `THIRD`) give a point to look down
@@ -183,6 +185,8 @@ first frame.
 - `powers`: blast, cut, lift and dissolve on a ledge of the Edge (14 s).
 - `floating-rubble`: a blast in the Hanging Gardens, the rubble hanging in the air and settling again (16 s).
 - `eruption`: Oceania's geyser from 640 blocks off, from breaking through the sea to its cloud leaning away (32 s).
+- `station-ride`: on foot in the car of a station on the lip, down to the ledge (about 75 s; 8 minutes to film).
+- `ship-comes`: the trading ship coming in to the jetty (32 s). `square`: people in the square before the town hall (16 s).
 - `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).
 - `meadow-wind`: grass by the pit's lip in the wind (8 s), and `waterfall`: a cascade over the lip (6 s).
   Both start 2,900 s into the clock's hour, where motion that wrongly multiplies the time by

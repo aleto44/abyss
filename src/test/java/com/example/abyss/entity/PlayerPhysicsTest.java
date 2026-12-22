@@ -283,6 +283,58 @@ class PlayerPhysicsTest {
         assertTrue(player.vx > 200, "speeds up again: " + player.vx);
     }
 
+    @Test
+    void aFastSlantingFlightKeepsToItsStraightLine() {
+        World world = new World();
+        for (int cx = -1; cx <= 8; cx++) {
+            for (int cy = -1; cy <= 8; cy++) {
+                world.putChunk(Chunk.uniform(cx, cy, 0, VoxelType.AIR));
+            }
+        }
+        // Blocks 6 off the way to either side. Moving a whole tick along y and then x would run into the upper ones.
+        for (int i = 10; i < 200; i++) {
+            world.setBlock(i - 6, i + 6, 15, VoxelType.STONE);
+            world.setBlock(i + 6, i - 6, 15, VoxelType.STONE);
+        }
+        Player player = new Player(0.5, 0.5, 15.5);
+        player.flying = true;
+        player.setFlySpeed(Player.FLY_SPEED_MAX);
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        input.jump = true;
+        input.sprint = true;
+        player.vx = player.vy = 2000;
+        run(player, world, input, 3);
+        assertTrue(player.x > 40, "flew on: " + player.x);
+        assertEquals(player.x, player.y, 4, "along the slant");
+    }
+
+    @Test
+    void theCourseLeadsWhereATurningFlightGoes() {
+        World world = new World();
+        Player player = new Player(0.5, 0.5, 0.5);
+        player.flying = true;
+        player.noclip = true;
+        player.setFlySpeed(Player.FLY_SPEED_MAX);
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        for (int i = 0; i < 60; i++) {
+            player.yaw += 3; // 180 degrees a second
+            run(player, world, input, 1);
+        }
+        Course course = new Course().from(player);
+        for (int tick = 1; tick <= 12; tick++) {
+            for (int part = 0; part < 10; part++) {
+                course.advance(1 / 600.0);
+            }
+            player.yaw += 3;
+            run(player, world, input, 1);
+            double off = Math.sqrt(Math.pow(course.x - player.x, 2) + Math.pow(course.z - player.z, 2));
+            // ChunkStreamer loads 4 blocks to each side, and 150 more per second ahead: half of that at most.
+            assertTrue(off < 4 + 75 * tick / 60.0, "off by " + off + " after " + tick + " ticks");
+        }
+    }
+
     private static void putAir(World world, int cx) {
         for (int cy = -1; cy <= 1; cy++) {
             for (int cz = -1; cz <= 1; cz++) {

@@ -250,6 +250,11 @@ final class ShadowMap {
         glActiveTexture(GL_TEXTURE0);
     }
 
+    /** A cascade's, for a program of someone else's. */
+    float[] matrix(int i) {
+        return matrices[i].val;
+    }
+
     FloatBuffer matrices() {
         return matrixData;
     }

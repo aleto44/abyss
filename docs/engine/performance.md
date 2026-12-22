@@ -308,8 +308,50 @@ jobs ran on the machine in the "before" runs, so take them as rough:
 | Splinters | 315 and 315, 54% and 58% | 988, 0% |
 
 At 250 blocks/s the same routes and one across the pit ran at full speed, never frozen (before: up to 26% of the time).
-Processor use after: 3.7 to 5.6 cores. Not looked at yet: how the terrain beside the way looks at such speeds, where
-distant terrain stands in for near chunks.
+Processor use after: 3.7 to 5.6 cores.
+
+**Speed limits.** The brake is a safety net; a power's speed should stay below where it acts. That was 500 blocks/s at worst (the
+Splinters; most dives 700, at the 200 blocks loaded up and down) until the path itself got the front of the queue
+([architecture](architecture.md)). Since then, the fastest straight flight in blocks/s at which it never acts, over 4,000 blocks or
+more from a standing start, through rock too, default render distance. Steps tried: 500 to 8,000; each limit held twice.
+"2 workers" is what an 8-thread processor gets (`-XX:ActiveProcessorCount=8`), but on this Ryzen 7 3700X's cores, so an old PC would
+do worse:
+
+| Layer | 4 workers | 2 workers |
+|---|---|---|
+| Surface | 2,500 | 2,500 |
+| The Edge | 5,000 | 4,000 |
+| Forest Depths | 5,000 | 4,000 |
+| Hanging Gardens | 5,000 | 4,000 |
+| The Throat | 5,000 | 3,000 |
+| Cloud Floor | 3,000 | 2,500 |
+| The Splinters | 2,500 | 1,500 |
+| Upside-Down Forest | 3,000 | 2,000 |
+| Oceania | 3,000 | 2,500 |
+| The Drain | 4,000 | 3,000 |
+| The Boiler | 3,000 | 3,000 |
+| The Source | 4,000 | 3,000 |
+| Diving from the surface to the bottom | 2,500 | 2,500 |
+
+Frames in these flights averaged 0.5 to 1.8 ms, worst 19 to 30 ms, with 0.1 to 0.6% over 16.7 ms; the test's own processor readings may
+be behind some of those. The flythrough is unchanged: avg 1.49 ms before, 1.48 after, p99 3.43 and 3.38, none over 16.7 ms, 5.2 cores both.
+
+What gives way instead is the picture: at 2,000 blocks/s the surroundings are distant terrain of 8 to 16 block cubes, half the size they
+were before it loaded along the way too.
+**Turning (2026-12-22).** The path was straight at first, so a turn swept its far end over thousands of chunks nobody reached and
+the brake acted most of the time. Oceania at 2,500 blocks/s with collision, 4 workers; averages over 4 s from a standing start, which can
+reach 2,330 to 2,440:
+
+| Flight | Straight path | Following the course |
+|---|---|---|
+| Turning 90° a second | 998 | 2,201, with other jobs running |
+| Turning 180° a second | 721 | 2,331 |
+| 90° flicks of the view in 0.15 s, every 0.8 s | not measured | 2,245 to 2,314 (96 to 99% of the speed kept) |
+
+At 3,000 there the flicks keep 95 to 96%, the rest all of it. In the Splinters, Upside-Down Forest, Forest Depths and Boiler at 2,500, and with 2 workers
+at 1,500 in Oceania and the Splinters, the next chunks were late in at most 1.8% of frames. Processor use 4.4 to 6.8 cores with 4 workers, 2.7 to 4.1 with 2.
+The first seconds after starting the game are worse, until Java has compiled the generators. The flythrough, with other jobs running, twice
+each: avg 4.16 and 4.05 ms before, 3.63 and 3.75 after. The outer wall of Oceania is about 5,500 blocks out, two seconds away at this speed.
 
 ### The whirlpool's eruption (2026-12-21)
 
@@ -328,6 +370,46 @@ The cost grows with the pixels the see-through cubes cover, not with their numbe
 is 3 ms. If a weaker GPU needs it cheaper, draw fewer, more solid cubes near the camera. It is only drawn
 from about 8 to 100 s into each 300 s cycle. Other programs were using the GPU during the run. CPU time
 wasn't measured.
+
+### The town (2026-12-21)
+
+`bench` at the middle of the town against the empty slope at spawn, same machine, 5 × 5 × 5 chunks:
+
+| | Slope | Town |
+|---|---|---|
+| Generate a chunk | 8.1 ms | 16.6 ms |
+| Mesh a chunk | 2.5 ms | 13.0 ms |
+| Quads a chunk | 45 | 3,576 |
+| Everything near loaded from nothing | 0.86 s | 1.69 s |
+| Near meshes on the GPU | 11 MB | 34 MB |
+
+As heavy as the deep layers, over an area some 400 blocks across. The flythrough, which doesn't pass it: avg 1.46 ms,
+p99 3.45 ms, max 8.25 ms, no frame over 16.7 ms. Frame times in the town itself weren't measured. Working the town out takes about 3 s
+beside other work (sites 1.1, plan 1.4, building 0.9); chunks at spawn wait only for the first.
+
+With the path and the ropeway (2026-12-22), working it out takes 1.4 s after the plan, 1.0 to 2.6 on 52 seeds, now on four
+low-priority threads. Flythrough with the town switched off by a temporary flag and with it, two runs each,
+alternating, on the streaming code of `4e6d2e6`: avg 1.58 / 1.59 ms without, 1.58 / 1.58 with; p99 3.84 / 3.83 and 3.83 / 3.84;
+3 / 1 and 1 / 0 frames over 16.7 ms. So it costs nothing there. Frame times along the path weren't measured.
+
+### People, ships and animals (2026-12-22)
+
+`--flythrough=town` circles three places for 12 s each once they have loaded, `town-empty` the same with nobody there. Two runs of
+each, alternating (the last column: two more after the fix below):
+
+| | Empty: avg, p99 | Peopled: avg, p99 | After the fix: avg, p99, worst |
+|---|---|---|---|
+| Square | 3.08 / 3.04, 4.27 / 4.11 ms | 3.70 / 3.82, 5.35 / 5.55 ms | 3.71 / 3.72, 5.25 / 5.29, 13.4 / 13.2 ms |
+| Station on the lip | 3.26 / 3.20, 4.21 / 4.17 | 3.64 / 3.69, 4.91 / 4.69 | 3.60 / 3.69, 4.71 / 4.76, 8.9 / 8.5 |
+| Port | 3.03 / 3.15, 3.63 / 4.16 | 3.77 / 3.62, 4.60 / 4.50 | 3.81 / 3.81, 4.92 / 4.63, 8.4 / 6.1 |
+
+So they cost 0.4 to 0.8 ms a frame. The first frame with everybody in it took 33 to 41 ms: some 50 figures' meshes, the machines' and all
+animals near were made in it. Now the shapes are worked out on the life thread, at most 3 meshes are sent to the GPU a
+frame, and one square of animals is filled a frame. The descent (`--flythrough`), before that fix: avg 1.47, p99 3.47, max 9.15 ms, no
+frame over 16.7.
+
+People appear 20 to 25 s after the game starts (three seeds, `Life` alone on a low-priority thread, nothing else running); most of it is
+finding ways between their places. The town stands empty until then.
 
 ## Open work
 

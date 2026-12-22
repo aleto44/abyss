@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * Desktop entry point.
  * <ul>
- *   <li>{@code --flythrough}: scripted dive benchmark.</li>
+ *   <li>{@code --flythrough}: scripted dive benchmark; {@code --flythrough=town} (or {@code town-empty}): in the town.</li>
  *   <li>{@code --swaps=DIR [--no-fades] [--only=word,...]}: flies fixed paths measuring how much swaps between
  *       levels of detail jump, writes {@code DIR/report.txt} and the worst frames, and exits.</li>
  *   <li>{@code --distant=DIR [--only=word,...]}: draws places in blocks and in distant terrain, writes both side by side to
@@ -53,7 +53,7 @@ public final class Main {
         config.useVsync(true);
         config.setForegroundFPS(0);
         config.setIdleFPS(30);
-        boolean flythrough = false;
+        String flythrough = null;
         float[] pose = null;
         String poseText = null;
         Path captureDir = null;
@@ -67,8 +67,8 @@ public final class Main {
         String worldName = null;
         Path clipDir = Path.of("build/clips");
         for (String arg : args) {
-            if (arg.equals("--flythrough")) {
-                flythrough = true;
+            if (arg.equals("--flythrough") || arg.startsWith("--flythrough=")) {
+                flythrough = arg.substring(Math.min(arg.length(), "--flythrough=".length()));
             } else if (arg.startsWith("--pose=")) {
                 poseText = arg.substring("--pose=".length());
                 String[] parts = poseText.split(",");
@@ -135,7 +135,7 @@ public final class Main {
         }
         if (captureDir == null) {
             AbyssGame game = new AbyssGame(flythrough, pose);
-            if (!flythrough && (pose == null || worldName != null)) {
+            if (flythrough == null && (pose == null || worldName != null)) {
                 game.savedAt(savePath(worldName == null ? "world" : worldName));
             }
             new Lwjgl3Application(game, config);

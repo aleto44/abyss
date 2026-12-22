@@ -1,0 +1,126 @@
+package com.example.abyss.life;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * What is to be drawn of everything alive this frame: which figures stand where, and how their joints are turned. Filled
+ * by whoever moves them and read by the renderer. Places are counted from the camera. Main thread only.
+ */
+public final class Stage {
+
+    /** The most colours a figure may have. */
+    public static final int COLOURS = 64;
+    /** Floats of a joint's matrix: three rows of four. */
+    public static final int JOINT_FLOATS = 12;
+
+    /** Those with the same mesh: for each its first joint, its row of colours, how open the sky is, and its size as seen for culling. */
+    public static final class Batch {
+        public final Figure figure;
+        public final int lod;
+        /** Four a figure: first joint, colours, openness, a hash of its own. */
+        public float[] members = new float[64];
+        public int count;
+        /** Where each is from the camera, and how far it reaches: four a figure. */
+        public float[] at = new float[64];
+
+        Batch(Figure figure, int lod) {
+            this.figure = figure;
+            this.lod = lod;
+        }
+    }
+
+    private final Map<Figure, Batch[]> batches = new IdentityHashMap<>();
+    private final List<Batch> used = new ArrayList<>();
+    private float[] joints = new float[JOINT_FLOATS * 256];
+    private int jointCount;
+    /** Rows of colours, by the array they came from: figures that look the same share one. */
+    private final Map<int[], Integer> rows = new IdentityHashMap<>();
+    private final List<int[]> palettes = new ArrayList<>();
+
+    /** Empties it for a new frame. */
+    public void clear() {
+        for (Batch b : used) {
+            b.count = 0;
+        }
+        used.clear();
+        jointCount = 0;
+    }
+
+    /**
+     * Adds a figure: one matrix per joint, which maps the space it was made in to blocks from the camera.
+     *
+     * @param x where it is from the camera, for telling whether it is in view, and how far it {@code reach}es
+     */
+    public void add(Figure figure, int[] colours, int lod, Affine[] at, float open, float x, float y, float z, float reach) {
+        Batch[] mine = batches.computeIfAbsent(figure, f -> new Batch[Figure.LODS]);
+        Batch b = mine[lod] == null ? mine[lod] = new Batch(figure, lod) : mine[lod];
+        if (b.count == 0) {
+            used.add(b);
+        }
+        int i = b.count++ * 4;
+        if (i + 4 > b.members.length) {
+            b.members = java.util.Arrays.copyOf(b.members, b.members.length * 2);
+            b.at = java.util.Arrays.copyOf(b.at, b.at.length * 2);
+        }
+        b.members[i] = jointCount;
+        b.members[i + 1] = rows.computeIfAbsent(colours, c -> {
+            palettes.add(c);
+            return palettes.size() - 1;
+        });
+        b.members[i + 2] = open;
+        b.members[i + 3] = 0;
+        b.at[i] = x;
+        b.at[i + 1] = y;
+        b.at[i + 2] = z;
+        b.at[i + 3] = reach;
+        int n = figure.joints();
+        if ((jointCount + n) * JOINT_FLOATS > joints.length) {
+            joints = java.util.Arrays.copyOf(joints, Math.max(joints.length * 2, (jointCount + n) * JOINT_FLOATS));
+        }
+        for (int j = 0; j < n; j++) {
+            Affine a = at[j];
+            float[] p = figure.pivot(j);
+            int o = (jointCount + j) * JOINT_FLOATS;
+            joints[o] = a.ax;
+            joints[o + 1] = a.bx;
+            joints[o + 2] = a.cx;
+            joints[o + 3] = a.x - a.ax * p[0] - a.bx * p[1] - a.cx * p[2];
+            joints[o + 4] = a.ay;
+            joints[o + 5] = a.by;
+            joints[o + 6] = a.cy;
+            joints[o + 7] = a.y - a.ay * p[0] - a.by * p[1] - a.cy * p[2];
+            joints[o + 8] = a.az;
+            joints[o + 9] = a.bz;
+            joints[o + 10] = a.cz;
+            joints[o + 11] = a.z - a.az * p[0] - a.bz * p[1] - a.cz * p[2];
+        }
+        jointCount += n;
+    }
+
+    public List<Batch> batches() {
+        return used;
+    }
+
+    public float[] joints() {
+        return joints;
+    }
+
+    public int jointCount() {
+        return jointCount;
+    }
+
+    public List<int[]> palettes() {
+        return palettes;
+    }
+
+    public int figures() {
+        int n = 0;
+        for (Batch b : used) {
+            n += b.count;
+        }
+        return n;
+    }
+}
