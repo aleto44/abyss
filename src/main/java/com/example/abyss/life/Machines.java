@@ -179,6 +179,191 @@ final class Machines {
         double at(double seconds);
     }
 
+    /** A well: every {@value #DRAWS} seconds a pail goes down, is wound up again, and is emptied into the trough. */
+    static final double DRAWS = 60;
+    /** Seconds until it is down, and until it is up again after a moment in the water: whole turns of the crank. */
+    static final double DOWN = 14;
+    static final double DIPS = 2;
+    static final double UP = DOWN + DIPS + 16;
+
+    /** How far the crank of a well is turned, in radians, as {@link Actor} has the keeper's hands. */
+    private static double wound(double seconds) {
+        double t = seconds % DRAWS;
+        return t < DOWN ? -Actor.WINDS * t : t < DOWN + DIPS ? 0 : t < UP ? Actor.WINDS * (t - DOWN - DIPS) : 0;
+    }
+
+    /** What the rope of a well is wound on: the drum, or the crank at its end with the handle. */
+    static final class Windlass extends Mover {
+        private static final float ARM = 0.8f;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final double yaw;
+        private final FineModel model;
+
+        private Windlass(FineModel model, float px, float py, float pz, double x, double y, double z, double yaw) {
+            super(model, px, py, pz);
+            this.model = model;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+        }
+
+        /** @param yaw which way the keeper looks: across the drum; {@code thick} is how many cubes it is */
+        static Windlass drum(double x, double y, double z, double yaw, int thick) {
+            FineModel.Builder b = FineModel.builderInCubes("drum", thick, thick, 12);
+            b.box(0, 0, 0, thick, thick, 12, WOOD).box(0, 0, 4, thick, thick, 8, THATCH);
+            return new Windlass(b.build(), thick / 2f, thick / 2f, 6, x, y, z, yaw);
+        }
+
+        /** The big wheel at the other end of a hoist's drum, which keeps it going once it does. */
+        static Windlass wheel(double x, double y, double z, double yaw) {
+            int r = 9;
+            FineModel.Builder b = FineModel.builderInCubes("hoist wheel", 2 * r, 2 * r, 3);
+            for (int i = 0; i < 2 * r; i++) {
+                for (int k = 0; k < 2 * r; k++) {
+                    double u = i + 0.5 - r;
+                    double v = k + 0.5 - r;
+                    double d = Math.hypot(u, v);
+                    double turn = Math.atan2(v, u) * 4 / Math.PI;
+                    if (d < 2 || d > r - 2 && d < r || d < r && Math.abs(turn - Math.rint(turn)) * d * Math.PI / 4 < 0.7) {
+                        b.box(i, k, 0, i + 1, k + 1, 3, d < 2 ? IRON : PLANK);
+                    }
+                }
+            }
+            return new Windlass(b.build(), r, r, 1.5f, x, y, z, yaw);
+        }
+
+        /** @param left whether the handle sticks out to the keeper's left of the place */
+        static Windlass crank(double x, double y, double z, double yaw, boolean left) {
+            FineModel.Builder b = FineModel.builderInCubes("crank", 2, 1, 4);
+            b.box(0, 0, left ? 3 : 0, 2, 1, left ? 4 : 1, IRON).box(1, 0, left ? 0 : 1, 2, 1, left ? 3 : 4, WOOD);
+            return new Windlass(b.build(), 1.5f - ARM, 0.5f, left ? 4 : 0, x, y, z, yaw);
+        }
+
+        @Override
+        void at(double seconds, Pose out) {
+            out.x = x;
+            out.y = y;
+            out.z = z;
+            out.yaw = yaw;
+            out.tilt = wound(seconds);
+            out.model = model;
+            out.gone = false;
+        }
+    }
+
+    /** How far down what hangs on the rope is at a time: 0 up, 1 down. */
+    private static double low(double seconds) {
+        double t = seconds % DRAWS;
+        return t < DOWN ? t / DOWN : t < DOWN + DIPS ? 1 : t < UP ? 1 - (t - DOWN - DIPS) / (UP - DOWN - DIPS) : 0;
+    }
+
+    /** The hook of a hoist, on its rope over the end of the arm. */
+    static final class Hook extends Mover {
+        private static final int SHORT = 8;
+        private static final int LONG = 27;
+        private static final FineModel[] MODELS = new FineModel[LONG + 1];
+
+        static {
+            for (int n = SHORT; n <= LONG; n++) {
+                FineModel.Builder b = FineModel.builderInCubes("hook", 3, n + 3, 3);
+                b.box(1, 2, 1, 2, n + 3, 2, THATCH).box(0, 2, 1, 3, 4, 2, TIMBER).box(1, 0, 1, 2, 2, 2, IRON).box(1, 0, 0, 2, 1, 1, IRON);
+                MODELS[n] = b.build();
+            }
+        }
+
+        private final double x;
+        private final double y;
+        private final double z;
+
+        /** @param y the top of the rope */
+        Hook(double x, double y, double z) {
+            super(MODELS[LONG], 1.5f, LONG + 3, 1.5f);
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        @Override
+        void at(double seconds, Pose out) {
+            int n = SHORT + (int) Math.round((LONG - SHORT) * low(seconds));
+            out.x = x;
+            out.y = y + (LONG - n) / 4.0;
+            out.z = z;
+            out.yaw = 0;
+            out.model = MODELS[n];
+            out.gone = false;
+        }
+    }
+
+    static final class Bucket extends Mover {
+        /** Cubes of rope it hangs on when it is up, and when it is down. */
+        private static final int SHORT = 1;
+        private static final double LONG = 5.4;
+        private static final FineModel[][] MODELS = new FineModel[2][(int) LONG + 2];
+
+        static {
+            for (int full = 0; full < 2; full++) {
+                for (int n = SHORT; n < MODELS[0].length; n++) {
+                    FineModel.Builder b = FineModel.builderInCubes("bucket", 3, 3 + n, 3);
+                    b.box(0, 0, 0, 3, 2, 3, PLANK).box(1, 1, 1, 2, 2, 2, full == 1 ? WATER : TIMBER).box(0, 1, 0, 1, 2, 3, IRON).box(2, 1, 0, 3, 2, 3, IRON);
+                    b.box(1, 2, 0, 2, 3, 3, IRON).box(1, 3, 1, 2, 3 + n, 2, THATCH);
+                    MODELS[full][n] = b.build();
+                }
+            }
+        }
+
+        private final double x;
+        private final double y;
+        private final double z;
+        private final double yaw;
+        private final double taken;
+        private final double back;
+
+        /**
+         * @param y     the top of the rope
+         * @param taken when the keeper has it in their hands, and {@code back} when it hangs again
+         */
+        Bucket(double x, double y, double z, double yaw, double taken, double back) {
+            super(MODELS[0][MODELS[0].length - 1], 1.5f, MODELS[0].length + 2, 1.5f);
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+            this.taken = taken;
+            this.back = back;
+        }
+
+        @Override
+        void at(double seconds, Pose out) {
+            double t = seconds % DRAWS;
+            double n = SHORT + (LONG - SHORT) * low(seconds);
+            int long_ = (int) Math.ceil(n - 1e-6);
+            out.x = x;
+            // The rope's end is out of sight round the drum.
+            out.y = y + (MODELS[0].length - 1 - n) / 4;
+            out.z = z;
+            out.yaw = yaw;
+            out.model = MODELS[t > DOWN + 1 && t < taken ? 1 : 0][long_];
+            out.gone = t >= taken && t < back;
+        }
+    }
+
+    /** Millstones: so many turns, then a while to pour in more and take out what is ground. */
+    static final double GRINDS = 60;
+    static final double TURNS_FOR = 50;
+
+    static double millstones(double seconds) {
+        double k = Math.floor(seconds / GRINDS);
+        double t = Math.min(1, (seconds - k * GRINDS) / TURNS_FOR);
+        double a = 0.08;
+        double v = 1 / (1 - a);
+        double far = t < a ? v * t * t / (2 * a) : t > 1 - a ? 1 - v * (1 - t) * (1 - t) / (2 * a) : v * (t - a / 2);
+        return (k + far) * 3 * 2 * Math.PI;
+    }
+
     /** Two bars through a post at chest height. */
     static final class Bars extends Mover {
         private final double x;
@@ -358,6 +543,48 @@ final class Machines {
             this.yaw = yaw;
         }
 
+        /** A net over a bar on two posts at the edge of a jetty, hanging down into the water. */
+        static FineModel net() {
+            FineModel.Builder b = FineModel.builderInCubes("net", 12, 14, 3);
+            for (int x : new int[]{0, 11}) {
+                b.box(x, 10, 1, x + 1, 14, 2, WOOD);
+            }
+            b.box(0, 12, 1, 12, 13, 2, WOOD);
+            for (int x = 2; x < 10; x++) {
+                b.box(x, 13, 1, x + 1, 14, 2, x % 2 == 0 ? THATCH : CANVAS);
+                for (int y = 0; y < 13; y++) {
+                    if ((x + y) % 2 == 0 || y == 0) {
+                        b.box(x, y, 2, x + 1, y + 1, 3, y == 0 ? IRON : THATCH);
+                    }
+                }
+                // The end that is in already.
+                for (int y = 10; y < 13 && x > 3 && x < 8; y++) {
+                    b.box(x, y, 0, x + 1, y + 1, 1, (x + y) % 2 == 0 ? THATCH : CANVAS);
+                }
+            }
+            return b.build();
+        }
+
+        /** The top of the water in a trough or a basin, some quarter blocks long and wide: {@code yaw} is across it. */
+        static Still water(int long_, int wide, double x, double y, double z, double yaw) {
+            FineModel m = FineModel.builderInCubes("water", wide, 1, long_).box(0, 0, 0, wide, 1, long_, GLASS).build();
+            return new Still(m, x, y, z, yaw);
+        }
+
+        /** Its bar is over a place, and it hangs on the side they look to. */
+        static Still over(FineModel model, float pivotY, double x, double y, double z, double yaw) {
+            return new Still(model, pivotY, x, y, z, yaw);
+        }
+
+        private Still(FineModel model, float pivotY, double x, double y, double z, double yaw) {
+            super(model, model.sizeX / 2f, pivotY, model.sizeZ / 2f);
+            this.model = model;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+        }
+
         /** Logs in a heap, some with their ends cut fresh. */
         static FineModel logs(int across, int rows) {
             FineModel.Builder b = FineModel.builderInCubes("logs", 22, rows * 3 + 1, across * 4);
@@ -386,6 +613,46 @@ final class Machines {
         b.box(x0, y + 1, z + 1, x0 + 1, y + 3, z + 3, PLANK).box(x1 - 1, y + 1, z + 1, x1, y + 3, z + 3, PLANK);
     }
 
+    /** The upper board of a forge's bellows: it goes up and down while somebody is at it. */
+    static final class Bellows extends Mover {
+        private static final FineModel MODEL = FineModel.builderInCubes("bellows", 5, 1, 3).box(0, 0, 0, 4, 1, 3, PLANK).box(4, 0, 1, 5, 1, 2, WOOD).build();
+        private final Timeline.Moment m = new Timeline.Moment();
+        private final Timeline line;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final double yaw;
+        private double past;
+
+        /** @param x where it is hinged, {@code yaw} from there to whoever works it by {@code line} */
+        Bellows(Timeline line, double x, double y, double z, double yaw) {
+            super(MODEL, 0, 0.5f, 1.5f);
+            this.line = line;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+        }
+
+        @Override
+        void past(double hours) {
+            past = hours;
+        }
+
+        @Override
+        void at(double seconds, Pose out) {
+            line.at(seconds + past, m);
+            double up = m.doing == Actor.Doing.PUMP ? Math.sin(m.since * Actor.PUMPS) * m.into : 0;
+            out.x = x;
+            out.y = y;
+            out.z = z;
+            out.yaw = yaw;
+            out.tilt = Math.atan2(Actor.PUMPED * Look.UNIT * up, MODEL.sizeX / 4.0);
+            out.model = MODEL;
+            out.gone = false;
+        }
+    }
+
     // ------------------------------------------------------------------ carts
 
     /**
@@ -409,6 +676,7 @@ final class Machines {
         private final Timeline line;
         private final double offset;
         private final Timeline.Moment m = new Timeline.Moment();
+        private double past;
         /** Which way it points and how it tips with the ground, every {@value #EACH} seconds of its line. */
         private static final double EACH = 0.25;
         private final float[] yaws;
@@ -529,13 +797,20 @@ final class Machines {
         }
 
         @Override
+        void past(double hours) {
+            past = hours;
+        }
+
+        @Override
         void at(double seconds, Pose out) {
-            line.at(seconds + offset, m);
+            // Its round is no part of an hour. By the clock alone it would be somewhere else than its carter from the second hour on.
+            double t = seconds + past + offset;
+            line.at(t, m);
             out.x = m.x;
             out.z = m.z;
             out.y = m.y;
-            out.yaw = between(yaws, seconds + offset);
-            out.tilt = between(tilts, seconds + offset);
+            out.yaw = between(yaws, t);
+            out.tilt = between(tilts, t);
             out.model = m.held == null ? EMPTY : LOADED.get(m.held);
             out.gone = false;
         }

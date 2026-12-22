@@ -167,10 +167,12 @@ decades and swallows artifacts because that is the most direct way to take on an
 rule. His body has taken on far too many, and it shows. He is extremely powerful, and his
 abilities are still to be designed.
 
-**The store.** The town hall is also the island's only store, and its stock is the leader's own
+**The store.** The town hall is also the island's only store for artifacts and what the ships bring, and its stock is the leader's own
 stores: the artifacts delvers sold him and he hasn't eaten yet, and the supplies the ships bring.
 What is for sale changes as delvers sell to him, buy from him, and as he eats. Money is what he
 pays out for artifacts; what it is and what things cost are still to be designed.
+Supplies are handed out over the counters of the market near the square, where a clerk from the hall keeps the book; they are his all
+the same. What the island grows, catches and hunts itself is sold by those who did, from the stalls ([`town.md`](town.md#where-things-come-from-and-go)).
 
 He has nothing to do with the core or how it came here, and he is not becoming anything like it:
 the core is far larger than anything he could ever consume.

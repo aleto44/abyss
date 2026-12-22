@@ -429,6 +429,28 @@ beside it, so all of it is slower than the table above and only the difference s
 So up to half a millisecond a frame, most of it probably the denser woods round the town. An earlier pair was thrown away: the machine was
 busier during one of its runs. To be measured again on a quiet machine.
 
+### Supply chains (2026-12-22)
+
+80 more people, the piles between them, and six more kinds of building. `--flythrough=town` with the version before (`01a0431`) and with this, two runs
+each, in the order before, after, after, before:
+
+| | Before: avg, p99 | After: avg, p99 |
+|---|---|---|
+| Square | 4.80 / 4.82, 7.16 / 6.93 ms | 4.91 / 5.38, 7.18 / 9.13 ms |
+| Station on the lip | 4.87 / 4.90, 8.53 / 7.37 | 4.82 / 5.20, 7.13 / 8.36 |
+| Port | 4.45 / 4.77, 6.54 / 7.19 | 4.37 / 4.48, 5.99 / 6.59 |
+
+At most half a millisecond a frame, and less than the runs differ among themselves at two of the three. 0 / 1 frames over 16.7 ms before, 3 / 1 after, none over 33.
+Finding everybody's ways takes 16.7 s instead of 15.2 on seed 42, and 15.9 instead of 13.7 on 1749940626 (`Life.cast` alone, one run each).
+
+### No loose rock at the pit (2026-12-22)
+
+Every chunk by the pit's wall is searched for rock that hangs on nothing. `bench` with the version before (`01a0431`) and with everything
+since, two runs each, in the order before, after, after, before: chunks on the Edge's wall 3.94, 3.90 / 4.14, 4.08 ms to generate, in the
+town 31.4, 30.9 / 32.7, 31.9; loading round the Edge 2.58, 2.67 / 2.72, 2.65 s. The search itself is 0.08 ms: it goes through a chunk's
+rock 32 blocks at a time, leaves the chunk only for pieces that do, straight away from the pit, and looks a second time only where the town
+built something. Block by block and twice in every chunk it was 0.76 ms. Frame times weren't measured again.
+
 ### A few lakes instead of many ponds (2026-12-22)
 
 Seed 42 has 10 lakes and about 90,000 stream blocks instead of 149 lakes, 90 ponds and 205,000. `bench` for the island's layers, two runs

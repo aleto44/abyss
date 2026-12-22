@@ -42,7 +42,8 @@ final class Wild {
         final List<Flyer> flyers = new ArrayList<>();
     }
 
-    Wild(long seed, TownMap map) {
+    /** @param tied where a goat stands that is milked, and which way */
+    Wild(long seed, TownMap map, List<double[]> tied) {
         this.seed = seed;
         this.map = map;
         shape = new IslandShape(seed);
@@ -50,6 +51,12 @@ final class Wild {
             at[i] = new Affine();
         }
         settle(new Random(seed * 17 + 3));
+        for (double[] t : tied) {
+            Walker w = new Walker(Beasts.goat(), t[0], t[1], t[2], 0, (int) seed);
+            w.tied = true;
+            w.yaw = t[3];
+            tame.add(w);
+        }
     }
 
     // ------------------------------------------------------------------ the town's own
@@ -233,6 +240,8 @@ final class Wild {
         float down = 1;
         float t;
         boolean landed;
+        /** On a rope: it eats and looks about, and that is all. */
+        boolean tied;
 
         Walker(Kind kind, double x, double y, double z, double range, int dice) {
             this.kind = kind;
@@ -291,7 +300,7 @@ final class Wild {
             double dx = x - px;
             double dz = z - pz;
             double away = Math.hypot(dx, dz);
-            if (away < kind.shy() && Math.abs(py - y) < 6 && mood != Mood.FLEE) {
+            if (!tied && away < kind.shy() && Math.abs(py - y) < 6 && mood != Mood.FLEE) {
                 mood = Mood.FLEE;
                 left = 1.5 + random.nextDouble() * 1.5;
                 double a = Math.atan2(dz, dx) + (random.nextDouble() - 0.5);
@@ -341,14 +350,14 @@ final class Wild {
         private void next(double away) {
             double dice = random.nextDouble();
             double home = Math.hypot(x - homeX, z - homeZ);
-            if (home > range || dice < 0.34) {
+            if (!tied && (home > range || dice < 0.34)) {
                 mood = Mood.WALK;
                 double a = home > range ? Math.atan2(homeZ - z, homeX - x) + (random.nextDouble() - 0.5) * 0.8 : random.nextDouble() * 6.28;
                 double far = 1.5 + random.nextDouble() * 5;
                 toX = x + Math.cos(a) * far;
                 toZ = z + Math.sin(a) * far;
                 left = 9;
-            } else if (dice < 0.78 && away > kind.shy() * 1.6) {
+            } else if (dice < 0.78 && (tied || away > kind.shy() * 1.6)) {
                 mood = Mood.GRAZE;
                 left = 4 + random.nextDouble() * 9;
             } else {

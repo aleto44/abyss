@@ -43,6 +43,10 @@ abstract class Mover {
     /** Where it is at a time, in the simulation's seconds. */
     abstract void at(double seconds, Pose out);
 
+    /** How many seconds of whole hours are over: that clock starts over every hour, which matters to what isn't done with its round by then. */
+    void past(double hours) {
+    }
+
     static boolean solid(FineModel m, int x, int y, int z) {
         return VoxelType.isSolid(m.cube(x, y, z));
     }

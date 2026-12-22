@@ -6,11 +6,17 @@ import static com.example.abyss.life.Look.HIPS;
 import static com.example.abyss.life.Look.HIP_L;
 import static com.example.abyss.life.Look.HIP_R;
 import static com.example.abyss.life.Look.JOINTS;
+import static com.example.abyss.life.Look.LAP_L;
 import static com.example.abyss.life.Look.KNEE_L;
 import static com.example.abyss.life.Look.KNEE_R;
+import static com.example.abyss.life.Look.LAP_R;
 import static com.example.abyss.life.Look.NECK;
+import static com.example.abyss.life.Look.SEAT;
+import static com.example.abyss.life.Look.SHIN_L;
+import static com.example.abyss.life.Look.SHIN_R;
 import static com.example.abyss.life.Look.SHOULDER_L;
 import static com.example.abyss.life.Look.SHOULDER_R;
+import static com.example.abyss.life.Look.SKIRT;
 import static com.example.abyss.life.Look.WAIST;
 
 /**
@@ -23,7 +29,37 @@ final class Actor {
     enum Doing {
         WALK, STAND, TALK, LISTEN, LEAN, SIT, SIT_EAT, HAMMER, SAW, PUSH, SWEEP, HOE, KNEAD, SCRUB, FISH, WRITE, READ, WEIGH, STIR, LIFT, PLACE,
         CRANK, PLANE, MEND, HAUL, DRINK, PRAY, PLAY, WAVE, PICK, POUR, LOOK_OUT,
-        CHOP, SAW_OVER, SAW_UNDER
+        CHOP, SAW_OVER, SAW_UNDER,
+        SOW, REAP, THRESH, AIM, SIT_FISH,
+        WIND, UNWIND, TIP, CLEAVE,
+        NAIL, SCRAPE, MILK, HAUL_IN, PUMP;
+
+        /**
+         * How far before them the thing has to begin that they do it to, in blocks, or 0 for what is done to nothing, or to
+         * something that has its own place: see {@link Cast}.
+         */
+        double reach() {
+            return switch (this) {
+                case KNEAD, SCRUB, PLANE, STIR, CLEAVE -> 0.26;
+                case HAMMER, NAIL, SCRAPE -> 0.34;
+                case CHOP, PICK -> 0.62;
+                default -> 0;
+            };
+        }
+
+        /** From how high to how high over their feet they can do it, in blocks. */
+        double low() {
+            return this == NAIL || this == SCRAPE ? 0.9 : 0.3;
+        }
+
+        double high() {
+            return this == NAIL ? 1.7 : this == SCRAPE ? 1.4 : 1;
+        }
+
+        /** Whether it is done sitting on something. */
+        boolean sits() {
+            return this == SIT || this == SIT_EAT || this == WRITE || this == MEND || this == SIT_FISH;
+        }
     }
 
     /** How high two people have the ends of a long saw, one over and one under the log, how far it goes up and down, and how fast. */
@@ -31,9 +67,19 @@ final class Actor {
     static final float UNDER = 51;
     static final float STROKE = 6;
     static final double SAWING = 2 * Math.PI * 18 / 46;
+    /** Radians a second that a well's crank is turned: a turn in two seconds. */
+    static final double WINDS = Math.PI;
+
+    /** How far up and down a bellows goes, and how fast. */
+    static final float PUMPED = 5;
+    static final double PUMPS = 2.4;
 
     /** How high every bench, stool and chair is, in blocks. */
-    static final float SEAT = 0.5f;
+    static final float HIGH = 0.5f;
+    /** How far behind a seat's front edge their hips are, in blocks: any further and their thighs would go down through it. */
+    static final float BACK = 0.09f;
+    /** From the seat up to the hips' joint, in units: what is between is them. */
+    private static final float PADDING = 5;
 
     final Affine[] at = new Affine[32];
     // What this moment asks for: hands in units from the hips' rest, forward z, left x.
@@ -120,7 +166,7 @@ final class Actor {
         set(right, -9.2f * w, 25.6f, 1.6f);
         set(footL, 3.5f, 3, 0);
         set(footR, -3.5f, 3, 0);
-        seated = 28 - 3 - SEAT / (Look.UNIT * l.tall);
+        seated = 28 - PADDING - HIGH / (Look.UNIT * l.tall);
         bend = 0;
         twist = 0;
         lean = 0;
@@ -210,7 +256,7 @@ final class Actor {
 
     private void work(Doing doing, float t, float step, float pace) {
         switch (doing) {
-            case SIT, SIT_EAT, WRITE, MEND -> {
+            case SIT, SIT_EAT, WRITE, MEND, SIT_FISH -> {
                 drop = seated;
                 set(footL, 4, 3, 11.5f);
                 set(footR, -4, 3, 11.5f);
@@ -226,6 +272,15 @@ final class Actor {
                     nod = 0.4f;
                     look = 0.05f;
                     bend = 0.1f;
+                } else if (doing == Doing.SIT_FISH) {
+                    float jig = 0.8f * sin(t * 1.3) + 0.5f * sin(t * 3.7);
+                    set(right, -4, 31, 7);
+                    set(left, 1, 35 + jig, 14);
+                    look = 0.15f * sin(t * 0.4);
+                    nod = 0.12f;
+                    // Their feet hang over the water, and swing.
+                    footL[2] = 9 + 1.6f * sin(t * 1.1);
+                    footR[2] = 9 + 1.6f * sin(t * 1.1 + 2);
                 } else if (doing == Doing.MEND) {
                     set(right, -2 - 5 * Math.max(0, sin(t * 2)), 33 + 5 * Math.max(0, sin(t * 2)), 11);
                     set(left, 2.4f, 32, 11);
@@ -244,6 +299,60 @@ final class Actor {
                 twist = 0.1f * up;
                 set(footR, -4.5f, 3, -4);
                 set(footL, 4, 3, 5);
+            }
+            case NAIL -> {
+                // Into something upright, as high as their face.
+                float p = t * 0.9f % 1;
+                float up = p < 0.65f ? ease(p / 0.65f) : 1 - ease((p - 0.65f) / 0.12f);
+                set(right, -6 - 3 * up, 53 + 4 * up, 15 - 10 * up);
+                set(left, 4, 51, 15);
+                twist = -0.16f * up;
+                bend = 0.05f;
+                nod = -0.05f;
+                set(footR, -4.5f, 3, -4);
+                set(footL, 4, 3, 4);
+            }
+            case SCRAPE -> {
+                // Both hands on the blade, down over the skin and up again.
+                float s = sin(t * 2.6);
+                set(right, -4, 46 + 8 * s, 14);
+                set(left, 4, 46 + 8 * s, 14);
+                bend = 0.14f - 0.09f * s;
+                nod = 0.1f - 0.12f * s;
+                set(footR, -4.5f, 3, -4);
+                set(footL, 4, 3, 4);
+            }
+            case MILK -> {
+                // Down on their heels, one hand and then the other.
+                float s = sin(t * 5.2);
+                drop = 13;
+                set(right, -2.2f, 17 + 1.6f * s, 14);
+                set(left, 2.2f, 17 - 1.6f * s, 14);
+                bend = 0.42f;
+                nod = 0.1f;
+                set(footR, -5.5f, 3, -4);
+                set(footL, 5.5f, 3, 5);
+            }
+            case PUMP -> {
+                // Down and up with the end of the bellows' board: see Machines.Bellows.
+                float s = PUMPED * sin(t * PUMPS);
+                set(right, -3, 37 + s, 13);
+                set(left, 3, 37 + s, 13);
+                bend = 0.24f - 0.03f * s;
+                nod = 0.15f;
+                set(footR, -4.5f, 3, -5);
+                set(footL, 4, 3, 4);
+            }
+            case HAUL_IN -> {
+                // Hand over hand: one comes in with it while the other goes out for more.
+                float a = t * 2.1f;
+                set(right, -3, 38 + 3 * sin(a), 12 + 5.5f * cos(a));
+                set(left, 3, 38 - 3 * sin(a), 12 - 5.5f * cos(a));
+                bend = 0.24f + 0.08f * cos(a);
+                twist = 0.12f * cos(a);
+                nod = 0.25f;
+                set(footR, -4.5f, 3, -5);
+                set(footL, 4, 3, 4);
             }
             case SAW, PLANE, SCRUB, KNEAD -> {
                 float push = sin(t * (doing == Doing.KNEAD ? 2.6 : 3.4));
@@ -268,6 +377,37 @@ final class Actor {
                 bend = 0.2f - 0.08f * sin(a);
                 set(footR, -4.5f, 3, -4);
                 set(footL, 4, 3, 5);
+            }
+            case WIND, UNWIND -> {
+                // Both hands go round with the handle: see Machines.Windlass.
+                double a = (doing == Doing.WIND ? 1 : -1) * WINDS * t;
+                float up = 6.4f * sin(a);
+                float on = 6.4f * cos(a);
+                set(right, -3.4f, 40 + up, 12 + on);
+                set(left, 3.4f, 40 + up, 12 + on);
+                bend = 0.12f - 0.012f * up + 0.01f * on;
+                nod = 0.15f;
+                set(footR, -4.5f, 3, -4);
+                set(footL, 4, 3, 4);
+            }
+            case TIP -> {
+                // Lifted over the edge, and let run out.
+                float out = ease(t / 0.8f);
+                set(right, -2, 27 + 8 * out, 12 + 2 * out);
+                set(left, 2.5f, 25 + 5 * out, 14);
+                bend = 0.25f + 0.2f * out;
+                nod = 0.3f;
+            }
+            case CLEAVE -> {
+                // Short strokes, straight down on the block; the other hand holds what is cut.
+                float p = t * 0.8f % 1;
+                float up = p < 0.6f ? ease(p / 0.6f) : 1 - ease((p - 0.6f) / 0.12f);
+                set(right, -3.5f, 33 + 14 * up, 15 - 5 * up);
+                set(left, 5.5f, 33.5f, 15);
+                bend = 0.34f - 0.12f * up;
+                nod = 0.3f;
+                set(footR, -4.5f, 3, -3);
+                set(footL, 4, 3, 3);
             }
             case SWEEP, HOE -> {
                 float s = sin(t * (doing == Doing.HOE ? 2 : 2.8));
@@ -312,6 +452,51 @@ final class Actor {
                 nod = over ? 0.45f : -0.3f;
                 set(footR, -5, 3, over ? 0 : -4);
                 set(footL, 5, 3, over ? 0 : 3);
+            }
+            case SOW -> {
+                // A handful out of the basket, and wide over the furrows.
+                float p = t * 0.5f % 1;
+                float out = p < 0.35f ? 0 : p < 0.7f ? ease((p - 0.35f) / 0.35f) : 1 - ease((p - 0.7f) / 0.3f);
+                set(right, -2 - 11 * out, 33 + 6 * sin(out * Math.PI), 9 + 4 * sin(out * Math.PI));
+                set(left, 6, 31, 9);
+                twist = 0.2f - 0.45f * out;
+                nod = 0.2f;
+            }
+            case REAP -> {
+                // Bent low, a handful of stalks in one hand, the other draws the blade through them.
+                float s = sin(t * 2.2);
+                set(right, -5 + 5 * s, 17 + s, 13 - 2 * s);
+                set(left, 4, 20, 14);
+                bend = 0.85f + 0.05f * s;
+                drop = 5;
+                twist = 0.12f * s;
+                nod = -0.1f;
+                set(footR, -4.5f, 3, -5);
+                set(footL, 4.5f, 3, 6);
+            }
+            case THRESH -> {
+                float p = t * 0.6f % 1;
+                float up = p < 0.6f ? ease(p / 0.6f) : 1 - ease((p - 0.6f) / 0.12f);
+                set(right, -3 - 2 * up, 34 + 17 * up, 12 - 7 * up);
+                set(left, 3 + up, 27 + 12 * up, 10 - 2 * up);
+                bend = 0.35f - 0.3f * up;
+                nod = 0.2f;
+                set(footR, -4.5f, 3, -5);
+                set(footL, 4.5f, 3, 5);
+            }
+            case AIM -> {
+                // Still, half crouched; then up, drawn, held, and let go.
+                float p = t % 9;
+                float up = p < 4 ? 0 : p < 5 ? ease(p - 4) : p < 7.6f ? 1 : 1 - ease((p - 7.6f) / 1.2f);
+                float draw = p < 4.6f ? 0 : p < 5.8f ? ease((p - 4.6f) / 1.2f) : p < 7 ? 1 : 0;
+                set(left, 6 - 3 * up, 32 + 11 * up, 11 + 5 * up);
+                set(right, 3 - 6 * draw - 3 * (1 - up), 32 + 11 * up, 11 - 8 * draw);
+                drop = 5 * (1 - up) + 1;
+                bend = 0.3f * (1 - up);
+                twist = -0.5f * up;
+                look = 0.45f * up + (1 - up) * 0.5f * sin(t * 0.8);
+                set(footR, -4.5f, 3, -6);
+                set(footL, 4.5f, 3, 6);
             }
             case FISH -> {
                 float jig = 0.8f * sin(t * 1.3) + 0.5f * sin(t * 3.7);
@@ -360,15 +545,15 @@ final class Actor {
     /** Hands where a load needs them, whatever the feet do. */
     private void carry(Look.Held held, Doing doing, float t) {
         switch (held) {
-            case CRATE, CHEST, BASKET, LOAF, TRAY, FIND -> {
-                if (doing == Doing.LIFT || doing == Doing.PLACE) {
+            case CRATE, CHEST, BASKET, LOAF, TRAY, FIND, CATCH, MEAT, HIDE, STONE, CASE, KEG, CLOTH -> {
+                if (doing == Doing.LIFT || doing == Doing.PLACE || doing == Doing.SOW) {
                     return; // the hands go down with it
                 }
                 float up = held == Look.Held.TRAY ? 35 : held == Look.Held.FIND ? 33.5f : held == Look.Held.BASKET ? 31 : 30.5f;
                 float out = held == Look.Held.FIND ? 2.4f : 7;
                 set(left, out, up, 10.6f);
                 set(right, -out, up, 10.6f);
-                if (held == Look.Held.CRATE || held == Look.Held.CHEST) {
+                if (held == Look.Held.CRATE || held == Look.Held.CHEST || held == Look.Held.STONE || held == Look.Held.CASE || held == Look.Held.KEG) {
                     bend -= 0.07f;
                 }
             }
@@ -378,9 +563,19 @@ final class Actor {
                     set(right, -5.4f, 34.5f, 11);
                 }
             }
-            case SACK, BOARDS, LOG -> {
+            case SACK, BOARDS, LOG, FLOUR, BARS -> {
                 set(right, -7, 44, 7.6f);
                 bend += 0.12f;
+            }
+            case SHEAF -> {
+                set(right, -5.6f, 36, 7);
+                set(left, -2, 41, 7);
+            }
+            case GAME -> {
+                set(right, -3.4f, 40, 6.4f);
+                set(left, 3.4f, 40, 6.4f);
+                bend += 0.16f;
+                nod -= 0.1f;
             }
             case NET -> set(right, -8.4f, 41, 4);
             case PACK -> {
@@ -389,7 +584,7 @@ final class Actor {
                 bend += 0.2f;
                 nod -= 0.12f;
             }
-            case YOKE -> {
+            case YOKE, PAILS -> {
                 set(left, 13, 43.4f, 0);
                 set(right, -13, 43.4f, 0);
             }
@@ -404,7 +599,7 @@ final class Actor {
                     set(right, -7, 33, 9);
                 }
             }
-            case BROOM, HOE, PICK, PADDLE, AXE -> {
+            case BROOM, HOE, PICK, PADDLE, AXE, FLAIL -> {
                 if (doing == Doing.WALK || doing == Doing.STAND || doing == Doing.LISTEN || doing == Doing.TALK) {
                     set(right, -8, 41, 4);
                     set(left, -5.6f, 30, 7);
@@ -421,6 +616,10 @@ final class Actor {
         Affine root = at[HIPS].stand(x, y, z, yaw, Look.UNIT * l.tall);
         root.move(0, 28 - drop, 0);
         Affine waist = at[WAIST].set(root).move(0, 2, 0).turn(twist).roll(lean).pitch(bend);
+        boolean sits = drop > seated * 0.55f;
+        at[SKIRT].set(root);
+        at[SEAT].set(root);
+        (sits ? at[SKIRT] : at[SEAT]).hide();
         at[NECK].set(waist).move(0, 15.5f, 0.4f).turn(Math.clamp(look, -1.1f, 1.1f)).pitch(nod - bend * 0.5f);
         float w = l.wide;
         // The hands' places are for an upright chest; they go with it when it bends.
@@ -428,6 +627,13 @@ final class Actor {
         limb(waist, SHOULDER_R, ELBOW_R, -6.8f * w, 13, 0, -8.6f * w, 4, 0.4f, -9.2f * w, -4.4f, 1.6f, right[0], right[1] - 30, right[2], -0.5f, -0.3f, -1);
         limb(root, HIP_L, KNEE_L, 3.1f, -1, 0, 3.4f, -13, 0.6f, 3.5f, -25, 0, footL[0], footL[1] - 28 + drop, footL[2], 0.1f, 0, 1);
         limb(root, HIP_R, KNEE_R, -3.1f, -1, 0, -3.4f, -13, 0.6f, -3.5f, -25, 0, footR[0], footR[1] - 28 + drop, footR[2], -0.1f, 0, 1);
+        at[LAP_L].set(at[HIP_L]);
+        at[SHIN_L].set(at[KNEE_L]);
+        at[LAP_R].set(at[HIP_R]);
+        at[SHIN_R].set(at[KNEE_R]);
+        for (int j = LAP_L; j <= SHIN_R && !sits; j++) {
+            at[j].hide();
+        }
     }
 
     /**

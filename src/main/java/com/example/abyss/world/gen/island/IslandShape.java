@@ -306,20 +306,25 @@ public final class IslandShape {
         if (r > edge + 40f) {
             return false;
         }
-        return r < edge + wallRoughness(x, y, z);
+        return r < edge + wallRoughness(x, y, z, r, edge);
     }
 
     /**
-     * How far the rough pit wall at (x, y, z) stands out from its mean radius, about ±22. The
-     * Hanging Gardens' wall uses it too, so the two meet without a seam.
+     * How far the rough pit wall stands back from its mean radius {@code edge}, about ±22, in the
+     * direction of (x, z), which is {@code r} from the axis. It is the same all along that direction,
+     * so behind the wall's face there is only rock: were it to change on the way in, pieces of rock
+     * would hang in the air before the wall. The Hanging Gardens' wall uses it too, so the two meet
+     * without a seam.
      */
-    public float wallRoughness(float x, int y, float z) {
-        return 22f * pitWall.GetNoise(x, y * 1.5f, z);
+    public float wallRoughness(float x, int y, float z, float r, float edge) {
+        float k = edge / r;
+        return 22f * pitWall.GetNoise(x * k, y * 1.5f, z * k);
     }
 
     /** Distance outwards from the rough pit wall at (x, y, z) (negative inside the pit). */
     public float wallDepth(float x, int y, float z, float r, float pitR) {
-        return r - wallRadius(y, pitR) - wallRoughness(x, y, z);
+        float edge = wallRadius(y, pitR);
+        return r - edge - wallRoughness(x, y, z, r, edge);
     }
 
     // ------------------------------------------------------------------ ledges
@@ -503,7 +508,7 @@ public final class IslandShape {
         return reach * (1f - t * t);
     }
 
-    /** Roughness of a ledge's edge at (x, y, z), ±1. */
+    /** Roughness of a ledge's edge at (x, y, z), ±1. To be asked on the edge itself, like {@link #wallRoughness}. */
     public float ledgeRoughness(float x, int y, float z) {
         return pitWall.GetNoise(x * 1.3f + 517f, y * 1.2f, z * 1.3f - 211f);
     }

@@ -134,7 +134,7 @@ final class Timber {
             }
             if (rest != null) {
                 // One turns to what is down already, and trims it.
-                day.add(cast.anywhere(k == 1 ? beside(pile, -7, 13, Doing.CHOP, Held.AXE, 18).then(Held.AXE) : beside(pile, 5 * k - 2, 14.5, Doing.DRINK, null, 9).then(Held.AXE)));
+                day.add(cast.anywhere(k == 1 ? beside(pile, -7, 10.8, Doing.CHOP, Held.AXE, 18).then(Held.AXE) : beside(pile, 5 * k - 2, 14.5, Doing.DRINK, null, 9).then(Held.AXE)));
             }
             cast.round("lumberjack", Looks.lumberjack(cast.dice()), day);
         }
@@ -235,9 +235,10 @@ final class Timber {
                 cast.round("board carrier", Looks.sawyer(cast.dice()), List.of(boards, RopeCrew.stack(rope, false, back, Held.BOARDS, null), in(yard, 29.5, 39 + k * 4, 20, 40, Doing.STAND, null, 5 + 20 * k)));
             }
         }
-        Building square = first(Kind.YARD);
-        if (square != null) {
-            cast.round("board carrier", Looks.sawyer(cast.dice()), List.of(boards, hand(square, 34, 20, 34, 12, Held.BOARDS, null), in(yard, 29, 33, 20, 36, Doing.LOOK_OUT, null, 9)));
+        if (cast.boardsFor != null) {
+            for (int k = 0; k < 2; k++) {
+                cast.round("board carrier", Looks.sawyer(cast.dice()), List.of(boards, cast.boardsFor.put(), in(yard, 29, 33, 20, 36, Doing.LOOK_OUT, null, 9)));
+            }
         }
         Building oven = first(Kind.BAKERY);
         if (oven != null) {

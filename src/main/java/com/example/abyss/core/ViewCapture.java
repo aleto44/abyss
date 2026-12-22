@@ -338,6 +338,21 @@ final class ViewCapture {
         ship(views, "life-ship-deck", map, dx / d, dz / d, 5, 13, 7.6f, 700);
         views.add(new View("life-ship-side", (float) (map.site.mooring().x() + dx / d * 5 - dz / d * 45), 9, (float) (map.site.mooring().z() + dz / d * 5 + dx / d * 45),
                 (float) Math.toDegrees(Math.atan2(-dx, dz)), -4, Kind.FREE, 740));
+        at(views, "life-market", map, TownPlan.Kind.MARKET, 100, -30, 22, 44, 25, 5);
+        at(views, "life-market-inside", map, TownPlan.Kind.MARKET, 84, 32, 12, 30, 24, 4);
+        at(views, "life-market-counter", map, TownPlan.Kind.MARKET, 30, -4, 9, 45, 17, 5);
+        at(views, "life-well", map, TownPlan.Kind.WELL, 33, -5, 9, 14, 12, 4);
+        at(views, "life-mill", map, TownPlan.Kind.MILL, 46, -26, 14, 36, 24, 5);
+        at(views, "life-threshing", map, TownPlan.Kind.MILL, 30, -8, 9, 17, 22, 4);
+        at(views, "life-lodge", map, TownPlan.Kind.LODGE, 47, -9, 9, 28, 7, 3);
+        at(views, "life-building-site", map, TownPlan.Kind.BUILDING_SITE, 66, -30, 20, 24, 20, 9);
+        at(views, "life-quarry", map, TownPlan.Kind.QUARRY, 60, -26, 20, 28, 18, 6);
+        at(views, "life-reaping", map, TownPlan.Kind.FIELD, 74, -8, 12, 58, 24, 3);
+        at(views, "life-strong-store", map, TownPlan.Kind.WAREHOUSE, 24, 8, 9, 25, 44, 3);
+        at(views, "life-packing", map, TownPlan.Kind.TOWN_HALL, 72, 34, 8, 92, 60, 4);
+        at(views, "life-yard", map, TownPlan.Kind.YARD, 70, 34, 10, 46, 8, 4);
+        at(views, "life-larder", map, TownPlan.Kind.INN, 44, -22, 8, 32, 2, 4);
+        ship(views, "life-dockers", map, dx / d, dz / d, -13, 3, 5.5f, 760);
         at(views, "life-farm", map, TownPlan.Kind.FARM, 60, -26, 7, 34, -4, 1);
         IslandShape shape = new IslandShape(AbyssGame.SEED);
         map.all(TownPlan.Kind.FIELD).stream().max(java.util.Comparator.comparingInt(TownMap.Building::y)).ifPresent(f -> {
@@ -365,7 +380,7 @@ final class ViewCapture {
             }
         }
         with(views, "carter", 4, 2.2f, 3.6f, 600);
-        with(views, "log-carter", 3, 2.6f, 4, 110);
+        with(views, "log-carter", 3, 2.6f, 4, 300);
         with(views, "carter-2", 3, 2.4f, 3.4f, 60);
         with(views, "lumberjack", -2.4f, 2, 2.6f, 12);
         with(views, "lumberjack-2", -2.4f, 2, 2.6f, 40);
@@ -373,6 +388,28 @@ final class ViewCapture {
         with(views, "old-delver", -3, 2, 2.4f, 300);
         with(views, "guest", 2.2f, 2, 1.8f, 10);
         with(views, "guest-3", 2.6f, 1.8f, 1.6f, 10);
+        with(views, "boatman", 0.6f, 1.6f, 2.2f, 4);
+        with(views, "bearer-2", 5, 1.5f, 3.4f, 900);
+        with(views, "hunter", 2.6f, 1.2f, 2.2f, 22);
+        with(views, "hunter-2", 2.6f, 1.2f, 2.2f, 200);
+        with(views, "fisher-2", 1.6f, 1.2f, 2.2f, 10);
+        with(views, "reaper", 2, 1.2f, 2, 20);
+        with(views, "sower", 2, 1.2f, 2, 20);
+        with(views, "water-carrier", 2.4f, 1.2f, 1.8f, 100);
+        with(views, "sheaf-carrier", 2.4f, 1.2f, 1.8f, 40);
+        with(views, "goatherd", 1.2f, 1.6f, 2.4f, 5);
+        with(views, "well-keeper", 1.1f, 1.6f, -2.3f, 23);
+        with(views, "well-keeper-2", -1.6f, 1.9f, 2.4f, 40);
+        with(views, "butcher", 1.8f, 1.8f, 2, 5);
+        with(views, "net-fisher", -1.2f, 2, 2.6f, 5);
+        with(views, "boat-builder-2", -1.4f, 1.6f, 2.2f, 5);
+        with(views, "tanner", -0.8f, 1.7f, 2.4f, 5);
+        with(views, "smith's-boy", 0.6f, 1.8f, 2.6f, 5);
+        with(views, "quarryman", -1, 1.8f, 2.6f, 5);
+        with(views, "carpenter-2", -1, 1.4f, 2.2f, 5);
+        with(views, "cook-3", -0.6f, 1.7f, -1.5f, 5);
+        with(views, "stone-porter", 2.4f, 1.2f, 1.8f, 60);
+        with(views, "mourner-2", 1.2f, 1.2f, 2.0f, 20);
         for (int k = 1; k <= 6; k++) {
             with(views, "young-delver-" + k, 3.2f, 2.2f, 2.4f, 100 * k);
         }

@@ -102,7 +102,7 @@ public final class GardensShape {
         if (r > wallR + 40f) {
             return 40f;
         }
-        return r - wallR - island.wallRoughness(x, y, z);
+        return r - wallR - island.wallRoughness(x, y, z, r, wallR);
     }
 
     /** Whether the chamber's own rock (not a floating island) is at block (x, y, z). */

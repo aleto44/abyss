@@ -177,6 +177,12 @@ public final class Buildings {
             case BOAT_SHED -> boatShed();
             case FISH_RACKS -> fishRacks();
             case LIGHTHOUSE -> lighthouse();
+            case MARKET -> market();
+            case WELL -> well();
+            case MILL -> mill();
+            case LODGE -> lodge();
+            case BUILDING_SITE -> buildingSite();
+            case QUARRY -> quarry();
         }
     }
 
@@ -312,6 +318,8 @@ public final class Buildings {
         m.box(x + 1, 1, z - 2, x + 4, 4, z + 2, AIR);
         m.box(x + 1, 1, z - 1, x + 2, 1, z + 1, LAMP);
         m.box(x + 1, 2, z, x + 1, 2, z, LAMP);
+        // A pot over the fire.
+        m.box(x + 3, 2, z - 1, x + 4, 3, z + 1, (a, y, c) -> y == 3 && a == x + 3 && c == z ? OCHRE : IRON);
         chimney(x, z, 7, above);
     }
 
@@ -349,6 +357,13 @@ public final class Buildings {
             int edges = (a == x || a == x + size ? 1 : 0) + (c == y || c == y + size ? 1 : 0) + (d == z || d == z + size ? 1 : 0);
             return edges > 1 ? TIMBER : PLANK;
         });
+    }
+
+    /** Some crates one on another, from the floor up. */
+    private void crates(int x, int z, int many) {
+        for (int k = 0; k < many; k++) {
+            crate(x, k * 4, z, 3);
+        }
     }
 
     /** Shelves along the back wall, with things on them. */
@@ -569,10 +584,12 @@ public final class Buildings {
         barrel(w.x1 - 11, 0, back - 4);
         for (int k = 0; k < (r > 60 ? 3 : 2); k++) {
             int x = w.x0 + 12 + k * 14;
-            table(x, w.z0 + 13, x + 5, w.z0 + 17);
+            // On one leg in the middle, for the guests to have their knees under it.
+            m.box(x, 3, w.z0 + 12, x + 5, 3, w.z0 + 17, PLANK);
+            m.box(x + 2, 0, w.z0 + 14, x + 3, 2, w.z0 + 15, TIMBER);
             stool(x - 3, w.z0 + 14);
             stool(x + 7, w.z0 + 14);
-            m.set(x + 2, 3, w.z0 + 15, LAMP);
+            m.set(x + 2, 4, w.z0 + 15, LAMP);
         }
         for (int s = 0; s < storeys - 1; s++) {
             stairs(w, s);
@@ -621,6 +638,8 @@ public final class Buildings {
         m.box(x - 3, 9, back - 8, x + 3, 9, back - 8, GOLD);
         m.box(x - 3, 7, back - 8, x - 3, 7, back - 8, GOLD);
         m.box(x + 3, 6, back - 8, x + 3, 6, back - 8, GOLD);
+        m.box(x - 3, 8, back - 8, x - 3, 8, back - 8, IRON);
+        m.box(x + 3, 7, back - 8, x + 3, 8, back - 8, IRON);
         shelves(w.x0 + 4, w.x1 - 8, back);
         stairs(w, 0);
         chimney(w.x0 + 2, w.z1 - 6, STOREY, w.top + 2);
@@ -662,11 +681,14 @@ public final class Buildings {
             m.box(8 + k, 11 + k, b - 13 + k, 19 - k, 11 + k, b - 5, this::stone);
         }
         chimney(12, b - 7, 16, top + 6);
+        // Its bellows: the upper board of it moves (life.Machines).
+        m.box(20, 0, b - 10, 23, 2, b - 8, (x, y, z) -> y == 0 ? x == 20 || x == 23 ? TIMBER : null : y == 1 ? PLANK : x < 23 || z == b - 9 ? BARK : null);
         // The anvil on its block.
         m.box(23, 0, 14, 26, 2, 17, TIMBER);
         m.box(22, 3, 14, 28, 5, 16, (x, y, z) -> y == 4 && (x < 24 || x > 26) ? null : IRON);
         barrel(r - 9, 0, b - 10);
         m.box(r - 5, 6, 14, r - 5, 11, 24, (x, y, z) -> z % 3 == 0 ? IRON : null);
+        m.box(r - 5, 12, 4, r - 5, 12, 24, TIMBER);
         for (int k = 0; k < 4; k++) {
             m.box(6 + k * 2, 0, 6, 6 + k * 2, 7, 6, IRON);
         }
@@ -675,8 +697,11 @@ public final class Buildings {
 
     /** A lamp hung under a beam. */
     private void lamp(int x, int y, int z) {
-        m.box(x, y, z, x, y, z, IRON);
         m.box(x, y - 2, z, x, y - 1, z, LAMP);
+        // On as much chain as it takes to whatever is over it.
+        for (int k = y; k < y + 40 && (k == y || m.empty(x, k, z)); k++) {
+            m.set(x, k, z, IRON);
+        }
     }
 
     /**
@@ -744,6 +769,8 @@ public final class Buildings {
         m.box(8, 3, 8, 9, 3, 10, CANVAS);
         m.box(17, 3, 17, 20, 4, 19, CLOTH);
         m.box(4, 9, 5, r - 4, 9, 5, THATCH);
+        m.box(4, 9, 3, 4, 9, 4, THATCH);
+        m.box(r - 4, 9, 3, r - 4, 9, 4, THATCH);
         m.box(6, 4, 5, 11, 8, 5, CANVAS);
         m.box(14, 5, 5, 18, 8, 5, CLOTH);
         m.box(21, 3, 5, 25, 8, 5, CANVAS);
@@ -791,19 +818,24 @@ public final class Buildings {
         }
     }
 
+    /** The middle of the hoist's drum, where its crank is turned from, and where that begins along the front. */
+    public static final double[] HOIST_DRUM = {13, 17};
+    public static final double[] HOIST_CRANK = {23.5, 15.5};
+    public static final int HOIST_CRANK_AT = 21;
+
     private void hoistHouse() {
         shed(2, 2, r - 2, b - 2, 14, true, 0.8f, this::slate);
         m.box(2, 0, b - 3, r - 2, 14, b - 2, this::boards);
-        // The drum, its wheel on the outside, and the arm that swings over the edge.
-        m.beam(5, 6, 16, r - 5, 6, 16, 3, PLANK);
-        m.box(8, 3, 13, r - 8, 9, 19, (x, y, z) -> x % 2 == 0 && Math.hypot(y - 6, z - 16) < 3.8 ? THATCH : null);
-        wheel(-6, -3, 6, 16, 9.5f, PLANK);
-        m.beam(-7, 6, 16, 5, 6, 16, 1, IRON);
+        // What the drum lies on, a board to stand on and wind it, and the arm that swings over the edge. The drum, its crank, the
+        // wheel on the outside and the hook move: life.Machines has them.
+        for (int x : new int[]{5, 19}) {
+            m.box(x, 0, (int) HOIST_DRUM[1] - 1, x + 1, 7, (int) HOIST_DRUM[1], (a, y, z) -> y < 5 || y > 6 ? TIMBER : WOOD);
+        }
+        m.box(-5, 5, (int) HOIST_DRUM[1] - 1, 4, 6, (int) HOIST_DRUM[1], IRON);
+        m.box(21, 0, (int) HOIST_DRUM[1] - 5, 25, 0, (int) HOIST_DRUM[1] - 1, PLANK);
         m.box(r - 2, 0, 6, r, 26, 8, TIMBER);
         m.beam(r - 1, 24, 7, r - 1, 32, -7, 1.2f, TIMBER);
         m.beam(r - 1, 14, 7, r - 1, 28, 0, 0.8f, TIMBER);
-        m.box(r - 1, 8, -7, r - 1, 31, -7, THATCH);
-        m.box(r - 3, 6, -8, r + 1, 8, -5, IRON);
         crate(6, 0, 5, 3);
         barrel(12, 0, 5);
         lamp(r / 2, 13, 5);
@@ -907,18 +939,227 @@ public final class Buildings {
         for (int k = -2; k <= 12; k++) {
             m.box(x - 1, 11 + k / 5, z + k, x + 16, 11 + k / 5, z + k, (a, y, c) -> Math.floorMod(a - x, 6) < 3 ? cloth : CANVAS);
         }
-        VoxelType[] goods = {CAP, CROP, MOSS, OCHRE, STEM};
-        for (int a = x + 1; a < x + 15; a++) {
-            if (hash(a, x, z) < 640) {
-                m.box(a, 4, z + 5, a, 4, z + 7, goods[hash(a / 3, x, z) % goods.length]);
+        // What lies on it is brought there and sold: life.Stores has it.
+    }
+
+    /** Where the counters under the market's roof have their middles, along the front; there are as many again at the back. */
+    public static final int[] COUNTERS = {17, 43, 69};
+    /** From the front: the counters, those who sell, and those who buy; and the same of the row behind. */
+    public static final int[][] COUNTER_ROWS = {{15, 21, 9}, {48, 42, 54}};
+
+    /** A roof on posts over two rows of counters, back to back, with what was carried in between them: a counter for each kind of thing that comes by ship. */
+    private void market() {
+        shed(2, 2, r - 2, b - 2, 20, true, 0.5f, (x, y, z) -> TILE);
+        m.box(3, -1, 3, r - 3, -1, b - 3, (x, y, z) -> hash(x / 4, 1, z / 4) < 260 ? COBBLE : STONE);
+        for (int x : new int[]{29, 57}) {
+            for (int z : new int[]{2, 31, b - 3}) {
+                m.box(x, 0, z, x + 1, z == 31 ? 32 : 20, z + 1, TIMBER);
             }
+            m.box(x, 20, 2, x + 1, 21, b - 2, TIMBER);
+        }
+        VoxelType[] over = {IRON, CLOTH, SALT, THATCH, GLASS, OCHRE};
+        for (int n = 0; n < 6; n++) {
+            int k = n;
+            VoxelType stripe = over[k] == GLASS ? SLATE : over[k];
+            int x = COUNTERS[k % 3];
+            int z = COUNTER_ROWS[k / 3][0];
+            m.box(x - 9, 0, z - 2, x + 9, 3, z + 2, (a, y, c) -> y == 3 ? PLANK : a == x - 9 || a == x + 9 || c == (z < 30 ? z - 2 : z + 2) ? boards(a, y, c) : null);
+            // Its cloth over the buyers' heads, in the colour of what is sold there.
+            int edge = k < 3 ? 4 : b - 4;
+            m.box(x - 8, 14, edge, x + 8, 19, edge, (a, y, c) -> y == 14 && a % 3 == 0 ? null : Math.floorMod(a - x, 6) < 3 ? CANVAS : stripe);
+            m.box(x - 9, 20, edge, x + 9, 20, edge, TIMBER);
+            wares(k, x, z);
+        }
+        lamp(22, 17, 31);
+        lamp(65, 17, 31);
+    }
+
+    private void wares(int kind, int x, int z) {
+        for (int n = 0; n < 3; n++) {
+            int k = n;
+            int at = x - 8 + k * 3;
+            switch (kind) {
+                // The other half of it is for what lies there in crates, bales and kegs: that comes and goes.
+                case 0 -> m.box(at, 4, z - 1, at + 1, 4 + k % 2, z + 1, (a, y, c) -> k % 3 == 2 && c == z ? WOOD : IRON);
+                case 1 -> m.box(at, 4, z - 2, at + 1, 4 + hash(k, 1, 1) % 3, z + 1, (a, y, c) -> new VoxelType[]{CLOTH, SLATE, OCHRE, CANVAS, MOSS}[(k + y) % 5]);
+                case 2 -> m.box(at, 4, z - 1, at + 1, 5, z + 1, (a, y, c) -> y == 4 ? CANVAS : new VoxelType[]{SALT, CAP, OCHRE, SALT, STEM, MOSS}[k]);
+                case 3 -> m.box(at, 4, z - 1, at + 1, 4 + k % 2, z + 1, (a, y, c) -> k % 3 == 1 ? c == z ? LAMP : IRON : k % 3 == 0 ? THATCH : BASALT);
+                case 4 -> m.box(at, 4, z - 1 + k % 2, at + 1, 5 + k % 2, z - 1 + k % 2, (a, y, c) -> new VoxelType[]{GLASS, TILE, PLASTER}[k % 3]);
+                default -> m.box(at, 4, z - 1, at + 1, 5 - k % 2, z + 1, (a, y, c) -> k % 3 == 0 ? WOOD : k % 3 == 1 ? PLASTER : CLOTH);
+            }
+        }
+    }
+
+    /** The middle of a well's shaft, and where its crank is turned from. */
+    public static final double[] SHAFT = {10, 14};
+    public static final double[] CRANK = {20.5, 12.5};
+    /** How high the drum of a well turns over the floor, in quarter blocks, and where the crank begins along the front. */
+    public static final int DRUM = 6;
+    public static final int CRANK_AT = 18;
+
+    /** A shaft with a rim round it, a windlass over that under a little roof, and a trough that is filled from it. */
+    private void well() {
+        m.box(0, -4, 0, r, -1, b, (x, y, z) -> hash(x / 3, 1, z / 3) < 300 ? STONE : COBBLE);
+        m.round(9.5f, 13.5f, 4.6f, 0, 2, 2.05f, (x, y, z) -> y == 2 ? STONE : stone(x, y, z));
+        m.round(9.5f, 13.5f, 2.55f, -4, -1, 0, (x, y, z) -> y < -2 ? WATER : AIR);
+        for (int x : new int[]{2, 16}) {
+            m.box(x, 0, 13, x + 1, 16, 14, TIMBER);
+            m.box(x, 13, 9, x + 1, 13, 18, TIMBER);
+        }
+        // The drum and its crank turn: life.Machines has them. One stands on a board to wind.
+        m.box(18, 0, 9, 22, 0, 13, PLANK);
+        m.hollow = true;
+        m.gable(2, 9, 17, 18, 14, true, 0.8f, 1, this::slate, null);
+        m.box(3, 0, 0, 16, 2, 4, (x, y, z) -> y > 0 && x > 3 && x < 16 && z > 0 && z < 4 ? WATER : stone(x, y, z));
+    }
+
+    /** The middle of the millstones, across and back. */
+    public static final int[] STONES = {52, 23};
+
+    /** Under one roof: a floor of boards that the grain is beaten out on, and the stones that two people turn. */
+    private void mill() {
+        shed(2, 2, r - 2, b - 2, 20, true, 0.6f, (x, y, z) -> THATCH);
+        m.box(2, 0, b - 3, r - 2, 20, b - 2, this::boards);
+        m.box(2, 0, 2, 3, 20, b - 2, (x, y, z) -> y < 9 || z % 11 < 2 ? boards(x, y, z) : null);
+        for (int z : new int[]{2, b - 5}) {
+            m.box(35, 0, z, 36, 21, z + 1, TIMBER);
+        }
+        m.box(35, 20, 2, 36, 21, b - 2, TIMBER);
+        m.box(6, -1, 7, 32, -1, 38, (x, y, z) -> z % 5 == 0 ? DEADWOOD : PLANK);
+        // Straw where the flails fall.
+        m.box(11, 0, 14, 27, 0, 30, (x, y, z) -> Math.hypot(x - 19, z - 22) < 8 && hash(x, 1, z) < 330 ? hash(x, 2, z) < 500 ? THATCH : CROP : null);
+        m.round(STONES[0], STONES[1], 7.4f, 0, 2, 0, (x, y, z) -> y == 2 && Math.hypot(x - STONES[0], z - STONES[1]) > 6.2 ? PLASTER : STONE);
+        // Where the flour is bagged.
+        m.box(47, 0, b - 7, 58, 4, b - 4, (x, y, z) -> x == 47 || x == 58 || z == b - 7 || y == 0 ? PLANK : y == 4 ? null : PLASTER);
+        lamp(20, 17, 12);
+        lamp(52, 17, 40);
+    }
+
+    /** A hunter's house, and in front of it what is hung up, cut up and stretched. */
+    private void lodge() {
+        m.box(0, -4, 0, r, -1, 19, (x, y, z) -> hash(x / 3, 1, z / 3) < 500 ? DIRT : RUBBLE);
+        Walls w = house(3, 20, r - 3, b - 3, 1, true, 1f);
+        hearth(w, w.z0 + 11, w.top + 3);
+        bed(w.x1 - 5, 0, w.z1 - 9, OCHRE);
+        table(w.x1 - 14, w.z0 + 4, w.x1 - 8, w.z0 + 7);
+        stool(w.x1 - 11, w.z0 + 9);
+        shelves(w.x0 + 9, w.x0 + 19, w.z1 - 2);
+        // Skins on their frames.
+        for (int n = 0; n < 2; n++) {
+            int k = n;
+            int x = 3 + k * 9;
+            int z = 11 + k * 4;
+            m.box(x, 0, z, x + 6, 9, z, (a, y, c) -> a == x || a == x + 6 || y == 9 || y == 1 ? TIMBER
+                    : Math.abs(a - x - 3) + Math.abs(y - 5) / 2 < 3 ? hash(a / 2, y / 2, k) < 500 ? OCHRE : STEM : (a + y) % 2 == 0 ? THATCH : null);
+        }
+        // What hangs from the pole.
+        m.box(26, 0, 14, 26, 9, 14, TIMBER);
+        m.box(r - 3, 0, 14, r - 3, 9, 14, TIMBER);
+        m.box(25, 10, 14, r - 2, 10, 14, TIMBER);
+        for (int n = 0; n < 3; n++) {
+            int k = n;
+            int x = 29 + k * 4;
+            m.box(x, 4 + k % 2, 14, x + 1, 8, 14, k == 1 ? BARK : DEADWOOD);
+            m.box(x, 9, 14, x, 9, 14, THATCH);
+            m.box(x, 3 + k % 2, 14, x, 3 + k % 2, 14, STEM);
+        }
+        m.box(29, 0, 5, 33, 2, 8, (x, y, z) -> y == 2 ? PLANK : WOOD);
+    }
+
+    /** A house half way up: its stone foot, a frame with some of the boards on it, a floor to stand on above, and rafters still open. */
+    private void buildingSite() {
+        m.box(0, -4, 0, r, -1, b, (x, y, z) -> z > 17 && z < b - 3 && x > 4 && x < r - 4 ? y == -1 ? PLANK : COBBLE : hash(x / 3, 1, z / 3) < 560 ? DIRT : RUBBLE);
+        m.hollow = true;
+        int x0 = 5;
+        int x1 = r - 5;
+        int z0 = 18;
+        int z1 = b - 4;
+        for (int side = 0; side < 4; side++) {
+            boolean across = side < 2;
+            int from = across ? x0 : z0;
+            int to = across ? x1 : z1;
+            int line = side == 0 ? z0 : side == 1 ? z1 - 1 : side == 2 ? x0 : x1 - 1;
+            for (int a = from; a <= to; a++) {
+                boolean door = side == 0 && a > 27 && a < 35;
+                boolean post = (a - from) % 9 < 2 || a > to - 2;
+                // The boards are on at one end of it, as far up as they have got.
+                int done = side == 2 ? 13 : side == 3 ? 3 : a < 15 ? 13 : a < 24 ? 8 : 3;
+                for (int y = 0; y <= 25; y++) {
+                    VoxelType t = door && y < 12 ? null : y < 3 ? stone(a, y, line) : post || y == 13 || y == 12 || y == 25 ? TIMBER : y < done ? boards(a, y, line) : null;
+                    for (int thick = 0; thick < 2 && t != null; thick++) {
+                        m.set(across ? a : line + thick, y, across ? line + thick : a, t);
+                    }
+                }
+            }
+        }
+        m.box(24, 13, z0 + 2, x1 - 2, 13, z1 - 2, this::boards);
+        m.box(x0 + 2, 13, z0 + 2, 23, 13, z0 + 5, this::boards);
+        for (int k = 0; k < 14; k++) {
+            m.box(10 + k, Math.max(0, k - 1), z1 - 7, 10 + k, k, z1 - 3, TIMBER);
+        }
+        float mid = (z0 + z1) / 2f;
+        for (int x = x0; x <= x1; x += 6) {
+            m.beam(x, 26, z0, x, 39, mid, 0.8f, TIMBER);
+            m.beam(x, 26, z1, x, 39, mid, 0.8f, TIMBER);
+        }
+        m.box(x0 - 1, 39, (int) mid, x1 + 1, 40, (int) mid + 1, TIMBER);
+        // Shingles, from the eaves up, on the side away from the street.
+        m.box(x0 - 1, 25, (int) mid, 30, 35, z1 + 2, (x, y, z) -> Math.abs(z1 + 1 - (y - 26) * (z1 - mid) / 13 - z) < 0.8 && y < 34 - x / 6 ? slate(x, y, z) : null);
+        // Poles and planks in front of it.
+        for (int x : new int[]{6, 20, 39}) {
+            m.box(x, 0, 13, x, 21, 13, WOOD);
+            m.box(x, 11, 13, x, 11, 17, WOOD);
+        }
+        m.box(5, 12, 13, r - 6, 12, 16, PLANK);
+        m.beam(6, 1, 13, 20, 11, 13, 0.6f, WOOD);
+        // Trestles with a beam on them, and the block the stones are squared on.
+        for (int x : new int[]{34, 42}) {
+            m.box(x, 0, 4, x, 2, 4, TIMBER);
+            m.box(x, 0, 7, x, 2, 7, TIMBER);
+            m.box(x, 2, 5, x, 2, 6, TIMBER);
+        }
+        m.box(31, 3, 5, r - 2, 4, 6, PLANK);
+        m.box(14, 0, 4, 17, 1, 7, WOOD);
+    }
+
+    /** Rock cut back in steps into the hill, blocks lying as they were split off, and a tripod to lift them with. */
+    private void quarry() {
+        m.box(0, -4, 0, r, -1, b, (x, y, z) -> hash(x / 3, 1, z / 3) < 420 ? RUBBLE : hash(x / 2, 2, z / 2) < 500 ? COBBLE : STONE);
+        for (int z = 12; z <= b; z++) {
+            for (int x = 0; x <= r; x++) {
+                // Never in a straight line: some of each step has been taken already.
+                int rough = hash(x / 6, 3, z / 6) % 4;
+                int back = z - 20 - hash(x / 7, 5, 1) % 5;
+                int side = Math.min(x, r - x);
+                int high = back < 0 ? 0 : back < 7 ? 6 : back < 15 ? 13 : 21;
+                high = Math.max(high, side < 3 + hash(z / 5, x > r / 2 ? 1 : 0, 6) % 3 && z > 15 ? z > 28 ? 15 : 8 : 0);
+                if (high == 0) {
+                    continue;
+                }
+                high -= rough;
+                for (int y = 0; y < high; y++) {
+                    boolean joint = Math.floorMod(x + y / 6 * 3, 9) == 0 || y % 6 == 5;
+                    m.set(x, y, z, y == high - 1 && hash(x / 3, 7, z / 3) < 330 ? MOSS : y / 4 == 2 ? SHALE : joint && hash(x, y, z) < 520 ? RUBBLE : STONE);
+                }
+            }
+        }
+        for (int k = 0; k < 3; k++) {
+            double a = k * 2 * Math.PI / 3 + 0.5;
+            m.beam(28, 22, 12, 28 + 8 * (float) Math.cos(a), 0, 12 + 7 * (float) Math.sin(a), 0.9f, TIMBER);
+        }
+        m.box(28, 9, 12, 28, 21, 12, THATCH);
+        m.box(26, 5, 11, 30, 8, 13, STONE);
+        for (int k = 0; k < 5; k++) {
+            int x = 40 + k % 3 * 5;
+            int z = 4 + k / 3 * 5;
+            m.box(x, 0, z, x + 3, 2 - k % 2, z + 2, k == 3 ? SHALE : STONE);
         }
     }
 
     private void yard() {
         m.box(0, -4, 0, r, -1, b, (x, y, z) -> hash(x / 3, 1, z / 3) < 330 ? RUBBLE : COBBLE);
-        for (int k = 0; k < 9; k++) {
-            crate(5 + (k % 4) * 5, k / 7 * 4, 5 + (k / 4 % 2) * 6, 3 + (hash(k, 1, 1) & 1));
+        for (int k = 0; k < 7; k++) {
+            crates(5 + (k % 4) * 5, 5 + k / 4 * 6, k % 4 == 1 ? 2 : 1);
         }
         for (int k = 0; k < 5; k++) {
             barrel(r - 24 + k * 5, 0, 5 + (k & 1) * 2);
@@ -971,11 +1212,14 @@ public final class Buildings {
             window(3, 19, z, false);
             window(r - 4, 19, z, false);
         }
-        for (int k = 0; k < 16; k++) {
-            int x = 7 + hash(k, 1, 1) % 8 + (k & 1) * (r - 27);
-            int z = 10 + k / 2 * 5;
-            if (z < b - 9) {
-                crate(x, k % 5 == 0 ? 4 : 0, z, 3);
+        // Along both walls, each on the floor or on another; the middle is kept clear, and the foot of the stairs.
+        for (int z = 10; z < b - 9; z += 5) {
+            crates(6 + hash(z, 1, 1) % 2, z, 1 + hash(z, 2, 1) % 2);
+            if (hash(z, 3, 1) < 600) {
+                crates(11 + hash(z, 4, 1) % 2, z, 1);
+            }
+            if (z > 24) {
+                crates(r - 9 - hash(z, 5, 1) % 2, z, 1 + hash(z, 6, 1) % 2);
             }
         }
         for (int k = 0; k < 13; k++) {
@@ -1007,6 +1251,7 @@ public final class Buildings {
             m.box(px, y + 3, pz, px, y + 9, pz, TIMBER);
         }
         m.box(x - 1, y + 5, z - 1, x + 1, y + 8, z + 1, GOLD);
+        m.set(x, y + 9, z, IRON);
         for (int k = 0; k < 6; k++) {
             m.box(x - 5 + k, y + 10 + k, z - 5 + k, x + 5 - k, y + 10 + k, z + 5 - k, TILE);
         }
@@ -1041,7 +1286,11 @@ public final class Buildings {
             m.box(cx - 6, 0, z, cx + 6, 3, z + 1, (x, y, c) -> y == 3 || Math.abs(x - cx) > 4 ? TIMBER : null);
         }
         barrel(7, 0, 8);
-        crate(r - 11, 0, 8, 3);
+        // The boards for the planking, on trestles where they are made smooth.
+        for (int x : new int[]{cx - 6, cx + 5}) {
+            m.box(x, 0, 7, x + 1, 1, 9, TIMBER);
+        }
+        m.box(cx - 8, 2, 7, cx + 8, 2, 9, (x, y, z) -> z == 8 ? DEADWOOD : PLANK);
     }
 
     private void fishRacks() {
@@ -1073,6 +1322,7 @@ public final class Buildings {
         });
         doorway((int) c, 0);
         m.box((int) c - 2, 0, 0, (int) c + 2, 9, 5, AIR);
+        m.box((int) c - 5, 9, 0, (int) c - 5, 9, 2, IRON);
         // The lamp room: a gallery, panes, the light, a cap.
         m.round(c, c, 16.5f, tall, tall + 1, 0, (x, y, z) -> Math.hypot(x - c, z - c) < 10.7 ? AIR : TIMBER);
         winding(c, c, 15.5f, 1.6f, tall + 2, -Math.PI / 2 + 0.3, 32, TIMBER);
@@ -1179,6 +1429,8 @@ public final class Buildings {
                 lamp(cx + side * 16, 35, z);
             }
         }
+        // Where what is sold is packed.
+        m.box(cx + 14, 0, 53, cx + 26, 3, 56, (x, y, z) -> y == 3 ? PLANK : y == 2 || (x - cx - 14) % 11 < 2 && z != 54 && z != 55 ? TIMBER : null);
         for (int k = 0; k < 4; k++) {
             m.box(cx - 24 + k * 3, k, hallBack - 22 + k * 3, cx + 24 - k * 3, k, hallBack - 3, k == 3 ? CLOTH : MARBLE);
         }

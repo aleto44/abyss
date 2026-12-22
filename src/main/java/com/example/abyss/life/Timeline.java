@@ -126,6 +126,36 @@ final class Timeline {
         return Double.NaN;
     }
 
+    /** The same with a while longer spent at each place, so that it takes a set time. */
+    Timeline stretched(double to) {
+        double stays = 0;
+        for (Part p : parts) {
+            stays += p.route == null && p.held == p.later ? p.secs : 0;
+        }
+        List<Part> out = new ArrayList<>();
+        double more = to - length;
+        for (Part p : parts) {
+            boolean waits = p.route == null && p.held == p.later;
+            // Where nobody ever stops, they take their time on the way.
+            double secs = stays > 0 ? p.secs + (waits ? more * p.secs / stays : 0) : p.secs * to / length;
+            float when = stays > 0 ? p.when : (float) (p.when * to / length);
+            out.add(new Part(p.route, stays > 0 ? p.speed : (float) (p.speed * length / to), p.x, p.y, p.z, p.yaw, p.doing, p.held, p.later, when, secs));
+        }
+        return new Timeline(out);
+    }
+
+    /** Every time the hands change, some seconds after the start. */
+    List<Stock.Hand> hands() {
+        List<Stock.Hand> out = new ArrayList<>();
+        for (int i = 0; i < parts.length; i++) {
+            Part p = parts[i];
+            if (p.held != p.later) {
+                out.add(new Stock.Hand(from[i] + p.when, p.x, p.y, p.z, p.held, p.later));
+            }
+        }
+        return out;
+    }
+
     static Builder builder() {
         return new Builder();
     }

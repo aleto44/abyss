@@ -341,7 +341,7 @@ com.example.abyss
 Who lives there and what they do: [`town.md`](../game/town.md#people).
 
 - **Worked out once.** `Life.cast` reads the town as it stands (`TownMap`) on a low-priority thread and gives everybody a `Timeline`:
-  stops (`Stage`, `Townsfolk`, `LiftCrew`, `RopeCrew`, `Timber`, `Carter`, `Delvers`), and the way between them. After that where someone is at a time is looked up, so
+  stops (`Stage`, `Townsfolk`, `LiftCrew`, `RopeCrew`, `Timber`, `Food`, `Works`, `Trade`, `Carter`, `Delvers`), and the way between them. After that where someone is at a time is looked up, so
   whoever is too far to be seen costs nothing. A place that can't be reached is dropped and listed in `Cast.lost`.
 - **Ways** (`Walks`): a search over the world's own blocks, generated for it, in steps a person can take, with room for the
   shoulders and head. The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
@@ -349,14 +349,23 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   and it tips with the ground.
 - **One clock.** Machines (`Machines`, `Ships`: cars, crates, capstans, the pit saw, ships) are pure functions of the world's time and
   repeat within its hour, so whoever loads a car sees the crate leave as it appears in their arms. People run on the same time less
-  what they have been held up by a player in the way.
+  what they have been held up by a player in the way. A round that isn't a whole part of the hour goes by the hours too (`Mover.past`), as
+  a cart's does: by the clock alone it would leave its puller behind from the second hour on.
+- **Within reach** (`Doing.reach`, `Cast.near`): whoever works at something says only roughly where; they step up to it until it is as near as
+  their hands go for that work. A crank turns as the hands on it do (`Machines.Windlass`, `Doing.WIND`), and a bellows too.
+- **Piles** (`Stores`, `Stock`): what lies between two trades. A pile is a function of time too: `Cast` notes every time somebody's hands fill or empty within 1.9
+  blocks of it (`Cast.hands`), and `Cast.settle` turns that into how much lies there through the hour, so a crate goes from the pile as it appears in their arms.
+  A person's round is stretched to fit the hour a whole number of times; one longer than an hour is walked by several people, an hour apart. Someone
+  who changes what they hold for another reason must do it further off than that.
+- **Sitting** (`Cast.seated`, `Actor`): the seat's height is read from the blocks, and thighs, shins and skirts bend over its edge. On a jetty people sit on its rim (`Cast.edge`).
 - **Ground that moves** (`Decks`, `Mover`): cars, decks and the gangplank carry a player like a raft does (`MovingGround`, `Riding`).
 - **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses.
   `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
 - **Animals** (`Wild`): by cells of 96 blocks round the player, the same ones each time. Those that walk step on the blocks that are
   there now; birds fly loops or perch.
-- `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, a seat under whoever sits, the ships afloat and clear of the
-  jetty, the ropeway's crates and the carts through nothing solid, and a player who rides each car down.
+- `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, a seat under whoever sits, every pile on something and in nothing, brought to and taken from, everybody of the supply chains there, the ships afloat and clear of the
+  jetty, the ropeway's crates and the carts through nothing solid, whoever hammers, cuts, scrubs or turns with something there to do it to,
+  carters between their shafts in the fourth hour as in the first, and a player who rides each car down.
 
 ## Distant terrain (`world/lod`, `render/LodMeshes`)
 

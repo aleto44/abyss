@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,7 +101,7 @@ class BuildingsTest {
                     Map<Integer, Integer> at = walk(m);
                     for (int y : floors(kind, age, dice, m)) {
                         int room = at.getOrDefault(y, 0);
-                        if (room < (kind == Kind.WASH_HOUSE ? 20 : 60)) {
+                        if (room < (kind == Kind.WASH_HOUSE || kind == Kind.WELL ? 20 : 60)) {
                             wrong.append(kind).append(' ').append(age).append(' ').append(dice).append(": ").append(room)
                                     .append(" places to stand at ").append(y).append('\n');
                         }
@@ -121,10 +122,71 @@ class BuildingsTest {
             case MAP_HOUSE -> List.of(0, 40);
             case LIGHTHOUSE -> List.of(0, 90);
             case SAWMILL -> List.of(0, 14);
-            case WAREHOUSE -> List.of(0, 14);
+            case WAREHOUSE, BUILDING_SITE -> List.of(0, 14);
             case TENT, HOIST_HOUSE, GRANARY -> List.of();
             default -> List.of(0);
         };
+    }
+
+    /** Whatever there is stands on the ground or on something that does, or hangs from it. */
+    @Test
+    void nothingFloats() {
+        StringBuilder wrong = new StringBuilder();
+        for (Kind kind : Kind.values()) {
+            if (kind.rough()) {
+                continue;
+            }
+            for (Age age : Age.values()) {
+                for (int dice = 0; dice < 4 && wrong.length() < 2000; dice++) {
+                    for (String loose : floating(Buildings.of(kind, age, dice, 0, false))) {
+                        wrong.append(kind).append(' ').append(age).append(' ').append(dice).append(": ").append(loose).append('\n');
+                    }
+                }
+            }
+        }
+        assertTrue(wrong.isEmpty(), wrong.toString());
+    }
+
+    private static List<String> floating(Model m) {
+        int e = 16;
+        int w = m.width + 2 * e;
+        int d = m.depth + 2 * e;
+        int h = m.height + 8;
+        boolean[] seen = new boolean[w * d * h];
+        List<String> out = new ArrayList<>();
+        ArrayDeque<int[]> open = new ArrayDeque<>();
+        for (int y = 0; y < h; y++) {
+            for (int z = 0; z < d; z++) {
+                for (int x = 0; x < w; x++) {
+                    if (seen[(y * d + z) * w + x] || m.empty(x - e, y - 8, z - e)) {
+                        continue;
+                    }
+                    int low = y;
+                    int many = 0;
+                    seen[(y * d + z) * w + x] = true;
+                    open.add(new int[]{x, y, z});
+                    while (!open.isEmpty()) {
+                        int[] p = open.poll();
+                        many++;
+                        low = Math.min(low, p[1]);
+                        for (int k = 0; k < 27; k++) {
+                            int nx = p[0] + k % 3 - 1;
+                            int nz = p[2] + k / 3 % 3 - 1;
+                            int ny = p[1] + k / 9 - 1;
+                            if (nx < 0 || ny < 0 || nz < 0 || nx >= w || nz >= d || ny >= h || seen[(ny * d + nz) * w + nx] || m.empty(nx - e, ny - 8, nz - e)) {
+                                continue;
+                            }
+                            seen[(ny * d + nz) * w + nx] = true;
+                            open.add(new int[]{nx, ny, nz});
+                        }
+                    }
+                    if (low > 8) {
+                        out.add(many + " cubes at " + (x - e) + ", " + (y - 8) + ", " + (z - e));
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     @Test

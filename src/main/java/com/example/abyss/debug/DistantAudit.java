@@ -219,7 +219,8 @@ public final class DistantAudit {
     static List<Spot> placed(long seed) {
         List<Spot> spots = new ArrayList<>();
         for (TownPlan.Kind kind : List.of(TownPlan.Kind.TOWN_HALL, TownPlan.Kind.YARD, TownPlan.Kind.FARM, TownPlan.Kind.FIELD,
-                TownPlan.Kind.TENT, TownPlan.Kind.WAREHOUSE, TownPlan.Kind.LIGHTHOUSE, TownPlan.Kind.SAWMILL)) {
+                TownPlan.Kind.TENT, TownPlan.Kind.WAREHOUSE, TownPlan.Kind.LIGHTHOUSE, TownPlan.Kind.SAWMILL, TownPlan.Kind.MARKET, TownPlan.Kind.WELL,
+                TownPlan.Kind.MILL, TownPlan.Kind.LODGE, TownPlan.Kind.BUILDING_SITE, TownPlan.Kind.QUARRY)) {
             Town.places(seed, kind).stream().limit(1).forEach(p ->
                     spots.add(new Spot(kind.name().toLowerCase(Locale.ROOT).replace('_', ' '), p[0], p[1], p[2])));
         }

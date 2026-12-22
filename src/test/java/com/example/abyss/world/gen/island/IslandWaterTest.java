@@ -198,19 +198,22 @@ class IslandWaterTest {
 
     @Test
     void streamsAreStillWaterInTheChunks() {
-        IslandWater.Fall f = IslandWater.falls(42L).get(0);
-        int x = (int) Math.floor(f.ox - f.ux * 2);
-        int z = (int) Math.floor(f.oz - f.uz * 2);
-        VoxelData chunk = new ProceduralGenerator(42L).generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(f.top, SIZE),
-                Math.floorDiv(z, SIZE));
-        boolean found = false;
-        for (int dy = -1; dy <= 1; dy++) {
-            int y = f.top + dy;
-            if (Math.floorDiv(y, SIZE) == Math.floorDiv(f.top, SIZE)) {
-                found |= chunk.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE)) == VoxelType.WATER;
+        ProceduralGenerator generator = new ProceduralGenerator(42L);
+        int found = 0;
+        for (int k = 0; k < 40; k++) {
+            IslandWater.Fall f = IslandWater.falls(42L).get(k);
+            int x = (int) Math.floor(f.ox - f.ux * 2);
+            int z = (int) Math.floor(f.oz - f.uz * 2);
+            boolean water = false;
+            // A stream may come down a step or two on its last blocks before the lip.
+            for (int y = f.top - 1; y <= f.top + 4 && !water; y++) {
+                VoxelData chunk = generator.generateChunk(Math.floorDiv(x, SIZE), Math.floorDiv(y, SIZE), Math.floorDiv(z, SIZE));
+                water = chunk.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE)) == VoxelType.WATER;
             }
+            found += water ? 1 : 0;
         }
-        assertTrue(found, "no water just behind the lip");
+        // Behind a few of them it bends away sooner.
+        assertTrue(found >= 36, "water just behind the lip of only " + found + " of 40 falls");
     }
 
     private static int count(byte[] blocks, VoxelType type) {

@@ -1593,16 +1593,40 @@ final class IslandWater {
 
     /**
      * Writes the water into rows {@code fromRow} to {@code toRow} of a chunk's blocks (index
-     * {@code y << 10 | z << 5 | x}): the ground cut and built up, the water in it, the sheets through
+     * {@code y << 10 | z << 5 | x}): the ground cut ({@link #stampStreams} has built it up before), the water in it, the sheets through
      * open air.
      */
     static void stamp(Hydrology hydrology, IslandShape shape, byte[] blocks, int baseX, int baseY, int baseZ, int fromRow,
                       int toRow) {
+        stampStreams(hydrology, shape, blocks, baseX, baseY, baseZ, fromRow, toRow, true);
+        stampFalls(hydrology, blocks, baseX, baseY, baseZ, fromRow, toRow);
+    }
+
+    /** What a stream or lake makes of a block of the bare ground: 1 rock or earth, 0 water or air, −1 nothing. */
+    static int cut(Hydrology hydrology, int x, int y, int z) {
+        int[] runs = hydrology.runs.get(columnKey(Math.floorDiv(x, 32), Math.floorDiv(z, 32)));
+        int column = Math.floorMod(z, 32) << 5 | Math.floorMod(x, 32);
+        int out = -1;
+        for (int i = 0; runs != null && i < runs.length; i += 3) {
+            if ((runs[i] & 1023) == column && y >= runs[i + 1] && y <= runs[i + 2]) {
+                int kind = runs[i] >> 10;
+                out = kind == AIR || kind == WATER || kind == RAPID ? 0 : 1;
+            }
+        }
+        return out;
+    }
+
+    /** The part of {@link #stamp} that is streams and lakes, with the banks unless {@code cutOnly}, and the room over them. */
+    static void stampStreams(Hydrology hydrology, IslandShape shape, byte[] blocks, int baseX, int baseY, int baseZ, int fromRow, int toRow,
+                             boolean cutOnly) {
         long key = columnKey(Math.floorDiv(baseX, 32), Math.floorDiv(baseZ, 32));
         int[] runs = hydrology.runs.get(key);
         for (int i = 0; runs != null && i < runs.length; i += 3) {
             int column = runs[i] & 1023;
             int kind = runs[i] >> 10;
+            if (cutOnly && kind != AIR && kind != WATER && kind != RAPID) {
+                continue;
+            }
             int last = Math.min(runs[i + 2] - baseY, toRow - 1);
             for (int y = Math.max(runs[i + 1] - baseY, fromRow); y <= last; y++) {
                 blocks[(y << 10) | column] = (switch (kind) {
@@ -1615,7 +1639,6 @@ final class IslandWater {
                 }).id();
             }
         }
-        stampFalls(hydrology, blocks, baseX, baseY, baseZ, fromRow, toRow);
     }
 
     /** The part of {@link #stamp} that is falls: also for the layer below, which they fall on into. */

@@ -33,12 +33,13 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `console`, `core` | `--tests '*.console.*' --tests '*.core.*'` |
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
 | `model`, `render` | `--tests '*.render.*' --tests '*.core.*' --tests '*FineBlocksTest'`, and the picture checks |
-| `life` | `--tests '*LifeTest'` (~20 s) |
+| `life` | `--tests '*LifeTest'` (~40 s) |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
 | `world/air`, `world/water` | `--tests '*.air.*' --tests '*.water.*' --tests '*RidingTest'` |
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
 | `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
+| the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
 | the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*WayTest' --tests '*LifeTest'` |
 | what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest'` (~40 s) |
 

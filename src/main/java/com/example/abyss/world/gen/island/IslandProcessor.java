@@ -1,6 +1,8 @@
 package com.example.abyss.world.gen.island;
 
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntSet;
+import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.LayerGenerator;
 import com.example.abyss.world.gen.Strands;
@@ -10,6 +12,7 @@ import com.example.abyss.world.gen.FineShapes;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -141,12 +144,21 @@ public final class IslandProcessor implements LayerGenerator {
                 }
             }
         }
+        if (water != null) {
+            // Before the trees, for what the streams cut off falls away; and again after them, over the trees.
+            IslandWater.stampStreams(water, shape, blocks, baseX, baseY, baseZ, yStart, toRow, false);
+        }
+        dropCrumbs(blocks, baseX, baseY, baseZ, yStart, toRow, null);
         placeTrees(blocks, baseX, baseY, baseZ);
         floaters.stamp(blocks, baseX, baseY, baseZ, 1, SIZE, yStart, toRow);
         if (water != null) {
             IslandWater.stamp(water, shape, blocks, baseX, baseY, baseZ, yStart, toRow);
             if (Town.possible(worldSeed, baseX, baseY + yStart, baseZ, SIZE, baseY + toRow)) {
+                System.arraycopy(blocks, 0, natural, 0, blocks.length);
                 Town.forSeed(worldSeed).stamp(blocks, baseX, baseY, baseZ, yStart, toRow, bareIsland(columns));
+                if (baseY > ROCKS_FLOAT && !Arrays.equals(blocks, natural)) {
+                    dropCrumbs(blocks, baseX, baseY, baseZ, yStart, toRow, natural);
+                }
             }
         }
     }
@@ -422,7 +434,7 @@ public final class IslandProcessor implements LayerGenerator {
         float out = c.r < edge - 40f ? -40f : c.r > edge + 40f ? 40f : shape.wallDepth(c.x, y, c.z, c.r, c.pitR);
         if (out >= 0f) {
             // Further off they are too small to show.
-            if (stride <= 2 && wallCave(c, y, c.r - edge)) {
+            if (stride <= 2 && wallCave(c, y, c.r - edge, out)) {
                 return VoxelType.AIR;
             }
             if (out < Math.max(1.5f, stride) && shape.vineCurtain(c.dx, c.dz, y)) {
@@ -515,9 +527,10 @@ public final class IslandProcessor implements LayerGenerator {
     /**
      * Whether a grotto or a cave has cut the wall's rock at height y of column c, {@code into}
      * blocks behind the wall's mean surface. Tunnels are widened just above a ledge's top, so
-     * more of them open onto the ledges.
+     * more of them open onto the ledges. One that comes within {@value #SKIN} blocks of the rough face,
+     * {@code out} blocks away, goes on through it: else what is before it could be cut off all round and hang in the air.
      */
-    private boolean wallCave(Column c, int y, float into) {
+    private boolean wallCave(Column c, int y, float into, float out) {
         int last = lastLedge(y);
         float boost = 0f;
         for (int k = Math.max(0, last - 2); k <= last; k++) {
@@ -530,7 +543,240 @@ public final class IslandProcessor implements LayerGenerator {
                 boost = 1f;
             }
         }
-        return shape.cave(c.x, y, c.z, into, boost);
+        float deeper = Math.max(0f, SKIN - out);
+        return shape.cave(c.x + c.dx * deeper, y, c.z + c.dz * deeper, into, boost);
+    }
+
+    private static final float SKIN = 5f;
+
+    // ------------------------------------------------------------------ crumbs
+
+    /** Rock by the pit that hangs together in fewer blocks than this and touches nothing else is left out. */
+    private static final int CRUMB = 4000;
+    /** What of a piece is known so far, as packed places from the chunk's corner: in it, and beyond it. */
+    private final IntArray inside = new IntArray();
+    private final IntArray outside = new IntArray();
+    private final IntSet known = new IntSet();
+    /** The chunk before anything is built in it. */
+    private final byte[] natural = new byte[SIZE * SIZE * SIZE];
+    /** The chunk's rock not looked at yet, a bit a block and a row along x in each; and the piece being looked at, with its rows and size. */
+    private final int[] rock = new int[SIZE * SIZE];
+    private final int[] piece = new int[SIZE * SIZE];
+    private final IntArray rows = new IntArray();
+    private int pieceSize;
+    /** Rows the piece goes on in, and where it came into them. */
+    private final IntArray next = new IntArray();
+    private final int[] reached = new int[SIZE * SIZE];
+    /** So far behind the pit's wall, and so deep, no cave cuts rock off. */
+    private static final int SOLID = 48;
+    /** Blocks of the chunk that are known to hold. */
+    private final int[] holds = new int[SIZE * SIZE];
+
+    /**
+     * Takes out the pieces of rock that the pit's rough wall and its caves leave in the air. Whole pieces are looked
+     * at, also what of them is in the next chunks, so every chunk with a part of one comes to the same answer.
+     *
+     * @param before the blocks as they were before streets and platforms cut into the rock and were built on it, or null if they
+     *               haven't yet: after them only what lies wholly in this chunk is known, and nothing goes that was built
+     */
+    private void dropCrumbs(byte[] blocks, int baseX, int baseY, int baseZ, int fromRow, int toRow, byte[] before) {
+        boolean near = false;
+        for (Column c : columns) {
+            near |= c.r < c.pitR + PIT_REACH && c.r > 0.3f * c.pitR;
+        }
+        if (!near) {
+            return;
+        }
+        Arrays.fill(holds, 0);
+        for (int row = fromRow * SIZE; row < toRow * SIZE; row++) {
+            int bits = 0;
+            for (int x = 0; x < SIZE; x++) {
+                bits |= rockId(blocks[row << 5 | x]) ? 1 << x : 0;
+            }
+            rock[row] = bits;
+        }
+        for (int first = fromRow * SIZE; first < toRow * SIZE; first++) {
+            while (rock[first] != 0) {
+                int start = first << 5 | Integer.numberOfTrailingZeros(rock[first]);
+                boolean leaves = piece(start, fromRow, toRow);
+                boolean held = pieceSize >= CRUMB || leaves && (before != null || held(blocks, baseX, baseY, baseZ, start, fromRow, toRow));
+                for (int k = 0; k < rows.size && before != null && !held; k++) {
+                    int row = rows.get(k);
+                    for (int bits = piece[row]; bits != 0 && !held; bits &= bits - 1) {
+                        int at = row << 5 | Integer.numberOfTrailingZeros(bits);
+                        int id = blocks[at];
+                        held = id != before[at] || id == VoxelType.FINE.id() || id == VoxelType.WOOD.id() || id == VoxelType.LEAVES.id();
+                    }
+                }
+                for (int k = 0; k < rows.size; k++) {
+                    int row = rows.get(k);
+                    if (held) {
+                        holds[row] |= piece[row];
+                    }
+                    for (int bits = held ? 0 : piece[row]; bits != 0; bits &= bits - 1) {
+                        blocks[row << 5 | Integer.numberOfTrailingZeros(bits)] = VoxelType.AIR.id();
+                    }
+                    piece[row] = 0;
+                }
+            }
+        }
+    }
+
+    /**
+     * Moves what hangs together with a block, inside the chunk alone, from {@link #rock} to {@link #piece}, a row of 32 blocks at a
+     * time, and tells whether it reaches the chunk's side.
+     */
+    private boolean piece(int start, int fromRow, int toRow) {
+        rows.clear();
+        pieceSize = 0;
+        next.clear();
+        reached[start >> 5] = 1 << start;
+        next.add(start >> 5);
+        boolean leaves = false;
+        while (next.size > 0) {
+            int row = next.pop();
+            int bits = reached[row];
+            reached[row] = 0;
+            for (int more = 0; more != bits; ) {
+                more = bits;
+                bits |= (bits << 1 | bits >>> 1) & rock[row];
+            }
+            bits &= rock[row];
+            if (bits == 0) {
+                continue;
+            }
+            if (piece[row] == 0) {
+                rows.add(row);
+            }
+            piece[row] |= bits;
+            rock[row] &= ~bits;
+            pieceSize += Integer.bitCount(bits);
+            int z = row & 31;
+            int y = row >> 5;
+            leaves |= (bits & 0x80000001) != 0 || z == 0 || z == 31 || y == fromRow || y == toRow - 1;
+            if (z > 0) reach(row - 1, bits);
+            if (z < 31) reach(row + 1, bits);
+            if (y > fromRow) reach(row - SIZE, bits);
+            if (y < toRow - 1) reach(row + SIZE, bits);
+        }
+        return leaves;
+    }
+
+    private void reach(int row, int bits) {
+        bits &= rock[row];
+        if (bits != 0) {
+            if (reached[row] == 0) {
+                next.add(row);
+            }
+            reached[row] |= bits;
+        }
+    }
+
+    private boolean holds(int at) {
+        return (holds[at >> 5] >>> at & 1) != 0;
+    }
+
+    /**
+     * Whether a block of the chunk hangs together with more than a crumb. Beyond the chunk every block has to be worked out, so it
+     * goes on from the last one found, and away from the pit first: most rock is soon in the solid mass behind the wall.
+     */
+    private boolean held(byte[] blocks, int baseX, int baseY, int baseZ, int start, int fromRow, int toRow) {
+        inside.clear();
+        outside.clear();
+        known.clear();
+        inside.add(start);
+        int in = 0;
+        int beyond = 0;
+        Column middle = columns[SIZE / 2 * SIZE + SIZE / 2];
+        boolean alongX = Math.abs(middle.dx) > Math.abs(middle.dz);
+        int outwards = alongX ? middle.dx > 0 ? 1 : 0 : middle.dz > 0 ? 5 : 4;
+        while (in < inside.size || outside.size > 0) {
+            // What is in the chunk first: beyond it every block has to be worked out.
+            int x;
+            int y;
+            int z;
+            if (in < inside.size) {
+                int p = inside.get(in++);
+                x = p & 31;
+                z = p >> 5 & 31;
+                y = p >> 10;
+            } else {
+                int p = outside.pop();
+                x = (p & 1023) - FAR;
+                z = (p >> 10 & 1023) - FAR;
+                y = (p >> 20) - FAR;
+            }
+            for (int k = 1; k <= 6; k++) {
+                int side = (outwards + k) % 6;
+                int d = (side & 1) * 2 - 1;
+                int nx = x + (side < 2 ? d : 0);
+                int ny = y + (side >> 1 == 1 ? d : 0);
+                int nz = z + (side >= 4 ? d : 0);
+                boolean column = ((nx | nz) & ~31) == 0;
+                boolean here = column && ny >= fromRow && ny < toRow;
+                if (here ? !rockId(blocks[ny << 10 | nz << 5 | nx]) : known.contains(far(nx, ny, nz))) {
+                    continue;
+                }
+                if (!known.add(far(nx, ny, nz)) || here && (ny << 10 | nz << 5 | nx) == start) {
+                    continue;
+                }
+                if (here) {
+                    int p = ny << 10 | nz << 5 | nx;
+                    if (holds(p)) {
+                        return true;
+                    }
+                    inside.add(p);
+                } else if (baseY + ny <= IslandShape.FLOOR_Y) {
+                    return true;
+                } else {
+                    Column c = column ? columns[nz << 5 | nx] : beyond(baseX + nx, baseZ + nz);
+                    if (bareRock(c, baseY + ny)) {
+                        if (c.r - shape.wallRadius(baseY + ny, c.pitR) > SOLID && baseY + ny < c.top - SOLID) {
+                            return true;
+                        }
+                        outside.add(far(nx, ny, nz));
+                        beyond++;
+                    }
+                }
+                if (inside.size + beyond >= CRUMB || Math.abs(nx) > FAR - 2 || Math.abs(ny) > FAR - 2 || Math.abs(nz) > FAR - 2) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Below this the gardens' rocks float, and are meant to. */
+    private static final int ROCKS_FLOAT = -1040;
+    private static final int FAR = 500;
+
+    private static int far(int x, int y, int z) {
+        return x + FAR | z + FAR << 10 | y + FAR << 20;
+    }
+
+    private boolean bareRock(Column c, int y) {
+        int cut = water == null ? -1 : IslandWater.cut(water, c.x, y, c.z);
+        return cut < 0 ? rockId(typeAt(c, y, 1).id()) : cut > 0;
+    }
+
+    private static boolean rockId(byte id) {
+        return VoxelType.isSolid(id) && id != VoxelType.VINE.id() && id != VoxelType.WOOD.id(); // roots hang from rock, not the other way round
+    }
+
+    /** Columns of the next chunks that a crumb was followed into. */
+    private final LongMap<Column> beyond = new LongMap<>();
+
+    private Column beyond(int x, int z) {
+        long key = (long) x << 32 | z & 0xFFFFFFFFL;
+        Column c = beyond.get(key);
+        if (c == null) {
+            if (beyond.size > 4096) {
+                beyond.clear();
+            }
+            c = column(x, z);
+            beyond.put(key, c);
+        }
+        return c;
     }
 
     /** Height of ledge k's top at a column {@code s} blocks in from the wall. */
@@ -557,7 +803,8 @@ public final class IslandProcessor implements LayerGenerator {
                 continue;
             }
             if (Math.abs(s - lim) < 10f) {
-                lim += 9f * shape.ledgeRoughness(c.x, y, c.z);
+                float at = c.r + s - lim;
+                lim += 9f * shape.ledgeRoughness(c.dx * at, y, c.dz * at);
             }
             if (s >= lim) {
                 continue;

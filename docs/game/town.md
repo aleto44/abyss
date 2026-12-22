@@ -23,7 +23,7 @@ they are an example of what the rules below should produce.
 | High Street | From the yard to the square | Joins what comes off the ships to what comes out of the pit |
 | Town hall and Weighing Square | (−749, 762) and (−749, 735) | Where the two meet, so no find gets past the leader |
 | Pit gate | (−734, 703) | Head of the staircase down. Everyone who goes under it is written down |
-| Hoist | (−748, 675) | On the stream that falls into the pit, which turns its wheel |
+| Hoist | (−748, 675) | On the stream that falls into the pit, with a wheel as tall as two people beside it. Its keeper winds the hook up and down by hand |
 | Lip Row | East along the lip | Inns and outfitters: the last and first doors a delver passes |
 | Old quarter | (−650, 780), east | The farmers who came first took the driest ground, facing away from the pit |
 | Newcomers | (−870, 770), west | Last to come, worst ground: tents, then frames, then houses |
@@ -38,7 +38,7 @@ The generator works all of this out (`IslandSites` for steps 1 to 5, `TownPlan` 
 
 1. **Pit gate.** The four staircases down exist on every seed. Each head is a candidate.
 2. **Town ground.** Behind the head, a plot about 300 x 230 that is mostly gentler than about 1 in 3.
-3. **Hoist and smithy.** On the nearest stream that falls into the pit, which turns their wheels. It comes out of a lake
+3. **Hoist and smithy.** On the nearest stream that falls into the pit, for the water. It comes out of a lake
    in a vale beside the town.
 4. **Port.** Shore with deep water a ship can reach from the open sea, land round most of it, and flat low
    ground behind. Take the staircase and port with the easiest road between them, and the shortest ropeway.
@@ -53,7 +53,9 @@ The generator works all of this out (`IslandSites` for steps 1 to 5, `TownPlan` 
    them. They cross streams on bridges.
 8. **Buildings.** The pickiest choose first. An inn and the outfitters want the lip near the gate; the assayer
    and the map house the square; the smithy and wash-house the stream; the granary and the timber yard the ropeway's
-   yard; the first farms dry ground far from the pit; fields the gentle top of the slope. Trees are felled at the edge of
+   yard; the first farms dry ground far from the pit; fields the gentle top of the slope. The market stands near the middle of
+   town, with a well there, one at the top and one in the port; the mill by the granary; the hunters' lodge on Wood Path;
+   the house being built near the timber yard. The quarry is where the slope is steep, and homes keep 26 blocks from it. Trees are felled at the edge of
    the nearest wood, away from streets and water, and Wood Path joins that to the timber yard. Homes keep 30 blocks from its middle,
    or the wood would be felled for them.
 9. **Homes** fill both sides of what is left, about 150 buildings in all. Stone stands round the farms, plaster
@@ -135,6 +137,31 @@ is stacked along the walls, clear of the crates.
 timber yard, where they lie in a pile until two sawyers cut them over a pit, one on the log and one below. The boards dry in stacks, and are carried to
 the ropeway, for the shipyard, and into town; what is left over heats the bakery's oven. A timber master keeps the count.
 
+### Where things come from and go
+
+Whatever is used here is brought by somebody, and somebody made it. Between one pair of hands and the next it lies in a pile that
+can be seen to grow and shrink. Every step is a person doing it, on every seed that has the buildings (all 40 tried had them).
+
+| What | Its way, from hand to hand |
+|---|---|
+| **Bread** | Sowers and hoers in some fields, reapers with sickles in the ripe ones → sheaves in the field → carried to the mill → two threshers with flails → sacks in the granary → millstones, which two people push round, and a miller who feeds them → flour to the bakery → bread to the stall on the square |
+| **Greens** | Picked in the fields into baskets → carried to their stall |
+| **Meat, skins** | Hunters go out from the lodge into the wood with bows, and come back with game → the butcher's block, where one lies until it is cut up → the meat stall. The tanner scrapes the skins, and the outfitter sews them |
+| **Fish** | Rods on the jetty, some sitting on its edge with their feet over the water, and nets hauled in over a bar on its edge → hung on the racks and dried → the tavern, and over the pass to the stall in town |
+| **Meals** | A kitchen boy buys at the stalls for the inn's larder; the cook empties it into the pot. The innkeeper gets wine from the market |
+| **Water** | A keeper at each well stands on a board, lets the pail down and winds it up on a crank, takes it off and tips it into the trough → people fill two pails there and carry them on a yoke, to inns, the bakery and homes |
+| **Houses** | Stone broken out of the quarry's face and cut, boards from the timber yard → the house being built → a mason on the walls, carpenters at a trestle and up on the frame, a master builder with the plans |
+| **Artifacts, out** | Up from the ledges by the stations → weighed and sold in the hall → packed in iron-bound cases → down the path on three backs, a guard before and one behind → the strong store at the port, guarded → onto the next ship |
+| **Goods, in** | Off the ship onto the jetty → dockers → the first store → the ropeway → the yard → porters → the market, where two people open the crates and lay the counters |
+
+**What has to come by ship** is what the island can't make: iron, cloth, salt, rope, glass and wine. It has no ore, no flax or sheep
+enough, no sand fit for glass, and nobody with time to boil salt while there are finds to dig. Ships sail back with artifacts, which is what pays for it.
+
+**The market** is an open hall with six counters, a merchant behind each. The smith's boy fetches iron, the outfitter cloth, delvers rope for the way
+down, and people from the houses the rest. What is sold is the leader's, like everything off the ships
+([`lore.md`](lore.md#the-village)), so a clerk from the hall writes it down and takes the book back. What the island grows itself is sold at
+the four stalls on the square.
+
 **The woods** are real ones, dense inside with glades and old trees, broadleaf below and firs higher up. Trees are cut down under
 the ropeway, along the path and round buildings.
 
@@ -179,10 +206,10 @@ what they do: the assayer, the leader's veiled servants, the hoist keeper, the m
 master book), the outfitter, the cook at the Last Lamp, the goatherd, a fisher, an old delver with a
 grown-in arm of bark, a ship's master, a child in a delver's hood, and the dock worker.
 
-**How they live now.** About 210 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
-cools, washers scrub and hang out cloth, farmers hoe and carry in grain, porters bring crates from the ropeway to the
-shops, carters pull handcarts over the pass (two together, for the path has no room to pass one), people sit at the Wall of Names, servants carry for the hall, children run about, and others stroll, sit down to eat, and stop to talk. They walk the streets, go through
-doors and over bridges, and wait if you stand in their way. It is always day, so nobody sleeps. They don't answer, buy or sell yet.
+**How they live now.** About 290 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
+cools, washers scrub and hang out cloth, everybody in the [table above](#where-things-come-from-and-go) does their part of it, carters pull handcarts over the pass (two together, for the path has no room to pass one), people sit at the Wall of Names, servants carry for the hall, children run about, and others stroll, sit down to eat, and stop to talk. They walk the streets, go through
+doors and over bridges, and wait if you stand in their way. Whoever sits, sits on something, with their knees bent over its edge. It is always day, so nobody sleeps. They buy from
+each other, but don't answer you, and you can't buy anything yet.
 
 **Animals.** Gulls circle over the port, stand on the jetty and hang round the fish racks and the lighthouse. Hens and a dog are at the farms, cats in the
 streets, and swallows round the big roofs. A herd of goats is above the fields, with a few by each lower station.

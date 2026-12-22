@@ -683,7 +683,7 @@ final class Ships {
         cast.minding("sailor", Looks.sailor(cast.dice()), aboard(ship, Timeline.builder().stay(10.5, DECK_Y + 1, 1, 0.1, Doing.LOOK_OUT, null, 20).stay(10.5, DECK_Y + 1, 1, 2, Doing.STAND, null, 7).build(), 0));
         Route fro = Route.path(new float[]{-5, 4.6f}, new float[]{(float) DECK_Y, (float) DECK_Y}, new float[]{2.2f, 2.2f}, false, 0);
         Route to = Route.path(new float[]{-5, 4.6f}, new float[]{(float) DECK_Y, (float) DECK_Y}, new float[]{2.2f, 2.2f}, true, 0);
-        cast.minding("sailor", Looks.sailor(cast.dice()), aboard(ship, Timeline.builder().stay(-5, DECK_Y, 2.2, 1.6, Doing.HAUL, null, 9).walk(fro, 1.2f, null).stay(4.6, DECK_Y, 2.2, 1.4, Doing.MEND, null, 14)
+        cast.minding("sailor", Looks.sailor(cast.dice()), aboard(ship, Timeline.builder().stay(-5, DECK_Y, 2.2, 1.6, Doing.HAUL, null, 9).walk(fro, 1.2f, null).stay(4.6, DECK_Y, 2.2, 1.4, Doing.SWEEP, Held.BROOM, 14)
                 .walk(to, 1.2f, null).build(), 3));
 
         // The jetty is on one side: that is where the way off is. Seen from the ship, in blocks forward and to starboard.
@@ -691,9 +691,12 @@ final class Ships {
         double s = Math.sin(ship.lane.yaw);
         int side = ship.side();
         double jetty = 2;
-        int each = 5;
-        double round = (MOORED - 30) / each;
+        double round = (MOORED - 30) / EACH;
+        Stores.Pile[] landed = new Stores.Pile[2];
+        Stores.Pile out = null;
+        double[] first = new double[2];
         for (int k = 0; k < 2; k++) {
+            Held load = k == 0 ? Held.CRATE : Held.SACK;
             // From the hatch over the side to a stack at the jetty's end and back, as long as she lies there.
             double from = 2.6 - k * 0.2;
             double away = side * (WIDE / 8.0 + 3.3);
@@ -707,35 +710,76 @@ final class Ships {
             Route off = Route.path(wx, wy, wz, false, 0);
             Route on = Route.path(wx, wy, wz, true, 0);
             double yaw = Math.PI / 2 * side;
-            t.hand(from, DECK_Y, side * 1.2, -0.3, null, Held.CRATE, 1.6).walk(off, 1.1f, Held.CRATE).hand(px, jetty, away, yaw, Held.CRATE, null, 1.4).walk(on, 1.3f, null);
-            t.stay(from, DECK_Y, side * 1.2, -0.3, Doing.STAND, null, Math.max(0.5, round - t.length()));
+            for (int n = 0; n < EACH; n++) {
+                // What goes out is taken aboard with the last of what comes in.
+                boolean takes = k == 0 && n == EACH - 2;
+                t.hand(from, DECK_Y, side * 1.2, -0.3, null, load, 1.6).walk(off, 1.2f, load).hand(px, jetty, away, yaw, load, null, 1.4);
+                if (takes) {
+                    t.hand(px, jetty, away, yaw - 0.8 * side, null, Held.CASE, 1.4).walk(on, 1.1f, Held.CASE).hand(from, DECK_Y, side * 1.2, -0.3, Held.CASE, null, 1.6);
+                } else {
+                    t.walk(on, 1.35f, null);
+                }
+                t.stay(from, DECK_Y, side * 1.2, -0.3, Doing.STAND, null, Math.max(0.5, round * (n + 1) - t.length()));
+            }
             Timeline work = t.build();
             Timeline rest = Timeline.builder().stay(from, DECK_Y, side * 1.2, side * 1.2, Doing.TALK, null, 7).stay(from, DECK_Y, side * 1.2, -0.3, Doing.STAND, null, 11).build();
             Mover.Pose pose = new Mover.Pose();
-            cast.minding("sailor", Looks.sailor(cast.dice()), (w, out) -> {
+            cast.minding("sailor", Looks.sailor(cast.dice()), (w, at) -> {
                 double m = ship.moored(hour(w)) - wait;
-                if (ship.lane.atJetty && m >= 0 && m < each * round) {
-                    work.at(m, out);
+                if (ship.lane.atJetty && m >= 0 && m < work.length) {
+                    work.at(m, at);
                 } else {
-                    rest.at(w, out);
+                    rest.at(w, at);
                 }
-                ride(ship, pose, w, out);
+                ride(ship, pose, w, at);
             });
-            double put = work.when(Held.CRATE, null, 0);
-            // What they put down, carried off one by one once the ship has gone.
-            for (int n = 0; n < each && ship.lane.atJetty; n++) {
-                int mine = n;
-                double lx = px + (n % 2 == 0 ? 0.65 : -0.65);
-                double lz = away + side * (1.15 + n / 4 * 1.3);
-                double y = jetty + (n % 4 / 2) * 1.25;
-                double x = ship.lane.x + lx * c - lz * s;
-                double z = ship.lane.z + lx * s + lz * c;
-                movers.add(new Machines.Waiting(x, y, z, ship.lane.yaw, w -> {
-                    double m = ship.moored(w);
-                    return m > wait + mine * round + put && m < MOORED + 40 + (each - mine) * 22 || m < 0 && m + EVERY < MOORED + 40 + (each - mine) * 22 ? Load.GOODS : Load.NONE;
-                }));
+            if (!ship.lane.atJetty) {
+                continue;
+            }
+            // What they put down, until somebody carries it off; and what stands there to go aboard.
+            // Where the most of it is over the boards: the ship may lie at an angle to them.
+            double at = px;
+            int most = -1;
+            for (double a = 1; a > 0.7; a -= 0.08) {
+                int over = 0;
+                for (int n = 0; n < 25; n++) {
+                    double lx = px * a + (n % 5 - 2) * (k == 0 ? 0.45 : 0.28);
+                    double lz = away + side * (1.25 + (n / 5 - 2) * 0.5);
+                    over += cast.solid(ship.lane.x + lx * c - lz * s, (int) jetty * 4 - 1, ship.lane.z + lx * s + lz * c) ? 1 : 0;
+                }
+                if (over > most) {
+                    most = over;
+                    at = px * a;
+                }
+            }
+            landed[k] = pile(movers, ship, load, at, away + side * 1.25, away + side * 2.75, k == 0 ? 2 : 1, k == 0 ? 2 : 3, EACH);
+            if (k == 0) {
+                out = pile(movers, ship, Held.CASE, 0.1, away + side * 0.7, away + side * 2.3, 1, 2, 4);
+            }
+            first[k] = EVERY / 2 + wait + work.when(load, null, 0);
+            for (Stock.Hand h : work.hands()) {
+                double x = ship.lane.x + h.x() * c - h.z() * s;
+                double z = ship.lane.z + h.x() * s + h.z() * c;
+                for (double time = EVERY / 2 + wait + h.time(); time < 3600 + EVERY / 2; time += EVERY) {
+                    cast.hand(new Stock.Hand(time % 3600, x, h.y(), z, h.from(), h.to()));
+                }
             }
         }
+        if (ship.lane.atJetty) {
+            cast.berth = new Trade.Berth(landed[0], landed[1], out, first[0], EVERY);
+        }
+    }
+
+    /** How many of each kind of thing a ship brings. */
+    private static final int EACH = 7;
+
+    /** A pile on the jetty: blocks along the ship from its middle, and across from it, where it lies and where the dockers stand. */
+    private static Stores.Pile pile(List<Mover> movers, Ship ship, Held what, double along, double off, double stand, int across, int deep, int most) {
+        double c = Math.cos(ship.lane.yaw);
+        double s = Math.sin(ship.lane.yaw);
+        Stores.Pile p = new Stores.Pile(what, ship.lane.x + along * c - off * s, 2, ship.lane.z + along * s + off * c, ship.lane.x + along * c - stand * s, 2, ship.lane.z + along * s + stand * c);
+        movers.add(new Stock(what, p.x(), p.y(), p.z(), ship.lane.yaw, across, deep, most));
+        return p;
     }
 
     /** The way off a ship while it lies at the jetty: from its deck to the boards, a step in the middle. */
@@ -775,7 +819,7 @@ final class Ships {
         private final double rounds;
 
         Boat(double cx, double cz, double r, int rounds) {
-            super(MODEL, 14, 4, 5.5f);
+            super(MODEL, 14, 3, 5.5f);
             this.cx = cx;
             this.cz = cz;
             this.r = r;
@@ -783,19 +827,20 @@ final class Ships {
         }
 
         private static FineModel build() {
-            FineModel.Builder b = FineModel.builderInCubes("boat", 28, 34, 11);
+            FineModel.Builder b = FineModel.builderInCubes("boat", 28, 36, 11);
             for (int x = 0; x < 28; x++) {
                 float t = (x + 0.5f) / 28;
                 float shape = t > 0.55f ? (float) Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.55f) / 0.45f, 2.4))) : t < 0.12f ? 0.8f : 1;
-                for (int y = 0; y < 7; y++) {
+                for (int y = 0; y < 9; y++) {
                     float h = shape * 5.3f * Math.min(1, (y + 1.6f) / 4);
                     int z0 = Math.round(5.5f - h);
                     int z1 = Math.round(5.5f + h);
                     if (h > 0.5f && y >= (t > 0.85f ? 2 : 0)) {
-                        if (y < 3) {
-                            b.box(x, y, z0, x + 1, y + 1, z1, y == 2 ? PLANK : TIMBER);
+                        // Its floor is well over the water, or the sea would stand in it.
+                        if (y < 5) {
+                            b.box(x, y, z0, x + 1, y + 1, z1, y == 4 ? PLANK : TIMBER);
                         } else {
-                            b.box(x, y, z0, x + 1, y + 1, z0 + 1, y == 6 ? TIMBER : PLANK).box(x, y, z1 - 1, x + 1, y + 1, z1, y == 6 ? TIMBER : PLANK);
+                            b.box(x, y, z0, x + 1, y + 1, z0 + 1, y == 8 ? TIMBER : PLANK).box(x, y, z1 - 1, x + 1, y + 1, z1, y == 8 ? TIMBER : PLANK);
                             if (x == 0 || x == 27) {
                                 b.box(x, y, z0, x + 1, y + 1, z1, PLANK);
                             }
@@ -803,14 +848,14 @@ final class Ships {
                     }
                 }
             }
-            b.box(5, 5, 1, 7, 6, 10, PLANK).box(19, 5, 2, 21, 6, 9, PLANK).box(15, 3, 5, 16, 33, 6, TIMBER);
+            b.box(5, 6, 1, 7, 7, 10, PLANK).box(19, 6, 2, 21, 7, 9, PLANK).box(15, 5, 5, 16, 34, 6, TIMBER);
             // A tall sail, brown from the bark it is steeped in.
-            for (int y = 11; y < 32; y++) {
-                int n = (32 - y) / 2 + 1;
+            for (int y = 13; y < 34; y++) {
+                int n = (34 - y) / 2 + 1;
                 b.box(15 - n, y, 6, 15, y + 1, 7, y % 7 == 0 ? TILE : OCHRE);
             }
-            Machines.line(b, 26, 7, 5, 15, 31, 5, DEADWOOD);
-            b.box(9, 3, 3, 12, 5, 7, THATCH);
+            Machines.line(b, 26, 9, 5, 15, 33, 5, DEADWOOD);
+            b.box(9, 5, 3, 12, 7, 7, THATCH);
             return b.build();
         }
 
@@ -849,8 +894,9 @@ final class Ships {
                 }
                 Boat boat = new Boat(x, z, r, made == 0 ? 12 : 10);
                 movers.add(boat);
-                double floor = -0.25;
-                cast.minding("boatman", Looks.fisher(cast.dice()), aboard(boat, Timeline.builder().stay(-2.1, floor, 0, 0, Doing.SIT, null, 14).stay(-2.1, floor, 0, 0.5, Doing.MEND, null, 9).build(), made * 5));
+                double floor = 0.5;
+                double thwart = -1.75 - Actor.BACK;
+                cast.minding("boatman", Looks.fisher(cast.dice()), aboard(boat, Timeline.builder().stay(thwart, floor, 0, 0, Doing.SIT, null, 14).stay(thwart, floor, 0, 0, Doing.MEND, null, 9).build(), made * 5));
                 cast.minding("boatman", Looks.fisher(cast.dice()), aboard(boat, Timeline.builder().stay(1.7, floor, 0.3, 1.5, Doing.FISH, Held.ROD, 40).stay(1.7, floor, 0.3, 0.2, Doing.LIFT, null, 2.6).build(), made * 9));
                 made++;
             }

@@ -30,6 +30,7 @@ final class Townsfolk {
     private final TownMap map;
     private final List<Mover> movers;
 
+    private final Stores stores;
     private final Building square;
     private final Building hall;
     private final Building yard;
@@ -40,9 +41,10 @@ final class Townsfolk {
         this.cast = cast;
         this.movers = movers;
         map = cast.map;
-        square = first(Kind.SQUARE);
-        hall = first(Kind.TOWN_HALL);
-        yard = first(Kind.YARD);
+        stores = new Stores(cast, movers);
+        square = stores.square;
+        hall = stores.hall;
+        yard = stores.yard;
         for (Street s : map.townStreets) {
             if (!s.name().startsWith("Port Road")) {
                 townStreets.addAll(TownMap.along(s, 9));
@@ -65,10 +67,12 @@ final class Townsfolk {
         t.market();
         t.hall();
         t.trades();
+        Works.gather(cast, t.stores);
         Timber.gather(cast, movers);
         Delvers.gather(cast);
-        t.farms();
+        Food.gather(cast, movers, t.stores);
         t.port();
+        Trade.gather(cast, movers, t.stores);
         t.roads();
         t.homes();
         t.children();
@@ -101,15 +105,14 @@ final class Townsfolk {
         if (yard != null) {
             for (int k = 0; k < 2; k++) {
                 Held load = k == 0 ? Held.CRATE : Held.SACK;
-                cast.round("rope porter", Looks.porter(cast.dice()), List.of(RopeCrew.stack(top, true, back, null, load), hand(yard, 24 + k * 5, 20, 24 + k * 5, 12, load, null), shoppingOr(8)));
+                cast.round("rope porter", Looks.porter(cast.dice()), List.of(RopeCrew.stack(top, true, back, null, load), (k == 0 ? stores.yardCrates : stores.yardSacks).put(), RopeCrew.stack(top, true, back, null, null)));
             }
         }
-        Building store = first(Kind.WAREHOUSE);
         boolean behind = RopeCrew.free(map.rope, foot);
-        if (store != null) {
+        if (stores.store != null) {
             for (int k = 0; k < 2; k++) {
                 Held load = k == 0 ? Held.CRATE : Held.SACK;
-                cast.round("rope porter", Looks.docker(cast.dice()), List.of(hand(store, store.front() / 2.0 + 8, 16, store.front() / 2.0 + 14, 20, null, load),
+                cast.timed("rope porter", Looks.docker(cast.dice()), 1.3, 180, cast.random.nextDouble() * 180, List.of((k == 0 ? stores.storeCrates : stores.storeSacks).take(),
                         RopeCrew.stack(foot, true, behind, load, null), stroll(true, 7)));
             }
         }
@@ -140,11 +143,15 @@ final class Townsfolk {
         }
         for (int k = 0; k < 4; k++) {
             List<Stop> day = new ArrayList<>();
-            day.add(stall(k, true, Doing.TALK, null, cast.about(9), 0));
-            day.add(stall(k, true, Doing.WEIGH, null, cast.about(7), -4));
-            day.add(stall(k, true, Doing.STAND, null, cast.about(8), 3));
-            day.add(stall(k, true, Doing.LIFT, null, 2.4, 4));
-            cast.round("stallholder", Looks.seller(cast.dice()), day);
+            day.add(stall(k, true, Doing.TALK, null, cast.about(9), -3));
+            day.add(stall(k, true, Doing.WEIGH, null, cast.about(7), -5));
+            if (k == 3 && stores.yardFish != null) {
+                // What came up from the port waits for her in the yard.
+                day.add(stores.yardFish.take());
+                day.add(stores.stalls[k].put());
+            }
+            day.add(stall(k, true, Doing.STAND, null, cast.about(8), -2));
+            cast.round("stallholder", k == 3 ? Looks.fisher(cast.dice()) : Looks.seller(cast.dice()), day);
         }
         double u = square.front() / 2.0;
         double v = square.deep() / 2.0;
@@ -189,6 +196,8 @@ final class Townsfolk {
             return;
         }
         int cx = hall.front() / 2;
+        cast.finds = stores.pile(hall, Held.TRAY, cx + 20, 66, cx + 13, 66, 2, 2, 8);
+        cast.packed = stores.pile(hall, Held.CASE, cx + 19, 26, cx + 12, 26, 2, 2, 8);
         for (int s = -1; s <= 1; s += 2) {
             cast.round("guard", Looks.guard(), List.of(in(hall, cx + s * 17, -3, cx + s * 14, -40, Doing.STAND, Held.STAFF, 40),
                     in(hall, cx + s * 20, -8, cx + s * 40, -30, Doing.LOOK_OUT, Held.STAFF, 9)));
@@ -206,13 +215,12 @@ final class Townsfolk {
             for (int k = 0; k < 2; k++) {
                 cast.round("servant", Looks.servant(), 1.3, List.of(hand(in[0], l.topY, in[1], Math.atan2(l.dirX, -l.dirZ), null, Held.TRAY),
                         in(hall, cx + (k * 2 - 1) * 7, 73, cx, 100, Doing.PRAY, Held.TRAY, 8).then(Held.TRAY),
-                        hand(hall, cx + (k * 2 - 1) * 25, 76, cx + (k * 2 - 1) * 32, 84, Held.TRAY, null),
-                        in(hall, cx + (k * 2 - 1) * 10, 40, cx, 100, Doing.PRAY, null, 4),
+                        cast.finds.put(), in(hall, cx + (k * 2 - 1) * 10, 40, cx, 100, Doing.PRAY, null, 4),
                         at(p[0], p[1], p[2], Math.atan2(l.dirZ, l.dirX), Doing.STAND, null, 5 + k * 9)));
             }
             // Goods for the ledges, from the yard.
             if (yard != null) {
-                cast.round("lift porter", Looks.porter(cast.dice()), List.of(hand(yard, 24, 20, 22, 12, null, Held.CRATE),
+                cast.timed("lift porter", Looks.porter(cast.dice()), 1.3, 300, cast.random.nextDouble() * 300, List.of(stores.yardCrates.take(),
                         hand(in[0], l.topY, in[1], Math.atan2(l.dirX, -l.dirZ), Held.CRATE, null), at(p[0], p[1], p[2], Math.atan2(l.dirZ, l.dirX), Doing.LOOK_OUT, null, 9),
                         shoppingOr(8)));
             }
@@ -230,30 +238,16 @@ final class Townsfolk {
     // ------------------------------------------------------------------ trades
 
     private void trades() {
-        for (Building b : map.all(Kind.SMITHY)) {
-            int back = b.deep() - 1;
-            cast.round("smith", Looks.smith(), List.of(in(b, 25, 10.5, 25, 15, Doing.HAMMER, Held.HAMMER, 21), in(b, 14, back - 16, 14, back - 9, Doing.STIR, Held.TONGS, 7),
-                    in(b, 25, 10.5, 25, 15, Doing.HAMMER, Held.HAMMER, 15), in(b, b.front() - 8, back - 13, b.front() - 8, back - 8, Doing.WEIGH, Held.TONGS, 4)));
-            cast.round("smith's boy", Looks.apprentice(), List.of(in(b, 23, back - 9, 17, back - 9, Doing.CRANK, null, 26), in(b, 30, 19, 25, 15, Doing.STAND, null, 9)));
-        }
+
         for (Building b : map.all(Kind.WASH_HOUSE)) {
+            double[] basin = b.at(b.front() / 2.0, 14);
+            movers.add(Machines.Still.water(b.front() - 16, 4, basin[0], b.y() + 0.7, basin[1], b.facing(0, 1)));
             for (int k = 0; k < 2; k++) {
                 cast.round("washer", Looks.washer(cast.dice()), List.of(in(b, 10 + k * 11, 21.5, 10 + k * 11, 14, Doing.SCRUB, null, 24), in(b, 10 + k * 11, 21.5, 16, 15, Doing.TALK, null, 7),
                         in(b, 9 + k * 13, 2, 9 + k * 13, 6, Doing.WEIGH, Held.BASKET, 8).then(Held.BASKET)));
             }
         }
-        for (Building b : map.all(Kind.BAKERY)) {
-            int back = b.deep() - 6;
-            List<Stop> day = new ArrayList<>(List.of(in(b, 12, 14, 11, 9, Doing.KNEAD, null, 18), hand(b, 19, back - 6, 13, back - 6, null, Held.LOAF)));
-            if (square != null) {
-                day.add(stall(0, true, Doing.TALK, Held.LOAF, 7, 5).then(Held.LOAF));
-                Stop s = stall(0, true, Doing.LIFT, Held.LOAF, 1.3, 5);
-                day.add(new Stop(s.x(), s.y(), s.z(), s.yaw(), Doing.LIFT, Held.LOAF, null, 1.3, null));
-            } else {
-                day.add(hand(b, 12, 14, 11, 9, Held.LOAF, null));
-            }
-            cast.round("baker", Looks.baker(), day);
-        }
+
         for (Building b : map.all(Kind.INN, Kind.TAVERN)) {
             inn(b);
         }
@@ -275,9 +269,17 @@ final class Townsfolk {
                     door(b, true, Doing.LOOK_OUT, null, 9)));
         }
         for (Building b : map.all(Kind.HOIST_HOUSE)) {
-            int x = b.front() / 2;
-            cast.round("hoist keeper", Looks.hand(cast.dice()), List.of(in(b, x, 9.5, x, 16, Doing.CRANK, null, 20), cast.anywhere(in(b, x + 6, -2, x + 12, -20, Doing.LOOK_OUT, null, 8)),
-                    in(b, 10, 1, 8, 7, Doing.LIFT, null, 2.6)));
+            double[] drum = Buildings.HOIST_DRUM;
+            Food.winds(cast, movers, b, drum, Buildings.HOIST_CRANK, Buildings.HOIST_CRANK_AT, 4, "hoist keeper", Looks.hand(cast.dice()), (day, at) -> {
+                double[] out = b.at(Buildings.HOIST_CRANK[0], -30);
+                double y = b.y() + 0.25;
+                day.stay(at[0], y, at[1], Math.atan2(out[1] - at[1], out[0] - at[0]), Doing.LOOK_OUT, null, 17);
+            });
+            double[] wheel = b.at(-4, drum[1]);
+            double[] along = b.at(-4, drum[1] + 1);
+            movers.add(Machines.Windlass.wheel(wheel[0], b.y() + Buildings.DRUM / 4.0, wheel[1], Math.atan2(along[1] - wheel[1], along[0] - wheel[0])));
+            double[] hook = b.at(b.front() - 1.5, -6.5);
+            movers.add(new Machines.Hook(hook[0], b.y() + 8, hook[1]));
         }
         for (Building b : map.all(Kind.WALL_OF_NAMES)) {
             // They come to sit with the names: an old delver nearly always, others for a while; and some stand close, to find one.
@@ -295,63 +297,15 @@ final class Townsfolk {
     /** Which bench each of those at the wall of names sits on, and how far from its middle, in quarter blocks. */
     private static final int[][] SITTERS = {{1, -3}, {1, 3}, {0, 0}, {4, 2}};
 
-    /** Behind the bar one pours, another takes it round; the guests come and go. */
+    /** The guests come and go; who pours and who cooks is with the food ({@link Food}). */
     private void inn(Building b) {
         int back = b.deep() - 6;
         boolean port = b.inPort();
-        cast.round("innkeeper", Looks.innkeeper(port), List.of(in(b, b.front() / 2.0, back - 3.6, b.front() / 2.0, 0, Doing.POUR, Held.MUG, 9).then(Held.MUG),
-                in(b, 24, 24, 17, 19, Doing.TALK, Held.MUG, 6), in(b, b.front() / 2.0 - 5, back - 3.6, b.front() / 2.0 - 5, 0, Doing.STAND, null, 8)));
-        cast.round("cook", Looks.cook(), List.of(in(b, 11, b.deep() / 2.0, 6, b.deep() / 2.0, Doing.STIR, Held.SPOON, 22), in(b, b.front() / 2.0 + 5, back - 3.6, b.front() / 2.0 + 5, 0, Doing.WEIGH, null, 7)));
         // Two at the tables, one on the bench outside.
         cast.round("guest", port ? Looks.sailor(cast.dice()) : Looks.delver(cast.dice()), List.of(in(b, 13, 19, 18, 19, Doing.SIT_EAT, port ? null : Held.MUG, 1e3)));
         cast.round("guest", Looks.delver(cast.dice()), List.of(in(b, 23, 19, 18, 19, Doing.SIT_EAT, Held.MUG, cast.about(60)), in(b, b.front() / 2.0 + 2, back - 11, b.front() / 2.0, back, Doing.TALK, null, 12),
                 stroll(port, 9)));
         cast.round("guest", Looks.delver(cast.dice()), List.of(in(b, 10, 2, 10, -20, Doing.SIT, Held.MUG, cast.about(70)), stroll(port, 14), stroll(port, 8)));
-    }
-
-    // ------------------------------------------------------------------ farms
-
-    private void farms() {
-        List<Building> fields = map.all(Kind.FIELD);
-        List<Building> farms = map.all(Kind.FARM);
-        Building granary = first(Kind.GRANARY);
-        for (int i = 0; i < fields.size(); i++) {
-            Building f = fields.get(i);
-            for (int k = 0; k < (i < 4 ? 2 : 1); k++) {
-                List<Stop> day = new ArrayList<>();
-                for (int n = 0; n < 3; n++) {
-                    double u = 14 + cast.random.nextInt(f.front() - 28);
-                    double v = 14 + cast.random.nextInt(f.deep() - 28);
-                    Stop s = in(f, u, v, u + 5, v + 9, Doing.HOE, Held.HOE, cast.about(22)).then(Held.HOE);
-                    day.add(grounded(s));
-                }
-                if (!farms.isEmpty() && k == 0) {
-                    Building home = farms.get(i % farms.size());
-                    // Unless their field is shut in by others.
-                    day.add(cast.anywhere(door(home, true, Doing.LOOK_OUT, Held.HOE, 8).then(Held.HOE)));
-                }
-                cast.round("farmer", Looks.farmer(cast.dice()), day);
-            }
-        }
-        if (granary != null && yard != null) {
-            for (int k = 0; k < 2; k++) {
-                cast.round("grain porter", Looks.farmer(cast.dice()), List.of(hand(yard, 24 + k * 5, 20, 24 + k * 5, 12, null, Held.SACK),
-                        door(granary, false, Doing.LIFT, Held.SACK, 2.6), shoppingOr(9)));
-            }
-        }
-    }
-
-    /** The same stop, at the height of the ground there: fields follow the slope. */
-    private Stop grounded(Stop s) {
-        for (int d = 0; d < 10; d++) {
-            for (int sign = -1; sign <= 1; sign += 2) {
-                long at = cast.walks.stand(s.x(), s.y() + sign * d, s.z(), 1);
-                if (at >= 0) {
-                    return new Stop(s.x(), Walks.place(at)[1], s.z(), s.yaw(), s.doing(), s.held(), s.later(), s.secs(), s.carry());
-                }
-            }
-        }
-        return s;
     }
 
     // ------------------------------------------------------------------ the port
@@ -372,14 +326,11 @@ final class Townsfolk {
     }
 
     private void port() {
-        List<Building> stores = map.all(Kind.WAREHOUSE);
-        for (int i = 0; i < stores.size(); i++) {
-            Building b = stores.get(i);
-            double[] p = jetty(0.55 + 0.1 * i, i % 2 == 0 ? 1.5 : -1.5);
-            cast.round("docker", Looks.docker(cast.dice()), List.of(hand(b, b.front() / 2.0, 16, b.front() / 2.0 - 8, 22, null, Held.CRATE),
-                    hand(p[0], p[1], p[2], p[3] + (i % 2 == 0 ? 1 : -1), Held.CRATE, null), at(p[0], p[1], p[2], p[3], Doing.LOOK_OUT, null, cast.about(10))));
-            cast.round("storekeeper", Looks.docker(cast.dice()), List.of(hand(b, b.front() / 2.0 + 6, 30, b.front() / 2.0 + 13, 30, null, Held.SACK),
-                    hand(b, b.front() / 2.0 - 5, 34, b.front() / 2.0 - 12, 36, Held.SACK, null), door(b, true, Doing.LEAN, null, cast.about(10))));
+        List<Building> houses = map.all(Kind.WAREHOUSE);
+        for (int i = 0; i < houses.size(); i++) {
+            Building b = houses.get(i);
+            cast.round("storekeeper", Looks.docker(cast.dice()), List.of(hand(b, b.front() / 2.0 + 6, 27, b.front() / 2.0 + 13, 27, null, Held.CRATE),
+                    hand(b, b.front() / 2.0 - 5, 25, b.front() / 2.0 - 12, 25, Held.CRATE, null), door(b, true, Doing.LEAN, null, cast.about(10))));
         }
         for (Building b : map.all(Kind.HARBOUR_OFFICE)) {
             double[] p = jetty(0.8, 0.5);
@@ -389,28 +340,20 @@ final class Townsfolk {
         for (Building b : map.all(Kind.BOAT_SHED)) {
             int m = b.deep() / 2;
             int c = b.front() / 2;
-            cast.round("boat builder", Looks.builder(cast.dice()), List.of(in(b, c - 13, m - 4, c, m - 4, Doing.HAMMER, Held.HAMMER, 20), in(b, c - 13, m + 8, c, m + 8, Doing.PLANE, null, 14)));
-            cast.round("boat builder", Looks.builder(cast.dice()), List.of(in(b, c + 13, m + 4, c, m + 4, Doing.HAMMER, Held.HAMMER, 16), hand(b, c + 10, 8, c, 8, null, Held.BOARDS),
+            cast.round("boat builder", Looks.builder(cast.dice()), List.of(in(b, c - 9.5, m - 8, c, m - 8, Doing.NAIL, Held.HAMMER, 20), in(b, c - 3, 12, c - 3, 8, Doing.PLANE, null, 14)));
+            cast.round("boat builder", Looks.builder(cast.dice()), List.of(in(b, c + 9.5, m, c, m, Doing.NAIL, Held.HAMMER, 16), hand(b, c + 9.5, 8.5, c, 8.5, null, Held.BOARDS),
                     hand(b, c + 13, m - 6, c, m - 6, Held.BOARDS, null)));
         }
-        for (Building b : map.all(Kind.FISH_RACKS)) {
+        Food.fishing(cast, movers, stores, this::jetty);
+        for (Building b : map.all(Kind.FISH_RACKS).stream().skip(1).toList()) {
             cast.round("fish drier", Looks.fisher(cast.dice()), List.of(in(b, 14, 10, 14, 5, Doing.WEIGH, Held.FISH, 13).then(Held.FISH), in(b, 32, 20, 32, 25, Doing.WEIGH, Held.FISH, 12).then(Held.FISH),
                     in(b, b.front() - 5, b.deep() - 10, b.front() - 3, b.deep() - 3, Doing.LIFT, null, 2.6)));
         }
         for (Building b : map.all(Kind.LIGHTHOUSE)) {
             cast.round("light keeper", Looks.lightKeeper(), List.of(door(b, true, Doing.LOOK_OUT, null, 20), door(b, false, Doing.SWEEP, Held.BROOM, 14)));
         }
-        // Fishing off both sides of the jetty, where the ship doesn't lie.
-        for (int k = 0; k < 3; k++) {
-            double side = k % 2 == 0 ? 2.4 : -2.4;
-            double[] p = jetty(0.25 + 0.14 * k, side);
-            cast.round("fisher", Looks.fisher(cast.dice()), List.of(at(p[0], p[1], p[2], p[3] + (side > 0 ? 1.4 : -1.4), Doing.FISH, Held.ROD, 1e3)));
-        }
         double[] p = jetty(0.12, 0);
         cast.round("old captain", Looks.captain(), List.of(at(p[0], p[1], p[2], p[3], Doing.LOOK_OUT, null, 26), stroll(true, 9), stroll(true, 12)));
-        for (int k = 0; k < 2; k++) {
-            cast.round("net carrier", Looks.fisher(cast.dice()), List.of(stroll(true, 8).then(Held.NET), new Stop(p[0], p[1], p[2], p[3] + k, Doing.STAND, Held.NET, Held.NET, 7, Held.NET), stroll(true, 6)));
-        }
     }
 
     // ------------------------------------------------------------------ the paths
@@ -425,13 +368,31 @@ final class Townsfolk {
         Route down = Route.path(w.x(), w.y(), w.z(), false, 0.85f);
         Route up = Route.path(w.x(), w.y(), w.z(), true, 0.85f);
         Building at = first(Kind.WAREHOUSE);
+        if (hall != null && at != null && cast.packed != null) {
+            Route[] legs = legs(spot(cast.packed), Walks.start(down), Walks.start(up), spot(stores.cases), false);
+            if (legs != null) {
+                Trade.convoy(cast, cast.packed, stores.cases, List.of(legs[0], down, legs[1], legs[2], up, legs[3]));
+            }
+        }
+
+        int sent = 0;
         for (int k = 0; k < 7; k++) {
             boolean cart = k >= 5;
+            if (!cart && sent >= 5) {
+                continue; // on a long path fewer set out at a time, and there are as many on it
+            }
+            boolean fish = k % 2 == 0 && !cart && stores.driedFish != null;
             Look look = Looks.porter(cast.dice());
             float speed = cart ? 1.05f : 1.15f + 0.05f * k;
-            Held load = cart || k % 3 == 1 ? Held.SACK : Held.PACK;
+            Held load = fish ? Held.CATCH : Held.SACK;
             double offset = k * 0.383 % 1;
-            Route[] legs = yard != null && at != null ? legs(k, cart, Walks.start(down), Walks.start(up), at) : null;
+            Route[] legs = null;
+            if (yard != null && at != null) {
+                double[] y = yard.at(yard.front() / 2.0 + k * 5 - 28, yard.deep() / 2.0 - 1);
+                double[] s = at.at(at.front() / 2.0 + k * 5 - 28, -9);
+                legs = cart ? legs(new double[]{y[0], yard.y(), y[1]}, Walks.start(down), Walks.start(up), new double[]{s[0], at.y(), s[1]}, true)
+                        : legs(spot(fish ? stores.yardFish : stores.yardSacks), Walks.start(down), Walks.start(up), spot(fish ? stores.driedFish : stores.storeSacks), false);
+            }
             if (cart) {
                 // Two that go together, one behind the other: the path has no room for carts to pass. Their wheels stay off the banks.
                 Route middle = Route.path(w.x(), w.y(), w.z(), false, 0.15f);
@@ -450,21 +411,28 @@ final class Townsfolk {
                 Carter.add(cast, movers, "carter", look, speed, out, back, null, load, 0.4 + (k - 5) * 0.009);
                 continue;
             }
-            Timeline.Builder t = Timeline.builder();
-            double[] a = Walks.start(down);
-            double[] b = Walks.start(up);
             if (legs != null) {
-                double[] y = Walks.start(legs[0]);
-                double[] s = Walks.start(legs[2]);
-                t.stay(y[0], y[1], y[2], y[3], Doing.DRINK, null, 8);
-                t.walk(legs[0], speed * 1.05f, null).walk(down, speed * 1.1f, null).walk(legs[1], speed * 1.05f, null);
-                t.hand(s[0], s[1], s[2], s[3], null, load, 2);
-                t.walk(legs[2], speed, load).walk(up, speed, load).walk(legs[3], speed, load);
+                // At whatever pace in reason leaves the shortest wait before they go again.
+                Timeline best = null;
+                for (float s = 1.05f; s < 1.45f; s += 0.05f) {
+                    Timeline line = porter(legs, down, up, s, fish ? stores.yardFish : stores.yardSacks, fish ? stores.driedFish : stores.storeSacks, load);
+                    if (best == null || Cast.day(line.length) - line.length < Cast.day(best.length) - best.length) {
+                        best = line;
+                    }
+                }
+                Timeline line = best.stretched(Cast.day(best.length));
+                for (int m = 0; m < Math.max(1, line.length / 3600); m++) {
+                    double ahead = offset * line.length + m * 3600;
+                    cast.hands(line, -ahead);
+                    cast.minding("porter", m == 0 ? look : Looks.porter(cast.dice()), (time, out) -> line.at(time + ahead, out));
+                    sent++;
+                }
             } else {
-                t.stay(a[0], a[1], a[2], a[3], Doing.STAND, null, 6).walk(down, speed, null).stay(b[0], b[1], b[2], b[3], Doing.STAND, load, 6).walk(up, speed, load);
+                double[] a = Walks.start(down);
+                double[] b = Walks.start(up);
+                Timeline line = Timeline.builder().stay(a[0], a[1], a[2], a[3], Doing.STAND, null, 6).walk(down, speed, null).stay(b[0], b[1], b[2], b[3], Doing.STAND, load, 6).walk(up, speed, load).build();
+                cast.minding("porter", look, (time, out) -> line.at(time + offset * line.length, out));
             }
-            Timeline line = t.build();
-            cast.minding("porter", look, (time, out) -> line.at(time + offset * line.length, out));
         }
         // The rope's towers and the way are looked after by one who walks it with a staff.
         Timeline watch = Timeline.builder().walk(down, 1.5f, Held.STAFF).stay(Walks.start(up)[0], Walks.start(up)[1], Walks.start(up)[2], Walks.start(up)[3], Doing.LOOK_OUT, null, 12)
@@ -472,12 +440,21 @@ final class Townsfolk {
         cast.idle("way warden", Looks.guard(), watch);
     }
 
-    /** From the yard to the path, from the path to a warehouse, and both back; null if there is no way. */
-    private Route[] legs(int k, boolean cart, double[] top, double[] foot, Building store) {
-        double[] y = yard.at(yard.front() / 2.0 + (k < 5 ? k * 2 - 6 : k * 5 - 28), yard.deep() / 2.0 - 1);
-        double[] s = store.at(store.front() / 2.0 + (k < 5 ? k * 1.5 - 5 : k * 5 - 28), -9);
-        double[] from = {y[0], yard.y(), y[1]};
-        double[] to = {s[0], store.y(), s[1]};
+    /** Down with nothing but a stick of bread, up with a load. */
+    private static Timeline porter(Route[] legs, Route down, Route up, float speed, Stores.Pile yard, Stores.Pile store, Held load) {
+        Stop put = yard.put();
+        Stop take = store.take();
+        return Timeline.builder().hand(put.x(), put.y(), put.z(), put.yaw(), load, null, 2).stay(put.x(), put.y(), put.z(), put.yaw() + 1.5, Doing.DRINK, null, 8)
+                .walk(legs[0], speed * 1.05f, null).walk(down, speed * 1.1f, null).walk(legs[1], speed * 1.05f, null).hand(take.x(), take.y(), take.z(), take.yaw(), null, load, 2)
+                .walk(legs[2], speed, load).walk(up, speed, load).walk(legs[3], speed, load).build();
+    }
+
+    private static double[] spot(Stores.Pile p) {
+        return new double[]{p.standX(), p.standY(), p.standZ()};
+    }
+
+    /** From a place in town to the path, from the path to one in the port, and both back; null if there is no way. */
+    private Route[] legs(double[] from, double[] top, double[] foot, double[] to, boolean cart) {
         double[][] ways = {from, top, foot, to, to, foot, top, from};
         Route[] out = new Route[4];
         for (int i = 0; i < 4; i++) {
@@ -509,28 +486,32 @@ final class Townsfolk {
         List<Building> homes = new ArrayList<>(map.all(Kind.HOUSE, Kind.LONG_HOUSE, Kind.SMALL_HOUSE, Kind.TENT));
         java.util.Collections.shuffle(homes, cast.random);
         int most = 34;
-        Building wash = first(Kind.WASH_HOUSE);
         for (int i = 0; i < Math.min(most, homes.size()); i++) {
             Building b = homes.get(i);
             boolean tent = b.kind() == Kind.TENT;
+            Building well = i % 5 == 1 && !tent ? stores.nearest(Kind.WELL, b) : null;
+            if (well != null) {
+                // Water, on a yoke.
+                cast.round("water carrier", Looks.waterCarrier(cast.dice()), List.of(Food.drawn(well, i / 5), Food.poured(b), door(b, true, Doing.LEAN, null, 12)));
+                continue;
+            }
             List<Stop> day = new ArrayList<>();
             day.add(door(b, true, i % 3 == 0 ? Doing.SWEEP : Doing.LOOK_OUT, i % 3 == 0 && !tent ? Held.BROOM : null, cast.about(16)));
             if (!tent && i % 2 == 0) {
                 day.add(in(b, 14, b.deep() - 11, 14, b.deep(), Doing.WEIGH, null, cast.about(20)));
             }
-            if (!b.inPort() && square != null && i % 2 == 0) {
-                day.add(shopping(12).then(Held.BASKET));
-                day.add(stroll(false, 8).then(Held.BASKET));
+            List<Stop> shopping = b.inPort() || i % 3 == 2 || tent ? List.of() : stores.shopping();
+            if (!shopping.isEmpty()) {
+                // Home with it.
+                day.addAll(shopping);
+                Stop home = door(b, false, Doing.LIFT, Held.BASKET, 1.3);
+                day.add(new Stop(home.x(), home.y(), home.z(), home.yaw(), Doing.LIFT, Held.BASKET, null, 1.3, null));
+                day.add(stroll(false, 8));
             } else {
                 day.add(stroll(b.inPort(), 10));
                 day.add(stroll(b.inPort(), 12));
             }
-            if (i % 5 == 1 && wash != null && !b.inPort() && !tent) {
-                // Water, on a yoke.
-                Stop full = in(wash, wash.front() / 2.0, -3, wash.front() / 2.0, 10, Doing.STAND, Held.YOKE, 6).then(Held.YOKE);
-                cast.round("water carrier", Looks.porter(cast.dice()), List.of(full, door(b, false, Doing.STAND, Held.YOKE, 7).then(Held.YOKE)));
-                continue;
-            }
+
             cast.round(tent ? "delver" : "townsperson", tent ? Looks.delver(cast.dice()) : Looks.townsfolk(cast.dice()), day);
         }
     }

@@ -28,7 +28,9 @@ final class Look {
 
     /** What the joints are, in order. */
     static final int HIPS = 0, WAIST = 1, NECK = 2, SHOULDER_L = 3, ELBOW_L = 4, SHOULDER_R = 5, ELBOW_R = 6, HIP_L = 7, KNEE_L = 8,
-            HIP_R = 9, KNEE_R = 10, JOINTS = 11;
+            HIP_R = 9, KNEE_R = 10;
+    /** What hangs from the hips while they stand; and in its place, when they sit, what lies round the hips, on the thighs and over the shins. */
+    static final int SKIRT = 11, SEAT = 12, LAP_L = 13, SHIN_L = 14, LAP_R = 15, SHIN_R = 16, JOINTS = 17;
     /** Blocks a unit: 58 are 1.8 blocks. */
     static final float UNIT = 1.8f / 58;
     /** Edge of the finest cube, in units: a 48th of a block. */
@@ -38,7 +40,10 @@ final class Look {
     enum Held {
         HAMMER(ELBOW_R), MUG(ELBOW_R), QUILL(ELBOW_R), SPOON(ELBOW_R), TONGS(ELBOW_L), LEDGER(ELBOW_L), FISH(ELBOW_L), STAFF(ELBOW_L),
         CRATE(WAIST), CHEST(WAIST), BOARDS(WAIST), LOG(WAIST), SACK(WAIST), TRAY(WAIST), FIND(WAIST), BASKET(WAIST), BOOK(WAIST), PACK(WAIST), YOKE(WAIST), LOAF(WAIST), NET(WAIST),
-        BROOM(-1), HOE(-1), ROD(-1), SAW(-1), PICK(-1), PADDLE(-1), AXE(-1);
+        /** Two empty pails on a yoke; a basket of fish, one of meat; a white sack of flour; what a hunter brings home, over the shoulders; and an iron-bound chest, shut. */
+        PAILS(WAIST), CATCH(WAIST), MEAT(WAIST), FLOUR(WAIST), GAME(WAIST), HIDE(WAIST), SHEAF(WAIST), STONE(WAIST), CASE(WAIST), KEG(WAIST), CLOTH(WAIST), BARS(WAIST), COIL(WAIST),
+        SICKLE(ELBOW_R), CLEAVER(ELBOW_R), PAIL(ELBOW_R), BOW(ELBOW_L),
+        FLAIL(-1), BROOM(-1), HOE(-1), ROD(-1), SAW(-1), PICK(-1), PADDLE(-1), AXE(-1);
 
         final int on;
 
@@ -210,9 +215,16 @@ final class Look {
             q.joint(s * 3.1f, 27, 0);
             q.joint(s * 3.4f, 15, 0.6f);
         }
+        q.joint(0, 28, 0);
+        q.joint(0, 28, 0);
+        for (int s = 1; s >= -1; s -= 2) {
+            q.joint(s * 3.1f, 27, 0);
+            q.joint(s * 3.4f, 15, 0.6f);
+        }
         for (int s = 1; s >= -1; s -= 2) {
             leg(s);
             arm(s, w);
+            lap(s, w);
         }
         body(w);
         head();
@@ -234,6 +246,43 @@ final class Look {
         }
         q.on(s > 0 ? KNEE_L : KNEE_R);
         q.put(egg(s * 3.5f, 1.8f, 1.7f, 2.3f, 1.8f, 3.6f), boot);
+    }
+
+    /**
+     * What they wear, as it lies when they sit: along the thighs, whose backs are on the seat (nothing hangs below those), and down
+     * the shins as far as it reaches.
+     */
+    private void lap(int s, float w) {
+        int cloth = robe >= 0 ? robe : coat;
+        if (cloth >= 0) {
+            float to = robe >= 0 ? 1.2f : coatTo;
+            float r = robe >= 0 ? 3.5f : 3.4f;
+            boolean open = robe < 0;
+            q.on(s > 0 ? LAP_L : LAP_R);
+            q.put(rod(s * 3.2f, 27, 0.2f, s * 3.4f, Math.max(15, to), 0.7f, r, r - 0.4f)
+                    .where((x, y, z) -> z > -2.7f && x * s > (open ? 1.8f : -0.4f)), cloth);
+            if (to < 13) {
+                q.on(s > 0 ? SHIN_L : SHIN_R);
+                q.put(rod(s * 3.4f, 15, 0.7f, s * 3.4f, Math.max(6, to), 0.4f, r - 0.4f, r + 0.3f)
+                        .where((x, y, z) -> z > -2.4f && x * s > (open ? 1.8f : -0.4f)), cloth);
+            }
+        }
+        if (apron >= 0) {
+            float to = Math.max(15, apronTo);
+            q.on(s > 0 ? LAP_L : LAP_R);
+            q.put(box(s > 0 ? -0.3f : -5.4f * w, to, 2.6f, s > 0 ? 5.4f * w : 0.3f, 26, 4.2f), apron);
+            if (apronTo < 13) {
+                q.on(s > 0 ? SHIN_L : SHIN_R);
+                q.put(box(s > 0 ? -0.3f : -5.2f * w, apronTo + 2, 3, s > 0 ? 5.2f * w : 0.3f, 15.6f, 4.4f), apron);
+            }
+        }
+        if (robe >= 0) {
+            // Its legs, which nobody sees while they stand.
+            q.on(s > 0 ? SHIN_L : SHIN_R).put(rod(s * 3.4f, 9, 0.5f, s * 3.5f, 3, 0.2f, 2, 1.8f), boot);
+        }
+        if (s > 0 && cloth >= 0) {
+            q.on(SEAT).put(egg(0, 29, 0, 5.9f * w, 3.6f, 4.1f * w).where((x, y, z) -> y > 26 && (robe >= 0 || !(z > 2 && Math.abs(x) < 1.6f))), cloth);
+        }
     }
 
     private void arm(int s, float w) {
@@ -264,7 +313,7 @@ final class Look {
         q.put(egg(0, 28.5f, 0, 5.4f * w, 3.6f, 3.5f * w), robe >= 0 ? robe : leg);
         if (robe >= 0) {
             float f = flare;
-            q.put(new Form((x, y, z) -> {
+            q.on(SKIRT).put(new Form((x, y, z) -> {
                 if (y > 31 || y < 1.2f) {
                     return 1;
                 }
@@ -290,7 +339,7 @@ final class Look {
         if (coat >= 0) {
             q.on(WAIST).put(egg(0, 37, 0.2f, 7 * w, 8.6f, 4.7f * w)
                     .where((x, y, z) -> y > 29 && !(z > 2 && Math.abs(x) < 1.3f + (45 - y) * 0.05f)), coat);
-            q.on(HIPS).put(new Form((x, y, z) -> {
+            q.on(SKIRT).put(new Form((x, y, z) -> {
                 float t = 30 - y;
                 if (t < 0 || y < coatTo) {
                     return 1;
@@ -327,7 +376,7 @@ final class Look {
             float ez = (y > 31 ? Math.max(4.4f * w, rz * b) : rz) + t + 0.5f;
             return Math.abs(z - ez * (float) Math.sqrt(Math.max(0, 1 - x / ex * (x / ex)))) - 0.85f;
         };
-        q.on(HIPS).put(new Form(front, -6 * w, to, 0, 6 * w, 30, 12), apron);
+        q.on(SKIRT).put(new Form(front, -6 * w, to, 0, 6 * w, 30, 12), apron);
         q.on(WAIST).put(new Form(front, -6 * w, 30, 0, 6 * w, 40.5f, 12), apron);
         for (int s = -1; s <= 1; s += 2) {
             q.put(rod(s * 3 * w, 40, 4 * w, s * 2, 46.4f, 1, 0.5f), apron);
@@ -424,6 +473,16 @@ final class Look {
             q.put(rod(x + (float) Math.cos(a) * 2, y - 2, z + (float) Math.sin(a) * 2, x + (float) Math.cos(a + 1) * 1.6f, y + 2.6f,
                     z + (float) Math.sin(a + 1) * 1.6f, 0.55f), which % 2 == 0 ? BONE : 0x2b2633);
         }
+    }
+
+    /** A bow by its grip, standing across the forearm, the string towards the elbow. */
+    private void bow(float x, float y, float z) {
+        for (int s = -1; s <= 1; s += 2) {
+            q.put(rod(x, y, z, x, y + s * 9, z - 1.6f, 0.8f, 0.6f), WOOD);
+            q.put(rod(x, y + s * 9, z - 1.6f, x, y + s * 15, z - 5, 0.6f, 0.4f), WOOD);
+            q.put(rod(x, y, z - 5.4f, x, y + s * 15, z - 5, 0.3f), WHITE);
+        }
+        q.put(rod(x, y - 1.6f, z, x, y + 1.6f, z, 1), LEATHER);
     }
 
     private void held(Held h) {
@@ -535,6 +594,114 @@ final class Look {
                     q.put(new Form((x, y, z) -> (float) Math.hypot(x - s * 16, z + 2.6f) - 3 - (y - 14) * 0.08f, s * 16 - 5, 13, -8, s * 16 + 5, 22, 3),
                             (x, y, z) -> y > 20.8f && Math.hypot(x - s * 16, z + 2.6f) < 2.8f ? 0x3f7fa8 : Math.abs(y - 16) < 0.6f ? IRON : PLANK);
                 }
+            }
+            case PAILS -> {
+                q.put(rod(-17, 46.4f, -2.6f, 17, 46.4f, -2.6f, 1.1f), WOOD);
+                for (int side = -1; side <= 1; side += 2) {
+                    int s = side;
+                    q.put(rod(s * 16, 46, -2.6f, s * 16, 24, -2.6f, 0.4f), ROPE);
+                    q.put(new Form((x, y, z) -> Math.max((float) Math.hypot(x - s * 16, z + 2.6f) - 3 - (y - 14) * 0.08f, y > 15 ? 2.2f - (float) Math.hypot(x - s * 16, z + 2.6f) : -1),
+                            s * 16 - 5, 13, -8, s * 16 + 5, 22, 3), (x, y, z) -> Math.abs(y - 16) < 0.6f ? IRON : PLANK);
+                }
+            }
+            case CATCH, MEAT -> {
+                q.put(new Form((x, y, z) -> (float) Math.hypot(x / 7.6f, (z - 11.6f) / 5) - 0.84f - (y - 28) * 0.02f, -8, 28, 5, 8, 34, 18),
+                        (x, y, z) -> (Math.floorMod((int) Math.floor(y), 2) + Math.floorMod((int) Math.floor(x + z), 2)) % 2 == 0 ? HIDE : LEATHER2);
+                for (int k = 0; k < 6; k++) {
+                    float x = -4.8f + k * 1.9f;
+                    if (h == Held.CATCH) {
+                        q.put(egg(x, 34.8f + k % 2, 11.6f, 1.1f, 1.2f, 4.6f), k % 3 == 1 ? GREY : FISH);
+                        q.put(rod(x, 35 + k % 2, 15.6f, x, 35.6f + k % 2, 17.6f, 0.4f, 1.2f), GREY);
+                    } else {
+                        q.put(egg(x, 34.8f + k % 2 * 0.8f, 10.4f + k % 3, 2, 1.6f, 2.6f), k % 3 == 1 ? 0xd9b9a0 : 0x9c3f3a);
+                    }
+                }
+            }
+            case FLOUR -> {
+                q.put(egg(-6, 46.6f, -1.4f, 4.2f, 3.6f, 8), WHITE);
+                q.put(rod(-6, 46, 6, -6, 46, 8.4f, 1.6f, 2.2f), WHITE);
+                q.put(rod(-7.4f, 46.4f, 6.4f, -4.6f, 46.4f, 6.4f, 1.3f), RED);
+            }
+            case GAME -> {
+                // A wild goat across the shoulders, its feet tied in front, and the bow slung behind it.
+                q.put(rod(-9, 46.6f, -4.2f, 9, 46.6f, -4.2f, 3.6f, 3.2f), 0x8a7458);
+                q.put(rod(9, 46.4f, -3.6f, 13, 43, -1, 2, 1.7f), 0x7a654a);
+                q.put(rod(12.4f, 44, -1, 14, 47.6f, -4, 0.7f, 0.4f), BONE);
+                for (int s = -1; s <= 1; s += 2) {
+                    q.put(rod(s * 7, 45.4f, -2, s * 3.4f, 40, 5.4f, 0.9f, 0.7f), 0x6a573f);
+                    q.put(rod(s * 9, 45.4f, -3, s * 3, 39.4f, 5.8f, 0.9f, 0.7f), 0x6a573f);
+                }
+                q.put(ball(0, 39.6f, 5.8f, 1.2f), ROPE);
+                bow(-3, 40, -8.6f);
+            }
+            case HIDE -> {
+                q.put(rod(-10, 33, 11, 10, 33, 11, 3.2f), (x, y, z) -> Sculpt.noise(x * 0.5f, y * 0.5f, z * 0.5f) > 0.55f ? CREAM : 0x8a6d4c);
+                q.put(rod(-4, 33, 11, -3, 33, 11, 3.6f), ROPE);
+                q.put(rod(3, 33, 11, 4, 33, 11, 3.6f), ROPE);
+            }
+            case SHEAF -> {
+                // Tied in the middle, the ears up over the shoulder.
+                q.put(rod(-5.6f, 34, 6, -7.6f, 58, -4, 3, 1.8f), THATCH);
+                q.put(rod(-7.4f, 55, -3, -8.4f, 64, -7, 2.6f, 3.8f), (x, y, z) -> Sculpt.hash((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)) < 0.4f ? THATCH : 0xd2b04c);
+                q.put(rod(-6.3f, 43, 2.2f, -6.6f, 45, 1.4f, 3), LEATHER2);
+            }
+            case STONE -> q.put(box(-5.6f, 28.6f, 6.4f, 5.6f, 36.4f, 15.6f), (x, y, z) -> Sculpt.noise(x * 0.4f, y * 0.4f, z * 0.4f) > 0.5f ? 0x8b8984 : 0x77746e);
+            case CASE -> {
+                q.put(box(-7, 29, 7, 7, 38.6f, 17), (x, y, z) -> Math.abs(Math.abs(x) - 4.4f) < 0.9f || y < 30 || y > 37.6f || Math.abs(y - 35) < 0.5f ? IRON : 0x5a2f2a);
+                q.put(box(-1.4f, 33.4f, 16.6f, 1.4f, 36.4f, 18), GOLD);
+            }
+            case KEG -> {
+                q.put(rod(-6.4f, 34, 11.6f, 6.4f, 34, 11.6f, 5), (x, y, z) -> Math.abs(Math.abs(x) - 4.4f) < 0.8f ? IRON : Sculpt.hash((int) Math.floor(y * 0.7f), (int) Math.floor(z * 0.7f), 2) < 0.5f ? PLANK : WOOD);
+                q.put(rod(0, 38.6f, 11.6f, 0, 39.8f, 11.6f, 1), TIMBER);
+            }
+            case CLOTH -> {
+                int[] dyes = {RED, 0x3f6f9a, OCHRE};
+                for (int k = 0; k < 3; k++) {
+                    q.put(rod(-9 + k, 30.4f + (k == 2 ? 4 : 0), k == 1 ? 14 : 9 + k, 9 - k, 30.4f + (k == 2 ? 4 : 0), k == 1 ? 14 : 9 + k, 2.4f), dyes[(k + top) % 3]);
+                }
+            }
+            case BARS -> {
+                for (int k = 0; k < 4; k++) {
+                    q.put(box(-9.4f + k % 2 * 1.6f, 47 + k / 2 * 1.6f, -16 + k, -7.8f + k % 2 * 1.6f, 48.4f + k / 2 * 1.6f, 17 - k), k == 2 ? 0x8a8f96 : IRON);
+                }
+                q.put(box(-9.8f, 46.6f, 5, -5.8f, 50.4f, 6.4f), ROPE);
+            }
+            case COIL -> {
+                // Over the shoulder and across the chest.
+                q.put(new Form((x, y, z) -> {
+                    float a = (x * 0.8f + (y - 37) * 0.6f);
+                    float b = (-x * 0.6f + (y - 37) * 0.8f);
+                    return (float) Math.hypot(Math.hypot(a / 0.92f, b * 0.78f) - 10, (Math.abs(z) - 5) * 0.8f) - 1.7f;
+                }, -14, 22, -8, 14, 52, 8), (x, y, z) -> Math.floorMod((int) Math.floor(x + y * 1.3f), 3) == 0 ? LEATHER2 : ROPE);
+            }
+            case SICKLE -> {
+                q.put(rod(-hx, 24.2f, 1, -hx, 24.2f, 6, 0.8f), WOOD);
+                for (int k = 0; k < 7; k++) {
+                    double a = -0.6 + k * 0.42;
+                    double b = a + 0.42;
+                    q.put(rod(-hx + 5 - 5 * (float) Math.cos(a), 24.2f, 8.4f + 5 * (float) Math.sin(a), -hx + 5 - 5 * (float) Math.cos(b), 24.2f, 8.4f + 5 * (float) Math.sin(b), 0.6f), IRON);
+                }
+            }
+            case CLEAVER -> {
+                q.put(rod(-hx, 24.2f, 1, -hx, 24.2f, 5, 0.8f), WOOD);
+                q.put(box(-hx - 0.5f, 21.6f, 5, -hx + 0.5f, 25.4f, 11.4f), 0x9aa0a6);
+            }
+            case PAIL -> {
+                q.put(new Form((x, y, z) -> (float) Math.hypot(x + hx, z - 1.6f) - 2.8f - (y - 13) * 0.09f, -hx - 5, 12.6f, -4, -hx + 5, 19.4f, 7),
+                        (x, y, z) -> y > 18.2f && Math.hypot(x + hx, z - 1.6f) < 2.6f ? WHITE : Math.abs(y - 15) < 0.6f ? IRON : PLANK);
+                for (int s = -1; s <= 1; s += 2) {
+                    q.put(rod(-hx, 23.4f, 1.6f, -hx, 19, 1.6f + s * 3.2f, 0.4f), IRON);
+                }
+            }
+            case BOW -> {
+                bow(hx, 24.2f, 1.8f);
+                q.put(rod(hx, 24.2f, -10, hx, 24.2f, 6, 0.35f), WOOD);
+                q.put(rod(hx, 24.2f, 6, hx, 24.2f, 8, 0.7f, 0.2f), IRON);
+            }
+            case FLAIL -> {
+                q.put(rod(0, -26, 0, 0, 12, 0, 0.7f), WOOD);
+                q.put(rod(0, 12, 0, 0, 14, 1.6f, 0.5f), LEATHER);
+                q.put(rod(0, 14, 1.6f, 0, 12, 14, 1.2f), TIMBER);
             }
             case NET -> {
                 q.put(egg(-7.4f, 44, -3, 4.4f, 6.6f, 5), (x, y, z) -> {

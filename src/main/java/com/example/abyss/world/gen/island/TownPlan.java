@@ -33,7 +33,8 @@ public final class TownPlan {
         SMITHY(10, 9), SAWMILL(18, 14), WASH_HOUSE(8, 6), BAKERY(11, 11), GRANARY(10, 12), FARM(14, 10), FIELD(28, 18), CUTTING(22, 16),
         HOUSE(10, 10), LONG_HOUSE(13, 10), SMALL_HOUSE(9, 9), TENT(7, 7),
         WAREHOUSE(12, 14), HARBOUR_OFFICE(12, 11), TAVERN(15, 13), CHANDLER(12, 11), BOAT_SHED(12, 18),
-        FISH_RACKS(12, 8), LIGHTHOUSE(10, 10);
+        FISH_RACKS(12, 8), LIGHTHOUSE(10, 10),
+        MARKET(22, 16), WELL(6, 6), MILL(18, 12), LODGE(11, 11), BUILDING_SITE(12, 13), QUARRY(14, 12);
 
         final int front;
         final int deep;
@@ -255,6 +256,10 @@ public final class TownPlan {
         List<Street> all = List.copyOf(l.streets);
         List<Street> lip = named(all, "Lip Row", "Gate Street");
         List<Tower> rope = ropeway(l, named(all, "High Street", "Port Road"), all, near(top));
+        // Where everybody comes: what the ships bring is given out by the square, and water drawn near it and near the yard.
+        first(l, Kind.MARKET, Age.PLANK, all, all, 9, near(heart));
+        first(l, Kind.WELL, Age.FIELD_STONE, all, all, 6, near(heart));
+        first(l, Kind.WELL, Age.FIELD_STONE, all, all, 6, near(top));
         first(l, Kind.INN, Age.PLASTER, lip, all, 8, near(gate));
         l.place(Kind.ASSAYER, Age.PLASTER, all, 7, near(heart));
         l.place(Kind.MAP_HOUSE, Age.FIELD_STONE, all, 7, near(heart));
@@ -267,15 +272,21 @@ public final class TownPlan {
         Plot saws = l.place(Kind.SAWMILL, Age.PLANK, all, 8, near(top));
         saws = saws == null ? l.place(Kind.SAWMILL, Age.PLANK, all, 13, near(top)) : saws;
         cutting(l, saws == null ? top : saws.door(), heart);
+        // The hunter lives where the wood begins.
+        Plot wood = l.plots.stream().filter(p -> p.kind() == Kind.CUTTING).findFirst().orElse(null);
+        first(l, Kind.LODGE, Age.PLANK, named(l.streets, "Wood Path"), all, 9, near(wood == null ? top : wood.door()));
         l.place(Kind.WASH_HOUSE, Age.PLASTER, all, 7, (x, z) -> 3 * l.toWater(x, z) - l.back(x, z) / 2);
         first(l, Kind.BAKERY, Age.PLASTER, named(all, "High Street"), all, 8, near(heart));
         l.place(Kind.GRANARY, Age.FIELD_STONE, all, 8, near(top));
+        first(l, Kind.MILL, Age.PLANK, all, all, 9, near(l.plots.getLast().kind() == Kind.GRANARY ? middle(l.plots.getLast()) : top));
+        first(l, Kind.BUILDING_SITE, Age.PLANK, all, all, 8, near(saws == null ? top : middle(saws)));
+        Plot rock = quarry(l, all, heart, top);
         for (int i = 0; i < 4; i++) {
             l.place(Kind.FARM, Age.FIELD_STONE, all, 7,
                     (x, z) -> along.at(x, z) < 25 ? Double.POSITIVE_INFINITY : near(heart).at(x, z) / 2 - Math.min(80, l.toWater(x, z)) - l.back(x, z) / 3);
         }
         for (Street s : all) {
-            houses(l, s, (x, z) -> age(l, along.at(x, z), near(heart).at(x, z), near(top).at(x, z), x, z));
+            houses(l, s, (x, z) -> rock != null && near(middle(rock)).at(x, z) < 26 ? null : age(l, along.at(x, z), near(heart).at(x, z), near(top).at(x, z), x, z));
         }
         // The top of the slope: gentle, sunny, above the smoke, by the old farms.
         for (int i = 0; i < 7; i++) {
@@ -346,6 +357,22 @@ public final class TownPlan {
     }
 
     /** Where the town fells its timber: at the edge of the nearest wood, with a path from the saws. */
+    /** Where stone is broken: with the hill behind it, the higher the better, and not under anybody's windows. */
+    private Plot quarry(Layout l, List<Street> all, Spot heart, Spot top) {
+        for (int steepest : new int[]{14, 18, 9}) {
+            Plot found = l.placeFacing(Kind.QUARRY, Age.FIELD_STONE, all, steepest, p -> {
+                double away = near(heart).at(p.middleX(), p.middleZ());
+                int behind = p.high() - p.floor();
+                return away < 60 || behind < 3 ? Double.POSITIVE_INFINITY : near(top).at(p.middleX(), p.middleZ()) / 5 - 7 * Math.min(8, behind);
+            });
+            if (found != null) {
+                return found;
+            }
+        }
+        first(l, Kind.QUARRY, Age.FIELD_STONE, all, all, 14, near(top));
+        return l.plots.getLast().kind() == Kind.QUARRY ? l.plots.getLast() : null;
+    }
+
     private void cutting(Layout l, Spot saws, Spot heart) {
         List<Plot> cutOff = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
@@ -426,6 +453,7 @@ public final class TownPlan {
         for (int i = 0; i < 4; i++) {
             l.place(Kind.WAREHOUSE, Age.PLANK, all, 9, near(quay));
         }
+        first(l, Kind.WELL, Age.FIELD_STONE, all, all, 6, near(quay));
         l.place(Kind.HARBOUR_OFFICE, Age.PLASTER, all, 7, near(quay));
         first(l, Kind.TAVERN, Age.PLASTER, all, all, 8, near(quay));
         first(l, Kind.CHANDLER, Age.PLASTER, all, all, 7, near(quay));

@@ -138,7 +138,14 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   winding as they go in; and winding tunnels a few blocks across (two 3D noises near zero, in
   clusters) in the wall's first 40 blocks from 20 down to −1,000, wider just above a ledge's
   top so more of them open onto one. They add ~0.7 ms to a chunk on the wall. Light fades into
-  them by how closed in they are (openness, in [`architecture.md`](architecture.md)).
+  them by how closed in they are (openness, in [`architecture.md`](architecture.md)). One that comes within 5 blocks of
+  the wall's face goes on through it (`wallCave`), so no thin shell is left before it.
+- **No loose rock.** The wall's and the ledges' roughness is a noise on their surface: every block behind the same bit of
+  face gets the same value (`IslandShape.wallRoughness`), so nothing stands off from the wall by itself. What caves and
+  streams still cut off is taken out: `IslandProcessor.dropCrumbs` follows each piece of rock in a chunk by the wall, into
+  the next chunks if it must, and leaves it out if it comes to fewer than 4,000 blocks that touch nothing else. It looks again
+  once streets and platforms are cut, but never takes what was built. Below −1,040 rock floats and is meant to.
+  `FloatingRockTest` looks for loose pieces in four places round the pit on three seeds.
 - Check walkability with a flood fill over standable blocks (a 1-block step up, drops of 3 at
   most) from the town slope: in seed 42 it reaches −1,452.
 - Ledges in The Edge carry a few small trees; those in Forest Depths a dense forest of big trees

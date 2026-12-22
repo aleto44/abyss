@@ -142,7 +142,7 @@ without water:
 - **Sheets** leave the lip exactly as wide as the stream, arc out up to 9 blocks, thicken from 2.5 to 6
   blocks and widen by up to 7 on each side.
 - **Springs**: only at one in four of the grottos at the back of the ledges, each as much as a stream needs.
-- Seed 42: 10 lakes, 153 waterfalls (13 of them from the town slope), 143 rapids, 32 springs, about 90,000 stream blocks.
+- Seed 42: 10 lakes, 160 waterfalls (15 of them from the town slope), 185 rapids, 32 springs, about 90,000 stream blocks.
   Twelve seeds: 10 to 16 lakes, 150 to 233 waterfalls. A map of any seed's: `./gradlew sites -Pseeds=N -Ponly=water`.
 - Kept as runs of blocks per chunk column, stamped in after the ground and trees.
 

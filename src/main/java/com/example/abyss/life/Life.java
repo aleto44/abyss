@@ -59,7 +59,7 @@ public final class Life {
         try {
             List<Mover> all = new ArrayList<>();
             Cast cast = cast(seed, all);
-            Wild wild = new Wild(seed, cast.map);
+            Wild wild = new Wild(seed, cast.map, cast.tied);
             // The shapes of all that moves: worked out here, not in the frame that first shows them.
             Beasts.all();
             Mover.Pose at = new Mover.Pose();
@@ -88,8 +88,10 @@ public final class Life {
         map.liftPaths.forEach(walks::street);
         walks.street(map.portRoad);
         Cast cast = new Cast(map, walks, seed);
-        Townsfolk.gather(cast, movers);
+        // The ships first: the work at the jetty goes by when they come.
         Ships.launch(cast, movers, seed);
+        Townsfolk.gather(cast, movers);
+        cast.settle(movers);
         return cast;
     }
 
@@ -141,7 +143,10 @@ public final class Life {
         if (!ready() || camera.y < DEEPEST) {
             return;
         }
+        // Their days are longer than the clock's hour.
+        double t = Math.rint((age - time) / 3600) * 3600 + time;
         for (Mover m : movers) {
+            m.past(t - time);
             pose.tilt = 0;
             m.at(time, pose);
             if (pose.gone) {
@@ -154,8 +159,6 @@ public final class Life {
                 models.add(instance(m));
             }
         }
-        // Their days are longer than the clock's hour.
-        double t = Math.rint((age - time) / 3600) * 3600 + time;
         for (Person p : made.people) {
             person(p, world, camera, t, dt, px, py, pz);
         }
@@ -189,6 +192,8 @@ public final class Life {
         double away = Math.sqrt(tx * tx + tz * tz);
         boolean here = Math.abs(py - moment.y) < 2.5;
         if (p.waits && dt > 0) {
+            // What time they lost they make up on the way, or the piles would change with nobody at them.
+            p.late = Math.max(0, p.late - dt * 0.08);
             // Somebody in the way is waited for, a while.
             boolean blocked = moment.doing == Doing.WALK && here && away < 1.3 && tx * Math.cos(moment.yaw) + tz * Math.sin(moment.yaw) > 0.25 && p.held < 8;
             p.held = blocked ? p.held + dt : Math.max(0, p.held - dt * 0.5f);
