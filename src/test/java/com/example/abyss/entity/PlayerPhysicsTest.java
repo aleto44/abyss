@@ -238,6 +238,9 @@ class PlayerPhysicsTest {
 
         player.stepFlySpeed(100);
         assertEquals(Player.FLY_SPEED_MAX, player.flySpeed());
+        input.sprint = true;
+        run(player, world, input, 120);
+        assertEquals(Player.FLY_FASTEST, player.vx, 1);
         player.stepFlySpeed(-100);
         assertEquals(Player.FLY_SPEED_MIN, player.flySpeed());
     }
@@ -263,7 +266,7 @@ class PlayerPhysicsTest {
         }
         Player player = new Player(0.5, 5, 5.5);
         player.flying = true;
-        player.setFlySpeed(Player.FLY_SPEED_MAX);
+        player.setFlySpeed(700);
         PlayerInput input = new PlayerInput();
         input.forward = 1;
         float before = 0;
@@ -275,7 +278,7 @@ class PlayerPhysicsTest {
         }
         assertTrue(player.x < 128, "stays in what is loaded: " + player.x);
         assertTrue(player.vx <= 60, "slowed down on the way: " + player.vx);
-        assertTrue(hardest < Player.FLY_SPEED_MAX * 0.5f, "gently: " + hardest);
+        assertTrue(hardest < 350, "gently: " + hardest);
         for (int cx = 4; cx <= 20; cx++) {
             putAir(world, cx);
         }
@@ -315,7 +318,7 @@ class PlayerPhysicsTest {
         Player player = new Player(0.5, 0.5, 0.5);
         player.flying = true;
         player.noclip = true;
-        player.setFlySpeed(Player.FLY_SPEED_MAX);
+        player.setFlySpeed(700);
         PlayerInput input = new PlayerInput();
         input.forward = 1;
         for (int i = 0; i < 60; i++) {

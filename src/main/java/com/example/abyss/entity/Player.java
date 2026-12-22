@@ -33,8 +33,10 @@ public final class Player extends Body {
     /** Flying speed at the start, and what it can be set to, in blocks per second. */
     public static final float FLY_SPEED = 14f;
     public static final float FLY_SPEED_MIN = 1f;
-    public static final float FLY_SPEED_MAX = 700f;
-    /** Sprinting flies this much faster: 60 blocks per second from {@link #FLY_SPEED}. */
+    public static final float FLY_SPEED_MAX = 3000f;
+    /** The fastest flight of all, sprinting: as fast as the quickest layers were measured to load. */
+    public static final float FLY_FASTEST = 5000f;
+    /** Sprinting flies this much faster: 60 blocks per second from {@link #FLY_SPEED}, up to {@link #FLY_FASTEST}. */
     private static final float FLY_SPRINT = 60f / 14f;
     /** How quickly the velocity follows the steering in flight, per second. */
     static final float FLY_RESPONSE = 10f;
@@ -259,7 +261,7 @@ public final class Player extends Body {
             moveZ /= length;
         }
         if (flying || noclip) {
-            float speed = input.sprint ? flySpeed * FLY_SPRINT : flySpeed;
+            float speed = input.sprint ? Math.min(flySpeed * FLY_SPRINT, FLY_FASTEST) : flySpeed;
             float targetY = (input.jump ? speed : 0) - (input.descend ? speed : 0);
             steerTo(moveX * speed, targetY, moveZ * speed, dt);
             float blend = 1f - (float) Math.exp(-dt * FLY_RESPONSE);

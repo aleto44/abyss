@@ -353,6 +353,10 @@ at 1,500 in Oceania and the Splinters, the next chunks were late in at most 1.8%
 The first seconds after starting the game are worse, until Java has compiled the generators. The flythrough, with other jobs running, twice
 each: avg 4.16 and 4.05 ms before, 3.63 and 3.75 after. The outer wall of Oceania is about 5,500 blocks out, two seconds away at this speed.
 
+The wheel then went up to 3,000 blocks/s, and Shift to 5,000. In Oceania with 4 workers, turning 180° a second at 3,000 keeps all of
+the speed (2,801 to 2,807 on average) and at 5,000 98 to 99%, with no chunk late. The 90° flicks at 5,000 keep 87 to 89%, with chunks late in 4 to 7% of
+frames. Processor use 5.3 to 9.1 cores, highest just after starting.
+
 ### The whirlpool's eruption (2026-12-21)
 
 GPU time of the frame (shadows, world, post) with and without the geyser's 74,800 cubes over the sea,

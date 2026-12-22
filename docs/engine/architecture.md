@@ -443,7 +443,7 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   and noclip (N, flying through blocks). A double tap of Space (`DoubleTap`, within 0.3 s) switches
   between flying and walking, and walking turns noclip off, so gravity and collision both apply;
   F also toggles flying. The game starts flying. The mouse wheel sets the flying speed while flying or in noclip, a
-  quarter per notch from 14 blocks/s, between 1 and 700 (`/speed n` for an exact one); Shift flies 4.3 times as fast.
+  quarter per notch from 14 blocks/s, between 1 and 3,000 (`/speed n` for an exact one); Shift flies 4.3 times as fast, up to 5,000.
   A colliding player faster than 20 blocks/s looks 0.07 seconds ahead and slows down before chunks that
   aren't loaded (`Body.brakeBeforeUnloaded`), then speeds up again as they arrive.
 - In water (`Swimming`) the player floats with the head out and swims (Space up, Ctrl down), carried

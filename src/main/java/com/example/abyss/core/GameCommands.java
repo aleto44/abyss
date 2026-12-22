@@ -93,7 +93,7 @@ final class GameCommands {
                 }, before -> before.isEmpty() ? List.of("on", "off") : List.of());
 
         commands.add("speed", List.of("flyspeed"), "/speed [blocks per second]",
-                "Shows or sets how fast you fly (mouse wheel while flying); Shift goes about four times as fast.",
+                "Shows or sets how fast you fly (mouse wheel while flying); Shift goes about four times as fast, up to 5,000.",
                 (args, out) -> {
                     Player p = game.player();
                     if (!args.isEmpty()) {
