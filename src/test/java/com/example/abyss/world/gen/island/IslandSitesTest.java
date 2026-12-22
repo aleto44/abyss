@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.island;
 import com.example.abyss.world.gen.island.IslandSites.Settlement;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 import com.example.abyss.world.gen.island.IslandSites.Tower;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("slow")
 class IslandSitesTest {
 
     private static final long[] SEEDS = {42L, 7L, -1155869325L, 431529176L, 1761283695L, 26273138L};

@@ -7,7 +7,7 @@ the generator places it, and it stays where it was put. Flowing water comes late
 
 | Block | What it is | Drawn as |
 |---|---|---|
-| `SEA` | The open sea around the island, below y = 0 | No faces: `render/OceanRenderer` draws one animated plane at sea level (waves, reflection, depth colour, foam) |
+| `SEA` | The open sea around the island, below y = 0 | No faces: `render/OceanRenderer` draws one animated plane a tenth of a block under sea level (waves, reflection, depth colour, foam). Exactly at sea level it flickered through the shore rocks and beaches whose tops are level with the sea; now those are dry, with foam at their edges |
 | `WATER` | Still water at any height: streams on ledges and in the Drain, pools, Oceania's sea | See-through faces where it meets air, with a slow ripple on top (`WorldShaders`). The top is a smooth surface, see below |
 | `BRINE` | Oceania's hot, heavy brine under its fresh water | See-through faces, including where it meets `WATER`, so diving you hit a second surface; not in `VoxelType.isWater` for that reason |
 | `FALLING_WATER` | Water falling through the air: the Drain's and Boiler's sheets | See-through faces with streaks running down them, thick and thin, at two speeds |

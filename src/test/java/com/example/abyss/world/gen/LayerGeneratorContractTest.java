@@ -2,6 +2,7 @@ package com.example.abyss.world.gen;
 
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -20,6 +21,8 @@ class LayerGeneratorContractTest {
 
     private static final long SEED = 42L;
     private static final int SIZE = VoxelData.SIZE;
+    /** Chunks looked at from the axis outwards, each way, in a wide shaft. */
+    private static final int SPREAD = 6;
 
     @Test
     void everyLayerHasAGenerator() {
@@ -86,6 +89,7 @@ class LayerGeneratorContractTest {
      * islands fill about 15%), but it is never walled off.
      */
     @Test
+    @Tag("slow")
     void shaftStaysOpenAcrossEveryLayerBoundary() {
         ProceduralGenerator generator = new ProceduralGenerator(SEED);
         Layer[] layers = Layer.values();
@@ -96,6 +100,8 @@ class LayerGeneratorContractTest {
                 float reach = 0.4f * Math.min(ShaftLight.radius(boundary + 150), ShaftLight.radius(boundary - 150));
                 int open = 0;
                 int total = 0;
+                // A wide shaft is judged by a spread of chunks: every one of Oceania's 8,000 took 100 s.
+                int every = Math.max(1, (int) (reach / (SIZE * SPREAD)));
                 java.util.Map<Integer, VoxelData> chunks = new java.util.HashMap<>();
                 for (int x = -(int) reach; x <= reach; x += 4) {
                     for (int z = -(int) reach; z <= reach; z += 4) {
@@ -104,6 +110,9 @@ class LayerGeneratorContractTest {
                         }
                         int cx = Math.floorDiv(x, SIZE);
                         int cz = Math.floorDiv(z, SIZE);
+                        if (Math.floorMod(cx, every) != 0 || Math.floorMod(cz, every) != 0) {
+                            continue;
+                        }
                         int cy = Math.floorDiv(y, SIZE);
                         VoxelData chunk = chunks.computeIfAbsent(cx * 4096 + cz, k -> generator.generateChunk(cx, cy, cz));
                         VoxelType type = chunk.getType(Math.floorMod(x, SIZE), Math.floorMod(y, SIZE), Math.floorMod(z, SIZE));

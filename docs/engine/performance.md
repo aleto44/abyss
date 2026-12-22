@@ -415,6 +415,20 @@ frame over 16.7.
 People appear 20 to 25 s after the game starts (three seeds, `Life` alone on a low-priority thread, nothing else running); most of it is
 finding ways between their places. The town stands empty until then.
 
+### Woods, timber, and a ropeway that stops (2026-12-22)
+
+`--flythrough=town` with the version before (`38e1d1b`) and with this, one run each straight after the other. The game itself was open
+beside it, so all of it is slower than the table above and only the difference says anything:
+
+| | Before: avg, p99 | After: avg, p99 |
+|---|---|---|
+| Square | 5.33, 9.00 ms | 5.78, 10.38 ms |
+| Station on the lip | 5.21, 8.42 | 5.51, 10.73 |
+| Port | 5.00, 7.80 | 5.06, 8.23 |
+
+So up to half a millisecond a frame, most of it probably the denser woods round the town. An earlier pair was thrown away: the machine was
+busier during one of its runs. To be measured again on a quiet machine.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

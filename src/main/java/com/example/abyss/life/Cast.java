@@ -38,6 +38,7 @@ final class Cast {
     final TownMap map;
     final Walks walks;
     final Random random;
+    final long seed;
     final List<Person> people = new ArrayList<>();
     /** Ways looked for and not found, for tests. */
     final List<String> lost = new ArrayList<>();
@@ -48,6 +49,7 @@ final class Cast {
     Cast(TownMap map, Walks walks, long seed) {
         this.map = map;
         this.walks = walks;
+        this.seed = seed;
         random = new Random(seed * 31 + 7);
     }
 
@@ -170,7 +172,7 @@ final class Cast {
 
     private static double pace(Held load) {
         return load == null ? 1 : switch (load) {
-            case CRATE, CHEST, SACK, PACK, YOKE, BOARDS -> 0.82;
+            case CRATE, CHEST, SACK, PACK, YOKE, BOARDS, LOG -> 0.82;
             case TRAY -> 0.7;
             default -> 0.95;
         };

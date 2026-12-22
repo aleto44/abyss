@@ -110,6 +110,17 @@ public final class Life {
         return stage;
     }
 
+    /** Where someone is at a time, x, y, z and which way they look, if nobody holds them up; null if there is nobody like that. */
+    public double[] whereIs(String role, int which, double time) {
+        for (Person p : ready() ? made.people : List.<Person>of()) {
+            if (p.role.equals(role) && which-- == 0) {
+                p.doings.at(time, moment);
+                return new double[]{moment.x, moment.y, moment.z, moment.yaw};
+            }
+        }
+        return null;
+    }
+
     /** How many there are. */
     public int people() {
         return made == null ? 0 : made.people.size();
@@ -131,6 +142,7 @@ public final class Life {
             return;
         }
         for (Mover m : movers) {
+            pose.tilt = 0;
             m.at(time, pose);
             if (pose.gone) {
                 continue;
@@ -156,6 +168,7 @@ public final class Life {
         in.y = pose.y;
         in.z = pose.z;
         in.yaw = (float) Math.toDegrees(pose.yaw);
+        in.tilt = (float) Math.toDegrees(pose.tilt);
         in.pivotX = m.pivotX;
         in.pivotY = m.pivotY;
         in.pivotZ = m.pivotZ;

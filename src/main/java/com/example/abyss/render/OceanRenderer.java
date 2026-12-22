@@ -5,7 +5,7 @@ import com.example.abyss.world.gen.island.IslandShape;
 import static org.lwjgl.opengl.GL33.*;
 
 /**
- * The sea's surface: one flat plane at sea level centred under the camera, reaching far past the
+ * The sea's surface: one flat plane just under sea level ({@link #SURFACE}) centred under the camera, reaching far past the
  * end of distant terrain so its edge sits on the horizon, drawn after the opaque terrain and before see-through blocks. Sea blocks
  * themselves have no faces.
  * <p>
@@ -166,6 +166,12 @@ public final class OceanRenderer {
     private float time;
     /** Half the side of the sea plane: far enough that its edge sits on the horizon. */
     private static final float SEA_EXTENT = 80_000f;
+    /**
+     * The plane's height: a little under the sea blocks' top. Shore rocks and beaches have tops exactly at sea level, and a
+     * plane level with them flickered through them with every turn of the camera. A tenth is off the quarter-block grid
+     * that fine blocks stand on, so nothing built in the water is level with it either.
+     */
+    private static final float SURFACE = IslandShape.SEA_LEVEL - 0.1f;
 
     /** Sets the waves' time: the world's ({@link com.example.abyss.world.air.Air}). */
     public void setTime(float seconds) {
@@ -178,7 +184,7 @@ public final class OceanRenderer {
      * @param depthTexture copy of the scene's depth so far, or 0 when there is none
      */
     void draw(Camera camera, Atmosphere atmosphere, int depthTexture) {
-        float seaY = IslandShape.SEA_LEVEL;
+        float seaY = SURFACE;
         // Nothing to see from deep in the pit; the plane is hidden behind rock anyway.
         if (camera.position.y < seaY - 1200f) {
             return;

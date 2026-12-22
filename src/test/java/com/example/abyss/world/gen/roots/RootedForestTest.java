@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.roots;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The great trees and the stone they heaved, across the three layers that draw them. */
+@Tag("slow")
 class RootedForestTest {
 
     private static final long SEED = 42L;

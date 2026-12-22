@@ -6,6 +6,7 @@ import com.example.abyss.world.gen.island.TownPlan.Place;
 import com.example.abyss.world.gen.island.TownPlan.Plan;
 import com.example.abyss.world.gen.island.TownPlan.Plot;
 import com.example.abyss.world.gen.island.TownPlan.Street;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Tag("slow")
 class TownPlanTest {
 
     private static final long[] SEEDS = {42L, 1749940626L, -1155869325L, 431529176L, 1761283695L, -953841937L};

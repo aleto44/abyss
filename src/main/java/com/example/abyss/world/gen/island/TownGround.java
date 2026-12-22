@@ -39,6 +39,8 @@ final class TownGround {
     static final byte FIELD_WALL = 7;
     /** The floor of a building on legs, over the open slope. */
     static final byte RAISED = 8;
+    /** Where trees were felled: the ground as it lies, trodden, with their stumps. */
+    static final byte STUMPS = 9;
 
     /** The most blocks of solid stone a building stands on; above that it has legs. */
     static final int FOOTING = 2;
@@ -94,6 +96,8 @@ final class TownGround {
     private final IslandWater.Hydrology water;
     private final int salt;
     private float[] height;
+    /** The highest the ground may be where the crates of the ropeway come out of the station; null without one. */
+    private float[] lane;
 
     TownGround(long seed, Place place) {
         this(seed, box(place));
@@ -104,8 +108,8 @@ final class TownGround {
                     int c = column(x, z);
                     open[c] = p.kind().open;
                     boolean edge = x == p.x() || z == p.z() || x == p.x() + p.width() - 1 || z == p.z() + p.depth() - 1;
-                    kind[c] = p.kind() == Kind.FIELD ? edge ? FIELD_WALL : FIELD : PLOT;
-                    top[c] = p.kind() == Kind.FIELD ? (short) Math.floor(ground(x, z)) : (short) p.floor();
+                    kind[c] = p.kind() == Kind.FIELD ? edge ? FIELD_WALL : FIELD : p.kind() == Kind.CUTTING ? STUMPS : PLOT;
+                    top[c] = p.kind().rough() ? (short) Math.floor(ground(x, z)) : (short) p.floor();
                 }
             }
         }
@@ -117,11 +121,12 @@ final class TownGround {
         // The square and the yard first: other doors open onto them.
         for (boolean open : new boolean[]{true, false}) {
             for (Plot p : place.plots()) {
-                if (p.kind() != Kind.FIELD && p.kind().open == open) {
+                if (!p.kind().rough() && p.kind().open == open) {
                     stand(p);
                 }
             }
         }
+        lane(place);
         banks();
         for (Site s : sites) {
             legs(s);
@@ -211,6 +216,14 @@ final class TownGround {
         for (Plot p : place.plots()) {
             grow(box, p.x(), p.z(), p.x() + p.width(), p.z() + p.depth());
         }
+        if (place.rope().size() > 1) {
+            Spot out = place.rope().getFirst().foot();
+            Spot next = place.rope().get(1).foot();
+            double t = Math.min(1, LANE / Math.max(1, out.distance(next)));
+            int x = (int) (out.x() + (next.x() - out.x()) * t);
+            int z = (int) (out.z() + (next.z() - out.z()) * t);
+            grow(box, x, z, x, z);
+        }
         return box;
     }
 
@@ -235,6 +248,7 @@ final class TownGround {
             }
         }
         height = null;
+        lane = null;
         distances = null;
         quarters = Arrays.copyOf(quarters, used);
         rail = Arrays.copyOf(rail, used);
@@ -507,7 +521,7 @@ final class TownGround {
                 int z = Math.floorDiv(j, 4);
                 int c = column(x, z);
                 // Of a column an earlier street has, only the quarters it left: or there would be a gap between the two.
-                if (d > half || c < 0 || kind[c] == PLOT || kind[c] == RAISED || kind[c] == FIELD || kind[c] == FIELD_WALL
+                if (d > half || c < 0 || kind[c] == PLOT || kind[c] == RAISED || kind[c] == FIELD || kind[c] == FIELD_WALL || kind[c] == STUMPS
                         || at[c] >= 0 && at[c] < from && quarters[at[c] + (j - z * 4) * 4 + i - x * 4] != NONE) {
                     continue;
                 }
@@ -738,6 +752,41 @@ final class TownGround {
         }
     }
 
+    /** How far from a station the ground is dug off for the crates, how wide, and how far they hang under the rope with room to spare. */
+    private static final double LANE = 34;
+    private static final double LANE_WIDE = 6;
+    private static final double HANGS = 5.5;
+
+    /** Where a station stands with its back to a slope, the crates of the ropeway come out through a cutting. */
+    private void lane(Place place) {
+        Site station = sites.stream().filter(s -> s.plot().kind() == Kind.ROPE_STATION).findFirst().orElse(null);
+        if (place.rope().size() < 2 || station == null) {
+            return;
+        }
+        lane = new float[kind.length];
+        Arrays.fill(lane, Float.MAX_VALUE);
+        IslandSites.Tower out = place.rope().getFirst();
+        IslandSites.Tower next = place.rope().get(1);
+        double far = Math.max(1, out.foot().distance(next.foot()));
+        // It may stand a step lower than was planned.
+        double from = station.floor() + TownPlan.STATION_ROPE + Ropeway.RISE;
+        double steep = (next.top() - from) / far;
+        double ux = (next.foot().x() - out.foot().x()) / far;
+        double uz = (next.foot().z() - out.foot().z()) / far;
+        // Where it leaves the station at an angle, one side of it is that much further back.
+        double back = 1.8 + Ropeway.SIDE * Math.abs(ux * station.plot().faceZ() - uz * station.plot().faceX());
+        for (int c = 0; c < lane.length; c++) {
+            double x = x0 + c % width + 0.5 - out.foot().x();
+            double z = z0 + c / width + 0.5 - out.foot().z();
+            double along = x * ux + z * uz;
+            double aside = Math.abs(-x * uz + z * ux);
+            if (along > -6 && along < Math.min(LANE, far) && aside < LANE_WIDE + BANKS) {
+                double rope = from + steep * Math.max(0, along - back);
+                lane[c] = (float) (rope - HANGS - 0.5 + Math.max(0, aside - LANE_WIDE) * BANK_SLOPE);
+            }
+        }
+    }
+
     /** Draws the ground beside streets and buildings up or down to them. */
     private void banks() {
         for (int c = 0; c < kind.length; c++) {
@@ -747,7 +796,7 @@ final class TownGround {
             int cx = c % width;
             int cz = c / width;
             float lo = -Float.MAX_VALUE;
-            float hi = Float.MAX_VALUE;
+            float hi = lane == null ? Float.MAX_VALUE : lane[c];
             for (int j = Math.max(0, cz - BANKS); j <= Math.min(depth - 1, cz + BANKS); j++) {
                 for (int i = Math.max(0, cx - BANKS); i <= Math.min(width - 1, cx + BANKS); i++) {
                     int o = j * width + i;

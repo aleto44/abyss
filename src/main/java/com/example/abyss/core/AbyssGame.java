@@ -384,6 +384,7 @@ public final class AbyssGame extends ApplicationAdapter {
             // A picture must not catch a swap between levels of detail halfway.
             renderer.setFades(false);
             capture.useGenerator(new ProceduralGenerator(SEED));
+            capture.useLife(life);
         }
     }
 

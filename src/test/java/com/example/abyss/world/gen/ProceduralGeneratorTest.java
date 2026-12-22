@@ -5,6 +5,7 @@ import com.example.abyss.world.gen.dome.DomeGenerator;
 import com.example.abyss.world.gen.source.SourceGenerator;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -79,6 +80,7 @@ class ProceduralGeneratorTest {
     }
 
     @Test
+    @Tag("slow")
     void theSplintersAreTornStoneWithAShaftThrough() {
         // Ripped apart through its thickness, but closed over the forest except for the tunnels.
         int mid = 0;

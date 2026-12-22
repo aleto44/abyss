@@ -334,7 +334,8 @@ final class LodMeshes {
         if (slots[level].containsKey(ChunkPos.pack(x, y, z))) {
             return true;
         }
-        return layout.inHole(level, x, y, z) && childrenDisplayed(level, x, y, z);
+        // Before the first frame there is no layout, and nothing is on screen.
+        return layout != null && layout.inHole(level, x, y, z) && childrenDisplayed(level, x, y, z);
     }
 
     private boolean childrenDisplayed(int level, int x, int y, int z) {

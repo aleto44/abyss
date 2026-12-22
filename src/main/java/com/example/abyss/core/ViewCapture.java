@@ -5,11 +5,13 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.gen.island.IslandSites;
 import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.Town;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.entity.Player;
+import com.example.abyss.life.Life;
 import com.example.abyss.render.RenderStats;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.gen.ProceduralGenerator;
@@ -53,7 +55,12 @@ final class ViewCapture {
          * A model ({@code Models.mushroomWalker}) standing on the ground under (x, y, z), facing
          * the camera, which stands behind and above it as for {@link #THIRD}.
          */
-        MODEL
+        MODEL,
+        /**
+         * Free, by someone at their work: x is how far in front of them, y how high over their feet, z how far to their right.
+         * Who it is comes from the name: life-with-carter-2 is the second of them.
+         */
+        WITH
     }
 
     /**
@@ -185,13 +192,51 @@ final class ViewCapture {
                 above(views, "legs-" + (stone ? "stone-" : "timber-") + ++n, p, 15, 0.5f);
             }
         }
+        shoreRocks(views);
         ways(views);
         lifts(views);
         life(views);
         inside(views, "inside-inn", TownPlan.Kind.INN);
         inside(views, "inside-house", TownPlan.Kind.HOUSE);
         inside(views, "inside-hall", TownPlan.Kind.TOWN_HALL);
+        // Up an ordinary flight of stairs, and into the tower with the winding ones.
+        TownMap map = TownMap.of(AbyssGame.SEED);
+        for (TownMap.Building b : map.all(TownPlan.Kind.INN).stream().limit(1).toList()) {
+            at(views, "inside-stairs", map, TownPlan.Kind.INN, b.front() - 24, 9, 8, b.front() - 8, 20, 8);
+        }
+        for (TownMap.Building b : map.all(TownPlan.Kind.MAP_HOUSE).stream().limit(1).toList()) {
+            at(views, "inside-tower", map, TownPlan.Kind.MAP_HOUSE, b.front() - 20, b.deep() - 10.5, 7, b.front() - 7, b.deep() - 10, 9);
+        }
         return views;
+    }
+
+    /**
+     * The shore near the port where the most ground lies exactly level with the sea, from the land side: the sea's
+     * surface once flickered through the tops of those rocks.
+     */
+    private static void shoreRocks(List<View> views) {
+        IslandShape shape = new IslandShape(AbyssGame.SEED);
+        IslandSites.Spot quay = TownMap.of(AbyssGame.SEED).site.quay();
+        int most = 0;
+        int bx = 0;
+        int bz = 0;
+        for (int x = quay.x() - 240; x < quay.x() + 240; x += 12) {
+            for (int z = quay.z() - 240; z < quay.z() + 240; z += 12) {
+                int level = 0;
+                for (int i = 0; i < 24 * 24; i += 2) {
+                    if ((int) Math.floor(shape.height(x + i % 24, z + i / 24)) == IslandShape.SEA_LEVEL - 1) {
+                        level++;
+                    }
+                }
+                if (level > most) {
+                    most = level;
+                    bx = x + 12;
+                    bz = z + 12;
+                }
+            }
+        }
+        double r = Math.hypot(bx, bz);
+        look(views, "port-rocks", bx - bx / r * 26, 20, bz - bz / r * 26, bx, 0, bz, 10);
     }
 
     /** Looks at the first building of a kind from {@code back} blocks in front of its middle and {@code up} over its floor. */
@@ -215,12 +260,15 @@ final class ViewCapture {
         at(views, "life-square", map, TownPlan.Kind.SQUARE, 62, 8, 9, 50, 50, 4);
         at(views, "life-stall", map, TownPlan.Kind.SQUARE, 26, -8, 7, 12, 14, 5);
         at(views, "life-smithy", map, TownPlan.Kind.SMITHY, 38, -4, 7, 22, 14, 4);
-        at(views, "life-sawmill", map, TownPlan.Kind.SAWMILL, 4, -10, 9, 22, 18, 5);
+        at(views, "life-sawmill", map, TownPlan.Kind.SAWMILL, 70, -10, 14, 36, 30, 8);
+        at(views, "life-timber-yard", map, TownPlan.Kind.SAWMILL, 40, -34, 22, 28, 28, 6);
+        at(views, "life-cutting", map, TownPlan.Kind.CUTTING, 44, -30, 18, 44, 40, 4);
+        at(views, "life-wall-of-names", map, TownPlan.Kind.WALL_OF_NAMES, 66, -10, 9, 34, 20, 3);
         at(views, "life-wash-house", map, TownPlan.Kind.WASH_HOUSE, 38, -8, 9, 16, 16, 4);
         at(views, "life-bakery", map, TownPlan.Kind.BAKERY, 28, 14, 7, 10, 14, 5);
         at(views, "life-inn", map, TownPlan.Kind.INN, 38, 10, 7, 18, 26, 4);
         at(views, "life-tavern", map, TownPlan.Kind.TAVERN, 38, 10, 7, 18, 26, 4);
-        at(views, "life-rope-station", map, TownPlan.Kind.ROPE_STATION, 60, -16, 9, 24, 28, 6);
+        ropeStations(views, map);
         at(views, "life-hall", map, TownPlan.Kind.TOWN_HALL, 72, 40, 7, 60, 100, 6);
         at(views, "life-hall-front", map, TownPlan.Kind.TOWN_HALL, 40, -40, 7, 72, 0, 7);
         at(views, "life-hoist", map, TownPlan.Kind.HOIST_HOUSE, 18, -18, 9, 15, 9, 4);
@@ -260,6 +308,36 @@ final class ViewCapture {
         for (Lift l : map.lifts.stream().limit(1).toList()) {
             look(views, "life-rim", l.x(-18, 6), l.topY + 9, l.z(-18, 6), l.x(90, -10), l.topY + 12, l.z(90, -10), 10);
         }
+    }
+
+    /** Both stations of the long rope, a few times while a crate stands there, from the corner next to it; and those who work far apart. */
+    private static void ropeStations(List<View> views, TownMap map) {
+        for (TownMap.Building b : map.rope == null ? List.<TownMap.Building>of() : map.all(TownPlan.Kind.ROPE_STATION)) {
+            double[] end = map.rope.end(b.inPort());
+            double[] middle = b.at(b.front() / 2.0, b.deep() / 2.0);
+            double ox = (end[0] - middle[0]) / 3.5;
+            double oz = (end[2] - middle[1]) / 3.5;
+            for (int k = 0; k < 4; k++) {
+                look(views, "life-rope-" + (b.inPort() ? "port-" : "town-") + k, end[0] + ox * 4.6 - oz * 5, b.y() + 2.6, end[2] + oz * 4.6 + ox * 5,
+                        end[0] - ox, b.y() + 1.2, end[2] - oz, (float) map.rope.every() + 2 + k * 4);
+            }
+        }
+        with(views, "carter", 4, 2.2f, 3.6f, 600);
+        with(views, "log-carter", 3, 2.6f, 4, 110);
+        with(views, "carter-2", 3, 2.4f, 3.4f, 60);
+        with(views, "lumberjack", -2.4f, 2, 2.6f, 12);
+        with(views, "lumberjack-2", -2.4f, 2, 2.6f, 40);
+        with(views, "sawyer", 1.5f, 1.6f, 5, 4);
+        with(views, "old-delver", -3, 2, 2.4f, 300);
+        with(views, "guest", 2.2f, 2, 1.8f, 10);
+        with(views, "guest-3", 2.6f, 1.8f, 1.6f, 10);
+        for (int k = 1; k <= 6; k++) {
+            with(views, "young-delver-" + k, 3.2f, 2.2f, 2.4f, 100 * k);
+        }
+    }
+
+    private static void with(List<View> views, String who, float ahead, float up, float right, float time) {
+        views.add(new View("life-with-" + who, ahead, up, right, 0, 0, Kind.WITH, time));
     }
 
     /** Towards the jetty's head from {@code along} blocks beyond it, some blocks aside. */
@@ -381,13 +459,14 @@ final class ViewCapture {
     private float[] feet;
     private int feetIndex = -1;
     private ProceduralGenerator generator;
+    private Life life;
     private final Map<Long, VoxelData> chunks = new HashMap<>();
     private float elapsed;
     private int stableFrames;
     private boolean failed;
 
     ViewCapture(List<View> views, Path outDir, Path baselineDir) {
-        this.views = views;
+        this.views = new ArrayList<>(views);
         this.outDir = outDir;
         this.baselineDir = baselineDir;
     }
@@ -421,13 +500,43 @@ final class ViewCapture {
         return views.get(index).time();
     }
 
+    /** Those to look at in {@link Kind#WITH} views. */
+    void useLife(Life life) {
+        this.life = life;
+    }
+
+    /** The current view, once the people are there to be looked at, as one from a fixed place. */
+    private View met(View view) {
+        String who = view.name().substring("life-with-".length());
+        int which = 0;
+        if (Character.isDigit(who.charAt(who.length() - 1))) {
+            which = who.charAt(who.length() - 1) - '1';
+            who = who.substring(0, who.length() - 2);
+        }
+        double[] at = life.whereIs(who.replace('-', ' '), which, view.time());
+        if (at == null) {
+            System.out.printf("[capture] %s: nobody like that%n", view.name());
+            return new View(view.name(), 0, 200, 0, 0, 0);
+        }
+        double cos = Math.cos(at[3]);
+        double sin = Math.sin(at[3]);
+        List<View> out = new ArrayList<>();
+        look(out, view.name(), at[0] + cos * view.x() - sin * view.z(), at[1] + view.y(), at[2] + sin * view.x() + cos * view.z(), at[0], at[1] + 0.9, at[2], view.time());
+        return out.getFirst();
+    }
+
     /** Puts the player at the current view; call every frame before streaming. */
     void placePlayer(Player player) {
+        if (views.get(index).kind() == Kind.WITH && life != null && life.ready()) {
+            views.set(index, met(views.get(index)));
+        }
         View view = views.get(index);
         player.flying = true;
         player.noclip = true;
         if (view.kind() == Kind.FREE) {
             player.teleport(view.x(), view.y(), view.z());
+        } else if (view.kind() == Kind.WITH) {
+            player.teleport(0, 200, 0); // until they are there
         } else {
             if (feetIndex != index) {
                 feet = ground(view);

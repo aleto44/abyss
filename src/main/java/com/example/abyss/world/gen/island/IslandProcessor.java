@@ -9,6 +9,9 @@ import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.gen.FineShapes;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Fills every block above {@link IslandShape#FLOOR_Y} from the {@link IslandShape}: ground,
  * pit, sea and trees: the generator of the Surface, The Edge and Forest Depths. Chunks come from
@@ -31,7 +34,7 @@ public final class IslandProcessor implements LayerGenerator {
 
     private static final int SIZE = VoxelData.SIZE;
     private static final int TREE_CELL = 7;
-    private static final float TREE_MAX_CHANCE = 0.55f;
+    private static final float TREE_MAX_CHANCE = 0.88f;
     /** The coarsest voxels single trees show in; past it a forest is a canopy in whole voxels. */
     private static final int TREE_MAX_STRIDE = 16;
     /** Furthest behind the pit's mean wall that the pit changes anything: its grottos. */
@@ -359,13 +362,10 @@ public final class IslandProcessor implements LayerGenerator {
         float trees = 0f;
         boolean land = c.top >= IslandShape.SEA_LEVEL + 3 && !c.rocky;
         if (land && c.r > c.pitR + 25f) {
-            trees = shape.forest(x, z)
+            trees = shape.forest(x, z, c.r < c.pitR + IslandShape.RING_WIDTH)
                     * (1f - IslandShape.smoothstep(0.35f, 0.6f, c.slope))
                     * IslandShape.smoothstep(3f, 9f, c.top)
                     * (1f - IslandShape.smoothstep(420f, 520f, c.top));
-            if (c.r < c.pitR + IslandShape.RING_WIDTH) {
-                trees *= 0.35f; // the ring stays fairly open for the town
-            }
         }
         c.trees = trees;
     }
@@ -576,7 +576,7 @@ public final class IslandProcessor implements LayerGenerator {
     // ------------------------------------------------------------------ trees
 
     private void placeTrees(byte[] blocks, int baseX, int baseY, int baseZ) {
-        int reach = 4;
+        int reach = 7;
         int c0x = Math.floorDiv(baseX - reach, TREE_CELL);
         int c1x = Math.floorDiv(baseX + SIZE - 1 + reach, TREE_CELL);
         int c0z = Math.floorDiv(baseZ - reach, TREE_CELL);
@@ -597,12 +597,79 @@ public final class IslandProcessor implements LayerGenerator {
                 if (water != null && water.touches(px, c.top, pz) || felled(px, c.top, pz)) {
                     continue; // in the water or on its bank, or in town
                 }
-                int trunk = 4 + (hash >>> 25) % 4;
-                float radius = 2.3f + ((hash >>> 28) & 3) * 0.45f;
-                drawTree(blocks, baseX, baseY, baseZ, px, c.top, pz, trunk, 1, radius, hash);
+                boolean fir = fir(hash, px, c.top, pz);
+                drawTree(blocks, baseX, baseY, baseZ, px, c.top, pz, woodTrunk(hash, c.trees, fir), woodThickness(hash, c.trees, fir),
+                        woodCrown(hash, c.trees, fir), fir, hash);
             }
         }
         placeLedgeTrees(blocks, baseX, baseY, baseZ);
+    }
+
+    /** Whether a tree of the surface is a fir: up where it is cold, sooner in some places than in others. */
+    private boolean fir(int hash, int x, int ground, int z) {
+        int patch = IslandShape.mix(seed, Math.floorDiv(x, 48), Math.floorDiv(z, 48)) >>> 9 & 63;
+        return IslandShape.smoothstep(120f, 230f, ground + patch - 32) > (hash >>> 7 & 63) / 64f;
+    }
+
+    /** How far into a wood a tree stands, 0 at the edge and out in the open: they crowd each other up in there. */
+    private static float crowded(float trees) {
+        return IslandShape.smoothstep(0.3f, 0.95f, trees);
+    }
+
+    /** One of the few in a wood that are far older than the rest. */
+    private static boolean old(int hash, float trees, boolean fir) {
+        return !fir && trees > 0.6f && (hash >>> 2 & 31) == 0;
+    }
+
+    private static int woodTrunk(int hash, float trees, boolean fir) {
+        int by = Math.round(5 * crowded(trees));
+        return fir ? 9 + (hash >>> 25) % 6 + by : 4 + (hash >>> 25) % 4 + (old(hash, trees, false) ? 8 : by);
+    }
+
+    private static int woodThickness(int hash, float trees, boolean fir) {
+        return old(hash, trees, fir) ? 2 : 1;
+    }
+
+    private static float woodCrown(int hash, float trees, boolean fir) {
+        float more = ((hash >>> 28) & 3) * 0.45f;
+        return fir ? 2.3f + 0.6f * more + 0.6f * crowded(trees) : 2.3f + more + (old(hash, trees, false) ? 2.6f : 0.9f * crowded(trees));
+    }
+
+    /** Where a fir's branches start and end over the ground. */
+    private static final int SKIRT = 3;
+
+    /** How wide a fir is at a height over the ground, for how tall it is, in tiers that hang over the ones below. */
+    private static float firWidth(float up, int trunk, float radius, boolean tiers) {
+        float t = (up - SKIRT) / (trunk + 2f - SKIRT);
+        if (t < 0 || t > 1) {
+            return 0;
+        }
+        float tier = (up - SKIRT) / 2.7f;
+        float wide = radius * (1 - t) * (tiers ? 1.12f - 0.4f * (tier - (float) Math.floor(tier)) : 0.95f) + 0.3f;
+        return up <= trunk ? Math.max(wide, 1.05f) : wide; // no bare trunk under the tip
+    }
+
+    /** Every tree of the surface that stands within a square: x, the ground it is on, z, how tall its trunk is, how thick. */
+    public static List<int[]> trees(long seed, int x0, int z0, int x1, int z1) {
+        IslandProcessor p = new IslandProcessor(seed);
+        List<int[]> out = new ArrayList<>();
+        for (int cz = Math.floorDiv(z0, TREE_CELL); cz <= Math.floorDiv(z1, TREE_CELL); cz++) {
+            for (int cx = Math.floorDiv(x0, TREE_CELL); cx <= Math.floorDiv(x1, TREE_CELL); cx++) {
+                int hash = IslandShape.mix(p.seed, cx, cz);
+                int px = cx * TREE_CELL + (hash >>> 4) % TREE_CELL;
+                int pz = cz * TREE_CELL + (hash >>> 12) % TREE_CELL;
+                if (px < x0 || pz < z0 || px > x1 || pz > z1) {
+                    continue;
+                }
+                Column c = p.column(px, pz);
+                float chance = ((hash >>> 20) & 1023) / 1023f;
+                if (chance < c.trees * TREE_MAX_CHANCE && !p.water.touches(px, c.top, pz) && !p.felled(px, c.top, pz)) {
+                    boolean fir = p.fir(hash, px, c.top, pz);
+                    out.add(new int[]{px, c.top, pz, woodTrunk(hash, c.trees, fir), woodThickness(hash, c.trees, fir)});
+                }
+            }
+        }
+        return out;
     }
 
     /**
@@ -652,7 +719,7 @@ public final class IslandProcessor implements LayerGenerator {
                     }
                     float deep = depthInForest(ground);
                     drawTree(blocks, baseX, baseY, baseZ, px, ground, pz, ledgeTrunk(hash, forest, deep),
-                            ledgeThickness(hash, forest, deep), ledgeCrown(hash, forest, deep), hash);
+                            ledgeThickness(hash, forest, deep), ledgeCrown(hash, forest, deep), false, hash);
                 }
             }
         }
@@ -702,7 +769,7 @@ public final class IslandProcessor implements LayerGenerator {
      * ({@link FineShapes}); and a ragged round crown.
      */
     private static void drawTree(byte[] blocks, int baseX, int baseY, int baseZ, int px, int ground, int pz,
-                                 int trunk, int thick, float radius, int hash) {
+                                 int trunk, int thick, float radius, boolean fir, int hash) {
         int crownY = ground + trunk;
         if (ground - 2 > baseY + SIZE - 1 || crownY + radius + 1 < baseY) {
             return;
@@ -742,6 +809,20 @@ public final class IslandProcessor implements LayerGenerator {
             }
         }
         int ri = (int) Math.ceil(radius);
+        if (fir) {
+            for (int up = SKIRT; up <= trunk + 2; up++) {
+                float wide = firWidth(up, trunk, radius, true);
+                for (int dz = -ri; dz <= ri; dz++) {
+                    for (int dx = -ri; dx <= ri; dx++) {
+                        float d = (float) Math.sqrt(dx * dx + dz * dz) / wide;
+                        if (d <= 1f && !(d > 0.7f && wide > 1.4f && up <= trunk && (IslandShape.mix(hash, dx * 31 + dz, up) & 3) == 0)) {
+                            set(blocks, px + dx - baseX, ground + up - baseY, pz + dz - baseZ, VoxelType.LEAVES, false);
+                        }
+                    }
+                }
+            }
+            return;
+        }
         float ry = radius * 0.85f;
         for (int dy = -ri; dy <= ri; dy++) {
             for (int dz = -ri; dz <= ri; dz++) {
@@ -789,10 +870,11 @@ public final class IslandProcessor implements LayerGenerator {
                     int px = cx * TREE_CELL + (hash >>> 4) % TREE_CELL;
                     int pz = cz * TREE_CELL + (hash >>> 12) % TREE_CELL;
                     Column c = distantColumn(px, pz, ox, oz, stride, n);
-                    if (chance < c.trees * TREE_MAX_CHANCE && c.top <= y1 + stride && c.top >= y0 - stride - 16
+                    if (chance < c.trees * TREE_MAX_CHANCE && c.top <= y1 + stride && c.top >= y0 - stride - 30
                             && (water == null || !water.touches(px, c.top, pz)) && !felled(px, c.top, pz)) {
-                        distantTree(out, ox, oy, oz, stride, n, fromRow, toRow, px, c.top, pz, 4 + (hash >>> 25) % 4, 1,
-                                2.3f + ((hash >>> 28) & 3) * 0.45f, IslandShape.mix(hash, 1));
+                        boolean fir = fir(hash, px, c.top, pz);
+                        distantTree(out, ox, oy, oz, stride, n, fromRow, toRow, px, c.top, pz, woodTrunk(hash, c.trees, fir),
+                                woodThickness(hash, c.trees, fir), woodCrown(hash, c.trees, fir), fir, IslandShape.mix(hash, 1));
                     }
                 }
                 float roll = ((ledgeHash >>> 20) & 1023) / 1023f;
@@ -819,7 +901,7 @@ public final class IslandProcessor implements LayerGenerator {
                     }
                     float deep = depthInForest(ground);
                     distantTree(out, ox, oy, oz, stride, n, fromRow, toRow, px, ground, pz, ledgeTrunk(ledgeHash, forest, deep),
-                            ledgeThickness(ledgeHash, forest, deep), ledgeCrown(ledgeHash, forest, deep),
+                            ledgeThickness(ledgeHash, forest, deep), ledgeCrown(ledgeHash, forest, deep), false,
                             IslandShape.mix(ledgeHash, 1));
                 }
             }
@@ -865,10 +947,11 @@ public final class IslandProcessor implements LayerGenerator {
 
     /** One tree in distant voxels. */
     private static void distantTree(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow,
-                                    int px, int ground, int pz, int trunk, int thick, float radius, int hash) {
-        int crownY = ground + trunk;
+                                    int px, int ground, int pz, int trunk, int thick, float radius, boolean fir, int hash) {
+        // A fir's crown is a cone from its skirt to its tip; its middle is lower down than a round one's.
+        float ry = fir ? (trunk + 2f - SKIRT) / 2 : radius * 0.85f;
+        float crownY = fir ? ground + SKIRT + ry : ground + trunk;
         float r = radius;
-        float ry = radius * 0.85f;
         int nn = n * n;
         int half = stride / 2;
         int an = Math.floorDiv(px - (ox - half), stride);
@@ -889,6 +972,11 @@ public final class IslandProcessor implements LayerGenerator {
                     float dx = (ox + a * stride - px) / r;
                     int i = row * nn + b * n + a;
                     float d = dx * dx + dy * dy + dz * dz;
+                    if (fir) {
+                        // Its narrow top would fall between the voxels' middles.
+                        float wide = Math.max(firWidth(oy + row * stride - ground, trunk, radius, false), Math.min(2, stride / 2)) / r;
+                        d = (dx * dx + dz * dz) / Math.max(1e-4f, wide * wide);
+                    }
                     if (d <= 1f && (d <= 0.45f || (IslandShape.mix(hash, a * 31 + b, row) & 3) != 0) && out[i] == air) {
                         out[i] = VoxelType.LEAVES.id();
                     }
@@ -898,10 +986,17 @@ public final class IslandProcessor implements LayerGenerator {
         if (!inGrid) {
             return;
         }
+        // The upper half of a fir is thinner than a voxel, and lies between their middles.
+        for (int row = row0; fir && row <= row1; row++) {
+            int i = row * nn + bn * n + an;
+            if (out[i] == air && 4 * firWidth(oy + row * stride - ground, trunk, radius, false) >= stride) {
+                out[i] = VoxelType.LEAVES.id();
+            }
+        }
         // Voxels about as big as crowns: a tree has the one its crown's middle is in as often as the
         // crown would fill it seen from above, so there is as much forest and as many gaps in it.
         if (((hash >>> 3) & 1023) / 1023f * stride * stride < 3.14159f * radius * radius) {
-            int row = Math.floorDiv(crownY - (oy - half), stride);
+            int row = Math.floorDiv(Math.round(crownY) - (oy - half), stride);
             if (row >= fromRow && row < toRow) {
                 int i = row * nn + bn * n + an;
                 if (out[i] == air || out[i] == VoxelType.GRASS.id()) {
