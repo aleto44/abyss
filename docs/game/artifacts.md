@@ -30,9 +30,8 @@ Since 2026-12-22 every artifact under "kept" below lies somewhere in the abyss, 
 - **An augment** is put on by holding the right button for 2.6 seconds, and letting go stops it. It then grows in over three
   game days (an hour of play), and shows on the body as it does.
 - **Known** by using it, or from the assayer in town, who looks at one for 25 coins.
-- **The leader** buys them through his scribe in the hall, as a "?" too, though he gives a quarter more for one that is known.
-- **Not working yet:** the Early Map, Ember Heart (nothing is hot yet) and Brine Gills (nobody runs out of breath yet). They can be found, carried and sold, and the two
-  augments grow in.
+- **The leader** buys them, himself or through his clerks, as a "?" too, though he gives a quarter more for one that is known ([`economy.md`](economy.md#built)).
+- **Not working yet:** the Early Map. It can be found, carried and sold.
 
 `/finds go` takes you to the nearest one, `/item NAME` puts one in your hands, `/wear NAME [0-100]` puts one into your body.
 

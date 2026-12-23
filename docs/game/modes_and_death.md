@@ -1,8 +1,8 @@
 # Game modes, death and co-op
 
 What a player loses when they die, how they come back, and how players look after each other. Design intent from the
-2026-12-21 workshop and Alex's decisions of 2026-12-22, subject to change: none of it is built. For now, whoever is
-brought down wakes at the edge of town with everything but what was in their hands, and less what they owed if it was the town that did it.
+2026-12-21 workshop and Alex's decisions of 2026-12-22, subject to change; what stands in the game is under [Built](#built). Whoever the guards
+bring down isn't dead: they wake at the edge of town with everything but what was in their hands, less what they owed.
 
 ## The blood relic
 
@@ -102,7 +102,7 @@ split-up group has learned meets when they do. A delver who lost it all learns i
 
 ## The master book
 
-A book is kept in the village, one for the world. A delver back at the top writes what they know
+A book is kept in the village, in the delvers' house, one for the world. A delver back at the top writes what they know
 into it, and any delver can copy from it into their own. What is written there survives any death,
 so dying only loses what was learned since the last trip up.
 
@@ -114,11 +114,23 @@ buries a body slowly, so a late trip means digging, but nothing on it is ever lo
 works because no obstacle has only one way past it ([`artifacts.md`](artifacts.md#the-sandbox)), so
 losing an augment never makes a place impossible to reach again.
 
+## Built
+
+Since 2026-12-23: Normal, for one player.
+
+- **The town's relic** stands in a chamber of its own behind the delvers' house ([`town.md`](town.md#the-delvers-house)), set apart and well kept, because being made again is nothing anyone wants. Everyone is linked to it from the start; giving it the drop of blood waits for the first minutes of the game to be told.
+- **Dying.** The view goes outside the body, which falls over and stays with everything: hands, hooks, bag, coins and what was worn over the augments. Then the abyss is shown cut open, lit only where you have been, with
+  a drop at every place you can wake, how deep each is, and where the body lies. You choose one and the view falls to it.
+- **Being made** takes five seconds: the body grows cube by cube from the heart outwards, inside the relic, and steps out with the helmet, an empty bag, the augments and nothing hurt.
+- **A portable relic** is set down with a right click, given a drop of blood with E, and roots in 20 minutes of play, wherever it stands: in a base or not, watched or not. Its legs sink into the ground as it does. Only then is it a
+  drop on the map. Taken up, or if the ground under it goes, it sleeps and has to root again; the blood stays in it. The hall's store has one a day ([`economy.md`](economy.md#built)).
+- **The master book** lies in the delvers' house ([`knowledge.md`](knowledge.md#built)). In Normal nobody loses their own, so it is of use once there are friends, or Hard.
+- **The body waits** for good, however many there are. Looked at, it opens like a chest (E), and R takes back all there is room for. Clothes and hooked things go back where they were. Nothing grows over it yet.
+
 ## Open
 
-- How long rooting takes.
-- Whether time spent rooting counts while nobody is near, or while everyone is asleep or away.
-- What a portable relic costs, how rare it is, and whether the abyss can grow over one or a creature break it. Proposed: it can, like
+- Whether 20 minutes is right for rooting, and whether time counts while everyone is asleep or away.
+- What a portable relic costs (now 2,500 coins, one a day), and whether the abyss can grow over one or a creature break it. Proposed: it can, like
   anything left down there, so where the camp stands matters; its drop then goes out on the map.
 - What a delver wakes in: proposed, the helmet and an empty bag, for both are made again with the body. Things worn over the augments
   stay with the old body like everything else (proposed).

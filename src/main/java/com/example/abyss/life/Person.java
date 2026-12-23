@@ -2,6 +2,7 @@ package com.example.abyss.life;
 
 import com.example.abyss.item.Bag;
 import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
 import com.example.abyss.life.Actor.Doing;
 import com.example.abyss.life.Look.Held;
 
@@ -53,6 +54,9 @@ public final class Person {
     /** Who they are talking with, standing where they are in their day. */
     Visitor talk;
     double speaks;
+    /** What they were last given to eat, and when, by the world's age: only the leader eats what he buys. */
+    Kind fed;
+    double fedAt;
     /** What somebody did to them that nobody else has seen: the town hears of it once they are safe. */
     Visitor told;
     float anger;
@@ -141,6 +145,20 @@ public final class Person {
         return off() && soul.mode == Soul.Mode.WORK && soul.stance.doing == Doing.HAMMER;
     }
 
+    /** Whether they are the town's leader, who never stirs from his seat: nothing takes him out of his day, and nothing hurts him that anybody has. */
+    public boolean isLeader() {
+        return look.throned;
+    }
+
+    /** How much room they take up for whoever looks at them: how far to each side of their middle, and how high, in blocks. */
+    public double wide() {
+        return look.throned ? 1.4 : 0.36;
+    }
+
+    public double tall() {
+        return look.throned ? 3.2 : isChild() ? 1.3 : 1.9;
+    }
+
     public boolean isChild() {
         return role.equals("child");
     }
@@ -157,7 +175,7 @@ public final class Person {
 
     /** What is in their hands, or null. */
     public Item holds() {
-        return holding == null || holding == lacks ? null : new Item(Things.kind(holding), 1, role);
+        return holding == null || holding == lacks || holding.shown() ? null : new Item(Things.kind(holding), 1, role);
     }
 
     public List<Item> hooks() {
@@ -174,7 +192,15 @@ public final class Person {
 
     /** What they are called. Whoever takes a dead one's place has a name of their own. */
     public String name() {
+        if (look.throned) {
+            return "The leader";
+        }
         return NAMES[Math.floorMod(id.hashCode() * 31 + before * 17, NAMES.length)];
+    }
+
+    /** Name and trade, as whoever looks at them is told. */
+    public String called() {
+        return look.throned ? name() : name() + ", " + role;
     }
 
     /** One of those who walk round a post pushing its bars: along with it while it turns, at rest while it stands. */

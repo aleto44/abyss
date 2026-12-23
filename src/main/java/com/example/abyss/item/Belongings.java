@@ -1,7 +1,13 @@
 package com.example.abyss.item;
 
+import com.example.abyss.world.gen.Layer;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInput;
+import java.io.DataInputStream;
 import java.io.DataOutput;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -32,7 +38,10 @@ public final class Belongings {
     /** What has been put on, and how old the world was then. For good. */
     private final Map<Kind, Double> grown = new EnumMap<>(Kind.class);
     private final Set<Kind> known = EnumSet.noneOf(Kind.class);
-    public float health = Numbers.HEALTH;
+    /** What is wrong with their body. */
+    public final Injuries injuries = new Injuries();
+    /** Their material for building. */
+    public final Pouch pouch = new Pouch();
 
     /** Hollow through the chest, a bag has more rows. */
     private void refit() {
@@ -301,6 +310,11 @@ public final class Belongings {
         return since == null ? 0 : (float) Math.clamp(0.12 + 0.88 * (age - since) / (Numbers.GROWS_DAYS * 1200), 0, 1);
     }
 
+    /** How far two of them have grown together, from 0 to 1. */
+    public float growth(Pair p, double age) {
+        return Pair.joined(growth(p.a, age), growth(p.b, age));
+    }
+
     // ------------------------------------------------------------------ what they know
 
     public boolean knows(Kind k) {
@@ -312,10 +326,29 @@ public final class Belongings {
         return k.artifact() && known.add(k);
     }
 
+    /** How deep they have been, as a height; and in which layers. */
+    private double deepest;
+    private final Set<Layer> layers = EnumSet.noneOf(Layer.class);
+
+    /** They are somewhere now. True if they have never been in that layer. */
+    public boolean been(double y) {
+        deepest = Math.min(deepest, y);
+        return layers.add(Layer.forY((int) Math.floor(y)));
+    }
+
+    public boolean been(Layer l) {
+        return layers.contains(l);
+    }
+
+    public double deepest() {
+        return deepest;
+    }
+
     // ------------------------------------------------------------------ keeping
 
-    /** Marks how it is written: at first a save began with how many things are in the bag. */
-    private static final int WRITTEN = Integer.MIN_VALUE;
+    /** Marks how it is written: at first a save began with how many things are in the bag; then it had a number for their health, where their injuries are now. */
+    private static final int HEALTHY = Integer.MIN_VALUE;
+    private static final int WRITTEN = HEALTHY + 1;
 
     public void write(DataOutput out) throws IOException {
         out.writeInt(WRITTEN);
@@ -329,7 +362,7 @@ public final class Belongings {
         for (Kind k : known) {
             out.writeUTF(k.name());
         }
-        out.writeFloat(health);
+        injuries.write(out);
         bag.write(out);
         write(out, hooks);
         List<Item> held = new ArrayList<>();
@@ -340,6 +373,45 @@ public final class Belongings {
         }
         write(out, held);
         write(out, clothes.values());
+        more(out, "been", o -> {
+            o.writeDouble(deepest);
+            o.writeInt(layers.size());
+            for (Layer l : layers) {
+                o.writeUTF(l.name());
+            }
+        });
+        more(out, "pouch", pouch::write);
+        out.writeUTF("");
+    }
+
+    /** What came to be saved later: each with its name and its length, so that a game that doesn't know it goes past it. */
+    private interface More {
+        void to(DataOutputStream out) throws IOException;
+    }
+
+    private static void more(DataOutput out, String name, More what) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        what.to(new DataOutputStream(bytes));
+        out.writeUTF(name);
+        out.writeInt(bytes.size());
+        out.write(bytes.toByteArray());
+    }
+
+    private void more(DataInput all) throws IOException {
+        for (String name = all.readUTF(); !name.isEmpty(); name = all.readUTF()) {
+            byte[] bytes = new byte[all.readInt()];
+            all.readFully(bytes);
+            DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
+            if (name.equals("been")) {
+                deepest = in.readDouble();
+                for (int n = in.readInt(); n > 0; n--) {
+                    String l = in.readUTF();
+                    java.util.Arrays.stream(Layer.values()).filter(i -> i.name().equals(l)).forEach(layers::add);
+                }
+            } else if (name.equals("pouch")) {
+                pouch.read(in);
+            }
+        }
     }
 
     private static void write(DataOutput out, Collection<Item> items) throws IOException {
@@ -349,7 +421,7 @@ public final class Belongings {
         }
     }
 
-    private static List<Item> items(DataInput in, int count) throws IOException {
+    static List<Item> items(DataInput in, int count) throws IOException {
         List<Item> out = new ArrayList<>();
         for (int n = count; n > 0; n--) {
             Item i = Item.read(in);
@@ -365,16 +437,16 @@ public final class Belongings {
         hooks.clear();
         clothes.clear();
         lifted = null;
-        if (first != WRITTEN) {
+        if (first != WRITTEN && first != HEALTHY) {
             List<Item> loose = items(in, first);
             hooks.addAll(items(in, in.readInt()));
             hand = in.readBoolean() ? Item.read(in) : null;
-            become(in);
+            become(in, false);
             bag.empty();
             loose.forEach(bag::put);
             return;
         }
-        become(in);
+        become(in, first == WRITTEN);
         bag.read(in);
         hooks.addAll(items(in, in.readInt()));
         List<Item> held = items(in, in.readInt());
@@ -385,9 +457,12 @@ public final class Belongings {
                 clothes.put(i.kind().part, i);
             }
         }
+        if (first == WRITTEN) {
+            more(in);
+        }
     }
 
-    private void become(DataInput in) throws IOException {
+    private void become(DataInput in, boolean injured) throws IOException {
         for (int n = in.readInt(); n > 0; n--) {
             Kind k = Kind.named(in.readUTF());
             double since = in.readDouble();
@@ -401,7 +476,11 @@ public final class Belongings {
                 known.add(k);
             }
         }
-        health = in.readFloat();
+        if (injured) {
+            injuries.read(in);
+        } else {
+            injuries.were(in.readFloat());
+        }
         refit();
     }
 }

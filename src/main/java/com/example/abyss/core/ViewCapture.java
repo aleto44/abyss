@@ -147,6 +147,23 @@ final class ViewCapture {
                 new View("hands-lantern", 0, -436, 870, 30, -4, Kind.HANDS),
                 new View("hands-pick", 0, -436, 870, 200, -4, Kind.HANDS),
                 new View("hands-crate", 0, -436, 870, 30, -4, Kind.HANDS),
+                // The knowledge book, as it fills: nothing in it, after a few trips, with all there is; layers, tools, and the pen at work.
+                new View("book-empty", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-trips", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-many", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-rare", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-tools", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-layer", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-writing", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-striking", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-pairs", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-creatures", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-deep", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-behind", 0, -436, 870, 30, -14, Kind.HANDS),
+                // A lantern in a cave and the same cave without; a rope tied to a peg, over an edge.
+                new View("hands-dark", 47.8f, -3264, 85.6f, 87, -4, Kind.HANDS),
+                new View("hands-lamp", 47.8f, -3264, 85.6f, 87, -4, Kind.HANDS),
+                new View("hands-rope", -932.6f, -651.3f, -328.2f, -28, -42, Kind.HANDS),
                 new View("hands-close", 0, -436, 870, 30, -4, Kind.HANDS),
                 new View("hands-bag", 0, -436, 870, 30, -8, Kind.HANDS),
                 new View("hands-behind", 0, -436, 870, 30, -14, Kind.HANDS),
@@ -192,6 +209,7 @@ final class ViewCapture {
         waterViews(views);
         views.addAll(townViews());
         views.addAll(TownScenes.views());
+        views.addAll(BaseScenes.views());
         return views;
     }
 
@@ -269,6 +287,7 @@ final class ViewCapture {
         inside(views, "inside-inn", TownPlan.Kind.INN);
         inside(views, "inside-house", TownPlan.Kind.HOUSE);
         inside(views, "inside-hall", TownPlan.Kind.TOWN_HALL);
+        headquarters(views);
         // Up an ordinary flight of stairs, and into the tower with the winding ones.
         TownMap map = TownMap.of(AbyssGame.SEED);
         for (TownMap.Building b : map.all(TownPlan.Kind.INN).stream().limit(1).toList()) {
@@ -341,6 +360,19 @@ final class ViewCapture {
         ropeStations(views, map);
         at(views, "life-hall", map, TownPlan.Kind.TOWN_HALL, 72, 40, 7, 60, 100, 6);
         at(views, "life-hall-front", map, TownPlan.Kind.TOWN_HALL, 40, -40, 7, 72, 0, 7);
+        for (TownMap.Building b : map.all(TownPlan.Kind.TOWN_HALL).stream().limit(1).toList()) {
+            // Before the seat; from the door; and behind the curtain, along what there is of him.
+            double cx = b.front() / 2.0;
+            at(views, "life-leader", map, TownPlan.Kind.TOWN_HALL, cx - 5, 72, 15, cx, 92, 13);
+            at(views, "life-leader-side", map, TownPlan.Kind.TOWN_HALL, cx + 15, 80, 16, cx, 93, 13);
+            at(views, "town-hall-roots", map, TownPlan.Kind.TOWN_HALL, -26, 84, 40, -2, 122, 8);
+            at(views, "life-throne", map, TownPlan.Kind.TOWN_HALL, cx, 30, 10, cx, 92, 12);
+            List<double[]> eyes = map.eyes;
+            double[] in = b.at(cx + 42, 118);
+            double[] mid = b.at(cx - 6, 150);
+            double y = eyes.stream().mapToDouble(e -> e[1]).min().orElse(b.y()) + 0.4;
+            look(views, "inside-behind", in[0], y, in[1], mid[0], y + 1.5, mid[1], 10);
+        }
         at(views, "life-hoist", map, TownPlan.Kind.HOIST_HOUSE, 18, -18, 9, 15, 9, 4);
         at(views, "life-field", map, TownPlan.Kind.FIELD, 74, 20, 14, 58, 37, 9);
         at(views, "life-boat-shed", map, TownPlan.Kind.BOAT_SHED, 40, 0, 9, 14, 36, 6);
@@ -452,6 +484,27 @@ final class ViewCapture {
         double x = map.site.mooring().x();
         double z = map.site.mooring().z();
         look(views, name, x + dx * along - dz * side, up, z + dz * along + dx * side, x + dx * 6, 5, z + dz * 6, time);
+    }
+
+    /** The delvers' house: from the street, in at the door, what is on either side, the notices, the ledger, and the relic behind it. */
+    private static void headquarters(List<View> views) {
+        TownMap map = TownMap.of(AbyssGame.SEED);
+        TownPlan.Kind hq = TownPlan.Kind.HEADQUARTERS;
+        at(views, "hq-street", map, hq, 20, -62, 12, 58, 20, 18);
+        at(views, "hq-side", map, hq, 190, -30, 60, 56, 50, 16);
+        at(views, "hq-behind", map, hq, 150, 170, 70, 56, 60, 16);
+        at(views, "hq-door", map, hq, 55, 1, 7, 55, 60, 9);
+        at(views, "hq-hearth", map, hq, 66, 58, 8, 14, 34, 4);
+        at(views, "hq-table", map, hq, 48, 60, 8, 92, 26, 4);
+        at(views, "hq-bunks", map, hq, 66, 24, 8, 102, 56, 5);
+        at(views, "hq-back", map, hq, 70, 20, 8, 22, 70, 8);
+        at(views, "hq-front", map, hq, 56, 62, 8, 55, 8, 12);
+        at(views, "hq-notices", map, hq, 26, 27, 7, 28, 10, 9);
+        at(views, "hq-ledger", map, hq, 55, 22, 8, 55.5, 44, 5);
+        at(views, "hq-arch", map, hq, 55.5, 56, 7.5, 55.5, 86, 9);
+        at(views, "hq-relic", map, hq, 63, 74, 8, 54, 87, 7);
+        at(views, "hq-woken", map, hq, 55.5, 82, 10, 55.5, 50, 7);
+        at(views, "hq-roof", map, hq, 55, 30, 7, 55, 60, 40);
     }
 
     /** From one spot in a building to another: quarter blocks along its front, back from it, and up. */

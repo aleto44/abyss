@@ -5,6 +5,7 @@ import com.example.abyss.world.gen.island.TownPlan.Age;
 import com.example.abyss.world.gen.island.TownPlan.Kind;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -21,7 +22,11 @@ import static com.example.abyss.world.voxel.VoxelType.*;
 public final class Buildings {
 
     /** What of the furniture has something in it, or on it. */
-    public enum Store {CRATE, BARREL, SHELVES, TABLE, CHEST, HOARD}
+    public enum Store {
+        CRATE, BARREL, SHELVES, TABLE, CHEST, HOARD,
+        /** Holds nothing: where an eye has opened in what the leader has become. */
+        EYE
+    }
 
     /** Cubes from one floor to the next: three and a half blocks and the boards, so that nobody meets a ceiling on the stairs. */
     static final int STOREY = 15;
@@ -186,6 +191,7 @@ public final class Buildings {
             case LODGE -> lodge();
             case BUILDING_SITE -> buildingSite();
             case QUARRY -> quarry();
+            case HEADQUARTERS -> headquarters();
         }
     }
 
@@ -1363,6 +1369,312 @@ public final class Buildings {
         m.round(c, c, 1.6f, tall + 25, tall + 27, 0, (x, y, z) -> GOLD);
     }
 
+    // ------------------------------------------------------------------ the delvers' house
+
+    /** Where the great book lies in the delvers' house, and how high; and the relic, and what it stands on: quarter blocks along the front, back and up. */
+    public static final float[] LEDGER = {55.5f, 40.5f, 5};
+    public static final float[] SHRINE = {55.5f, 85.5f, 3};
+    /** What gives light in there: where it is, how far it lights in blocks, and its colour. The lamp over the ledger, the fire, the candles about the relic, and those on the table. */
+    public static final float[][] LIGHTS = {{55.5f, 40.5f, 15, 15, 1, 0.74f, 0.44f}, {13, 40, 4, 10, 1, 0.5f, 0.2f}, {55.5f, 82, 9, 7.5f, 1, 0.34f, 0.2f}, {81.5f, 33.5f, 8, 7, 0.9f, 0.62f, 0.34f}};
+    /** Where one wakes who begins: beside the lowest bunk. */
+    public static final float[] BUNK = {95.5f, 52};
+    /** The boards that notices are pinned to: along the front, back, up, and how wide and high; each faces into the hall. {@code side} is 0 for the front wall, 1 the left one, 2 the right one and 3 the back one. */
+    public record Board(int side, int u, int v, int y, int wide, int high) {
+    }
+
+    public static final List<Board> BOARDS = List.of(new Board(0, 15, 9, 2, 27, 11), new Board(0, 70, 9, 2, 27, 11), new Board(2, 105, 18, 2, 20, 11), new Board(3, 70, 70, 2, 16, 11));
+
+    /**
+     * One high room under one roof, with everything delvers own in common: a hearth and a long table, bunks for those who have no bed in town,
+     * gear on the walls, notices, and in the middle of it the ledger they all write in. Behind that, through an arch, a round chamber with a hole
+     * in its roof, where the light falls on the relic. Nobody sits in there.
+     */
+    private void headquarters() {
+        int x0 = 5;
+        int x1 = r - 5;
+        int z0 = 8;
+        int z1 = 71;
+        int cx = r / 2;
+        int eaves = 27;
+        Paint panels = (x, y, z) -> hash(x / 3, y / 3, z / 3) < 90 ? CANVAS : PLASTER;
+        m.box(x0, -DOWN(), z0, x1, -1, z1, (x, y, z) -> {
+            double d = Math.hypot(x - cx, z - LEDGER[1]);
+            boolean runner = Math.abs(x - cx) < 5 && y == -1 && (z > z0 + 2 && d > 13 || z > LEDGER[1] && d > 13);
+            return y < -1 ? COBBLE : runner ? Math.abs(x - cx) == 4 ? OCHRE : z % 9 == 4 && Math.abs(x - cx) < 3 ? OCHRE : CLOTH : d < 13 ? d > 11.4 || d < 10.6 && Math.abs(Math.sin(4 * Math.atan2(z - LEDGER[1], x - cx))) < 0.9 / Math.max(1, d) * 4 ? SHALE : STONE : boards(x, 0, z);
+        });
+        m.walls(x0, 0, z0, x1, eaves - 1, z1, 2, (x, y, z) -> {
+            if (y < 9) {
+                return stone(x, y, z);
+            }
+            boolean corner = (x < x0 + 2 || x > x1 - 2) && (z < z0 + 2 || z > z1 - 2);
+            int along = z < z0 + 2 || z > z1 - 2 ? x - x0 : z - z0;
+            return corner || y == 9 || y == 18 || y == eaves - 1 || along % 11 < 2 ? TIMBER : panels.at(x, y, z);
+        });
+        for (int z : new int[]{z0 + 13, z0 + 24, z0 + 46}) {
+            for (int y = 10; y <= 18; y += 9) {
+                window(x0, y + 2, z + 4, false);
+                window(x1 - 1, y + 2, z + 4, false);
+            }
+        }
+        for (int x : new int[]{x0 + 16, x0 + 27, x1 - 29, x1 - 18}) {
+            window(x + 3, 21, z0, true);
+        }
+        int ridge = m.gable(x0, z0, x1, z1, eaves, false, 0.62f, 4, this::slate, (x, y, z) -> {
+            double d = Math.hypot(x - cx, y - eaves - 12);
+            boolean front = z < z0 + 2;
+            if (front && d < 7) {
+                return d > 5.6 || Math.abs(x - cx) < 1 || Math.abs(y - eaves - 12) < 1 ? TIMBER : GLASS;
+            }
+            return (x - x0) % 11 < 2 || (y - eaves) % 9 == 0 ? TIMBER : panels.at(x, y, z);
+        });
+        // Beams from wall to wall, and posts on them up into the roof.
+        for (int z = z0 + 12; z < z1; z += 16) {
+            m.box(x0 + 2, eaves - 2, z, x1 - 2, eaves - 1, z + 1, TIMBER);
+            for (int k = -1; k <= 1; k++) {
+                int x = cx + k * 24;
+                m.box(x, eaves, z, x + 1, eaves + Math.round((50 - Math.abs(k) * 24) * 0.62f) - 1, z + 1, TIMBER);
+            }
+        }
+        entrance(cx, z0);
+        shrine(cx, z1);
+        ledger(cx, eaves);
+        // The hearth, with benches on three sides of it, and what is wet hung up to dry.
+        Walls w = new Walls(x0, z0, x1, z1, ridge);
+        hearth(w, 40, eaves + 24);
+        long_(x0 + 17, 33, 47);
+        bench(x0 + 8, 27, x0 + 19);
+        bench(x0 + 8, 50, x0 + 19);
+        m.box(x0 + 2, 13, 32, x0 + 4, 13, 32, IRON);
+        m.box(x0 + 2, 13, 48, x0 + 4, 13, 48, IRON);
+        m.box(x0 + 4, 13, 32, x0 + 4, 13, 48, TIMBER);
+        for (int k = 0; k < 4; k++) {
+            int z = 33 + k * 4;
+            VoxelType cloth = new VoxelType[]{CLOTH, MOSS, CANVAS, OCHRE}[(k + salt) % 4];
+            m.box(x0 + 4, 9 + k % 2, z, x0 + 4, 12, z + 1, cloth);
+        }
+        // Where they eat, talk and mend.
+        m.box(78, 3, 22, 84, 3, 45, PLANK);
+        for (int z : new int[]{24, 42}) {
+            m.box(80, 0, z, 82, 2, z + 1, TIMBER);
+        }
+        m.store(Store.TABLE, 78, 0, 22, 84, 3, 45);
+        m.box(80, 4, 33, 82, 4, 33, IRON);
+        for (int x = 80; x <= 82; x++) {
+            m.box(x, 5, 33, x, 5 + (x & 1), 33, CANVAS);
+            m.set(x, 6 + (x & 1), 33, LAMP);
+        }
+        long_(73, 24, 43);
+        long_(87, 24, 43);
+        // Two bunks one over the other, twice; whoever has nowhere else sleeps here.
+        VoxelType[] blankets = {CLOTH, SLATE, OCHRE, MOSS};
+        for (int k = 0; k < 2; k++) {
+            int z = 47 + k * 12;
+            for (int up = 0; up < 2; up++) {
+                bed(x1 - 6, up * 8, z, blankets[(k * 2 + up + salt) % 4]);
+            }
+            for (int c = 0; c < 4; c++) {
+                m.box(c % 2 == 0 ? x1 - 7 : x1 - 2, 0, c < 2 ? z : z + 7, c % 2 == 0 ? x1 - 7 : x1 - 2, 12, c < 2 ? z : z + 7, TIMBER);
+            }
+            chest(x1 - 6, 0, z + 8);
+        }
+        // Gear, on the back wall and at its foot.
+        shelves(x0 + 4, x0 + 18, z1 - 2);
+        for (int k = 0; k < 4; k++) {
+            int x = x0 + 23 + k * 4;
+            m.box(x - 1, 8, z1 - 2, x + 1, 11, z1 - 2, (a, y, z) -> a == x && y > 8 && y < 11 ? null : THATCH);
+            m.box(x, 0, z1 - 3, x, 5, z1 - 3, TIMBER);
+            m.box(x - 1, 6, z1 - 3, x + 1, 6, z1 - 3, IRON);
+        }
+        barrel(x0 + 3, 0, z1 - 14);
+        crates(x0 + 3, z1 - 20, 2);
+        crate(x0 + 8, 0, z1 - 19, 2);
+        // What holds the roof up in the middle of the room is hung with whatever has to be somewhere.
+        for (int k = 0; k < 4; k++) {
+            int x = cx + (k % 2 == 0 ? -24 : 24);
+            int z = z0 + 12 + k / 2 * 32;
+            m.box(x, 0, z, x + 1, eaves - 3, z + 1, TIMBER);
+            m.box(x - 1, 0, z - 1, x + 2, 0, z + 2, STONE);
+            int to = k % 2 == 0 ? x + 2 : x - 1;
+            VoxelType what = new VoxelType[]{THATCH, CLOTH, MOSS, BARK}[(k + salt) % 4];
+            m.box(to, 9, z, to, 9, z + 1, IRON);
+            m.box(to, 5, z, to, 8, z + 1, what);
+            if (k == 1 || k == 2) {
+                m.box(x, 10, z - 1, x + 1, 12, z - 1, CANVAS);
+            }
+        }
+        // Packs that are ready to go, and one that isn't.
+        pack(cx - 34, 56, CLOTH);
+        pack(cx - 27, 60, BARK);
+        pack(cx + 22, 48, MOSS);
+        pack(x1 - 13, 55, OCHRE);
+        coil(cx - 34, 62);
+        coil(cx + 30, z0 + 4);
+        crate(cx + 34, 0, z0 + 56, 3);
+        for (Board b : BOARDS) {
+            pinboard(b);
+        }
+        // Outside: a bench on either side of the door, and what goes down with the next lift.
+        bench(x0 + 8, 3, x0 + 22);
+        bench(x1 - 22, 3, x1 - 8);
+        crates(x1 - 3, 3, 2);
+        barrel(x0, 0, 3);
+        sign(cx + 24, 17, z0, OCHRE);
+    }
+
+    /** Somebody's bag, with a blanket rolled up on it. */
+    private void pack(int x, int z, VoxelType roll) {
+        m.box(x, 0, z, x + 2, 2, z + 1, (a, y, c) -> y == 1 && a == x + 1 && c == z ? IRON : BARK);
+        m.box(x - 1, 3, z, x + 3, 3, z + 1, (a, y, c) -> a == x || a == x + 2 ? TIMBER : roll);
+    }
+
+    /** Rope, laid down in rings. */
+    private void coil(int x, int z) {
+        m.round(x + 1.5f, z + 1.5f, 2.4f, 0, 1, 1.1f, (a, y, c) -> THATCH);
+    }
+
+    /** A bench along the way back, its seat as high as a knee. */
+    private void long_(int x, int z0, int z1) {
+        m.box(x, 1, z0, x + 2, 1, z1, PLANK);
+        for (int z : new int[]{z0 + 1, z1 - 1}) {
+            m.box(x, 0, z, x + 2, 0, z, TIMBER);
+        }
+    }
+
+    /** Wide enough for two with packs, under a little roof with a great lamp hanging from it: it can be seen from the lip at night. */
+    private void entrance(int cx, int z0) {
+        m.box(cx - 6, 0, z0, cx + 6, 15, z0 + 1, TIMBER);
+        m.box(cx - 5, 0, z0 - 2, cx + 5, 14, z0 + 2, AIR);
+        m.box(cx - 6, -1, 0, cx + 6, -1, z0 + 1, COBBLE);
+        for (int side = -1; side <= 1; side += 2) {
+            int x = cx + side * 6;
+            m.box(x, 0, z0 + 2, x, 14, z0 + 7, (a, y, z) -> y == 2 || y == 12 ? IRON : TIMBER);
+            int post = cx + side * 9;
+            m.box(post, 0, 1, post, 16, 1, TIMBER);
+            m.box(post, 16, 1, post, 16, z0, TIMBER);
+        }
+        for (int k = 0; k <= 11; k++) {
+            int x = k;
+            m.box(cx - 11 + x, 17 + k * 2 / 3, -1, cx - 11 + x, 18 + k * 2 / 3, z0, this::slate);
+            m.box(cx + 11 - x, 17 + k * 2 / 3, -1, cx + 11 - x, 18 + k * 2 / 3, z0, this::slate);
+        }
+        m.box(cx, 22, 2, cx, 24, 2, IRON);
+        m.box(cx - 1, 21, 1, cx + 1, 21, 3, IRON);
+        m.box(cx - 1, 18, 1, cx + 1, 20, 3, LAMP);
+        m.box(cx - 1, 17, 1, cx + 1, 17, 3, IRON);
+    }
+
+    /** The great book on its stand: life goes on round it, and a lamp hangs over it day and night. The book itself is no block ({@code play/Hall}). */
+    private void ledger(int cx, int eaves) {
+        int z = (int) LEDGER[1];
+        m.round(cx + 0.5f, z + 0.5f, 5.5f, 0, 0, 0, (x, y, c) -> STONE);
+        m.box(cx - 1, 1, z - 1, cx + 1, 3, z + 1, TIMBER);
+        m.box(cx - 3, 1, z - 2, cx + 3, 1, z + 2, TIMBER);
+        m.box(cx - 4, 4, z - 2, cx + 4, 4, z + 2, (x, y, c) -> Math.abs(x - cx) == 4 ? IRON : PLANK);
+        // What props it up behind, and somebody's ink.
+        m.box(cx - 2, 5, z + 2, cx + 2, 5, z + 2, TIMBER);
+        m.set(cx + 4, 5, z + 2, IRON);
+        m.set(cx + 4, 6, z + 2, CANVAS);
+        int beam = 36;
+        m.box(cx, eaves - 2, beam, cx + 1, eaves - 1, beam + 5, TIMBER);
+        m.box(cx, 20, z, cx, eaves - 2, z, IRON);
+        m.box(cx - 1, 19, z - 1, cx + 1, 19, z + 1, IRON);
+        m.box(cx - 1, 16, z - 1, cx + 1, 18, z + 1, LAMP);
+        m.box(cx - 1, 15, z - 1, cx + 1, 15, z + 1, IRON);
+    }
+
+    /** Where delvers are made again. It was built with care, by people who hoped never to see it from the inside. */
+    private void shrine(int cx, int z1) {
+        float mx = SHRINE[0];
+        float mz = SHRINE[1];
+        float wide = 17;
+        int tall = 24;
+        // Its floor: dark, with a pale ring round where one stands.
+        m.round(mx, mz, wide, -DOWN(), -1, 0, (x, y, z) -> {
+            double d = Math.hypot(x - mx, z - mz);
+            return y < -1 ? COBBLE : d > 12.5 && d < 13.6 ? MARBLE : SHALE;
+        });
+        m.box((int) mx - 17, 0, z1 - 1, (int) mx + 18, 47, (int) mz + 18, (x, y, z) -> {
+            double d = Math.hypot(x - mx, z - mz);
+            // A dome over it, open at the top.
+            double out = y <= tall ? wide : Math.sqrt(Math.max(0, wide * wide - (y - tall) * (y - tall)));
+            if (d > out || y > tall + 16) {
+                return null;
+            }
+            if (d > out - 2.2 || y > tall && Math.hypot(d, y - tall) > wide - 2.2) {
+                if (z < z1 + 1 && y < tall) {
+                    return null; // the hall's wall is there
+                }
+                if (d < 4 && y > tall) {
+                    return AIR;
+                }
+                // The names of those who were here, cut in rows all round.
+                boolean row = y > 5 && y < 18 && y % 3 != 0;
+                return row && d < out - 1.2 && hash((int) (Math.atan2(z - mz, x - mx) * 9), y / 3, 9) < 600 ? SHALE : y <= tall ? stone(x, y, z) : SLATE;
+            }
+            return AIR;
+        });
+        // Through the hall's back wall, and nobody has hung a door.
+        m.box(cx - 9, 0, z1 - 3, cx + 9, 21, z1 + 3, (x, y, z) -> {
+            double d = Math.hypot(x - cx, Math.max(0, y - 11));
+            return d <= 6.5 ? AIR : d <= 8.6 && z >= z1 - 2 && z <= z1 + 1 ? SHALE : null;
+        });
+        // Three steps up to it.
+        for (int k = 0; k < 3; k++) {
+            int y = k;
+            m.round(mx, mz, 11 - 2 * k, k, k, 0, (x, a, z) -> Math.hypot(x - mx, z - mz) > 10 - 2 * y ? MARBLE : SHALE);
+        }
+        // Ribs up the wall and in over it, like the ones it has itself.
+        for (int k = 0; k < 8; k++) {
+            double a = Math.PI / 2 + (k - 3.5) * Math.PI / 5.2;
+            float[] at = {14.2f, 14.6f, 13.6f, 11, 7.4f};
+            int[] up = {0, 9, 18, 26, 32};
+            for (int i = 1; i < at.length; i++) {
+                m.beam(mx + at[i - 1] * (float) Math.cos(a), up[i - 1], mz + at[i - 1] * (float) Math.sin(a), mx + at[i] * (float) Math.cos(a), up[i], mz + at[i] * (float) Math.sin(a), 1.35f - 0.15f * i, BARK);
+            }
+        }
+        // Candles for those who came back; some have burned down.
+        for (int k = 0; k < 40; k++) {
+            double a = Math.PI / 2 + (k - 19.5) * 0.121;
+            double d = 11.9 + (hash(k, 4, 4) % 10) / 10.0;
+            int x = (int) Math.floor(mx + d * Math.cos(a));
+            int z = (int) Math.floor(mz + d * Math.sin(a));
+            int h = hash(k, 5, 5) % 4;
+            if (hash(k, 6, 6) < 700 && m.at(x, 0, z) == AIR.id()) {
+                m.box(x, 0, z, x, h, z, CANVAS);
+                m.set(x, h + 1, z, hash(k, 7, 7) < 800 ? LAMP : SHALE);
+            }
+        }
+        // The boots of those who didn't, along the wall on the way in.
+        for (int side = -1; side <= 1; side += 2) {
+            for (int k = 0; k < 1; k++) {
+                int x = cx + side * (12 + k * 4) + (side < 0 ? 0 : 1);
+                if (side > 0 && k > 0) {
+                    continue; // a board hangs there, and there is the arch to get through
+                }
+                for (int foot = 0; foot < 2; foot++) {
+                    m.box(x + foot * 2 - 1, 0, z1 - 4, x + foot * 2 - 1, 0, z1 - 3, k % 2 == 0 ? BARK : IRON);
+                    m.box(x + foot * 2 - 1, 1, z1 - 3, x + foot * 2 - 1, 2, z1 - 3, k % 2 == 0 ? BARK : IRON);
+                }
+            }
+            int x = cx + side * 11;
+            m.box(x - 1, 8, z1 - 2, x + 1, 22, z1 - 2, (a, y, z) -> y == 22 ? TIMBER : y < 10 && a != x ? null : CLOTH);
+        }
+    }
+
+    private void pinboard(Board b) {
+        boolean flat = b.side == 0 || b.side == 3;
+        int in = b.side == 0 ? 1 : b.side == 1 ? 1 : -1;
+        Paint wood = (x, y, z) -> {
+            int along = flat ? x - b.u : z - b.v;
+            return along == 0 || along == b.wide || y == b.y || y == b.y + b.high ? TIMBER : BARK;
+        };
+        if (flat) {
+            m.box(b.u, b.y, b.v + in, b.u + b.wide, b.y + b.high, b.v + in, wood);
+        } else {
+            m.box(b.u + in, b.y, b.v, b.u + in, b.y + b.high, b.v + b.wide, wood);
+        }
+    }
+
     // ------------------------------------------------------------------ the town hall
 
     /**
@@ -1455,8 +1767,14 @@ public final class Buildings {
         for (int k = 0; k < 4; k++) {
             m.box(cx - 24 + k * 3, k, hallBack - 22 + k * 3, cx + 24 - k * 3, k, hallBack - 3, k == 3 ? CLOTH : MARBLE);
         }
-        m.box(cx - 5, 4, hallBack - 10, cx + 5, 7, hallBack - 4, GOLD);
-        m.box(cx - 5, 8, hallBack - 5, cx + 5, 22, hallBack - 4, (x, y, z) -> Math.abs(x - cx) > 3 || y > 19 ? GOLD : CLOTH);
+        // The seat, with arms to lean on, and a back that is only a frame: he goes on behind it (life/Leader is what sits there).
+        m.box(cx - 6, 4, hallBack - 11, cx + 6, SEAT - 1, hallBack - 4, GOLD);
+        for (int side = -1; side <= 1; side += 2) {
+            m.box(cx + side * 7, 4, hallBack - 11, cx + side * 7, SEAT + 2, hallBack - 4, (x, y, z) -> y == SEAT + 2 || z == hallBack - 11 || z == hallBack - 4 || y < SEAT ? GOLD : null);
+            m.box(cx + side * 8, 4, hallBack - 4, cx + side * 8, 27, hallBack - 4, GOLD);
+            m.box(cx + side * 8, 28, hallBack - 4, cx + side * 8, 29, hallBack - 4, CRYSTAL);
+        }
+        m.box(cx - 7, 24, hallBack - 4, cx + 7, 26, hallBack - 4, (x, y, z) -> y == 26 - Math.abs(x - cx) / 4 || y == 25 - Math.abs(x - cx) / 4 ? GOLD : null);
         // Heaps of what was too good to sell.
         for (int k = 0; k < 6; k++) {
             int hx = cx + (k % 2 == 0 ? -1 : 1) * (30 + hash(k, 1, 1) % 16);
@@ -1472,6 +1790,116 @@ public final class Buildings {
             m.store(Store.HOARD, hx - size / 2, 0, hz - size / 2, hx + size / 2, size / 2, hz + size / 2);
         }
         additions(cx, hallBack);
+        himself(cx, hallBack);
+    }
+
+    /** How high the leader's seat is over the floor of the hall, and how far back its middle, in quarter blocks. */
+    public static final int SEAT = 8;
+    public static final int THRONE = 92;
+
+    /**
+     * What there is of the leader behind the curtain: a body that goes through the wall and fills most of what was added for it, and the
+     * roots that have come out of it, through the floor and the walls. On the side of the way through there is room left to walk along it.
+     */
+    private void himself(int cx, int z0) {
+        int y0 = rise;
+        float[][] lumps = {
+                {cx - 14, y0 + 13, z0 + 46, 34, 27, 31}, {cx - 20, y0 + 10, z0 + 80, 27, 22, 22}, {cx - 2, y0 + 24, z0 + 30, 19, 17, 19}, {cx - 30, y0 + 24, z0 + 60, 17, 18, 21},
+                {cx + 4, y0 + 8, z0 + 66, 19, 15, 17}, {cx - 26, y0 + 8, z0 + 24, 20, 15, 16}, {cx - 6, y0 + 34, z0 + 52, 13, 12, 13}};
+        float toY = y0 + 18;
+        // Through the wall behind the seat, as thick as the opening his cloth hangs over.
+        int from = z0 - 3;
+        Skin skin = (x, y, z) -> {
+            float t = Math.clamp((z - from) / 26f, 0, 1);
+            float mx = cx - 4 * t;
+            float my = 15 + (toY - 15) * t;
+            float d = z < from ? 9 : (float) Math.hypot(x - mx, y - my) - (7.5f + 9 * t);
+            if (z > from + 26) {
+                d = 9;
+            }
+            for (float[] l : lumps) {
+                float a = (x - l[0]) / l[3];
+                float b = (y - l[1]) / l[4];
+                float c = (z - l[2]) / l[5];
+                d = Math.min(d, ((float) Math.sqrt(a * a + b * b + c * c) - 1) * Math.min(l[4], l[5]));
+            }
+            // Folds, and what he swallowed pushing out from inside.
+            return z < z0 + 2 ? d : d + 1.6f * (float) Math.sin(x * 0.21 + Math.sin(z * 0.13) * 2) * (float) Math.sin(y * 0.24 + z * 0.09);
+        };
+        m.box(8, 0, from, r - 8, y0 + 56, b - 8, (x, y, z) -> {
+            if (y < y0 && z > z0 || z > z0 + 8 && m.at(x, y, z) != AIR.id() || skin.at(x, y, z) > 0) {
+                return null; // no further than the walls let him
+            }
+            double vein = Math.sin(x * 0.19 + Math.sin(y * 0.23) * 1.7 + z * 0.07) + Math.sin(z * 0.17 + Math.sin(x * 0.11) * 2.1);
+            int h = hash(x / 6, y / 5, z / 6);
+            return Math.abs(vein) < 0.14 ? BRUISE : h < 40 ? SHELL : h < 62 && y > y0 + 20 ? BARK : h > 985 ? GOLD : h > 930 ? BRUISE : FLESH;
+        });
+        // His eyes on that side, and over the way in, each where the skin is.
+        float[][] looks = {{cx + 40, y0 + 13, z0 + 40}, {cx + 34, y0 + 22, z0 + 14}, {cx + 44, y0 + 24, z0 + 62}, {cx + 44, y0 + 10, z0 + 74}, {cx + 20, y0 + 44, z0 + 40}, {cx + 30, y0 + 20, z0 + 92}};
+        for (int k = 0; k < looks.length; k++) {
+            float[] l = lumps[new int[]{0, 2, 0, 4, 6, 1}[k]];
+            float d = 1;
+            float[] p = looks[k];
+            while (d > 0.2f && skin.at(l[0] + (p[0] - l[0]) * d, l[1] + (p[1] - l[1]) * d, l[2] + (p[2] - l[2]) * d) > 0) {
+                d -= 0.01f;
+            }
+            int x = Math.round(l[0] + (p[0] - l[0]) * d);
+            int y = Math.round(l[1] + (p[1] - l[1]) * d);
+            int z = Math.round(l[2] + (p[2] - l[2]) * d);
+            m.store(Store.EYE, x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
+        }
+        // The cloth he keeps round him, back through the wall, and the curtain it goes under.
+        m.box(cx - 20, 4, z0 - 4, cx + 20, 37, z0 - 3, (x, y, z) -> {
+            int fold = Math.floorMod(x - cx, 5);
+            boolean front = fold < 2;
+            double hole = Math.hypot((x - cx) / 1.05, Math.min(0, 19 - y) + Math.max(0, 9 - y));
+            return Math.abs(x - cx) < 8 && y < 24 && hole < 8 ? null : y >= 36 ? GOLD : z == z0 - 4 != front ? null : y < 6 ? GOLD : CLOTH;
+        });
+        m.box(cx - 9, SEAT, z0 - 5, cx + 9, 26, z0 - 3, (x, y, z) -> {
+            double d = Math.hypot(x - cx, y - 15);
+            return d < 7.6 || d > 9 || y < SEAT ? null : CLOTH;
+        });
+        // Roots: over the floor from under him, down through it, and out of the foot of the walls.
+        for (int k = 0; k < 11; k++) {
+            float a = k * 0.571f + 0.3f;
+            float x = cx - 14 + 30 * (float) Math.cos(a);
+            float z = z0 + 48 + 36 * (float) Math.sin(a);
+            if (z < z0 + 8 || x > cx + 14) {
+                continue; // that side is the way along him
+            }
+            root(x, y0 + 5, z, a, k, y0);
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            int wall = side < 0 ? 5 : r - 5;
+            for (int k = 0; k < 4; k++) {
+                float z = 30 + k * 17 + hash(k, side, 6) % 7;
+                float y = 7 + hash(k, side, 7) % 9;
+                float to = z + (hash(k, side, 8) % 2 == 0 ? 9 : -9);
+                m.beam(wall + side * -1, y, z, wall + side, y - 2, z, 1.5f, STEM);
+                m.beam(wall + side, y - 2, z, wall + side, y * 0.45f, (z + to) / 2 + 1, 1.3f, STEM);
+                m.beam(wall + side, y * 0.45f, (z + to) / 2 + 1, wall + side * 2, -3, to, 1.1f, STEM);
+            }
+        }
+    }
+
+    /** How far a point is outside something. */
+    private interface Skin {
+        float at(float x, float y, float z);
+    }
+
+    private void root(float x, float y, float z, float a, int k, int floor) {
+        float thick = 2.1f;
+        for (int n = 0; n < 4; n++) {
+            float turn = a + (hash(k, n, 9) % 100 - 50) * 0.012f;
+            float nx = x + 6 * (float) Math.cos(turn);
+            float nz = z + 6 * (float) Math.sin(turn);
+            float ny = Math.max(floor - (n == 3 ? 2 : 0), y - 2.4f);
+            m.beam(x, y, z, nx, ny, nz, thick, STEM);
+            x = nx;
+            y = ny;
+            z = nz;
+            thick -= 0.35f;
+        }
     }
 
     /** The back of the hall: a swollen brick belly in iron hoops, propped, and scaffolding round the newest part. */
@@ -1518,6 +1946,10 @@ public final class Buildings {
             m.round(cx - 24 + k * 22, middle - 12 + k * 10, 2.6f, y0 + 44, y0 + 66 + k * 4, 0, (x, y, z) -> y % 8 == 0 ? IRON : TILE);
         }
         // The way through from the hall, up steps if the hill is.
+        for (int k = 0; k < 3; k++) {
+            m.box(cx + 47, y0 + 17, z0 + 16 + k * 28, cx + 49, y0 + 19, z0 + 18 + k * 28, LAMP);
+            m.box(cx + 47, y0 + 20, z0 + 16 + k * 28, cx + 60, y0 + 20, z0 + 17 + k * 28, IRON);
+        }
         int wall = z0 - 2;
         m.box(cx + 30, y0, wall - 1, cx + 38, y0 + 11, z0 + 12, AIR);
         for (int k = 0; k <= y0; k++) {

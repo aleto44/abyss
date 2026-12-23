@@ -19,6 +19,7 @@ import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.gen.island.Buildings;
 import com.example.abyss.world.gen.island.Buildings.Store;
 import com.example.abyss.world.gen.island.TownMap.Building;
 import com.example.abyss.world.gen.island.TownMap.Fixture;
@@ -315,6 +316,9 @@ class TownTest {
             run(0.7);
         }
         assertTrue(p.dead());
+        // Where there is a guard: only what is near is loaded here, and they walk through nothing else.
+        beside(find("guard"), 6);
+        run(0.3);
         // Somewhere they are seen at it, whoever was about at the first.
         for (int i = 0; i < 4 && town.standing().mood() != Mood.HUNTED; i++) {
             folk.crime(town, Folk.Crime.KILLING, 0, player.x, player.y, player.z, null);
@@ -334,7 +338,9 @@ class TownTest {
         run(6);
         assertFalse(town.down());
         assertEquals(0, town.standing().owed());
-        assertTrue(play.own.health > 0);
+        assertFalse(play.body.away(), "guards kill nobody");
+        assertTrue(play.own.injuries.any(), "but it hurt");
+        play.own.injuries.clear();
     }
 
     @Test
@@ -345,7 +351,6 @@ class TownTest {
                 play.own.putOn(k, -1e6);
             }
         }
-        play.own.health = 100;
         assertTrue(town.might() > Numbers.YIELD);
         // A coat over it changes nothing: they know.
         float bare = town.might();
@@ -382,12 +387,189 @@ class TownTest {
     }
 
     @Test
+    @Order(6)
+    void whoDiesWakesAtTheTownsRelicAndTheRelicStandsFree() {
+        Condition.Place relic = town.relic();
+        player.teleport(relic.x() + 3, relic.y(), relic.z());
+        load();
+        run(0.5);
+        assertFalse(Body.overlapsSolid(world, relic.x() - 0.5, relic.y() + 0.02, relic.z() - 0.5, relic.x() + 0.5, relic.y() + 1.9, relic.z() + 0.5), "nothing stands where it does");
+        assertTrue(Body.overlapsSolid(world, relic.x() - 0.2, relic.y() - 0.2, relic.z() - 0.2, relic.x() + 0.2, relic.y(), relic.z() + 0.2), "on the ground");
+        play.own.injuries.harm(com.example.abyss.item.Injuries.Part.LEFT_LEG, 1);
+        int coins = play.own.bag.coins();
+        play.body.die("You fell.");
+        play.wake();
+        assertFalse(play.choosing(), "not before they are dead");
+        run(4);
+        assertTrue(play.choosing());
+        play.wake();
+        run(Condition.MADE + 1.5);
+        assertFalse(play.down());
+        double off = Math.hypot(player.x - relic.x(), player.z - relic.z());
+        assertTrue(off > 0.8 && off < 5, "they stepped out of it: " + off);
+        assertFalse(play.own.injuries.any());
+        assertTrue(play.own.all().isEmpty() && play.own.bag.coins() == 0);
+        assertEquals(coins, play.fallen.getFirst().bag.coins());
+        assertTrue(play.restful(), "in town one can rest");
+        play.own.injuries.harm(com.example.abyss.item.Injuries.Part.LEFT_LEG, 1);
+        run(Numbers.REST + 12);
+        assertFalse(play.own.injuries.any(), "and does");
+    }
+
+    @Test
     @Order(7)
     void whatHappenedIsKept() throws IOException {
         byte[] first = bytes();
         play.readTown(new DataInputStream(new ByteArrayInputStream(first)));
         assertArrayEquals(first, bytes());
         assertTrue(first.length > 40);
+    }
+
+    /** Lays something on the counter that is theirs. */
+    private void sell(Item i) {
+        play.own.bag.put(i);
+        play.relay();
+        click(play.spread.slots.stream().filter(s -> s.item() == i).findFirst().orElseThrow(), false);
+    }
+
+    @Test
+    @Order(-5)
+    void theLedgerInTheDelversHouseIsForEveryone() {
+        Building home = play.folk().map().headquarters();
+        double[] at = home.at(55.5, 34);
+        double[] book = home.at(Buildings.LEDGER[0], Buildings.LEDGER[1]);
+        Runnable write = () -> {
+            player.teleport(at[0], home.y() + 0.05, at[1]);
+            run(0.3);
+            double dy = home.y() + Buildings.LEDGER[2] / 4 + 0.1 - player.y - Player.EYE_HEIGHT;
+            double far = Math.sqrt(Math.pow(book[0] - player.x, 2) + dy * dy + Math.pow(book[1] - player.z, 2));
+            play.look(player.x, player.y + Player.EYE_HEIGHT, player.z, (float) ((book[0] - player.x) / far), (float) (dy / far), (float) ((book[1] - player.z) / far));
+            assertEquals(Aim.What.LEDGER, play.aim.what());
+            play.interact();
+        };
+        write.run();
+        assertTrue(play.book.artifacts().isEmpty(), "nobody has written in it yet");
+        play.book.met(Kind.HEARTWOOD);
+        play.book.note("tools", "buy rope");
+        write.run();
+        play.book.clear();
+        write.run();
+        assertEquals(List.of(Kind.HEARTWOOD), play.book.artifacts());
+        assertEquals(1, play.book.notes("tools").size());
+        assertTrue(play.own.knows(Kind.HEARTWOOD));
+        play.book.clear();
+        play.master.clear();
+    }
+
+    @Test
+    @Order(-4) // while the town has nothing against anybody
+    void theLeaderEatsWhatHeBuysAndCannotBeHurt() {
+        Person p = find("leader");
+        go(p.x() + Math.cos(p.yaw()) * 2.4, p.y() - 1, p.z() + Math.sin(p.yaw()) * 2.4, p.x(), p.z());
+        run(0.4);
+        town.meet(p);
+        assertEquals("The leader", p.called());
+        choose("What do you do with them?");
+        assertFalse(town.talk.says.isEmpty());
+        choose("I brought you something.");
+        int coins = play.own.bag.coins();
+        Item relic = new Item(Kind.BREATH_ANCHOR);
+        int first = play.dealings.hall(relic, false);
+        sell(relic);
+        assertEquals(coins + first, play.own.bag.coins());
+        assertEquals(1, play.dealings.eaten(Kind.BREATH_ANCHOR));
+        assertTrue(play.spread == null && town.talk != null, "they watch him");
+        assertTrue(play.dealings.hall(relic, false) < first);
+        run(3);
+        assertTrue(folk.strike(town, p, 500, 1, 0));
+        assertFalse(p.dead());
+        run(1);
+        assertFalse(p.busy() || p.yields(), "nothing gets him off his seat");
+    }
+
+    @Test
+    @Order(-3)
+    void theStoreSellsWhatADelverNeedsAndTheClerkKeepsCoins() {
+        Person p = find("scribe");
+        beside(p, 1.4);
+        run(0.3);
+        town.meet(p);
+        play.own.bag.put(Item.coins(9000));
+        choose("What's in the store?");
+        List<Kind> all = play.spread.slots.stream().map(s -> s.item().kind()).toList();
+        assertTrue(all.containsAll(List.of(Kind.COIL, Kind.PEG, Kind.LAMP, Kind.DRESSING, Kind.BARS, Kind.BLOOD_RELIC)), all.toString());
+        assertEquals(3, all.stream().filter(Kind::artifact).count());
+        assertTrue(all.stream().filter(Kind::artifact).allMatch(k -> k.rarity.ordinal() <= com.example.abyss.item.Rarity.UNIQUE.ordinal()));
+        Spread.Slot relic = play.spread.slots.stream().filter(s -> s.item().kind() == Kind.BLOOD_RELIC).findFirst().orElseThrow();
+        click(relic, false);
+        assertTrue(count(Kind.BLOOD_RELIC) > 0);
+        assertTrue(play.spread.slots.stream().noneMatch(s -> s.price() > 0 && s.item().kind() == Kind.BLOOD_RELIC), "there was one, for today");
+        play.close();
+        town.meet(p);
+        int has = play.own.bag.coins();
+        choose("About my coins.");
+        choose("Keep all of it.");
+        assertEquals(0, play.own.bag.coins());
+        assertEquals(has, play.dealings.kept());
+        choose("I'll have it back.");
+        assertEquals(has, play.own.bag.coins());
+        town.leave();
+    }
+
+    @Test
+    @Order(-2)
+    void theSmugglerComesRoundAndTellsOfTheirFriend() {
+        Person p = find(Folk.SMUGGLER);
+        assertEquals(p.name() + ", pedlar", p.called(), "called like anybody else");
+        go(p.x() + Math.cos(p.yaw()) * 1.4, p.y(), p.z() + Math.sin(p.yaw()) * 1.4, p.x(), p.z());
+        run(0.3);
+        town.meet(p);
+        choose("I've something from below.");
+        int coins = play.own.bag.coins();
+        Item relic = new Item(Kind.BREATH_ANCHOR);
+        int hall = play.dealings.hall(relic, false);
+        sell(relic);
+        assertTrue(play.own.bag.coins() - coins > hall);
+        assertEquals(0, play.dealings.eaten(Kind.BREATH_ANCHOR), "he hears nothing of it");
+        play.dealings.unseen((int) Numbers.TRUST[2]);
+        town.leave();
+        run(1);
+        Person friend = find(Folk.CONTACT);
+        town.meet(friend);
+        assertTrue(town.talk.choices.stream().noneMatch(c -> c.label().contains("empty crate")), "nobody has told them yet");
+        town.leave();
+        p = find(Folk.SMUGGLER);
+        town.meet(p);
+        assertTrue(town.talk.says.contains("ropeway"), town.talk.says);
+        town.leave();
+        friend = find(Folk.CONTACT);
+        town.meet(friend);
+        choose("I've something for an empty crate.");
+        coins = play.own.bag.coins();
+        Item other = new Item(Kind.DEPTH_METER);
+        sell(other);
+        assertTrue(play.own.bag.coins() - coins > play.dealings.hall(other, false));
+        town.leave();
+    }
+
+    @Test
+    @Order(-1)
+    void theGuardsDontMindWhoBuysIt() {
+        play.dealings.unseen((int) Numbers.TRUST[2]);
+        play.dealings.told();
+        Person friend = find(Folk.CONTACT);
+        Person guard = find("guard");
+        go(guard.x() + Math.cos(guard.yaw()) * 3, guard.y(), guard.z() + Math.sin(guard.yaw()) * 3, guard.x(), guard.z());
+        run(0.2);
+        town.meet(friend);
+        choose("I've something for an empty crate.");
+        int coins = play.own.bag.coins();
+        sell(new Item(Kind.DEPTH_METER));
+        assertTrue(play.own.bag.coins() > coins);
+        run(1);
+        assertEquals(Mood.FINE, town.standing().mood());
+        assertEquals(0, town.standing().owed());
+        town.leave();
     }
 
     private byte[] bytes() throws IOException {

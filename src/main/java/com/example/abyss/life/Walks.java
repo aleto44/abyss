@@ -184,8 +184,27 @@ final class Walks {
         return high;
     }
 
+    /** Something round that stands there and is no block, if anything: its middle, and how far to stay from it. */
+    private double postX;
+    private double postZ;
+    private double post = -1;
+
+    /** Nobody walks through the town's blood relic. */
+    Walks round(TownMap map) {
+        double[] at = map.relic();
+        if (at != null) {
+            postX = at[0];
+            postZ = at[2];
+            post = 0.8;
+        }
+        return this;
+    }
+
     /** Room for a body, and dry feet. */
     private boolean roomy(int x, int y, int z) {
+        if (post > 0 && Math.abs((x + 0.5) / 4 - postX) < post && Math.abs((z + 0.5) / 4 - postZ) < post) {
+            return false;
+        }
         for (int k = 0; k < ROOM; k++) {
             int c = blocks.cube(x, y + k, z);
             if (VoxelType.isSolid(c) || k == 0 && c != VoxelType.AIR.ordinal() && VoxelType.isWater((byte) c)) {

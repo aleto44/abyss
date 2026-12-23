@@ -45,12 +45,19 @@ final class Look {
         /** Two empty pails on a yoke; a basket of fish, one of meat; a white sack of flour; what a hunter brings home, over the shoulders; and an iron-bound chest, shut. */
         PAILS(WAIST), CATCH(WAIST), MEAT(WAIST), FLOUR(WAIST), GAME(WAIST), HIDE(WAIST), SHEAF(WAIST), STONE(WAIST), CASE(WAIST), KEG(WAIST), CLOTH(WAIST), BARS(WAIST), COIL(WAIST),
         SICKLE(ELBOW_R), CLEAVER(ELBOW_R), PAIL(ELBOW_R), BOW(ELBOW_L),
+        /** The coat held open, with what hangs in it; a crate at their feet, its lid lifted. */
+        WARES(WAIST), LIDDED(HIPS),
         FLAIL(-1), BROOM(-1), HOE(-1), ROD(-1), SAW(-1), PICK(-1), PADDLE(-1), AXE(-1);
 
         final int on;
 
         Held(int on) {
             this.on = on;
+        }
+
+        /** Whether it is only for show, and nothing one could take out of their hands. */
+        boolean shown() {
+            return this == WARES || this == LIDDED;
         }
     }
 
@@ -94,6 +101,8 @@ final class Look {
     Outfit outfit;
     /** How far a delver has come, from 0; -1 for everybody else. */
     int rank = -1;
+    /** Whether they are the leader ({@link Leader}), whom nothing here says anything about. */
+    boolean throned;
     /** Which of the town's guards they are, from 0 for the watch; -1 for nobody's. */
     int guard = -1;
     /** What hangs on them, to be seen. */
@@ -220,6 +229,9 @@ final class Look {
     private Sculpt q;
 
     Figure finish() {
+        if (throned) {
+            return Leader.figure();
+        }
         q = new Sculpt();
         float w = wide;
         q.joint(0, 28, 0);
@@ -787,6 +799,28 @@ final class Look {
                 q.put(rod(0, -14, 0, 0, 12, 0, 0.7f), WOOD);
                 q.put(box(-0.7f, 7.6f, -1, 0.7f, 11.6f, 3), IRON);
                 q.put(box(-0.5f, 6.8f, 3, 0.5f, 12.4f, 5.4f), GREY);
+            }
+            case WARES -> {
+                // As far out as their left hand holds it, and what hangs on the lining.
+                q.put(Sculpt.field(5.2f, 8, 1.4f, 18, 42, 6.6f, (x, y, z) -> x < 5.6f + Math.min(11.6f, (42 - y) * 0.95f + 3) && Math.abs(z - (2.2f + (x - 5) * 0.2f)) < 0.85f),
+                        (x, y, z) -> z > 2.4f + (x - 5) * 0.2f ? MAROON : coat);
+                float[][] at = {{8.6f, 31, 4.4f}, {12.4f, 27, 5}, {8.8f, 22.6f, 4.4f}, {13, 18.4f, 5}, {9.4f, 14.4f, 4.6f}};
+                int[] what = {GOLD, glow(0xe0525c, 0.7f), glow(0x9fd8ff, 0.7f), PURPLE, glow(0xfff0b8, 0.9f)};
+                for (int i = 0; i < at.length; i++) {
+                    float[] p = at[i];
+                    q.put(rod(p[0], p[1] + 2.8f, p[2], p[0], p[1], p[2], 0.35f), ROPE);
+                    q.put(i % 2 == 1 ? ball(p[0], p[1], p[2], 1.35f) : egg(p[0], p[1], p[2], 1, 1.8f, 1), what[i]);
+                }
+            }
+            case LIDDED -> {
+                float x0 = 11;
+                float x1 = 27;
+                q.put(box(x0, 0, -1, x1, 14, 14).where((x, y, z) -> x < x0 + 1.6f || x > x1 - 1.6f || z < 0.6f || z > 12.4f || y < 1.6f),
+                        (x, y, z) -> (x < x0 + 1.6f || x > x1 - 1.6f) && (z < 0.6f || z > 12.4f) ? TIMBER : Math.floorMod((int) (y / 3), 2) == 0 ? PLANK : WOOD);
+                q.put(box(x0 + 1.6f, 1.6f, 0.6f, x1 - 1.6f, 8, 12.4f), (x, y, z) -> Sculpt.noise(x * 0.8f, y * 0.8f, z * 0.8f) > 0.5f ? THATCH : ROPE);
+                q.put(egg(19, 10, 6.6f, 3.2f, 3.4f, 2.8f), PURPLE);
+                q.put(ball(19, 12.6f, 7.4f, 1.6f), glow(0xffe9a8, 1));
+                q.put(Sculpt.field(x0 - 1, 13, -3, x1 + 1, 25, 15, (x, y, z) -> Math.abs(y - 14.6f - (14 - z) * 0.62f) < 0.9f), (x, y, z) -> Math.floorMod((int) (x / 4), 3) == 0 ? PLANK : WOOD);
             }
             case PADDLE -> {
                 q.put(rod(0, -26, 0, 0, 8, 0, 0.7f), WOOD);

@@ -27,7 +27,7 @@ clock the waves run on. It stands still while the game is shut.
 One gzipped file per world, `.abyss/saves/NAME.abyss` in the home folder: the seed, the age and
 clock, where the player is, the levels of flowing water, the edits, and the models put
 down with M with how long they have lain there, rubble still in the air, and named sections (version 4): `things` (what lies about, was
-set up or taken), `player` (what they carry, wear and know, apart from the world's) and `town` (who is dead, piles that were upset, chests that were opened, what it thinks of whom). The seed makes the rest
+set up or taken), `player` (what they carry, wear and know, apart from the world's), `fallen` (bodies), `bases`, `dealings` (what was sold to whom), `book` (the knowledge book and the village's) and `town` (who is dead, piles that were upset, chests that were opened, what it thinks of whom). The seed makes the rest
 again. It is saved every minute, on closing and by `/save`: put together on the main thread,
 written on its own, beside the old file and then swapped in. A save that can't be read, or was made
 with another seed, is renamed `.unreadable-…` and a new world started; it is never written over.

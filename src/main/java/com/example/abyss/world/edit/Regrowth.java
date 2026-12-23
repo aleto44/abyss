@@ -661,7 +661,7 @@ public final class Regrowth {
     private boolean isRoom(int x, int y, int z) {
         int[] roof = firstBlock(x, y, z, UP);
         WorldEdits.Edit edit = roof == null ? null : edits.get(roof[0], roof[1], roof[2]);
-        if (edit == null || !edit.wasOpen()) {
+        if (edit == null || !edit.wasOpen() || !VoxelType.isSolid(edit.now)) { // what delvers build is overgrown from outside (build/)
             return false;
         }
         int walls = 0;

@@ -24,7 +24,7 @@ class TownPlanTest {
     /** What a town or a port isn't itself without. */
     private static final Set<Kind> TOWN = EnumSet.of(Kind.TOWN_HALL, Kind.SQUARE, Kind.YARD, Kind.ROPE_STATION,
             Kind.HOIST_HOUSE, Kind.INN, Kind.OUTFITTER, Kind.ASSAYER, Kind.MAP_HOUSE, Kind.SMITHY, Kind.FARM, Kind.FIELD,
-            Kind.SAWMILL, Kind.CUTTING, Kind.BAKERY, Kind.GRANARY, Kind.MARKET, Kind.WELL, Kind.MILL, Kind.LODGE, Kind.BUILDING_SITE, Kind.QUARRY);
+            Kind.SAWMILL, Kind.CUTTING, Kind.BAKERY, Kind.GRANARY, Kind.MARKET, Kind.WELL, Kind.MILL, Kind.LODGE, Kind.BUILDING_SITE, Kind.QUARRY, Kind.HEADQUARTERS);
     private static final Set<Kind> PORT = EnumSet.of(Kind.WAREHOUSE, Kind.HARBOUR_OFFICE, Kind.ROPE_STATION, Kind.TAVERN, Kind.WELL, Kind.FISH_RACKS);
 
     @ParameterizedTest

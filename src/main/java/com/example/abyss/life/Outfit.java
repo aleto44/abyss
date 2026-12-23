@@ -1,5 +1,6 @@
 package com.example.abyss.life;
 
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 
@@ -25,6 +26,10 @@ public final class Outfit {
     /** What has grown into them, and how far, from 0 to 1. */
     final Map<Kind, Float> grown = new EnumMap<>(Kind.class);
     int dice;
+    /** What is hurt and what is bound up, by part ({@link Wounds}); and whether the red shows, which it does only to themselves. */
+    int[] wounds = new int[Injuries.Part.values().length];
+    boolean[] bound = new boolean[Injuries.Part.values().length];
+    boolean felt;
 
     Outfit colours(int coat, int scarf) {
         this.coat = coat;
@@ -62,9 +67,19 @@ public final class Outfit {
         return o;
     }
 
+    /** With what is wrong with them. {@code felt}: as they see it themselves, red where it is hurt. */
+    public Outfit hurt(Injuries i, boolean felt) {
+        bound = Wounds.bound(i);
+        this.felt = felt && i.any();
+        if (this.felt) {
+            wounds = Wounds.levels(i);
+        }
+        return this;
+    }
+
     /** Whether it looks the same as another: growth counts in steps. */
     public String key() {
-        StringBuilder s = new StringBuilder().append(coat).append(scarf).append(Math.round(wear * 10)).append(Math.round(pack * 5)).append(bedroll).append(head).append(body);
+        StringBuilder s = new StringBuilder().append(coat).append(scarf).append(Math.round(wear * 10)).append(Math.round(pack * 5)).append(bedroll).append(head).append(body).append(felt).append(java.util.Arrays.toString(wounds)).append(java.util.Arrays.toString(bound));
         grown.forEach((k, g) -> s.append(k).append(Math.round(g * STEPS)));
         return s.toString();
     }

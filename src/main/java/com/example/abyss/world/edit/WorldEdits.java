@@ -166,7 +166,8 @@ public final class WorldEdits {
                 any = cube;
             }
         }
-        return filled * 2 >= FineBlocks.CUBES ? any : VoxelType.AIR.id();
+        // What delvers build is thin, a beam or a sheet of planks is a quarter of a block, and is to be seen from afar.
+        return filled * (edit.stage == BY_HAND ? 5 : 2) >= FineBlocks.CUBES ? any : VoxelType.AIR.id();
     }
 
     LongMap<IntMap<Edit>> chunks() {

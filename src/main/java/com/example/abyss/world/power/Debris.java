@@ -107,6 +107,18 @@ public final class Debris {
         this.settler = settler;
     }
 
+    /** How fast the fastest rubble comes down that meets a body right now, in blocks per second; 0 if none does. */
+    public float strikes(com.example.abyss.entity.Body b) {
+        float most = 0;
+        for (Piece p : pieces) {
+            if (p.kind == Kind.RUBBLE && -p.vy > most && p.settling < 0 && Math.abs(p.x - b.x) < b.halfWidth + p.half && Math.abs(p.z - b.z) < b.halfWidth + p.half
+                    && p.y + p.half > b.y && p.y - p.half < b.y + b.height) {
+                most = -p.vy;
+            }
+        }
+        return most;
+    }
+
     /** The cubes in the air. Read only. */
     public List<Piece> pieces() {
         return pieces;
@@ -170,6 +182,17 @@ public final class Debris {
             return;
         }
         pieces.add(piece(kind, type, x, y, z, vx, vy, vz));
+    }
+
+    /** Drops a whole quarter cube of something built. */
+    void piece(VoxelType type, double x, double y, double z, float vx, float vy, float vz) {
+        if (pieces.size() < MOST) {
+            Piece p = piece(Kind.CHIP, type, x, y, z, vx, vy, vz);
+            p.texels = 4;
+            p.half = p.fullHalf = 0.125f;
+            p.life = 3 + 4 * random.nextFloat();
+            pieces.add(p);
+        }
     }
 
     private Piece piece(Kind kind, VoxelType type, double x, double y, double z, float vx, float vy, float vz) {

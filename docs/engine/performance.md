@@ -482,6 +482,35 @@ Not in the table: the helmets, clothes and the bag's slots, which came after it.
 the middle one of five was 5.9 / 6.1 / 6.3 ms before (square, station, port) and 6.9 / 7.6 / 5.8 after, but single runs of either lay anywhere from
 4.8 to 11.2 ms. So nothing is settled by it; worth repeating on a quiet one.
 
+### Danger, bases, the leader and the knowledge book (2026-12-23)
+
+`--flythrough=town`, four runs of the version before (`4e0926f`) and five of this, in turns. Other sessions' Java programs came and went meanwhile, and single runs show it; every run is given:
+
+| Average, ms | Before | After |
+|---|---|---|
+| Square | 5.52, 5.59, 6.26, 7.23 | 5.02, 5.04, 5.11, 8.52, 9.00 |
+| Station on the lip | 4.98, 5.11, 5.22, 5.33 | 4.68, 4.93, 5.10, 7.87, 8.29 |
+| Port | 4.40, 4.42, 4.71, 4.86 | 4.31, 4.79, 4.92, 5.89, 6.58 |
+
+The three undisturbed runs after are no slower than the ones before (p99 in the square 7.2 to 7.8 ms, 8.9 to 11.3 before). The two slow ones after look like the machine's doing, since the same version ran at full
+speed between and after them, but how busy it was during them wasn't recorded. Worth repeating on a quiet one. The descent, one run each: 1.83 ms before, 2.00 after with the processor at 80% when it began, so that settles nothing.
+
+The first frame that showed the town's blood relic took 39 ms or more, because its shape was worked out there. It is made on the life thread now (`Relic.all`), and the worst frame in the square is 25 ms.
+
+The delvers' house came after that table. It was only measured on a very busy machine (an Android emulator took 12 of 16 cores, other Java programs most of the rest),
+`4e0926f` and this in turns, p50 because the averages jump about. How busy it was during each run wasn't recorded:
+
+| p50, ms | Before | With the house |
+|---|---|---|
+| Square | 8.68 | 8.98, 9.31, 9.96, 10.02 |
+| Station on the lip | 9.12 | 9.04, 11.84, 8.69, 8.61 |
+| Port | 10.82 | 7.45, 10.17, 9.99 |
+
+One run before (a second was cut off) against three and a half after settles nothing about the town's square: worth repeating on a quiet machine. What it did find: the notices' five sheets all
+went to the graphics card in the frame after they were painted, 30 ms of work. They go one a frame now, 4 to 10 ms each.
+
+Not measured: a big base with many lamps, and several lanterns at once. The book's pages are painted on a thread of their own.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

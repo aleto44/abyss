@@ -1,6 +1,6 @@
 # Bases
 
-How players build in the abyss, and what for. Design intent from Alex's workshop of 2026-12-22: none of it is built. Drawn, going up step by step,
+How players build in the abyss, and what for. Design intent from Alex's workshop of 2026-12-22; what of it is there is in [Built](#built). Drawn, going up step by step,
 under "Building a base" in [`mockups/delver.html`](mockups/delver.html).
 
 ## What a base is for: decided
@@ -62,17 +62,33 @@ Cloud Floor, grafted fast in the Upside-Down Forest.
 
 ## Before more is designed
 
-Stretching a beam has to feel good in the hand, or none of this works. The first thing to build is a test: beams, one kind of fill and one door, on real
-terrain.
+Stretching a beam has to feel good in the hand, or none of this works. The test was made on real rock with scripted clicks (`captureViews -Ponly=base-`), and led to
+three rules under [Built](#built): fills reach across to beams out of line, chinks don't count, and an open side is shown in red. Whether it *feels* good only Alex can say.
 
-**What it asks of the engine.** The world is blocks and regrowth works on blocks, while beams run at any angle and are thinner than one. So a beam or a fill is
-probably a thing of its own, made of small voxels, that knows which blocks it covers for collision, regrowth and distant terrain. This needs
-working out along with the test.
+## Built
+
+Since 2026-12-23, for one player. All the numbers are first guesses.
+
+- **The pouch.** Q takes it out and puts it away; the wheel or 1–9 picks what to build, right click builds, left click takes down. It holds 160 wood, 160 stone, 80 fibre and 30 metal, and begins with a little (24, 0, 12, 4).
+  Blocks cut, dug or stripped fill it, four for each; boards, logs, stone, sheaves, cloth and bars held in the hand go in with a right click. It stays with the body on death.
+- **Beams** go from rock, wood, a wall or another beam to another such place, half a block thick, up to 12 blocks long, at any angle; nearly level or upright ones snap to it. What nothing holds any more falls and is lost.
+- **Fills** of planks, woven branches or stones close the gap looked at, up to about 160 square blocks. Beams on real rock are seldom in one plane, so a fill ends at a beam up to a block and a quarter off its own and steps across to it.
+  A gap that is open somewhere is shown in red as far as it runs.
+- **Doors and windows** are drawn corner to corner on a fill, up to 4 × 4 blocks. A door swings to the side with more room.
+- **Closed** means that nothing half a block wide could get out by air. Chinks of a quarter don't count, bars in a window do, an open door is open. In a closed room that something built has a part in, one rests and heals
+  ([`injuries.md`](injuries.md)). The number of beams or what is in it doesn't matter.
+- **You can see that it is ready.** The moment a room is closed, a wave of green runs along its walls. From then on, while you are in it, tiny green cubes rise slowly and the light has a breath of green, a little more while something of you is being mended.
+  Open the door and it is gone.
+- **Ladders** up to 16 blocks, and **lifts** up to 40 that hang from a beam or rock overhead and are cranked by whoever stands on them or beside them, about 1.4 blocks a second. Cranking takes one good arm.
+- **Chests** of 8 × 8 slots, **shelves and stands** for one thing each, which goes on glowing and moving there, and **lamps and banners** in eight colours (R picks). A lamp lights what is round it and is seen from 900 blocks.
+- **Overgrown.** Skin first, closed over after three or four hours of play, on the outside only, faster and with other plants from layer to layer. A blade cuts it back, bare hands tear at it, and a door grown over is torn free with a few presses of E. From twice that
+  age, growth can carry a beam off its rock. In the Upside-Down Forest it grafts fast and never does.
+- **The portable blood relic** takes root there ([`modes_and_death.md`](modes_and_death.md#built)).
+- **Not in the town,** nor within reach of its houses, and not in water.
+- **From afar** a base shows as the blocks it fills by a fifth or more; thinner things don't show, lamps do.
 
 ## Open
 
-- How much the pouch holds.
-- How a base shows in distant terrain.
 - Whether other delvers, or thieves, can get into a base, and whether friends share one freely.
-- How long each layer takes to close over a base (a normal trip is about an hour, [`concept.md`](concept.md#how-long-things-take)).
-- What a base needs to have before one can rest there. Resting there heals, and nowhere else does ([`injuries.md`](injuries.md)).
+- Whether three or four hours is right for closing over (a normal trip is about an hour, [`concept.md`](concept.md#how-long-things-take)).
+- Hatches, shutters, ropes from a base, platforms wider than one gap, and hanging things flat on a wall.

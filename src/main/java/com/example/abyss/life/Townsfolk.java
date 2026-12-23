@@ -77,6 +77,8 @@ final class Townsfolk {
         t.homes();
         t.children();
         Guards.gather(cast);
+        Smugglers.gather(cast, t.townStreets, t.portStreets);
+        t.headquarters(); // last, so that everybody else stays who they were
     }
 
     private Building first(Kind kind) {
@@ -209,6 +211,20 @@ final class Townsfolk {
             cast.round("scribe", Looks.clerk(cast.dice()), List.of(in(hall, cx + side * 42, z + 13, cx + side * 42, z + 6, Doing.WEIGH, Held.LEDGER, 14),
                     in(hall, cx + side * 30, z + 20, cx, z + 30, Doing.TALK, Held.LEDGER, 6)));
         }
+        // He himself: his middle over the seat, looking down the hall.
+        double[] seat = hall.at(cx, Buildings.THRONE);
+        double looks = hall.facing(0, 1) + Math.PI;
+        double sits = hall.y() + Buildings.SEAT / 4.0;
+        cast.minding("leader", Looks.leader(), (t, out) -> {
+            out.x = seat[0];
+            out.y = sits;
+            out.z = seat[1];
+            out.yaw = looks;
+            out.doing = Doing.STAND;
+            out.held = null;
+            out.since = (float) (t % 600);
+            out.into = 1;
+        });
         // The leader's people carry what the lifts bring up to the seat at the far end, and go back for more.
         for (Lift l : map.lifts) {
             double[] p = landing(l);
@@ -307,6 +323,25 @@ final class Townsfolk {
         cast.round("guest", Looks.delver(cast.dice(), port ? 1 : 2), List.of(in(b, 23, 19, 18, 19, Doing.SIT, null, cast.about(60)), in(b, b.front() / 2.0 + 2, back - 11, b.front() / 2.0, back, Doing.TALK, null, 12),
                 stroll(port, 9)));
         cast.round("guest", Looks.delver(cast.dice(), port ? 2 : 4), List.of(in(b, 10, 2, 10, -20, Doing.SIT, null, cast.about(70)), stroll(port, 14), stroll(port, 8)));
+    }
+
+    // ------------------------------------------------------------------ the delvers' house
+
+    /** Somebody is always there. They sit by the fire and at the table, read what is on the walls, and keep out of the room at the back. */
+    private void headquarters() {
+        Building b = map.headquarters();
+        if (b == null) {
+            return;
+        }
+        cast.round("ledger keeper", Looks.oldDelver(), List.of(in(b, 55.5, 47.5, 55.5, 40, Doing.WEIGH, Held.QUILL, 18), in(b, 63, 50, 66, 20, Doing.LOOK_OUT, null, 9),
+                in(b, 18, 63, 18, 70, Doing.READ, null, 8), in(b, 48, 48, 30, 40, Doing.TALK, null, 8)));
+        cast.round("delver", Looks.delver(cast.dice(), 3), List.of(in(b, 23.5, 40, 8, 40, Doing.SIT, null, 1e3)));
+        cast.round("delver", Looks.delver(cast.dice(), 1), List.of(in(b, 18, 28.5, 18, 40, Doing.SIT, null, cast.about(70)), in(b, 28, 18, 28, 10, Doing.READ, null, 12), stroll(false, 10)));
+        cast.round("delver", Looks.delver(cast.dice(), 2), List.of(in(b, 74.5, 30, 81, 30, Doing.SIT, null, 1e3)));
+        cast.round("delver", Looks.delver(cast.dice(), 0), List.of(in(b, 88.5, 37, 81, 37, Doing.SIT, null, cast.about(50)), in(b, 97, 28, 104, 28, Doing.READ, null, 14), in(b, 83, 16.5, 83, 10, Doing.READ, null, 11)));
+        cast.round("delver", Looks.delver(cast.dice(), 4), List.of(in(b, 37, 24, 60, 24, Doing.LEAN, null, cast.about(80)), in(b, 40, 58, 20, 58, Doing.STAND, null, cast.about(40))));
+        cast.round("delver", Looks.delver(cast.dice(), 0), List.of(in(b, 55.5, 63, 55.5, 85, Doing.PRAY, null, cast.about(24)), in(b, 78, 62, 78, 70, Doing.READ, null, 12), stroll(false, 8), shoppingOr(12)));
+        cast.round("delver", Looks.delver(cast.dice(), 2), List.of(in(b, 18, 4.5, 18, -20, Doing.SIT, null, cast.about(80)), stroll(false, 12)));
     }
 
     // ------------------------------------------------------------------ the port

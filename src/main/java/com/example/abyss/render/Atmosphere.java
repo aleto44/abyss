@@ -105,6 +105,11 @@ public final class Atmosphere {
     /** How much of the sky shows, 1 at the surface down to 0 deep in the pit. */
     public float skyAmount;
     public boolean underwater;
+    /** Lanterns: x, y, z in the world and how far they reach, four numbers each, so many of them. */
+    public final float[] lamps = new float[4 * WorldShaders.LAMPS];
+    /** And the colour of each one's light, three numbers. */
+    public final float[] lampColours = new float[3 * WorldShaders.LAMPS];
+    public int lampCount;
     /** With the camera under water, the height of the surface over it. */
     public float waterSurface;
     /** What terrain far above the camera fades into: the shaft's light seen through the field. */

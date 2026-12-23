@@ -107,7 +107,18 @@ public enum VoxelType {
     GOLD     (true,  false, new Color(0.83f, 0.62f, 0.20f, 1f)),
     IRON     (true,  false, new Color(0.25f, 0.25f, 0.27f, 1f)),
     /** Ripening grain. */
-    CROP     (true,  false, new Color(0.67f, 0.58f, 0.24f, 1f));
+    CROP     (true,  false, new Color(0.67f, 0.58f, 0.24f, 1f)),
+
+    // What delvers build with in the abyss (build/).
+    /** Bent branches, woven. */
+    WICKER   (true,  false, new Color(0.47f, 0.33f, 0.19f, 1f)),
+    /** Rope wound round where two beams meet. */
+    LASHING  (true,  false, new Color(0.70f, 0.60f, 0.42f, 1f)),
+
+    // What there is of the town's leader behind the curtain (world/gen/island/Buildings).
+    FLESH    (true,  false, new Color(0.80f, 0.67f, 0.58f, 1f)),
+    /** Where it is veined, folded, or has gone dark. */
+    BRUISE   (true,  false, new Color(0.56f, 0.38f, 0.40f, 1f));
 
     private static final VoxelType[] BY_ID = values();
     private static final boolean[] OPAQUE = new boolean[256];

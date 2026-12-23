@@ -30,4 +30,11 @@ public final class Stance {
     Actor.Doing doing;
     /** How far fallen over, from 0 to 1. */
     public float fallen;
+    /** How much they limp on the left leg, and on the right; 0 to 1. */
+    public float limpLeft;
+    public float limpRight;
+    /** Whether an arm is held close, because it is broken; and how bent over they go. */
+    public boolean leftHeld;
+    public boolean rightHeld;
+    public float bent;
 }

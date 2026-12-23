@@ -97,8 +97,9 @@ Since 2026-12-22. Your hands hold one thing; the rest is in the bag or on two ho
   what goes with their work.
 - **What opens:** crates, barrels, shelves and chests, in every building; what lies on tables; the piles between the trades; the goods on the
   stalls. A chest you emptied has something in it again after three days, a table after one. Whose something is, is said when you look at it.
-- **On screen** there is one line for what you look at and one for what your hands do, your health only when you are hurt, and what the town
-  wants of you. The Depth Meter's reading shows when you hold it or it hangs on a hook.
+- **The knowledge book** is taken in both hands with J, a thing in the world like the open bag ([`knowledge.md`](knowledge.md#built)). It isn't a thing in the bag and can't be lost.
+- **On screen** there is one line for what you look at and one for what your hands do, and what the town
+  wants of you. How you are shows on the small delver when the bag is open ([`injuries.md`](injuries.md#built)). The Depth Meter's reading shows when you hold it or it hangs on a hook.
 
 Keys are in the [project README](../../README.md).
 

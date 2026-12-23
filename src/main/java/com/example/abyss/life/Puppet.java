@@ -203,6 +203,20 @@ public final class Puppet {
         stage.add(t.figure(), t.figure().colours(), 0, ONE, open, 0, 0, 0, 1.5f + t.reach());
     }
 
+    /**
+     * Shows both their arms, holding something before them.
+     *
+     * @param right where their right hand is, to the left, up and ahead of the eyes, in blocks; and their left one
+     */
+    public void hold(Stage stage, float yaw, float pitch, float[] right, float[] left, float open) {
+        if (body == null) {
+            return;
+        }
+        reach(TWO[1], yaw, pitch, -0.42f, -0.72f, 0.12f, right[0], right[1], right[2], -1);
+        reach(TWO[0], yaw, pitch, 0.42f, -0.72f, 0.12f, left[0], left[1], left[2], 1);
+        stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+    }
+
     /** A point so far to the left, up and ahead of the eyes, from them. */
     private static float[] at(float yaw, float pitch, float left, float up, float ahead) {
         float cy = (float) Math.cos(yaw);

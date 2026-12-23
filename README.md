@@ -18,7 +18,7 @@ Needs JDK 27 (Gradle's toolchain finds it; Gradle itself runs on 17 or newer). O
 machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa installed.
 
 Controls: WASD move · Space jump / fly up / swim up · Ctrl fly down / dive · Shift sprint · Space twice or F fly / walk · wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
-Home spawn · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
+Home back to the delvers' house · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
 Enter or / console · Esc release mouse
 
 Your hands: E take, talk, open · LMB strike, take, buy · RMB use what you hold or set it down (hold it to put an augment into your body) ·
@@ -28,6 +28,11 @@ R what has grown into you (stream through a wall, gather mist) · hold jump glid
 The bag: Tab opens and closes it (in a shop: buy or sell). It hangs in the air round you. While it, a chest or a shop is open the mouse is a pointer and the view stays where it is; you can still walk and jump. Esc or E closes it, and the
 mouse looks round again · LMB take a whole stack, lay it down, or drag it · RMB take half a stack, or lay down one; on a single thing of yours, put it on, hang it up or take it in hand · Shift+click straight
 across, wherever it fits · R turn it round · G, or let go of it outside: drop it
+
+Building: Q takes the pouch out and puts it away · wheel or 1–9 what to build · RMB build · LMB take down · R colour of a lamp or banner
+
+The knowledge book: J opens and closes it · LMB a slip, a flag or a corner to leaf (or wheel, or left/right arrow); a line or blank paper to write there; drag across words to cross them out, and back ·
+Enter puts the pen down · Esc drops what you were writing, or closes the book
 
 H turns the hands to blocks and back, for building and testing: LMB mine · RMB place · 1–9 or wheel pick block
 

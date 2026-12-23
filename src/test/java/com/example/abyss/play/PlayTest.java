@@ -4,8 +4,10 @@ import com.example.abyss.entity.Gifts;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.item.Device;
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
+import com.example.abyss.item.Pair;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
@@ -103,6 +105,97 @@ class PlayTest {
         play.interact();
         assertEquals(Kind.JOINT_PICK, play.own.hand.kind());
         assertTrue(play.lying.all().isEmpty());
+    }
+
+    @Test
+    void aRoomThatIsClosedSaysSoOnceAndGlowsForAsLongAsItIsClosed() {
+        play.own.pouch.put(com.example.abyss.item.Stuff.WOOD, 20);
+        click(com.example.abyss.build.Work.Sort.SHELF, 0, -40);
+        assertEquals(1, play.works.all().size(), play.said());
+        play.pouch();
+        run(1.5);
+        assertTrue(play.homes().rooms().isEmpty(), "there are no walls yet");
+        for (int x = -8; x <= 0; x++) {
+            for (int z = -4; z <= 4; z++) {
+                for (int y = TOP; y < TOP + 5; y++) {
+                    if (x == -8 || x == 0 || z == -4 || z == 4 || y == TOP + 4) {
+                        world.setBlock(x, y, z, VoxelType.STONE);
+                    }
+                }
+            }
+        }
+        while (!play.own.injuries.any()) {
+            play.own.injuries.harm(Injuries.Part.BODY, 1);
+        }
+        run(1);
+        assertTrue(play.said().contains("Closed all round"), play.said());
+        assertTrue(play.restful());
+        Homes.Room r = play.homes().rooms().getFirst();
+        assertEquals(7 * 7, r.floor.length);
+        run(9);
+        assertEquals(1, play.homes().rooms().getFirst().glow, 0.01);
+        assertFalse(play.said().contains("Closed"), "it is only said once");
+        assertTrue(play.mends(), "what is hurt gets well there");
+        world.setBlock(0, TOP + 1, 0, VoxelType.AIR);
+        run(4);
+        assertEquals(0, play.homes().rooms().getFirst().glow, 0.01, "it is open");
+        world.setBlock(0, TOP + 1, 0, VoxelType.STONE);
+        run(4);
+        assertEquals(1, play.homes().rooms().getFirst().glow, 0.01);
+        assertFalse(play.said().contains("Closed"), play.said());
+        assertTrue(play.homes().rooms().getFirst().lit > Homes.CLOSES, "it isn't new");
+    }
+
+    @Test
+    void theBookFillsWithWhatTheyMeet() throws Exception {
+        run(1);
+        assertTrue(play.book.empty(), "nobody has met anything yet");
+        play.own.hand = new Item(Kind.JOINT_PICK);
+        run(1);
+        assertTrue(play.book.artifacts().isEmpty(), "it is still a question mark");
+        play.own.learn(Kind.JOINT_PICK);
+        run(1);
+        assertEquals(java.util.List.of(Kind.JOINT_PICK), play.book.artifacts());
+        play.own.hand = new Item(Kind.LAMP);
+        run(1);
+        assertEquals(java.util.List.of(Kind.LAMP), play.book.tools());
+        assertTrue(play.book.layers().isEmpty());
+        // Down a hole in the first layer, too deep to live.
+        for (int cy = -3; cy <= -1; cy++) {
+            world.putChunk(Chunk.uniform(1, cy, 0, cy == -3 ? VoxelType.STONE : VoxelType.AIR));
+        }
+        player.teleport(40, -3, 8);
+        for (int i = 0; i < 300 && !play.down(); i++) {
+            run(1 / 60.0);
+        }
+        assertTrue(play.book.layers().contains(com.example.abyss.world.gen.Layer.THE_EDGE));
+        assertEquals(java.util.List.of(com.example.abyss.item.Hint.EDGE_FALLS), play.book.hints(com.example.abyss.world.gen.Layer.THE_EDGE));
+    }
+
+    @Test
+    void theBookIsPutAwayWhenTheyDieOrOpenTheirBag() {
+        play.read();
+        assertTrue(play.isOpen());
+        play.layOut();
+        assertFalse(play.reading.open());
+        assertTrue(play.isOpen(), "that is the bag now");
+        play.read();
+        assertTrue(play.reading.open());
+        assertNull(play.spread);
+        play.body.die("Something.");
+        assertFalse(play.isOpen());
+        play.read();
+        assertFalse(play.isOpen(), "the dead don't read");
+        assertTrue(play.book.empty());
+    }
+
+    @Test
+    void anOldSaveFillsTheBookFromWhatTheyKnow() {
+        play.own.learn(Kind.HEARTWOOD);
+        play.own.been(-40);
+        play.rememberBook();
+        assertEquals(java.util.List.of(Kind.HEARTWOOD), play.book.artifacts());
+        assertEquals(java.util.Set.of(com.example.abyss.world.gen.Layer.THE_EDGE), play.book.layers());
     }
 
     @Test
@@ -269,14 +362,177 @@ class PlayTest {
         assertEquals(Kind.GREATCOAT, play.own.clothed(Kind.Part.BODY).kind(), "with Shift too");
     }
 
+    private void drop(double blocks) {
+        player.teleport(-4.5, TOP + blocks, 0.5);
+        run(Math.sqrt(blocks / 10) + 0.8);
+    }
+
+    @Test
+    void aFallHurtsAndWhoIsHurtIsSlower() {
+        drop(3.5);
+        assertFalse(play.own.injuries.any());
+        drop(12);
+        assertTrue(play.own.injuries.legs(Injuries.State.BROKEN) == 1 && play.own.injuries.legs(Injuries.State.HURT) == 2, "both legs, one broken");
+        assertTrue(player.gifts.pace < 0.7f && player.gifts.leap == 0 && !player.gifts.runs);
+        input.jump = true;
+        double most = 0;
+        for (int i = 0; i < 20; i++) {
+            run(0.03);
+            most = Math.max(most, player.y);
+        }
+        input.jump = false;
+        assertEquals(TOP, most, 0.01, "nobody jumps on a broken leg");
+        play.give(new Item(Kind.DRESSING));
+        look(0, 40);
+        use();
+        assertNull(play.own.hand, "it is used up");
+        assertTrue(play.own.injuries.legs(Injuries.State.BROKEN) == 0 && player.gifts.pace > 0);
+        run(0.1);
+        assertTrue(player.gifts.leap > 0.5f);
+        play.give(new Item(Kind.DRESSING));
+        look(0, 40);
+        run(1.2);
+        use();
+        assertEquals(Kind.DRESSING, play.own.hand.kind(), "nothing is broken, so nothing is wasted");
+    }
+
+    @Test
+    void twoThatHaveGrownTogetherDoMoreAndAreInTheBook() {
+        play.own.putOn(Kind.FLOATER_SACS, -1e6);
+        play.own.putOn(Kind.EMBER_HEART, -1e6);
+        run(0.5);
+        assertTrue(play.book.pairs().isEmpty());
+        assertEquals(0, player.gifts.sails + player.gifts.jets + player.gifts.rooted);
+        play.own.putOn(Kind.GLIDER_MEMBRANE, -1e6);
+        play.own.putOn(Kind.BRINE_GILLS, -1e6);
+        run(0.5);
+        assertEquals(java.util.Set.of(Pair.GAS_SAILS, Pair.STEAM_GILLS), java.util.Set.copyOf(play.book.pairs()));
+        assertTrue(player.gifts.sails > 0 && player.gifts.jets > 0);
+        assertEquals(0, player.gifts.rooted);
+        // One that has only just been put on hasn't joined up with anything yet.
+        play.own.putOn(Kind.HEARTWOOD, play.air.age());
+        run(0.5);
+        assertEquals(2, play.book.pairs().size());
+    }
+
+    @Test
+    void whoFliesIsNotHurt() {
+        player.flying = true;
+        drop(1);
+        player.vy = -60;
+        run(2);
+        player.flying = false;
+        assertFalse(play.own.injuries.any() || play.down());
+    }
+
+    @Test
+    void aBrokenArmHoldsNothingBigAndDoesNotClimb() {
+        play.give(new Item(Kind.CRATE));
+        play.own.injuries.harm(Injuries.Part.RIGHT_ARM, 2);
+        run(0.4);
+        assertNull(play.own.hand);
+        assertEquals(1, play.lying.all().size(), "it fell");
+        assertEquals(0, player.gifts.climb);
+        play.give(new Item(Kind.KNIFE));
+        run(0.4);
+        assertEquals(Kind.KNIFE, play.own.hand.kind(), "the other arm holds that");
+    }
+
+    @Test
+    void whoDiesLeavesTheirBodyWithAllTheyHad() throws java.io.IOException {
+        play.give(new Item(Kind.JOINT_PICK));
+        play.own.hooks.add(new Item(Kind.COIL));
+        play.own.putOn(Kind.HEARTWOOD, -1e6);
+        play.own.learn(Kind.NAIL);
+        int had = play.own.all().size();
+        int coins = play.own.bag.coins();
+        drop(45);
+        assertTrue(play.down());
+        assertEquals(1, play.fallen.size());
+        var body = play.fallen.getFirst();
+        assertTrue(play.own.all().isEmpty() && play.own.bag.coins() == 0);
+        assertEquals(coins, body.bag.coins());
+        assertTrue(play.own.wears(Kind.HEARTWOOD) && play.own.knows(Kind.NAIL), "what grew into them and what they know they keep");
+        assertEquals(TOP, body.y, 0.02, "it lies on the ground");
+        // It is kept, and they are still dead when they come back.
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        play.writeFallen(new DataOutputStream(bytes));
+        make();
+        play.readFallen(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        assertTrue(play.down());
+        var again = play.fallen.getFirst();
+        assertTrue(again.hand.kind() == Kind.JOINT_PICK && again.hooks.getFirst().kind() == Kind.COIL && again.grown.containsKey(Kind.HEARTWOOD));
+        // Alive again and back at it, they take it all.
+        make();
+        play.own.bag.empty();
+        play.own.hooks.clear();
+        play.own.hand = null;
+        play.fallen.add(again);
+        player.teleport(again.x + 1.6, TOP, again.z);
+        run(0.3);
+        double lx = again.x - Math.cos(again.yaw) * 0.6;
+        double lz = again.z - Math.sin(again.yaw) * 0.6;
+        look((float) Math.toDegrees(Math.atan2(lz - player.z, lx - player.x)), (float) Math.toDegrees(Math.atan2(again.y + 0.2 - player.y - Player.EYE_HEIGHT, Math.hypot(lx - player.x, lz - player.z))));
+        assertEquals(Aim.What.FALLEN, play.aim.what());
+        play.interact();
+        assertTrue(play.overBody());
+        play.takeAll();
+        assertEquals(had, play.own.all().size());
+        assertEquals(coins, play.own.bag.coins());
+        assertEquals(Kind.JOINT_PICK, play.own.hand.kind());
+        assertTrue(again.all().isEmpty());
+    }
+
+    @Test
+    void underWaterTheAirRunsOutUnlessTheyHaveGills() {
+        for (int cx = -2; cx <= 2; cx++) {
+            for (int cz = -2; cz <= 2; cz++) {
+                for (int cy = 1; cy <= 3; cy++) {
+                    world.putChunk(Chunk.uniform(cx, cy, cz, VoxelType.WATER));
+                }
+            }
+        }
+        player.teleport(-4.5, TOP + 1, 0.5);
+        input.descend = true;
+        run(Numbers.AIR * 0.6);
+        assertTrue(play.body.drowning > 0.5f && !play.down());
+        play.own.putOn(Kind.BRINE_GILLS, -1e6);
+        run(Numbers.AIR_BACK);
+        assertEquals(0, play.body.drowning, 0.01);
+        play.own.shed();
+        run(Numbers.AIR + 1);
+        assertTrue(play.down());
+        assertEquals("You drowned.", play.fallen.getFirst().how);
+    }
+
+    @Test
+    void lavaBurnsAndAnEmberHeartBearsBeingNearIt() {
+        for (int x = -9; x < -5; x++) {
+            for (int z = -2; z < 3; z++) {
+                world.setBlock(x, TOP - 1, z, VoxelType.LAVA);
+            }
+        }
+        run(4);
+        float hot = play.body.heat;
+        assertTrue(hot > 0.05f && !play.down());
+        play.body.heat = 0;
+        play.own.putOn(Kind.EMBER_HEART, -1e6);
+        run(4);
+        assertEquals(0, play.body.heat);
+        play.own.shed();
+        player.teleport(-7, TOP - 1, 0.5);
+        run(3);
+        assertTrue(play.down(), "nobody stands in it");
+    }
+
     @Test
     void nobodyEats() {
         play.give(new Item(Kind.BREAD));
-        play.own.health = 50;
+        play.own.injuries.harm(Injuries.Part.BODY, 1);
         look(0, -60);
         use();
         run(1);
-        assertEquals(50, play.own.health);
+        assertEquals(Injuries.State.HURT, play.own.injuries.of(Injuries.Part.BODY));
         assertNull(play.own.hand);
         assertEquals(Kind.BREAD, play.lying.all().iterator().next().item.kind(), "it is set down");
     }
@@ -320,6 +576,112 @@ class PlayTest {
         input.jump = true;
         run(1);
         assertTrue(player.y > down + 2, "up again to " + player.y);
+    }
+
+    /** The one thing set up in the world of a kind. */
+    private Device up(Kind k) {
+        return play.devices.stream().filter(d -> d.kind() == k).findFirst().orElse(null);
+    }
+
+    @Test
+    void aRopeNeedsAPegAndAPegNeedsAHammer() throws Exception {
+        player.teleport(-1.5, TOP, 0.5);
+        run(0.2);
+        play.give(new Item(Kind.COIL));
+        look(0, -60);
+        use();
+        assertEquals(Kind.COIL, play.own.hand.kind(), "nothing holds it on bare rock");
+        play.own.hand = new Item(Kind.PEG).times(5);
+        use();
+        assertNull(up(Kind.PEG), "not without a hammer");
+        play.own.hooks.add(new Item(Kind.HAMMER));
+        use();
+        Device peg = up(Kind.PEG);
+        assertNotNull(peg);
+        assertEquals(TOP, peg.y, 0.05, "in the ground they look at");
+        assertEquals(4, play.own.hand.count());
+        run(1);
+        play.own.hand = new Item(Kind.COIL);
+        look(0, -60);
+        assertEquals("pull it out", play.aim.does());
+        use();
+        Device rope = up(Kind.COIL);
+        assertNotNull(rope, "tied to the peg, over the edge beside it");
+        assertNull(play.own.hand);
+        assertTrue(rope.x > 0 && rope.x < 1.6);
+        run(1);
+        assertEquals(0, rope.extent, 1.01, "as far down as there is room");
+
+        // They climb down it.
+        player.teleport(rope.x, TOP - 3, rope.z);
+        player.vy = 0;
+        run(0.5);
+        assertEquals(Gifts.Way.CLIMB, player.gifts.way);
+
+        // It is there when the world is loaded again.
+        var bytes = new ByteArrayOutputStream();
+        play.writeWorld(new DataOutputStream(bytes));
+        Play again = new Play(world, player, air, new Powers(world, air, new Regrowth(world, new WorldEdits(), (x, y, z) -> false, (x, y, z) -> { }), (x, y, z) -> false, (x, y, z) -> { }), 42);
+        again.readWorld(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        assertEquals(2, again.devices.size());
+        assertNotNull(again.on(again.devices.stream().filter(d -> d.kind() == Kind.PEG).findFirst().orElseThrow()));
+
+        // First the rope comes off the peg, then the peg out of the rock.
+        player.teleport(-1.5, TOP, 0.5);
+        look(0, -60);
+        assertEquals("untie the rope", play.aim.does());
+        play.interact();
+        assertNull(up(Kind.COIL));
+        assertTrue(play.own.all().stream().anyMatch(i -> i.kind() == Kind.COIL));
+        look(0, -60);
+        play.interact();
+        assertNull(up(Kind.PEG));
+    }
+
+    @Test
+    void aRopeIsAsLongAsItIsAndFallsWithItsPeg() {
+        for (int cy = -2; cy < 0; cy++) {
+            for (int cz = -2; cz <= 2; cz++) {
+                for (int cx = 0; cx <= 2; cx++) {
+                    world.putChunk(Chunk.uniform(cx, cy, cz, VoxelType.AIR));
+                }
+            }
+        }
+        player.teleport(-1.5, TOP, 0.5);
+        run(0.2);
+        play.own.hooks.add(new Item(Kind.HAMMER));
+        play.own.hand = new Item(Kind.PEG);
+        look(0, -60);
+        use();
+        run(1);
+        play.own.hand = new Item(Kind.COIL);
+        look(0, -60);
+        use();
+        run(2);
+        Device rope = up(Kind.COIL);
+        assertEquals(TOP - Numbers.ROPE_LONG + rope.since, rope.extent, 1.01);
+        Device peg = up(Kind.PEG);
+        world.setBlock((int) Math.floor(peg.x), TOP - 1, (int) Math.floor(peg.z), VoxelType.AIR);
+        run(0.6);
+        assertTrue(play.devices.isEmpty(), "nothing holds them");
+        assertEquals(2, play.lying.all().size());
+    }
+
+    @Test
+    void aLanternLightsInTheHandOnAHookAndOnTheGroundButNotInTheBag() {
+        float[] out = new float[32];
+        assertEquals(0, play.lights(out, new float[3 * out.length / 4], 1), "it is in the bag");
+        Item lamp = play.own.bag.items().stream().filter(i -> i.kind() == Kind.LAMP).findFirst().orElseThrow();
+        play.own.lose(lamp);
+        play.own.hooks.add(lamp);
+        assertEquals(1, play.lights(out, new float[3 * out.length / 4], 1));
+        assertEquals(Numbers.lights(Kind.LAMP), out[3]);
+        play.own.hooks.clear();
+        play.give(lamp);
+        play.drop();
+        assertEquals(1, play.lights(out, new float[3 * out.length / 4], 1));
+        play.dies();
+        assertEquals(1, play.lights(out, new float[3 * out.length / 4], 1), "and still when they are dead");
     }
 
     @Test
@@ -425,5 +787,100 @@ class PlayTest {
             }
         }
         assertEquals(VoxelType.AIR.id(), world.getBlock(bx, TOP - 1, 0));
+    }
+
+    // ------------------------------------------------------------------ a base to come back to
+
+    private void click(com.example.abyss.build.Work.Sort sort, float yaw, float pitch) {
+        if (!play.builds()) {
+            play.pouch();
+        }
+        if (play.building.sort() != sort) {
+            play.builds(sort);
+        }
+        look(yaw, pitch);
+        use();
+    }
+
+    @Test
+    void aRelicWakesThemOnceItHasTheirBloodAndHasTakenRoot() throws java.io.IOException {
+        play.give(new Item(Kind.BLOOD_RELIC));
+        look(0, -35);
+        use();
+        assertNull(play.own.hand);
+        assertEquals(1, play.devices.size());
+        run(0.2);
+        look(0, -35);
+        assertTrue(play.places().isEmpty());
+        play.interact(); // their blood
+        assertTrue(play.devices.getFirst().item.knows(Play.ME));
+        assertTrue(play.places().isEmpty(), "not rooted yet");
+        double begun = air.age();
+        for (int i = 0; i < 1300 && air.age() - begun < Numbers.ROOTS + 1; i++) {
+            air.tick(1);
+        }
+        assertEquals(1, play.places().size());
+        Condition.Place p = play.places().getFirst();
+        assertTrue(Math.hypot(p.x() - play.devices.getFirst().x, p.z() - play.devices.getFirst().z) > 0.6, "beside it, not in it");
+        // It is known after it is saved, and has to root again once it is taken up.
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        play.devices.getFirst().write(new java.io.DataOutputStream(out));
+        assertTrue(Device.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(out.toByteArray()))).item.knows(Play.ME));
+        look(0, -35);
+        play.interact();
+        assertTrue(play.devices.isEmpty());
+        assertTrue(play.own.all().stream().anyMatch(i -> i.kind() == Kind.BLOOD_RELIC && i.knows(Play.ME)));
+        assertTrue(play.places().isEmpty());
+    }
+
+    @Test
+    void goodsGoIntoThePouchAndNoFurtherThanItHolds() {
+        int had = play.own.pouch.of(com.example.abyss.item.Stuff.METAL);
+        play.give(new Item(Kind.BARS));
+        use();
+        assertEquals(had + com.example.abyss.item.Stuff.in(Kind.BARS), play.own.pouch.of(com.example.abyss.item.Stuff.METAL));
+        assertNull(play.own.hand);
+        play.own.pouch.put(com.example.abyss.item.Stuff.METAL, 999);
+        play.give(new Item(Kind.BARS));
+        use();
+        assertNotNull(play.own.hand, "full");
+    }
+
+    @Test
+    void aLadderIsClimbed() {
+        // From the low ground up the wall they stand on.
+        player.teleport(1.2, 0, 0.5);
+        run(0.5);
+        for (com.example.abyss.item.Stuff s : com.example.abyss.item.Stuff.values()) {
+            play.own.pouch.put(s, 999);
+        }
+        click(com.example.abyss.build.Work.Sort.LADDER, 180, -40);
+        look(180, 80);
+        use();
+        assertEquals(1, play.works.all().size(), play.said());
+        play.pouch();
+        double top = play.works.all().iterator().next().by;
+        player.teleport(0.65, 0, 0.5);
+        assertTrue(top > 5);
+        player.yaw = 180;
+        input.jump = true;
+        run(top / 3.0 + 2);
+        input.jump = false;
+        assertTrue(player.y > top - 2.5, player.y + " of " + top);
+    }
+
+    @Test
+    void whatIsPutOnAShelfStaysWhatItIs() {
+        play.own.pouch.put(com.example.abyss.item.Stuff.WOOD, 20);
+        click(com.example.abyss.build.Work.Sort.SHELF, 0, -40);
+        assertEquals(1, play.works.all().size(), play.said());
+        play.pouch();
+        play.give(new Item(Kind.JOINT_PICK));
+        look(0, -30);
+        play.interact();
+        assertNull(play.own.hand);
+        look(0, -30);
+        play.interact();
+        assertEquals(Kind.JOINT_PICK, play.own.hand.kind());
     }
 }

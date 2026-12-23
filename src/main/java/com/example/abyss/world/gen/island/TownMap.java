@@ -56,6 +56,42 @@ public final class TownMap {
         }
     }
 
+    /** The delvers' house. Null where there was no room for one. */
+    public Building headquarters() {
+        List<Building> all = all(Kind.HEADQUARTERS);
+        return all.isEmpty() ? null : all.getFirst();
+    }
+
+    /** Where somebody wakes who has just come to the island: beside a bunk in the delvers' house, the ledger before them. x, y, z, and which way they look, in radians. */
+    public double[] start() {
+        Building home = headquarters();
+        if (home == null) {
+            return null;
+        }
+        double[] at = home.at(Buildings.BUNK[0], Buildings.BUNK[1]);
+        double[] to = home.at(Buildings.LEDGER[0], Buildings.LEDGER[1]);
+        return new double[]{at[0], home.y(), at[1], Math.atan2(to[1] - at[1], to[0] - at[0])};
+    }
+
+    /**
+     * Where the town's blood relic stands: in the chamber behind the delvers' house, looking out through the arch; on the square where there is none. x, y, z
+     * and which way it looks, in radians.
+     */
+    public double[] relic() {
+        Building home = headquarters();
+        if (home != null) {
+            double[] at = home.at(Buildings.SHRINE[0], Buildings.SHRINE[1]);
+            return new double[]{at[0], home.y() + Buildings.SHRINE[2] / 4, at[1], home.facing(0, 1) + Math.PI};
+        }
+        List<Building> squares = all(Kind.SQUARE);
+        if (squares.isEmpty()) {
+            return null;
+        }
+        Building b = squares.getFirst();
+        double[] at = b.at(b.front() / 2.0 + 9, b.deep() / 2.0 + 23);
+        return new double[]{at[0], b.y(), at[1], b.facing(0, 1) + Math.PI};
+    }
+
     /** Furniture with something in it or on it, a box in the world. */
     public record Fixture(Building in, Buildings.Store what, double x0, double y0, double z0, double x1, double y1, double z1) {
 
@@ -172,6 +208,8 @@ public final class TownMap {
     public final Settlement site;
     public final List<Building> buildings;
     public final List<Fixture> fixtures;
+    /** Where eyes have opened in the leader's body behind the hall: x, y and z of each. */
+    public final List<double[]> eyes;
     public final List<Street> townStreets;
     public final List<Street> portStreets;
     public final Way portRoad;
@@ -187,6 +225,7 @@ public final class TownMap {
         site = plan.site();
         List<Building> all = new ArrayList<>();
         List<Fixture> stored = new ArrayList<>();
+        List<double[]> opened = new ArrayList<>();
         for (int k = 0; k < 2; k++) {
             for (Site s : t.grounds().get(k).sites) {
                 Plot p = s.plot();
@@ -195,6 +234,10 @@ public final class TownMap {
                 for (Model.Stored m : s.model().stored) {
                     double[] a = b.at(m.x0(), m.z0());
                     double[] c = b.at(m.x1() + 1, m.z1() + 1);
+                    if (m.what() == Buildings.Store.EYE) {
+                        opened.add(new double[]{(a[0] + c[0]) / 2, b.y() + (m.y0() + m.y1() + 1) / 8.0, (a[1] + c[1]) / 2});
+                        continue;
+                    }
                     stored.add(new Fixture(b, m.what(), Math.min(a[0], c[0]), b.y() + m.y0() / 4.0, Math.min(a[1], c[1]), Math.max(a[0], c[0]), b.y() + (m.y1() + 1) / 4.0, Math.max(a[1], c[1])));
                 }
             }
@@ -207,6 +250,7 @@ public final class TownMap {
         }
         buildings = List.copyOf(all);
         fixtures = List.copyOf(stored);
+        eyes = List.copyOf(opened);
         townStreets = plan.town().streets();
         portStreets = plan.port().streets();
         portRoad = way(t.road());

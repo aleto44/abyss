@@ -10,13 +10,15 @@ Phases in dependency order: each builds on the one before. The game it builds to
 |---|---|
 | 0 Foundation | Done: eleven layers down to the core at −12,900, each with its own hand-shaped generator, streaming, bench spots and capture views. Edits are saved and the world grows back over them. The town, the port and the ways between them stand on any seed, with about 290 people at their work, and artifacts lie in the abyss |
 | 1 Rendering | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, the shaft's light, glow and veil, caves dark by how closed in they are, glowing lava and core. Left: shadows |
-| 2 Player | Done: movement, collision, stepping up single blocks, gravity for the player and models, flying (double tap Space), head bob, the delver's body in third person and down your own arms, mining and placing. Left: fall damage (landing speed is already recorded) |
+| 2 Player | Done: movement, collision, stepping up single blocks, gravity for the player and models, flying (double tap Space), head bob, the delver's body in third person and down your own arms, mining and placing. Falls hurt |
 | Design workshops | Settled: destruction and regrowth, characters and models, what death takes and how you come back ([`modes_and_death.md`](modes_and_death.md)), the bag ([`inventory_and_ui.md`](inventory_and_ui.md)), no eating or drinking, bases ([`bases.md`](bases.md)), money and trade ([`economy.md`](economy.md)), pace ([`concept.md`](concept.md#how-long-things-take)), the knowledge book ([`knowledge.md`](knowledge.md)). Started: artifacts, ecology, the town. Not started: the bottom |
-| 3 Inventory | Started: the bag as a grid of slots, hooks, clothes, things that lie about and are carried, chests and tables. Left: the helmet and bag as the first gift, clothes and tools the design has added since, bases, the material pouch |
-| 4 The village | Started: talking, trading out of the town's real piles, money (a proposal), the hall's scribe buying and selling artifacts. Left: the leader himself and his hall's inside, the smuggler, the money the design has settled on ([`economy.md`](economy.md)) |
-| 7 Artifacts | Started: all twenty kept artifacts can be found, carried, sold and seen on the body; seventeen do what they say. Left: heat and breath for the rest to matter |
+| 3 Inventory | Started: the bag as a grid of slots, hooks, clothes, things that lie about and are carried, chests and tables. Left: the helmet and bag as the first gift, clothes and tools the design has added since. Bases: built ([`bases.md`](bases.md#built)), waiting to be tried by hand |
+| 4 The village | Started: talking, trading out of the town's real piles, the leader on his throne and what is behind the curtain, selling to him, the hall's store and savings, the smuggler, their trust and their contact ([`economy.md`](economy.md#built)). Left: prices tuned by playing |
+| 7 Artifacts | Started: all twenty kept artifacts can be found, carried, sold and seen on the body; nineteen do what they say. Left: the Early Map |
 | The town's answer | Built: health and fighting, theft and witnesses, guards, a town that gives in to the far too strong, buildings put back by hand ([`town.md`](town.md#crossing-the-town)) |
-| 5, 6, 8 onward | Not started |
+| 5 Death | Started: injuries by part of the body, heat and air, the body left behind, the town's relic and choosing where to wake. Portable relics root and are woken at. The game begins in the delvers' house. Left: Hard, the first minutes of the game |
+| 6 The knowledge book | Started: the book with its drawings, pages and notes, pairs, the layers' creatures, what goes into it when, and the master ledger in the delvers' house ([`knowledge.md`](knowledge.md#built)). Left: sharing with friends |
+| 8 onward | Not started |
 
 ## Design workshops
 
@@ -28,17 +30,16 @@ design doc (or a section of one) in `docs/game/`.
 | **Artifacts and balancing** (started, [`artifacts.md`](artifacts.md): marking and knowledge settled) | The artifact list per layer and rarity; which ones open which obstacles (the gates between layers, the heat at the bottom); utility artifacts vs augments and what augments cost the body; how fast a player should get from one layer to the next, first time and with the right finds; what selling one is worth against keeping it | Phases 0 (placement), 4, 7 |
 | **Ecology and creatures** (started, [`ecology.md`](ecology.md): proposals for every layer) | For each layer: what lives there, what it eats, what eats it, how it fits that layer's one impossible thing (the lore's layer table already names some life); which creatures are harmless, useful or dangerous, and how a player avoids or uses them rather than fights them | Phase 8 |
 | **Survival** (mostly settled 2026-12-22) | No food, no water, no weight: the helmet and the bag take care of them ([`lore.md`](lore.md#what-every-delver-is-given)). What hurts, and that the bag screen shows where: [`injuries.md`](injuries.md), the rest of it proposed. Left open: how far a fall has to be, how long rest takes | Phases 2, 3 |
-| **Bases** (settled 2026-12-22, [`bases.md`](bases.md)) | Left open: how much the pouch holds, who can get in, what resting does; whether stretching beams feels right, which only a test can tell | Phase 3 |
+| **Bases** (settled 2026-12-22, [`bases.md`](bases.md)) | Left open: who can get in; whether stretching beams feels right, which only playing can tell | Phase 3 |
 | **Pace** (settled 2026-12-22, [`concept.md`](concept.md#how-long-things-take)) | Left open: tuning regrowth, a relic's rooting, augments growing in and prices to it | All |
 | **The bottom** | What happens at the core, and what a player does afterwards | Phase 7 on |
 | **Knowledge** (settled 2026-12-22, [`knowledge.md`](knowledge.md)) | An encyclopedia, not a mechanic, with room for players' own notes. Left open: how long a note may be, and whether people's tips go in it | Phases 6, 8 |
 | **Destruction and regrowth** (settled 2026-12-21, [`destruction_and_regrowth.md`](destruction_and_regrowth.md)) | Left open: regrowth speeds (to be tuned against a trip of about an hour), each creature's reaction to destruction, what destructive artifacts cost | Phases 0 (regrowth), 6, 7 |
 | **Characters and models** (settled 2026-12-21, [`character_design.md`](character_design.md); helmet and worn things added 2026-12-22) | Left open: how long augments take to grow in, cost at 1/48 block | Phases 2, 3, 7, 8 |
 | **The town and structures** (started, [`town.md`](town.md): layout and buildings proposed on the real terrain) | The town and port are built on any seed ([rules](town.md#on-any-seed)), with a path and a hand-worked ropeway between them, stations down to the first ledges, a timber trade from the woods to the port, young delvers on the ledges, ships and animals, and its people talk, trade and answer to what is done to them. Left open: which shelters stand in the abyss and how a player uses them; names | Phases 0, 4 |
-| **The village economy** (mostly settled 2026-12-22, [`economy.md`](economy.md)) | Left open: what things cost, whether anyone buys a "?", what the leader does if you cheat him | Phase 4 |
+| **The village economy** (mostly settled 2026-12-22, [`economy.md`](economy.md)) | Built. Left open: what things cost, what the leader does if you cheat him | Phase 4 |
 
 ## Phase 0 – Foundation (what's left)
-- The leader's throne room and the larger room behind it, in the town hall that stands ([`lore.md`](lore.md#the-village)). The rest of the town and the port are built.
 - Things that change over time: the breath's clock and the wind are built ([`../engine/air.md`](../engine/air.md)), and so are the tide, the whirlpool slackening before an eruption, the eruption's steam and geyser, swimming and water that flows where the player digs ([`../engine/water.md`](../engine/water.md)). The eruption pushes the player, but doesn't harm anything yet.
 - Tuning how many artifacts there are, and how rare, at each depth (`item/Finds`).
 - Persistence: the seed, the world's age, the player's place and every edit are saved ([`../engine/regrowth.md`](../engine/regrowth.md)). What people and players did and own is saved too.
@@ -48,39 +49,39 @@ design doc (or a section of one) in `docs/game/`.
 - Shadows in the shaft's light.
 
 ## Phase 2 – Player (what's left)
-- Fall damage, and injuries by part of the body, shown on the bag screen ([`injuries.md`](injuries.md)).
+- Nothing. Built: falls and injuries by part of the body, shown on the bag screen ([`injuries.md`](injuries.md#built)).
 
 ## Phase 3 – Inventory & Survival
 - Built: the bag's grid of slots, what is worn over the augments and what hangs on the hooks, on the player too ([`inventory_and_ui.md`](inventory_and_ui.md#built)).
 - The start of the game: being given the helmet and the bag, and what they do.
-- Bases ([`bases.md`](bases.md)): first a test of stretching beams, filling gaps and opening a door, on real terrain. Then the material pouch, storage, things on show, and layers growing over them.
+- Built: bases ([`bases.md`](bases.md#built)): beams, fills, doors, windows, ladders, lifts, chests, shelves, lamps and banners out of the material pouch, resting there, and layers growing over them.
 - Milestone: A delver who comes up with a full bag and has had to choose what to leave behind.
 
 ## Phase 4 – The Village, the Leader & the Town Hall Store
-- The leader in the town hall: the grotesque figure on the throne, his body going back through the wall, his piles of artifacts and his servants. He is the village's centre and the only lawful buyer.
-- Built: coins, and selling through his scribe at the town hall; what is sold is gone. The prices are a first guess ([`town.md`](town.md#talking-and-trading)).
-- The smuggler at the port, who pays more, the hidden trust a party builds with them, and their contact at the ropeway ([`economy.md`](economy.md)).
-- The store, run at the town hall from the leader's own stores: standard equipment, building materials, clothing, and a few common, rare and epic relics. Stock is finite and changes from day to day.
-- Prices and what the store carries come from the village economy workshop.
+- Built: the leader in the town hall: the grotesque figure on the throne, his body going back through the wall, his piles of artifacts and his servants. He is the village's centre and the only lawful buyer.
+- Built: coins, and selling to him or his clerks at the town hall; what is sold is gone. The prices are a first guess ([`town.md`](town.md#talking-and-trading)).
+- Built: the smuggler at the port, who pays more, the hidden trust a party builds with them, and their contact at the ropeway ([`economy.md`](economy.md)).
+- Built: the store, run at the town hall from the leader's own stores: standard equipment, building materials, clothing, and a few common, rare and epic relics. Stock is finite and changes from day to day.
+- Prices, and what the store carries, to be tuned by playing.
 - Milestone: A delver can come up with a find, sell it to the leader, and spend the money in his store on gear for the next trip.
 
 ## Phase 5 – Death, Corpses & Respawn
-- The two modes, what death takes in each, and a persistent corpse ([`modes_and_death.md`](modes_and_death.md)).
-- The blood relic in the town, its place in the start of the game, and portable ones for camps ([`modes_and_death.md`](modes_and_death.md#the-blood-relic)).
-- Being made again, seen voxel by voxel, and the map to choose where, dark wherever that player hasn't been.
-- One relic shared by a group: giving it blood while a friend holds it, taking root, and going back to sleep when it is picked up.
-- Going back for the corpse's gear.
+- Built: Normal, the body that stays with all you had, the relic in the town, being made again and the map to choose where ([`modes_and_death.md`](modes_and_death.md#built)).
+- Hard, and choosing a mode ([`modes_and_death.md`](modes_and_death.md)).
+- Built: portable relics for camps, and the relic's chamber in the delvers' house, where the game begins. Left: the drop of blood in the first minutes ([`modes_and_death.md`](modes_and_death.md#the-blood-relic)).
+- One relic shared by a group: giving it blood while a friend holds it.
+- The layer growing over a body.
 - Hard: a new delver in the same world, who can fetch the old one's things and knowledge book.
 - Milestone: Die deep, wake at a camp of your own, and fetch your things.
 
 ## Phase 6 – The Knowledge Book
-- The book: artifacts and tools with name, effect and rarity, and a section for each layer with its creatures and hints ([`knowledge.md`](knowledge.md)).
-- Players' own notes, synced with the rest of what they know.
-- Noticing what a player has seen and witnessed, so that entries and notes appear.
+- Built: the book itself, players' own notes, noticing what a player has seen and witnessed, and the master book ([`knowledge.md`](knowledge.md#built)).
+- Built: pairs of augments, and the layers' creatures out of the ledger. Seeing one of those yourself comes with Phase 8.
+- Notes and knowledge going to friends nearby, with multiplayer.
 - Milestone: A player can look up what they have met, and never has to.
 
 ## Phase 7 – Artifacts & Crafting
-- Built: the kept artifacts, utility and augments, visible on the player and growing into the body and into each other ([`artifacts.md`](artifacts.md#built)). Left: what the synergies do, and the three that wait for heat, breath and the map.
+- Built: the kept artifacts, utility and augments, visible on the player and growing into the body and into each other ([`artifacts.md`](artifacts.md#built)). Left: what the synergies do, and the Early Map.
 - The obstacles they open, so each find opens more of the abyss.
 - Simple crafting. It never depends on the knowledge book.
 - Milestone: Artifacts are findable, usable and sellable, visibly change the character, and gate progress through the layers.

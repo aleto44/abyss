@@ -37,6 +37,7 @@ final class Fill {
             case MILL -> "the mill";
             case FARM -> "the farm";
             case LODGE -> "the hunters";
+            case HEADQUARTERS -> "the delvers";
             case WAREHOUSE -> "the warehouse";
             case HARBOUR_OFFICE -> "the harbour";
             case BOAT_SHED -> "the boat shed";
@@ -58,6 +59,7 @@ final class Fill {
             case TABLE -> "Table";
             case CHEST -> "Chest";
             case HOARD -> "What he keeps";
+            case EYE -> ""; // nothing to open
         };
     }
 
@@ -105,6 +107,7 @@ final class Fill {
                     case MAP_HOUSE -> some(out, r, who, 2 + r.nextInt(3), BOOK, LEDGER, LETTER, QUILL);
                     case HARBOUR_OFFICE -> some(out, r, who, 2 + r.nextInt(3), LEDGER, LETTER, QUILL, BOTTLE, CANDLE);
                     case LODGE -> some(out, r, who, 2 + r.nextInt(3), KNIFE, ARROW, ARROW, BOW, CHEESE, HIDE);
+                    case HEADQUARTERS -> some(out, r, who, 3 + r.nextInt(3), COIL, LAMP, DRESSING, PEG, HAMMER, CANDLE, KNIFE);
                     default -> some(out, r, who, 1 + r.nextInt(4), BREAD, CHEESE, CANDLE, BOWL, MUG, APPLE, SPOON, BOTTLE);
                 }
             }
@@ -169,6 +172,7 @@ final class Fill {
             case MAP_HOUSE -> some(out, r, who, 2, BOOK, QUILL, LETTER, CANDLE);
             case HARBOUR_OFFICE -> some(out, r, who, 2, LEDGER, QUILL, LETTER);
             case LODGE -> some(out, r, who, 2, KNIFE, BREAD, MUG, ARROW);
+            case HEADQUARTERS -> some(out, r, who, 3, MUG, LETTER, KNIFE, DRESSING, CANDLE);
             default -> some(out, r, who, 1 + r.nextInt(3), BREAD, APPLE, CANDLE, BOWL, MUG, LETTER, CHEESE, KNIFE);
         }
         return out;
