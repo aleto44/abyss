@@ -1,0 +1,109 @@
+# The knowledge book
+
+What a delver's book holds. Design intent, from Alex's workshop of 2026-12-22: none of it is built. Drawn, with pages to turn, under
+"The book" in [`mockups/delver.html`](mockups/delver.html).
+
+## Decided
+
+- **It is an encyclopedia for the player,** there to make sense of what is going on.
+- **Nothing in the game needs it.** No action, item or place is locked behind an entry. Someone who never opens it can do everything.
+- **It starts empty and only holds what the player has met.** A layer gets its section on the first visit, and that section is empty too: each creature
+  goes in when it is seen, a hint when it has been witnessed. The book never tells a player what lives somewhere before they have met it.
+- **It is extremely concise.** Shorthand notes, never paragraphs.
+
+### Artifacts and tools
+
+Two sections, each over as many pages as it needs, because there will be a lot of both. Every entry has a drawing, the name and what it
+does, and an artifact has its rarity too.
+
+- **Artifacts** have tiny slips under their big one: **Utility** (the ones that are carried and used) and **Augments**. Under Augments is an even
+  smaller one, **Pairs**: augments that have grown together.
+- **The drawing is always the artifact itself,** as it is found, never a delver wearing it. A pair shows its two artifacts side by side.
+- **Tools** have a slip of their own. They are ordinary gear, like a rope or a lantern, and not artifacts ([`tools.md`](tools.md)), so they show no rarity.
+
+How the pages are laid out is [below](#a-section-with-many-pages).
+
+### Layers
+
+One section for each layer:
+
+- **Creatures seen:** a drawing, the name, and anything specific worth knowing.
+- **The layer itself:** hints once some of it has been witnessed, such as how it overgrows.
+- **Structures are left out.** There will be many of them, all over the abyss, and an entry for each would be too much. The exception is one that is of use:
+  it gets a line among the layer's hints, not an entry or a drawing. The tide house's bell, for one, rings when the water is about to turn.
+
+### The player's own notes
+
+- **Players can write notes of their own** in the book, add to a line that is already there, and cross things out.
+- **It looks like a journal,** not like a screen: plain paper, no ruled lines, and paper slips along the edge of the pages to turn to a section.
+- **They sync like the rest of it:** when players share what they know, their notes go along
+  ([`modes_and_death.md`](modes_and_death.md#shared-knowledge)).
+
+## Proposed details
+
+- **One line, eight words or so, for each note.** If it doesn't fit, it is two notes or it isn't worth writing.
+- **Seeing gives the drawing and the name. The note comes later,** when the player sees it happen: the limpets' note is written the first time they click
+  shut and the wind then turns.
+- **Drawings are ink sketches of the real models,** so they never disagree with the creature or the artifact.
+- **No blanks and no counts.** The book doesn't say how much is missing, or how many layers there are.
+- **A tool gets its entry the first time the player holds one.** It is never a "?": anyone can see what a rope is.
+- **An artifact gets its entry when it becomes known** ([`artifacts.md`](artifacts.md)). Until then it is a "?", which can be used all the same.
+- **A note is written on a page,** an artifact's, a tool's or a layer's, and stands under what the book itself says, in handwriting so the two can't be mixed up.
+- **Writing happens on the paper.** Pick a blank spot to start a note, or an old line to write on after it. No box, no button, no menu.
+- **Crossing out is a stroke of the pen:** drag across the words. They stay readable under the line, and the same stroke again brings them back.
+  Nothing is ever erased.
+- **It works on anything written there,** the book's own notes and a friend's included, so a player can correct the book when it no longer holds true for them.
+- **A friend's note is signed** with their name. What is added to it is in the hand of whoever added it.
+- **When books sync,** new notes and additions go to the others. Crossing out stays in one's own copy, except on one's own notes, so nobody can strike
+  things out of a friend's book.
+- **It opens like a book in the hands,** and the world doesn't stop while reading.
+
+Sharing it with friends, the master book in the town hall and what death does to it are in [`modes_and_death.md`](modes_and_death.md#shared-knowledge).
+
+### A section with many pages
+
+There will be far more artifacts, tools and creatures than are designed today, so the book is laid out for hundreds of each, decided. It is drawn in
+[`mockups/delver.html`](mockups/delver.html) with 21 utility artifacts, 19 augments, 4 pairs and 9 tools, and once more as a test, stuffed with
+126, 95, 32 and 45 of them and 18 creatures in one layer.
+
+- **A slip appears with its first entry,** the tiny ones too. The big Artifacts slip opens the first of its tiny ones.
+- **Every slip is stuck to the edge of a page,** decided. A tiny one is only shorter and narrower, and never hangs off another slip.
+- **Artifacts that are places,** like the Hut, would get a tiny slip next to Utility.
+- **Artifacts are grouped by rarity** under every tiny slip, decided: common, rare, epic, one of a kind. The heading carries the colour, so the entries
+  don't have to. A rarity shows up with its first entry.
+- **Every rarity starts on a page of its own,** decided, and takes as many pages as it needs. A page that carries one on repeats its heading, small.
+- **A small paper flag in the rarity's colour** sticks out of the top edge of the page where that rarity starts, so it can be opened there at once, decided.
+  In the stuffed book the utility artifacts take 11 double pages, and all four rarities are one click away. There are none as long as only one rarity is known.
+- **Entries are small:** seven to a full page, and at most five on the last page of a rarity, which leaves blank paper for notes. Creatures are drawn larger,
+  five to a page.
+- **Within a rarity they stand in the order they were found.** Tools have no rarity and are simply in that order.
+- **Notes don't get lost when a new find pushes things along:** what was written after an entry stays with that entry, and a note of its own stays with the
+  rarity it stands under. When the paper there is full, writing goes on over the page.
+- **No table of contents,** decided. A slip opens on its first entries, and the rest is leafing through. It is a journal, not a menu.
+- **Pages turn at the corners,** and it has to be plain that there are more: the corner keeps lifting a little, and beside it stands "over" in handwriting.
+  On the last page both are gone.
+- **A layer's section works the same way:** first what the layer is like, then its creatures, starting on a page of their own and over as many as they need.
+
+### The tone, by example
+
+The creatures are the proposals in [`ecology.md`](ecology.md); the overgrowth is from
+[`destruction_and_regrowth.md`](destruction_and_regrowth.md#per-layer).
+
+| Layer | A creature | The layer |
+|---|---|---|
+| The Edge | Stairgoat: its tracks are safe | Vines grow to the light. Dark doorways stay clear |
+| Forest Depths | Curtain cat: won't pounce while you look at it | Vines that don't sway aren't vines |
+| Hanging Gardens | Islehopper: only lands where it holds | Grows in from every side, floor too |
+| The Throat | Limpet: clicks shut, then the wind turns | Wind scours off what sticks out |
+| Cloud Floor | Listener: blind. Strikes at the last sound | Roots tip slabs. Spires stay put |
+| The Splinters | False shelf: no mushrooms on it | Cracks spread along live roots |
+| Upside-Down Forest | Podfall: a pod that turns to follow you | Branches graft onto anything solid |
+| Oceania | Logback: dives before an eruption | What the tide covers gets crusted over |
+| The Drain | Holdfast lily: folds before an eruption, lowest first | Crystal grows wherever the water runs |
+| The Boiler | Vent worms: plumes out, safe to cross. In, wait | Obsidian holds. Little else does |
+| The Source | The Undecided: copies whatever comes close | What stays here changes |
+
+## Open
+
+- How long a note may be, and how many fit on a page.
+- Whether townspeople and other delvers can add to it by telling you things, and whether they may be wrong.

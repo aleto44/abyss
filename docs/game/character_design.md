@@ -16,7 +16,7 @@ voxel models you can turn, with a builder for trying augments together. Open it 
 | Synergies | Discovered by the player, not listed up front |
 | The delver's face | Always hidden, by the helmet every delver is given |
 | Can augments be hidden? | Yes: a delver can wear things over them, or let them show. The player's choice |
-| Tools and augments | Stay apart: a tool never changes the body, or reacts to what has grown into it |
+| Utility artifacts and augments | Stay apart: what is carried never changes the body, or reacts to what has grown into it |
 | Where artifacts come from | Anything, anywhere: no artifact has to belong to a creature or a layer |
 
 ## The look
@@ -90,16 +90,17 @@ what is worn over it, and what grows through it, tells delvers apart.
 When two augments in one body have both grown far enough, they grow into each other: the places
 they meet change material, gain parts or start an effect, and usually unlock something neither
 does alone. The game never lists the pairs. A player finds one by growing it, or by seeing it on
-someone else, and the journal then keeps it.
+someone else, and the knowledge book then keeps it
+([`knowledge.md`](knowledge.md)).
 
-## Tools
+## Tools and utility artifacts
 
-Tools hang on the delver's hooks ([`inventory_and_ui.md`](inventory_and_ui.md)), swing, and work
+Both hang on the delver's hooks ([`inventory_and_ui.md`](inventory_and_ui.md)), swing, and work
 from where they hang. They have voxel models of their own at the body's voxel size.
 
 ## The first augments
 
-The augments in the mockups, with their synergies and tools. All are kept; what they do is in [`artifacts.md`](artifacts.md#ideas). Names can still change.
+The augments in the mockups, with their synergies, and the first utility artifacts. All are kept; what they do is in [`artifacts.md`](artifacts.md#ideas). Names can still change.
 
 | Augment | What it looks like grown in |
 |---|---|
@@ -121,7 +122,7 @@ The augments in the mockups, with their synergies and tools. All are kept; what 
 | Smouldering Bark | Ember Heart + Heartwood | The bark glows from inside and sheds embers |
 | Root Grip | Limpet Grip + Heartwood | Roots grow out of the suckers and knees |
 
-Tools: Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick.
+Utility artifacts: Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick.
 
 Many more artifacts and creatures will be added, so adding one must stay cheap: a set of shapes
 with growth values, and rules only for the pairs that do something special. Most pairs need none.
@@ -131,10 +132,10 @@ with growth values, and rules only for the pairs that do something special. Most
 - **Model format.** `FineModel` can already be drawn at any cube size. It needs its own colour
   palette, with glow and see-through flags, in place of the world's `VoxelType` materials.
 - **Composing the delver.** Body and helmet, then augments cut off at their growth, then synergy
-  rules, then what is worn over them (augment voxels that would stick through it are left out), then tools at their hooks. Rebuild only when growth crosses a step (say 32 per augment),
+  rules, then what is worn over them (augment voxels that would stick through it are left out), then whatever hangs on the hooks. Rebuild only when growth crosses a step (say 32 per augment),
   off the render thread.
 - **Rig.** About 13 rigid parts, each meshed on its own as the stand-in's are now, plus parts that
-  swing on springs (coat skirt, sacs, hooked tools). An augment's voxels move with the part they
+  swing on springs (coat skirt, sacs, hooked things). An augment's voxels move with the part they
   grew on.
 - **Effects.** Colours flagged as emitters feed the voxel particles.
 - **Authoring.** Models are written in code, from the same shape functions as the terrain. Importing
@@ -144,6 +145,6 @@ The cost of composing, meshing and drawing at 1/48, with 8 players in view, has 
 
 ## Open
 
-- How long an augment takes to grow in, once trips have a length, and whether time spent at the
+- How long an augment takes to grow in, now that a normal trip is about an hour ([`concept.md`](concept.md#how-long-things-take)), and whether time spent at the
   surface counts.
 - The artifact list itself ([`artifacts.md`](artifacts.md)) and the creatures (ecology workshop).

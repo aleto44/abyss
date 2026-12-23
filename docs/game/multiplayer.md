@@ -288,4 +288,4 @@ messages on purpose, and compare the worlds at the end. That finds most mistakes
 - **What happens to a delver when their player leaves**, above all in danger in Hard
   ([`modes_and_death.md`](modes_and_death.md#open)).
 - **What happens if the host leaves:** the world closes for everyone, or someone else takes over.
-- **Whether friends can hurt each other**, by blasting or dropping rubble on them.
+- **Friends can hurt each other** (decided 2026-12-22, [`injuries.md`](injuries.md)). Open: whether that can be turned off when a world is made.

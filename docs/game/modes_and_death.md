@@ -50,7 +50,7 @@ made, and everyone in it plays by it. They differ **only in what death takes**; 
 
 | Mode | When you die, you lose | What happens next |
 |---|---|---|
-| Normal | **Everything you carry:** the bag's contents and your tools, hooked on or in hand | You are made again at a blood relic you choose, with your augments and what you know |
+| Normal | **Everything you carry:** the bag's contents, your coins, and your tools and utility artifacts, hooked on or in hand | You are made again at a blood relic you choose, with your augments and what you know |
 | Hard | **The delver** too: the augments for good, and the knowledge book until you fetch it | There is no relic. You start again in the town as a new delver |
 
 **Why Normal takes the tools.** Waking in town with everything would make dying a quick way home. Normal can be this hard because the
@@ -93,8 +93,10 @@ Any player can pick it up and move it. While it is in a bag or still rooting, no
 
 ## Shared knowledge
 
+What the book holds, and that nothing in the game needs it, is in [`knowledge.md`](knowledge.md).
+
 Players in a party who are close together share what they know: everything one has learned about
-artifacts, places and creatures goes to the others, by itself. It takes being near, so what a
+artifacts, places and creatures goes to the others, by itself, and so do the notes they wrote in their books. It takes being near, so what a
 split-up group has learned meets when they do. A delver who lost it all learns it back by reaching a friend.
 
 ## The master book

@@ -220,5 +220,6 @@ Those on the ground graze, look up, and run if you come too near.
 
 - Names of the town, the port and the leader.
 - Whether a player can ride the ropeway to the port. (The stations' cars: yes.)
-- What a ride costs, once there is money.
+- What a ride costs, in coins ([`economy.md`](economy.md)).
+- Where the smuggler stands in the port, and their contact at the ropeway yard: found on any seed, like everything else.
 - Whether the Wall of Names shows real players' dead characters.

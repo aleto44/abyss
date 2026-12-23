@@ -57,7 +57,8 @@ neighbours and, in the Edge and Forest Depths, whether the shaft's light reaches
 
 Times are multiplied by the layer's pace (0.6 in the Gardens to 4 in the Throat and the Boiler), by
 4 for holes out of the light in the two layers that follow it, and by 0.5 to 1.5 by a hash of the position.
-A game day is 20 minutes of play (`Habit.DAY`). All are first guesses, to be tuned once trips have a length.
+A game day is 20 minutes of play (`Habit.DAY`). All are first guesses, to be tuned against a normal trip of about
+an hour, or three game days ([`concept.md`](../game/concept.md#how-long-things-take)).
 
 **Catching up.** Blocks waiting to change sit in a queue ordered by the moment they are due, and a
 change is recorded at that moment, not when the work is done, so what follows from it is timed

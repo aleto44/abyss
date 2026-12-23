@@ -26,7 +26,7 @@ simply be walked, because:
 - **Shortcuts don't last.** A route you blast or dig is reclaimed (below) unless you keep it up. An
   established route is one you maintain.
 - **Rock gets harder with depth,** so cutting through deep layers needs deep finds.
-- **It costs something.** Augments cost the body, tools use up a charge (the details belong to the
+- **It costs something.** Augments cost the body, utility artifacts use up a charge (the details belong to the
   artifacts workshop), and blasting is loud.
 
 **Rubble obeys the layer.** In the Hanging Gardens it floats. Lower down it falls down the shaft,
@@ -54,8 +54,9 @@ the terrain it was. Only the Comb heals, rebuilding what you dig, which is what 
 
 **Speed** has to feel natural, so small scars close in a trip or two and big ones over many. Each
 layer has its own pace: the Gardens and the Upside-Down Forest are lush and fast, the Throat slow,
-the Boiler's crystal slow but unstoppable. Players can cut growth back. The numbers wait for the
-survival and artifacts workshops, which decide how long a trip takes.
+the Boiler's crystal slow but unstoppable. Players can cut growth back. A normal trip is about
+an hour, or three game days ([`concept.md`](concept.md#how-long-things-take)). At the speeds built now, the first growth shows in a hole in the
+forest after two to four days, so about one trip.
 
 **The clock** is game time: regrowth goes on while the game runs, whether the player is there or
 at the surface, and stops while it is paused or shut down. In co-op it runs on the host's world
@@ -76,8 +77,8 @@ time.
 | The Source | Rewriting: what is left there long enough becomes an artifact | No shelter. Perhaps, very late, a way to make artifacts |
 
 **Other delvers' failed shelters teach it:** overgrown camps, huts tipped over by roots on the
-Cloud Floor, all from people who got it wrong. You learn by looking at them, and the journal keeps
-what you learned (the knowledge workshop).
+Cloud Floor, all from people who got it wrong. You learn by looking at them, and the knowledge book
+keeps a short note of it ([`knowledge.md`](knowledge.md)).
 
 ### Buried, never lost
 
@@ -107,7 +108,7 @@ and artifacts from the Source. Co-op: [`multiplayer.md`](multiplayer.md).
 
 ## Open
 
-- The speeds, once trips have a length.
+- The speeds, to be tuned in play against a trip of about an hour.
 - Each creature's reaction to destruction (ecology workshop).
 - The costs of destructive artifacts (artifacts workshop).
 - Whether anything besides the core is indestructible.

@@ -28,9 +28,9 @@ easier because you made it so. **That is the goal: a way of your own to the bott
 - **Progression comes from the world, not from stats.** No XP, no levels. Places out of reach and
   conditions you can't survive hold you back; artifacts brought back up open them. A good find
   speeds you up, a lost one sets you back.
-- **Knowledge is a mechanic.** Some things only work once you know something about a place or a
-  creature: when it is safe, what it reacts to, what it is good for. You learn by watching, and
-  the journal keeps what you learned.
+- **Knowing helps, and is never required.** The player gets better at the abyss by watching it: when a place is safe, what a creature
+  reacts to. The knowledge book keeps short notes on what was seen, as an encyclopedia. Nothing in the game is locked
+  behind it ([`knowledge.md`](knowledge.md)).
 - **The player is the UI.** What you wear, hold and have grown into shows on your character; on-
   screen information appears only when you carry the item that provides it
   ([`inventory_and_ui.md`](inventory_and_ui.md)).
@@ -59,12 +59,31 @@ can't see the next one, but once you choose to go on, dropping into it is easy.
 ## The loop
 
 1. Start in the village on the surface, a gold-rush town on the green slope by the pit.
-2. Go down, as far as your gear and knowledge allow, and learn the layers. Build a base further down than the last one, and put a
-   blood relic in it, so that you can wake there ([`modes_and_death.md`](modes_and_death.md#the-blood-relic)).
+2. Go down, as far as your gear and knowledge allow, and learn the layers. Build a base further down than the last one
+   ([`bases.md`](bases.md)), and let a blood relic take root in it, so that you can wake there.
 3. Bring artifacts back up. Sell them to the village leader at the town hall, or keep them to go
-   further. His store sells from his own stores: what delvers sold him and he hasn't eaten, and
-   supplies off the ships ([`lore.md`](lore.md#the-village)).
+   further. What you sell is gone. A smuggler at the port pays more, but it is a long walk. The money
+   buys equipment, building materials, clothing and relics ([`economy.md`](economy.md)).
 4. Each trip leaves you with more: knowledge, artifacts, a route, a base. So the next goes faster and deeper.
+
+## How long things take
+
+What the design assumes, agreed with Alex on 2026-12-22. These are aims to build and tune towards; nothing has been played at these lengths yet.
+
+| | Takes about |
+|---|---|
+| A layer, the first time through | 1 to 2 hours of play |
+| A layer you know, with your ropes and bases in place | 5 to 10 minutes |
+| A normal trip, down and back up with a full bag | An hour, so it fits in one evening |
+
+What follows from them:
+
+- **Seeing all eleven layers for the first time is 11 to 22 hours** of going down, spread over many trips, before counting the ways back.
+- **The bottom is not a normal trip.** Even with every layer known it is about 1 to 2 hours each way. An hour there and back reaches
+  three to six known layers down, less the time spent looking for things. Deeper than that you set out from a base, which is why bases
+  and relics matter more the deeper you go.
+- **A trip is three game days,** as a game day is 20 minutes of play ([`regrowth.md`](../engine/regrowth.md#regrowth-regrowth-habit)).
+- **A blood relic takes a third of a trip to root,** at the first guess of 20 minutes ([`modes_and_death.md`](modes_and_death.md)).
 
 ## Death
 

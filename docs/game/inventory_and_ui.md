@@ -20,6 +20,7 @@ the earlier ones about weight. Drawn, with a bag to try, under "The bag" in [`mo
 - **Nothing has a weight you have to think about.** No carrying limit, no slowing down, no tiredness from a load.
 - **The story's reason:** it is a delver's relic bag, and every delver is given one at the start. What is inside weighs nothing
   ([`lore.md`](lore.md#what-every-delver-is-given)).
+- **Building material has a pouch of its own** and takes no slots ([`bases.md`](bases.md#the-material-pouch)).
 - **NPC delvers have the same bag,** with the same slots and real things in it.
 
 So the question on the way up is what to leave behind, not how slowly to walk.
@@ -51,13 +52,18 @@ The screen shows the delver on one side, with a place for each thing worn, and t
 | Over the helmet | Hood, hat, crest |
 | Over the body | Coat, robe, mantle, plates: what hides augments, or doesn't ([`character_design.md`](character_design.md#worn-over-the-augments)) |
 | Hands | What is being used |
-| Hooks | Tools hung on the outside: 2 to begin with, up to 6 |
+| Hooks | Tools and utility artifacts hung on the outside: 2 to begin with, up to 6 |
 
-- **Hooked tools work from where they hang** (a hooked lantern lights the way) and take no room in the bag, but everyone can see
+- **Hooked things work from where they hang** (a hooked lantern lights the way) and take no room in the bag, but everyone can see
   them, and creatures and thieves can reach them.
 - **Pockets (proposed):** as in DayZ, a coat may have a few slots of its own. A big coat then costs nothing to carry, and
   taking it off means emptying it.
 - **Augments are not in the inventory.** They are body, and can't be taken off.
+
+## What is hurt shows on the delver
+
+The delver on this screen shows which parts of the body are hurt or broken, with a few words beside each, and needs no item for it: you would know if
+your own arm was broken. What the states are and what they do is in [`injuries.md`](injuries.md).
 
 ## Things in the world
 
@@ -76,8 +82,8 @@ with relevance (a depth reading only while it changes):
 | Depth meter | A small depth reading |
 | Compass artifact | A direction indicator aligned with the world |
 | Map relic | A minimap of explored areas only |
-| Health monitor | Health shown as a glow on the player model |
-| Knowledge journal | A book interface, once there are observations in it |
+| Health monitor | The same red on the hurt parts without opening the bag, and on your friends |
+| Knowledge book | A book to page through, once there is something in it ([`knowledge.md`](knowledge.md)) |
 
 When shown, elements are diegetic: projections from the artifact or markings on items, with a
 subtle sound or particle effect when one unlocks. In co-op, a shared element (group health)
