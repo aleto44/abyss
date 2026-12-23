@@ -6,7 +6,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 
 /**
- * First-person camera. Matrices are camera-relative: the view has no translation, and
+ * What the world is seen through. Matrices are camera-relative: the view has no translation, and
  * geometry is drawn at (its world position − camera position). That keeps vertex math
  * precise thousands of blocks down, where absolute float coordinates start to jitter.
  * <p>
@@ -28,7 +28,9 @@ public final class Camera {
 
     public float yawDegrees;
     public float pitchDegrees;
-    public float fovYDegrees = 75f;
+    /** How high the view is through the player's own eyes, in degrees. */
+    public static final float FOV = 75f;
+    public float fovYDegrees = FOV;
     public float near = 0.05f;
     public float far = 1200f;
     public boolean reversedZ;

@@ -20,15 +20,18 @@ public final class Stage {
     public static final class Batch {
         public final Figure figure;
         public final int lod;
-        /** Four a figure: first joint, colours, openness, how bright it is at the least. */
+        /** Whether they are fading: drawn with holes, which costs more. */
+        public final boolean fades;
+        /** Four a figure: first joint, colours, openness, how bright it is at the least; or, below 0, how far it has faded. */
         public float[] members = new float[64];
         public int count;
         /** Where each is from the camera, and how far it reaches: four a figure. */
         public float[] at = new float[64];
 
-        Batch(Figure figure, int lod) {
+        Batch(Figure figure, int lod, boolean fades) {
             this.figure = figure;
             this.lod = lod;
+            this.fades = fades;
         }
     }
 
@@ -41,15 +44,22 @@ public final class Stage {
     private final List<int[]> palettes = new ArrayList<>();
 
     private float least;
+    private float faded;
 
     /** From here on what is put on is at least so bright, however dark it is there: for what is held out to be looked at. 0 for as it is. */
     public void light(float least) {
         this.least = least;
     }
 
+    /** From here on what is put on is seen through by so much: 0 not at all, 1 altogether. Its shadow stays whole. */
+    public void fade(float faded) {
+        this.faded = faded;
+    }
+
     /** Empties it for a new frame. */
     public void clear() {
         least = 0;
+        faded = 0;
         for (Batch b : used) {
             b.count = 0;
         }
@@ -63,8 +73,9 @@ public final class Stage {
      * @param x where it is from the camera, for telling whether it is in view, and how far it {@code reach}es
      */
     public void add(Figure figure, int[] colours, int lod, Affine[] at, float open, float x, float y, float z, float reach) {
-        Batch[] mine = batches.computeIfAbsent(figure, f -> new Batch[Figure.LODS]);
-        Batch b = mine[lod] == null ? mine[lod] = new Batch(figure, lod) : mine[lod];
+        Batch[] mine = batches.computeIfAbsent(figure, f -> new Batch[Figure.LODS * 2]);
+        int which = faded > 0 ? Figure.LODS + lod : lod;
+        Batch b = mine[which] == null ? mine[which] = new Batch(figure, lod, faded > 0) : mine[which];
         if (b.count == 0) {
             used.add(b);
         }
@@ -79,7 +90,7 @@ public final class Stage {
             return palettes.size() - 1;
         });
         b.members[i + 2] = open;
-        b.members[i + 3] = least;
+        b.members[i + 3] = faded > 0 ? -faded : least;
         b.at[i] = x;
         b.at[i + 1] = y;
         b.at[i + 2] = z;

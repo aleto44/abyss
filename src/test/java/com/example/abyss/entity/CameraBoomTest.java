@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CameraBoomTest {
 
+    private static final double LONG = 4;
+
     /** Air around the origin. */
     private static World airWorld() {
         World world = new World();
@@ -24,7 +26,7 @@ class CameraBoomTest {
 
     @Test
     void fullLengthInTheOpen() {
-        assertEquals(CameraBoom.LENGTH, CameraBoom.clearLength(airWorld(), 0.5, 5.5, 0.5, -1, 0, 0), 1e-6);
+        assertEquals(1, CameraBoom.clear(airWorld(), 0.5, 5.5, 0.5, -LONG, 0, 0), 1e-6);
     }
 
     @Test
@@ -35,7 +37,7 @@ class CameraBoomTest {
                 world.setBlock(-2, y, z, VoxelType.STONE); // its face towards the eyes is at x = -1
             }
         }
-        float length = CameraBoom.clearLength(world, 0.5, 5.5, 0.5, -1, 0, 0);
+        double length = LONG * CameraBoom.clear(world, 0.5, 5.5, 0.5, -LONG, 0, 0);
         // The box's back face may come up to the wall: 1.5 to the wall, less the box's half size.
         assertEquals(1.5 - CameraBoom.RADIUS, length, 0.051);
         assertTrue(length <= 1.5 - CameraBoom.RADIUS + 1e-6);
@@ -46,7 +48,7 @@ class CameraBoomTest {
         World world = airWorld();
         // A block just beside the line of sight, which a thin ray would pass.
         world.setBlock(-2, 6, 0, VoxelType.STONE);
-        float length = CameraBoom.clearLength(world, 0.5, 5.9, 0.5, -1, 0, 0);
+        double length = LONG * CameraBoom.clear(world, 0.5, 5.9, 0.5, -LONG, 0, 0);
         assertTrue(length < 2.5, "pulled in before the block: " + length);
     }
 
@@ -55,22 +57,22 @@ class CameraBoomTest {
         World world = airWorld();
         CameraBoom boom = new CameraBoom();
         world.setBlock(-1, 5, 0, VoxelType.STONE);
-        float near = boom.update(world, 0.5, 5.5, 0.5, -1, 0, 0, 1f / 60f);
+        double near = LONG * boom.update(world, 0.5, 5.5, 0.5, -LONG, 0, 0, 1f / 60f);
         assertTrue(near < 0.5f, "in at once: " + near);
         world.setBlock(-1, 5, 0, VoxelType.AIR);
-        float next = boom.update(world, 0.5, 5.5, 0.5, -1, 0, 0, 1f / 60f);
+        double next = LONG * boom.update(world, 0.5, 5.5, 0.5, -LONG, 0, 0, 1f / 60f);
         assertTrue(next > near && next < 1f, "out gradually: " + next);
         for (int i = 0; i < 120; i++) {
-            next = boom.update(world, 0.5, 5.5, 0.5, -1, 0, 0, 1f / 60f);
+            next = LONG * boom.update(world, 0.5, 5.5, 0.5, -LONG, 0, 0, 1f / 60f);
         }
-        assertEquals(CameraBoom.LENGTH, next, 0.01);
+        assertEquals(LONG, next, 0.01);
     }
 
     @Test
     void fullLengthWhenTheEyesAreInRock() {
         World world = airWorld();
         world.setBlock(0, 5, 0, VoxelType.STONE);
-        assertEquals(CameraBoom.LENGTH, CameraBoom.clearLength(world, 0.5, 5.5, 0.5, -1, 0, 0), 1e-6);
+        assertEquals(1, CameraBoom.clear(world, 0.5, 5.5, 0.5, -LONG, 0, 0), 1e-6);
     }
 
     @Test

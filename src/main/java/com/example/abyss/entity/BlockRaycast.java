@@ -18,6 +18,53 @@ public final class BlockRaycast {
     private BlockRaycast() {
     }
 
+    /** How far along a ray, whose direction has length 1, the first targetable block or cube is met; {@code maxDistance} if none is. */
+    public static double distance(World world, double ox, double oy, double oz,
+                                  float dirX, float dirY, float dirZ, float maxDistance) {
+        Hit hit = cast(world, ox, oy, oz, dirX, dirY, dirZ, maxDistance);
+        if (hit == null) {
+            return maxDistance;
+        }
+        double c = FineBlocks.CUBE;
+        if (hit.blockId() != VoxelType.FINE.ordinal()) {
+            return Math.min(maxDistance, enters(hit.x(), hit.y(), hit.z(), 1, ox, oy, oz, dirX, dirY, dirZ));
+        }
+        double best = maxDistance;
+        for (int sy = 0; sy < FineBlocks.N; sy++) {
+            for (int sz = 0; sz < FineBlocks.N; sz++) {
+                for (int sx = 0; sx < FineBlocks.N; sx++) {
+                    int m = world.getCube(hit.x(), hit.y(), hit.z(), FineBlocks.sub(sx, sy, sz));
+                    if (m != World.UNLOADED && m != VoxelType.AIR.id() && !VoxelType.isWater(m)) {
+                        best = Math.min(best, enters(hit.x() + sx * c, hit.y() + sy * c, hit.z() + sz * c, c, ox, oy, oz, dirX, dirY, dirZ));
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** How far along a ray it enters a box with sides of a length: 0 from inside it, infinitely far if it passes it by. */
+    private static double enters(double x, double y, double z, double side, double ox, double oy, double oz,
+                                 float dirX, float dirY, float dirZ) {
+        double[] lo = {x - ox, y - oy, z - oz};
+        float[] d = {dirX, dirY, dirZ};
+        double near = 0;
+        double far = Double.POSITIVE_INFINITY;
+        for (int k = 0; k < 3; k++) {
+            if (d[k] == 0) {
+                if (lo[k] > 0 || lo[k] + side < 0) {
+                    return Double.POSITIVE_INFINITY;
+                }
+                continue;
+            }
+            double a = lo[k] / d[k];
+            double b = (lo[k] + side) / d[k];
+            near = Math.max(near, Math.min(a, b));
+            far = Math.min(far, Math.max(a, b));
+        }
+        return near <= far ? near : Double.POSITIVE_INFINITY;
+    }
+
     public static Hit cast(World world, double ox, double oy, double oz,
                            float dirX, float dirY, float dirZ, float maxDistance) {
         int bx = (int) Math.floor(ox);

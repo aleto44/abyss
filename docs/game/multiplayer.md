@@ -146,7 +146,7 @@ would fall and stop between messages.
 
 - **Draw friends slightly in the past**, about a tenth of a second, moving between the last two places
   received. On a log or in the swell the height is worked out differently ([above](#water-worked-through)).
-- **What to send:** place, yaw, pitch, and whether they are on the ground, swimming, flying or on a log.
+- **What to send:** place, yaw, pitch, which way the body faces (`Player.facing`: in third person not the yaw), and whether they are on the ground, swimming, flying or on a log.
 - **Don't send the stride.** Each game can work it out from the ground a friend covers, as `Player.stride`
   does. It has to come out of `Player.tick` first.
 - **Mark a teleport.** Otherwise `/tp` or a respawn glides the friend across the world with their legs
@@ -170,7 +170,7 @@ would fall and stop between messages.
   player, and `save` writes that yaw. Whom they look at must be the host's choice, or not be saved.
 
 **Stays on each machine, never sent:** head bob, the dip on landing, the third-person camera
-(`CameraBoom`, `CameraHeight`), the double tap of Space, `/bob`, `/third` and `/rd`. The camera follows
+(`CameraRig`), the double tap of Space, `/bob`, `/third` and `/rd`. The camera follows
 the player it is given, so watching a friend while you are down is within reach.
 
 **Console commands need an owner.** `/grow` and `/breath` move the world's clock for everyone and `/save` is the

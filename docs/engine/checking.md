@@ -79,7 +79,7 @@ once the other is done.
 | `sites` | yes, ~4 s a seed | yes, same pictures |
 | `distant` | yes, ~45 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 277, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
+| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 283, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
@@ -196,7 +196,7 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
 `source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see; `life-with-ROLE`, or `life-with-ROLE-2` for the second of them, from beside whoever that is, wherever they are then) and `inside-*` views find their
-place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person). `meet-*` are little scenes, played out before the picture is taken
+place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `meet-*` are little scenes, played out before the picture is taken
 (`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, and a house broken, half put back, being worked at and whole again. The last four are one story,
 told in order when named together (`-Ponly=meet-broken,meet-mending,meet-workers,meet-mended`); one named alone breaks the house first. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
@@ -229,7 +229,7 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 `build/clips/NAME/`). It's for seeing motion, which still pictures can't show. The game runs
 in a hidden window at a fixed 30 frames a second of game time, however slowly each frame is
 drawn, so a clip comes out the same every run. The player's keys come from the script, and a
-film camera circles the player in third person (or, for a clip at a fixed place, films through their eyes). It waits for the terrain to load before the
+film camera circles the player in third person (or, for a clip at a fixed place, films through their eyes; `third-person` with the game's own camera behind them). It waits for the terrain to load before the
 first frame.
 
 - `raft-ride`: standing on one of Oceania's floating logs as it rides the swell (14 s).
@@ -240,6 +240,7 @@ first frame.
 - `eruption`: Oceania's geyser from 640 blocks off, from breaking through the sea to its cloud leaning away (32 s).
 - `station-ride`: on foot in the car of a station on the lip, down to the ledge (about 75 s; 8 minutes to film).
 - `ship-comes`: the trading ship coming in to the jetty (32 s). `square`: people in the square before the town hall (16 s).
+- `third-person`: the game's own third-person camera on the meadow (12.6 s): on, to the right, back towards the camera, the view round a standing player, a run and a jump, and the view up from the ground.
 - `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).
 - `meadow-wind`: grass by the pit's lip in the wind (8 s), and `waterfall`: a cascade over the lip (6 s).
   Both start 2,900 s into the clock's hour, where motion that wrongly multiplies the time by

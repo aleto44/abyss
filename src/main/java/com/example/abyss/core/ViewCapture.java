@@ -67,6 +67,8 @@ final class ViewCapture {
         FIND,
         /** As {@link #EYE}, with something in the hands or the bag laid out: which comes from the name ({@link PlayMode#scene}). */
         HANDS,
+        /** As {@link #EYE}, but as seen in third person: the game's own camera behind the player ({@code entity/CameraRig}). */
+        BEHIND,
         /** Something between the player and the town, seen with their eyes, after what led to it ({@link TownScenes}). */
         MEET
     }
@@ -148,6 +150,13 @@ final class ViewCapture {
                 new View("hands-close", 0, -436, 870, 30, -4, Kind.HANDS),
                 new View("hands-bag", 0, -436, 870, 30, -8, Kind.HANDS),
                 new View("hands-behind", 0, -436, 870, 30, -14, Kind.HANDS),
+                // The game's third-person camera: with room, looking down, up from the ground, so close that the player fades, in a cave.
+                new View("behind-open", 0, -436, 870, 30, -14, Kind.BEHIND),
+                new View("behind-down", 0, -436, 870, 30, -70, Kind.BEHIND),
+                new View("behind-up", 0, -436, 870, 30, 35, Kind.BEHIND),
+                new View("behind-fades", 0, -436, 870, 30, 62, Kind.BEHIND),
+                new View("behind-room", 47.8f, -3264, 85.6f, 87, -4, Kind.BEHIND),
+                new View("behind-blocks", 1613, -6530, 1150, 45, 8, Kind.BEHIND),
                 new View("cloud-gorge", 1950, -6480, 0, 0, -38),
                 new View("splinters-mountain", -2200, -6000, -900, 22, 6),
                 new View("splinters-stump", -205, -5880, 600, 290, -24),
@@ -596,6 +605,11 @@ final class ViewCapture {
         return views.get(index).kind() == Kind.HANDS ? views.get(index).name() : null;
     }
 
+    /** Whether the current view is from behind the player, as in third person. */
+    boolean behind() {
+        return views.get(index).kind() == Kind.BEHIND;
+    }
+
     /** Where the current view's player stands, or null when it has none. */
     float[] stands() {
         return views.get(index).kind() == Kind.FREE || feetIndex != index ? null : feet;
@@ -712,7 +726,7 @@ final class ViewCapture {
                 feet = ground(view);
                 feetIndex = index;
             }
-            if (view.kind() == Kind.EYE || view.kind() == Kind.HANDS) {
+            if (view.kind() == Kind.EYE || view.kind() == Kind.HANDS || view.kind() == Kind.BEHIND) {
                 player.teleport(feet[0], feet[1], feet[2]);
             } else {
                 double yaw = Math.toRadians(view.yaw());

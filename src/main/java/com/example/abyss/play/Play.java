@@ -40,6 +40,8 @@ public final class Play {
 
     /** How far a player's hands reach, from the eyes. */
     public static final float REACH = 3.4f;
+    /** How long, in seconds, somebody seen from outside turns to what they do something with. */
+    public static final float FACES = 0.5f;
     /** Seconds it takes to put an augment on, held against the chest. */
     static final float PUT_ON = 2.6f;
     private static final float THROW = 5.5f;
@@ -414,6 +416,7 @@ public final class Play {
         if (aim == null) {
             return;
         }
+        player.faceAim(FACES);
         switch (aim.what()) {
             case LOOSE -> {
                 Loose l = (Loose) aim.of();
@@ -893,8 +896,9 @@ public final class Play {
     }
 
     void toss(Item i, float speed) {
-        double yaw = Math.toRadians(player.yaw);
-        double pitch = Math.toRadians(player.pitch);
+        double yaw = Math.toRadians(player.aimYaw());
+        double pitch = Math.toRadians(player.aimPitch());
+        player.faceAim(FACES);
         float ahead = (float) Math.cos(pitch);
         double reach = Math.min(0.55, 0.3 + Things.of(i.kind()).size()[0] / 2);
         double x = player.x + Math.cos(yaw) * reach;
@@ -1040,6 +1044,7 @@ public final class Play {
         if (!just || i == null || cooling > 0) {
             return;
         }
+        player.faceAim(FACES);
         Kind k = i.kind();
         if (!k.works) {
             say("You turn it over. Nothing happens that you can see.");
@@ -1253,7 +1258,7 @@ public final class Play {
                     player.teleport(o.x + Math.cos(o.yaw) * 0.7, o.y + 0.05, o.z + Math.sin(o.yaw) * 0.7);
                     player.vx = (float) (vx * c - vz * s);
                     player.vz = (float) (vx * s + vz * c);
-                    player.yaw += (float) Math.toDegrees(turn);
+                    player.turn((float) Math.toDegrees(turn));
                     doored = 0.8f;
                     learn(Kind.HALF_DOOR);
                     return;
@@ -1417,12 +1422,13 @@ public final class Play {
     private void blow(float seconds) {
         swung = 0;
         swing = seconds;
+        player.faceAim(seconds);
     }
 
     /** The blow lands on what they look at then. */
     private void land() {
-        double yaw = Math.toRadians(player.yaw);
-        double pitch = Math.toRadians(player.pitch);
+        double yaw = Math.toRadians(player.aimYaw());
+        double pitch = Math.toRadians(player.aimPitch());
         float dx = (float) (Math.cos(pitch) * Math.cos(yaw));
         float dy = (float) Math.sin(pitch);
         float dz = (float) (Math.cos(pitch) * Math.sin(yaw));

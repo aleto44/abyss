@@ -28,8 +28,8 @@ public final class Player extends Body {
     public static final double EYE_HEIGHT = 1.62;
 
     private static final float JUMP_VELOCITY = 8.6f;
-    private static final float WALK_SPEED = 4.6f;
-    private static final float SPRINT_SPEED = 7.2f;
+    static final float WALK_SPEED = 4.6f;
+    static final float SPRINT_SPEED = 7.2f;
     /** Flying speed at the start, and what it can be set to, in blocks per second. */
     public static final float FLY_SPEED = 14f;
     public static final float FLY_SPEED_MIN = 1f;
@@ -59,10 +59,22 @@ public final class Player extends Body {
     private static final float LANDING_DIP_PER_SPEED = 0.012f;
     private static final float LANDING_DIP_MAX = 0.35f;
 
-    /** Degrees; 0 looks along +X, 90 along +Z. */
+    /** How fast the body turns the way it goes, per second. */
+    private static final float TURN = 12f;
+
+    /** The way they look, and seen from outside the camera behind them. Degrees; 0 looks along +X, 90 along +Z. */
     public float yaw;
     /** Degrees; positive looks up. */
     public float pitch;
+    /** From the way they look to what they aim at, degrees: seen from outside, the camera isn't at their eyes ({@link CameraRig#aim}). */
+    private float aimYaw;
+    private float aimPitch;
+    /** Seen from outside, the body turns the way it goes and stays as it stopped; through their own eyes it faces where they look. */
+    private boolean turnsWithMoves;
+    private float facing;
+    private float prevFacing;
+    /** Seconds it still turns to what they aim at instead. */
+    private float facesAim;
     public boolean flying;
     private float flySpeed = FLY_SPEED;
     public boolean noclip;
@@ -100,6 +112,7 @@ public final class Player extends Body {
 
     public void tick(World world, PlayerInput input, float dt) {
         boolean collides = !noclip;
+        prevFacing = facing;
         if (!beginTick(world, collides)) {
             return;
         }
@@ -111,6 +124,7 @@ public final class Player extends Body {
             vy = gifts.streamY;
             vz = gifts.streamZ;
             move(world, dt, false, false);
+            face(input, dt);
             return;
         }
         boolean wasOnGround = onGround;
@@ -154,6 +168,85 @@ public final class Player extends Body {
             riding.settle(world, this, ground, seconds, dt, wasOnGround);
         }
         stride(dt, wasOnGround);
+        face(input, dt);
+    }
+
+    /** Turns the body to the way it goes. Standing still it stays as it is, even with its face to the camera. */
+    private void face(PlayerInput input, float dt) {
+        if (!turnsWithMoves) {
+            return;
+        }
+        facesAim = Math.max(0, facesAim - dt);
+        float to;
+        if (facesAim > 0) {
+            to = aimYaw();
+        } else if (gifts.way == Gifts.Way.STREAM) {
+            to = MathUtils.atan2(gifts.streamZ, gifts.streamX) * MathUtils.radiansToDegrees;
+        } else if (gifts.way == Gifts.Way.GLIDE) {
+            to = yaw; // it steers with the look
+        } else if (gifts.way == Gifts.Way.CLING) {
+            if (gifts.wallX == 0 && gifts.wallZ == 0) {
+                return; // from a branch overhead
+            }
+            to = MathUtils.atan2(gifts.wallZ, gifts.wallX) * MathUtils.radiansToDegrees;
+        } else if (input.forward != 0 || input.strafe != 0) {
+            to = yaw + MathUtils.atan2(input.strafe, input.forward) * MathUtils.radiansToDegrees;
+        } else {
+            return;
+        }
+        facing += shortWay(to - facing) * (1f - (float) Math.exp(-dt * TURN));
+    }
+
+    /** The same turn the short way round: from -180 to 180 degrees. */
+    private static float shortWay(float degrees) {
+        return degrees - 360f * Math.round(degrees / 360f);
+    }
+
+    /** Which way the body faces between the last tick and this one, in degrees like {@link #yaw}. */
+    public float facing(float alpha) {
+        return turnsWithMoves ? MathUtils.lerp(prevFacing, facing, alpha) : yaw;
+    }
+
+    /** Whether the body turns the way it goes, as it does seen from outside, or faces where they look. */
+    public void setTurnsWithMoves(boolean on) {
+        if (on && !turnsWithMoves) {
+            facing = prevFacing = yaw;
+            facesAim = 0;
+        }
+        turnsWithMoves = on;
+    }
+
+    /** The body turns to what they aim at for so long, whichever way it goes: for what they do with their hands. */
+    public void faceAim(float seconds) {
+        facesAim = Math.max(facesAim, seconds);
+    }
+
+    /** What they aim at is this way from the eyes. */
+    public void aimAt(float dx, float dy, float dz) {
+        aimYaw = shortWay(MathUtils.atan2(dz, dx) * MathUtils.radiansToDegrees - yaw);
+        aimPitch = (float) Math.toDegrees(Math.asin(MathUtils.clamp(dy, -1, 1))) - pitch;
+    }
+
+    /** They aim where they look: through their own eyes. */
+    public void aimAhead() {
+        aimYaw = aimPitch = 0;
+    }
+
+    /** The way from the eyes to what they aim at, in degrees like {@link #yaw}. */
+    public float aimYaw() {
+        return yaw + aimYaw;
+    }
+
+    /** The same, up and down, like {@link #pitch}. */
+    public float aimPitch() {
+        return pitch + aimPitch;
+    }
+
+    /** Turns all of them at once, look and body, by so many degrees. */
+    public void turn(float degrees) {
+        yaw += degrees;
+        facing += degrees;
+        prevFacing += degrees;
     }
 
     /** Whether it stands on moving ground (a floating log). */

@@ -28,7 +28,7 @@ final class LifeRenderer {
     private static final String PLACE = """
             layout(location = 0) in vec4 a_pos;
             layout(location = 1) in vec4 a_data;
-            layout(location = 2) in vec4 i_who; // first joint, colours, openness, light of its own
+            layout(location = 2) in vec4 i_who; // first joint, colours, openness, light of its own or, below 0, how far faded
             uniform samplerBuffer u_joints;
             uniform vec4 u_mesh; // origin, cube
             vec4 j0, j1, j2;
@@ -100,6 +100,19 @@ final class LifeRenderer {
             }
             """;
 
+    /**
+     * The same for who is fading, right before the camera: a screen door, with more holes the further they have. Apart from
+     * the other, because a shader that can discard loses the early depth test.
+     */
+    private static final String FADING = FRAGMENT.replace("vec4 c = texelFetch", """
+            const float DOOR[16] = float[](
+                    0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+                ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
+                if (-v_least > (DOOR[cell.y * 4 + cell.x] + 0.5) / 16.0) {
+                    discard;
+                }
+                vec4 c = texelFetch""");
+
     private static final String SHADOW_VERTEX = "#version 330 core\n" + PLACE + """
             uniform mat4 u_lightMat;
             void main() {
@@ -112,6 +125,27 @@ final class LifeRenderer {
             }
             """;
 
+    /** What figures are drawn with. */
+    private static final class Program {
+        final GlShader shader;
+        final WorldUniforms uniforms;
+        final int uViewProj;
+        final int uCamera;
+        final int uMesh;
+        final int uJoints;
+        final int uColours;
+
+        Program(String fragment) {
+            shader = new GlShader(VERTEX, fragment);
+            uniforms = new WorldUniforms(shader);
+            uViewProj = shader.uniform("u_viewProj");
+            uCamera = shader.uniform("u_camera");
+            uMesh = shader.uniform("u_mesh");
+            uJoints = shader.uniform("u_joints");
+            uColours = shader.uniform("u_colours");
+        }
+    }
+
     private static final class Gpu {
         int vao;
         int vbo;
@@ -119,13 +153,8 @@ final class LifeRenderer {
     }
 
     private final int indexBuffer;
-    private final GlShader shader = new GlShader(VERTEX, FRAGMENT);
-    private final WorldUniforms uniforms = new WorldUniforms(shader);
-    private final int uViewProj = shader.uniform("u_viewProj");
-    private final int uCamera = shader.uniform("u_camera");
-    private final int uMesh = shader.uniform("u_mesh");
-    private final int uJoints = shader.uniform("u_joints");
-    private final int uColours = shader.uniform("u_colours");
+    private final Program solid = new Program(FRAGMENT);
+    private final Program fading = new Program(FADING);
     private final GlShader shadowShader = new GlShader(SHADOW_VERTEX, SHADOW_FRAGMENT);
     private final int sLightMat = shadowShader.uniform("u_lightMat");
     private final int sMesh = shadowShader.uniform("u_mesh");
@@ -254,7 +283,7 @@ final class LifeRenderer {
         glUniform1i(sJoints, JOINT_UNIT);
         bindJoints(jointTexture);
         // What is laid out before the eyes casts none: it is on the screen, not in the world.
-        draw(stage, sMesh, (b, i) -> b.members[i + 3] == 0 && shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
+        draw(stage, sMesh, (b, i) -> b.members[i + 3] <= 0 && shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
         bindJoints(0);
         shadows.shader.use();
     }
@@ -265,17 +294,23 @@ final class LifeRenderer {
         if (stage.batches().isEmpty()) {
             return;
         }
-        shader.use();
-        glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
-        glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
-        uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
-        glUniform1i(uJoints, JOINT_UNIT);
-        glUniform1i(uColours, COLOUR_UNIT);
-        bindJoints(jointTexture);
-        glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
-        glBindTexture(GL_TEXTURE_2D, colourTexture);
-        glActiveTexture(GL_TEXTURE0);
-        quads = draw(stage, uMesh, (b, i) -> camera.frustum.sphereInFrustum(b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
+        for (Program p : new Program[]{solid, fading}) {
+            boolean fades = p == fading;
+            if (fades && stage.batches().stream().noneMatch(b -> b.fades)) {
+                continue;
+            }
+            p.shader.use();
+            glUniformMatrix4fv(p.uViewProj, false, camera.viewProjection.val);
+            glUniform3f(p.uCamera, camera.position.x, camera.position.y, camera.position.z);
+            p.uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
+            glUniform1i(p.uJoints, JOINT_UNIT);
+            glUniform1i(p.uColours, COLOUR_UNIT);
+            bindJoints(jointTexture);
+            glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
+            glBindTexture(GL_TEXTURE_2D, colourTexture);
+            glActiveTexture(GL_TEXTURE0);
+            quads += draw(stage, p.uMesh, (b, i) -> b.fades == fades && camera.frustum.sphereInFrustum(b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
+        }
         drawn = stage.figures();
         glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -340,7 +375,8 @@ final class LifeRenderer {
         glDeleteBuffers(jointBuffer);
         glDeleteTextures(jointTexture);
         glDeleteTextures(colourTexture);
-        shader.dispose();
+        solid.shader.dispose();
+        fading.shader.dispose();
         shadowShader.dispose();
     }
 }

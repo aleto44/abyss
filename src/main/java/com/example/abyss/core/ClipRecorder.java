@@ -85,26 +85,32 @@ final class ClipRecorder {
      * ahead of where the player starts, along the log; which way the player faces (degrees from
      * along it); the script; and the film camera: its bearing from the log's direction, height
      * (pitch, down is negative), distance, and how fast it circles (degrees a second). Or a {@code site}
-     * ({@link #at}) in place of the log and the camera.
+     * ({@link #at}) in place of the log and the camera; {@code behind}: seen with the game's own third-person camera there.
      */
     record Clip(String name, float startTime, float clearBehind, float clearAhead, float face, List<Step> script,
-                float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin, float[] site) {
+                float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin, float[] site, boolean behind) {
 
         Clip(String name, float startTime, float clearBehind, float clearAhead, float face, List<Step> script,
              float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin) {
             this(name, startTime, clearBehind, clearAhead, face, script, cameraBearing, cameraPitch, cameraDistance,
-                    cameraSpin, null);
+                    cameraSpin, null, false);
         }
 
         /** A clip flown at x, y, z (feet), yaw, pitch, seen through the player's eyes; on foot with a 1 after those. */
         static Clip at(String name, List<Step> script, float... site) {
-            return new Clip(name, 120f, 0, 0, 0, script, 0, 0, 0, 0, site);
+            return new Clip(name, 120f, 0, 0, 0, script, 0, 0, 0, 0, site, false);
+        }
+
+        /** The same clip seen from behind the player, as in third person. */
+        Clip fromBehind() {
+            return new Clip(name, startTime, clearBehind, clearAhead, face, script, cameraBearing, cameraPitch, cameraDistance,
+                    cameraSpin, site, true);
         }
 
         /** The same clip starting at another world time. */
         Clip from(float seconds) {
             return new Clip(name, seconds, clearBehind, clearAhead, face, script, cameraBearing, cameraPitch, cameraDistance,
-                    cameraSpin, site);
+                    cameraSpin, site, behind);
         }
 
         float seconds() {
@@ -153,6 +159,22 @@ final class ClipRecorder {
                     Step.look(0.8f, 40f, -68f),
                     Step.use(Powers.Power.DISSOLVE, 3f)),
                     921, -378, -3, 0, -10),
+            // On, to the right, back towards the camera; the view round them; a run and a jump; and the view up from the ground.
+            Clip.at("third-person", List.of(
+                    Step.stand(1f),
+                    Step.walk(1.2f),
+                    new Step(1f, 0, 1, false, false, 0),
+                    new Step(1.4f, -1, 0, false, false, 0),
+                    Step.stand(0.6f),
+                    Step.look(2f, 80, 0),
+                    new Step(1.2f, 1, 0, false, true, 0),
+                    new Step(0.1f, 1, 0, true, true, 0),
+                    new Step(1f, 1, 0, false, true, 0),
+                    Step.stand(0.6f),
+                    Step.look(1f, 0, 75),
+                    Step.stand(0.5f),
+                    Step.look(1f, 0, -75)),
+                    0, -433, 870, 30, -14, 1).fromBehind(),
             Clip.at("floating-rubble", List.of(
                     Step.stand(0.4f),
                     Step.use(Powers.Power.BLAST, 16f)),
@@ -297,6 +319,7 @@ final class ClipRecorder {
             settled = loaded ? settled + 1 : 0;
             recording = settled >= SETTLE_FRAMES;
             player.flying = !recording || clip.site.length < 6;
+            player.setTurnsWithMoves(recording && clip.behind); // facing the way they look until it begins
             air.setTime(clip.startTime);
             return;
         }
@@ -359,7 +382,12 @@ final class ClipRecorder {
 
     /** Whether the clip is seen through the player's eyes, so they aren't drawn. */
     boolean firstPerson() {
-        return clip.site != null;
+        return clip.site != null && !clip.behind;
+    }
+
+    /** Whether the clip is seen with the game's own third-person camera. */
+    boolean behind() {
+        return clip.behind;
     }
 
     /** The film camera for this frame: circling the player's eyes, looking at them. */

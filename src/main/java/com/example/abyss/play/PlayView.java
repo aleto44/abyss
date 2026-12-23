@@ -50,6 +50,9 @@ public final class PlayView {
     private static final float TRAILS_MOST = 0.3f;
     /** How wide the lines beside the pointer are at most, in pixels. */
     private static final float TIP = 340;
+    /** Seen from outside, how far their head turns after the look, and how far round that may be before it stops trying, in degrees. */
+    private static final float HEAD_TURNS = 60;
+    private static final float HEAD_LETS_GO = 130;
 
     private final Play play;
     private final Marks marks = new Marks();
@@ -82,8 +85,9 @@ public final class PlayView {
      * @param time   the time to draw at
      * @param feet   the player's, between the last tick and this one
      * @param third  whether they are seen from outside
+     * @param fade   how far they fade then, because they are right before the camera: 0 to 1
      */
-    public void show(Stage stage, Camera from, double time, Vector3 eye, double feetX, double feetY, double feetZ, float alpha, float dt, boolean third) {
+    public void show(Stage stage, Camera from, double time, Vector3 eye, double feetX, double feetY, double feetZ, float alpha, float dt, boolean third, float fade) {
         Vector3 camera = from.position;
         seconds += dt;
         world(stage, camera, time);
@@ -94,7 +98,9 @@ public final class PlayView {
         }
         close += ((play.examining && play.own.hand != null ? 1 : 0) - close) * Math.min(1, dt * 12);
         if (third) {
+            stage.fade(fade);
             outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), alpha);
+            stage.fade(0);
         } else {
             inside(stage, alpha, eye);
         }
@@ -214,8 +220,14 @@ public final class PlayView {
 
     private void outside(Stage stage, float x, float y, float z, float alpha) {
         Player p = play.player;
-        stance.yaw = (float) Math.toRadians(p.yaw);
-        stance.nod = (float) Math.toRadians(-p.pitch) * 0.55f;
+        float facing = p.facing(alpha);
+        stance.yaw = (float) Math.toRadians(facing);
+        // The head follows the look as far as it turns, and lets go of what is behind them.
+        float off = p.yaw - facing;
+        off -= 360 * Math.round(off / 360);
+        float follows = Math.clamp((HEAD_LETS_GO - Math.abs(off)) / (HEAD_LETS_GO - HEAD_TURNS), 0f, 1f);
+        stance.head = (float) Math.toRadians(-Math.clamp(off, -HEAD_TURNS, HEAD_TURNS)) * follows;
+        stance.nod = (float) Math.toRadians(-p.pitch) * 0.55f * follows;
         stance.t = (float) seconds;
         // The two count a stride alike: left foot forward at a quarter turn.
         stance.step = p.stridePhase(alpha);
@@ -232,9 +244,6 @@ public final class PlayView {
         };
         if (stance.way == Stance.Way.CLIMB || stance.way == Stance.Way.CLING) {
             stance.step = (float) (p.lerpY(alpha) * 3.4);
-            if (stance.way == Stance.Way.CLING && (p.gifts.wallX != 0 || p.gifts.wallZ != 0)) {
-                stance.yaw = (float) Math.atan2(p.gifts.wallZ, p.gifts.wallX);
-            }
         }
         puppet.show(stage, stance, play.own.hand, play.own.hooks, x, y, z, open);
     }

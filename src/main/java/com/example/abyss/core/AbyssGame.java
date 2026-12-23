@@ -22,8 +22,8 @@ import com.example.abyss.engine.profile.FrameProfiler;
 import com.example.abyss.engine.profile.GpuTimer;
 import com.example.abyss.entity.BlockRaycast;
 import com.example.abyss.entity.Body;
-import com.example.abyss.entity.CameraBoom;
 import com.example.abyss.entity.CameraHeight;
+import com.example.abyss.entity.CameraRig;
 import com.example.abyss.entity.DoubleTap;
 import com.example.abyss.entity.Course;
 import com.example.abyss.entity.Player;
@@ -125,7 +125,10 @@ public final class AbyssGame extends ApplicationAdapter {
     private final DoubleTap spaceTap = new DoubleTap();
     /** F5: the camera stands behind the player, who is drawn as a figure. */
     private boolean thirdPerson;
-    private final CameraBoom boom = new CameraBoom();
+    private final CameraRig rig = new CameraRig();
+    /** Whether this frame is seen with it. */
+    private boolean behind;
+    /** The height a clip's camera follows. */
     private final CameraHeight followHeight = new CameraHeight();
     /** What the player does with their hands, and how they and what they have look. */
     private PlayMode hands;
@@ -135,8 +138,10 @@ public final class AbyssGame extends ApplicationAdapter {
     private boolean headBob = true;
     /** The player's eyes this frame: where blocks are aimed from, whichever view is on. */
     private final Vector3 eye = new Vector3();
-    /** What a camera behind the player hangs from: the eyes, held level through jumps. */
-    private final Vector3 pivot = new Vector3();
+    /** The way from the eyes to what is under the middle of the screen; through their own eyes, the way the camera looks. */
+    private final Vector3 aim = new Vector3(1, 0, 0);
+    /** Where looking at things starts: the eyes, or beside them where the middle of the screen passes them ({@link CameraRig#aim}). */
+    private final Vector3 aimFrom = new Vector3();
     /** Models put in the world, each with a body that gravity pulls down. */
     private final List<Thing> things = new ArrayList<>();
 
@@ -477,15 +482,13 @@ public final class AbyssGame extends ApplicationAdapter {
             life.stage().clear();
         }
         if (capture == null && (flythrough == null || flythrough.peopled)) {
-            hands.play.look(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
-            hands.show(life.stage(), camera, air.drawTime(), eye, player, accumulator / TICK_SECONDS, dt, thirdPerson);
+            hands.play.look(aimFrom.x, aimFrom.y, aimFrom.z, camera.direction.x, camera.direction.y, camera.direction.z);
+            hands.show(life.stage(), camera, air.drawTime(), eye, player, accumulator / TICK_SECONDS, dt, thirdPerson, behind ? rig.fade : 0);
         }
-        target = capture != null ? null : BlockRaycast.cast(world, eye.x, eye.y, eye.z,
-                camera.direction.x, camera.direction.y, camera.direction.z, REACH);
+        target = capture != null ? null : BlockRaycast.cast(world, eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, REACH);
         powers.hold(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
         Powers.Power scripted = clip == null ? null : clip.takeUse();
-        if (scripted != null && !powers.use(scripted, eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y,
-                camera.direction.z, player.y)) {
+        if (scripted != null && !powers.use(scripted, eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, player.y)) {
             Gdx.app.log("Clip", scripted + " found nothing");
         }
         if (!typing) {
@@ -684,18 +687,23 @@ public final class AbyssGame extends ApplicationAdapter {
         if (capture.words()) {
             hands.play.look(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
             hands.view.settle();
-            hands.show(life.stage(), camera, 10, eye, player, 1, 0, false);
+            hands.show(life.stage(), camera, 10, eye, player, 1, 0, false, 0);
+        } else if (capture.behind()) {
+            hands.play.close();
+            hands.play.own.hand = null;
+            hands.view.settle();
+            standBehind();
+            hands.show(life.stage(), camera, 10, eye, player, 1, 0, true, rig.fade);
         } else if (scene == null) {
             hands.view.world(life.stage(), camera.position, 10);
         } else {
             hands.scene(scene);
             hands.view.settle();
-            boolean behind = scene.endsWith("-behind"); // the bag again, seen in third person
-            if (behind) {
-                boom.reset();
-                camera.position.mulAdd(camera.direction, -boom.update(world, eye.x, eye.y, eye.z, -camera.direction.x, -camera.direction.y, -camera.direction.z, 0));
+            boolean outside = scene.endsWith("-behind"); // the bag again, seen in third person
+            if (outside) {
+                standBehind();
             }
-            hands.show(life.stage(), camera, 10, eye, player, 1, 0, behind);
+            hands.show(life.stage(), camera, 10, eye, player, 1, 0, outside, outside ? rig.fade : 0);
         }
         float[] feet = capture.figure();
         if (feet != null) {
@@ -726,6 +734,15 @@ public final class AbyssGame extends ApplicationAdapter {
         }
     }
 
+    /** Puts a picture's camera behind the player, as in third person. */
+    private void standBehind() {
+        rig.reset();
+        rig.update(world, player, 1, 0);
+        camera.position.set((float) rig.x, (float) rig.y, (float) rig.z);
+        camera.fovYDegrees = rig.fov;
+        camera.update();
+    }
+
     /** Whether the camera is in the sea or in still water (not a waterfall's thin sheet). */
     private boolean cameraInSea() {
         // The same surface swimming uses: in Oceania it is the moving one, waves and all.
@@ -742,37 +759,27 @@ public final class AbyssGame extends ApplicationAdapter {
 
     /**
      * Puts the camera at the player's eyes between the last tick and this one. First person, it
-     * bobs with their stride; third person, it stands behind and looks past them, pulled in
-     * where rock is in the way.
+     * bobs with their stride; third person, it stands behind them ({@link CameraRig}). Then
+     * works out what they aim at.
      */
     private void updateCamera(float alpha, float dt) {
         eye.set((float) player.lerpX(alpha),
                 (float) (player.lerpY(alpha) + Player.EYE_HEIGHT
                         + MathUtils.lerp(player.prevStepOffset, player.stepOffset, alpha)),
                 (float) player.lerpZ(alpha));
-        // Behind the player the camera hangs from a point that keeps its height through jumps
-        // (CameraHeight); blocks are still aimed from the eyes.
-        if (clip != null || (thirdPerson && capture == null && swaps == null)) {
-            boolean exact = player.flying || player.noclip;
-            boolean airborne = !player.onGround && player.submerged < 0.25f;
-            double feet = followHeight.update(player.lerpY(alpha), airborne, exact, dt);
-            pivot.set(eye.x, (float) (feet + Player.EYE_HEIGHT), eye.z);
-        } else {
-            followHeight.reset();
-            pivot.set(eye);
-        }
+        behind = thirdPerson && capture == null && swaps == null && (clip == null || clip.behind());
+        camera.fovYDegrees = Camera.FOV;
         camera.yawDegrees = player.yaw;
         camera.pitchDegrees = player.pitch;
         float yaw = player.yaw * MathUtils.degreesToRadians;
-        float pitch = player.pitch * MathUtils.degreesToRadians;
-        if (clip != null) {
-            clip.placeCamera(pivot, camera);
-        } else if (thirdPerson && capture == null && swaps == null) {
-            float dx = MathUtils.cos(pitch) * MathUtils.cos(yaw);
-            float dy = MathUtils.sin(pitch);
-            float dz = MathUtils.cos(pitch) * MathUtils.sin(yaw);
-            float back = boom.update(world, pivot.x, pivot.y, pivot.z, -dx, -dy, -dz, dt);
-            camera.position.set(pivot.x - dx * back, pivot.y - dy * back, pivot.z - dz * back);
+        if (clip != null && !behind) {
+            boolean airborne = !player.onGround && player.submerged < 0.25f;
+            double feet = followHeight.update(player.lerpY(alpha), airborne, player.flying || player.noclip, dt);
+            clip.placeCamera(new Vector3(eye.x, (float) (feet + Player.EYE_HEIGHT), eye.z), camera);
+        } else if (behind) {
+            rig.update(world, player, alpha, dt);
+            camera.position.set((float) rig.x, (float) rig.y, (float) rig.z);
+            camera.fovYDegrees = rig.fov;
         } else if (headBob && capture == null && swaps == null) {
             // Sideways is to the right of the view, level with the ground.
             float side = player.bobSide(alpha);
@@ -783,6 +790,14 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         camera.far = Math.max(reachBlocks(), radiusH * Chunk.SIZE) * 1.3f;
         camera.update();
+        if (behind) {
+            rig.aim(world, eye, camera.direction, Powers.FAR, aimFrom, aim);
+            player.aimAt(aim.x, aim.y, aim.z);
+        } else {
+            aimFrom.set(eye);
+            aim.set(camera.direction);
+            player.aimAhead();
+        }
     }
 
     /** How far terrain is drawn: the end of distant terrain, or the normal range without it. */
@@ -810,7 +825,7 @@ public final class AbyssGame extends ApplicationAdapter {
             player.pitch = MathUtils.clamp(player.pitch - Gdx.input.getDeltaY() * MOUSE_SENSITIVITY, -89.5f, 89.5f);
         }
         if (Gdx.input.isCursorCatched() || open) {
-            hands.keys(eye, camera.direction);
+            hands.keys(eye, aim);
         }
         pointer();
         if (Gdx.input.isKeyJustPressed(Input.Keys.F3)) {
@@ -923,10 +938,10 @@ public final class AbyssGame extends ApplicationAdapter {
 
     void setThirdPerson(boolean on) {
         if (on && !thirdPerson) {
-            boom.reset();
-            followHeight.reset();
+            rig.reset();
         }
         thirdPerson = on;
+        player.setTurnsWithMoves(on);
     }
 
     boolean isHeadBob() {
@@ -1080,7 +1095,7 @@ public final class AbyssGame extends ApplicationAdapter {
             return;
         }
         if (captured && !hands.blocks) {
-            hands.buttons(eye, camera.direction, dt, power == null);
+            hands.buttons(eye, aim, dt, power == null);
             return;
         }
         if (!captured || target == null) {
@@ -1089,6 +1104,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             if (world.setBlock(target.x(), target.y(), target.z(), VoxelType.AIR)) {
                 blockEdited(target.x(), target.y(), target.z());
+                player.faceAim(Play.FACES);
                 hands.play.broke(target.x(), target.y(), target.z());
             }
         } else if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
@@ -1104,6 +1120,7 @@ public final class AbyssGame extends ApplicationAdapter {
             if (!blocksPlayer && !blocksThing) {
                 if (world.setBlock(px, py, pz, block)) {
                     blockEdited(px, py, pz);
+                    player.faceAim(Play.FACES);
                 }
             }
         }
@@ -1111,7 +1128,10 @@ public final class AbyssGame extends ApplicationAdapter {
 
     /** Uses the power in the hand where the player looks. False if it found nothing to act on. */
     private boolean usePower() {
-        boolean done = powers.use(power, eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z, player.y);
+        boolean done = powers.use(power, eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, player.y);
+        if (done) {
+            player.faceAim(Play.FACES);
+        }
         if (done && power == Powers.Power.BLAST && target != null) {
             hands.play.blown(target.x() + 0.5, target.y() + 0.5, target.z() + 0.5, 5);
         }

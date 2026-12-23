@@ -129,8 +129,8 @@ final class PlayMode {
         play.use(Gdx.input.isButtonPressed(Input.Buttons.RIGHT), Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT), eye.x, eye.y, eye.z, look.x, look.y, look.z, dt);
     }
 
-    void show(Stage stage, Camera camera, double time, Vector3 eye, Player player, float alpha, float dt, boolean third) {
-        view.show(stage, camera, time, eye, player.lerpX(alpha), player.lerpY(alpha), player.lerpZ(alpha), alpha, dt, third);
+    void show(Stage stage, Camera camera, double time, Vector3 eye, Player player, float alpha, float dt, boolean third, float fade) {
+        view.show(stage, camera, time, eye, player.lerpX(alpha), player.lerpY(alpha), player.lerpZ(alpha), alpha, dt, third, fade);
     }
 
     /** What is drawn after the scene: the slots of what is open, right before the camera; and what is seen through rock, over it. */

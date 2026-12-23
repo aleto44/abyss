@@ -535,17 +535,27 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   sprinting, easing in and out). The first-person camera bobs with it: down up to 6 cm between
   steps and 3.5 cm to each side (`bobUp`, `bobSide`; `/bob off` turns it off). A landing faster
   than 5 blocks/s dips the eyes through `stepOffset` (up to 0.35) and they spring back.
-- Third person (F5 or `/third`): the camera stands on a boom (`CameraBoom`) up to 4 blocks behind
-  the eyes along the view. A 0.3-block box is swept out from the eyes in 5 cm steps and stops before
-  it would overlap a solid block, a solid cube of a fine block or an unloaded chunk
-  (`Body.overlapsSolid`), so the view doesn't clip into rock beside the line of sight either. Rock
-  coming between pulls the camera in at once; once it clears, the camera eases back out. With the
-  eyes in rock (noclip) the boom stays full length. The boom hangs from the eyes held level through jumps
-  (`CameraHeight`): in the air the camera keeps the height the feet left the ground at, following
-  only a fall below it or a rise of more than 2.5 blocks, and on the ground, in water or riding a
-  log it eases to the feet at 10 a second (steps up glide; the landing dip is first person only). A
-  camera tied to the feet rose and fell with every hop, which looking down read as a zoom on each
-  landing. Blocks are still aimed from the eyes.
+- Third person (F5 or `/third`) is seen with `CameraRig`, three parts that hang from one another:
+  - The **pivot** follows the player 0.48 blocks over their eyes, so their head is under the middle of the screen and not on it. It
+    trails a little (it closes at 18 a second: 0.4 blocks at a sprint, never more than 0.6, none while flying), the same at any
+    frame rate. Its height is held level through jumps (`CameraHeight`): in the air it keeps the height the feet left the ground at,
+    following only a fall below it or a rise of more than 2.5 blocks, and on the ground, in water or riding a log it eases to the feet
+    at 10 a second (steps up glide; the landing dip is first person only). A camera tied to the feet rose and fell with every hop,
+    which looking down read as a zoom on each landing. Rock over the head keeps the pivot down.
+  - The **boom** (`CameraBoom`) goes 6 blocks back along the look. A 0.3-block box is swept out along it in 5 cm steps and stops before
+    it would overlap a solid block, a solid cube of a fine block or an unloaded chunk (`Body.overlapsSolid`), so the view doesn't
+    clip into rock beside the line of sight either. Rock coming between pulls the camera in at once; once it clears, the camera eases
+    back out. With the eyes in rock (noclip) the boom stays full length.
+  - The **camera** stands at its end and looks along it. The view is 60° high, widening to 70° at a sprint, in a long fall or flying
+    fast (`CameraRig.speed`; not at a walk or in a jump). In first person it is always 75° (`Camera.FOV`).
+- In third person the body turns the way it goes (`Player.facing`, eased at 12 a second, the short way round) and stays as it stopped, even with its
+  face to the camera; the keys go by the camera's yaw, never its pitch. The head follows the look up to 60° to either side.
+  Whatever they do with their hands or a power turns the body to what they aim at for as long as it takes (`Player.faceAim`). In first person the body faces the look.
+- What they aim at in third person is what is under the middle of the screen (`CameraRig.aim`). The ray for that starts beside the player, so nothing between
+  the camera and them is in the way, and from the eyes everything then goes towards what it meets (`Player.aimYaw`, `aimPitch`). Use those, not `yaw` and
+  `pitch`, for anything the player does to something.
+- Closer to the camera than 1.5 blocks the player's figure fades, and at 0.6 it is gone (`Stage.fade`): a screen door of holes, drawn with a program of its own
+  because a shader that discards loses the early depth test. The shadow stays whole.
 - What the player looks like in third person, and their arms in first, is a figure like any other in `life/`, posed by what they are
   doing (`Puppet`; [above](#things-and-hands-item-play)).
 - What artifacts let a body do besides (glide, cling, climb a rope, stream through a wall) is set in `Gifts` before each tick by whoever keeps the
