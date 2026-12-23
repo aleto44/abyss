@@ -1212,6 +1212,9 @@ public final class IslandProcessor implements LayerGenerator {
         int a0 = Math.max(0, (int) Math.ceil((px - r - ox) / stride));
         int a1 = Math.min(n - 1, (int) Math.floor((px + r - ox) / stride));
         byte air = VoxelType.AIR.id();
+        int gridX = Math.floorDiv(ox, stride);
+        int gridY = Math.floorDiv(oy, stride);
+        int gridZ = Math.floorDiv(oz, stride);
         for (int row = row0; row <= row1; row++) {
             float dy = (oy + row * stride - crownY) / ry;
             for (int b = b0; b <= b1; b++) {
@@ -1225,7 +1228,10 @@ public final class IslandProcessor implements LayerGenerator {
                         float wide = Math.max(firWidth(oy + row * stride - ground, trunk, radius, false), Math.min(2, stride / 2)) / r;
                         d = (dx * dx + dz * dz) / Math.max(1e-4f, wide * wide);
                     }
-                    if (d <= 1f && (d <= 0.45f || (IslandShape.mix(hash, a * 31 + b, row) & 3) != 0) && out[i] == air) {
+                    // Ragged by the voxel's place in the world, not in the grid: the grids of two chunks that
+                    // meet in a crown must have the same leaves, or it has holes along their border.
+                    if (d <= 1f && (d <= 0.45f || (IslandShape.mix(hash, (gridX + a) * 31 + gridZ + b, gridY + row) & 3) != 0)
+                            && out[i] == air) {
                         out[i] = VoxelType.LEAVES.id();
                     }
                 }

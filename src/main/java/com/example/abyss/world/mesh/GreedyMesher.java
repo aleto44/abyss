@@ -25,8 +25,9 @@ import java.util.Arrays;
  * ({@link #setCoarser}), the mesh also gets, for each of its six sides, the faces needed where
  * that side meets the coarser level: a <em>lid</em> where the chunk has rock and the coarser
  * level open space (the rock's face, which the chunk's own neighbour data would hide), and a
- * <em>cap</em> where the chunk has open space and the coarser level rock (the coarser rock's
- * face, looking into the chunk). They come after the other opaque quads, side by side, and the
+ * <em>cap</em> where the chunk has open space and the coarser level rock on both sides (the coarser
+ * rock's face, looking into the chunk, which the coarser level's own data hides; where it is open
+ * inside, the coarser level draws that face itself). They come after the other opaque quads, side by side, and the
  * renderer draws a side's border only when the coarser level is what is drawn beyond it. The
  * levels disagree in detail (distant terrain leaves small caves out, and its surfaces sit up
  * to a coarse voxel off); without borders you could look out of a cave or past a step into
@@ -374,7 +375,12 @@ public final class GreedyMesher {
                         lid = (block + 1) | (FULL_LIGHT_AO << 8);
                     }
                 } else if (coarseSolid) {
-                    cap = (coarse + 1) | (FULL_LIGHT_AO << 8);
+                    // Only where the coarser level leaves the face out (as faceKey does). Where it draws it
+                    // itself, a cap in the same plane, lit differently, would flicker against it.
+                    int coarseInside = coarser[coarserIndex(pos[0], pos[1], pos[2])] & 0xFF;
+                    if (VoxelType.isSolid(coarseInside) || coarseInside == coarse) {
+                        cap = (coarse + 1) | (FULL_LIGHT_AO << 8);
+                    }
                 } else if (axis != 1) {
                     // The side of water standing higher on one side of the border than on the other. Not on top
                     // or below: a sheet right on a surface would pass for its bed, and be drawn as foam.

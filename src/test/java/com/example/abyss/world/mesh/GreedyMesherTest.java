@@ -174,6 +174,64 @@ class GreedyMesherTest {
         assertEquals(VoxelType.STONE.id(), v[topCap + 1] & 0xFF, "in the coarser level's material");
     }
 
+    /**
+     * Where a chunk meets coarser terrain, each face of the coarser rock is drawn once: by that
+     * terrain itself where it has open space in front of the rock, else as a cap. Drawn by both, the two
+     * lie in one plane and flicker as the view turns.
+     */
+    @Test
+    void coarseRockAtTheBorderIsDrawnOnce() {
+        VoxelType[] kinds = {VoxelType.AIR, VoxelType.STONE, VoxelType.CLOUD, VoxelType.VINE};
+        java.util.Random random = new java.util.Random(5);
+        byte[] voxels = new byte[34 * 34 * 34];
+        for (int i = 0; i < voxels.length; i++) {
+            voxels[i] = kinds[random.nextInt(kinds.length)].id();
+        }
+        byte[] coarser = new byte[18 * 18 * 18];
+        for (int y = 0; y < 18; y++) {
+            for (int z = 0; z < 18; z++) {
+                System.arraycopy(voxels, (y * 34 + z) * 34, coarser, (y * 18 + z) * 18, 18);
+            }
+        }
+        GreedyMesher mesher = new GreedyMesher();
+        mesher.setCoarser(coarser);
+        ChunkMeshData near = mesher.mesh(airAround(Chunk.uniform(0, 0, 0, VoxelType.AIR)));
+        System.arraycopy(voxels, 0, mesher.borderedBuffer(), 0, voxels.length);
+        SectionedMeshData distant = mesher.meshOctants();
+
+        // The chunk is the coarse one's lowest octant; past its +x side lies octant 1.
+        int[] drawn = new int[32 * 32];
+        countFaces(near.vertices(), near.borderStart()[0], near.borderStart()[1], 32, 1, drawn);
+        countFaces(distant.vertices(), distant.opaqueStart()[1], distant.opaqueStart()[2], 16, 2, drawn);
+        for (int y = 0; y < 32; y++) {
+            for (int z = 0; z < 32; z++) {
+                int beyond = coarser[((y / 2 + 1) * 18 + z / 2 + 1) * 18 + 17] & 0xFF;
+                assertEquals(beyond == VoxelType.AIR.id() ? 0 : 1, drawn[y * 32 + z], "faces at y " + y + ", z " + z);
+            }
+        }
+    }
+
+    /** Counts, per block of the plane {@code x}, the quads of {@code [from, to)} in it that face -x. */
+    private static void countFaces(int[] v, int from, int to, int x, int scale, int[] drawn) {
+        for (int q = from; q < to; q++) {
+            int loY = 255, hiY = 0, loZ = 255, hiZ = 0;
+            boolean inPlane = true;
+            for (int c = 0; c < 4; c++) {
+                int p = v[q * ChunkMeshData.INTS_PER_QUAD + 2 * c];
+                inPlane &= p >>> 24 == 1 && (p & 0xFF) == x;
+                loY = Math.min(loY, (p >> 8) & 0xFF);
+                hiY = Math.max(hiY, (p >> 8) & 0xFF);
+                loZ = Math.min(loZ, (p >> 16) & 0xFF);
+                hiZ = Math.max(hiZ, (p >> 16) & 0xFF);
+            }
+            for (int y = loY * scale; inPlane && y < hiY * scale; y++) {
+                for (int z = loZ * scale; z < hiZ * scale; z++) {
+                    drawn[y * 32 + z]++;
+                }
+            }
+        }
+    }
+
     @Test
     void waterStandingHigherThanCoarserWaterIsClosedAtTheSidesOnly() {
         byte[] full = new byte[Chunk.VOLUME];
