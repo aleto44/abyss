@@ -8,12 +8,32 @@ What lives on each layer, what feeds it, and what it tells a player who watches.
 ## Rules
 
 - **Everything traces to a food source.** There are four: sunlight and what seabirds bring in (top), what
-  falls down the shaft (middle), the core's light (Upside-Down Forest), and chemistry (bottom).
+  falls down the shaft (middle), daylight carried down the shaft (Upside-Down Forest), and chemistry (bottom).
 - **Every body fits its layer's one impossible thing.** Thin legs exist only where gravity is thin.
 - **Each layer has at least one animal that is a warning or a map,** so watching pays better than fighting.
 - **Artifacts are not tied to creatures.** Nothing here is a source of a particular artifact.
 - **Sizes:** up to about 5 blocks at 1/48 block, larger at 1/16, landmarks coarser
   ([`character_design.md`](character_design.md)).
+
+## Hunting, sound, light and fighting
+
+**Decided** (2026-12-22):
+
+- **Some mobs actively hunt the player.**
+- **Sound matters,** once the game has sound: some hostile mobs come looking for it, and some animals hide from it.
+- **Light matters as well as sound.** The world has day and night: things change after dark, and some mobs are more active then.
+- **Night is dark on every layer.** All the light in the shaft is the sun's ([`lore.md`](lore.md#how-the-layers-work-together)), so when the sun is gone it is gone everywhere (2026-12-23).
+- **Players can fight back.** This is an adventure, not a run-based roguelike, so a hostile mob isn't only something to run from.
+- **Killing is sometimes worth it.**
+- **Some artifacts are weapons.**
+
+**Proposed,** all of it in the temporary workshop page [`mockups/mobs.html`](mockups/mobs.html) until it is settled, then to be moved here:
+fifteen new mobs, how far each sound carries, how a lantern shows you to things with eyes, how a fight goes, what a kill is worth, ten weapons and three augments, and which of the
+creatures below come to a noise or a light, hide from it or ignore it, and which are out at night.
+
+**Proposed for the night:** each layer changes in its own way after dark (the page has a list), and what still shows makes its own light:
+lava, mushrooms on real shelves, the sea where something swims. At dusk small glowing animals (Risers) climb the shaft to feed, hunters follow
+them, and at dawn all of them sink again. So the Cloud Floor is quieter at night, and the Throat is busiest at dusk and dawn.
 
 ## Food webs
 
@@ -25,7 +45,7 @@ What lives on each layer, what feeds it, and what it tells a player who watches.
 | The Throat | What the wind carries past | Limpets, net-spinners | Gliders | The wind |
 | Cloud Floor | Rain, the shaft's light, rotting roots | Stiltwalkers | Listeners | Floaters |
 | The Splinters | Dead wood, steam | Snails, beetles | Seamsnakes, false shelves | Bracket fungus |
-| Upside-Down Forest | The core's light, rain through the stone | Underswingers | Podfalls | The sea below |
+| Upside-Down Forest | The shaft's daylight, rain through the stone | Underswingers | Podfalls | The sea below |
 | Oceania | Falling leaves, minerals from the brine | Leafwhales, logbacks, mussels | Brine eels | Everything |
 | The Drain | The sea pouring past | Holdfast lilies | None stay | The eruption |
 | The Boiler | Sulphur and minerals from the vents | Vent worms, glass crabs | Kettlebacks | Heat |
@@ -89,4 +109,6 @@ a shelter somewhere it makes no sense: leave it out instead.
 
 - Which of these stay, and what is missing. The Edge has no shelter of its own yet.
 - Which creatures harm a player, and how badly.
+- How long a day is, and how dark night is: black without a lamp every night, or lit by moonlight carried down the shaft, dim at a full moon and black at a new one.
+- How frightening hunters should be, whether one follows you between layers, and whether a base is always safe from them.
 - What each is useful for: materials, riding, a way to somewhere. Not food: delvers don't eat ([`lore.md`](lore.md#what-every-delver-is-given)).

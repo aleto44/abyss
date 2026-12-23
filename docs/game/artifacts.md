@@ -106,6 +106,13 @@ Drawn under "Utility artifacts" in [`mockups/delver.html`](mockups/delver.html),
 | Open Umbrella | Nothing falling gets past it. Held in a fall, it slows you |
 | Homesick Compass | Set it down and it points to that place from then on |
 
+### Weapons and augments for fighting: proposed, not decided
+
+Some artifacts are to be weapons (decided 2026-12-22). The first ideas are drawn in [`mockups/mobs.html`](mockups/mobs.html): Quickthorn, Skipping
+Stone, Long Knife, Heavy Dust, Bone of Contention, Twin Pins, Patient Hammer, Swallowed Thunder, Far Fist and The Plumb Line, and the
+augments Quills, Ram Brow and Storm Vein. None is made for one mob, and each says how loud it is.
+Two more are about light: Bottled Noon (saves up daylight, lets it out below) and the Dark Lantern (gives off dark).
+
 ### Augments: kept
 
 What each looks like grown in is in [`character_design.md`](character_design.md#the-first-augments).

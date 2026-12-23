@@ -26,7 +26,7 @@ design doc (or a section of one) in `docs/game/`.
 | Workshop | Questions | Feeds |
 |---|---|---|
 | **Artifacts and balancing** (started, [`artifacts.md`](artifacts.md): marking and knowledge settled) | The artifact list per layer and rarity; which ones open which obstacles (the gates between layers, the heat at the bottom); utility artifacts vs augments and what augments cost the body; how fast a player should get from one layer to the next, first time and with the right finds; what selling one is worth against keeping it | Phases 0 (placement), 4, 7 |
-| **Ecology and creatures** (started, [`ecology.md`](ecology.md): proposals for every layer) | For each layer: what lives there, what it eats, what eats it, how it fits that layer's one impossible thing (the lore's layer table already names some life); which creatures are harmless, useful or dangerous, and how a player avoids or uses them rather than fights them | Phase 8 |
+| **Ecology and creatures** (started, [`ecology.md`](ecology.md): proposals for every layer; new mobs, sound, light, night and fighting are being worked out in [`mockups/mobs.html`](mockups/mobs.html)) | For each layer: what lives there, what it eats, what eats it, how it fits that layer's one impossible thing (the lore's layer table already names some life); which creatures are harmless, useful or dangerous, and how a player avoids or uses them rather than fights them | Phase 8 |
 | **Survival** (mostly settled 2026-12-22) | No food, no water, no weight: the helmet and the bag take care of them ([`lore.md`](lore.md#what-every-delver-is-given)). What hurts, and that the bag screen shows where: [`injuries.md`](injuries.md), the rest of it proposed. Left open: how far a fall has to be, how long rest takes | Phases 2, 3 |
 | **Bases** (settled 2026-12-22, [`bases.md`](bases.md)) | Left open: how much the pouch holds, who can get in, what resting does; whether stretching beams feels right, which only a test can tell | Phase 3 |
 | **Pace** (settled 2026-12-22, [`concept.md`](concept.md#how-long-things-take)) | Left open: tuning regrowth, a relic's rooting, augments growing in and prices to it | All |
@@ -87,7 +87,9 @@ design doc (or a section of one) in `docs/game/`.
 
 ## Phase 8 – Ecology & Wildlife
 - Each layer's ecology from the ecology workshop: species with fixed layer ranges, what they eat, where they live and how they fit their layer.
-- A state machine per creature (idle, alert, aggressive, pacified), with visual tells and behaviour a player can learn, so most encounters can be avoided, used or calmed; fighting is possible but costly.
+- A state machine per creature (idle, alert, aggressive, pacified), with visual tells and behaviour a player can learn, so most encounters can be avoided, used or calmed.
+- Day and night: the light in the shaft follows the sun, so night is dark on every layer, with creatures that are only out, or more active, after dark.
+- Hunting, sound, light and fighting: hunters that come to a noise or a light or follow a trail, animals that hide from them, and fights a player can win ([`ecology.md`](ecology.md#hunting-sound-light-and-fighting)).
 - What creatures are useful for: materials, routes they make or reveal.
 - Milestone: Every layer feels inhabited, and knowing its creatures matters more than fighting them.
 

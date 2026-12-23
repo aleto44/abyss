@@ -333,7 +333,7 @@ The Upside-Down Forest's trees and their roots are one model, `RootedForest`, bu
 seed and shared read-only; three generators draw from it, each only its own rows: the forest
 (trunks, limbs, crowns, the roots along the ceiling), the Splinters (the roots in the stone)
 and the Cloud Floor (the roots sprawling over the top of the stone). Why it is shaped this way is in
-[the lore](../game/lore.md): the trees grow down towards the core's light, and their roots go up
+[the lore](../game/lore.md): the trees grew down towards the core's light, and their roots go up
 through the stone to the rain on top of it.
 
 - The mother tree (`planMother`, planned first so everything else keeps clear of it): the
