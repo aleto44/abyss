@@ -1,8 +1,8 @@
 package com.example.abyss.item;
 
 /**
- * What things cost and how hard they hit, all in one place. A proposal, to be tuned: what money is worth hasn't been decided
- * ({@code docs/game/town.md}). A day's work in the town is about 20 coins, a loaf is 1.
+ * What things cost and how hard they hit, all in one place. What artifacts cost comes from the balance simulator
+ * ({@code docs/game/balance.md}), to be refined; the rest is a proposal. A day's work in the town is about 20 coins, a loaf is 1.
  */
 public final class Numbers {
 
@@ -10,11 +10,11 @@ public final class Numbers {
     }
 
     /** What the leader pays for an artifact of a rarity. */
-    private static final int[] ARTIFACT = {120, 450, 1600, 9000};
+    private static final int[] ARTIFACT = {98, 550, 1600, 9000};
     /** Known, he pays more: he likes to be told what he is about to eat. */
     private static final double KNOWN = 1.25;
-    /** What he wants for it when he sells one on. */
-    private static final double SOLD_ON = 2.5;
+    /** What he wants for one when he sells it on. */
+    private static final double SOLD_ON = 5.6;
     /** What a trader gives for something, of what it costs. */
     private static final double BUYS = 0.5;
 
@@ -89,9 +89,9 @@ public final class Numbers {
         return (int) Math.round(worth(i.kind()) * i.count() * (known && i.kind().artifact() ? KNOWN : 1));
     }
 
-    /** And what he wants for it. */
+    /** And what his store wants for something: a relic costs several times what he gives for one, all else what it costs anywhere. */
     public static int leaderWants(Item i) {
-        return (int) Math.round(worth(i.kind()) * i.count() * SOLD_ON);
+        return (int) Math.max(1, Math.round(worth(i.kind()) * i.count() * (i.kind().artifact() ? SOLD_ON : 1)));
     }
 
     /** What a trader gives for something. */

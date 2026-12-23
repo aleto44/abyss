@@ -12,12 +12,13 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and the ideas so far |
 | | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
-| | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, and the shelters people built there (proposals) |
+| | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, hunting and fighting, and the shelters people built there (proposals; new mobs in a temporary [workshop page](game/mockups/mobs.html)) |
 | | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
 | | [`knowledge.md`](game/knowledge.md) | The knowledge book: an encyclopedia of artifacts, tools, creatures and layers that nothing in the game requires |
 | | [`injuries.md`](game/injuries.md) | What hurts a player, how the bag screen shows where, and getting well |
 | | [`economy.md`](game/economy.md) | Coins, selling relics at the hall or to the smuggler at the port, and what money buys |
+| | [`balance.md`](game/balance.md) | Tuning prices, how many artifacts there are, how rare and where: the simulator in `balance/`, the goals, and what it says |
 | | [`bases.md`](game/bases.md) | What a base is for, and building one by stretching a frame over the rock and filling it |
 | | [`inventory_and_ui.md`](game/inventory_and_ui.md) | The relic bag and its slots, what is worn and hooked on, diegetic UI |
 | `engine/` | [`architecture.md`](engine/architecture.md) | How the engine works: frame, packages, data formats, streaming, rendering, distant terrain, player, rules |

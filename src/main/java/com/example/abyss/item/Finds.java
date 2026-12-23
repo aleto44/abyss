@@ -34,12 +34,12 @@ public final class Finds {
     }
 
     /** A cell's size, in chunks. */
-    private static final int WIDE = 3;
-    private static final int TALL = 2;
+    static final int WIDE = 3;
+    static final int TALL = 2;
     /** Chunks tried in a cell before it has none, and for what there is only one of. */
     private static final int TRIES = 5;
     private static final int MANY_TRIES = 1200;
-    private static final int CHUNK = 32;
+    static final int CHUNK = 32;
     private static final Find NONE = new Find(0, null, 0, 0, 0, 0);
     /** Faster than this, in blocks a second, nobody sees what lies about. */
     private static final double FAST = 90;
@@ -66,22 +66,26 @@ public final class Finds {
         t.start();
     }
 
-    /** How likely a cell of a layer has an artifact, and how likely, if not, a small find; roughly one in five cells has a floor at all. */
-    private static double artifacts(Layer l) {
+    /**
+     * How likely a cell of a layer has an artifact, and how likely, if not, a small find; roughly one in five cells has a floor at all. The numbers
+     * come from the balance simulator ({@code docs/game/balance.md}).
+     */
+    static double artifacts(Layer l) {
         return switch (l) {
             case SURFACE -> 0;
-            case THE_EDGE -> 0.05;
-            case FOREST_DEPTHS -> 0.09;
+            case THE_EDGE -> 0.033;
+            case FOREST_DEPTHS -> 0.06;
             case HANGING_GARDENS -> 0.13;
-            case THE_THROAT, CLOUD_FLOOR -> 0.18;
-            case THE_SPLINTERS, UPSIDE_DOWN_FOREST -> 0.2;
-            case OCEANIA -> 0.16;
+            case THE_THROAT, OCEANIA -> 0.18;
+            case CLOUD_FLOOR -> 0.098;
+            case THE_SPLINTERS -> 0.089;
+            case UPSIDE_DOWN_FOREST -> 0.2;
             case THE_DRAIN, THE_BOILER -> 0.26;
             case THE_SOURCE -> 0.5;
         };
     }
 
-    private static double small(Layer l) {
+    static double small(Layer l) {
         return l == Layer.SURFACE ? 0 : l == Layer.THE_EDGE ? 0.3 : 0.22;
     }
 
@@ -140,12 +144,18 @@ public final class Finds {
             return null;
         }
         Kind kind = dice > rich ? Kind.FIND : artifact(mix(h + 1), -middle / (double) -Layer.BOTTOM);
+        double[] p = place(cx, cy, cz, h, generator, data);
+        return p == null ? null : new Find(key, kind, p[0], p[1], p[2], (float) p[3]);
+    }
+
+    /** Where in a cell its find would lie and which way it would be turned, whether it has one or not: null if no floor turns up. */
+    static double[] place(int cx, int cy, int cz, long h, ProceduralGenerator generator, VoxelData data) {
         for (int k = 0; k < TRIES; k++) {
             long c = mix(h + 100 + k);
             double[] p = floor(cx * WIDE + (int) Math.floorMod(c, (long) WIDE), cy * TALL + (int) Math.floorMod(c >> 8, (long) TALL),
                     cz * WIDE + (int) Math.floorMod(c >> 16, (long) WIDE), c, generator, data);
             if (p != null) {
-                return new Find(key, kind, p[0], p[1], p[2], (float) (unit(c >> 3) * 2 * Math.PI));
+                return new double[]{p[0], p[1], p[2], unit(c >> 3) * 2 * Math.PI};
             }
         }
         return null;
@@ -186,10 +196,18 @@ public final class Finds {
         return null;
     }
 
+    /** How likely an artifact is to be common, rare and unique, by how deep it lies: 0 at the top of the abyss, 1 at its bottom. */
+    static double[] shares(double depth) {
+        double common = 0.75 - 0.5 * depth;
+        double unique = 0.03 + 0.042 * depth;
+        return new double[]{common, 1 - unique - common, unique};
+    }
+
     /** Which artifact, by how deep: rarer ones further down, each as likely as the others of its rarity. */
     static Kind artifact(long h, double depth) {
-        double common = 0.75 - 0.5 * depth;
-        double unique = 0.03 + 0.17 * depth;
+        double[] shares = shares(depth);
+        double common = shares[0];
+        double unique = shares[2];
         double d = unit(h);
         Rarity r = d < common ? Rarity.COMMON : d < 1 - unique ? Rarity.RARE : Rarity.UNIQUE;
         List<Kind> all = new ArrayList<>();
@@ -248,7 +266,7 @@ public final class Finds {
         return null;
     }
 
-    private static boolean lies(int id) {
+    static boolean lies(int id) {
         return id != VoxelType.FINE.ordinal() && id != VoxelType.LEAVES.id() && id != VoxelType.VINE.id() && id != VoxelType.SILK.id() && id != VoxelType.CORE.id();
     }
 

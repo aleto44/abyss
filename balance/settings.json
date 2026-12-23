@@ -1,0 +1,81 @@
+{
+  "players": 600,
+  "hours": 60,
+
+  "types": {
+    "careful": {"share": 0.3, "push": 0.35, "pace": 1.2, "eyes": 1.1, "risk": 0.6},
+    "usual":   {"share": 0.5, "push": 0.6, "pace": 1.0, "eyes": 1.0, "risk": 1.0},
+    "bold":    {"share": 0.2, "push": 0.9, "pace": 0.8, "eyes": 0.8, "risk": 1.6}
+  },
+
+  "guesses": {
+    "search.floor":      {"value": 3200, "what": "Blocks of floor somebody looks over in a minute of searching: 3 blocks a second, 18 blocks to each side, half of it hidden"},
+    "reach.share":       {"value": 0.35, "what": "Share of the places near the shaft that anybody ever gets to"},
+    "walk.THE_EDGE":     {"value": 1,    "what": "The Edge: how easily one gets about on its floors, 1 for open ground"},
+    "walk.FOREST_DEPTHS": {"value": 0.9, "what": "Forest Depths: the same"},
+    "walk.HANGING_GARDENS": {"value": 0.6, "what": "Hanging Gardens: the same"},
+    "walk.THE_THROAT":   {"value": 0.15, "what": "The Throat: the same"},
+    "walk.CLOUD_FLOOR":  {"value": 0.9,  "what": "Cloud Floor: the same"},
+    "walk.THE_SPLINTERS": {"value": 0.6, "what": "The Splinters: the same"},
+    "walk.UPSIDE_DOWN_FOREST": {"value": 0.35, "what": "Upside-Down Forest: the same"},
+    "walk.OCEANIA":      {"value": 0.2,  "what": "Oceania: the same"},
+    "walk.THE_DRAIN":    {"value": 0.15, "what": "The Drain: the same"},
+    "walk.THE_BOILER":   {"value": 0.6,  "what": "The Boiler: the same"},
+    "walk.THE_SOURCE":   {"value": 0.5,  "what": "The Source: the same"},
+    "deepest":           {"value": 9,    "what": "The last layer anybody goes to, counted from 0: 9 is the Boiler"},
+
+    "minutes.known":     {"value": 7.5,  "what": "Minutes through a layer one knows (concept.md: 5 to 10)"},
+    "minutes.new":       {"value": 90,   "what": "Minutes to find the way through a new layer (concept.md: 1 to 2 hours)"},
+    "trip.minutes":      {"value": 60,   "what": "Minutes of a normal trip (concept.md)"},
+    "trip.look":         {"value": 25,   "what": "Minutes of looking about that a trip is stretched for when the way there is long"},
+    "way.look":          {"value": 0.12, "what": "Share of the way through known layers that counts as looking about"},
+    "new.look":          {"value": 0.6,  "what": "The same while finding the way through a new one"},
+    "minutes.town":      {"value": 6,    "what": "Minutes in town between trips"},
+    "base.from":         {"value": 4,    "what": "From this layer down, counted from 0, one sets out from a base: 4 is the Cloud Floor"},
+    "base.trips":        {"value": 3,    "what": "Trips from a base for each time all the way up"},
+    "gate.each":         {"value": 0.8,  "what": "Different artifacts somebody needs for each layer below the second before they can go on"},
+
+    "deaths.known":      {"value": 0.10, "what": "Deaths an hour in layers one knows"},
+    "deaths.new":        {"value": 0.35, "what": "Deaths an hour in a new layer"},
+    "deaths.fetch":      {"value": 0.65, "what": "How often somebody gets their things back"},
+    "deaths.carried":    {"value": 3,    "what": "Utility artifacts lost with a body that isn't fetched"},
+
+    "cost.kit":          {"value": 35,   "what": "Coins for a trip's gear: rope, pegs, lantern oil, splints. Not in the game yet"},
+    "kit.slots":         {"value": 14,   "what": "Slots of the bag that gear takes"},
+    "cost.assay":        {"value": 25,   "what": "What the assayer asks to say what a ? is"},
+    "pays.unknown":      {"value": 0.8,  "what": "Times the plain price that the hall and the smuggler pay for a ?"},
+    "smuggler.times":    {"value": 1.5,  "what": "Times the hall's price at the port (economy.md)"},
+    "contact.times":     {"value": 1.25, "what": "Times the hall's price from the contact at the ropeway (economy.md)"},
+    "smuggler.trust":    {"value": 4000, "what": "Coins' worth sold at the port before the contact is offered"},
+    "minutes.port":      {"value": 19,   "what": "Minutes to the port and back: the path is about 4,000 blocks, at a run"},
+    "repeat.times":      {"value": 1,    "what": "Times the price for each one of the same kind already sold: 1 is no difference, 0.9 is a tenth less each time"},
+    "repeat.least":      {"value": 0.4,  "what": "The least that comes down to"},
+    "keeps":             {"value": 0.85, "what": "How often somebody keeps an artifact they haven't got"},
+    "cost.relic":        {"value": 1500, "what": "Coins for a blood relic to set up below, bought once. Not in the game yet"},
+    "cost.other":        {"value": 0.1,  "what": "What goes on materials, clothes and mending before a trip, in hours of what one earns. Nothing in the game sells these for much yet"},
+    "legend.help":       {"value": 1,    "what": "Times likelier to come on something one of a kind than by blind luck: hints, the Passenger, a map"},
+    "store.stocks":      {"value": 0.35, "what": "How often the store has a relic one still wants"},
+
+    "ruins.layer":       {"value": 1.4,  "what": "Shelters and ruins come upon the first time through a layer. Being built now"},
+    "ruins.artifact":    {"value": 0.25, "what": "How often one holds an artifact"},
+    "ruins.coins":       {"value": 20,   "what": "Coins in one near the top; five times that at the bottom"}
+  },
+
+  "goals": [
+    {"metric": "firstArtifact", "low": 0.5, "high": 2,   "unit": "h", "says": "First artifact found", "why": "In the first trip or two", "turns": ["artifacts.THE_EDGE", "artifacts.FOREST_DEPTHS"]},
+    {"metric": "firstUnique",   "low": 8,   "high": 18,  "unit": "h", "says": "First unique (purple) found", "why": "Something to dream of for a while", "turns": ["unique.top", "unique.bottom"]},
+    {"metric": "kinds20",       "low": 7,   "high": 11,  "unit": "",  "says": "Different artifacts owned after 20 hours", "why": "About half of the 18 that can be found again", "turns": ["artifacts.*"]},
+    {"metric": "storeTrips",    "low": 1.5, "high": 3,   "unit": "trips", "says": "Early trips to afford a common relic in the store", "why": "A choice, not a given", "turns": ["store.markup", "pays.common"]},
+    {"metric": "kitShare",      "low": 8,   "high": 25,  "unit": "%", "says": "Gear, as a share of what an early trip brings", "why": "Noticed, but never ruinous", "turns": ["cost.kit"]},
+    {"metric": "growth",        "low": 1.8, "high": 4,   "unit": "×", "says": "Income an hour, hours 30–40 against 4–12", "why": "Deeper pays, without making coins worthless", "turns": ["pays.rare", "pays.unique"]},
+    {"metric": "weakestLayer",  "low": 80,  "high": 400, "unit": "%", "says": "The poorest step down: a layer's worth against the one above", "why": "No layer that is pointless to stop in", "turns": ["artifacts.*"]},
+    {"metric": "portShare",     "low": 15,  "high": 45,  "unit": "%", "says": "Sales worth the walk to the smuggler", "why": "For a good haul, not every time", "turns": ["smuggler.times"]},
+    {"metric": "legendaryEver", "low": 15,  "high": 50,  "unit": "%", "says": "Players who ever find something one of a kind", "why": "Rare enough to tell people about, but it does happen", "turns": ["legend.help"]},
+    {"metric": "idleCoins",     "low": 5,   "high": 40,  "unit": "%", "says": "Coins never spent, of all earned", "why": "Money should have somewhere to go", "turns": ["store.stocks", "cost.other"]}
+  ],
+
+  "changes": {
+    "legend.help": 2.8,
+    "cost.other": 0.15
+  }
+}

@@ -224,8 +224,9 @@ Those on the ground graze, look up, and run if you come too near.
   clerk at the port, and a ship's captain while the ship is in. Their goods come out of the piles the carriers fill, so what hasn't been brought, or was stolen,
   can't be bought. What you sell them is gone: it doesn't come back into their goods. Each has a few things of their own besides, new every day.
 - **The hall's scribe** buys and sells artifacts for the leader, who isn't there yet. The assayer says what a "?" is.
-- **Money and prices (a proposal, nothing is decided).** Coins. A loaf is 1, a day's work about 20, a new delver has 30. The leader gives 120, 450, 1,600 or 9,000 for an artifact by its
-  rarity, a quarter more if you know what it is, and sells at two and a half times that. Traders give half of what a thing costs. All of it is in `item/Numbers`.
+- **Money and prices (a proposal, nothing is decided).** Coins. A loaf is 1, a day's work about 20, a new delver has 30. The leader gives 98, 550, 1,600 or 9,000 for an artifact by its
+  rarity, a quarter more if you know what it is, and sells one on at 5.6 times that; other goods cost
+  at the hall what they cost anywhere. Traders give half of what a thing costs. All of it is in `item/Numbers`; the artifact prices come from [`balance.md`](balance.md).
 
 ## Crossing the town
 

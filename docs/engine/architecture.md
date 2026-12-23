@@ -113,7 +113,8 @@ com.example.abyss
 │   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
 ├── item/                    Kind (every kind of thing), Item, Bag, Belongings (what a player has and is), Numbers (prices,
 │                            strength, how much the town puts up with), Finds (where artifacts lie), Lying and Loose (what
-│                            was dropped), Device (what was set up in the world); see below
+│                            was dropped), Device (what was set up in the world), BalanceData (these numbers written out for
+│                            the simulator in balance/, docs/game/balance.md); see below
 ├── play/                    Play (what a player does with things), Town (a player and the town), Shop, Fill (what is in
 │                            chests and on tables), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
