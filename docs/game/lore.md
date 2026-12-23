@@ -143,6 +143,21 @@ down.
 Going up has no cost of its own: there is no curse on ascending, in the game or in the lore. The
 way back up is hard only because it is a long climb.
 
+### What every delver is given
+
+Before the first trip down, every delver gets two relics from the town. They are the only artifacts that are common, and without them nobody would last a week down there.
+The start of the game explains both.
+
+- **The helmet** supplies the body with food and water. Nobody eats or drinks below, and delvers rarely take it off above. It doesn't give
+  air under water, or keep out heat.
+- **The bag** holds whatever fits in it, and nothing in it weighs anything.
+
+**The blood relic.** A third kind stands in the town: give it a drop of blood and it can make you again when you die. Smaller ones can be carried
+and set up at a camp. What that means for a player is in [`modes_and_death.md`](modes_and_death.md#the-blood-relic). A Hard world has
+none at all.
+
+Where the helmets, bags and blood relics come from, and why there are enough helmets for everyone, is open.
+
 ## The village
 
 A rudimentary village on the green slope between the pit's lip and the crater wall: proof that

@@ -14,7 +14,8 @@ voxel models you can turn, with a builder for trying augments together. Open it 
 | How many can one body take? | No limit for now |
 | What makes an augment grow? | Time worn, nothing else |
 | Synergies | Discovered by the player, not listed up front |
-| The delver's face | Always hidden: hood, goggles, scarf mask |
+| The delver's face | Always hidden, by the helmet every delver is given |
+| Can augments be hidden? | Yes: a delver can wear things over them, or let them show. The player's choice |
 | Tools and augments | Stay apart: a tool never changes the body, or reacts to what has grown into it |
 | Where artifacts come from | Anything, anywhere: no artifact has to belong to a creature or a layer |
 
@@ -53,11 +54,36 @@ An augment joins the body and grows into it for as long as it is worn.
 - **It is permanent.** Putting one on is a decision for the rest of that character's life, so
   one with pros and cons is always marked blue ([`artifacts.md`](artifacts.md)). Wearing an unknown
   one is a gamble the player takes knowingly. A body becomes the record of its run, and losing
-  that body is what resets it: in every mode but Casual, death takes the augments for good
+  that body is what resets it: in Hard, death takes the augments for good. In Normal they come back with you
   ([`modes_and_death.md`](modes_and_death.md)).
 - **There is no limit**, so the cost of taking many is what you turn into. The village leader is
   where that road ends.
 - **It shows in first person** too: the hands and forearms are drawn, changed.
+
+## Worn over the augments
+
+The most experienced delvers have changed so much that many of them dress to hide it. A player can do the same, or walk through town with
+everything showing. Both should look good: the first is a big, quiet shape nobody can read, the second is the whole run on display.
+
+- **Worn things are a layer of their own,** over body and augments, and come off again. An augment never does.
+- **They hide, they don't switch off.** What is underneath still works. Wings or sacs that need room push a coat open when used
+  (proposed).
+- **They give something away.** A coat over bark and shell hangs wrong, light leaks at the seams, a hem lifts by itself. Someone who
+  looks closely can guess, and other delvers do.
+- **Big shapes, not armour sets:** a greatcoat with shoulders built out over what is under them, a robe down to the ground, a mantle of
+  hide strips, a cape, a high collar; over the helmet a hood, a wide hat, a crest.
+- **NPC delvers come both ways.** First ranks have nothing to hide. Among veterans about half cover up, so a huge figure
+  with nothing showing means as much as one covered in augments.
+- **The town judges by what it sees** (proposed), so covering up is also a way not to be feared.
+
+Alex's references are the veteran delvers of Made in Abyss: very different outlines side by side, each known by its shape alone. Ours are
+our own designs. Drawn under "Worn over the augments" in the mockups, each both ways, and the builder at the top can dress any body.
+
+## The helmet
+
+A dome with goggles for eyes and a grille over the mouth, a hose from the jaw to a flask at the nape, and a thin line of light where the relic
+in it works. It feeds its wearer and gives them water ([`lore.md`](lore.md#what-every-delver-is-given)). Everyone's is the same underneath;
+what is worn over it, and what grows through it, tells delvers apart.
 
 ## Synergies
 
@@ -104,8 +130,8 @@ with growth values, and rules only for the pairs that do something special. Most
 
 - **Model format.** `FineModel` can already be drawn at any cube size. It needs its own colour
   palette, with glow and see-through flags, in place of the world's `VoxelType` materials.
-- **Composing the delver.** Body, then outfit, then augments cut off at their growth, then synergy
-  rules, then tools at their hooks. Rebuild only when growth crosses a step (say 32 per augment),
+- **Composing the delver.** Body and helmet, then augments cut off at their growth, then synergy
+  rules, then what is worn over them (augment voxels that would stick through it are left out), then tools at their hooks. Rebuild only when growth crosses a step (say 32 per augment),
   off the render thread.
 - **Rig.** About 13 rigid parts, each meshed on its own as the stand-in's are now, plus parts that
   swing on springs (coat skirt, sacs, hooked tools). An augment's voxels move with the part they

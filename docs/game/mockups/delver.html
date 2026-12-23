@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delver design workshop</title>
-<meta name="claude:search" content="A design report for a voxel descent game: a player character of tiny voxels whose artifact augments grow into the body, artifact tools, townspeople and a grotesque leader, a living gold-rush town and port laid out on real terrain, buildings, and an ecosystem with creatures and shelters for each of eleven underground layers. Every picture is a live 3D voxel model you can drag to turn, with an interactive character builder at the top. Similar to a game art bible or world design document.">
+<meta name="claude:search" content="A design report for a voxel descent game: a player character of tiny voxels whose artifact augments grow into the body, clothes to hide them, a slot-based bag to pack, a relic that remakes the dead with a map of where to wake, artifact tools, townspeople and a grotesque leader, a living gold-rush town and port laid out on real terrain, buildings, and an ecosystem with creatures and shelters for each of eleven underground layers. Every picture is a live 3D voxel model you can drag to turn, with an interactive character builder at the top. Similar to a game art bible or world design document.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -97,6 +97,29 @@ ol.q{padding-left:1.3em;display:grid;gap:10px;max-width:80ch}
 ol.q li b{font-weight:600}
 .note{font-size:14px;color:var(--soft)}
 footer{border-top:1px solid var(--line)}
+.kit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.3fr);gap:20px;margin-top:14px;align-items:start}
+.kitman .stage canvas{height:440px}
+.slots{display:grid;gap:6px;margin-top:10px}
+.slot{display:grid;grid-template-columns:8.5em minmax(0,1fr);align-items:center;gap:10px;min-height:52px;padding:4px 10px;border:1.5px solid var(--line);border-radius:10px;font-size:15px}
+.slot.over,.cells.over{border-color:var(--acc)}
+.slot b{font-weight:600}.slot .in{display:flex;gap:6px;align-items:center;min-height:44px}
+.grids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:20px}
+.cells{position:relative;width:100%;border:1.5px solid var(--line);border-radius:8px;background-color:#1a2524;background-image:linear-gradient(#ffffff17 1px,transparent 1px),linear-gradient(90deg,#ffffff17 1px,transparent 1px);background-size:12.5% auto;touch-action:manipulation;overflow:hidden}
+.item{position:absolute;padding:0;border:1.5px solid #ffffff3a;border-radius:6px;background:#38504caa;cursor:grab;touch-action:none;overflow:hidden}
+.item.q{border-color:#68d662}.item[aria-pressed=true]{border-color:var(--acc);background:#5a4a3acc;z-index:2}
+.item canvas{position:absolute;left:50%;top:50%;pointer-events:none}
+.item.worn{position:relative;width:44px;height:44px;flex:none}
+.item.drag{opacity:.85;z-index:9;pointer-events:none}
+.fit{position:absolute;border-radius:5px;pointer-events:none;background:#7fe0b055}.fit.no{background:#ff6a5055}
+#bag button:disabled{opacity:.45;cursor:default}
+#start .steps li{border-color:var(--line)}
+.bagbar{position:sticky;bottom:0;z-index:3;background:var(--card);padding:10px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-top:16px}.bagbar p{margin:0;flex:1 1 320px;min-height:3.1em}
+.vets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px;margin-top:18px}
+.card .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.vets .stage canvas{height:400px}.card .two .stage canvas{height:320px}.vets .two .stage canvas{height:400px}
+#mapStage{background:#0b0f12}#deathMap{display:block;width:100%;height:560px}
+#deathMap .place{cursor:pointer}
+@media(max-width:860px){.kit{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.vets .two .stage canvas,.card .two .stage canvas{height:270px}#reborn{height:420px!important}}
 @media(max-width:860px){.leader{grid-template-columns:minmax(0,1fr)}.leader canvas{height:400px}.hero,.cmp{grid-template-columns:minmax(0,1fr)}.hero .stage canvas{height:62vh}}
 @media(max-width:600px){.web{grid-template-columns:repeat(2,minmax(0,1fr))}canvas.scene{aspect-ratio:1}.wide .stage canvas{height:320px}.go .say{min-height:6em}.strip canvas{height:150px}.card .stage canvas{height:260px}}
 </style>
@@ -106,7 +129,7 @@ footer{border-top:1px solid var(--line)}
 <header id="top" class="band">
 <div class="wrap">
 <h1>The delver, the town, and what lives below it</h1>
-<p class="lede">Design workshop for abyss. Every picture on this page is a real voxel model: drag any of them to turn it. New in this round: the town and port on their real ground, the people, a food web and creatures for all eleven layers, and nine augments and ten tools to argue about.</p>
+<p class="lede">Design workshop for abyss. Every picture on this page is a real voxel model: drag any of them to turn it. New in this round: what every delver is given, a bag to pack, things to wear over your augments, and the relic that brings you back.</p>
 <div class="hero">
   <div class="stage" id="heroStage">
     <canvas class="v" id="hero" aria-label="A delver model built from small voxels, with the chosen augments and tools"></canvas>
@@ -120,6 +143,8 @@ footer{border-top:1px solid var(--line)}
     <div class="chips" id="augChips"></div>
     <h3>Time worn</h3>
     <div class="slider"><input type="range" id="grow" min="5" max="100" value="75" aria-label="How long the augments have been worn"><div class="ticks"><span>First trip</span><span>Settling in</span><span>Grown in</span></div></div>
+    <h3>Worn over them</h3>
+    <div class="chips" id="wearChips"></div>
     <h3>Tools: hooked on, never grown in</h3>
     <div class="chips" id="toolChips"></div>
     <h3>Synergies</h3>
@@ -133,8 +158,74 @@ footer{border-top:1px solid var(--line)}
 </header>
 
 <nav class="scroll" aria-label="Sections">
-<a href="#town">Town and port</a><a href="#halls">Buildings</a><a href="#people">People</a><a href="#life">Life, layer by layer</a><a href="#ideas">New augments</a><a href="#gear">New tools</a><a href="#direction">Direction</a><a href="#base">Base delver</a><a href="#augments">Augments</a><a href="#found">Found</a><a href="#synergies">Synergies</a><a href="#tools">Tools</a><a href="#buildings">Scale</a><a href="#build">How to build it</a><a href="#questions">Decisions</a>
+<a href="#start">The start</a><a href="#bag">The bag</a><a href="#worn">Worn over augments</a><a href="#blood">Coming back</a><a href="#town">Town and port</a><a href="#halls">Buildings</a><a href="#people">People</a><a href="#life">Life, layer by layer</a><a href="#ideas">New augments</a><a href="#gear">New tools</a><a href="#direction">Direction</a><a href="#base">Base delver</a><a href="#augments">Augments</a><a href="#found">Found</a><a href="#synergies">Synergies</a><a href="#tools">Tools</a><a href="#buildings">Scale</a><a href="#build">How to build it</a><a href="#questions">Decisions</a>
 </nav>
+
+<section id="start" class="band"><div class="wrap">
+<h2>An adventure first: go down, bring it up, build deeper</h2>
+<p>Every world is a new seed and every haul is different, which is the roguelike part. But the world lasts, and so does what you build in it. The goal is a way of your own to the bottom.</p>
+<ol class="steps">
+<li><b>Go down</b>As far as your gear and nerve allow.</li>
+<li><b>Find things</b>A shape, a faint glow and a question mark.</li>
+<li><b>Choose what fits</b>The bag has room for some of it, never all.</li>
+<li><b>Sell or keep</b>He pays well. You might need it more.</li>
+<li><b>Build deeper</b>Each base further down than the last, with a place to wake in it.</li>
+</ol>
+<h3>What every delver is given</h3>
+<div class="g3 tall" style="margin-top:12px">
+<article class="card"><div class="stage"><canvas class="v" id="st-helm" aria-label="The delver's helmet, close up"></canvas></div><h3>The helmet</h3><p>A relic in the flask at the back keeps the body fed and watered. No eating or drinking, ever. It gives no air under water and keeps out no heat, so those stay your problem.</p></article>
+<article class="card"><div class="stage"><canvas class="v" id="st-bag" aria-label="The relic bag on a delver's back"></canvas></div><h3>The bag</h3><p>Nothing in it weighs anything. If it fits, it goes in, and that is the only rule.</p></article>
+<article class="card"><div class="stage"><canvas class="v" id="st-relic" aria-label="The portable blood relic, folded for carrying"></canvas></div><h3>The blood relic</h3><p>One stands in town. Give it a drop of blood and it can make you again. This is the portable kind, bought or found, for a camp of your own. Hard worlds have none.</p></article>
+</div>
+</div></section>
+
+<section id="bag" class="band" style="background:var(--card)"><div class="wrap">
+<h2>The bag: bigger things take more room, and nothing is heavy</h2>
+<p>Drag things about, or select one and use the buttons. Anything on the ground can go in the bag, and hats and coats go on the delver. Sizes are first guesses.</p>
+<div class="kit">
+ <div class="kitman"><div class="stage"><canvas class="v" id="bagman" aria-label="The delver, wearing what you put on"></canvas></div>
+  <div class="slots" id="slots"></div></div>
+ <div class="grids"><div><h3>Bag <span class="note" id="bagCount"></span></h3><div class="cells" id="cBag" data-w="8" data-h="10"></div></div>
+  <div><h3>On the ground</h3><div class="cells" id="cGround" data-w="8" data-h="7"></div></div></div>
+</div>
+<div class="bagbar"><p id="bagSay" aria-live="polite">Select something to see what it is.</p><div class="presets"><button id="bTurn">Turn</button><button id="bPack">Put in the bag</button><button id="bWear">Wear or hook on</button><button id="bDrop">Put down</button><button id="bReset">Start over</button></div></div>
+</div></section>
+
+<section id="worn" class="band"><div class="wrap">
+<h2>Worn over the augments: hide what you have become, or don't</h2>
+<p>The same four veterans, twice. What is worn comes off again and switches nothing off underneath. Look for light at the seams. Try any of it on your own delver at the top of the page.</p>
+<div class="vets" id="vetCards"></div>
+</div></section>
+
+<section id="blood" class="band" style="background:var(--card)"><div class="wrap">
+<h2>Coming back: one drop of blood, and a choice of where to wake</h2>
+<div class="cmp" style="align-items:start">
+ <div><div class="stage"><canvas class="v" id="reborn" style="height:560px" aria-label="A delver being made again, voxel by voxel, inside the blood relic"></canvas></div>
+  <div class="presets" style="margin-top:10px;align-items:center"><button id="rbPlay">Make them again</button><input type="range" id="rbAt" min="0" max="100" value="58" aria-label="How far the body has been made" style="flex:1;min-width:140px;height:44px;accent-color:var(--acc)"></div>
+  <p class="note" style="margin-top:8px">It starts at the heart and works outwards. You wake with your augments. Everything you carried stays with the old body.</p></div>
+ <div><p style="margin:0 0 8px"><b>The map shows only where you have been.</b> Pick how far that is:</p><div class="presets" id="beenTo" style="margin-bottom:10px"></div><div class="stage" id="mapStage"><svg id="deathMap" role="img" aria-label="The abyss cut open, dark wherever this player has not been, with a drop of blood at each place they can wake"></svg></div>
+  <div class="presets" id="wakeAt" style="margin-top:10px"></div><p id="wakeSay" aria-live="polite" style="margin-top:10px;min-height:4.8em"></p></div>
+</div>
+<h3 style="margin-top:28px">Two modes: what does death take?</h3>
+<div class="g2" style="margin-top:12px">
+<article class="card"><div class="two"><div><div class="stage"><canvas class="v" id="md-0" aria-label="A delver with augments and tools, before dying in Normal"></canvas></div><span class="note">Before</span></div><div><div class="stage"><canvas class="v" id="md-1" aria-label="The same delver after, augments kept and tools gone"></canvas></div><span class="note">After</span></div></div><h3>Normal</h3><p>You lose everything you carry, tools and all. The relic makes you again with your augments and what you know.</p></article>
+<article class="card"><div class="two"><div><div class="stage"><canvas class="v" id="md-2" aria-label="The same delver, before dying in Hard"></canvas></div><span class="note">Before</span></div><div><div class="stage"><canvas class="v" id="md-3" aria-label="A new delver with nothing"></canvas></div><span class="note">After</span></div></div><h3>Hard</h3><p>There is no relic. You start again in town as a new delver, and the world and everyone in it carry on. The old body waits as long as it takes, with its things and its knowledge book, but nothing marks where. You have to know the way.</p></article>
+</div>
+<h3 style="margin-top:28px">One relic for the whole group</h3>
+<div class="cmp" style="align-items:center;margin-top:10px">
+ <div class="stage"><canvas class="v" id="share" style="height:400px" aria-label="One delver holds a portable blood relic out while another reaches for it"></canvas></div>
+ <ol class="q" style="margin:0"><li><b>They hold it out, you interact with it.</b> That gives it your blood. Everyone does this for themselves, once.</li>
+ <li><b>Put it down and let it take root.</b> In a bag it sleeps, whoever carries it.</li>
+ <li><b>Anyone linked can wake there,</b> as often as they die.</li></ol>
+</div>
+<h3 style="margin-top:28px">It only works once it has taken root</h3>
+<p>So it can't be dropped in front of a risky jump. It belongs in a base.</p>
+<div class="g3" style="margin-top:12px">
+<article class="card"><div class="stage"><canvas class="v" id="rt-0" style="height:260px" aria-label="The blood relic asleep, dark"></canvas></div><h3>Asleep</h3><p>Carried, or just set down. Nobody can wake at it. It still remembers everyone who gave it blood.</p></article>
+<article class="card"><div class="stage"><canvas class="v" id="rt-1" style="height:260px" aria-label="The blood relic growing roots, half glowing"></canvas></div><h3>Taking root</h3><p>Its legs grow into the ground and the glow climbs. About 20 minutes, as a first guess.</p></article>
+<article class="card"><div class="stage"><canvas class="v" id="rt-2" style="height:260px" aria-label="The blood relic rooted and glowing"></canvas></div><h3>Rooted</h3><p>Works without limit for everyone linked. Pick it up and it goes back to sleep, and has to root again.</p></article>
+</div>
+</div></section>
 
 <section id="town" class="band"><div class="wrap">
 <h2>The town is where it is because of water, slope and one low pass</h2>
@@ -213,11 +304,11 @@ footer{border-top:1px solid var(--line)}
 </div></section>
 
 <section id="base" class="band" style="background:var(--card)"><div class="wrap">
-<h2>The base delver: hood, goggles, long coat, pack</h2>
-<p>The starting delver carries nothing rewritten. Every part of the outfit is something the inventory design already needs: the pack and bedroll show the load, the belt and straps are the hook points, the coat skirt is cloth that swings.</p>
+<h2>The base delver: helmet, long coat, relic bag</h2>
+<p>The starting delver carries nothing rewritten. Every part of the outfit has a use: the helmet feeds its wearer, the bag holds whatever fits, the belt and straps are the hook points, the coat skirt is cloth that swings.</p>
 <div class="g3" style="margin-top:16px">
-  <div><div class="stage"><canvas class="v" id="b1" style="height:340px" aria-label="Base delver from the front"></canvas></div><p class="note" style="margin-top:6px">Front: goggles over a scarf mask, coat open over the shirt, belt pouches.</p></div>
-  <div><div class="stage"><canvas class="v" id="b2" style="height:340px" aria-label="Base delver from the side"></canvas></div><p class="note" style="margin-top:6px">Side: the pack and bedroll set the silhouette; the hood has a peak.</p></div>
+  <div><div class="stage"><canvas class="v" id="b1" style="height:340px" aria-label="Base delver from the front"></canvas></div><p class="note" style="margin-top:6px">Front: goggles and grille in the helmet, coat open over the shirt, belt pouches.</p></div>
+  <div><div class="stage"><canvas class="v" id="b2" style="height:340px" aria-label="Base delver from the side"></canvas></div><p class="note" style="margin-top:6px">Side: the bag and bedroll set the silhouette; a hose runs from the jaw to the flask at the nape.</p></div>
   <div><div class="stage"><canvas class="v" id="b3" style="height:340px" aria-label="Base delver colored by rig part"></canvas></div><p class="note" style="margin-top:6px">Rig: 13 rigid parts. The coat skirt (grey) swings on springs, like hooked tools.</p></div>
 </div>
 <h3 style="margin-top:22px">Hook points (sockets)</h3>
@@ -309,12 +400,18 @@ footer{border-top:1px solid var(--line)}
 <li><b>No limit</b> on how many one body takes, for now.</li>
 <li><b>Time worn</b> is what makes an augment grow.</li>
 <li><b>Synergies are discovered,</b> never listed up front. The journal keeps the ones you have found.</li>
-<li><b>The delver's face stays hidden.</b></li>
+<li><b>The delver's face stays hidden,</b> by the helmet every delver is given.</li>
 <li><b>Tools and augments stay apart:</b> tools don't react to the body.</li>
 <li><b>Artifacts can come from anything, anywhere.</b> None has to belong to a creature or a layer.</li>
 <li><b>Rarity colours:</b> common white, rare green, unique purple, legendary gold and brighter. Blue is only for pros and cons.</li>
+<li><b>No eating or drinking.</b> The helmet takes care of both.</li>
+<li><b>The bag has slots and no weight.</b> Bigger things take more of them.</li>
+<li><b>Things can be worn over augments,</b> to hide them. Letting them show is just as good a choice.</li>
+<li><b>A blood relic brings you back,</b> in town or wherever one you gave blood to has taken root. You choose which, on a map that only shows where you have been. Hard worlds have none.</li>
+<li><b>Two modes.</b> In Normal, dying drops everything you carry, tools included, and you keep your augments. In Hard there is no relic: you start again as a new delver in the same world. Bodies wait forever in both, with everything on them, but in Hard nothing shows you where.</li>
+<li><b>An adventure first,</b> with a roguelike's seeds, finds and price for dying. The goal is a way of your own to the bottom.</li>
 </ol>
-<p style="margin-top:16px"><b>Still open:</b> how long an augment takes to grow in. The first engine step is the model format: a palette, the 1/48 cube size, layers and growth.</p>
+<p style="margin-top:16px"><b>Still open:</b> how long an augment takes to grow in, how big the bag is and whether it grows, how long a relic takes to root, what a portable blood relic costs, and whether the abyss can grow over one. The first engine step is the model format: a palette, the 1/48 cube size, layers and growth.</p>
 </div></section>
 
 <footer class="band"><div class="wrap note">Mockups drawn in the browser from the same kind of shape functions the terrain uses. The town, people, creatures, shelters and new artifacts are proposals; what is settled is listed under Decisions.</div></footer>
@@ -337,6 +434,9 @@ const RIGC=['#e0c068','#8a7a5a','#d9604a','#e8975a','#4a8fd9','#5ab3e8','#c9b48f
 RIGC.forEach((h,i)=>mat('rig'+i,h));
 [['void','#1d1836'],['oldhood','#7a6470'],['oldcloth','#9a8a78'],['sand','#d8bd84'],['cork','#a07a52'],['tarnish','#9c8a4e']].forEach(([n,h])=>mat(n,h));
 mat('star','#e6e0ff',{glow:.8});mat('mist','#cdd8de',{a:.5});mat('rain','#7fb6d8',{a:.85});mat('glassy','#bfe0e2',{a:.3});
+
+[['helm','#7d7a68'],['helm2','#5a594d'],['helmtrim','#a98b4c'],['helmdark','#25241f'],['hose','#2e2a27'],['coatB','#3d4a55'],['coatC','#2b343d'],['gilt','#b79b5c'],['robeA','#5a4666'],['robeB','#4a3a57'],['robeC','#6d587b'],['silver2','#c4ccd2'],['furA','#6d4a35'],['furB','#533728'],['furC','#84614a'],['furD','#3f2b22'],['capeA','#8f3b2e'],['capeB','#742e25'],['plateA','#7b8288'],['plateB','#656b71'],['crestA','#b23a2c'],['crestB','#d8694a'],['relicA','#d9cdb4'],['relicB','#8f7f6b'],['relicC','#3b3436'],['blood','#8f1c26']].forEach(([n,h])=>mat(n,h));
+mat('bloodglow','#ff4a50',{glow:.85});mat('helmglow','#c9f5cf',{glow:.7});
 
 // ---------- shapes ----------
 const K=(x,y,z)=>((x+512)*1024+(y+512))*1024+(z+512);
@@ -406,13 +506,17 @@ function delverBase(kind){const L=new Map(),d=kind!=='dock';
   put(L,box([-1,29.3,4.4],[1,31.7,5.6]),'brass');
   for(const s of[-1,1]){put(L,ell([s*5.4,28.2,3.5],[1.7,2.0,1.4]),'leather2');put(L,ell([s*5.4,29.4,3.7],[1.9,.8,1.6]),'leather')}
   put(L,{bb:[-6,43,-5,6,48.5,6],f:(x,y,z)=>Math.hypot(Math.hypot(x/1.1,z-.4)-2.9,(y-45.8)/.9)-1.5},'scarf');
-  put(L,I(ell([0,51.5,0.9],[3.9,4.6,4.1]),box([-6,46,-.5],[6,50.2,8])),'scarf');
   put(L,cap([1.6,45,3.6],[2.6,37.5,5.2],1.2,1.0),'scarf');
   const face=field([-4,47,1,4,56,8],(x,y,z)=>z>1.2&&(x/3.1)**2+((y-51.6)/3.4)**2<1);
-  put(L,S(shell(ell([0,52.3,0.1],[4.4,5.1,4.6]),.7),face),'hood');
-  put(L,S(cap([0,49.5,-1.6],[0,45.5,-2.8],4.3,5.0),face),'hood',{mode:3});
-  put(L,cap([0,56,-1.2],[0,58,-3.6],1.7,.5),'hood');
-  put(L,S(I(shell(ell([0,52.3,0.1],[5.0,5.7,5.2]),.45),box([-9,51.8,-9],[9,53,9])),face),'leather');
+  // the helmet every delver is given: dome, ridge, goggles, grille, a feed hose to a flask at the nape
+  put(L,S(shell(ell([0,52.3,0.1],[4.4,5.1,4.6]),.7),face),(x,y,z)=>y<48.2?'helmtrim':Math.abs(Math.abs(x)-2.6)<.34&&z<2?'helm2':'helm');
+  put(L,S(cap([0,49.5,-1.2],[0,46.6,-1.6],4.2,4.6),face),'helm2',{mode:3});
+  put(L,where(shell(ell([0,52.3,0.1],[5.2,5.9,5.4]),.5),(x,y,z)=>Math.abs(x)<.75&&y>52&&!(z>3&&y<55)),'helmtrim');
+  put(L,field([-4,47,1,4,56,6],(x,y,z)=>z>1.6&&z<4.0&&(x/3.2)**2+((y-51.6)/3.5)**2<1),'helm2');
+  put(L,box([-1.9,47.4,3.4],[1.9,50.0,4.9]),(x)=>Math.round(Math.abs(x)*1.5)%2?'helmdark':'helmtrim');
+  for(const s of[-1,1]){put(L,cap([s*4.6,51.6,.2],[s*5.3,51.6,.2],1.5),'helmtrim');put(L,cap([s*5.3,51.6,.2],[s*5.7,51.6,.2],.75),'helmglow');
+   put(L,cap([s*2.2,48.4,4.2],[s*4.9,47.0,2.0],.6),'hose');put(L,cap([s*4.9,47.0,2.0],[s*5.0,47.4,-2.6],.6),'hose');put(L,cap([s*5.0,47.4,-2.6],[s*2.6,49.3,-5.4],.6),'hose')}
+  put(L,cap([-2.4,49.4,-5.6],[2.4,49.4,-5.6],1.35),(x)=>Math.abs(x)<.9?'helmglow':'helmtrim');
   for(const s of[-1,1]){put(L,cap([s*1.45,52.4,3.6],[s*1.45,52.4,4.9],1.75),'brass');put(L,cap([s*1.45,52.4,3.8],[s*1.45,52.4,5.2],1.2),'glass')}
   put(L,box([-.4,52.1,4.1],[.4,52.8,4.7]),'brass');
   put(L,ell([0,37.5,-6.4],[5.0,6.8,2.9]),'pack');
@@ -504,7 +608,7 @@ function buildHollow(){const L=new Map(),R=3.9,rr=(x,y)=>Math.hypot(x,y-37.6)+(v
 function buildSwarm(){const L=new Map();
  const w=(x,y)=>{const ax=Math.abs(x);if(y>54)return .75;if(ax>7&&y>20&&y<45)return .25+(45-y)/28;if(y<10)return .22;if(y<29)return .3+(29-y)/26;return .14};
  put(L,field([-13,2,-16,13,60,4],(x,y,z)=>{if(z>1||inBase(x,y,z))return false;let d=9;for(let i=1;i<9;i++)if(inBase(x*(1-i*.02),y+i*.25,z+i)){d=i;break}return cell(x,y,z,7)<.17*Math.pow(1-d/9,1.4)}),
-  (x,y,z)=>{const c=cell(x,y,z,3);return y<13?'boot':y>50?'hood':c<.3?'leather':'coat'},{mode:3,g:(x,y,z)=>.15+Math.max(0,-z-3)/14*.8});
+  (x,y,z)=>{const c=cell(x,y,z,3);return y<13?'boot':y>50?'helm':c<.3?'leather':'coat'},{mode:3,g:(x,y,z)=>.15+Math.max(0,-z-3)/14*.8});
  put(L,field([-13,0,-10,13,60,8],(x,y,z)=>inBase(x,y,z)&&vn(x*.75,y*.75,z*.75)*.65+cell(x,y,z)*.35<w(x,y)*.62),'void',{mode:2,g:(x,y,z)=>(vn(x*.75,y*.75,z*.75)*.65+cell(x,y,z)*.35)/(w(x,y)*.62)});
  return L}
 // a second, smaller hooded head growing out of the shoulder
@@ -670,7 +774,7 @@ function buildMoult(){const L=new Map(),n=(x,y,z)=>vn(x*.32+7,y*.24,z*.32);put(L
 
 // ---------- catalogue ----------
 const AUG=[
- {id:'hollow',name:'Hollow Chest',col:'#4a3f86',con:true,b:buildHollow,from:'Found as: a birdcage with nothing in it, and more room inside than there should be.',does:'You carry a good deal more. The breath whistles through the hole, so what hunts by sound hears you when the wind blows.',look:'A hole opens in the chest and widens until you can see out through the back of the pack. Its wall is dark, with stars in it.',yaw:-.12,focus:[24,60]},
+ {id:'hollow',name:'Hollow Chest',col:'#4a3f86',con:true,b:buildHollow,from:'Found as: a birdcage with nothing in it, and more room inside than there should be.',does:'Your bag has a good many more slots. The breath whistles through the hole, so what hunts by sound hears you when the wind blows.',look:'A hole opens in the chest and widens until you can see out through the back of the pack. Its wall is dark, with stars in it.',yaw:-.12,focus:[24,60]},
  {id:'swarm',name:'Swarm',col:'#6f9c96',b:buildSwarm,from:'Found as: a broken hourglass whose sand never finishes falling out.',does:'Look at a crack too small to fit, hold the key, and stream through it as voxels, pack and all.',look:'The hands, hem and hood start to come apart, and loose voxels trail behind and catch up.',yaw:1.15,focus:null},
  {id:'passenger',name:'Passenger',col:'#7a6470',b:buildPassenger,from:'Found as: a rag doll in a delver\'s hood, with one eye that shines.',does:'Its head turns to look at artifacts nearby.',look:'A lump under the coat, then a small hooded head on the shoulder, holding on to your strap.',yaw:.35,focus:[30,61]},
  {id:'weather',name:'Small Weather',col:'#cdd8de',b:buildWeather,from:'Found as: a corked jar with a cloud in it.',does:'Hold the key and mist gathers round you to hide in. In the heat it rains on you and cools you.',look:'A collar of cloud builds up puff by puff, then rain starts to fall from it.',yaw:-.4,focus:[16,63]},
@@ -687,7 +791,7 @@ const AUG=[
  {idea:true,id:'silkline',name:'Spinneret',col:'#e9efe6',b:buildSilk,from:'Found as: a spool whose thread has no other end.',does:'Hold the key and look at a surface: a line runs from your wrist to it and holds your weight. Swing, lower yourself, or leave it for the next person.',look:'Silk winds round your forearms, a spinner opens at each wrist, and by the end there are four more eyes in your hood.',yaw:-.45,focus:null},
  {idea:true,id:'tideblood',name:'Tidal Blood',col:'#58b7d8',con:true,b:buildTide,from:'Found as: a sealed glass of sea with a tide in it.',does:'Nothing to press. Your weight follows the breath: on the out-breath you jump like a goat and fall like a leaf, on the in-breath you can barely leave the ground.',look:'One side of you turns clear, and you can see a small sea in there with its level going up and down.',yaw:-.55,focus:null},
  {idea:true,id:'feelers',name:'Feelers',col:'#d3b48a',b:buildFeel,from:'Found as: two feathers that bend toward you when you look away.',does:'Nothing to press. They bend toward the nearest living thing, through rock and in the dark, and tremble harder the closer it is.',look:'Two feathered feelers out through the hood, and a ruff of moth fur at the collar.',yaw:-.4,focus:[34,70]},
- {idea:true,id:'maw',name:'Hungry Pack',col:'#7a3f52',con:true,b:buildMaw,from:'Found as: a buckled satchel that is heavier when it is empty.',does:'Throw it junk, rock or bone and it turns it into food for you. Don\'t feed it for a day and it starts on what you are carrying.',look:'Your pack grows a seam, then teeth, then a tongue. Later it opens its eyes.',yaw:2.6,focus:[20,56]},
+ {idea:true,id:'maw',name:'Hungry Pack',col:'#7a3f52',con:true,b:buildMaw,from:'Found as: a buckled satchel that is heavier when it is empty.',does:'Needs a new use: it made food, and nobody eats any more. Idea: feed it junk and it grows more slots. Don\'t feed it for a day and it starts on what you are carrying.',look:'Your pack grows a seam, then teeth, then a tongue. Later it opens its eyes.',yaw:2.6,focus:[20,56]},
  {idea:true,id:'moult',name:'Moult',col:'#e8d9b6',b:buildMoult,from:'Found as: a perfect empty skin of something your size.',does:'Tap the key and you step out of yourself, leaving a husk standing where you were. Whatever was hunting you goes for the husk. A new skin takes a few minutes.',look:'Dry, papery sheets lift off your back and shoulders, always half shed.',yaw:2.3,focus:null}];
 const SYN=[
  {id:'steam',a:'ember',b:'gills',name:'Steam Gills',b2:buildSteam,col:'#fff4dc',look:'The gill frills turn white-hot and vent steam.',does:'Breathe in the Drain\'s steam bursts; a jet of steam pushes you through water.',yaw:.9},
@@ -706,9 +810,52 @@ const EMIT={bell:[{t:'mote2',p:[0,43,15],r:3}],tideblood:[{t:'drip',p:[9,24,2],r
 const cache={};
 const layerOf=(id)=>cache[id+'@'+RES]||(cache[id+'@'+RES]=(AUG.find(a=>a.id===id)?.b||SYN.find(a=>a.id===id)?.b2||TOOLS.find(a=>a.id===id)?.b)());
 const base=()=>cache['base@'+RES]||(cache['base@'+RES]=delverBase('delver'));
-function delverMap(augs,grow,tools){const list=[{L:base(),st:1}];
+// ---------- worn over the augments ----------
+const HEAD=ell([0,52.3,0.1],[5.7,6.5,5.9]);
+const bell=(y0,y1,rx,rz,cz,t)=>({bb:[-22,y0,-20,22,y1,20],f:(x,y,z)=>{if(y<y0||y>y1)return 9;const a=rx(y),b=rz(y);return(Math.hypot(x/a,(z-cz)/b)-1)*Math.min(a,b)}});
+const coatShape=bell(5,46.5,y=>{const t=(46.5-y)/41;return(9.6+t*4.2)*(y>41?Math.sqrt(Math.max(.02,1-((y-41)/6.2)**2)):1)},y=>{const t=(46.5-y)/41;return(5.9+t*4.6)*(y>42?Math.sqrt(Math.max(.05,1-((y-42)/6)**2)):1)},-.4);
+const robeShape=bell(.4,46.5,y=>{const k=Math.min(3,Math.floor((46.5-y)/11.5)),f=((46.5-y)/11.5)-k;return(8.4+k*1.5+f*2.3)*(y>42?Math.sqrt(Math.max(.03,1-((y-42)/5.4)**2)):1)},y=>{const k=Math.min(3,Math.floor((46.5-y)/11.5)),f=((46.5-y)/11.5)-k;return(8.6+k*1.1+f*1.9)*(y>43?Math.sqrt(Math.max(.05,1-((y-43)/5)**2)):1)},-2.8);
+const strip=(x,z)=>Math.floor((Math.atan2(x,z)+3.1416)*4.6);
+const mantShape={bb:[-20,6,-18,20,50,16],f:(x,y,z)=>{const i=strip(x,z),h=hash3(i,2,7),hem=13+h*11,t=(47-y)/34;if(y<hem||y>49)return 9;const r=1+(hash3(i,Math.floor(y/2.6+h*3),4)-.5)*.13,a=(9.8+t*3.4)*r*(y>43?Math.sqrt(Math.max(.03,1-((y-43)/6.4)**2)):1),b=(9.6+t*2.4)*r*(y>43?Math.sqrt(Math.max(.05,1-((y-43)/6.2)**2)):1);return(Math.hypot(x/a,(z+2.6)/b)-1)*Math.min(a,b)}};
+const capeShape=bell(7,46.6,y=>{const t=(46.6-y)/40;return(10.4+t*5)*(y>42?Math.sqrt(Math.max(.03,1-((y-42)/5.6)**2)):1)},y=>{const t=(46.6-y)/40;return(7+t*5)*(y>42?Math.sqrt(Math.max(.05,1-((y-42)/5.6)**2)):1)},-1.2);
+const WORN=[
+ {id:'hood',on:'head',name:'Hood',col:'#a87e47',b(L){const face=field([-4.4,46,1,4.4,57,9],(x,y,z)=>z>1.4&&(x/3.7)**2+((y-51.2)/4.4)**2<1);
+  put(L,S(shell(HEAD,.65),face),'hood');put(L,S(cap([0,49.5,-1.8],[0,45.6,-2.6],5.3,6.0),face),'hood',{mode:3});put(L,cap([0,57.4,-1.4],[0,60.4,-4.6],2,.5),'hood')},hides:(x,y,z)=>y>50&&z<4},
+ {id:'hat',on:'head',name:'Wide hat',col:'#5c3b25',b(L){put(L,field([-12.5,53,-12.5,12.5,59,12.5],(x,y,z)=>{const r=Math.hypot(x,z);return r<12.2+vn(x*.3,1,z*.3)&&Math.abs(y-(56.8-(r/12)**2*2.6+Math.sin(Math.atan2(z,x)*2)*r*.06))<.75}),'leather');put(L,where(cap([0,56,0],[0,60.6,-.6],5,3.4),(x,y)=>y>56),(x,y)=>y<58.2?'packdark':'leather');put(L,cap([3.4,58,3],[8,63,-3],.5,.35),'white')},hides:()=>false},
+ {id:'cowl',on:'head',name:'Tall cowl',col:'#4b3b55',b(L){const face=field([-4,46,1,4,57,9],(x,y,z)=>z>1.4&&(x/3.4)**2+((y-51.2)/4.3)**2<1);
+  put(L,S(shell(HEAD,.65),face),'robeA');put(L,S(cap([0,49.5,-1.8],[0,45.4,-2.6],5.4,6.6),face),'robeA',{mode:3});let p=[0,56,-1];[[0,62,-2.6],[0,67,-5.4],[0,69.4,-9.4]].forEach((n,i)=>{put(L,cap(p,n,4.6-i*1.4,3.2-i*1.2),i%2?'robeB':'robeA');p=n});for(let y=0;y<4;y++)put(L,cap([-1.4,58.6+y*2.3,2.6-y*.9],[1.4,58.6+y*2.3,2.6-y*.9],.45),'gilt')},hides:(x,y,z)=>y>50&&z<4},
+ {id:'crest',on:'head',name:'Crest',col:'#b23a2c',b(L){for(let i=0;i<11;i++){const a=-.55+i*.3,c=[0,52.3+Math.cos(a)*5.9,-Math.sin(a)*5.4+.1],l=4.6+Math.sin(i/10*3.14)*4.2;put(L,cap(c,[0,c[1]+Math.cos(a)*l,c[2]-Math.sin(a)*l-1.4],1.05,.55),i%2?'crestA':'crestB')}},hides:()=>false},
+ {id:'great',on:'body',name:'Greatcoat',col:'#3d4a55',shape:coatShape,b(L){const gap=(x,y,z)=>z>0&&Math.abs(x)<.9+Math.max(0,34-y)*.13;
+  put(L,S(shell(coatShape,.8),field([-8,4,0,8,47,20],gap)),(x,y,z)=>y<6.8?'gilt':z>0&&Math.abs(x)<2.6+Math.max(0,34-y)*.13?'coatC':Math.abs(((Math.atan2(x,z)*3.2)%1+1)%1-.5)<.06?'coatC':'coatB');
+  for(const s of[-1,1]){put(L,ell([s*10,42.4,-.2],[5.6,4.9,6.2]),(x,y,z)=>Math.abs(((y-42)*.52+20)%2-1)<.24?'coatC':'coatB');put(L,where(shell(ell([s*10,42.4,-.2],[5.7,5,6.3]),.5),(x,y)=>y<39.6),'gilt')}
+  put(L,where(shell(bell(43,52.6,y=>6.0+(y-43)*.22,y=>6.2+(y-43)*.2,-.4),.65),(x,y,z)=>y>43&&y<52.6-(z>0?2.4:0)&&!(z>1&&Math.abs(x)<3.6)),(x,y)=>y>51.6?'gilt':'coatC');
+  for(let i=0;i<4;i++)put(L,cap([-1.8,42-i*2.8,coatZ(42-i*2.8)],[1.8,42-i*2.8,coatZ(42-i*2.8)],.7),'gilt')},pack:true,hides:(x,y,z)=>y>4&&(y<46||Math.hypot(x,z)>6.4)},
+ {id:'robe',on:'body',name:'Tiered robe',col:'#5a4666',shape:robeShape,b(L){put(L,shell(robeShape,.85),(x,y,z)=>{const f=((46.5-y)/11.5)%1;return f>.86?'gilt':Math.floor((46.5-y)/11.5)%2?'robeB':'robeA'});
+  for(const s of[-1,1])put(L,cap([s*9.4,40.5,.6],[s*2.9,30,9.4],3.1,3.6),(x,y,z)=>Math.abs(x)<2.2?'gilt':'robeC');put(L,cap([0,45.4,3.8],[0,41,6.6],1.1),'gilt');put(L,sph([0,39.6,7.2],1.7),'silver2')},hides:()=>true},
+ {id:'mantle',on:'body',name:'Hide mantle',col:'#6d4a35',shape:mantShape,b(L){const M=(x,y,z)=>['furA','furB','furC','furD'][Math.floor(hash3(strip(x,z),5,1)*4)],gap=(x,y,z)=>z>0&&Math.abs(x)<1.6+Math.max(0,42-y)*.16;
+  put(L,S(shell(mantShape,1),field([-9,6,0,9,47,20],gap)),M);for(const s of[-1,1])for(let i=0;i<7;i++)put(L,cap([s*(5+i*1.2),47.4-i*.5,-4+i*1.1],[s*(8+i*1.5),42-i*.7,-5.4+i*1.6],1.9,.8),['furB','furD','furA'][i%3]);
+  put(L,cap([-3.6,43.6,6.4],[3.6,43.6,6.4],.8),'bone');for(const s of[-1,1])put(L,sph([s*3.8,43.6,6.2],1.4),'bone')},hides:(x,y,z)=>y>14&&(y<46||Math.hypot(x,z)>6.4)&&!(z>3&&Math.abs(x)<4)},
+ {id:'cape',on:'body',name:'Half cape',col:'#8f3b2e',shape:capeShape,b(L){const cut=field([-22,4,-20,22,48,20],(x,y,z)=>!(x<(z>0?-2.2-Math.max(0,40-y)*.06:3.4+Math.max(0,44-y)*.12)));
+  put(L,S(shell(capeShape,.75),cut),(x,y,z)=>y<9||Math.abs(x-(z>0?-2.2-Math.max(0,40-y)*.06:3.4+Math.max(0,44-y)*.12))<1.1?'gilt':Math.abs(((Math.atan2(x,z)*3.4)%1+1)%1-.5)<.1?'capeB':'capeA');
+  for(let i=0;i<4;i++)put(L,where(ell([-9.6-i*.9,45.4-i*2.5,-.2],[5-i*.3,2.6,5.4-i*.3]),(x)=>x<-4.4),i%2?'plateB':'plateA')},hides:(x,y,z)=>x<-1&&y>7&&(y<46||Math.hypot(x,z)>6.4)}];
+function coatZ(y){const t=(46.5-y)/41;return-.4+(5.9+t*4.6)*(y>42?Math.sqrt(Math.max(.05,1-((y-42)/6)**2)):1)+.4}
+const wornLayer=id=>cache['w-'+id+'@'+RES]||(cache['w-'+id+'@'+RES]=(L=>{WORN.find(w=>w.id===id).b(L);return L})(new Map()));
+const PUSH={rope:[6,0,0],lantern:[-1.4,0,4.6],meter:[-3.4,-1,2]},PACKM=['pack','packdark','bedroll'].map(n=>MAT[n]);
+// what sticks through a worn thing is left out, light leaks at its seams, and tools hang outside it
+function dress(map,worn,tools){const R=RES,B=base(),ws=worn.map(id=>WORN.find(w=>w.id===id)),body=ws.find(w=>w.on==='body');let leak=0;
+ for(const[k,m]of map){if(B.has(k)&&!MATS[m].glow)continue;const z=(k%1024-512)/R,t=Math.floor(k/1024),y=(t%1024-512)/R,x=(Math.floor(t/1024)-512)/R;
+  for(const w of ws)if(w.hides(x,y,z)){if(MATS[m].glow&&w===body&&MATS[m].n!=='glass'&&MATS[m].n!=='helmglow')leak=m;if(!B.has(k)||(w.on==='head'&&Math.abs(x)>5))map.delete(k);break}}
+ const keep=[];if(body&&body.pack)for(const[k,m]of map)if(PACKM.includes(m))keep.push([k,m]);
+ for(const w of ws)for(const[k,e]of wornLayer(w.id)){if(e.mode===3&&map.has(k))continue;let m=e.m;
+  if(leak&&w===body){const z=(k%1024-512)/R,t=Math.floor(k/1024),y=(t%1024-512)/R,x=(Math.floor(t/1024)-512)/R;if(y>12&&y<44&&Math.abs(vn(x*.3,y*.09,z*.3)-.5)<.011&&vn(x*.13+9,y*.13,z*.13)>.5)m=leak}map.set(k,m)}
+ for(const[k,m]of keep)map.set(k,m);
+ for(const id of tools){const p=body&&PUSH[id]||[0,0,0],d=(Math.round(p[0]*R)*1024+Math.round(p[1]*R))*1024+Math.round(p[2]*R);for(const[k,e]of layerOf(id))map.set(k+d,e.m)}
+ return map}
+
+function delverMap(augs,grow,tools,worn=[]){const list=[{L:base(),st:1}];
  for(const id of['hollow','shins','tideblood','stoneskin','ember','float','glide','grip','wood','gills','silkline','bell','maw','hands','feelers','passenger','weather','moult','swarm'])if(augs.includes(id))list.push({L:layerOf(id),st:grow});
  for(const s of SYN)if(augs.includes(s.a)&&augs.includes(s.b))list.push({L:layerOf(s.id),st:grow});
+ if(worn.length)return dress(compose(list),worn,TOOLS.filter(t=>tools.includes(t.id)).map(t=>t.id));
  for(const t of TOOLS)if(tools.includes(t.id))list.push({L:layerOf(t.id),st:1});
  return compose(list)}
 
@@ -847,17 +994,17 @@ const near=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){
 function step(){const v=queue.shift();if(!v){busy=false;return}try{const r=v.make();v.sc=r.n!==undefined?r:prep(r,v.focus);draw(v)}catch(e){console.error(e)}setTimeout(step,0)}
 
 // ---------- hero ----------
-const H={augs:['hollow','passenger','weather'],tools:['lantern','rope'],grow:.9,rig:false,res:1.5};
+const H={augs:['hollow','passenger','weather'],tools:['lantern','rope'],grow:.9,rig:false,res:1.5,worn:[]};
 const RESS=[[1,'1/32 block','58 voxels tall'],[1.5,'1/48','87 tall'],[2,'1/64','116 tall']];
 const PRE=[['Listener\'s friend',['bell','feelers','hands'],['lantern'],.9],['Barely you',['stoneskin','shins','maw'],['rope','pick'],1],['New delver',[],[],.5],['Strange company',['hollow','passenger','weather'],['lantern','rope'],.9],['Coming apart',['swarm','hollow'],['meter'],1],['Heat runner',['ember','gills'],['lantern','meter'],.85],['Sky diver',['float','glide'],['rope','anchor'],.85],['Wall crawler',['grip','wood'],['pick','anchor'],.85],['Mid-career',['ember','wood','glide'],['lantern','rope','meter'],.75],['Ten trips deep',['ember','wood','grip','gills'],['lantern','rope','meter','pick'],1]];
 const $=i=>document.getElementById(i);
 function chips(el,list,sel){el.innerHTML=list.map(a=>`<button class="chip" data-id="${a.id}" aria-pressed="${sel.includes(a.id)}"><i style="background:${a.col}"></i>${a.name}</button>`).join('')}
-function ui(){$('resChips').innerHTML=RESS.map(q=>`<button class="chip" data-r="${q[0]}" aria-pressed="${q[0]===H.res}">${q[1]}, ${q[2]}</button>`).join('');chips($('augChips'),AUG,H.augs);chips($('toolChips'),TOOLS,H.tools);$('grow').value=Math.round(H.grow*100);$('rig').checked=H.rig;
+function ui(){$('resChips').innerHTML=RESS.map(q=>`<button class="chip" data-r="${q[0]}" aria-pressed="${q[0]===H.res}">${q[1]}, ${q[2]}</button>`).join('');chips($('augChips'),AUG,H.augs);chips($('toolChips'),TOOLS,H.tools);chips($('wearChips'),WORN,H.worn);$('grow').value=Math.round(H.grow*100);$('rig').checked=H.rig;
  $('synList').innerHTML=SYN.map(s=>{const on=H.augs.includes(s.a)&&H.augs.includes(s.b),A=AUG.find(a=>a.id===s.a).name,B=AUG.find(a=>a.id===s.b).name;return`<li class="${on?'on':''}"><b>${s.name}</b>: ${A} + ${B}${on?(H.grow<.3?' (forms with time)':''):''}</li>`}).join('')}
 $('presets').innerHTML=PRE.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
 let hv=null,emitters=[];
 function heroMake(){return atRes(H.res,heroMake2)}
-function heroMake2(){const map=delverMap(H.augs,H.grow,H.tools),R=RES;
+function heroMake2(){const map=delverMap(H.augs,H.grow,H.tools,H.worn),R=RES;
  emitters=[];for(const id of[...H.augs,...H.tools,...SYN.filter(s=>H.augs.includes(s.a)&&H.augs.includes(s.b)).map(s=>s.id)])for(const e of EMIT[id]||[])emitters.push({...e,acc:0});
  const sc=prep([{map,rc:H.rig?(x,y,z)=>MAT['rig'+partOf(x/R,y/R,z/R)]:null}]);sc.res=R;
  $('heroInfo').textContent=`${RESS.find(q=>q[0]===R)[1]} · ${sc.n.toLocaleString()} surface voxels · ${H.augs.length} augment${H.augs.length===1?'':'s'} · ${H.tools.length} tool${H.tools.length===1?'':'s'}`;
@@ -866,6 +1013,7 @@ hv=view('hero',heroMake,{yaw:-.55,pitch:.26});hv.parts=[];
 let rebuildT=0;function rebuild(){clearTimeout(rebuildT);rebuildT=setTimeout(()=>{hv.sc=heroMake();req(hv)},30)}
 $('augChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;H.augs=H.augs.includes(id)?H.augs.filter(a=>a!==id):[...H.augs,id];ui();rebuild()});
 $('toolChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;H.tools=H.tools.includes(id)?H.tools.filter(a=>a!==id):[...H.tools,id];ui();rebuild()});
+$('wearChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id,on=WORN.find(w=>w.id===id).on;H.worn=H.worn.includes(id)?H.worn.filter(a=>a!==id):[...H.worn.filter(a=>WORN.find(w=>w.id===a).on!==on),id];ui();rebuild()});
 $('resChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;H.res=+b.dataset.r;hv.parts.length=0;$('heroInfo').textContent='Building…';ui();rebuild()});
 $('grow').addEventListener('input',e=>{H.grow=e.target.value/100;ui();rebuild()});
 $('rig').addEventListener('change',e=>{H.rig=e.target.checked;rebuild()});
@@ -1446,7 +1594,7 @@ const BLD=[
  {id:'inn',name:'The Last Lamp, on Lip Row',fn:inn,yaw:.5,pitch:.24,d:[-14,1,26],anim:smokeAnim([[23,68,-6]],2),text:['Each floor hangs out over the one below, because the street frontage is what costs money. It sells beds, stew and other people\'s maps. The red lamp stays lit for anyone still below.']},
  {id:'cottage',name:'A first settler\'s house',fn:cottage,yaw:.45,pitch:.34,d:[4,0,18],anim:smokeAnim([[10,31,1]],2),text:['Thick field stone, thatch, a walled plot and washing out. Low, because the breath gets up to this height too. It was here before the gold, and it means to be here after.']},
  {id:'ware',name:'Warehouse and treadwheel crane',fn:warehouse,yaw:.42,pitch:.3,d:[8,0,24],text:['Doors on both floors and a hoist beam over each, so a crate goes from ship to loft without touching the stairs. Two people walking inside the wheel lift what twenty could carry.']},
- {id:'names',name:'The Wall of Names',fn:namesWall,yaw:.3,pitch:.24,d:[-6,1,12],text:['Set stones, one line each. Lamps are kept lit by whoever still hopes. Packs that came back without their owner are left at the end, and nobody touches them. In a Hardcore world, this is where your name goes.']}];
+ {id:'names',name:'The Wall of Names',fn:namesWall,yaw:.3,pitch:.24,d:[-6,1,12],text:['Set stones, one line each. Lamps are kept lit by whoever still hopes. Packs that came back without their owner are left at the end, and nobody touches them. In a Hard world, this is where your name goes.']}];
 const PST=`background:linear-gradient(#4a4238,#2a2520)`;
 $('bldCards').innerHTML=BLD.map(b=>card('b-'+b.id,{...b,bg:SKY})).join('');
 for(const b of BLD)world('b-'+b.id,()=>prep([{map:model(b.fn)},{map:DELV(),s:1/12,o:b.d}],null,SUN),{yaw:b.yaw,pitch:b.pitch,anim:b.anim,zoom:b.zoom||1.05});
@@ -1527,6 +1675,149 @@ const gcard=g=>`<article class="card"><div class="stage"><canvas class="v" id="g
 $('gearKept').innerHTML=GEAR.filter(g=>g.kept).map(gcard).join('');$('gearNew').innerHTML=GEAR.filter(g=>!g.kept).map(gcard).join('');
 for(const g of GEAR)view('g-'+g.id,()=>prep([{map:g.b()}]),{yaw:-g.yaw,pitch:.3,zoom:1.05});
 
+// ---------- what every delver is given ----------
+const ribs=(L,n,pts,r0,r1,dy=0)=>{for(let i=0;i<n;i++){const a=i/n*6.2832+.52,c=Math.cos(a),s=Math.sin(a);for(let j=0;j<pts.length-1;j++){const[p,q]=[pts[j],pts[j+1]],w=(t)=>r0+(r1-r0)*t/(pts.length-1);
+  put(L,cap([c*p[0],p[1]+dy,s*p[0]],[c*q[0],q[1]+dy,s*q[0]],w(j),w(j+1)),(x,y)=>Math.floor(y*.55)%3===0?'relicB':'relicA');put(L,cap([c*(p[0]-w(j)*.8),p[1]+dy,s*(p[0]-w(j)*.8)],[c*(q[0]-w(j+1)*.8),q[1]+dy,s*(q[0]-w(j+1)*.8)],.5),'bloodglow')}}};
+function relicBig(){const L=new Map();put(L,cyl([0,0],17,-3,-1),'relicC');put(L,where(cyl([0,0],15.4,-1,1.4),(x,y,z)=>Math.hypot(x,z)>10.6),(x,y,z)=>Math.floor((Math.atan2(z,x)+4)*5)%2?'relicC':'relicB');
+ put(L,cyl([0,0],10.6,-1,-.2),(x,y,z)=>vn(x*.4,1,z*.4)>.52?'bloodglow':'blood');ribs(L,6,[[14.4,0],[18,14],[17.4,32],[12.6,49],[6.6,60]],2.3,.8);return L}
+function relicSmall(){const L=new Map();put(L,cyl([0,0],7.4,0,2),'relicC');put(L,cap([0,5,0],[0,14,0],3),'blood');put(L,where(shell(cap([0,5,0],[0,14,0],3.6),.5),()=>true),'glassy',{mode:3});put(L,cap([0,6,0],[0,12,0],1.4),'bloodglow');
+ ribs(L,6,[[6.4,1],[8.4,8],[7,15],[2.4,21]],1.6,.9);put(L,where(shell(cyl([0,0],7.8,9,11),1),(x,y,z)=>Math.hypot(x,z)>6.8&&Math.hypot(x,z)<8.7),'leather');return L}
+// what each mode takes
+[[['hollow','wood','feelers'],['lantern','pick','rope']],[['hollow','wood','feelers'],[]],[['hollow','wood','feelers'],['lantern','pick','rope']],[[],[]]].forEach(([a,t],i)=>view('md-'+i,()=>prep([{map:delverMap(a,1,t)}]),{yaw:-.5,pitch:.2}));
+// asleep, taking root, rooted
+function relicState(st){const L=relicSmall(),top=[-1,14,99][st],reach=[0,.7,1][st];for(const[k,e]of L){const y=(Math.floor(k/1024)%1024-512)/RES;if(e.m===MAT.bloodglow&&y>top)e.m=MAT.blood}
+ put(L,field([-19,-7,-19,19,0,19],(x,y,z)=>Math.hypot(x,z)<17+vn(x*.2,1,z*.2)*3+y*.6&&y<-.2-vn(x*.25,7,z*.25)*.8),(x,y,z)=>vn(x*.3,y*.3,z*.3)>.62?'mossB':ROCKM(x,y,z));
+ if(st)for(let i=0;i<9;i++){const a=i*.698+.2,w=.5*Math.sin(i*2.3),l=(8+hash3(i,3,3)*5)*reach;let p=[Math.cos(a)*6.4,1.2,Math.sin(a)*6.4];for(let j=1;j<=4;j++){const r=6.4+l*j/4,b=a+w*j/4*.6,n=[Math.cos(b)*r,.6-j*.25,Math.sin(b)*r];put(L,cap(p,n,1.25-j*.18,1.1-j*.18),j%2?'relicA':'relicB');if(st>1||j<3)put(L,cap([p[0],p[1]+.8,p[2]],[n[0],n[1]+.7,n[2]],.4),'bloodglow');p=n}}
+ return L}
+for(const i of[0,1,2])view('rt-'+i,()=>prep([{map:compose([{L:relicState(i),st:1}])}]),{yaw:-.4,pitch:.42,zoom:1});
+view('st-helm',()=>prep([{map:delverMap([],1,[])}],[45*RES,59*RES]),{yaw:-.6,pitch:.16,zoom:.95});
+view('st-bag',()=>prep([{map:delverMap([],1,[])}],[24*RES,60*RES]),{yaw:2.6,pitch:.2,zoom:.8});
+view('st-relic',()=>prep([{map:compose([{L:relicSmall(),st:1}])}]),{yaw:-.4,pitch:.3,zoom:.8});
+
+// ---------- veterans, both ways ----------
+const VETS=[
+ {name:'Broad and quiet',text:'Bark shoulders, shell arms and a burning heart, under a greatcoat cut for someone much wider than they used to be.',augs:['ember','wood','grip'],tools:['rope','pick'],worn:['great','crest'],yaw:-.5},
+ {name:'Nobody has seen their hands',text:'There are four of them, and gills. The robe is tiered so that you don\'t notice what moves under it.',augs:['hands','gills','feelers'],tools:[],worn:['robe','cowl'],yaw:-.4},
+ {name:'The one with the coat of strips',text:'Weather collects round the shoulders and the shins bend the wrong way. The mantle is mostly there to stay dry.',augs:['weather','shins','silkline'],tools:['lantern'],worn:['mantle','hat'],yaw:-.6},
+ {name:'Half showing',text:'Covers the wing they are shy about and leaves the passenger out, because it complains.',augs:['glide','passenger','stoneskin'],tools:['meter','rope'],worn:['cape'],yaw:-.3}];
+$('vetCards').innerHTML=VETS.map((v,i)=>`<article class="card"><div class="two">${['Worn over','Showing'].map((t,j)=>`<div><div class="stage"><canvas class="v" id="vet-${i}-${j}" aria-label="${v.name}: ${t.toLowerCase()}"></canvas></div><span class="note">${t}</span></div>`).join('')}</div><h3>${v.name}</h3><p>${v.text}</p></article>`).join('');
+VETS.forEach((v,i)=>[v.worn,[]].forEach((w,j)=>view(`vet-${i}-${j}`,()=>prep([{map:delverMap(v.augs,1,v.tools,w)}]),{yaw:v.yaw,pitch:.2})));
+
+// ---------- the bag ----------
+const solo=fn=>()=>atRes(1.5,()=>{const L=new Map();fn((p,m,o)=>put(L,p,m,o||{}),L);return compose([{L,st:1}])});
+const folded=(a,b,c)=>solo(q=>{for(let i=0;i<4;i++)q(field([-11+i*.4,i*3,-9,11-i*.4,i*3+2.6,9],(x,y,z)=>Math.max(Math.abs(x)/(11-i*.4),Math.abs(z)/9)<1-vn(x*.2,i,z*.2)*.08),i%2?a:b);q(box([-2,0,-9.6],[2,12.4,9.6]),c);q(box([-3,5,9],[3,8.4,10.4]),'gilt')});
+const IT={
+ rope:{name:'Endless Rope',w:2,h:2,hook:1,m:()=>compose([{L:layerOf('rope'),st:1}]),yaw:1.2,say:'A rope as long as you need.'},
+ lantern:{name:'Rock-sight Lantern',w:1,h:2,hook:1,m:()=>compose([{L:layerOf('lantern'),st:1}]),yaw:-.4,say:'Shines through rock. It works from a hook, too.'},
+ pick:{name:'Joint Pick',w:1,h:4,hook:1,m:solo(q=>{q(cap([0,0,0],[0,34,0],1),'wood');q(cap([0,3,0],[0,9,0],1.35),'leather');q(cap([-5,30.6,0],[0,33,0],.6,1.7),'iron');q(cap([0,33,0],[5.4,31,0],1.7,.5),'iron');q(sph([0,33,1.5],.9),'rune')}),yaw:.1,say:'Splits stone along its joints. Awkward to pack, so most people hook it on.'},
+ meter:{name:'Depth Meter',w:1,h:1,hook:1,m:()=>compose([{L:layerOf('meter'),st:1}]),yaw:-1.2,say:'Shows how deep you are.'},
+ nail:{name:'The Nail',w:1,h:1,m:solo(q=>{q(cap([0,0,0],[0,15,0],.4,1.5),'iron');q(cap([0,15,0],[0,16.2,0],4),'rust')}),yaw:.3,say:'Nail something and it stays exactly there, even in mid-air. There is only one.'},
+ quiet:{name:'Jar of Quiet',w:1,h:2,m:()=>GEAR.find(g=>g.id==='quiet').b(),yaw:.4,say:'Open it, and nothing nearby makes a sound.'},
+ bucket:{name:'Upward Bucket',w:2,h:2,m:solo(q=>{q(where(shell(cap([0,4,0],[0,12,0],6,8),.7),(x,y)=>y>0&&y<13),(x,y,z)=>Math.floor((Math.atan2(z,x)+4)*3)%2?'plank':'plank2');q(cyl([0,0],6,0,1),'plank2');for(const y of[3,10])q(where(shell(cap([0,4,0],[0,12,0],6.4,8.4),.7),(x,b)=>Math.abs(b-y)<.8),'iron');q(cyl([0,0],7,9,10.4),'sea1');for(let i=0;i<9;i++)q(cap([Math.cos(i*.393)*8,12.5+Math.sin(i*.393)*7,0],[Math.cos(i*.393+.4)*8,12.5+Math.sin(i*.393+.4)*7,0],.6),'iron',{mode:3})}),yaw:-.5,say:'Pour it and the water falls up.'},
+ map:{name:'The Early Map',w:2,h:1,m:()=>GEAR.find(g=>g.id==='map').b(),yaw:0,say:'Shows a place as it will be after the next regrowth.'},
+ door:{name:'Half a Door',w:3,h:6,m:solo(q=>{const J=y=>Math.sin(y*.9)*1.4+(Math.floor(y/3)%2?1.2:-1.2);q(field([-10,0,-1.4,12,42,1.4],(x,y)=>x<8+J(y)),(x,y)=>Math.abs(y-8)<1.2||Math.abs(y-34)<1.2?'iron':Math.floor((x+20)/4)%2?'plank':'plank2');q(sph([4.6,20,2],1.4),'gilt')}),yaw:-.18,say:'No heavier than a feather in there, and it still takes half the bag. Stand one half somewhere, carry the other down, and walk between them.'},
+ relic:{name:'Portable blood relic',w:3,h:3,m:solo((q,L)=>{for(const[k,e]of relicSmall())L.set(k,e)}),yaw:-.4,say:'Give it a drop of blood and set it down. Once it has taken root, you can wake there. In the bag it sleeps.'},
+ doll:{name:'?',w:2,h:2,q:1,m:solo((q,L)=>{for(const[k,e]of foundDoll())L.set(k,e)}),yaw:-.4,say:'You don\'t know what it is. Green, so it is rare. Is it worth four slots?'},
+ glass:{name:'?',w:1,h:2,q:1,m:solo((q,L)=>{for(const[k,e]of foundGlass())L.set(k,e)}),yaw:-.4,say:'You don\'t know what it is. The sand never finishes falling out.'},
+ hood:{name:'Hood',w:2,h:1,wear:'hood',m:()=>compose([{L:atRes(1.5,()=>wornLayer('hood')),st:1}]),yaw:-.6,say:'Goes over the helmet.'},
+ hat:{name:'Wide hat',w:2,h:2,wear:'hat',m:()=>compose([{L:atRes(1.5,()=>wornLayer('hat')),st:1}]),yaw:-.6,say:'Goes over the helmet. Keeps the rain off, and most questions.'},
+ great:{name:'Greatcoat',w:3,h:3,wear:'great',m:folded('coatB','coatC','leather'),yaw:-.5,say:'Worn, it takes no room at all. Folded, it takes nine slots.'},
+ cape:{name:'Half cape',w:2,h:3,wear:'cape',m:folded('capeA','capeB','leather'),yaw:-.5,say:'For covering one side of a story.'}};
+const START=()=>({hood:{at:'head'},rope:{at:'hook1'},lantern:{at:'cBag',x:0,y:0},quiet:{at:'cBag',x:1,y:0},map:{at:'cBag',x:2,y:0},relic:{at:'cBag',x:5,y:0},bucket:{at:'cBag',x:2,y:1},door:{at:'cGround',x:0,y:0},great:{at:'cGround',x:3,y:0},hat:{at:'cGround',x:6,y:0},doll:{at:'cGround',x:6,y:2},pick:{at:'cGround',x:3,y:3},glass:{at:'cGround',x:4,y:3},nail:{at:'cGround',x:4,y:5},meter:{at:'cGround',x:5,y:5},cape:{at:'cGround',x:6,y:4}});
+const SL=[['head','Over the helmet'],['body','Over the body'],['hook1','Hook'],['hook2','Hook']];
+let bag=START(),sel=null;const el={},iv={};
+$('slots').innerHTML=`<div class="slot"><b>Helmet</b><span>Always on</span></div>`+SL.map(s=>`<div class="slot" data-slot="${s[0]}"><b>${s[1]}</b><div class="in"></div></div>`).join('');
+for(const id in IT){const b=document.createElement('button'),c=document.createElement('canvas');b.className='item'+(IT[id].q?' q':'');b.dataset.id=id;b.setAttribute('aria-label',IT[id].name==='?'?'Unknown artifact':IT[id].name);b.setAttribute('aria-pressed','false');c.id='it-'+id;c.setAttribute('aria-hidden','true');b.append(c);el[id]=b;$('cGround').append(b)}
+for(const id in IT)iv[id]=view('it-'+id,()=>prep([{map:IT[id].m()}]),{yaw:IT[id].yaw,pitch:id==='map'?.7:.24,zoom:.94});
+const size=(id,r=bag[id].r)=>r?[IT[id].h,IT[id].w]:[IT[id].w,IT[id].h];
+const slotEl=s=>document.querySelector(`[data-slot=${s}] .in`);
+const takes=(id,s)=>s==='head'||s==='body'?IT[id].wear&&WORN.find(w=>w.id===IT[id].wear).on===s:!!IT[id].hook;
+const inSlot=s=>Object.keys(bag).find(i=>bag[i].at===s);
+function fits(id,at,x,y,r){const g=$(at),[w,h]=size(id,r);if(x<0||y<0||x+w>+g.dataset.w||y+h>+g.dataset.h)return false;
+ return!Object.keys(bag).some(o=>{if(o===id||bag[o].at!==at)return false;const[a,b]=size(o),q=bag[o];return x<q.x+a&&x+w>q.x&&y<q.y+b&&y+h>q.y})}
+function room(id,at){for(const r of[bag[id].r?1:0,bag[id].r?0:1])for(let y=0;y<+$(at).dataset.h;y++)for(let x=0;x<+$(at).dataset.w;x++)if(fits(id,at,x,y,r))return{at,x,y,r};return null}
+let dressed='';
+function lay(){let used=0;for(const g of['cBag','cGround']){const e=$(g),c=e.clientWidth/8;e.style.height=c*e.dataset.h+'px';e.style.backgroundSize=`${c}px ${c}px`}
+ for(const id in bag){const p=bag[id],b=el[id],c=b.firstChild,grid=p.at[0]==='c',box=grid?$(p.at):slotEl(p.at);if(b.parentNode!==box)box.append(b);b.classList.toggle('worn',!grid);b.setAttribute('aria-pressed',id===sel);
+  const u=grid?box.clientWidth/8:42/Math.max(IT[id].w,IT[id].h),[w,h]=size(id);if(p.at==='cBag')used+=w*h;b.style.cssText=grid?`left:${p.x*u+1.5}px;top:${p.y*u+1.5}px;width:${w*u-3}px;height:${h*u-3}px`:'';
+  c.style.cssText=`width:${IT[id].w*u-4}px;height:${IT[id].h*u-4}px;transform:translate(-50%,-50%)${p.r&&grid?' rotate(90deg)':''}`;if(iv[id].sc)req(iv[id])}
+ for(const[s]of SL){const e=slotEl(s);let t=e.querySelector('span');if(!t){t=document.createElement('span');e.append(t)}else e.append(t);const i=inSlot(s);t.textContent=i?IT[i].name:'Nothing'}
+ $('bagCount').textContent=`${used} of 80 slots`;
+ const i=sel&&IT[sel];$('bagSay').textContent=i?`${i.name==='?'?'Something unknown':i.name}, ${i.w} by ${i.h}. ${i.say}`:'Select something to see what it is.';
+ $('bTurn').disabled=$('bPack').disabled=$('bDrop').disabled=!sel;$('bWear').disabled=!(i&&(i.wear||i.hook));
+ const now=SL.map(s=>inSlot(s[0])).join();if(now!==dressed){dressed=now;if(bv.sc){bv.sc=bagman();req(bv)}}}
+const bagman=()=>prep([{map:delverMap([],1,['hook1','hook2'].map(inSlot).filter(Boolean),['head','body'].map(inSlot).filter(Boolean).map(i=>IT[i].wear))}]);
+const bv=view('bagman',bagman,{yaw:-.5,pitch:.2});
+function move(id,to){if(to.at[0]!=='c'){const o=inSlot(to.at);if(o&&o!==id){const r=room(o,'cGround')||room(o,'cBag');if(!r)return false;Object.assign(bag[o],r)}}bag[id]={r:bag[id].r,...to};lay();return true}
+const full=()=>{$('bagSay').textContent='There is no room for it there. Move or turn something first.'};
+$('bTurn').onclick=()=>{const p=bag[sel];if(p.at[0]!=='c')return;const r=p.r?0:1;for(const[dx,dy]of[[0,0],[-1,0],[0,-1],[-2,0],[0,-2],[-3,0],[0,-3],[1,0],[0,1]])if(fits(sel,p.at,p.x+dx,p.y+dy,r)){p.x+=dx;p.y+=dy;p.r=r;return lay()}
+ for(let y=0;y<10;y++)for(let x=0;x<8;x++)if(fits(sel,p.at,x,y,r)){Object.assign(p,{x,y,r});return lay()}full()};
+$('bPack').onclick=()=>{if(bag[sel].at==='cBag')return;const r=room(sel,'cBag');r?move(sel,r):full()};
+$('bDrop').onclick=()=>{if(bag[sel].at==='cGround')return;const r=room(sel,'cGround');r?move(sel,r):full()};
+$('bWear').onclick=()=>{const s=SL.map(q=>q[0]).filter(q=>takes(sel,q)),f=s.find(q=>!inSlot(q))||s[0];if(!s.includes(bag[sel].at)&&!move(sel,{at:f}))full()};
+$('bReset').onclick=()=>{bag=START();sel=null;lay()};
+{const sec=$('bag'),mark=document.createElement('div');mark.className='fit';let d=null;
+ const over=e=>{const t=document.elementFromPoint(e.clientX,e.clientY),g=t&&t.closest('.cells'),s=t&&t.closest('[data-slot]');
+  if(g){const q=g.getBoundingClientRect(),u=q.width/8,x=Math.round((e.clientX-d.ox-q.left)/u),y=Math.round((e.clientY-d.oy-q.top)/u);return{g,u,to:{at:g.id,x,y,r:bag[d.id].r},ok:fits(d.id,g.id,x,y)}}
+  if(s)return{s,to:{at:s.dataset.slot},ok:takes(d.id,s.dataset.slot)};return null};
+ const clear=()=>{mark.remove();for(const o of sec.querySelectorAll('.over'))o.classList.remove('over')};
+ sec.addEventListener('pointerdown',e=>{const b=e.target.closest('.item');if(!b||e.button)return;const q=b.getBoundingClientRect(),id=b.dataset.id,grid=bag[id].at[0]==='c',u=$('cBag').clientWidth/8,[w,h]=size(id);d={id,b,x:e.clientX,y:e.clientY,ox:grid?e.clientX-q.left:w*u/2,oy:grid?e.clientY-q.top:h*u/2,w:w*u,h:h*u,on:false}});
+ addEventListener('pointermove',e=>{if(!d)return;if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;d.on=true;sel=d.id;lay();d.b.style.opacity=.35;const g=d.ghost=document.createElement('div'),c=document.createElement('canvas'),s=d.b.firstChild;g.className='item drag';g.style.cssText=`position:fixed;width:${d.w}px;height:${d.h}px`;
+   c.width=s.width;c.height=s.height;try{c.getContext('2d').drawImage(s,0,0)}catch(_){}const u=$('cBag').clientWidth/8;c.style.cssText=`width:${IT[d.id].w*u-4}px;height:${IT[d.id].h*u-4}px;transform:translate(-50%,-50%)${bag[d.id].r?' rotate(90deg)':''}`;g.append(c);document.body.append(g)}
+  d.ghost.style.left=e.clientX-d.ox+'px';d.ghost.style.top=e.clientY-d.oy+'px';clear();const o=over(e);if(o&&o.g){o.g.append(mark);mark.classList.toggle('no',!o.ok);mark.style.cssText=`left:${o.to.x*o.u}px;top:${o.to.y*o.u}px;width:${d.w}px;height:${d.h}px`}else if(o&&o.ok)o.s.classList.add('over')});
+ const end=e=>{if(!d)return;if(d.on){const o=e.type==='pointerup'&&over(e);d.ghost.remove();clear();d.b.style.opacity='';if(!(o&&o.ok&&move(d.id,o.to))){lay();if(o)full()}d.b.dataset.was=1;setTimeout(b=>delete b.dataset.was,0,d.b)}d=null};
+ addEventListener('pointerup',end);addEventListener('pointercancel',end);
+ sec.addEventListener('click',e=>{const b=e.target.closest('.item');if(b){if(!b.dataset.was){sel=sel===b.dataset.id?null:b.dataset.id;lay()}}});
+ sec.addEventListener('keydown',e=>{if((e.key==='r'||e.key==='R')&&sel&&!e.ctrlKey&&!e.metaKey){e.preventDefault();$('bTurn').click()}})}
+lay();new ResizeObserver(()=>lay()).observe($('cBag'));
+
+// ---------- being made again ----------
+let rb=null;const RD=3;
+function rebornParts(){if(rb)return rb;const m=delverMap([],1,[]),L=[],h=[0,38,1];for(const[k,mi]of m){const z=(k%1024-512)/RES,t=Math.floor(k/1024),y=(t%1024-512)/RES,x=(Math.floor(t/1024)-512)/RES;L.push([k,mi,Math.min(.97,len((x-h[0])*1.25,y-h[1],z-h[2])/41*.9+vn(x*.35,y*.35,z*.35)*.16),hash3(k%9973,k%7919,3)])}
+ return rb={L,relic:compose([{L:relicBig(),st:1}])}}
+let rat=.58;
+function reborn(){const{L,relic}=rebornParts(),out=new Map(relic),up=Math.round(RD*0*RES)*1024,B=MAT.blood,G=MAT.bloodglow;for(const[k,m,g,h]of L){if(rat>=1||g<rat-.07)out.set(k+up,m);else if(g<rat)out.set(k+up,h<.45?G:B);else if(g<rat+.13&&h<.13*(1-(g-rat)/.13))out.set(k+up,G)}return prep([{map:out}])}
+view('share',()=>{const R=RES;
+ const arm=(L,sh,el,ha)=>{put(L,cap(sh,el,2.5,2.2),'coat');put(L,cap(el,ha,2.3,2),'coat');put(L,sph(ha,2.2),'leather')};
+ const who=(worn,arms)=>{const m=delverMap([],1,[],worn),L=new Map();for(const s of arms){for(const k of[...m.keys()]){const t=Math.floor(k/1024),y=(t%1024-512)/R,x=(Math.floor(t/1024)-512)/R;if(s*x>5.6+Math.max(0,(y-40)*.25)&&y>21&&y<45)m.delete(k)}arm(L,[s*6.4,42,0],[s*7,35,6],[s*2.6,36,12.4])}for(const[k,e]of L)m.set(k,e.m);return m};
+ const turn=(m,d)=>{const o=new Map();for(const[k,v]of m){const z=k%1024-512,t=Math.floor(k/1024),y=t%1024-512,x=Math.floor(t/1024)-512;o.set(K(d*z,y,-d*x),v)}return o};
+ return prep([{map:turn(who(['hat'],[-1,1]),1),o:[-24*R,0,0]},{map:turn(who([],[1]),-1),o:[23*R,0,0]},{map:compose([{L:relicSmall(),st:1}]),s:.62,o:[-7.5*R,33*R,0]}])},{yaw:-.35,pitch:.2,zoom:1.02});
+const rv=view('reborn',reborn,{yaw:-.42,pitch:.24});
+const freeGl=s=>{if(!s||!s.gl||!GL)return;for(const v of[s.gl.op,s.gl.trv,s.gl.dyn])if(v){GL.g.deleteVertexArray(v.a);GL.g.deleteBuffer(v.b)}};
+let rbq=0;const setRb=t=>{rat=t;$('rbAt').value=Math.round(t*100);if(rbq)return;rbq=requestAnimationFrame(()=>{rbq=0;if(!rv.sc)return;const o=rv.sc;rv.sc=reborn();freeGl(o);req(rv)})};
+$('rbAt').addEventListener('input',e=>setRb(e.target.value/100));
+$('rbAt').value=58;let rbt=0;$('rbPlay').addEventListener('click',()=>{const t0=performance.now(),me=++rbt;if(reduce)return setRb(1);const go=n=>{if(me!==rbt)return;const f=Math.min(1,(n-t0)/5200);setRb(f*1.02>1?1:f*1.02);if(f<1)requestAnimationFrame(go)};requestAnimationFrame(go)});
+
+// ---------- where to wake ----------
+const PITS=[[0,1010],[-300,1000],[-800,930],[-1200,640],[-1500,350],[-1540,540],[-2000,580],[-2440,540],[-2500,75],[-3900,62],[-4000,240],[-4120,3000],[-5400,3250],[-6480,3000],[-6600,190],[-6900,240],[-7180,250],[-7240,1500],[-7600,3400],[-8080,4000],[-8140,5400],[-9300,5600],[-10180,4600],[-10300,110],[-11280,60],[-11330,560],[-11800,760],[-12280,650],[-12310,170],[-12600,310],[-12890,40]];
+const LAYC=[['The Edge',0,'#7f9b86'],['Forest Depths',-800,'#4d7a5b'],['Hanging Gardens',-1500,'#5f9a86'],['The Throat',-2500,'#7a8f97'],['Cloud Floor',-4000,'#9fb0b8'],['The Splinters',-6600,'#7f7396'],['Upside-Down Forest',-7200,'#c0a25e'],['Oceania',-8100,'#2f7396'],['The Drain',-10300,'#2b8a96'],['The Boiler',-11300,'#a8492f'],['The Source',-12300,'#f0c890']];
+const WAKE=[{n:'The town',d:140,r:2900,t:'Where you gave the first drop. Everything you need is for sale, and it is a long way down.'},{n:'Ledge camp',d:-420,r:760,t:'Your first camp. You hardly use it now.'},{n:'Garden island',d:-2080,r:-330,t:'A roof, a chest and the last quiet night before the Throat.'},{n:'House on the cloud bank',d:-5450,r:1700,t:'It took four trips to build. The relic is up on the roof, clear of the cloud.'},{n:'Under the hanging trees',d:-7900,r:-600,t:'The deepest you have built. Your things are one dive away.'},{n:'Your friend\'s base',d:-6950,r:-60,f:1,t:'You gave the relic your blood while your friend held it out. They carried it down and let it take root.'}];
+// how far this player has been: nothing below it is drawn, and the picture is scaled to it
+const BEEN=[{n:'Only the surface',d:-60,body:{d:0,r:-1500},w:[0,5]},{n:'As far as the Gardens',d:-2440,body:{d:-2390,r:330},w:[0,1,2,5]},{n:'As far as Oceania',d:-9500,body:{d:-9150,r:2600},w:[0,1,2,3,4,5]}];
+let wake=0,been=0;
+function deathMap(){const s=$('deathMap'),W=s.clientWidth,H=s.clientHeight;if(!W)return;s.setAttribute('viewBox',`0 0 ${W} ${H}`);const cx=W*.56,B=BEEN[been],BODY=B.body,DARK=Math.round(H*(been?.2:.78)),Y=d=>46-d/-B.d*(H-46-DARK),seen=LAYC.filter(l=>l[1]>B.d),low=i=>Math.max(B.d,i<10?LAYC[i+1][1]:-12900),X=r=>cx+Math.sign(r)*Math.sqrt(Math.abs(r)/5600)*W*.4,n=(i,q)=>(hash3(i,q,9)-.5)*5;
+ const pts=[];for(let i=0;i<PITS.length-1;i++){const[a,p]=PITS[i],[b,q]=PITS[i+1],k=Math.max(1,Math.round((Y(b)-Y(a))/5));for(let j=0;j<k;j++)pts.push([a+(b-a)*j/k,p+(q-p)*j/k])}pts.push(PITS[PITS.length-1]);
+ const R=pts.map(([d,r],i)=>`${(X(r)+n(i,1)*(r>90)).toFixed(1)},${Y(d).toFixed(1)}`),Lf=pts.map(([d,r],i)=>`${(X(-r)+n(i,2)*(r>90)).toFixed(1)},${Y(d).toFixed(1)}`).reverse();
+ const path=(p)=>p.f&&p.d<B.d?[cx+W*.1,H-DARK*.34]:[X(p.r),p.d>0?38:Y(p.d)],[bx,by]=path(BODY),[wx,wy]=path(WAKE[wake]);
+ const drop=(x,y,k)=>`M${x} ${y-9*k}C${x+2*k} ${y-4*k} ${x+5.4*k} ${y-1.5*k} ${x+5.4*k} ${y+2*k}A${5.4*k} ${5.4*k} 0 1 1 ${x-5.4*k} ${y+2*k}C${x-5.4*k} ${y-1.5*k} ${x-2*k} ${y-4*k} ${x} ${y-9*k}Z`;
+ s.innerHTML=`<defs><clipPath id="pitc"><polygon points="${R.concat(Lf).join(' ')}"/></clipPath><linearGradient id="dk" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${Y(B.d)-(been?48:40)}" y2="${Y(B.d)-2}"><stop offset="0" stop-color="#07090b" stop-opacity="0"/><stop offset="1" stop-color="#07090b"/></linearGradient><radialGradient id="dg"><stop offset="0" stop-color="#ff5a5a" stop-opacity=".75"/><stop offset="1" stop-color="#ff5a5a" stop-opacity="0"/></radialGradient></defs>
+ <path d="M0 ${H}V${Y(0)+6}L${W*.1} ${Y(0)-24}L${W*.2} ${Y(0)-4}L${cx} ${Y(0)}L${W*.9} ${Y(0)-5}L${W} ${Y(0)-26}V${H}Z" fill="#222a2c"/>
+ ${Array.from({length:70},(_,i)=>`<rect x="${(hash3(i,1,1)*W).toFixed(0)}" y="${(Y(0)+14+hash3(i,2,1)*(H-70)).toFixed(0)}" width="${(6+hash3(i,3,1)*26).toFixed(0)}" height="2" fill="#ffffff" opacity=".035"/>`).join('')}
+ <g clip-path="url(#pitc)">${seen.map((l,i)=>`<rect x="0" y="${Y(l[1])}" width="${W}" height="${Y(low(i))-Y(l[1])+1}" fill="${l[2]}" opacity=".62"/>`).join('')}</g>
+ ${[0,1,2,3,4].map(i=>`<path d="M${X(1250)+i*11} ${Y(0)-4}v-8l4.5-5 4.5 5v8z" fill="${['#c9b48a','#b5563c','#8a6440','#c9b48a','#4a5056'][i]}"/>`).join('')}
+ <rect x="0" y="${Y(B.d)-48}" width="${W}" height="${H-Y(B.d)+48}" fill="url(#dk)"/>
+ ${(been?seen:[]).map((l,i)=>{const m=(l[1]+low(i))/2;return`<text x="10" y="${Y(m)+4.5}" font-size="13" font-family="Barlow,sans-serif" font-weight="500" fill="#e6ebe6" stroke="#10161a" stroke-width="3" paint-order="stroke">${l[0]}</text>`}).join('')}
+ <path d="M${wx} ${wy}Q${cx} ${(wy+by)/2} ${bx} ${by}" fill="none" stroke="#ffd8c8" stroke-width="1.6" stroke-dasharray="2 5"/>
+ <g><path d="M${bx-6} ${by-6}L${bx+6} ${by+6}M${bx+6} ${by-6}L${bx-6} ${by+6}" stroke="#fff" stroke-width="3" stroke-linecap="round"/><text x="${bx+(bx>W-90?-12:12)}" text-anchor="${bx>W-90?'end':'start'}" y="${by+4.5}" font-size="13" font-family="Barlow,sans-serif" font-weight="600" fill="#fff" stroke="#10161a" stroke-width="3" paint-order="stroke">Your body</text></g>
+ ${WAKE.map((p,i)=>{if(!B.w.includes(i))return'';const[x,y]=path(p),on=i===wake;return`<g class="place" data-i="${i}">${on?`<circle cx="${x}" cy="${y}" r="26" fill="url(#dg)"/>`:''}<circle cx="${x}" cy="${y}" r="22" fill="transparent"/><path d="${drop(x,y,on?1.5:1)}" fill="${on?'#ff4a50':'#b3202c'}" stroke="#ffe3dc" stroke-width="${on?1.8:1}"/></g>`}).join('')}`;
+ $('wakeAt').innerHTML=WAKE.map((p,i)=>!B.w.includes(i)?'':`<button class="chip plain" data-i="${i}" aria-pressed="${i===wake}">${p.n}</button>`).join('');
+ $('beenTo').innerHTML=BEEN.map((p,i)=>`<button class="chip plain" data-b="${i}" aria-pressed="${i===been}">${p.n}</button>`).join('');
+ const p=WAKE[wake],N=v=>Math.abs(v).toLocaleString('en-US'),dark=p.f&&p.d<B.d,gap=Math.min(0,p.d)-BODY.d;
+ $('wakeSay').textContent=`${p.n}, ${dark?'somewhere you have never been':p.d<0?N(p.d)+' down':'at the top'}. ${p.t} ${dark?'You find out where when you wake.':Math.abs(gap)<200?'Your body lies close by.':`Your body lies ${N(gap)} blocks ${gap>0?'below':'above'} it.`}`}
+$('beenTo').addEventListener('click',e=>{const g=e.target.closest('[data-b]');if(!g)return;been=+g.dataset.b;if(!BEEN[been].w.includes(wake))wake=0;deathMap();$('beenTo').children[been].focus()});
+for(const id of['deathMap','wakeAt'])$(id).addEventListener('click',e=>{const g=e.target.closest('[data-i]');if(!g)return;wake=+g.dataset.i;const f=id==='wakeAt';deathMap();if(f)$('wakeAt').querySelector(`[data-i="${wake}"]`).focus()});
+new ResizeObserver(deathMap).observe($('mapStage'));
+
 $('figs').innerHTML='<div>Working out…</div>';
 build(hv);for(const v of views)if(v!==hv)near.observe(v.cv);
 const figs={make:()=>{const m=delverMap([],1,[]),full=delverMap(AUG.map(a=>a.id),1,TOOLS.map(t=>t.id)),p=prep([{map:m}]),q=prep([{map:full}]);
@@ -1534,6 +1825,9 @@ const figs={make:()=>{const m=delverMap([],1,[]),full=delverMap(AUG.map(a=>a.id)
 new IntersectionObserver((es,o)=>{if(es.some(e=>e.isIntersecting)){o.disconnect();build(figs)}},{rootMargin:'600px 0px'}).observe($('figs'));
 
 const ro=new ResizeObserver(()=>{for(const v of views)if(v.sc)req(v)});ro.observe(document.body);
+// a new version of the page keeps the delver and the bag as they were
+const hot=self.claude?.hot;hot?.snapshot?.(()=>({H:{...H},bag,wake,been}));
+hot?.ready?.(d=>{if(!d)return;if(d.H&&Array.isArray(d.H.augs)){Object.assign(H,d.H);ui();rebuild()}if(d.bag&&Object.keys(IT).every(i=>d.bag[i])){bag=d.bag;lay()}if(BEEN[d.been]&&BEEN[d.been].w.includes(d.wake)){been=d.been;wake=d.wake;deathMap()}});
 }
 </script>
 </body>

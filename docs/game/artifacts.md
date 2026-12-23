@@ -98,7 +98,7 @@ Powers can still be tuned.
 | Heartwood | Hold the key to grip wood and roots, and hang under them; you heal slowly in the shaft's light | Rarity |
 | Brine Gills | Nothing to press: you breathe under water, and grown in you can dive into the brine | Rarity |
 | Swarm | Look at a crack too small to fit, hold the key, and you stream through it as voxels and re-form on the other side in about a second, pack and all | Rarity |
-| Hollow Chest | Nothing to press: a hole through your chest, and you carry a good deal more. The breath whistles through it, so what hunts by sound hears you when the wind blows | Blue |
+| Hollow Chest | Nothing to press: a hole through your chest, and your bag has a good many more slots. The breath whistles through it, so what hunts by sound hears you when the wind blows | Blue |
 | Passenger | Nothing to press: a small hooded head on your shoulder turns to look at artifacts nearby | Rarity |
 | Small Weather | Hold the key and mist gathers round you to hide in. In the heat it rains on you and cools you | Rarity |
 
@@ -115,7 +115,7 @@ Drawn at three stages under "New augments" in the mockups.
 | Spinneret | Hold the key at a surface: a line runs to it from your wrist and holds you | Rarity |
 | Tidal Blood | Nothing to press: light on the out-breath, heavy on the in-breath | Blue |
 | Feelers | Nothing to press: they bend toward the nearest living thing, through rock and in the dark | Rarity |
-| Hungry Pack | Throw it junk and it makes food. Unfed for a day, it starts on what you carry | Blue |
+| Hungry Pack | **Needs a new use:** it made food out of junk, and nobody eats any more. Idea: feed it junk and it grows more slots; unfed for a day, it starts on what you carry | Blue |
 | Moult | Tap the key to step out of a husk that hunters go for. A new skin takes a few minutes | Rarity |
 
 **Synergy ideas:** Spinneret + Floater Sacs (a long thread carries you on the out-breath); Boulder + Spring
@@ -137,6 +137,14 @@ Hollow Chest + Passenger (it moves in, and a face looks out of the hole).
   with things lying at the bottom. The way out is the way in: a small circle of light above you. It
   uses the same trick as the Hut: a space that isn't where its entrance is.
 
+### Given to everyone, or set down: decided
+
+- **The delver's helmet** (food and water) and **the relic bag** (no weight, only room): every delver has both from the start
+  ([`lore.md`](lore.md#what-every-delver-is-given)).
+- **The blood relic, portable.** Set it down at a camp and give it a drop of blood, and you can be made again there. It is bought or
+  found, takes 3 x 3 slots, takes the blood of anyone who interacts with it, and works only once it has taken root where it
+  stands ([`modes_and_death.md`](modes_and_death.md#the-blood-relic)).
+
 ### Cut
 
 Solid Shadow, Late Arm, Own Down, Afterimage, the Undoing Match and the endless staircase.
@@ -145,4 +153,4 @@ Solid Shadow, Late Arm, Own Down, Afterimage, the Undoing Match and the endless 
 
 - Whether the village leader or the store can tell you what an unknown artifact is, or buys it as a
   "?".
-- How rare each artifact is, what it is worth, and where it can be found.
+- How rare each artifact is, what it is worth, how many slots it takes, and where it can be found.

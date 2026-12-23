@@ -1,66 +1,70 @@
 # Inventory and UI
 
-Design intent; nothing here is built yet (roadmap Phases 3 and 9).
+Design intent; what is built is in [`roadmap.md`](roadmap.md). The bag's rules are Alex's decisions of 2026-12-22 and replace
+the earlier ones about weight. Drawn, with a bag to try, under "The bag" in [`mockups/delver.html`](mockups/delver.html).
 
 ## Principles
 
 - **Minimal HUD.** Information lives in the world, on the player model or in brief contextual
   cues, not in overlays.
-- **The player is the UI.** The backpack, its contents and anything hooked on are visible on
-  the character and change how it moves.
+- **The player is the UI.** What is worn, held and hooked on is visible on the character.
 - **UI is earned.** On-screen elements appear only when the player carries the item that
   provides them, which ties UI to exploration and knowledge.
 - **Perspective**: the player model must be visible (third person, or mirrors and reflections).
 - Optional accessibility settings (colour-blind modes, scaling) stay out of the way.
 
-## Inventory
+## The bag: decided
 
-- **Volume and weight, no grid.** The backpack has a volume capacity (50–200 units) and a
-  weight capacity (50–150 kg) that grow with bag upgrades. Items have a size and a weight.
-- **Physical items.** Every storable item has an inventory model with a hitbox. Holding a key
-  to inspect the bag lays its items out around the player, where they can be picked,
-  rearranged or dropped by pointing at them. Similar items merge into one bundle model.
-- **Dropped items** become persistent piles in the world.
+- **Room is the only limit.** The bag is a grid of slots, as in DayZ. Every item takes up a block of slots of its own size, and
+  bigger things take more. If it fits, it goes in.
+- **Nothing has a weight you have to think about.** No carrying limit, no slowing down, no tiredness from a load.
+- **The story's reason:** it is a delver's relic bag, and every delver is given one at the start. What is inside weighs nothing
+  ([`lore.md`](lore.md#what-every-delver-is-given)).
+- **NPC delvers have the same bag,** with the same slots and real things in it.
 
-### Encumbrance
+So the question on the way up is what to leave behind, not how slowly to walk.
 
-| Load | Effect |
+## The bag: proposed details
+
+- **Size:** 8 slots wide and 10 high to begin with. Whether a bigger one can be bought or found is open.
+- **Items can be turned** a quarter round to fit, and moved about freely. Packing well is a small skill of its own.
+- **Shapes are plain rectangles,** so what fits can be seen at a glance.
+- **Small things of one kind share a slot,** up to a number.
+- **The bag on the back swells** with how full it is. That is only looks.
+
+| Size in slots | Such as |
 |---|---|
-| Light (< 50%) | +10% speed, less noise, upright posture and quick steps |
-| Balanced (50–80%) | No effect; the bag looks comfortably full |
-| Overburdened (> 80%) | −20 to −50% speed, +50% stamina on climbs, hunched posture and a wobbling bag; staying overburdened causes fatigue (slow health drain, cured by resting at a camp) |
+| 1 x 1 | The Nail, a compass, chalk |
+| 1 x 2 | Jar of Quiet, Rock-sight Lantern |
+| 2 x 2 | Endless Rope, Upward Bucket |
+| 1 x 4 | Joint Pick, Breath Anchor |
+| 3 x 3 | A portable blood relic, a folded greatcoat |
+| 3 x 6 | Half a Door |
 
-- Encumbrance drains stamina on climbs and runs and raises fall damage.
-- On a long climb an overburdened load wears the player out quickly, pushing them to drop items
-  or rest on ledges.
-- Terrain matters: the breath's wind in the Throat sways a heavy bag; in Oceania light loads
-  float and heavy ones drag.
+## Worn, held and hooked
 
-### The bag on the player model
+The screen shows the delver on one side, with a place for each thing worn, and the bag's grid on the other, as in the pictures Alex sent.
 
-- The backpack's size and shape follow its contents and upgrades: a small pouch for light
-  loads, a bulging rucksack when heavy.
-- **Protruding items**: long items (poles, sticks) stick out. They can snag in narrow caves
-  (slower, may break) but are quick to draw.
-- **Hooks**: carabiners and straps hang tools, lights or sub-bags outside the bag. Start with 2
-  hook slots, up to 6, each with a size limit. Hooked items sway with movement and can unbalance
-  the player on steep ground. They work while hooked (a hooked light orb lights the
-  surroundings from where it hangs) but are exposed: creatures can damage or steal them, and
-  they rust in water unless waterproofed.
-- **Synergies**: a glider hooked to a pole allows pole-vault glides; too many hooked items add
-  noise and visibility. Artifacts such as a "Weight Balancer" can make a load count as light.
+| Place | What goes there |
+|---|---|
+| Helmet | The delver's helmet. Always on ([`lore.md`](lore.md#what-every-delver-is-given)) |
+| Over the helmet | Hood, hat, crest |
+| Over the body | Coat, robe, mantle, plates: what hides augments, or doesn't ([`character_design.md`](character_design.md#worn-over-the-augments)) |
+| Hands | What is being used |
+| Hooks | Tools hung on the outside: 2 to begin with, up to 6 |
 
-### Bags, camps and death
+- **Hooked tools work from where they hang** (a hooked lantern lights the way) and take no room in the bag, but everyone can see
+  them, and creatures and thieves can reach them.
+- **Pockets (proposed):** as in DayZ, a coat may have a few slots of its own. A big coat then costs nothing to carry, and
+  taking it off means emptying it.
+- **Augments are not in the inventory.** They are body, and can't be taken off.
 
-- Bags are crafted from abyss materials (deeper hides for waterproofing, relics for weight
-  reduction) and upgraded with straps, hooks and reinforced seams (−20 to −40% encumbrance
-  penalty).
-- Packing techniques learned through the journal reduce volume (compressing blocks into bundles,
-  about −30%).
-- **Camps**: craft a temporary shelter to reorganise safely and rest (double stamina
-  regeneration). A visible bag attracts scavengers. In co-op, players trade hooked items there.
-- **On death** the bag drops as a persistent object with its protruding items. Carrying a
-  recovered bag stacks its load on top of your own.
+## Things in the world
+
+- **Anything lying about can be picked up and looked at:** things on tables, shelves and stalls, and what is in crates. Looking at
+  one turns it in the hands before it is packed.
+- **Dropped items** stay in the world where they fell.
+- **On death,** in both modes, everything in the bag, in the hands and on the hooks stays with the body. Going back for it means having room for it.
 
 ## Conditional UI
 
@@ -79,9 +83,10 @@ When shown, elements are diegetic: projections from the artifact or markings on 
 subtle sound or particle effect when one unlocks. In co-op, a shared element (group health)
 appears for everyone if one player carries its item.
 
-## Balance notes
+The map of places to come back at ([`modes_and_death.md`](modes_and_death.md#choosing-where)) is the exception: everyone sees it when they die.
 
-- Shallow layers have common items and forgiving loads that teach the system; deep layers
-  demand optimised loads.
-- Heavy loads bring home more artifacts per run but risk failed ascents.
-- Bag morphing and hanging items use cheap skeletal animation, so they cost little frame time.
+## Open
+
+- The bag's size, and whether it can grow.
+- Pockets in worn things, and how many.
+- How many small things share a slot.
