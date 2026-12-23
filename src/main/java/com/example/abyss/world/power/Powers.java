@@ -97,6 +97,16 @@ public final class Powers {
         debris = new Debris(world, air, this::settle);
     }
 
+    /** Somebody else changed a block: tells whoever is told of what powers change. */
+    public void changed(int x, int y, int z) {
+        changed.at(x, y, z);
+    }
+
+    /** Growth keeps off where somebody sees to the place. */
+    public void keepOff(Regrowth.Occupied where) {
+        regrowth.keepOff(where);
+    }
+
     /** Lets rubble that leaves the loaded world go on falling. */
     public void setFar(FarBlocks far) {
         debris.setFar(far);
@@ -335,6 +345,42 @@ public final class Powers {
     public void putBack() {
         if (!carried.isEmpty()) {
             place(fromX, fromY, fromZ);
+        }
+    }
+
+    /** Tears the boulder round a block loose, to be carried. False if there is none. */
+    public boolean liftAt(int x, int y, int z) {
+        if (carried.isEmpty() && isMatter(world.getBlock(x, y, z))) {
+            lift(x, y, z);
+        }
+        return !carried.isEmpty();
+    }
+
+    /** Lets go of the boulder being carried: it comes apart and falls. */
+    public void letGo() {
+        for (Carried c : carried) {
+            debris.add(Debris.Kind.RUBBLE, c.type, heldX + c.dx + 0.5, heldY + c.dy + 0.5, heldZ + c.dz + 0.5, spread() * 0.3f, 0, spread() * 0.3f);
+        }
+        carried.clear();
+    }
+
+    /** Breaks off one block, with chips and dust flying: what a blow with a good tool does. False if there is nothing to break. */
+    public boolean chip(int x, int y, int z) {
+        if (!isMatter(world.getBlock(x, y, z)) || world.getBlock(x, y, z) == VoxelType.CORE.id()) {
+            return false;
+        }
+        debris.openness(openAt(x, y, z));
+        breakAt(x, y, z, 8);
+        return true;
+    }
+
+    /** A few chips off a block that holds. */
+    public void spark(int x, int y, int z, double px, double py, double pz) {
+        VoxelType type = typeAt(x, y, z);
+        if (isMatter(type.id())) {
+            for (int i = 0; i < 4; i++) {
+                debris.add(i == 0 ? Debris.Kind.CHIP : Debris.Kind.DUST, type, px, py, pz, spread() * 0.4f, 1.5f * random.nextFloat(), spread() * 0.4f);
+            }
         }
     }
 

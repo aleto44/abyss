@@ -40,6 +40,19 @@ public final class World {
         this.age = age;
     }
 
+    /** Every change kept, or null if none are. */
+    public WorldEdits edits() {
+        return edits;
+    }
+
+    /** Puts a block back as it was made, and forgets it was ever anything else. In a chunk that isn't loaded that is enough. */
+    public void restore(int wx, int wy, int wz, VoxelType type, byte[] cubes) {
+        change(wx, wy, wz, type, cubes, WorldEdits.BY_HAND, age.getAsDouble());
+        if (edits != null) {
+            edits.forget(wx, wy, wz);
+        }
+    }
+
     /** The world's age, in seconds of play. */
     public double age() {
         return age.getAsDouble();

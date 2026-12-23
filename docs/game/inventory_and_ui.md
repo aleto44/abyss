@@ -1,6 +1,6 @@
 # Inventory and UI
 
-Design intent; what is built is in [`roadmap.md`](roadmap.md). The bag's rules are Alex's decisions of 2026-12-22 and replace
+Design intent (roadmap Phases 3 and 9). What of it is built is in [Built](#built). The bag's rules are Alex's decisions of 2026-12-22 and replace
 the earlier ones about weight. Drawn, with a bag to try, under "The bag" in [`mockups/delver.html`](mockups/delver.html).
 
 ## Principles
@@ -71,6 +71,38 @@ your own arm was broken. What the states are and what they do is in [`injuries.m
   one turns it in the hands before it is packed.
 - **Dropped items** stay in the world where they fell.
 - **On death,** in both modes, everything in the bag, in the hands and on the hooks stays with the body. Going back for it means having room for it.
+
+## Built
+
+Since 2026-12-22. Your hands hold one thing; the rest is in the bag or on two hooks outside it.
+
+- **A grid of slots.** The bag is 8 slots wide and 10 high, 14 with a Hollow Chest. Each thing takes a block of its own size (a nail 1 × 1, a coil of rope 3 × 3, a crate 5 × 5) and may lie
+  turned. Small things lie in stacks, with their number: 20 arrows, 10 letters, quills, candles or apples, 5 dressings, loaves, cheeses or small finds, 3 bottles or fish. What is stolen doesn't stack with what isn't. Nothing weighs anything and no load slows you down: what finds a place goes in. Money has a purse of its own.
+  The pack on your back is as big as what is in it, and what hangs on the hooks is seen there.
+- **Laying it out.** Tab opens the bag in the air round you: its slots on your right, your hands, the two hooks and the places for clothes on your left, both turned in towards you. They stand upright in the
+  world as you do and trail a little behind when you move. In third person you stand between them; through your own eyes a small one of you does. What a shop has hangs on your right, a chest on your left. The view stays
+  as it is, first person or third, and the mouse is a pointer. You can walk and jump meanwhile, but not look round until it is closed (Esc, Tab or E). The left button takes a thing up, all of its stack, and lays
+  it down; dragging does the same. The right button takes half a stack, or lays down one of what the pointer carries; on a single thing it puts clothes on, hangs a tool or a utility artifact on a hook, or takes
+  the thing in hand. R turns it. Over another thing the two change places. What can't lie where you let go of it goes back.
+- **Dropping.** G drops what your hands hold; with the bag open, what the pointer carries or is on. So does letting go of a thing outside everything that is open.
+- **Chests and pockets** open the same way, with your bag beside them, and close when you walk three blocks away. Shift and a click moves a thing straight across, as much of it as fits: into the bag, else onto
+  a hook, else into empty hands. Taking something out of a chest that isn't yours is a theft once it is with you, not while the pointer only holds it over the chest.
+- **Clothes.** One thing goes over the helmet (hood, wide hat, tall cowl, crest) and one over the body (greatcoat, robe, hide mantle, half cape). They cover what has grown into you, which works all the same;
+  what glows shows at the seams. The outfitter sells them, the finer ones one at a time.
+- **No eating or drinking.** The helmet every delver wears sees to that. Bread is something people of the town want.
+- **Everything is a thing.** What you drop or set down stays there, falls if the ground goes, and is saved. Loads too big for a bag (a
+  crate, boards, a sack) are carried in both arms.
+- **Looking closely.** Hold X to turn over what you hold.
+- **Other people have the same.** What somebody carries is in their hands, and goes on the ground or to you when they lose it. In their pockets are some coins and
+  what goes with their work.
+- **What opens:** crates, barrels, shelves and chests, in every building; what lies on tables; the piles between the trades; the goods on the
+  stalls. A chest you emptied has something in it again after three days, a table after one. Whose something is, is said when you look at it.
+- **On screen** there is one line for what you look at and one for what your hands do, your health only when you are hurt, and what the town
+  wants of you. The Depth Meter's reading shows when you hold it or it hangs on a hook.
+
+Keys are in the [project README](../../README.md).
+
+Not built: stamina, fatigue, things that stick out and snag, hooks beyond two, a pouch for building material, camps, things lost to water or creatures, taking the clothes off somebody else.
 
 ## Conditional UI
 

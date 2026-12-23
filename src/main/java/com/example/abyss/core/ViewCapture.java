@@ -12,6 +12,7 @@ import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.gen.island.Waterfalls;
 import com.example.abyss.entity.Player;
+import com.example.abyss.item.Finds;
 import com.example.abyss.life.Life;
 import com.example.abyss.render.RenderStats;
 import com.example.abyss.world.chunk.Chunk;
@@ -61,7 +62,13 @@ final class ViewCapture {
          * Free, by someone at their work: x is how far in front of them, y how high over their feet, z how far to their right.
          * Who it is comes from the name: life-with-carter-2 is the second of them.
          */
-        WITH
+        WITH,
+        /** Free, a few steps from an artifact lying in the abyss: the one nearest to (x, y, z). */
+        FIND,
+        /** As {@link #EYE}, with something in the hands or the bag laid out: which comes from the name ({@link PlayMode#scene}). */
+        HANDS,
+        /** Something between the player and the town, seen with their eyes, after what led to it ({@link TownScenes}). */
+        MEET
     }
 
     /**
@@ -130,6 +137,17 @@ final class ViewCapture {
                 new View("player-eye-blocks", 1613, -6530, 1150, 225, 8, Kind.EYE),
                 new View("player-third-blocks", 1640, -6530, 1096, 225, 8, Kind.THIRD),
                 new View("player-third-pile", 1596, -6530, 1140, 300, 12, Kind.THIRD),
+                new View("find-edge", 300, -430, 800, 0, 0, Kind.FIND),
+                new View("find-forest", 0, -1100, 300, 0, 0, Kind.FIND),
+                new View("find-gardens", 300, -2000, 0, 0, 0, Kind.FIND),
+                new View("find-splinters", -1900, -6150, 1900, 0, 0, Kind.FIND),
+                new View("find-boiler", 0, -11900, -650, 0, 0, Kind.FIND),
+                new View("hands-lantern", 0, -436, 870, 30, -4, Kind.HANDS),
+                new View("hands-pick", 0, -436, 870, 200, -4, Kind.HANDS),
+                new View("hands-crate", 0, -436, 870, 30, -4, Kind.HANDS),
+                new View("hands-close", 0, -436, 870, 30, -4, Kind.HANDS),
+                new View("hands-bag", 0, -436, 870, 30, -8, Kind.HANDS),
+                new View("hands-behind", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("cloud-gorge", 1950, -6480, 0, 0, -38),
                 new View("splinters-mountain", -2200, -6000, -900, 22, 6),
                 new View("splinters-stump", -205, -5880, 600, 290, -24),
@@ -164,6 +182,7 @@ final class ViewCapture {
                 new View("source-core", 0, -12520, -240, 90, -12)));
         waterViews(views);
         views.addAll(townViews());
+        views.addAll(TownScenes.views());
         return views;
     }
 
@@ -537,8 +556,11 @@ final class ViewCapture {
     /** The current view's player feet (for EYE and THIRD views), found once per view. */
     private float[] feet;
     private int feetIndex = -1;
+    /** How far a view that has to be played has come: gone to, played. */
+    private int met;
     private ProceduralGenerator generator;
     private Life life;
+    private Finds finds;
     private final Map<Long, VoxelData> chunks = new HashMap<>();
     private float elapsed;
     private int stableFrames;
@@ -567,6 +589,72 @@ final class ViewCapture {
             return null;
         }
         return new float[] {feet[0], feet[1], feet[2], view.yaw() + 180f};
+    }
+
+    /** What has to be in the hands, or null. */
+    String scene() {
+        return views.get(index).kind() == Kind.HANDS ? views.get(index).name() : null;
+    }
+
+    /** Where the current view's player stands, or null when it has none. */
+    float[] stands() {
+        return views.get(index).kind() == Kind.FREE || feetIndex != index ? null : feet;
+    }
+
+    /** What lies about to be looked at in {@link Kind#FIND} views. */
+    void useFinds(Finds finds) {
+        this.finds = finds;
+    }
+
+    /** A view of a find, from where one stands free and can see it. */
+    private View found(View view) {
+        Finds.Find f = finds.nearest(view.x(), view.y(), view.z(), 7, i -> i.kind().artifact());
+        if (f == null) {
+            System.out.printf("[capture] %s: nothing lies there%n", view.name());
+            return new View(view.name(), view.x(), view.y(), view.z(), 0, 0);
+        }
+        System.out.printf(Locale.ROOT, "[capture] %s: %s at %.0f %.0f %.0f%n", view.name(), f.kind(), f.x(), f.y(), f.z());
+        List<View> out = new ArrayList<>();
+        for (double away = 2.6; away > 1; away -= 0.8) {
+            for (int k = 0; k < 16; k++) {
+                double a = k * Math.PI / 8;
+                boolean free = true;
+                for (double t = 0.15; t <= 1.15 && free; t += 0.05) {
+                    for (int side = -1; side <= 1; side++) {
+                        double w = side * (0.25 + 0.3 * t);
+                        free &= !solid((int) Math.floor(f.x() + Math.cos(a) * away * t - Math.sin(a) * w), (int) Math.floor(f.y() + 0.3 + 0.95 * t),
+                                (int) Math.floor(f.z() + Math.sin(a) * away * t + Math.cos(a) * w));
+                    }
+                }
+                if (free) {
+                    look(out, view.name(), f.x() + Math.cos(a) * away, f.y() + 1.25, f.z() + Math.sin(a) * away, f.x(), f.y() + 0.35, f.z(), view.time());
+                    return out.getFirst();
+                }
+            }
+        }
+        look(out, view.name(), f.x() + 0.6, f.y() + 1.6, f.z(), f.x(), f.y() + 0.3, f.z(), view.time());
+        return out.getFirst();
+    }
+
+    /** The {@link Kind#MEET} view that is still to be gone to, or still to be played, or null; {@link #put} says it is. */
+    View meets() {
+        return views.get(index).kind() == Kind.MEET && met < 2 ? views.get(index) : null;
+    }
+
+    boolean gone() {
+        return met == 1;
+    }
+
+    void put(View view) {
+        views.set(index, view);
+        met++;
+        elapsed = 0;
+        stableFrames = 0;
+    }
+
+    /** Whether what is drawn over the scene belongs in the picture. */
+    boolean words() {
+        return views.get(index).kind() == Kind.MEET;
     }
 
     /** The feet of the figure to draw in the current view, or null when there is none. */
@@ -609,10 +697,13 @@ final class ViewCapture {
         if (views.get(index).kind() == Kind.WITH && life != null && life.ready()) {
             views.set(index, met(views.get(index)));
         }
+        if (views.get(index).kind() == Kind.FIND) {
+            views.set(index, found(views.get(index)));
+        }
         View view = views.get(index);
         player.flying = true;
         player.noclip = true;
-        if (view.kind() == Kind.FREE) {
+        if (view.kind() == Kind.FREE || view.kind() == Kind.MEET) {
             player.teleport(view.x(), view.y(), view.z());
         } else if (view.kind() == Kind.WITH) {
             player.teleport(0, 200, 0); // until they are there
@@ -621,7 +712,7 @@ final class ViewCapture {
                 feet = ground(view);
                 feetIndex = index;
             }
-            if (view.kind() == Kind.EYE) {
+            if (view.kind() == Kind.EYE || view.kind() == Kind.HANDS) {
                 player.teleport(feet[0], feet[1], feet[2]);
             } else {
                 double yaw = Math.toRadians(view.yaw());
@@ -712,6 +803,7 @@ final class ViewCapture {
         System.out.println("[capture] " + line);
         report.add(line);
         index++;
+        met = 0;
         chunks.clear();
         elapsed = 0;
         stableFrames = 0;

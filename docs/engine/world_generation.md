@@ -190,7 +190,8 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
     (`Buildings.legs`, a model as tall as the fall) kept beside the sites; a home more than 5 above it is left out.
     `Layout` steers buildings away from both.
   - `Buildings` draws each kind as a `Model`: an array of quarter-block cubes, with its hollow parts marked so they
-    clear the ground. Models are shared by all buildings of a kind, age and variant.
+    clear the ground. Models are shared by all buildings of a kind, age and variant. Furniture that holds something (crates, barrels, shelves,
+    tables, chests, the leader's hoards) is noted as it is drawn (`Buildings.Store`), so new furniture needs a `m.store(...)` to be opened.
   - `Road` is the path from the end of one Port Road to the other, for people and hand carts: 3 blocks wide, bare earth.
     Within 88 blocks of the rough line it searches 6-block cells in 16 directions, so that a turn costs something and
     steep ground is climbed in hairpins. Its height is then kept to at most 0.3 a block, or up to 0.46 where the
@@ -207,7 +208,7 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
     ground first, then sounded block by block for room for the platforms, the ropes and the cars, sampled every 0.7 blocks. The best 260
     are kept, and the set of up to three is chosen from them together: one by one, the first took the spot that left no room for
     others. How far apart they land counts most. It draws both platforms, and its path is a `Road` to the nearest street.
-  - `TownMap` is what `life/` reads: every building with its floor and which way it faces, the streets, paths, lifts and stations.
+  - `TownMap` is what `life/` reads: every building with its floor and which way it faces, what furniture holds something (`Fixture`), the streets, paths, lifts and stations.
   - Where one street comes in on another's bridge, the rail is left open there (`TownGround.openRails`).
   - `Town` stamps all of it into chunks and into distant voxels. Distant houses are solid; in 2- and 4-block voxels they are
     `FINE`, and a roof on posts is not filled (`Model.hollow`). From 4 cubes up, a voxel's material is picked by its share of the wall, so frames and windows neither

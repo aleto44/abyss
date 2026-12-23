@@ -1,0 +1,745 @@
+package com.example.abyss.play;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Align;
+import com.example.abyss.entity.Gifts;
+import com.example.abyss.entity.Player;
+import com.example.abyss.item.Bag;
+import com.example.abyss.item.Device;
+import com.example.abyss.item.Finds;
+import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
+import com.example.abyss.item.Loose;
+import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Affine;
+import com.example.abyss.life.Folk;
+import com.example.abyss.life.Life;
+import com.example.abyss.life.Marks;
+import com.example.abyss.life.Outfit;
+import com.example.abyss.life.Person;
+import com.example.abyss.life.Puppet;
+import com.example.abyss.life.Stage;
+import com.example.abyss.life.Stance;
+import com.example.abyss.life.Things;
+import com.example.abyss.life.Water;
+
+import com.example.abyss.render.Camera;
+
+import java.util.EnumMap;
+import java.util.Map;
+
+/** Shows what a player holds, wears, sees lying about and has laid out before them ({@link Play}). Only reads; main thread only. */
+public final class PlayView {
+
+    private static final float SEEN = 95;
+    private static final float MARKED = 42;
+    /** Something this many times its own size away is a dot, and left out. */
+    private static final float DOT = 170;
+    /** How bright what is laid out is at the least, in the dark of the abyss as in a house. */
+    private static final float READABLE = 0.9f;
+    /** Seen through their own eyes, what is open hangs so many blocks before them. */
+    private static final float BEFORE = 3.5f;
+    /** What is open trails behind them by so many seconds' way, and by so many blocks at most. */
+    private static final float TRAILS = 0.045f;
+    private static final float TRAILS_MOST = 0.3f;
+    /** How wide the lines beside the pointer are at most, in pixels. */
+    private static final float TIP = 340;
+
+    private final Play play;
+    private final Marks marks = new Marks();
+    private final Puppet puppet = new Puppet();
+    private final Stance stance = new Stance();
+    private final Affine[] one = {new Affine()};
+    private final Vector3 at = new Vector3();
+    private final GlyphLayout layout = new GlyphLayout();
+    private final Matrix4 plane = new Matrix4();
+    /** Where what is open hangs, how far it has come out, and how far it trails behind them. */
+    private final Hang hang = new Hang();
+    private float out;
+    private final Vector3 trail = new Vector3();
+    private final Vector3 point = new Vector3();
+    private float open = 1;
+    private int sinceOpen;
+    private double seconds;
+    private float close;
+
+    public PlayView(Play play) {
+        this.play = play;
+    }
+
+    // ------------------------------------------------------------------ in the world
+
+    /**
+     * Puts everything on the stage.
+     *
+     * @param from   where it is seen from
+     * @param time   the time to draw at
+     * @param feet   the player's, between the last tick and this one
+     * @param third  whether they are seen from outside
+     */
+    public void show(Stage stage, Camera from, double time, Vector3 eye, double feetX, double feetY, double feetZ, float alpha, float dt, boolean third) {
+        Vector3 camera = from.position;
+        seconds += dt;
+        world(stage, camera, time);
+        dress();
+        if (sinceOpen-- <= 0) {
+            sinceOpen = 15;
+            open = Life.open(play.world, feetX, feetY, feetZ);
+        }
+        close += ((play.examining && play.own.hand != null ? 1 : 0) - close) * Math.min(1, dt * 12);
+        if (third) {
+            outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), alpha);
+        } else {
+            inside(stage, alpha, eye);
+        }
+        spread(stage, from, time, third, dt, (float) (feetY + Player.HEIGHT / 2 - camera.y), (float) (feetX - camera.x), (float) (feetZ - camera.z));
+        Player p = play.player;
+        if (play.mist.on) {
+            mist(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), time);
+        }
+        if (p.gifts.way == Gifts.Way.STREAM) {
+            mist(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), time * 5);
+        }
+    }
+
+    /** The player as they are, standing somewhere with what is in their hands: for pictures. */
+    public void stand(Stage stage, Vector3 camera, double x, double y, double z, float yaw, float t) {
+        settle();
+        Stance s = new Stance();
+        s.yaw = yaw;
+        s.t = t;
+        puppet.show(stage, s, play.own.hand, play.own.hooks, (float) (x - camera.x), (float) (y - camera.y), (float) (z - camera.z), Life.open(play.world, x, y, z));
+    }
+
+    /** What lies about and is set up. */
+    public void world(Stage stage, Vector3 camera, double time) {
+        for (Loose l : play.lying.all()) {
+            float x = (float) (l.lerpX(1) - camera.x);
+            float y = (float) (l.lerpY(1) - camera.y);
+            float z = (float) (l.lerpZ(1) - camera.z);
+            lying(stage, l.item.kind(), x, y, z, l.yaw, time, System.identityHashCode(l) & 0xFFF, l.x, l.y, l.z);
+        }
+        for (Finds.Find f : play.near) {
+            lying(stage, f.kind(), (float) (f.x() - camera.x), (float) (f.y() - camera.y), (float) (f.z() - camera.z), f.yaw(), time, (int) f.key() & 0xFFF, f.x(), f.y(), f.z());
+        }
+        if (play.town != null) {
+            for (Town.Laid l : play.town.laid()) {
+                lying(stage, l.item().kind(), (float) (l.x() - camera.x), (float) (l.y() - camera.y), (float) (l.z() - camera.z), l.yaw(), time, l.nr() * 97, l.x(), l.y(), l.z());
+            }
+        }
+        for (Device d : play.devices) {
+            float x = (float) (d.x - camera.x);
+            float y = (float) (d.y - camera.y);
+            float z = (float) (d.z - camera.z);
+            Things.Thing t = Things.of(d.kind());
+            float away = (float) Math.sqrt(x * x + y * y + z * z);
+            switch (d.kind()) {
+                case ENDLESS_ROPE -> Water.rope(stage, x, y + 0.05f, (float) (d.extent - camera.y), z, 1);
+                case UPWARD_BUCKET -> Water.column(stage, x, (float) (d.extent - camera.y), y, z, time, 1);
+                case NAIL -> {
+                    if (away < SEEN) {
+                        // Its head out, its point in.
+                        one[0].stand(x, y, z, d.yaw, Puppet.UNIT * 1.6f).pitch((float) Math.PI / 2);
+                        stage.add(t.figure(), t.figure().colours(), lod(away), one, 1, x, y, z, 1);
+                        marks.show(stage, Kind.NAIL, true, time, 77, x, y, z, 0.3f, 1, 1);
+                    }
+                }
+                default -> {
+                    if (away < SEEN) {
+                        t.lie(one[0], x, y, z, d.yaw, 1);
+                        stage.add(t.figure(), t.figure().colours(), lod(away), one, open(d.x, d.y, d.z), x, y + t.reach(), z, t.reach() * 1.8f);
+                    }
+                }
+            }
+        }
+    }
+
+    private float open(double x, double y, double z) {
+        return Life.open(play.world, x, y, z);
+    }
+
+    private static int lod(float away) {
+        return away < 8 ? 0 : away < 24 ? 1 : 2;
+    }
+
+    private void lying(Stage stage, Kind k, float x, float y, float z, float yaw, double time, int salt, double wx, double wy, double wz) {
+        float d2 = x * x + y * y + z * z;
+        if (d2 > SEEN * SEEN) {
+            return;
+        }
+        float away = (float) Math.sqrt(d2);
+        Things.Thing t = Things.of(k);
+        float light = away < MARKED ? open(wx, wy, wz) : 1;
+        if (away < t.reach() * DOT) {
+            t.lie(one[0], x, y, z, yaw, 1);
+            stage.add(t.figure(), t.figure().colours(), lod(away), one, light, x, y, z, t.reach() * 2 + 0.1f);
+        }
+        if (away < MARKED) {
+            marks.show(stage, k, play.own.knows(k), time, salt, x, y, z, (float) t.size()[1], light, 1);
+        }
+    }
+
+    // ------------------------------------------------------------------ the player
+
+    private void dress() {
+        Map<Kind, Float> grown = new EnumMap<>(Kind.class);
+        for (Kind k : play.own.worn()) {
+            grown.put(k, play.own.growth(k, play.air.age()));
+        }
+        puppet.wear(Outfit.player(grown, Math.clamp(play.own.bag.full(), 0.15f, 1), play.own.clothed(Kind.Part.HEAD), play.own.clothed(Kind.Part.BODY)));
+    }
+
+    /** Makes sure the player looks as they should at once: for pictures. */
+    public void settle() {
+        dress();
+        puppet.now();
+        dress();
+        puppet.now();
+    }
+
+    /** At once as far up before the eyes as it goes, or down. */
+    public void close(boolean up) {
+        close = up ? 1 : 0;
+    }
+
+    private float blow() {
+        return play.swung < play.swing ? play.swung / play.swing : -1;
+    }
+
+    private void outside(Stage stage, float x, float y, float z, float alpha) {
+        Player p = play.player;
+        stance.yaw = (float) Math.toRadians(p.yaw);
+        stance.nod = (float) Math.toRadians(-p.pitch) * 0.55f;
+        stance.t = (float) seconds;
+        // The two count a stride alike: left foot forward at a quarter turn.
+        stance.step = p.stridePhase(alpha);
+        stance.pace = Math.min(1.25f, p.strideAmount(alpha) * 0.75f);
+        stance.blow = blow();
+        stance.chest = Math.min(1, play.putting * 1.6f);
+        stance.close = close;
+        stance.way = switch (p.gifts.way) {
+            case CLIMB -> Stance.Way.CLIMB;
+            case CLING -> Stance.Way.CLING;
+            case GLIDE -> Stance.Way.GLIDE;
+            case FLOAT, STREAM -> Stance.Way.AIR;
+            case FOOT -> p.submerged > 0.45f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
+        };
+        if (stance.way == Stance.Way.CLIMB || stance.way == Stance.Way.CLING) {
+            stance.step = (float) (p.lerpY(alpha) * 3.4);
+            if (stance.way == Stance.Way.CLING && (p.gifts.wallX != 0 || p.gifts.wallZ != 0)) {
+                stance.yaw = (float) Math.atan2(p.gifts.wallZ, p.gifts.wallX);
+            }
+        }
+        puppet.show(stage, stance, play.own.hand, play.own.hooks, x, y, z, open);
+    }
+
+    private void inside(Stage stage, float alpha, Vector3 eye) {
+        Player p = play.player;
+        puppet.arms(stage, play.own.hand, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), p.bobSide(alpha) * 0.5f, -p.bobUp(alpha) * 0.4f,
+                blow(), Math.min(1, play.putting * 1.6f), close, (float) seconds * 0.7f, open);
+    }
+
+    /** A drift of pale cubes all round somebody. */
+    private void mist(Stage stage, float x, float y, float z, double time) {
+        for (int i = 0; i < 5; i++) {
+            float a = i * 1.257f + (float) time * 0.12f;
+            marks.cloud(stage, time + i * 0.6, 400 + i, x + 0.9f * (float) Math.cos(a), y + 0.2f, z + 0.9f * (float) Math.sin(a), 1.9f, open);
+        }
+        marks.cloud(stage, time, 410, x, y + 0.3f, z, 1.8f, open);
+    }
+
+    // ------------------------------------------------------------------ what is laid out
+
+    private void spread(Stage stage, Camera camera, double time, boolean third, float dt, float y, float x, float z) {
+        Spread s = play.spread;
+        if (s == null) {
+            hang.down();
+            out = 0;
+            trail.setZero();
+            return;
+        }
+        // It hangs round the middle of them, a little behind when they move, and never quite still. In a picture it is all the way out at once.
+        out = dt == 0 ? 1 : Math.min(1, out + dt * 7);
+        Player p = play.player;
+        at.set(p.vx, p.vy, p.vz).scl(-TRAILS).limit(TRAILS_MOST);
+        trail.lerp(at, Math.min(1, dt * 7));
+        if (third) {
+            at.set(x, y, z);
+        } else {
+            at.set(camera.direction).scl(BEFORE);
+        }
+        at.add(trail);
+        at.y += 0.02f * (float) Math.sin(seconds * 1.6);
+        hang.place(camera, at, 0.4f + 0.6f * out * (2 - out));
+        stage.light(READABLE);
+        laid(stage, s, time, third);
+        stage.light(0);
+    }
+
+    /** Puts the pointer where the mouse is on what is open: so many half heights of the screen to the right of its middle, and down from it. */
+    public void point(double x, double y) {
+        if (hang.hangs()) {
+            double[] to = hang.point(x, y);
+            play.point(to[0], to[1]);
+        }
+    }
+
+    private void laid(Stage stage, Spread s, double time, boolean third) {
+        Object on = play.aim == null ? null : play.aim.of() instanceof Spread.Cell c ? c.under() : play.aim.of();
+        for (Spread.Slot slot : s.slots) {
+            slot(stage, slot, on == slot, time);
+        }
+        Item held = play.own.lifted;
+        if (held != null) {
+            // It goes with the pointer, over everything else.
+            stack(stage, held, (float) s.u, (float) s.v, 1.6f, held.kind().wide, held.kind().high, play.turned, 0.22f, time);
+        }
+        if (s.of == Spread.Of.OWN && !third) {
+            // They themselves, small: from outside they are seen as it is.
+            Vector3 feet = hang.on(point, Play.SHOWN[0], Play.SHOWN[1]);
+            float x = feet.x;
+            float y = feet.y;
+            float z = feet.z;
+            Stance still = new Stance();
+            still.yaw = (float) (Math.atan2(hang.level[0], -hang.level[2]) + 0.75 * Math.sin(seconds * 0.6));
+            still.t = (float) seconds;
+            int from = stage.jointCount();
+            puppet.show(stage, still, play.own.hand, play.own.hooks, x, y, z, 1);
+            stage.shrink(from, x, y, z, (float) (Play.SHOWN[2] * hang.cell / 1.86), hang.level, hang.up);
+        }
+    }
+
+    /** One of the things where it lies: it rocks when the pointer is on it. */
+    private void slot(Stage stage, Spread.Slot slot, boolean on, double time) {
+        Kind k = slot.item().kind();
+        float lean = on ? 0.55f * (float) Math.sin(seconds * 3) : 0.22f;
+        boolean turned = slot.place() != null && slot.place().turned();
+        // As big as it is in the bag, or as goes into its place.
+        double wide = turned ? k.high : k.wide;
+        double high = turned ? k.wide : k.high;
+        float fit = (float) Math.min(1, Math.min(slot.wide() / wide, (slot.high() - (slot.price() >= 0 ? 0.5 : 0)) / high));
+        stack(stage, slot.item(), (float) (slot.u() + slot.wide() / 2), (float) (slot.v() + slot.high() / 2 - (slot.price() >= 0 ? 0.25 : 0)), on ? 0.9f : 0.4f, k.wide * fit, k.high * fit, turned, lean, time);
+    }
+
+    /** Something round a point, up to four of it a little apart if it is a stack. {@code wide} and {@code high} are in slots, before it is turned. */
+    private void stack(Stage stage, Item i, float u, float v, float out, float wide, float high, boolean turned, float lean, double time) {
+        int shown = i.many() && !i.kind().heaps() ? Math.min(4, i.count()) : 1;
+        float less = shown > 1 ? 0.72f : 1;
+        for (int nr = 0; nr < shown; nr++) {
+            float du = shown == 1 ? 0 : ((nr & 1) - 0.5f) * 0.3f * (turned ? high : wide);
+            float dv = shown == 1 ? 0 : ((nr >> 1) - (shown > 2 ? 0.5f : 0)) * 0.3f * (turned ? wide : high);
+            in(stage, i.kind(), u + du, v + dv, out, wide * less, high * less, turned, lean, time);
+        }
+    }
+
+    /** Shows something in the slots round a point, so many slots out from it towards the eyes, where it looks to be over that very point. */
+    private void in(Stage stage, Kind k, float u, float v, float out, float wide, float high, boolean turned, float lean, double time) {
+        Vector3 p = hang.on(point, u, v);
+        float closer = hang.nearer(p, u, out);
+        float[] up = hang.up;
+        float x = p.x * closer;
+        float y = p.y * closer;
+        float z = p.z * closer;
+        float side = hang.cell * closer;
+        Things.Thing t = Things.of(k);
+        t.slot(one[0], x, y, z, hang.right(u), up, wide * side, high * side, 15 * side, 0.75f * side, turned, lean);
+        stage.add(t.figure(), t.figure().colours(), 0, one, 1, x, y, z, 0.8f);
+        float tall = (turned ? wide : high) * side;
+        marks.show(stage, k, play.own.knows(k), time, k.ordinal() * 7, x - up[0] * 0.45f * tall, y - up[1] * 0.45f * tall, z - up[2] * 0.45f * tall, 0.8f * tall, 1, 0.4f * side / 0.13f);
+    }
+
+    /** Whether anything is open, with slots to draw. */
+    public boolean plates() {
+        return play.spread != null && hang.hangs();
+    }
+
+    /** The slots behind what lies in them: drawn after the scene, of which what lies in them is part and hides them. */
+    public void plates(ShapeRenderer shapes) {
+        for (int side = 0; side < 2; side++) {
+            hang.onto(plane, side);
+            shapes.setTransformMatrix(plane);
+            wing(shapes, play.spread, side);
+        }
+        shapes.setTransformMatrix(plane.idt());
+    }
+
+    /** One side of it: all that is left of them, or right. */
+    private void wing(ShapeRenderer shapes, Spread s, int side) {
+        Aim a = play.aim;
+        Object on = a == null ? null : a.of();
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        for (Spread.Panel p : s.panels) {
+            if (p.u() < 0 != (side == 0)) {
+                continue;
+            }
+            float u = (float) p.u();
+            float v = (float) p.v();
+            shapes.setColor(0.05f, 0.05f, 0.07f, 0.74f);
+            shapes.rect(u - 0.12f, v - 0.12f, p.bag().wide + 0.24f, p.bag().high + 0.24f);
+            if (p.rows() > p.bag().high) {
+                shapes.setColor(0.2f, 0.06f, 0.05f, 0.74f); // no room for these: they can only come out
+                shapes.rect(u - 0.12f, v + p.bag().high + 0.12f, p.bag().wide + 0.24f, p.rows() - p.bag().high);
+            }
+            for (Spread.Slot i : s.slots) {
+                if (i.panel() == p) {
+                    fill(shapes, i.item(), on == i);
+                    shapes.rect(u + i.place().x() + 0.05f, v + i.place().y() + 0.05f, i.place().wide() - 0.1f, i.place().high() - 0.1f);
+                }
+            }
+        }
+        for (Spread.Spot p : s.spots) {
+            if (p.u() < 0 != (side == 0)) {
+                continue;
+            }
+            shapes.setColor(0.05f, 0.05f, 0.07f, 0.74f);
+            shapes.rect((float) p.u(), (float) p.v(), (float) p.wide(), (float) p.high());
+            for (Spread.Slot i : s.slots) {
+                if (i.spot() == p) {
+                    fill(shapes, i.item(), on == i);
+                    shapes.rect((float) p.u() + 0.05f, (float) p.v() + 0.05f, (float) p.wide() - 0.1f, (float) p.high() - 0.1f);
+                }
+            }
+        }
+        for (Spread.Slot i : s.slots) {
+            if (i.price() >= 0 && side == 1) { // for sale, or to be sold
+                shapes.setColor(0.05f, 0.05f, 0.07f, 0.74f);
+                shapes.rect((float) i.u(), (float) i.v(), (float) i.wide(), (float) i.high());
+                fill(shapes, i.item(), on == i);
+                shapes.rect((float) i.u() + 0.05f, (float) i.v() + 0.05f, (float) i.wide() - 0.1f, (float) i.high() - 0.1f);
+            }
+        }
+        if (on instanceof Spread.Cell x && play.own.lifted != null && x.panel().u() < 0 == (side == 0)) {
+            Kind k = play.own.lifted.kind();
+            if (x.fits()) {
+                shapes.setColor(0.45f, 0.85f, 0.45f, 0.4f);
+            } else {
+                shapes.setColor(0.9f, 0.3f, 0.22f, 0.4f);
+            }
+            shapes.rect((float) x.panel().u() + x.x(), (float) x.panel().v() + x.y(), x.turned() ? k.high : k.wide, x.turned() ? k.wide : k.high);
+        }
+        shapes.end();
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+        for (Spread.Panel p : s.panels) {
+            if (p.u() < 0 != (side == 0)) {
+                continue;
+            }
+            float u = (float) p.u();
+            float v = (float) p.v();
+            int wide = p.bag().wide;
+            int high = p.bag().high;
+            shapes.setColor(1, 1, 1, 0.1f);
+            for (int k = 1; k < wide; k++) {
+                shapes.line(u + k, v, u + k, v + high);
+            }
+            for (int k = 1; k < high; k++) {
+                shapes.line(u, v + k, u + wide, v + k);
+            }
+            shapes.setColor(1, 1, 1, 0.45f);
+            shapes.rect(u, v, wide, high);
+            for (Spread.Slot i : s.slots) {
+                if (i.panel() == p) {
+                    shapes.setColor(1, 0.95f, 0.8f, 0.4f);
+                    shapes.rect(u + i.place().x(), v + i.place().y(), i.place().wide(), i.place().high());
+                }
+            }
+        }
+        for (Spread.Spot p : s.spots) {
+            if (p.u() < 0 != (side == 0)) {
+                continue;
+            }
+            shapes.setColor(1, 1, 1, on == p || on instanceof Spread.Slot i && i.spot() == p ? 0.9f : 0.4f);
+            shapes.rect((float) p.u(), (float) p.v(), (float) p.wide(), (float) p.high());
+        }
+        shapes.end();
+    }
+
+    private static void fill(ShapeRenderer shapes, Item i, boolean on) {
+        float a = on ? 0.55f : 0.26f;
+        if (i.stolen()) {
+            shapes.setColor(0.62f, 0.3f, 0.24f, a);
+        } else {
+            shapes.setColor(0.6f, 0.55f, 0.45f, a);
+        }
+    }
+
+    /** What the grids and the places beside them are, how many are in a stack, and what things cost. */
+    public void labels(SpriteBatch batch, BitmapFont font, int width, int height) {
+        Spread s = play.spread;
+        if (s == null || !hang.hangs()) {
+            return;
+        }
+        // Whose it all is, over the first of it.
+        double top = s.slots.stream().mapToDouble(Spread.Slot::v).min().orElse(0);
+        if (s.of == Spread.Of.SHOP) {
+            label(batch, font, width, height, s.title, Spread.BESIDE + Spread.ROWS_ACROSS / 2, top - 0.7, 1);
+            if (s.slots.isEmpty()) {
+                label(batch, font, width, height, "Nothing.", Spread.BESIDE + Spread.ROWS_ACROSS / 2, 0.5, 0.85f);
+            }
+        } else if (!s.title.isEmpty()) {
+            Spread.Panel p = s.panels.getFirst();
+            label(batch, font, width, height, s.title, p.u() + p.bag().wide / 2.0, p.v() - 1.3, 1);
+        }
+        for (Spread.Panel p : s.panels) {
+            label(batch, font, width, height, p.title(), p.u() + p.bag().wide / 2.0, p.v() - 0.6, 0.85f);
+        }
+        for (Spread.Spot p : s.spots) {
+            String what = switch (p.what()) {
+                case HEAD -> Kind.Part.HEAD.label;
+                case BODY -> Kind.Part.BODY.label;
+                case HOOK -> p.nr() > 0 ? "" : p.own() ? "On hooks" : "On their hooks";
+                case PURSE -> "";
+                case HANDS -> p.own() ? "In your hands" : "In their hands";
+            };
+            label(batch, font, width, height, what, p.u() + (p.what() == Spread.Beside.HOOK ? 1.3 : p.wide() / 2), p.v() - 0.45, 0.7f);
+            if (p.what() == Spread.Beside.PURSE) {
+                label(batch, font, width, height, Item.coins(play.own.bag.coins()).name(true), p.u() + p.wide() + 1.6, p.v() + p.high() / 2, 0.85f);
+            }
+        }
+        for (Spread.Slot i : s.slots) {
+            if (i.item().many() && (i.spot() == null || i.spot().what() != Spread.Beside.PURSE)) {
+                label(batch, font, width, height, Integer.toString(i.item().count()), i.u() + i.wide() - 0.25, i.v() + i.high() - (i.price() >= 0 ? 0.75 : 0.25), 1);
+            }
+            if (i.price() >= 0) {
+                boolean sells = ((Shop) s.whose).selling;
+                label(batch, font, width, height, i.price() == 0 ? sells ? "-" : "free" : Integer.toString(i.price()), i.u() + i.wide() / 2, i.v() + i.high() - 0.3, sells && i.price() == 0 ? 0.4f : 0.9f);
+            }
+        }
+        Item held = play.own.lifted;
+        if (held != null && held.many()) {
+            label(batch, font, width, height, Integer.toString(held.count()), s.u + (play.turned ? held.kind().high : held.kind().wide) / 2.0, s.v + (play.turned ? held.kind().wide : held.kind().high) / 2.0, 1);
+        }
+        font.setColor(1, 1, 1, 1);
+    }
+
+    private void label(SpriteBatch batch, BitmapFont font, int width, int height, String what, double u, double v, float shown) {
+        layout.setText(font, what);
+        font.setColor(1, 1, 1, shown);
+        hang.screen(point, u, v, width, height);
+        font.draw(batch, what, point.x - layout.width / 2, point.y + layout.height / 2);
+    }
+
+    /** What the pointer is on, in a box beside it: over everything else. */
+    public void tip(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, int width, int height) {
+        Spread s = play.spread;
+        Aim a = play.aim;
+        if (s == null || !hang.hangs() || a == null || play.own.lifted != null) {
+            return;
+        }
+        String what = a.name();
+        if (a.of() instanceof Spread.Slot i) {
+            what += (i.price() >= 0 ? price(i, s) : "") + "\n" + about(i.item());
+        }
+        layout.setText(font, what, Color.WHITE, TIP, Align.left, true);
+        hang.screen(point, s.u, s.v, width, height);
+        float wide = 0;
+        for (GlyphLayout.GlyphRun r : layout.runs) {
+            wide = Math.max(wide, r.x + r.width);
+        }
+        float x = Math.clamp(point.x + 22, 0, Math.max(0, width - wide - 20));
+        float y = Math.clamp(point.y - 6, layout.height + 20, height);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.04f, 0.04f, 0.06f, 0.92f);
+        shapes.rect(x, y - layout.height - 20, wide + 20, layout.height + 20);
+        shapes.end();
+        batch.begin();
+        font.draw(batch, layout, x + 10, y - 10);
+        batch.end();
+    }
+
+    // ------------------------------------------------------------------ on the screen
+
+    /** Marks through the rock what the lantern's light shows: small cubes, over everything. */
+    public void through(ShapeRenderer shapes, Vector3 camera) {
+        if (!play.sees()) {
+            return;
+        }
+        for (Finds.Find f : play.near) {
+            float x = (float) (f.x() - camera.x);
+            float y = (float) (f.y() + 0.25 - camera.y);
+            float z = (float) (f.z() - camera.z);
+            float away = (float) Math.sqrt(x * x + y * y + z * z);
+            if (away < Play.LANTERN_SEES) {
+                float beat = 0.75f + 0.25f * (float) Math.sin(seconds * 3 + f.x());
+                float near = 1 - away / Play.LANTERN_SEES;
+                shapes.setColor(1f, 0.88f, 0.54f, (0.25f + 0.55f * near) * beat);
+                float r = 0.05f + 0.004f * away;
+                for (int k = 0; k < 7; k++) {
+                    float ox = k == 0 ? 0 : k == 1 ? r * 2 : k == 2 ? -r * 2 : 0;
+                    float oy = k == 3 ? r * 2 : k == 4 ? -r * 2 : 0;
+                    float oz = k == 5 ? r * 2 : k == 6 ? -r * 2 : 0;
+                    shapes.box(x + ox - r * 0.7f, y + oy - r * 0.7f, z + oz + r * 0.7f, r * 1.4f, r * 1.4f, r * 1.4f);
+                }
+            }
+        }
+    }
+
+    /** Whether there is anything to mark through the rock. */
+    public boolean lit() {
+        return play.sees();
+    }
+
+    /** Bars and boxes: before the text. */
+    public void bars(ShapeRenderer shapes, int width, int height) {
+        float dark = play.town == null ? 0 : play.town.dark();
+        if (dark > 0) {
+            shapes.setColor(0.02f, 0.01f, 0.02f, dark);
+            shapes.rect(0, 0, width, height);
+        }
+        if (play.own.health < Numbers.HEALTH) {
+            float full = 180;
+            shapes.setColor(0.08f, 0.05f, 0.05f, 0.55f);
+            shapes.rect(width / 2f - full / 2 - 2, 62, full + 4, 9);
+            shapes.setColor(0.72f, 0.2f, 0.18f, 0.9f);
+            shapes.rect(width / 2f - full / 2, 64, full * play.own.health / Numbers.HEALTH, 5);
+        }
+        if (play.putting > 0.15f) {
+            float full = 120;
+            shapes.setColor(0.08f, 0.05f, 0.05f, 0.55f);
+            shapes.rect(width / 2f - full / 2 - 2, height / 2f - 46, full + 4, 8);
+            shapes.setColor(0.95f, 0.75f, 0.4f, 0.95f);
+            shapes.rect(width / 2f - full / 2, height / 2f - 44, full * Math.min(1, play.putting / Play.PUT_ON), 4);
+        }
+    }
+
+    /** What people nearby call out, over their heads. */
+    public void voices(SpriteBatch batch, BitmapFont font, Camera camera, int width, int height) {
+        if (play.town == null) {
+            return;
+        }
+        for (Folk.Said s : play.town.folk.said()) {
+            Person p = s.who();
+            at.set((float) (p.x() - camera.position.x), (float) (p.y() + 2.15 - camera.position.y), (float) (p.z() - camera.position.z));
+            float away = at.len();
+            if (away > 45 || at.dot(camera.direction) < 0.2f) {
+                continue;
+            }
+            at.prj(camera.viewProjection);
+            layout.setText(font, s.what());
+            font.setColor(1, 0.93f, 0.78f, Math.clamp(1.4f - away / 40, 0.3f, 1));
+            font.draw(batch, s.what(), (at.x + 1) / 2 * width - layout.width / 2, (at.y + 1) / 2 * height);
+        }
+        font.setColor(1, 1, 1, 1);
+    }
+
+    /** What is being said, and what one can say to it. */
+    private void talk(SpriteBatch batch, BitmapFont font, Town.Talk t, int width, int height) {
+        float y = height * 0.4f;
+        font.setColor(1, 0.85f, 0.6f, 1);
+        middle(batch, font, t.who.name() + ", " + t.who.role(), width, y);
+        font.setColor(1, 1, 1, 1);
+        middle(batch, font, "\"" + t.says + "\"", width, y - 22);
+        for (int i = 0; i < t.choices.size(); i++) {
+            font.setColor(1, 1, 1, 0.8f);
+            middle(batch, font, (i + 1) + "  " + t.choices.get(i).label(), width, y - 52 - i * 20);
+        }
+        font.setColor(1, 1, 1, 1);
+    }
+
+    public void text(SpriteBatch batch, BitmapFont font, int width, int height) {
+        String status = play.town == null ? "" : play.town.status();
+        if (!status.isEmpty()) {
+            font.setColor(1, 0.55f, 0.4f, 1);
+            middle(batch, font, status, width, height - 14);
+            font.setColor(1, 1, 1, 1);
+        }
+        if (play.down()) {
+            return; // they see and do nothing until they wake
+        }
+        Item hand = play.own.hand;
+        Spread s = play.spread;
+        Aim a = play.aim;
+        if (s != null) {
+            font.setColor(1, 1, 1, 0.85f);
+            middle(batch, font, hint(s), width, 26);
+            font.setColor(1, 1, 1, 1);
+        } else {
+            middle(batch, font, hand == null ? "Empty hands" : play.title(hand), width, 48);
+            font.setColor(1, 1, 1, 0.6f);
+            middle(batch, font, hand == null ? "E take   wheel or Tab: what you carry   H: blocks" : hint(hand), width, 26);
+            font.setColor(1, 1, 1, 1);
+            if (play.town != null && play.town.talk != null) {
+                talk(batch, font, play.town.talk, width, height);
+            } else if (a != null) {
+                middle(batch, font, a.name(), width, height / 2f - 24);
+                font.setColor(1, 1, 1, 0.85f);
+                middle(batch, font, a.does() == null ? "" : "E: " + a.does(), width, height / 2f - 44);
+                font.setColor(1, 1, 1, 1);
+            } else if (close > 0.5f && hand != null) {
+                middle(batch, font, about(hand), width, height * 0.27f);
+            }
+        }
+        String note = play.note();
+        if (!note.isEmpty()) {
+            middle(batch, font, note, width, s == null ? height * 0.36f : 48);
+        }
+        String depth = play.depth();
+        if (!depth.isEmpty() && s == null) {
+            font.setColor(0.6f, 0.95f, 0.88f, 1);
+            middle(batch, font, depth, width, 94);
+            font.setColor(1, 1, 1, 1);
+        }
+        if (play.quiet.on) {
+            middle(batch, font, String.format("Quiet: %.0f s", play.quiet.left), width, 114);
+        }
+        if (play.mist.on) {
+            middle(batch, font, String.format("Hidden: %.0f s", play.mist.left), width, 134);
+        }
+    }
+
+    /** What the mouse does in what is open. */
+    private String hint(Spread s) {
+        if (play.own.lifted != null) {
+            return "left click: lay it down   right click: one of it   R: turn it   G, or outside: drop it   Esc: close";
+        }
+        return switch (s.of) {
+            case OWN -> "left click or drag: move   right click: half a stack, or put it on   G, or drag it out: drop   Esc: close";
+            case HOLDER -> "left click or drag: move   right click: half a stack   Shift and click: straight across   Esc: close";
+            case PERSON -> "left click or drag: take   right click: half a stack   Shift and click: into your bag   Esc: leave it";
+            case SHOP -> (((Shop) s.whose).selling ? "left click: sell one   Shift and click: the whole stack   Tab: buy" : "left click: buy   Tab: sell") + "   Esc: done   you have " + play.own.bag.coins() + " coins";
+        };
+    }
+
+    private static String price(Spread.Slot slot, Spread s) {
+        String each = slot.item().many() ? " each" : "";
+        return ((Shop) s.whose).selling ? slot.price() == 0 ? "\nthey don't want it" : "\nthey give " + slot.price() + " coins" + each : slot.price() == 0 ? "\ntake it" : "\n" + slot.price() + " coins";
+    }
+
+    private String about(Item i) {
+        Kind k = i.kind();
+        if (!play.own.knows(k)) {
+            return k.sort == Kind.Sort.AUGMENT ? "It is warm, and it moves when you hold it to you." : "You don't know what it does.";
+        }
+        return k.does + (k.works ? "" : "  (does nothing yet)") + (i.stolen() ? "   stolen" : "");
+    }
+
+    private String hint(Item i) {
+        Kind k = i.kind();
+        boolean known = play.own.knows(k);
+        String use = switch (k.sort) {
+            case AUGMENT -> "hold right click: hold it to your chest";
+            case UTILITY -> !known ? "right click: try it" : switch (k) {
+                case ENDLESS_ROPE -> "right click by an edge: throw it over   Space, Ctrl: climb";
+                case HALF_DOOR -> "right click: stand it there";
+                case NAIL -> play.powers.carried().isEmpty() ? "right click a rock: take it along" : "right click: nail it there   G: let it fall";
+                case JOINT_PICK -> "right click: open the rock";
+                case JAR_OF_QUIET -> "right click: open or close";
+                case UPWARD_BUCKET -> "right click: pour it";
+                default -> "in your hand it works";
+            };
+            case CLOTHES -> "right click: put it on";
+            default -> k == Kind.POWDER ? "right click: set it down and light it" : k == Kind.DRESSING ? "right click: bind a wound" : "right click: set it down";
+        };
+        return use + "   left click: strike   G: drop   X: look closely";
+    }
+
+    private void middle(SpriteBatch batch, BitmapFont font, String text, int width, float y) {
+        layout.setText(font, text);
+        font.draw(batch, text, (width - layout.width) / 2, y);
+    }
+}

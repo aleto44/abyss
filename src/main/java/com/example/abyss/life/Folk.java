@@ -1,0 +1,1434 @@
+package com.example.abyss.life;
+
+import com.example.abyss.item.Bag;
+import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
+import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Actor.Doing;
+import com.example.abyss.life.Look.Held;
+import com.example.abyss.life.Soul.Mode;
+import com.example.abyss.life.Walks.Route;
+import com.example.abyss.world.World;
+import com.example.abyss.world.gen.island.TownMap;
+import com.example.abyss.world.voxel.FineBlocks;
+import com.example.abyss.world.voxel.VoxelType;
+
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The people of the island as they answer to what is done to them. Their days go by the clock ({@link Timeline}) and cost nothing;
+ * this is the layer of what has happened on top of that. Whoever is spoken to, scared, hit or called leaves their day and is moved
+ * step by step from then on ({@link Soul}), until they have found back to where they should be by now. The dead stay away from
+ * theirs, and what they did isn't done ({@link Piles}). What lasts is saved with the world. Main thread only.
+ */
+public final class Folk {
+
+    /** Where things go that somebody lets fall. */
+    public interface Litter {
+        void drop(Item i, double x, double y, double z);
+    }
+
+    /** What there is to be blamed for. */
+    public enum Crime {
+        THEFT(7, 0), HOLD_UP(22, 40), BLOW(15, 25), KILLING(48, 300), GUARD_BLOW(26, 60), GUARD_KILLING(55, 500), BREAKING(4, 6);
+
+        final float anger;
+        final int fine;
+
+        Crime(float anger, int fine) {
+            this.anger = anger;
+            this.fine = fine;
+        }
+    }
+
+    /** Something somebody calls out. */
+    public record Said(Person who, String what, double until) {
+    }
+
+    /** An arrow in the air. */
+    static final class Arrow {
+        double x;
+        double y;
+        double z;
+        double vx;
+        double vy;
+        double vz;
+        float harm;
+        Person by;
+        double until;
+    }
+
+    /** Within so many blocks of a visitor people are followed; further than that from everybody, whoever is off their day is simply back in it. */
+    private static final double NEAR = 60;
+    private static final double GONE = 150;
+    /** From how far people see what somebody does, guards from further. */
+    private static final double SEES = 18;
+    private static final double WATCHES = 30;
+    private static final double HEARS = 11;
+    /** Seconds a body lies there, and days until somebody new has come for the place. */
+    private static final double LIES = 700;
+    private static final double NEWCOMER = 2 * 1200;
+    private static final double REACH = 1.75;
+
+    final World world;
+    final List<Person> people;
+    final Piles piles;
+    final TownMap map;
+    private final Walks now;
+    private final Ways ways;
+    private final Repairs repairs;
+    private final List<Visitor> visitors = new ArrayList<>();
+    private final Map<String, Standing> standings = new HashMap<>();
+    private final List<Person> near = new ArrayList<>();
+    /** Everybody who is off their day, the dead too. */
+    private final Set<Person> off = new LinkedHashSet<>();
+    private final List<Said> said = new ArrayList<>();
+    final List<Arrow> arrows = new ArrayList<>();
+    /** Waits for what is worked out in the background: for who runs time faster than it goes, and wants it to come out the same. */
+    public boolean patient;
+    public Litter litter = (i, x, y, z) -> { };
+    private final Timeline.Moment moment = new Timeline.Moment();
+    /** The time everybody's day goes by, and the world's age. */
+    private double t;
+    private double age;
+    private int ticks;
+    private int searches;
+    /** How far between the last tick and this one things are drawn. */
+    float alpha = 1;
+
+    Folk(World world, List<Person> people, Piles piles, TownMap map, long seed) {
+        this.world = world;
+        this.people = people;
+        this.piles = piles;
+        this.map = map;
+        now = new Walks(new Walks.Now(world));
+        ways = new Ways(seed, map);
+        repairs = new Repairs(this, world, map, seed);
+    }
+
+    public void welcome(Visitor v) {
+        visitors.add(v);
+    }
+
+    /** Somebody is gone. What the town has against them it keeps. */
+    public void leave(Visitor v) {
+        visitors.remove(v);
+        for (Person p : off) {
+            p.talk = p.talk == v ? null : p.talk;
+            p.told = p.told == v ? null : p.told;
+            if (p.soul != null && p.soul.at == v) {
+                p.soul.at = null;
+                if (p.soul.mode != Soul.Mode.DEAD && p.soul.mode != Soul.Mode.WORK) {
+                    p.soul.go(Soul.Mode.BACK, t, 200);
+                }
+            }
+        }
+    }
+
+    /** Whoever isn't at what their day says, where they are and what they are at, for who looks for a fault. */
+    public String state() {
+        StringBuilder b = new StringBuilder(broken() + " broken");
+        for (Person p : off) {
+            Soul s = p.soul;
+            b.append(String.format("%n  %s %s at %.1f %.1f %.1f, carries %s, does %s, way %s", p.id, s.mode, s.x, s.y, s.z, s.carried, s.stance.doing, s.way == null ? "none" : String.format("%.0f of %.0f", s.along, s.way.length())));
+            for (Visitor v : visitors) {
+                b.append(String.format(", %.0f from %s", Math.hypot(s.x - v.x(), s.z - v.z()), v.id()));
+            }
+        }
+        return b.append(repairs).toString();
+    }
+
+    public Standing standing(Visitor v) {
+        return standings.computeIfAbsent(v.id(), k -> new Standing());
+    }
+
+    /** Everybody close enough to a visitor to matter. */
+    public List<Person> near() {
+        return near;
+    }
+
+    public List<Said> said() {
+        return said;
+    }
+
+    public double time() {
+        return t;
+    }
+
+    public TownMap map() {
+        return map;
+    }
+
+    // ------------------------------------------------------------------ what they say
+
+    public String greets(Person p, Visitor v, int dice) {
+        return p.lacks != null && standing(v).mood() == Standing.Mood.FINE && dice % 2 == 0 ? Words.missing(p.lacks, dice) : Words.greet(p, standing(v), yielding(v), dice + p.id.hashCode());
+    }
+
+    public String works(Person p) {
+        return p.lacks != null ? Words.missing(p.lacks, p.id.hashCode()) : Words.work(p, 0);
+    }
+
+    public String tells(Person p, int dice) {
+        return Words.below(p, dice);
+    }
+
+    /** What there is to tell of the town just now: who is dead, what has run out, who is wanted. */
+    public String news(Person p, Visitor v, int dice) {
+        List<String> news = new ArrayList<>();
+        for (Person o : people) {
+            if (!Double.isNaN(o.died) && age - o.died < 1200 && o != p) {
+                news.add((o.guard() >= 0 ? "They killed one of the guards. " : "They killed the " + o.role + ". ") + o.name() + ", that was.");
+            }
+        }
+        Set<Held> short_ = new LinkedHashSet<>();
+        for (Stock s : piles.all()) {
+            double h = Piles.hour(t);
+            if (s.live == 0 && s.planned(h) > 0) {
+                short_.add(s.what);
+            }
+        }
+        for (Held h : short_) {
+            news.add("There's no " + Words.thing(h) + " to be had. Whoever was to bring it stands about with empty hands.");
+        }
+        if (repairs.broken() > 0) {
+            news.add("Somebody broke " + repairs.broken() + " blocks out of our walls. The masons are at it.");
+        }
+        for (Map.Entry<String, Standing> e : standings.entrySet()) {
+            if (e.getValue().mood() != Standing.Mood.FINE) {
+                news.add(e.getKey().equals(v.id()) ? "The guards are asking about you. I said nothing." : "The guards are looking for somebody.");
+            }
+        }
+        return Words.news(news, dice);
+    }
+
+    /** Whether a visitor is close enough to see what goes on at a place. */
+    boolean watched(double x, double y, double z, double within) {
+        for (Visitor v : visitors) {
+            if (Math.hypot(v.x() - x, v.z() - z) < within && Math.abs(v.y() - y) < within) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ what is broken
+
+    /** Something of the world changed at a block: if it was the town's they put it back. */
+    public void changed(int x, int y, int z) {
+        repairs.changed(x, y, z);
+    }
+
+    /** Whether a block is on somebody's plot, and looked after. */
+    public boolean keeps(int x, int y, int z) {
+        return repairs.at(x, y, z) != null;
+    }
+
+    /** How many blocks of the town are broken. */
+    public int broken() {
+        return repairs.broken();
+    }
+
+    /** Told of every block put back, and asked whether somebody stands in the way of one. */
+    public interface Mending {
+        void mended(int x, int y, int z);
+
+        boolean occupied(int x, int y, int z);
+    }
+
+    public void mending(Mending m) {
+        repairs.listener = m::mended;
+        repairs.occupied = m::occupied;
+    }
+
+    /** A block was put where somebody may stand: they step off it, or up onto it. Nobody whose day it is stands where there was a wall. */
+    void makeWay(int x, int y, int z) {
+        for (Person p : off) {
+            Soul s = p.soul;
+            if (s == null || Math.abs(s.x - x - 0.5) > 0.75 || Math.abs(s.z - z - 0.5) > 0.75 || s.y >= y + 1 || s.y + 1.7 < y) {
+                continue;
+            }
+            double best = Double.NaN;
+            for (int k = 0; k < 8 && Double.isNaN(best); k++) {
+                double a = k * Math.PI / 4;
+                double tx = x + 0.5 + Math.cos(a) * 1.1;
+                double tz = z + 0.5 + Math.sin(a) * 1.1;
+                best = foot(tx, s.y + 0.5, tz);
+                if (!Double.isNaN(best)) {
+                    s.x = tx;
+                    s.z = tz;
+                }
+            }
+            s.y = Double.isNaN(best) ? y + 1 : best;
+        }
+    }
+
+    /** Out of a hole or over rubble, hand and foot, where nobody could walk. True once they are there. */
+    boolean scramble(Soul s, double x, double y, double z, float dt) {
+        double d = Math.hypot(x - s.x, z - s.z);
+        double step = Math.min(d, 1.5 * dt);
+        s.way = null;
+        if (d < 0.1) {
+            s.y = y;
+            return true;
+        }
+        s.x += (x - s.x) / d * step;
+        s.z += (z - s.z) / d * step;
+        double at = foot(s.x, s.y + 0.4, s.z);
+        double up = Double.isNaN(at) ? s.y + (y - s.y) * step / d * 2 : at;
+        s.y += Math.clamp(up - s.y, -dt * 6, dt * 3);
+        s.turn(Math.atan2(z - s.z, x - s.x), dt * 7);
+        s.stance.way = Stance.Way.CLIMB;
+        return false;
+    }
+
+    void say(Person p, String what) {
+        said.removeIf(s -> s.who == p);
+        said.add(new Said(p, what, age + 3.2));
+    }
+
+    // ------------------------------------------------------------------ time
+
+    /**
+     * One tick.
+     *
+     * @param time the time everybody's day goes by: it doesn't start over
+     */
+    public void tick(float dt, double time, double worldAge) {
+        t = time;
+        age = worldAge;
+        searches = 2;
+        if (ticks++ % 60 == 0) {
+            now.forget();
+        }
+        piles.tick(t);
+        repairs.tick(t);
+        for (Standing s : standings.values()) {
+            s.tick(dt);
+        }
+        said.removeIf(s -> s.until < age);
+        if (ticks % 12 == 1) {
+            gather();
+        }
+        for (int i = 0; i < near.size(); i++) {
+            Person p = near.get(i);
+            if (!p.off()) {
+                place(p);
+            }
+            if (p.talk != null && (p.dead() || away(p, p.talk) > 4.5 || p.talk.down())) {
+                hush(p);
+            }
+        }
+        if (!off.isEmpty()) {
+            for (Person p : List.copyOf(off)) {
+                step(p, dt);
+            }
+        }
+        if (ticks % 20 == 0) {
+            watch();
+        }
+        fly(dt);
+    }
+
+    /** Finds out who is near, and lets go of who is far. */
+    private void gather() {
+        near.clear();
+        for (Person p : people) {
+            if (p.off()) {
+                p.x = p.soul.x;
+                p.y = p.soul.y;
+                p.z = p.soul.z;
+            } else {
+                if (!Double.isNaN(p.died) && age - p.died > NEWCOMER) {
+                    newcomer(p);
+                }
+                place(p);
+            }
+            for (Visitor v : visitors) {
+                if (away(p, v) < NEAR) {
+                    near.add(p);
+                    break;
+                }
+            }
+        }
+    }
+
+    /** Where somebody is by their day. */
+    private void place(Person p) {
+        p.doings.at(t - p.late, moment);
+        p.x = moment.x;
+        p.y = moment.y;
+        p.z = moment.z;
+        p.yaw = moment.yaw;
+        p.doing = moment.doing;
+        p.holding = moment.held;
+        p.walking = moment.pace > 0;
+    }
+
+    private static double away(Person p, Visitor v) {
+        double dx = p.x - v.x();
+        double dy = p.y - v.y();
+        double dz = p.z - v.z();
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    // ------------------------------------------------------------------ out of their day and back
+
+    /** Takes somebody out of their day. */
+    private Soul leave(Person p, Mode to, Visitor v, double lasts) {
+        if (p.soul == null) {
+            p.soul = new Soul();
+        }
+        Soul s = p.soul;
+        if (s.mode == Mode.PLAN) {
+            place(p);
+            s.put(p.x, p.y, p.z, p.yaw);
+            s.carried = p.holding == p.lacks ? null : p.holding;
+            s.weapon = null;
+            s.stance.fallen = 0;
+            s.stance.blow = -1;
+            piles.upset(t);
+            off.add(p);
+        }
+        p.talk = null;
+        s.at = v;
+        if (v != null) {
+            s.lastX = v.x();
+            s.lastY = v.y();
+            s.lastZ = v.z();
+            s.seen = t;
+        }
+        s.go(to, t, lasts);
+        if (to != Mode.TALK && to != Mode.BACK && to != Mode.WORK) {
+            letFall(p);
+        }
+        return s;
+    }
+
+    /** What they carry in both arms falls when they run or fight. */
+    private void letFall(Person p) {
+        Soul s = p.soul;
+        if (Piles.goods(s.carried)) {
+            litter.drop(new Item(Things.kind(s.carried), 1, p.role), s.x + Math.cos(s.yaw) * 0.5, s.y + 0.9, s.z + Math.sin(s.yaw) * 0.5);
+            s.carried = null;
+        }
+    }
+
+    /** Whether they stand on something that stays where it is: whoever is aboard a ship or a car can't leave it. */
+    private boolean ashore(Person p) {
+        return !Double.isNaN(foot(p.x, p.y, p.z)) && !p.role.equals("sailor") && !p.role.equals("captain") && !p.role.equals("boatman");
+    }
+
+    private void rejoin(Person p) {
+        place(p);
+        Soul s = p.soul;
+        if (Piles.goods(p.holding) && s.carried != p.holding) {
+            p.lacks = p.holding;
+        }
+        p.strayX = s.x - p.x;
+        p.strayY = s.y - p.y;
+        p.strayZ = s.z - p.z;
+        p.strayed = Math.hypot(p.strayX, p.strayZ) < 2 ? 1 : 0;
+        s.mode = Mode.PLAN;
+        off.remove(p);
+    }
+
+    /** Somebody else has come for the place: another face, and nothing against anybody. */
+    private void newcomer(Person p) {
+        p.died = Double.NaN;
+        p.before++;
+        p.soul = null;
+        p.health = p.tough();
+        p.pockets = null;
+        p.hooks = new ArrayList<>(p.look.hooks);
+        p.colours = Looks.another(p.look, p.figure, p.id.hashCode() + p.before * 7);
+        off.remove(p);
+    }
+
+    // ------------------------------------------------------------------ meeting them
+
+    /** Stops to talk with somebody, or goes on. */
+    public void talk(Person p, Visitor v, boolean on) {
+        if (!on) {
+            hush(p);
+            return;
+        }
+        if (p.yields() || p.off() && p.soul.mode != Mode.BACK && p.soul.mode != Mode.WORK) {
+            return;
+        }
+        if (p.off() || ashore(p) && !held(p.doing)) {
+            if (p.off() && p.soul.mode == Mode.WORK) {
+                p.talk = v;
+                return;
+            }
+            leave(p, Mode.TALK, v, 120);
+        }
+        p.talk = v;
+    }
+
+    /** What nobody turns round from to talk: they do it over their shoulder, and stay as they are. */
+    private static boolean held(Doing d) {
+        return switch (d) {
+            case PUSH, CRANK, SIT, SIT_EAT, SIT_FISH, PRAY, SAW_UNDER, WIND, UNWIND, PUMP, HAUL_IN -> true;
+            default -> false;
+        };
+    }
+
+    private void hush(Person p) {
+        p.talk = null;
+        if (p.off() && p.soul.mode == Mode.TALK) {
+            p.soul.go(Mode.BACK, t, 120);
+        }
+    }
+
+    /** They say something to whoever talks with them. */
+    public void speaks(Person p, float seconds) {
+        p.speaks = age + seconds;
+    }
+
+    /** What is in somebody's pockets and on their hooks, worked out the first time anybody looks. */
+    public Bag pockets(Person p) {
+        if (p.pockets == null) {
+            p.pockets = Pockets.of(p.role, p.look.rank, p.look.guard, p.id.hashCode() * 31 + p.before);
+        }
+        return p.pockets;
+    }
+
+    /** Takes what somebody has in their hands. Null if there is nothing, or it is gone. */
+    public Item takeHeld(Person p) {
+        Item i = p.off() ? p.soul.carried == null ? null : new Item(Things.kind(p.soul.carried), 1, p.role) : p.holds();
+        if (i == null) {
+            return null;
+        }
+        if (p.off()) {
+            p.soul.carried = null;
+        } else {
+            piles.upset(t);
+            p.lacks = p.holding;
+        }
+        return i;
+    }
+
+    /** What somebody has in their hands who may be on their day or off it. */
+    public Item held(Person p) {
+        return p.off() ? p.soul.carried == null ? null : new Item(Things.kind(p.soul.carried), 1, p.role) : p.holds();
+    }
+
+    // ------------------------------------------------------------------ what the town takes amiss
+
+    /** Whether somebody sees a visitor: near enough, not behind their back, with nothing between, and no mist round them. */
+    boolean sees(Person w, Visitor v) {
+        double dx = v.x() - w.x;
+        double dz = v.z() - w.z;
+        double d = Math.sqrt(dx * dx + dz * dz + (v.y() - w.y) * (v.y() - w.y));
+        if (d > (w.guard() >= 0 ? WATCHES : SEES) || v.hidden() && d > 2) {
+            return false;
+        }
+        double yaw = w.off() ? w.soul.yaw : w.yaw;
+        if (d > 2.5 && Math.abs(Math.IEEEremainder(Math.atan2(dz, dx) - yaw, 2 * Math.PI)) > 1.75) {
+            return false;
+        }
+        return clear(w.x, w.y + 1.6, w.z, v.x(), v.y() + 1.1, v.z());
+    }
+
+    /** Whether nothing one can't see through is between two points. */
+    boolean clear(double x, double y, double z, double toX, double toY, double toZ) {
+        double d = Math.sqrt((toX - x) * (toX - x) + (toY - y) * (toY - y) + (toZ - z) * (toZ - z));
+        int n = (int) Math.ceil(d / 0.3);
+        for (int k = 1; k < n; k++) {
+            double f = (double) k / n;
+            int id = cube(x + (toX - x) * f, y + (toY - y) * f, z + (toZ - z) * f);
+            if (id > 0 && VoxelType.isSolid(id) && VoxelType.byId(id) != VoxelType.GLASS) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private int cube(double x, double y, double z) {
+        int qx = (int) Math.floor(x * 4);
+        int qy = (int) Math.floor(y * 4);
+        int qz = (int) Math.floor(z * 4);
+        return world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
+    }
+
+    /**
+     * Somebody has done something. What nobody has seen or heard hasn't happened, as far as the town knows.
+     *
+     * @param worth  what was taken or broken is worth, in coins
+     * @param victim to whom, or null
+     * @return whether anybody noticed
+     */
+    public boolean crime(Visitor v, Crime c, int worth, double x, double y, double z, Person victim) {
+        List<Person> witnesses = new ArrayList<>();
+        boolean loud = !v.quiet() && c != Crime.THEFT && c != Crime.HOLD_UP;
+        for (Person p : near) {
+            if (p.dead() || p.delver() > 0 && p != victim) {
+                continue; // delvers have seen worse, and mind their own business
+            }
+            if (p == victim ? !p.dead() : sees(p, v) || loud && Math.abs(p.y - y) < 5 && Math.hypot(p.x - x, p.z - z) < HEARS) {
+                witnesses.add(p);
+            }
+        }
+        if (witnesses.isEmpty()) {
+            return false;
+        }
+        float anger = c.anger + Math.min(14, worth / 12f);
+        int fine = c.fine + (c == Crime.THEFT || c == Crime.BREAKING ? worth : 0);
+        if (witnesses.size() == 1 && victim != null && witnesses.getFirst() == victim && victim.guard() < 0) {
+            // Nobody else has seen it: it depends on whether they get to tell.
+            victim.told = v;
+            victim.anger += anger;
+            victim.fine += fine;
+            say(victim, Words.shout(c, victim.isChild(), yielding(v), victim.id.hashCode() + ticks));
+            startle(victim, v, c, true);
+            return true;
+        }
+        Standing s = standing(v);
+        s.add(anger, fine);
+        s.fought |= c == Crime.GUARD_BLOW || c == Crime.GUARD_KILLING;
+        s.killed += c == Crime.KILLING || c == Crime.GUARD_KILLING ? 1 : 0;
+        s.guards += c == Crime.GUARD_KILLING ? 1 : 0;
+        witnesses.sort(Comparator.comparingDouble(p -> away(p, v)));
+        boolean shouted = false;
+        for (Person p : witnesses) {
+            if (!shouted && p.guard() < 0) {
+                shouted = true;
+                say(p, Words.shout(c, p.isChild(), yielding(v), p.id.hashCode() + ticks));
+            }
+            startle(p, v, c, p == victim);
+        }
+        call(v, c != Crime.THEFT || s.anger >= Numbers.WANTED);
+        return true;
+    }
+
+    /** Whether they are too strong for the town to stand up to: the fewer guards are left, the less that takes. */
+    public boolean yielding(Visitor v) {
+        return v.might() > Numbers.YIELD * (0.3f + 0.7f * guardsLeft());
+    }
+
+    /** How many of the guards are still there, from 0 to 1. */
+    private float guardsLeft() {
+        int all = 0;
+        int left = 0;
+        for (Person p : people) {
+            if (p.guard() >= 0) {
+                all++;
+                left += Double.isNaN(p.died) ? 1 : 0;
+            }
+        }
+        return all == 0 ? 0 : (float) left / all;
+    }
+
+    /** What somebody does who sees such a thing, or has it done to them. */
+    private void startle(Person p, Visitor v, Crime c, boolean victim) {
+        if (p.dead() || p.guard() >= 0) {
+            return; // the guards are told what to do together
+        }
+        if (victim && c == Crime.HOLD_UP) {
+            return; // see holdUp
+        }
+        boolean violent = c != Crime.THEFT && c != Crime.BREAKING;
+        if (!violent && !victim) {
+            return; // they call out, and leave the rest to the guards
+        }
+        if (!ashore(p)) {
+            return;
+        }
+        boolean brave = !p.isChild() && victim && c != Crime.HOLD_UP && !yielding(v) && v.might() < 45 && (p.delver() > 0 || Words.sturdy(p.role)) && p.health() > 0.4f;
+        if (brave) {
+            Soul s = leave(p, Mode.FIGHT, v, 25);
+            s.weapon = Words.weapon(p.role, p.delver());
+        } else if (!p.isChild() && yielding(v) && away(p, v) < 9) {
+            leave(p, Mode.YIELD, v, 25);
+        } else {
+            leave(p, Mode.FLEE, v, 14);
+        }
+    }
+
+    /** Sends for the guards, the nearest first, as many as it takes for that one. */
+    private void call(Visitor v, boolean all) {
+        Standing s = standing(v);
+        if (s.mood() == Standing.Mood.FINE) {
+            return;
+        }
+        boolean feared = yielding(v);
+        double far = s.anger >= Numbers.HUNTED ? 260 : 130;
+        int want = feared ? 99 : all ? Math.clamp((int) (1 + s.anger / 28 + v.might() / 16), 1, 12) : 1;
+        List<Person> guards = new ArrayList<>();
+        for (Person p : people) {
+            if (p.guard() < 0 || p.dead()) {
+                continue;
+            }
+            if (p.off() && (p.soul.mode == Mode.FIGHT || p.soul.mode == Mode.CATCH || p.soul.mode == Mode.SEARCH)) {
+                want--;
+                continue;
+            }
+            if (!near.contains(p) && !p.off()) {
+                place(p);
+            }
+            // The hall's own don't come out for a stolen loaf.
+            if (away(p, v) < far && ashore(p) && (p.guard() < 2 || v.might() > 35 || s.anger > 70)) {
+                guards.add(p);
+            }
+        }
+        guards.sort(Comparator.comparingDouble(p -> away(p, v)));
+        for (int i = 0; i < Math.min(want, guards.size()); i++) {
+            Person p = guards.get(i);
+            if (feared) {
+                if (away(p, v) < 14) {
+                    leave(p, Mode.YIELD, v, 25);
+                }
+                continue;
+            }
+            Soul g = leave(p, s.mood() == Standing.Mood.HUNTED ? Mode.FIGHT : Mode.CATCH, v, 90);
+            g.weapon = p.guard() == 0 ? Kind.SPEAR : Kind.SWORD;
+            g.carried = null;
+            g.sets = t + (i == 0 && away(p, v) < 12 ? 0.3 : 0.8 + away(p, v) / 25);
+            if (i == 0) {
+                say(p, Words.stop(s.mood(), p.id.hashCode() + ticks));
+            }
+        }
+    }
+
+    /** Looks round for visitors the town has something against: guards who see them come, and others keep out of the way. */
+    private void watch() {
+        for (Visitor v : visitors) {
+            Standing s = standing(v);
+            if (s.mood() == Standing.Mood.FINE || v.down()) {
+                continue;
+            }
+            boolean feared = yielding(v);
+            boolean seen = false;
+            for (Person p : near) {
+                double d = away(p, v);
+                if (p.off() || p.delver() > 0 || d > (p.guard() >= 0 ? WATCHES : 9) || !sees(p, v)) {
+                    continue;
+                }
+                if (p.guard() >= 0) {
+                    seen = true;
+                } else if (s.mood() == Standing.Mood.HUNTED && ashore(p) && p.talk == null) {
+                    leave(p, feared && !p.isChild() ? Mode.YIELD : Mode.FLEE, v, 12);
+                }
+            }
+            if (seen) {
+                call(v, s.mood() != Standing.Mood.OWES);
+            }
+        }
+    }
+
+    /**
+     * Somebody is told to hand over what they have.
+     *
+     * @return whether they do
+     */
+    public boolean holdUp(Visitor v, Person p) {
+        if (p.dead() || p.isChild()) {
+            return p.dead();
+        }
+        boolean brave = !yielding(v) && (p.guard() >= 0 || p.delver() * 22 > v.might() || !v.armed() || Words.sturdy(p.role) && v.might() < 12 && (p.id.hashCode() & 3) == 0);
+        crime(v, p.guard() >= 0 ? Crime.GUARD_BLOW : Crime.HOLD_UP, 0, p.x, p.y, p.z, p);
+        if (p.guard() >= 0 && !yielding(v)) {
+            return false;
+        }
+        if (brave) {
+            say(p, "Make me.");
+            leave(p, Mode.FIGHT, v, 25).weapon = Words.weapon(p.role, p.delver());
+            return false;
+        }
+        if (!ashore(p)) {
+            return false;
+        }
+        leave(p, Mode.YIELD, v, 40);
+        return true;
+    }
+
+    /** Somebody won't come along with the guards. */
+    public void refused(Visitor v) {
+        Standing s = standing(v);
+        s.anger = Math.max(s.anger, Numbers.WANTED + 10);
+        s.fought = true;
+        call(v, true);
+    }
+
+    /** It is settled between somebody and the town: the guards go back to their rounds. */
+    public void settled(Visitor v) {
+        standing(v).settle();
+        for (Person p : List.copyOf(off)) {
+            if (p.soul.at == v && !p.dead() && p.soul.mode != Mode.WORK) {
+                p.soul.go(Mode.BACK, t, 120);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ blows
+
+    /**
+     * Somebody hits somebody. A child can't be hurt: they are gone before it lands.
+     *
+     * @return whether it hit
+     */
+    public boolean strike(Visitor v, Person p, float harm, double dx, double dz) {
+        if (p.dead()) {
+            return false;
+        }
+        if (p.isChild()) {
+            crime(v, Crime.BLOW, 0, p.x, p.y, p.z, p);
+            return false;
+        }
+        p.health -= harm;
+        if (p.health <= 0) {
+            die(p, dx, dz);
+            crime(v, p.guard() >= 0 ? Crime.GUARD_KILLING : Crime.KILLING, 0, p.x, p.y, p.z, null);
+            return true;
+        }
+        crime(v, p.guard() >= 0 ? Crime.GUARD_BLOW : Crime.BLOW, 0, p.x, p.y, p.z, p);
+        if (p.off()) {
+            Soul s = p.soul;
+            s.reels = 0.35f;
+            s.strikes = Math.max(s.strikes, t + 0.4);
+            double x = s.x + dx * 0.35;
+            double z = s.z + dz * 0.35;
+            double y = foot(x, s.y, z);
+            if (!Double.isNaN(y)) {
+                s.x = x;
+                s.y = y;
+                s.z = z;
+            }
+        }
+        return true;
+    }
+
+    private void die(Person p, double dx, double dz) {
+        Soul s = leave(p, Mode.DEAD, null, LIES);
+        s.stance.blow = -1;
+        s.falls = t;
+        s.yaw = Math.atan2(-dz, -dx); // onto their back
+        p.died = age;
+        pockets(p);
+        if (s.weapon != null && p.guard() == 0) {
+            litter.drop(new Item(Kind.SPEAR, 1, "guard"), s.x, s.y + 0.8, s.z);
+        }
+    }
+
+    /** A blast goes off somewhere: whoever is near is hurt by it, and it is no secret. */
+    public void blast(Visitor v, double x, double y, double z, double radius) {
+        for (Person p : List.copyOf(near)) {
+            double d = Math.sqrt((p.x - x) * (p.x - x) + (p.y + 0.9 - y) * (p.y + 0.9 - y) + (p.z - z) * (p.z - z));
+            if (d < radius * 1.6) {
+                double n = Math.max(0.1, Math.hypot(p.x - x, p.z - z));
+                strike(v, p, (float) (130 * (1 - d / (radius * 1.6))), (p.x - x) / n, (p.z - z) / n);
+            } else if (d < 40 && !p.off() && p.guard() < 0 && p.delver() < 1 && ashore(p)) {
+                leave(p, Mode.FLEE, v, 10);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ step by step
+
+    private void step(Person p, float dt) {
+        Soul s = p.soul;
+        s.keep();
+        s.stance.t = (float) (t % 1000 + p.id.hashCode() % 7);
+        s.stance.way = Stance.Way.FOOT;
+        s.stance.doing = null;
+        s.stance.head = 0;
+        s.stance.nod = 0;
+        if (s.stance.blow >= 0) {
+            s.stance.blow += dt / 0.55f;
+            if (s.stance.blow > 1) {
+                s.stance.blow = -1;
+            }
+        }
+        boolean far = true;
+        for (Visitor v : visitors) {
+            far &= away(p, v) > GONE;
+        }
+        if (far && s.mode != Mode.DEAD && s.mode != Mode.WORK) {
+            rejoin(p);
+            return;
+        }
+        if (s.reels > 0) {
+            s.reels -= dt;
+            s.stance.pace = 0;
+            s.stance.nod = 0.5f;
+            p.x = s.x;
+            p.y = s.y;
+            p.z = s.z;
+            return;
+        }
+        double dx = s.x;
+        double dz = s.z;
+        switch (s.mode) {
+            case TALK -> {
+                face(s, s.at, dt);
+                s.stance.doing = p.speaks > age ? Doing.TALK : Doing.LISTEN;
+                if (s.until < t) {
+                    hush(p);
+                }
+            }
+            case BACK -> back(p, s, dt);
+            case FLEE -> flee(p, s, dt);
+            case HIDE -> {
+                s.stance.way = Stance.Way.COWER;
+                tell(p);
+                if (s.at != null && away(p, s.at) < 6 && standing(s.at).mood().ordinal() > 1) {
+                    s.go(Mode.FLEE, t, 14);
+                } else if (s.until < t) {
+                    s.go(Mode.BACK, t, 120);
+                }
+            }
+            case YIELD -> {
+                face(s, s.at, dt);
+                s.stance.way = Stance.Way.YIELD;
+                if (s.until < t || away(p, s.at) > 16) {
+                    s.go(Mode.BACK, t, 120);
+                }
+            }
+            case FIGHT, CATCH -> chase(p, s, dt);
+            case SEARCH -> search(p, s, dt);
+            case WORK -> {
+                if (p.talk != null) {
+                    face(s, p.talk, dt);
+                    s.stance.doing = p.speaks > age ? Doing.TALK : Doing.LISTEN;
+                } else if (s.errand == null || !s.errand.go(p, s, dt, t)) {
+                    s.errand = null;
+                    s.go(Mode.BACK, t, 200);
+                }
+            }
+            case DEAD -> {
+                s.stance.fallen = (float) Math.min(1, (t - s.falls) / 0.45);
+                if (s.y > -9000 && (age - p.died > LIES || Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt))) {
+                    s.y = -9999; // carried off
+                    s.keep();
+                }
+                if (age - p.died > NEWCOMER) {
+                    newcomer(p);
+                    return;
+                }
+            }
+            case PLAN -> {
+            }
+        }
+        if (s.mode != Mode.DEAD && s.mode != Mode.PLAN) {
+            double moved = Math.hypot(s.x - dx, s.z - dz);
+            float pace = (float) Math.min(1.25, moved / dt / 1.9);
+            s.stance.pace += (pace - s.stance.pace) * Math.min(1, dt * 9);
+            s.stance.step += (float) (moved / Timeline.STRIDE * 2 * Math.PI / Math.max(1, Math.min(1.9, moved / dt / 2.2)));
+            if (Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt)) {
+                die(p, 1, 0); // over the edge
+            }
+        }
+        p.x = s.x;
+        p.y = s.y;
+        p.z = s.z;
+        p.yaw = s.yaw;
+    }
+
+    private static void face(Soul s, Visitor v, float dt) {
+        if (v != null) {
+            s.turn(Math.atan2(v.z() - s.z, v.x() - s.x), dt * 7);
+        }
+    }
+
+    /** What one stands on at a place, coming from about that height, in blocks; NaN if there is no room or no floor. */
+    double foot(double x, double y, double z) {
+        int qx = (int) Math.floor(x * 4);
+        int qz = (int) Math.floor(z * 4);
+        int h = (int) Math.round(y * 4);
+        for (int f = h + 4; f >= h - 5; f--) {
+            if (solid(qx, f - 1, qz) && !solid(qx, f, qz)) {
+                boolean room = true;
+                for (int k = 1; k < 7 && room; k++) {
+                    room = !solid(qx, f + k, qz);
+                }
+                if (room) {
+                    return f / 4.0;
+                }
+            }
+        }
+        return Double.NaN;
+    }
+
+    private boolean solid(int qx, int qy, int qz) {
+        int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
+        return id == World.UNLOADED || VoxelType.isSolid(id);
+    }
+
+    /** Falls where nothing holds them up. False once it is too far to be anybody's any more. */
+    private boolean drop(Soul s, float dt) {
+        int qx = (int) Math.floor(s.x * 4);
+        int qz = (int) Math.floor(s.z * 4);
+        int h = (int) Math.floor(s.y * 4 + 0.01);
+        if (solid(qx, h, qz)) {
+            // In something that was put there: out on top of it.
+            for (int up = 1; up < 12; up++) {
+                if (!solid(qx, h + up, qz)) {
+                    s.y = (h + up) / 4.0;
+                    return true;
+                }
+            }
+            return true;
+        }
+        for (int d = 1; d < 120; d++) {
+            if (solid(qx, h - d, qz)) {
+                s.y = Math.max((h - d + 1) / 4.0, s.y - dt * 14);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Goes straight on if there is nothing in the way. False if there is. */
+    private boolean straight(Soul s, double toX, double toZ, double speed, float dt) {
+        double dx = toX - s.x;
+        double dz = toZ - s.z;
+        double d = Math.hypot(dx, dz);
+        if (d < 0.05) {
+            return true;
+        }
+        double go = Math.min(d, speed * dt);
+        double ux = dx / d;
+        double uz = dz / d;
+        double y = foot(s.x + ux * go, s.y, s.z + uz * go);
+        double ahead = foot(s.x + ux * (go + 0.25), Double.isNaN(y) ? s.y : y, s.z + uz * (go + 0.25));
+        if (Double.isNaN(y) || Double.isNaN(ahead)) {
+            return false;
+        }
+        s.x += ux * go;
+        s.z += uz * go;
+        s.y += Math.clamp(y - s.y, -dt * 9, dt * 7);
+        s.turn(Math.atan2(uz, ux), dt * 10);
+        return true;
+    }
+
+    /** Along the way they have. True once it is at its end, or there is none, or it is blocked. */
+    boolean along(Soul s, double speed, float dt) {
+        if (s.way == null) {
+            return true;
+        }
+        double[] a = new double[4];
+        s.along += speed * dt;
+        s.way.point(s.along, a);
+        double y = foot(a[0], a[1], a[2]);
+        if (Double.isNaN(y)) {
+            y = foot(a[0], s.y, a[2]);
+        }
+        if (Double.isNaN(y) && world.getChunk((int) Math.floor(a[0]) >> 5, (int) Math.floor(a[1]) >> 5, (int) Math.floor(a[2]) >> 5) == null) {
+            y = a[1]; // nobody is there to see the ground they go on
+        }
+        for (double on = 0.3; on < 1 && Double.isNaN(y); on += 0.3) {
+            // Only a corner that the way cuts, if there is ground again right after.
+            double[] next = new double[4];
+            s.way.point(s.along + on, next);
+            y = Double.isNaN(foot(next[0], next[1], next[2])) ? y : s.y;
+        }
+        if (Double.isNaN(y)) {
+            s.way = null;
+            s.found = -9;
+            return true;
+        }
+        s.x = a[0];
+        s.z = a[2];
+        s.y += Math.clamp(y - s.y, -dt * 9, dt * 7);
+        s.turn(a[3], dt * 9);
+        return s.along >= s.way.length();
+    }
+
+    /** Goes to a place that may move: straight if it is near, else by a way that is found again every so often. */
+    private void to(Soul s, double x, double y, double z, double speed, float dt) {
+        double d = Math.hypot(x - s.x, z - s.z);
+        if (d < 5 && Math.abs(y - s.y) < 1.3 && straight(s, x, z, speed, dt)) {
+            s.way = null;
+            return;
+        }
+        double moved = Math.hypot(x - s.goalX, z - s.goalZ);
+        double old = t - s.found;
+        if (searches > 0 && (s.way == null && old > 0.6 || moved > 1.5 && old > 0.8 || moved > 0.3 * d && old > 0.4)) {
+            searches--;
+            Route r = now.toward(s.x, s.y, s.z, x, y, z, 3000);
+            s.found = t;
+            s.goalX = x;
+            s.goalZ = z;
+            if (r != null) {
+                s.way = r;
+                s.along = 0;
+            }
+        }
+        along(s, speed, dt);
+    }
+
+    /** Along the streets to somewhere that may be far. True when they are there. */
+    boolean travel(Soul s, double x, double y, double z, double speed, float dt) {
+        s.nowhere = false;
+        if (Math.hypot(x - s.x, z - s.z) < 0.7 && Math.abs(y - s.y) < 1.6) {
+            s.way = null;
+            return true;
+        }
+        if (s.way != null && t - s.found > 3 && Math.hypot(x - s.goalX, z - s.goalZ) > 14) {
+            s.way = null; // it has gone somewhere else
+        }
+        if (s.way == null && t - s.found > 0.4) {
+            Route r = ways.find(new double[]{s.x, s.y, s.z}, new double[]{x, y, z}, patient);
+            if (r == null) {
+                return false; // being looked for
+            }
+            s.found = t;
+            s.nowhere = r.length() < 0.5;
+            if (s.nowhere) {
+                return false;
+            }
+            s.way = r;
+            s.along = 0;
+            s.goalX = x;
+            s.goalZ = z;
+        }
+        boolean ended = along(s, speed, dt);
+        s.nowhere = s.way == null; // the ground is gone
+        if (ended && s.found < t - 0.5) {
+            // As far as that way goes: on straight if it isn't far, and by another after a while.
+            s.along = s.way == null ? 0 : s.way.length();
+            s.nowhere |= Math.hypot(x - s.x, z - s.z) > 3;
+            if (t - s.found > 5 && Math.hypot(x - s.x, z - s.z) > 5) {
+                s.way = null;
+                s.found = t;
+            } else {
+                to(s, x, y, z, speed, dt);
+            }
+        }
+        return false;
+    }
+
+    /** What was done to them where nobody saw it gets about. */
+    private void tell(Person p) {
+        if (p.told != null) {
+            standing(p.told).add(p.anger, p.fine);
+            say(p, "Guards! Over here!");
+            call(p.told, true);
+            p.told = null;
+            p.anger = 0;
+            p.fine = 0;
+        }
+    }
+
+    private void back(Person p, Soul s, float dt) {
+        tell(p);
+        p.doings.at(t - p.late, moment);
+        double d = Math.hypot(moment.x - s.x, moment.z - s.z);
+        boolean seen = false;
+        for (Visitor v : visitors) {
+            seen |= away(p, v) < 40 || Math.hypot(v.x() - moment.x, v.z() - moment.z) < 40;
+        }
+        if (d < 1.2 && Math.abs(moment.y - s.y) < 1.6 || !seen || s.until < t) {
+            rejoin(p);
+            return;
+        }
+        double speed = d > 25 ? 3.4 : 2.3;
+        if (d > 30) {
+            // Where they will be is as good as where they are.
+            if (!travel(s, moment.x, moment.y, moment.z, speed, dt) && s.way != null && s.along >= s.way.length()) {
+                s.way = null;
+            }
+        } else {
+            to(s, moment.x, moment.y, moment.z, speed, dt);
+        }
+    }
+
+    private void flee(Person p, Soul s, float dt) {
+        double speed = p.isChild() ? 5.6 : 4.7 + (p.id.hashCode() & 3) * 0.25;
+        if (s.way == null && t - s.found > 0.5 && searches > 0) {
+            searches--;
+            s.found = t;
+            // Away from them, and a little to one side.
+            double a = Math.atan2(s.z - s.at.z(), s.x - s.at.x()) + ((p.id.hashCode() >> 3 & 7) - 3.5) * 0.17;
+            for (int k = 0; k < 3; k++) {
+                double b = a + (k == 0 ? 0 : k == 1 ? 0.9 : -0.9);
+                Route r = now.toward(s.x, s.y, s.z, s.x + Math.cos(b) * 26, s.y, s.z + Math.sin(b) * 26, 1200);
+                if (r != null && r.length() > 5) {
+                    s.way = r;
+                    s.along = 0;
+                    break;
+                }
+            }
+        }
+        if (s.way != null ? along(s, speed, dt) : t - s.since > 2) {
+            s.go(Mode.HIDE, t, 12 + (p.id.hashCode() & 7));
+        }
+    }
+
+    // ------------------------------------------------------------------ guards
+
+    private void chase(Person p, Soul s, float dt) {
+        Visitor v = s.at;
+        if (t < s.sets) {
+            face(s, v, dt);
+            return;
+        }
+        Standing st = standing(v);
+        boolean guard = p.guard() >= 0;
+        if (v.down() || guard && st.mood() == Standing.Mood.FINE || s.until < t && !guard) {
+            s.go(Mode.BACK, t, 120);
+            return;
+        }
+        if (guard) {
+            if (yielding(v)) {
+                s.go(Mode.YIELD, t, 25);
+                return;
+            }
+            if (s.mode == Mode.CATCH && st.mood() == Standing.Mood.HUNTED) {
+                s.go(Mode.FIGHT, t, 90);
+            }
+        }
+        double d = away(p, v);
+        if ((ticks + p.id.hashCode()) % 6 == 0 && (sees(p, v) || d < 5 && !v.quiet())) {
+            s.seen = t;
+        }
+        if (t - s.seen < 1.5) {
+            s.lastX = v.x();
+            s.lastY = v.y();
+            s.lastZ = v.z();
+        } else if (t - s.seen > 7) {
+            s.go(Mode.SEARCH, t, 16);
+            return;
+        }
+        double fast = !guard ? 4.8 : new double[]{5.3, 5.9, 7.6}[p.guard()];
+        boolean level = Math.abs(v.y() - s.y) < 1.7;
+        if (d < REACH && level && t - s.seen < 1) {
+            face(s, v, dt);
+            s.way = null;
+            if (s.mode == Mode.CATCH) {
+                v.caught(p);
+                s.until = Math.min(s.until, t + 60);
+                return;
+            }
+            if (t >= s.strikes) {
+                s.strikes = t + (guard && p.guard() == 2 ? 0.95 : 1.25) + (p.id.hashCode() & 3) * 0.1;
+                s.stance.blow = 0;
+                s.landed = false;
+            }
+        } else {
+            // From all sides, not in a row.
+            double a = (p.id.hashCode() & 15) * 0.39;
+            double off = d > 6 ? 0 : 0.9;
+            if (Math.hypot(s.lastX - s.x, s.lastZ - s.z) > 40) {
+                s.seen = Math.max(s.seen, t - 5); // they were told where
+                travel(s, s.lastX, s.lastY, s.lastZ, fast, dt);
+                return;
+            }
+            to(s, s.lastX + Math.cos(a) * off, s.lastY, s.lastZ + Math.sin(a) * off, fast, dt);
+            if (s.mode == Mode.FIGHT && p.guard() >= 1 && t - s.seen < 0.5 && (d > 7 || !level) && d < 34) {
+                shoot(p, s, v, dt);
+            }
+        }
+        if (!s.landed && s.stance.blow > 0.42f) {
+            s.landed = true;
+            if (d < REACH + 0.5 && level) {
+                v.hurt(guard ? Numbers.GUARD_HARM[p.guard()] : Numbers.harm(s.weapon) * 0.5f, s.x, s.z, p);
+            }
+        }
+    }
+
+    private void shoot(Person p, Soul s, Visitor v, float dt) {
+        if (s.shoots == 0) {
+            s.shoots = t + 1.6;
+        }
+        if (t < s.shoots) {
+            return;
+        }
+        s.shoots = t + 2.6 - 0.5 * p.guard();
+        Arrow a = new Arrow();
+        a.x = s.x;
+        a.y = s.y + 1.45;
+        a.z = s.z;
+        double dx = v.x() - a.x;
+        double dy = v.y() + 1 - a.y;
+        double dz = v.z() - a.z;
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double speed = 34;
+        double miss = (0.02 + 0.03 * (2 - p.guard())) * d;
+        dx += Math.sin(t * 7.1) * miss;
+        dz += Math.cos(t * 9.7) * miss;
+        a.vx = dx / d * speed;
+        a.vy = dy / d * speed + d / speed * 4.9;
+        a.vz = dz / d * speed;
+        a.harm = p.guard() == 2 ? 20 : 12;
+        a.by = p;
+        a.until = t + 4;
+        arrows.add(a);
+        s.turn(Math.atan2(dz, dx), 7);
+    }
+
+    private void fly(float dt) {
+        for (int i = arrows.size() - 1; i >= 0; i--) {
+            Arrow a = arrows.get(i);
+            boolean over = t > a.until;
+            for (int k = 0; k < 4 && !over; k++) {
+                double q = dt / 4;
+                a.vy -= 9.8 * q;
+                a.x += a.vx * q;
+                a.y += a.vy * q;
+                a.z += a.vz * q;
+                for (Visitor v : visitors) {
+                    if (Math.hypot(a.x - v.x(), a.z - v.z()) < 0.42 && a.y > v.y() && a.y < v.y() + 1.85) {
+                        v.hurt(a.harm, a.x - a.vx, a.z - a.vz, a.by);
+                        over = true;
+                    }
+                }
+                int id = cube(a.x, a.y, a.z);
+                if (!over && id != World.UNLOADED && VoxelType.isSolid(id)) {
+                    litter.drop(new Item(Kind.ARROW), a.x - a.vx * q * 2, a.y - a.vy * q * 2, a.z - a.vz * q * 2);
+                    over = true;
+                }
+            }
+            if (over) {
+                arrows.remove(i);
+            }
+        }
+    }
+
+    /** Goes to where they were last seen, and looks about from there. */
+    private void search(Person p, Soul s, float dt) {
+        if (sees(p, s.at) && standing(s.at).mood() != Standing.Mood.FINE) {
+            s.seen = t;
+            s.go(standing(s.at).mood() == Standing.Mood.HUNTED ? Mode.FIGHT : Mode.CATCH, t, 90);
+            return;
+        }
+        if (Math.hypot(s.lastX - s.x, s.lastZ - s.z) > 1.5 && t - s.since < 12) {
+            to(s, s.lastX, s.lastY, s.lastZ, 4, dt);
+        } else {
+            s.stance.doing = Doing.LOOK_OUT;
+            s.turn(s.yaw + Math.sin(t * 0.9 + p.id.hashCode()) * 0.5, dt * 1.2);
+        }
+        if (s.until < t) {
+            s.go(Mode.BACK, t, 120);
+        }
+    }
+
+    // ------------------------------------------------------------------ errands
+
+    /** Finds somebody who does one of some trades, isn't busy, and is the nearest to a place; null if there is nobody. */
+    Person hire(double x, double y, double z, List<String> roles, double within) {
+        Person best = null;
+        double least = within;
+        for (Person p : people) {
+            if (!roles.contains(p.role) || p.off() || p.talk != null || !Double.isNaN(p.died)) {
+                continue;
+            }
+            place(p);
+            double d = Math.hypot(p.x - x, p.z - z);
+            if (d < least && ashore(p)) {
+                least = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    void send(Person p, Soul.Errand e) {
+        leave(p, Mode.WORK, null, 1e9).errand = e;
+    }
+
+    // ------------------------------------------------------------------ keeping
+
+    /** What has happened, for a save. Whoever is only on their way back is as good as there. */
+    public void write(DataOutput out) throws IOException {
+        out.writeInt(standings.size());
+        for (Map.Entry<String, Standing> e : standings.entrySet()) {
+            out.writeUTF(e.getKey());
+            e.getValue().write(out);
+        }
+        List<Person> changed = people.stream().filter(p -> !Double.isNaN(p.died) || p.before > 0 || p.pockets != null || p.health < p.tough() || p.lacks != null || p.hooks.size() != p.look.hooks.size()).toList();
+        out.writeInt(changed.size());
+        for (Person p : changed) {
+            out.writeUTF(p.id);
+            out.writeInt(p.before);
+            out.writeFloat(p.health);
+            out.writeUTF(p.lacks == null ? "" : p.lacks.name());
+            out.writeBoolean(p.pockets != null);
+            if (p.pockets != null) {
+                p.pockets.write(out);
+            }
+            out.writeInt(p.hooks.size());
+            for (Item i : p.hooks) {
+                i.write(out);
+            }
+            out.writeDouble(p.died);
+            if (!Double.isNaN(p.died)) {
+                out.writeDouble(p.soul == null ? 0 : p.soul.x);
+                out.writeDouble(p.soul == null ? -9999 : p.soul.y);
+                out.writeDouble(p.soul == null ? 0 : p.soul.z);
+                out.writeDouble(p.soul == null ? 0 : p.soul.yaw);
+            }
+        }
+        piles.write(out);
+    }
+
+    public void read(DataInput in) throws IOException {
+        for (int n = in.readInt(); n > 0; n--) {
+            standings.put(in.readUTF(), Standing.read(in));
+        }
+        Map<String, Person> by = new HashMap<>();
+        people.forEach(p -> by.put(p.id, p));
+        for (int n = in.readInt(); n > 0; n--) {
+            Person p = by.get(in.readUTF());
+            int before = in.readInt();
+            float health = in.readFloat();
+            String lacks = in.readUTF();
+            Bag pockets = in.readBoolean() ? Pockets.empty(p == null ? -1 : p.delver()) : null;
+            if (pockets != null) {
+                pockets.read(in);
+            }
+            List<Item> hooks = new ArrayList<>();
+            for (int k = in.readInt(); k > 0; k--) {
+                Item i = Item.read(in);
+                if (i != null) {
+                    hooks.add(i);
+                }
+            }
+            double died = in.readDouble();
+            double[] at = Double.isNaN(died) ? null : new double[]{in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble()};
+            if (p == null) {
+                continue; // nobody like that any more
+            }
+            p.before = before;
+            if (before > 0) {
+                p.colours = Looks.another(p.look, p.figure, p.id.hashCode() + before * 7);
+            }
+            p.health = health;
+            p.pockets = pockets;
+            p.hooks = hooks;
+            for (Held h : Held.values()) {
+                p.lacks = h.name().equals(lacks) ? h : p.lacks;
+            }
+            if (at != null) {
+                p.died = died;
+                p.soul = new Soul();
+                p.soul.put(at[0], at[1], at[2], at[3]);
+                p.soul.mode = Mode.DEAD;
+                p.soul.falls = -9;
+                p.soul.until = Double.POSITIVE_INFINITY;
+                off.add(p);
+            }
+        }
+        piles.read(in);
+    }
+
+    /** All that lies piled up in the town. */
+    public List<Heap> heaps() {
+        List<Heap> out = new ArrayList<>();
+        for (Stock s : piles.all()) {
+            out.add(new Heap(this, s));
+        }
+        return Collections.unmodifiableList(out);
+    }
+}

@@ -28,7 +28,7 @@ final class LifeRenderer {
     private static final String PLACE = """
             layout(location = 0) in vec4 a_pos;
             layout(location = 1) in vec4 a_data;
-            layout(location = 2) in vec4 i_who; // first joint, colours, openness
+            layout(location = 2) in vec4 i_who; // first joint, colours, openness, light of its own
             uniform samplerBuffer u_joints;
             uniform vec4 u_mesh; // origin, cube
             vec4 j0, j1, j2;
@@ -51,6 +51,7 @@ final class LifeRenderer {
             out vec3 v_cell;
             out float v_ao;
             out float v_open;
+            out float v_least;
             out float v_dist;
             flat out ivec2 v_colour;
             const vec3 NORMALS[6] = vec3[](
@@ -67,6 +68,7 @@ final class LifeRenderer {
                 v_cell = a_pos.xyz - 0.5 * n;
                 v_ao = a_data.y / 3.0;
                 v_open = i_who.z;
+                v_least = i_who.w;
                 v_dist = length(rel);
                 v_colour = ivec2(int(a_data.x), int(i_who.y));
             }
@@ -79,6 +81,7 @@ final class LifeRenderer {
             in vec3 v_cell;
             in float v_ao;
             in float v_open;
+            in float v_least;
             in float v_dist;
             flat in ivec2 v_colour;
             uniform sampler2D u_colours;
@@ -91,6 +94,7 @@ final class LifeRenderer {
                 albedo *= 1.0 + 0.16 * grain * (1.0 - smoothstep(10.0, 28.0, v_dist));
                 float ao = mix(0.55, 1.0, v_ao);
                 vec3 light = lightAt(v_world, normalize(v_normal), ao, v_open, shadowsAt(v_rel, v_normal, v_dist));
+                light = max(light, vec3(v_least * ao * (0.45 + 0.55 * abs(dot(normalize(v_normal), normalize(v_rel))))));
                 vec3 colour = albedo * mix(light, vec3(2.2), c.a);
                 fragColor = vec4(throughAir(colour, v_world, v_rel, v_dist), 1.0);
             }
@@ -249,7 +253,8 @@ final class LifeRenderer {
         glUniformMatrix4fv(sLightMat, false, shadows.matrix(cascade));
         glUniform1i(sJoints, JOINT_UNIT);
         bindJoints(jointTexture);
-        draw(stage, sMesh, (b, i) -> shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
+        // What is laid out before the eyes casts none: it is on the screen, not in the world.
+        draw(stage, sMesh, (b, i) -> b.members[i + 3] == 0 && shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
         bindJoints(0);
         shadows.shader.use();
     }

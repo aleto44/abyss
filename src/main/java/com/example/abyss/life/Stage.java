@@ -20,7 +20,7 @@ public final class Stage {
     public static final class Batch {
         public final Figure figure;
         public final int lod;
-        /** Four a figure: first joint, colours, openness, a hash of its own. */
+        /** Four a figure: first joint, colours, openness, how bright it is at the least. */
         public float[] members = new float[64];
         public int count;
         /** Where each is from the camera, and how far it reaches: four a figure. */
@@ -40,8 +40,16 @@ public final class Stage {
     private final Map<int[], Integer> rows = new IdentityHashMap<>();
     private final List<int[]> palettes = new ArrayList<>();
 
+    private float least;
+
+    /** From here on what is put on is at least so bright, however dark it is there: for what is held out to be looked at. 0 for as it is. */
+    public void light(float least) {
+        this.least = least;
+    }
+
     /** Empties it for a new frame. */
     public void clear() {
+        least = 0;
         for (Batch b : used) {
             b.count = 0;
         }
@@ -71,7 +79,7 @@ public final class Stage {
             return palettes.size() - 1;
         });
         b.members[i + 2] = open;
-        b.members[i + 3] = 0;
+        b.members[i + 3] = least;
         b.at[i] = x;
         b.at[i + 1] = y;
         b.at[i + 2] = z;
@@ -98,6 +106,37 @@ public final class Stage {
             joints[o + 11] = a.z - a.az * p[0] - a.bz * p[1] - a.cz * p[2];
         }
         jointCount += n;
+    }
+
+    /**
+     * Makes everything put on since there were so many joints smaller, about a place from the camera, and tilts it with what it stands on.
+     *
+     * @param right which way is right there; level
+     * @param up    which way is up there
+     */
+    public void shrink(int from, float x, float y, float z, float by, float[] right, float[] up) {
+        // Upright it has its right the same, and faces level: a turn about that by as much as up is off from straight up.
+        float cos = up[1];
+        float sin = up[0] * right[2] - up[2] * right[0]; // along level, away from who looks
+        float ax = right[2];
+        float az = -right[0];
+        for (int o = from * JOINT_FLOATS; o < jointCount * JOINT_FLOATS; o += JOINT_FLOATS) {
+            joints[o + 3] -= x;
+            joints[o + 7] -= y;
+            joints[o + 11] -= z;
+            for (int c = o; c < o + 4; c++) {
+                float r = joints[c] * right[0] + joints[c + 8] * right[2];
+                float a = joints[c] * ax + joints[c + 8] * az;
+                float h = joints[c + 4];
+                float a2 = (a * cos + h * sin) * by;
+                joints[c] = r * by * right[0] + a2 * ax;
+                joints[c + 4] = (h * cos - a * sin) * by;
+                joints[c + 8] = r * by * right[2] + a2 * az;
+            }
+            joints[o + 3] += x;
+            joints[o + 7] += y;
+            joints[o + 11] += z;
+        }
     }
 
     public List<Batch> batches() {

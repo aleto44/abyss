@@ -49,7 +49,10 @@ final class Stock extends Mover {
     /** There are always this many: for what has more of it in the back. */
     private final int least;
     private double[] when = {};
+    /** How many parts there are from each of those times on, by everybody's day. */
     private int[] left = {1};
+    /** How many there really are since somebody upset it, or -1 while it is as it should be. */
+    int live = -1;
     private int brought;
     private int taken;
 
@@ -76,7 +79,7 @@ final class Stock extends Mover {
         this.most = most;
         this.parts = parts;
         this.least = least;
-        left[0] = most / 2;
+        left[0] = most / 2 * parts;
     }
 
     private static int step(Held what, int axis) {
@@ -88,14 +91,19 @@ final class Stock extends Mover {
     record Hand(double time, double x, double y, double z, Held from, Held to) {
     }
 
+    /** How many parts more or fewer there are after somebody's hands did something: 0 if it was nothing here. */
+    int change(Hand h) {
+        if (Math.hypot(h.x - x, h.z - z) > NEAR || Math.abs(h.y - y) > 1.6) {
+            return 0;
+        }
+        return h.from == what ? h.to == what ? 0 : parts : h.to == what ? -parts : h.to == as ? -1 : 0;
+    }
+
     /** Works out how much lies there all through the hour, from all that is picked up and put down anywhere. */
     void settle(List<Hand> hands) {
         List<double[]> all = new ArrayList<>();
         for (Hand h : hands) {
-            if (Math.hypot(h.x - x, h.z - z) > NEAR || Math.abs(h.y - y) > 1.6) {
-                continue;
-            }
-            int change = h.from == what ? h.to == what ? 0 : parts : h.to == what ? -parts : h.to == as ? -1 : 0;
+            int change = change(h);
             if (change != 0) {
                 brought += change > 0 ? 1 : 0;
                 taken += change < 0 ? 1 : 0;
@@ -108,11 +116,11 @@ final class Stock extends Mover {
         // Round until it comes out where it began: more than there is room for goes on somewhere else, and there is always one more in the back.
         int n = most * parts / 2;
         for (int round = 0; round < 3; round++) {
-            left[0] = Math.ceilDiv(n, parts);
+            left[0] = n;
             for (int i = 0; i < when.length; i++) {
                 when[i] = all.get(i)[0];
                 n = Math.clamp(n + (int) all.get(i)[1], least * parts, most * parts);
-                left[i + 1] = Math.ceilDiv(n, parts);
+                left[i + 1] = n;
             }
         }
     }
@@ -128,16 +136,50 @@ final class Stock extends Mover {
     }
 
     int fewest() {
-        return Arrays.stream(left).min().orElse(0);
+        return Math.ceilDiv(Arrays.stream(left).min().orElse(0), parts);
     }
 
     int fullest() {
-        return Arrays.stream(left).max().orElse(0);
+        return Math.ceilDiv(Arrays.stream(left).max().orElse(0), parts);
     }
 
+    /** How many lie there at a time in the hour. */
     int left(double seconds) {
+        return Math.ceilDiv(live >= 0 ? live : planned(seconds), parts);
+    }
+
+    /** How many parts there should be, if everybody has done their work. */
+    int planned(double seconds) {
         int i = Arrays.binarySearch(when, seconds);
         return left[i < 0 ? -i - 1 : i + 1];
+    }
+
+    int parts() {
+        return parts;
+    }
+
+    int least() {
+        return least;
+    }
+
+    /** What somebody goes off with who takes a part of one. */
+    Held as() {
+        return as;
+    }
+
+    /** Its box in the world, for whoever looks at it: how far it reaches along its longer side and across, and how high it is now. */
+    float[] size(double seconds) {
+        int layer = across * deep;
+        return new float[]{across * step(what, 0) / 4f, deep * step(what, 2) / 4f, Math.max(1, Math.ceilDiv(left(seconds), layer)) * SIZES.get(what)[1] / 4f};
+    }
+
+    double yaw() {
+        return yaw;
+    }
+
+    /** A number for it that stays the same whatever else there is. */
+    long key() {
+        return Math.round(x * 4) << 40 ^ (Math.round(z * 4) & 0xFFFFFL) << 20 ^ Math.round(y * 4) & 0xFFFFFL;
     }
 
     @Override

@@ -30,10 +30,11 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 
 | Changed | Run (`./gradlew test` with) |
 |---|---|
-| `console`, `core` | `--tests '*.console.*' --tests '*.core.*'` |
+| `console`, `core` | `--tests '*.console.*'`, and `--tests '*.play.*'` for what a player does with their hands |
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
-| `model`, `render` | `--tests '*.render.*' --tests '*.core.*' --tests '*FineBlocksTest'`, and the picture checks |
-| `life` | `--tests '*LifeTest'` (~40 s) |
+| `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
+| `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
+| `item`, `play` | `--tests '*.item.*' --tests '*.play.*'` (~30 s, most of it `TownTest`) |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
 | `world/air`, `world/water` | `--tests '*.air.*' --tests '*.water.*' --tests '*RidingTest'` |
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
@@ -53,13 +54,14 @@ which build whole towns, forests or layers on several seeds. Tag a new one that 
 (`build.gradle`), so nothing but `-Pall` or naming them runs them.
 
 **Tests run at once**, methods too, in one process on half the processor's threads (`src/test/resources/junit-platform.properties`),
-with a heap of up to 4 GB. An island's water, its town and the great trees are kept by seed, so tests of the same seed share them
+with a heap of up to 4 GB, of which `-Pall` keeps 2 to 3 GB alive (2026-12-22). An island's water, its town and the great trees are kept by seed, so tests of the same seed share them
 instead of each working them out. So, for a new test:
 
 - Keep nothing in a static field that a test changes. Each method has its own instance of the class.
 - Look at several seeds with `@ParameterizedTest`, a seed each, not in a loop: they then run side by side. Use the seeds other
   tests use (42, 1749940626, -1155869325, 431529176) before new ones: a new one costs a whole island.
 - Look at single blocks through `GeneratedBlocks`, which keeps each chunk, rather than making a chunk for every block.
+- A `ProceduralGenerator` that has made chunks keeps some 100 MB. One that needs one for each thread lets its seeds follow each other (`FloatingRockTest`).
 - One that goes by real time is `@Isolated`, and waits for all it asserts, not for a sign of it: jobs finish in any order.
 - One that takes far longer than the rest gets an `@Order`, so it starts first and isn't left running alone at the end.
 
@@ -77,7 +79,7 @@ once the other is done.
 | `sites` | yes, ~4 s a seed | yes, same pictures |
 | `distant` | yes, ~45 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `captureViews` | yes, ~3 s a view | `xvfb-run -a ./gradlew captureViews`, ~8 min for all 75 (estimated: 7 took ~1 min) |
+| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 277, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
@@ -194,9 +196,11 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
 `source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see; `life-with-ROLE`, or `life-with-ROLE-2` for the second of them, from beside whoever that is, wherever they are then) and `inside-*` views find their
-place from the plan. Six more stand a player on the Cloud Floor, for the size of things:
+place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person). `meet-*` are little scenes, played out before the picture is taken
+(`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, and a house broken, half put back, being worked at and whole again. The last four are one story,
+told in order when named together (`-Ponly=meet-broken,meet-mending,meet-workers,meet-mended`); one named alone breaks the house first. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
-`player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's stand-in (`PlayerFigure`, 1.8 tall, orange top)
+`player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's figure
 from 6 back and 2.4 up. These views (`View.Kind` `EYE` and `THIRD`) give a point to look down
 from for the ground, found from the generator. `model-walker` (`Kind.MODEL`) stands a mushroom
 walker on the ground by the pit's path and looks at it from 4 away, for models. `-Ponly=` picks views by name. It waits

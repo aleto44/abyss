@@ -1,0 +1,104 @@
+package com.example.abyss.life;
+
+import com.example.abyss.item.Kind;
+import com.example.abyss.life.Look.Held;
+import com.example.abyss.life.Walks.Route;
+
+/** What goes on in somebody who has been taken out of their day: where they are, what they are about and with whom ({@link Folk}). */
+final class Soul {
+
+    /** What they are about. */
+    enum Mode {
+        /** What their day says. */
+        PLAN,
+        /** They stand and talk. */
+        TALK,
+        /** On their way back into their day. */
+        BACK,
+        /** Running from somebody; crouched somewhere till it is over; hands up. */
+        FLEE, HIDE, YIELD,
+        /** Going at somebody; going to lay a hand on them; looking for them. */
+        FIGHT, CATCH, SEARCH,
+        /** On an errand somebody gave them. */
+        WORK,
+        DEAD
+    }
+
+    /** Something to do that their day doesn't know of. */
+    interface Errand {
+        /** Goes on with it. False once there is nothing more to do. */
+        boolean go(Person p, Soul s, float dt, double t);
+    }
+
+    Mode mode = Mode.PLAN;
+    /** When they began with that, and until when they stay at it at most. */
+    double since;
+    double until;
+    double x;
+    double y;
+    double z;
+    double yaw;
+    double wasX;
+    double wasY;
+    double wasZ;
+    double wasYaw;
+    final Stance stance = new Stance();
+    /** What they had in their arms when they left their day, or took up since. */
+    Held carried;
+    /** What they hold to fight with. */
+    Kind weapon;
+    /** How they get where they are going, how far along it they are, and when it was found. */
+    Route way;
+    double along;
+    double found = -9;
+    /** There is no way to where they are going, or it ends before it. */
+    boolean nowhere;
+    double goalX;
+    double goalZ;
+    /** Whom it is about, where they last saw them, and when. */
+    Visitor at;
+    double lastX;
+    double lastY;
+    double lastZ;
+    double seen;
+    /** When they set out, if somebody called them from afar. */
+    double sets;
+    double strikes;
+    boolean landed = true;
+    /** Seconds they still reel from a blow. */
+    float reels;
+    double shoots;
+    Errand errand;
+    double falls;
+
+    void keep() {
+        wasX = x;
+        wasY = y;
+        wasZ = z;
+        wasYaw = yaw;
+    }
+
+    /** Somewhere else at once. */
+    void put(double nx, double ny, double nz, double nyaw) {
+        x = nx;
+        y = ny;
+        z = nz;
+        yaw = nyaw;
+        keep();
+    }
+
+    void turn(double to, double most) {
+        yaw += Math.clamp(Math.IEEEremainder(to - yaw, 2 * Math.PI), -most, most);
+    }
+
+    void go(Mode to, double now, double lasts) {
+        if (to != mode) {
+            since = now;
+            way = null;
+            found = -9;
+            along = 0;
+        }
+        mode = to;
+        until = now + lasts;
+    }
+}

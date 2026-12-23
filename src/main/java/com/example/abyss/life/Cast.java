@@ -80,13 +80,23 @@ final class Cast {
 
     /** All that anybody picks up or puts down in an hour. */
     private final List<Stock.Hand> hands = new ArrayList<>();
+    /** The same by who does it, for when one of them can't: {@link Piles}. */
+    final List<Piles.Act> acts = new ArrayList<>();
     /** Lengths of a day of which a whole number makes an hour, in seconds. */
     private static final int[] DAYS = {20, 24, 30, 36, 40, 45, 48, 50, 60, 72, 75, 80, 90, 100, 120, 144, 150, 180, 200, 225, 240, 300, 360, 400, 450, 600, 720, 900, 1200, 1800, 3600, 7200, 10800, 14400};
 
-    /** Counts what somebody does with their hands, for the piles they do it at: their line starts over at {@code start}, and again after its length. */
+    /**
+     * Counts what somebody does with their hands, for the piles they do it at: their line starts over at {@code start}, and again
+     * after its length. Whoever is added next is the one who does it.
+     */
     void hands(Timeline line, double start) {
         int times = (int) Math.round(3600 / line.length);
         double hours = Math.rint(line.length / 3600);
+        if (Math.abs(line.length - hours * 3600) < 0.5 || Math.abs(times * line.length - 3600) < 0.5) {
+            for (Stock.Hand h : line.hands()) {
+                acts.add(new Piles.Act(people.size(), start + h.time(), line.length, h));
+            }
+        }
         if (hours > 1 && Math.abs(line.length - hours * 3600) < 0.5) {
             // One of a few who do the same, each an hour after the last: this is what each does of it.
             for (Stock.Hand h : line.hands()) {
@@ -109,8 +119,10 @@ final class Cast {
         }
     }
 
+    /** The same for whoever was added last, once an hour. */
     void hand(Stock.Hand h) {
         hands.add(h);
+        acts.add(new Piles.Act(people.size() - 1, h.time(), 3600, h));
     }
 
     /** Once everybody has their day: how much lies in each pile at what time. */
@@ -118,6 +130,11 @@ final class Cast {
         for (Mover m : movers) {
             if (m instanceof Stock s) {
                 s.settle(hands);
+                for (Piles.Act a : acts) {
+                    if (s.change(a.hand()) != 0) {
+                        a.at().add(s);
+                    }
+                }
             }
         }
     }
@@ -131,7 +148,9 @@ final class Cast {
 
     private void add(String role, Look look, Person.Doings doings, boolean waits) {
         Figure f = look.finish();
-        people.add(new Person(role, look, f, f.colours(), doings, waits));
+        Person p = new Person(role, look, f, f.colours(), doings, waits);
+        p.id = role + " " + people.stream().filter(o -> o.role.equals(role)).count();
+        people.add(p);
     }
 
     /** Someone whose work goes by a machine's time. */

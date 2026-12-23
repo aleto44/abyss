@@ -458,6 +458,30 @@ each, alternating, before / after: chunks in the town 34.5, 35.3 / 26.0, 28.6 ms
 quads each); loading round the town 2.31, 2.10 / 2.76, 2.43 s; the other spots and distant terrain the same within the
 runs' own spread. The town's layout changed too, so its numbers aren't the water's alone. Frame times weren't measured.
 
+### Things, guards, crime and rebuilding (2026-12-22)
+
+`--flythrough=town` with the version before (`99d1649`) and with this, two runs each, in the order before, after, after, before, on a quiet
+machine. From here on the flythrough also draws what lies about and what the player holds, as the game does.
+
+| | Before: avg, p99, worst | After: avg, p99, worst |
+|---|---|---|
+| Square | 4.80 / 4.92, 6.83 / 7.02, 19.0 / 21.3 ms | 5.08 / 5.14, 8.56 / 7.53, 20.0 / 25.8 ms |
+| Station on the lip | 4.57 / 4.89, 6.25 / 6.72, 9.9 / 8.6 | 4.72 / 4.78, 6.41 / 6.12, 8.7 / 9.2 |
+| Port | 4.25 / 4.28, 5.66 / 5.73, 7.5 / 8.5 | 4.36 / 4.41, 5.80 / 5.79, 19.2 / 7.8 |
+
+At most 0.3 ms a frame. The descent (`--flythrough`), same order: avg 1.69 / 2.15 before, 1.75 / 1.74 after, no frame over 16.7 ms after.
+
+The moment the people arrive cost one frame of 28 to 35 ms at first: the shape of each kind of thing was worked out when it was first drawn, and
+the people, the town and its tables were all looked over in one tick. The shapes are now made on the life thread (`Things.all`), and the rest is
+spread over a dozen ticks (`PlayMode.meet`), each part 8 ms or less.
+
+What stays in memory once everybody is there went from 384 to 268 MB (seed 7, `Life` alone): the sawyers' day held on to every way through the town that had been
+worked out. Ways looked for later, by people off their day, are let go of past 600 chunks, about 80 MB.
+
+Not in the table: the helmets, clothes and the bag's slots, which came after it. Measured the same day on a busy machine, five runs of each version in turns:
+the middle one of five was 5.9 / 6.1 / 6.3 ms before (square, station, port) and 6.9 / 7.6 / 5.8 after, but single runs of either lay anywhere from
+4.8 to 11.2 ms. So nothing is settled by it; worth repeating on a quiet one.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

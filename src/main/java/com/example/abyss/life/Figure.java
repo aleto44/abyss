@@ -163,6 +163,10 @@ public final class Figure {
                         if (f.solid().at(px, py, pz) > slack) {
                             continue;
                         }
+                        if (p.mode() == Sculpt.Mode.CUT) {
+                            cubes[i] = 0;
+                            continue;
+                        }
                         int colour = p.paint().at(px, py, pz);
                         if (colour != Sculpt.NONE) {
                             cubes[i] = (byte) (slots.computeIfAbsent(colour, k -> {

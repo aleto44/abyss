@@ -30,7 +30,9 @@ final class Look {
     static final int HIPS = 0, WAIST = 1, NECK = 2, SHOULDER_L = 3, ELBOW_L = 4, SHOULDER_R = 5, ELBOW_R = 6, HIP_L = 7, KNEE_L = 8,
             HIP_R = 9, KNEE_R = 10;
     /** What hangs from the hips while they stand; and in its place, when they sit, what lies round the hips, on the thighs and over the shins. */
-    static final int SKIRT = 11, SEAT = 12, LAP_L = 13, SHIN_L = 14, LAP_R = 15, SHIN_R = 16, JOINTS = 17;
+    static final int SKIRT = 11, SEAT = 12, LAP_L = 13, SHIN_L = 14, LAP_R = 15, SHIN_R = 16;
+    /** What would be in the way of a seat, and is there only while they stand: a pack, and what grows out of the calves. */
+    static final int PACK = 17, CALF_L = 18, CALF_R = 19, JOINTS = 20;
     /** Blocks a unit: 58 are 1.8 blocks. */
     static final float UNIT = 1.8f / 58;
     /** Edge of the finest cube, in units: a 48th of a block. */
@@ -38,7 +40,7 @@ final class Look {
 
     /** Things held or worn for work: on the right hand, the left, the chest, or between both hands with its foot at the lower one. */
     enum Held {
-        HAMMER(ELBOW_R), MUG(ELBOW_R), QUILL(ELBOW_R), SPOON(ELBOW_R), TONGS(ELBOW_L), LEDGER(ELBOW_L), FISH(ELBOW_L), STAFF(ELBOW_L),
+        HAMMER(ELBOW_R), MUG(ELBOW_R), QUILL(ELBOW_R), SPOON(ELBOW_R), TONGS(ELBOW_L), LEDGER(ELBOW_L), FISH(ELBOW_L), STAFF(ELBOW_L), SPEAR(ELBOW_L),
         CRATE(WAIST), CHEST(WAIST), BOARDS(WAIST), LOG(WAIST), SACK(WAIST), TRAY(WAIST), FIND(WAIST), BASKET(WAIST), BOOK(WAIST), PACK(WAIST), YOKE(WAIST), LOAF(WAIST), NET(WAIST),
         /** Two empty pails on a yoke; a basket of fish, one of meat; a white sack of flour; what a hunter brings home, over the shoulders; and an iron-bound chest, shut. */
         PAILS(WAIST), CATCH(WAIST), MEAT(WAIST), FLOUR(WAIST), GAME(WAIST), HIDE(WAIST), SHEAF(WAIST), STONE(WAIST), CASE(WAIST), KEG(WAIST), CLOTH(WAIST), BARS(WAIST), COIL(WAIST),
@@ -79,13 +81,23 @@ final class Look {
     float coatTo = 14;
     int scarf = -1;
     int shawl = -1;
-    /** flat, wide, tri, kerchief, woolly, hood; null for none. */
+    /** A guard's breastplate and what covers their shoulders, and the trim on it; -1 for none. */
+    int plate = -1;
+    int trim;
+    /** flat, wide, tri, kerchief, woolly, hood, iron; null for none. */
     String hat;
     int hatColour;
     boolean veiled;
     boolean goggles;
-    boolean barkArm;
     Held[] holds = {};
+    /** What a delver wears over it all, or null for everybody else. */
+    Outfit outfit;
+    /** How far a delver has come, from 0; -1 for everybody else. */
+    int rank = -1;
+    /** Which of the town's guards they are, from 0 for the watch; -1 for nobody's. */
+    int guard = -1;
+    /** What hangs on them, to be seen. */
+    final java.util.List<com.example.abyss.item.Item> hooks = new java.util.ArrayList<>();
 
     static Look of(int top, int leg) {
         Look l = new Look();
@@ -143,6 +155,12 @@ final class Look {
     Look hat(String kind, int colour) {
         hat = kind;
         hatColour = colour;
+        return this;
+    }
+
+    Look plate(int colour, int edge) {
+        plate = colour;
+        trim = edge;
         return this;
     }
 
@@ -221,19 +239,38 @@ final class Look {
             q.joint(s * 3.1f, 27, 0);
             q.joint(s * 3.4f, 15, 0.6f);
         }
+        q.joint(0, 30, 0);
         for (int s = 1; s >= -1; s -= 2) {
-            leg(s);
-            arm(s, w);
+            q.joint(s * 3.4f, 15, 0.6f);
+        }
+        for (int s = 1; s >= -1; s -= 2) {
+            if (outfit == null) {
+                leg(s);
+                arm(s, w);
+            }
             lap(s, w);
         }
-        body(w);
-        head();
+        if (outfit == null) {
+            body(w);
+            head();
+        } else {
+            Delver.dress(q, this);
+        }
         for (Held h : holds) {
             float[] p = h.on < 0 ? new float[3] : q.joints.get(h.on);
             q.joint(p[0], p[1], p[2]);
             held(h);
         }
         return q.finish(CUBE);
+    }
+
+    /** One thing by itself, as somebody of the usual build would have it, turning about a point. */
+    static Sculpt alone(Held h, float x, float y, float z) {
+        Look l = new Look();
+        l.q = new Sculpt();
+        l.q.joint(x, y, z);
+        l.held(h);
+        return l.q;
     }
 
     private void leg(int s) {
@@ -297,15 +334,10 @@ final class Look {
             q.put(rod(ex + (wx - ex) * 0.7f, 28.1f, 1.2f, wx, 25.6f, 1.6f, 1.95f), cuff);
         }
         q.put(ball(wx * 1.01f, 24.3f, 1.8f, 1.75f), glove >= 0 ? glove : skin);
-        if (barkArm && s < 0) {
-            q.on(SHOULDER_R).put(rod(-7, 43.6f, 0, -9, 33, 0.4f, 3.2f, 2.6f), Look::bark);
-            q.on(ELBOW_R).put(rod(-9, 33.6f, 0.4f, -9.4f, 24, 1.8f, 2.6f, 2.1f), Look::bark);
-            q.put(rod(-9.4f, 24, 1.8f, -10.4f, 20, 2.8f, 0.9f, 0.4f), 0xdcd1b6);
+        if (plate >= 0) {
+            q.on(s > 0 ? SHOULDER_L : SHOULDER_R).put(egg(s * 7.4f * w, 42.4f, 0.1f, 3.1f, 3.2f, 3.3f).where((x, y, z) -> y > 40.6f), (x, y, z) -> y < 41.5f ? trim : plate);
+            q.on(s > 0 ? ELBOW_L : ELBOW_R).put(rod(ex + (wx - ex) * 0.25f, 31.8f, 0.8f, ex + (wx - ex) * 0.8f, 27.4f, 1.4f, 2.05f, 1.85f), plate);
         }
-    }
-
-    private static int bark(float x, float y, float z) {
-        return Sculpt.noise(x * 0.8f, y * 0.2f, z * 0.8f) > 0.5f ? 0x6a4a2f : 0x4b3320;
     }
 
     private void body(float w) {
@@ -353,6 +385,10 @@ final class Look {
             }, -11, coatTo, -9, 11, 30, 9), coat);
         }
         q.on(WAIST);
+        if (plate >= 0) {
+            // Down to the belt before and behind, with a ridge down the front.
+            q.put(egg(0, 37.4f, 0.4f, 7.3f * w, 7.8f, 5.1f * w).where((x, y, z) -> y > 31.4f && y < 44 && Math.abs(x) < 6.6f * w), (x, y, z) -> y < 32.4f || y > 42.6f || z > 0 && Math.abs(x) < 0.6f ? trim : plate);
+        }
         if (scarf >= 0) {
             q.put(new Form((x, y, z) -> (float) Math.hypot(Math.hypot(x / 1.1f, z - 0.4f) - 2.8f, (y - 45.5f) / 0.9f) - 1.3f,
                     -6, 43, -5, 6, 48, 6), scarf);
@@ -438,6 +474,10 @@ final class Look {
                 q.put(rod(0, 54.6f, 0.3f, 0, 57.2f, 0.2f, 3.6f, 3), c);
                 q.put(disc(0, 0.3f, 3.9f, 54.4f, 55.3f), LEATHER);
             }
+            case "iron" -> {
+                q.put(egg(0, 53, 0.4f, 4.3f, 4.6f, 4.5f).where((x, y, z) -> y >= 53.3f || y > 49 && z < 0.4f), (x, y, z) -> Math.abs(x) < 0.6f && y > 54 ? trim : c);
+                q.put(disc(0, 0.4f, 5.6f, 53.3f, 54.2f), trim);
+            }
             case "tri" -> {
                 q.put(egg(0, 55, 0.3f, 6.4f, 3, 6.2f).shell(0.7f).where((x, y, z) -> y < 56.4f && y > 53.8f), c);
                 q.put(rod(0, 54.5f, 0.3f, 0, 56.4f, 0.3f, 3.7f), c);
@@ -522,6 +562,11 @@ final class Look {
                 q.put(rod(hx + 0.6f, 24, -23, hx + 0.6f, 24, 30, 0.7f), WOOD);
                 q.put(rod(hx + 0.6f, 24, 30, hx + 0.6f, 21, 33, 0.7f), WOOD);
                 q.put(rod(hx + 0.6f, 21, 33, hx + 0.6f, 17.6f, 31, 0.6f), WOOD);
+            }
+            case SPEAR -> {
+                q.put(rod(hx + 0.6f, 24, -23, hx + 0.6f, 24, 36, 0.7f), WOOD);
+                q.put(rod(hx + 0.6f, 24, 34, hx + 0.6f, 24, 36.4f, 1.1f), GOLD2);
+                q.put(egg(hx + 0.6f, 24, 41, 0.5f, 1.9f, 5.4f), 0xaeb4ba);
             }
             case CRATE -> crate(0, 34, 12, 7, 5, 5);
             case CHEST -> {

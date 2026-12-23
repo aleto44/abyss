@@ -20,6 +20,9 @@ import static com.example.abyss.world.voxel.VoxelType.*;
  */
 public final class Buildings {
 
+    /** What of the furniture has something in it, or on it. */
+    public enum Store {CRATE, BARREL, SHELVES, TABLE, CHEST, HOARD}
+
     /** Cubes from one floor to the next: three and a half blocks and the boards, so that nobody meets a ceiling on the stairs. */
     static final int STOREY = 15;
     private static final int VARIANTS = 4;
@@ -336,6 +339,14 @@ public final class Buildings {
             int z = k < 2 ? z0 : z1;
             m.box(x, 0, z, x, 1, z, TIMBER);
         }
+        m.store(Store.TABLE, x0, 0, z0, x1, 2, z1);
+    }
+
+    /** At the foot of the wall, for what they own: bound with iron, its lid a little wider. */
+    private void chest(int x, int y, int z) {
+        m.box(x, y, z, x + 4, y + 1, z + 2, (a, c, d) -> a == x + 1 || a == x + 3 ? IRON : TIMBER);
+        m.box(x, y + 2, z, x + 4, y + 2, z + 2, (a, c, d) -> a == x + 2 && d == z ? GOLD : BARK);
+        m.store(Store.CHEST, x, y, z, x + 4, y + 2, z + 2);
     }
 
     private void stool(int x, int z) {
@@ -350,6 +361,7 @@ public final class Buildings {
 
     private void barrel(int x, int y, int z) {
         m.round(x + 1.5f, z + 1.5f, 2f, y, y + 4, 0, (a, c, d) -> c == y + 1 || c == y + 3 ? IRON : PLANK);
+        m.store(Store.BARREL, x, y, z, x + 3, y + 4, z + 3);
     }
 
     private void crate(int x, int y, int z, int size) {
@@ -357,6 +369,7 @@ public final class Buildings {
             int edges = (a == x || a == x + size ? 1 : 0) + (c == y || c == y + size ? 1 : 0) + (d == z || d == z + size ? 1 : 0);
             return edges > 1 ? TIMBER : PLANK;
         });
+        m.store(Store.CRATE, x, y, z, x + size, y + size, z + size);
     }
 
     /** Some crates one on another, from the floor up. */
@@ -368,6 +381,7 @@ public final class Buildings {
 
     /** Shelves along the back wall, with things on them. */
     private void shelves(int x0, int x1, int z) {
+        m.store(Store.SHELVES, x0, 3, z - 1, x1, 11, z);
         VoxelType[] goods = {GOLD, CLOTH, CANVAS, IRON, GLASS, STEM, TILE};
         for (int y = 3; y <= 9; y += 3) {
             m.box(x0, y, z - 1, x1, y, z, PLANK);
@@ -519,9 +533,11 @@ public final class Buildings {
         if (storeys > 1) {
             stairs(w, 0);
             bed(w.x0 + 7, STOREY, back - 8, blanket);
+            chest(w.x0 + 13, STOREY, back - 1);
             shelves(w.x0 + 8, w.x1 - 9, back);
         } else {
             bed(w.x1 - 5, 0, back - 8, blanket);
+            chest(w.x1 - 11, 0, back - 1);
             shelves(w.x0 + 8, w.x0 + 13, back);
         }
         if (salt % 3 == 0) {
@@ -590,7 +606,9 @@ public final class Buildings {
             stool(x - 3, w.z0 + 14);
             stool(x + 7, w.z0 + 14);
             m.set(x + 2, 4, w.z0 + 15, LAMP);
+            m.store(Store.TABLE, x, 0, w.z0 + 12, x + 5, 3, w.z0 + 17);
         }
+        m.store(Store.TABLE, w.x0 + 12, 0, back - 8, w.x1 - 12, 4, back - 6);
         for (int s = 0; s < storeys - 1; s++) {
             stairs(w, s);
             int y = (s + 1) * STOREY;
@@ -610,6 +628,7 @@ public final class Buildings {
         Walls w = house(3, 5, r - 3, b - 3, 2, false, 0.9f);
         int back = w.z1 - 2;
         m.box(w.x0 + 8, 0, back - 9, w.x1 - 8, 4, back - 7, (x, y, z) -> y == 4 ? PLANK : boards(x, y, z));
+        m.store(Store.TABLE, w.x0 + 8, 0, back - 9, w.x1 - 8, 4, back - 7);
         shelves(w.x0 + 4, w.x1 - 8, back);
         stairs(w, 0);
         bed(w.x0 + 4, STOREY, back - 8, MOSS);
@@ -633,6 +652,7 @@ public final class Buildings {
         m.box(w.x0, 5, w.z0, w.x1, 8, w.z1, (x, y, z) -> m.at(x, y, z) == GLASS.id() && (x + z) % 2 == 0 ? IRON : null);
         int back = w.z1 - 2;
         m.box(w.x0 + 6, 0, back - 9, w.x1 - 8, 4, back - 7, (x, y, z) -> y == 4 ? MARBLE : TIMBER);
+        m.store(Store.TABLE, w.x0 + 6, 0, back - 9, w.x1 - 8, 4, back - 7);
         int x = r / 2 - 2;
         m.box(x, 5, back - 8, x, 9, back - 8, GOLD);
         m.box(x - 3, 9, back - 8, x + 3, 9, back - 8, GOLD);
@@ -1426,6 +1446,7 @@ public final class Buildings {
                 m.box(x - 5, 0, z + 6, x + 5, 4, z + 10, (a, y, c) -> y == 4 ? PLANK : boards(a, y, c));
                 m.box(x - 3, 5, z + 7, x + 1, 5, z + 9, CANVAS);
                 m.set(x + 4, 5, z + 8, LAMP);
+                m.store(Store.TABLE, x - 5, 0, z + 6, x + 5, 4, z + 10);
                 lamp(cx + side * 16, 35, z);
             }
         }
@@ -1448,6 +1469,7 @@ public final class Buildings {
                 int h = hash(x / 2, y / 2, z / 2);
                 return h < 420 ? GOLD : h < 560 ? CRYSTAL : h < 700 ? CLOTH : h < 850 ? IRON : TILE;
             });
+            m.store(Store.HOARD, hx - size / 2, 0, hz - size / 2, hx + size / 2, size / 2, hz + size / 2);
         }
         additions(cx, hallBack);
     }

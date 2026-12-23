@@ -4,6 +4,11 @@ import com.example.abyss.console.Commands;
 import com.example.abyss.console.Commands.UsageException;
 import com.example.abyss.console.Console;
 import com.example.abyss.entity.Player;
+import com.example.abyss.item.Belongings;
+import com.example.abyss.item.Finds;
+import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
+import com.example.abyss.item.Numbers;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.gen.Layer;
@@ -182,10 +187,92 @@ final class GameCommands {
                             : "Left click " + p.does + ".");
                 }, before -> before.isEmpty() ? List.of("cut", "blast", "dissolve", "lift", "grow", "off") : List.of());
 
+        commands.add("item", List.of(), "/item [name]",
+                "Puts something in your hands (what you held goes into the bag, or on the ground); alone, lists what there is.",
+                (args, out) -> {
+                    if (args.isEmpty()) {
+                        for (Kind.Sort s : Kind.Sort.values()) {
+                            out.info(s.name().toLowerCase(Locale.ROOT) + ": " + String.join(", ", kinds(k -> k.sort == s)));
+                        }
+                        return;
+                    }
+                    Item i = new Item(kind(args));
+                    game.hands().play.give(i);
+                    out.info("In hand: " + i.kind().label + (i.kind().works ? "." : ". It does nothing yet."));
+                }, before -> before.isEmpty() ? kinds(k -> true) : List.of());
+
+        commands.add("wear", List.of(), "/wear [augment|all|none] [how far grown, 0 to 100]",
+                "Puts an augment into your body, grown so far (fully if you don't say).",
+                (args, out) -> {
+                    Belongings own = game.hands().play.own;
+                    if (!args.isEmpty()) {
+                        float how = args.size() > 1 ? Math.clamp(parseInt(args.getLast()), 0, 100) / 100f : 1;
+                        String first = args.getFirst().toLowerCase(Locale.ROOT);
+                        double since = game.air().age() - how * Numbers.GROWS_DAYS * WorldSaver.DAY;
+                        if (first.equals("none")) {
+                            own.shed();
+                        } else if (first.equals("all")) {
+                            for (Kind k : Kind.values()) {
+                                if (k.sort == Kind.Sort.AUGMENT) {
+                                    own.putOn(k, since);
+                                }
+                            }
+                        } else {
+                            Kind k = kind(args.size() > 1 ? args.subList(0, args.size() - 1) : args);
+                            if (k.sort != Kind.Sort.AUGMENT) {
+                                throw new UsageException(k.label + " is not an augment.");
+                            }
+                            own.putOn(k, since);
+                            own.learn(k);
+                        }
+                    }
+                    out.info(own.worn().isEmpty() ? "Nothing has grown into you." : "Grown into you: "
+                            + String.join(", ", own.worn().stream().map(k -> String.format(Locale.ROOT, "%s %.0f%%", k.label, 100 * own.growth(k, game.air().age()))).toList()) + ".");
+                }, before -> before.isEmpty() ? java.util.stream.Stream.concat(java.util.stream.Stream.of("all", "none"), kinds(k -> k.sort == Kind.Sort.AUGMENT).stream()).toList() : List.of());
+
+        commands.add("finds", List.of(), "/finds [go|only]",
+                "Tells where the nearest artifact lies that nobody has taken, or goes to it; only: where the things are that there is one of.",
+                (args, out) -> {
+                    Player p = game.player();
+                    if (!args.isEmpty() && args.getFirst().equalsIgnoreCase("only")) {
+                        for (Finds.Find f : game.hands().play.finds.only()) {
+                            out.info(String.format(Locale.ROOT, "%s   /tp %.0f %.0f %.0f", f.kind().label, f.x(), f.y() + 1, f.z()));
+                        }
+                        return;
+                    }
+                    Finds.Find f = game.hands().play.finds.nearest(p.x, Math.min(p.y, -100), p.z, 6, i -> i.kind().artifact());
+                    if (f == null) {
+                        out.info("Nothing lies near here.");
+                        return;
+                    }
+                    if (!args.isEmpty()) {
+                        go(game, new Spot(f.x(), f.y() + 0.1, f.z() + 0.1, p.yaw, -60));
+                    }
+                    out.info(String.format(Locale.ROOT, "%s, %s   /tp %.0f %.0f %.0f", f.kind().label, f.kind().rarity.says, f.x(), f.y() + 1, f.z()));
+                }, before -> before.isEmpty() ? List.of("go", "only") : List.of());
+
         commands.add("save", "/save", "Saves the world now (it also saves every minute and on closing).",
                 (args, out) -> out.info(game.save() ? "Saving." : "This run keeps no save."));
 
         commands.add("clear", "/clear", "Clears this log.", (args, out) -> console.clear());
+    }
+
+    private static List<String> kinds(java.util.function.Predicate<Kind> which) {
+        return java.util.Arrays.stream(Kind.values()).filter(which).map(k -> k.name().toLowerCase(Locale.ROOT)).toList();
+    }
+
+    private static Kind kind(List<String> words) {
+        String want = String.join("_", words).toUpperCase(Locale.ROOT).replace('-', '_');
+        for (Kind k : Kind.values()) {
+            if (k.name().equals(want)) {
+                return k;
+            }
+        }
+        List<Kind> close = java.util.Arrays.stream(Kind.values()).filter(k -> k.name().contains(want)).toList();
+        if (close.size() == 1) {
+            return close.getFirst();
+        }
+        throw new UsageException("Nothing called \"" + String.join(" ", words) + "\". /item lists what there is.");
     }
 
     private static void breath(Air air, Player p, List<String> args, Commands.Output out) {

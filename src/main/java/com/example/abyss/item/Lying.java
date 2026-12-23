@@ -1,0 +1,105 @@
+package com.example.abyss.item;
+
+import com.example.abyss.entity.Body;
+import com.example.abyss.world.World;
+
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/** All that was dropped, set down or spilled anywhere in the world. Falls, comes to rest, and stays: it is saved with the world. */
+public final class Lying {
+
+    /** Further from the player than this nothing needs to fall. */
+    private static final double NEAR = 160;
+
+    private final List<Loose> all = new ArrayList<>();
+    private final Function<Kind, double[]> size;
+
+    /** @param size how wide and how tall a kind of thing is, in blocks */
+    public Lying(Function<Kind, double[]> size) {
+        this.size = size;
+    }
+
+    public List<Loose> all() {
+        return all;
+    }
+
+    /** Puts a thing in the world, moving so fast. */
+    public Loose drop(Item item, double x, double y, double z, float yaw, float vx, float vy, float vz, double age) {
+        double[] s = size.apply(item.kind());
+        Loose l = new Loose(item, x, y, z, yaw, s[0], s[1], age);
+        l.vx = vx;
+        l.vy = vy;
+        l.vz = vz;
+        all.add(l);
+        return l;
+    }
+
+    public boolean take(Loose l) {
+        return all.remove(l);
+    }
+
+    /** Something changed at a block: what lies near it may fall. */
+    public void wake(int x, int y, int z) {
+        for (Loose l : all) {
+            if (Math.abs(l.x - x) < 3 && Math.abs(l.z - z) < 3 && l.y - y > -2 && l.y - y < 4) {
+                l.rests = false;
+                l.checked = false;
+            }
+        }
+    }
+
+    public void tick(World world, float dt, double px, double py, double pz) {
+        for (Loose l : all) {
+            if (l.rests) {
+                l.prevX = l.x;
+                l.prevY = l.y;
+                l.prevZ = l.z;
+                continue;
+            }
+            if (Math.abs(l.x - px) > NEAR || Math.abs(l.y - py) > NEAR || Math.abs(l.z - pz) > NEAR) {
+                continue;
+            }
+            if (!l.checked && !l.waitingForChunks) {
+                // What the world grew or was built over comes out on top.
+                l.checked = true;
+                for (int up = 0; up < 8 && Body.overlapsSolid(world, l.x - 0.05, l.y + 0.02, l.z - 0.05, l.x + 0.05, l.y + 0.06, l.z + 0.05); up++) {
+                    l.teleport(l.x, Math.floor(l.y * 4 + 1.01) / 4, l.z);
+                }
+            }
+            double y = l.y;
+            l.tick(world, dt);
+            l.rests = l.onGround && !l.waitingForChunks && Math.abs(l.vx) + Math.abs(l.vz) < 0.05 && Math.abs(l.y - y) < 1e-4;
+        }
+    }
+
+    public void write(DataOutput out) throws IOException {
+        out.writeInt(all.size());
+        for (Loose l : all) {
+            l.item.write(out);
+            out.writeDouble(l.x);
+            out.writeDouble(l.y);
+            out.writeDouble(l.z);
+            out.writeFloat(l.yaw);
+            out.writeDouble(l.since);
+        }
+    }
+
+    public void read(DataInput in) throws IOException {
+        for (int n = in.readInt(); n > 0; n--) {
+            Item item = Item.read(in);
+            double x = in.readDouble();
+            double y = in.readDouble();
+            double z = in.readDouble();
+            float yaw = in.readFloat();
+            double since = in.readDouble();
+            if (item != null) {
+                drop(item, x, y, z, yaw, 0, 0, 0, since);
+            }
+        }
+    }
+}

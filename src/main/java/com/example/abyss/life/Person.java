@@ -1,9 +1,18 @@
 package com.example.abyss.life;
 
+import com.example.abyss.item.Bag;
+import com.example.abyss.item.Item;
 import com.example.abyss.life.Actor.Doing;
+import com.example.abyss.life.Look.Held;
 
-/** Someone of the island: how they look, and what they do when. */
-final class Person {
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Someone of the island: how they look, and what they do when. As long as nothing happens to them that is all there is, and
+ * nothing is spent on them; what does happen is in their {@link Soul} and in what is kept here ({@link Folk}).
+ */
+public final class Person {
 
     /** Says where someone is, for those who don't follow a {@link Timeline} but a machine. */
     interface Doings {
@@ -12,9 +21,11 @@ final class Person {
 
     /** What they are, for whoever asks: "smith". */
     final String role;
+    /** The same with a number, for one alone among those of their trade: "smith 0". */
+    String id = "";
     final Look look;
     final Figure figure;
-    final int[] colours;
+    int[] colours;
     final Doings doings;
     /** Whether they wait for someone who stands in their way; those who keep time with a machine can't. */
     final boolean waits;
@@ -25,6 +36,43 @@ final class Person {
     float head;
     float open = 1;
     int seen;
+    /** The last bit of their way back into their day: how far off they still are, from 1 down. */
+    float strayed;
+    double strayX;
+    double strayY;
+    double strayZ;
+
+    // ------------------------------------------------------------------ what happened to them
+
+    /** What they do by themselves; null for whoever has never been disturbed. */
+    Soul soul;
+    /** What their day says they have in their hands and they haven't: there was none to be had. */
+    Held lacks;
+    /** They work with nothing under their tools. */
+    boolean idle;
+    /** Who they are talking with, standing where they are in their day. */
+    Visitor talk;
+    double speaks;
+    /** What somebody did to them that nobody else has seen: the town hears of it once they are safe. */
+    Visitor told;
+    float anger;
+    int fine;
+    /** What is on them, and hangs from them, once it was looked at; else null. */
+    Bag pockets;
+    List<Item> hooks;
+    float health;
+    /** When they died, by the world's age, and how many had their place before them. */
+    double died = Double.NaN;
+    int before;
+
+    // Where they were at the last tick, for those who are near.
+    double x;
+    double y;
+    double z;
+    double yaw;
+    Held holding;
+    Doing doing = Doing.STAND;
+    boolean walking;
 
     Person(String role, Look look, Figure figure, int[] colours, Doings doings, boolean waits) {
         this.role = role;
@@ -33,6 +81,100 @@ final class Person {
         this.colours = colours;
         this.doings = doings;
         this.waits = waits;
+        hooks = new ArrayList<>(look.hooks);
+        health = tough();
+    }
+
+    /** How much they stand before they fall. */
+    float tough() {
+        return look.guard >= 0 ? new float[]{90, 140, 260}[look.guard] : look.rank >= 0 ? 80 + 35 * look.rank : 60;
+    }
+
+    /** Whether they go their own ways, and not those of their day. */
+    boolean off() {
+        return soul != null && soul.mode != Soul.Mode.PLAN;
+    }
+
+    // ------------------------------------------------------------------ for whoever meets them
+
+    public String role() {
+        return role;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    /** Which way they look, in radians. */
+    public double yaw() {
+        return yaw;
+    }
+
+    public double x() {
+        return x;
+    }
+
+    public double y() {
+        return y;
+    }
+
+    public double z() {
+        return z;
+    }
+
+    public boolean dead() {
+        return soul != null && soul.mode == Soul.Mode.DEAD;
+    }
+
+    /** Whether they have their hands up. */
+    public boolean yields() {
+        return soul != null && soul.mode == Soul.Mode.YIELD;
+    }
+
+    /** Whether they are in no state to talk: running, hiding or fighting. */
+    public boolean busy() {
+        return off() && soul.mode != Soul.Mode.TALK && soul.mode != Soul.Mode.BACK && soul.mode != Soul.Mode.WORK && !yields();
+    }
+
+    /** Whether they are just putting something broken back. */
+    public boolean mends() {
+        return off() && soul.mode == Soul.Mode.WORK && soul.stance.doing == Doing.HAMMER;
+    }
+
+    public boolean isChild() {
+        return role.equals("child");
+    }
+
+    /** From 0 for the watch to 2 for the hall's own; -1 for whoever is no guard. */
+    public int guard() {
+        return look.guard;
+    }
+
+    /** How far a delver has come, from 0; -1 for whoever is none. */
+    public int delver() {
+        return look.rank;
+    }
+
+    /** What is in their hands, or null. */
+    public Item holds() {
+        return holding == null || holding == lacks ? null : new Item(Things.kind(holding), 1, role);
+    }
+
+    public List<Item> hooks() {
+        return hooks;
+    }
+
+    public float health() {
+        return health / tough();
+    }
+
+    private static final String[] NAMES = {"Tove", "Bram", "Ines", "Osk", "Marl", "Sanna", "Pell", "Rook", "Edda", "Joss", "Wick", "Hale", "Orla", "Fenn", "Greta", "Ivo", "Lark", "Mads", "Nell",
+            "Ansel", "Birk", "Cato", "Dagny", "Elke", "Floris", "Gunn", "Hedda", "Jory", "Kester", "Liv", "Moss", "Nils", "Odile", "Piet", "Quill", "Runa", "Sten", "Tilda", "Ulla", "Vesper", "Wren",
+            "Yorick", "Alma", "Bodil", "Corin", "Dov", "Ebba", "Gale", "Hob", "Isolde", "Jens", "Kaia", "Lowen", "Merrin", "Noor", "Petra", "Rasmus", "Signe", "Torvald", "Una", "Viggo"};
+
+    /** What they are called. Whoever takes a dead one's place has a name of their own. */
+    public String name() {
+        return NAMES[Math.floorMod(id.hashCode() * 31 + before * 17, NAMES.length)];
     }
 
     /** One of those who walk round a post pushing its bars: along with it while it turns, at rest while it stands. */

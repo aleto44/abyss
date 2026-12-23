@@ -56,6 +56,23 @@ public final class TownMap {
         }
     }
 
+    /** Furniture with something in it or on it, a box in the world. */
+    public record Fixture(Building in, Buildings.Store what, double x0, double y0, double z0, double x1, double y1, double z1) {
+
+        public double x() {
+            return (x0 + x1) / 2;
+        }
+
+        public double z() {
+            return (z0 + z1) / 2;
+        }
+
+        /** A number for it that stays the same whatever else is built. */
+        public long key() {
+            return Math.round(x() * 4) << 40 ^ (Math.round(z() * 4) & 0xFFFFFL) << 20 ^ Math.round(y0 * 4) & 0xFFFFFL;
+        }
+    }
+
     /** A path: x, the surface and z, a block or so between points. */
     public record Way(float[] x, float[] y, float[] z) {
     }
@@ -154,6 +171,7 @@ public final class TownMap {
 
     public final Settlement site;
     public final List<Building> buildings;
+    public final List<Fixture> fixtures;
     public final List<Street> townStreets;
     public final List<Street> portStreets;
     public final Way portRoad;
@@ -168,10 +186,17 @@ public final class TownMap {
         TownPlan.Plan plan = TownPlan.forSeed(seed);
         site = plan.site();
         List<Building> all = new ArrayList<>();
+        List<Fixture> stored = new ArrayList<>();
         for (int k = 0; k < 2; k++) {
             for (Site s : t.grounds().get(k).sites) {
                 Plot p = s.plot();
-                all.add(new Building(p.kind(), p.age(), p.x(), s.floor() + 1, p.z(), p.width(), p.depth(), p.faceX(), p.faceZ(), s.mirrored(), k == 1));
+                Building b = new Building(p.kind(), p.age(), p.x(), s.floor() + 1, p.z(), p.width(), p.depth(), p.faceX(), p.faceZ(), s.mirrored(), k == 1);
+                all.add(b);
+                for (Model.Stored m : s.model().stored) {
+                    double[] a = b.at(m.x0(), m.z0());
+                    double[] c = b.at(m.x1() + 1, m.z1() + 1);
+                    stored.add(new Fixture(b, m.what(), Math.min(a[0], c[0]), b.y() + m.y0() / 4.0, Math.min(a[1], c[1]), Math.max(a[0], c[0]), b.y() + (m.y1() + 1) / 4.0, Math.max(a[1], c[1])));
+                }
             }
         }
         // Fields and the cutting follow the slope: nothing stands on them.
@@ -181,6 +206,7 @@ public final class TownMap {
             }
         }
         buildings = List.copyOf(all);
+        fixtures = List.copyOf(stored);
         townStreets = plan.town().streets();
         portStreets = plan.port().streets();
         portRoad = way(t.road());

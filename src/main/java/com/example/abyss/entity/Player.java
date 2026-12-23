@@ -71,6 +71,16 @@ public final class Player extends Body {
     /** Ground that moves on its own (Oceania's floating logs), to stand on and ride; null for none. */
     public MovingGround ground;
     private final Riding riding = new Riding();
+    /** What the artifacts they have let them do; {@code play/Play} keeps it up to date. */
+    public final Gifts gifts = new Gifts();
+    /** Falling with sacs grown in, and gliding: how fast down, how fast on, and climbing, in blocks per second. */
+    private static final float SACS_FALL = 6.5f;
+    private static final float GLIDE_FALL = 2.6f;
+    private static final float GLIDE_SPEED = 13.5f;
+    private static final float CLIMB_SPEED = 3f;
+    private static final float CLING_SPEED = 2.1f;
+    /** The wind at the body, x, y, z. */
+    private final float[] wind = new float[3];
     /** How much of the body is in water: 0 to 1. */
     public float submerged;
     private final Swimming.Water water = new Swimming.Water();
@@ -93,6 +103,16 @@ public final class Player extends Body {
         if (!beginTick(world, collides)) {
             return;
         }
+        gifts.way = Gifts.Way.FOOT;
+        if (gifts.streaming) {
+            // As a swarm: through whatever is in the way.
+            gifts.way = Gifts.Way.STREAM;
+            vx = gifts.streamX;
+            vy = gifts.streamY;
+            vz = gifts.streamZ;
+            move(world, dt, false, false);
+            return;
+        }
         boolean wasOnGround = onGround;
         // Moving ground is in the simulation's time, the same moment the water is read at.
         boolean rides = collides && !flying && ground != null && air != null;
@@ -109,11 +129,14 @@ public final class Player extends Body {
             swim(input, dt);
         } else {
             applyInput(input, dt);
+            if (!flying && !noclip) {
+                takeHold(world, input, dt);
+            }
         }
         if (feelsWater && water.falling) {
             vy = Math.min(vy, -FALL_PUSH);
         }
-        if (collides && air != null && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
+        if (collides && air != null && !gifts.anchored && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
             // The eruption's blast: steam boiling up carries the body with it.
             float grip = 1f - (float) Math.exp(-dt * BLAST_GRIP * blast[3]);
             vx += (blast[0] - vx) * grip;
@@ -280,6 +303,81 @@ public final class Player extends Body {
         if (input.jump && onGround) {
             vy = riding.groundVy() + JUMP_VELOCITY; // off a rising log, higher
             onGround = false;
+        }
+    }
+
+    /** Climbs, clings, glides or floats, if they have what it takes and there is something to do it on. */
+    private void takeHold(World world, PlayerInput input, float dt) {
+        float yawRad = yaw * MathUtils.degreesToRadians;
+        float fx = MathUtils.cos(yawRad);
+        float fz = MathUtils.sin(yawRad);
+        if (gifts.climbs != null && gifts.climbs.at(x, y + HEIGHT * 0.5, z, gifts.rope)) {
+            double[] rope = gifts.rope;
+            boolean moves = input.jump || input.descend || rope[4] > 0;
+            if (moves || !onGround) {
+                gifts.way = Gifts.Way.CLIMB;
+                vy = (float) rope[4] + (input.jump ? CLIMB_SPEED : 0) - (input.descend ? CLIMB_SPEED * 2.2f : 0);
+                if (rope[4] == 0 && y + HEIGHT * 0.5 > rope[2]) {
+                    vy = Math.min(vy, input.jump ? JUMP_VELOCITY * 0.62f : 0); // off the top, onto the edge
+                }
+                // Near it, unless they push off.
+                float hold = input.forward == 0 && input.strafe == 0 ? 6 : 1.2f;
+                vx = vx * 0.5f + (float) (rope[0] - x) * hold * 0.5f + (fx * input.forward - fz * input.strafe) * 0.8f;
+                vz = vz * 0.5f + (float) (rope[1] - z) * hold * 0.5f + (fz * input.forward + fx * input.strafe) * 0.8f;
+                onGround = false;
+                return;
+            }
+        }
+        if (onGround || !input.jump) {
+            floating(dt);
+            return;
+        }
+        if (gifts.grip > 0 && gifts.holds(world, this, false) || gifts.roots > 0 && gifts.holds(world, this, true)) {
+            gifts.way = Gifts.Way.CLING;
+            float strong = Math.max(gifts.grip, gifts.roots);
+            float up = input.forward * CLING_SPEED * (0.4f + 0.6f * strong) * (pitch < -35 ? -1 : 1);
+            vy = input.descend ? -CLING_SPEED * 1.6f : up;
+            float side = input.strafe * CLING_SPEED * 0.8f;
+            vx = -fz * side + gifts.wallX * 0.6f;
+            vz = fx * side + gifts.wallZ * 0.6f;
+            return;
+        }
+        if (gifts.membrane > 0 && vy < 0) {
+            gifts.way = Gifts.Way.GLIDE;
+            float m = gifts.membrane;
+            float fall = GLIDE_FALL + (1 - m) * 9 - (gifts.sacs > 0 ? 1 : 0);
+            // Nose down is faster both ways.
+            float dive = MathUtils.clamp(-pitch / 60f, -0.5f, 1);
+            breeze();
+            float down = -fall * (1 + dive * 1.6f) + wind[1] * m;
+            vy += (down - vy) * (1 - (float) Math.exp(-dt * 5));
+            float fast = GLIDE_SPEED * (0.55f + 0.45f * m) * (1 + dive * 0.7f);
+            float blend = 1 - (float) Math.exp(-dt * 1.6f);
+            vx += (fx * fast + wind[0] * m - vx) * blend;
+            vz += (fz * fast + wind[2] * m - vz) * blend;
+            return;
+        }
+        floating(dt);
+    }
+
+    /** Sacs that hold a body up: slower down, and hanging still where the air rises. */
+    private void floating(float dt) {
+        if (gifts.sacs <= 0 || onGround || vy >= 0) {
+            return;
+        }
+        breeze();
+        float s = gifts.sacs;
+        float down = -(SACS_FALL + (1 - s) * 24) + (s >= 1 ? Math.max(0, wind[1]) * 2.2f : 0);
+        if (vy < down) {
+            gifts.way = Gifts.Way.FLOAT;
+            vy += (down - vy) * (1 - (float) Math.exp(-dt * 6));
+        }
+    }
+
+    private void breeze() {
+        wind[0] = wind[1] = wind[2] = 0;
+        if (air != null) {
+            air.wind((float) x, (float) (y + HEIGHT * 0.5), (float) z, wind);
         }
     }
 }

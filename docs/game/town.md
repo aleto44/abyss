@@ -2,7 +2,8 @@
 
 What stands on the surface, where, and why. The town and the port are built in the world, on any seed, with
 people at their work, animals, and ships that call. A path and a ropeway join them, and stations on the pit's lip let down
-cars to the ledges. There is nothing to buy yet and nobody to talk to. Deeper in the abyss nothing is built. The designs are proposals from the 2026-12-21 workshop. Who lives there and what the leader is: [`lore.md`](lore.md#the-village). Pictures, on the
+cars to the ledges. You can talk to anyone, trade, steal and break things, and the town answers ([below](#talking-and-trading)). Deeper in the abyss nothing is built.
+The designs are proposals from the 2026-12-21 workshop. Who lives there and what the leader is: [`lore.md`](lore.md#the-village). Pictures, on the
 real terrain: [`mockups/delver.html`](mockups/delver.html), "Town and port", "Buildings" and "People".
 
 **The rule:** every building is there for a reason a player could guess.
@@ -204,22 +205,56 @@ fishermen, who were there first, keep the beach. The harbour light stands on the
 Everyone in town shows a face, so they are never mistaken for a delver, and each holds one thing that says
 what they do: the assayer, the leader's veiled servants, the hoist keeper, the map keeper (who holds the
 master book), the outfitter, the cook at the Last Lamp, the goatherd, a fisher, an old delver with a
-grown-in arm of bark, a ship's master, a child in a delver's hood, and the dock worker.
+grown-in arm of bark under a hide mantle, a ship's master, a child in a delver's hood, and the dock worker. Delvers all wear the helmet they are given, so nobody sees theirs, and it feeds them: they sit in the inn, but eat and drink nothing.
 
 **How they live now.** About 290 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
 cools, washers scrub and hang out cloth, everybody in the [table above](#where-things-come-from-and-go) does their part of it, carters pull handcarts over the pass (two together, for the path has no room to pass one), people sit at the Wall of Names, servants carry for the hall, children run about, and others stroll, sit down to eat, and stop to talk. They walk the streets, go through
-doors and over bridges, and wait if you stand in their way. Whoever sits, sits on something, with their knees bent over its edge. It is always day, so nobody sleeps. They buy from
-each other, but don't answer you, and you can't buy anything yet.
+doors and over bridges, and wait if you stand in their way. Whoever sits, sits on something, with their knees bent over its edge. It is always day, so nobody sleeps.
 
 **Animals.** Gulls circle over the port, stand on the jetty and hang round the fish racks and the lighthouse. Hens and a dog are at the farms, cats in the
 streets, and swallows round the big roofs. A herd of goats is above the fields, with a few by each lower station.
 Out on the slopes there are goats, sheep and hares, on the beaches crabs and gulls, and off the gate bonedroppers turn over the pit.
 Those on the ground graze, look up, and run if you come too near.
 
+## Talking and trading
+
+- **Anybody can be talked to** (E). They say what they do, what they know of the way down and what is new: who died, what has run out, who is wanted. A delver
+  knows more the further they have been.
+- **Who trades:** the market's merchants, the stalls, the outfitter, smith, inns, baker, butcher, miller, hunter, quarry, timber yard, the harbour
+  clerk at the port, and a ship's captain while the ship is in. Their goods come out of the piles the carriers fill, so what hasn't been brought, or was stolen,
+  can't be bought. What you sell them is gone: it doesn't come back into their goods. Each has a few things of their own besides, new every day.
+- **The hall's scribe** buys and sells artifacts for the leader, who isn't there yet. The assayer says what a "?" is.
+- **Money and prices (a proposal, nothing is decided).** Coins. A loaf is 1, a day's work about 20, a new delver has 30. The leader gives 120, 450, 1,600 or 9,000 for an artifact by its
+  rarity, a quarter more if you know what it is, and sells at two and a half times that. Traders give half of what a thing costs. All of it is in `item/Numbers`.
+
+## Crossing the town
+
+You can take what isn't yours, threaten, hit and kill, and break the buildings. What comes of it depends on who saw it and how strong
+you are.
+
+- **Whoever sees it tells.** With nobody in sight or hearing, nothing comes of it. One who got away tells later. The goods are
+  marked: nobody in town buys what was stolen here, only the captain, for a quarter.
+- **Guards.** About 20: watchmen on their rounds in the streets and at the port, one at the market, and four of the hall's own by the seat, who are much better.
+- **A little:** a fine. The nearest guard comes and asks for it, or for the thing back. **More:** you are wanted, and they take you in: what isn't yours goes back, what you owe is taken out of your
+  purse and then your bag, and you are put out of town. **Killing, or hitting a guard:** you are hunted. They don't talk any more, and the stronger you are the more and the better ones come.
+  All but the watchmen shoot at whoever keeps out of reach.
+- **People** run, hide, or put their hands up; some of the sturdy ones fight back.
+- **Too strong.** How strong you are to them is what has grown into you, whether it shows or is covered by clothes, what you have in your hands and on your hooks, and how many guards you are known to have killed. Past a point nobody stands up to you:
+  guards keep back, people hold still while you go through their pockets, and traders let you have things for nothing if you will only go. The fewer guards are left, the sooner that is.
+- **It is forgotten,** slowly: a fine in minutes, a killing in about half an hour, though never altogether.
+- **Children** run and hide, and can't be hurt.
+- **The dead** are gone. What they did isn't done, and what they would have brought is missing further on; after two days somebody new has come for the work.
+
+## Putting it back
+
+A building that is broken is built again by the people of the town. Masons, carpenters and porters leave what they are at, fetch stone and
+boards from the town's own piles, or from the quarry and the sawmill if those are empty, and put it back block by block from the bottom up, as it was. A corner blown out
+of a house takes six people about a quarter of an hour. It goes on when you aren't there. Whatever you build or dig within 7 blocks of a building they take for damage too.
+
 ## Open
 
 - Names of the town, the port and the leader.
 - Whether a player can ride the ropeway to the port. (The stations' cars: yes.)
-- What a ride costs, in coins ([`economy.md`](economy.md)).
+- What a ride costs, in coins ([`economy.md`](economy.md)); nothing, so far.
 - Where the smuggler stands in the port, and their contact at the ropeway yard: found on any seed, like everything else.
 - Whether the Wall of Names shows real players' dead characters.

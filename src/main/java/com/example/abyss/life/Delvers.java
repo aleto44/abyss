@@ -54,7 +54,7 @@ final class Delvers {
             Held find = k == 1 ? Held.PACK : Held.FIND;
             // What they have goes onto the bench; if it is much, it takes longer.
             day.add(new Stop(bench[0], bench[1], bench[2], Math.atan2(to[2] - bench[2], to[0] - bench[0]), Doing.LIFT, find, null, 2.4, null));
-            day.add(new Stop(rest[0], rest[1], rest[2], Math.atan2(view[2] - rest[2], view[0] - rest[0]), k == 0 ? Doing.DRINK : Doing.TALK, k == 0 ? Held.MUG : null, k == 0 ? Held.MUG : null,
+            day.add(new Stop(rest[0], rest[1], rest[2], Math.atan2(view[2] - rest[2], view[0] - rest[0]), k == 0 ? Doing.LOOK_OUT : Doing.TALK, null, null,
                     cast.about(16), Held.PICK));
             List<double[]> spots = spots(l, home, taken);
             for (int i = 0; i < spots.size(); i++) {
@@ -70,7 +70,7 @@ final class Delvers {
             if (spots.isEmpty()) {
                 return; // shut in by the rock: whoever works here has the ledge to themselves
             }
-            cast.round("young delver", Looks.delver(cast.dice()), 1.2, day);
+            cast.round("young delver", Looks.delver(cast.dice(), k == 2 ? 1 : 0), 1.2, day);
         }
     }
 

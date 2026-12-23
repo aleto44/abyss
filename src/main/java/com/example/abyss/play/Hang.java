@@ -1,0 +1,142 @@
+package com.example.abyss.play;
+
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.example.abyss.render.Camera;
+
+/**
+ * Where what is open hangs: round the player, upright in the world like they are, a wing to either side of them that is turned in
+ * towards them. It is as if it hung where they stand, but drawn that much smaller right before the camera, which looks the same and
+ * lets no wall come between. Turns slots of a {@link Spread} into places and what the mouse is on back into slots.
+ */
+final class Hang {
+
+    /** How far before the camera its middle is drawn: nearer than any wall can be. */
+    private static final float AWAY = 0.2f;
+    /** How far the wings are turned in, in radians. */
+    private static final double FOLD = Math.toRadians(16);
+    /** It stands upright until they look up or down by more than this; past that it leans with them, or it would be seen from its edge. */
+    private static final float LEAN = 24;
+
+    private final Vector3 ahead = new Vector3();
+    private final Vector3 across = new Vector3();
+    private final Vector3 over = new Vector3();
+    private float tan;
+    private final Vector3 middle = new Vector3();
+    /** Which way is right on the left wing and on the right one, on neither, and up on all of it. */
+    private final float[][] right = new float[2][3];
+    final float[] level = new float[3];
+    final float[] up = new float[3];
+    /** How long a slot is. */
+    float cell;
+    private boolean placed;
+
+    /** Nothing hangs any more. */
+    void down() {
+        placed = false;
+    }
+
+    boolean hangs() {
+        return placed;
+    }
+
+    /**
+     * Hangs it.
+     *
+     * @param at  what it hangs round, from the camera
+     * @param out how far it has come out of them, from 0 to 1
+     */
+    void place(Camera camera, Vector3 at, float out) {
+        ahead.set(camera.direction);
+        across.set(ahead).crs(camera.up).nor();
+        over.set(across).crs(ahead);
+        tan = (float) Math.tan(Math.toRadians(camera.fovYDegrees) / 2);
+        cell = 2 * tan * AWAY / (float) Spread.down(camera.viewportWidth, camera.viewportHeight) * out;
+        middle.set(at).scl(AWAY / Math.max(0.1f, at.dot(ahead)));
+
+        double pitch = Math.toRadians(camera.pitchDegrees - Math.clamp(camera.pitchDegrees, -LEAN, LEAN));
+        // Level, the way they look: across is always level.
+        float fx = across.z;
+        float fz = -across.x;
+        float cos = (float) Math.cos(pitch);
+        float sin = (float) Math.sin(pitch);
+        up[0] = -fx * sin;
+        up[1] = cos;
+        up[2] = -fz * sin;
+        level[0] = across.x;
+        level[1] = 0;
+        level[2] = across.z;
+        for (int side = 0; side < 2; side++) {
+            float c = (float) Math.cos(FOLD);
+            float s = (float) Math.sin(FOLD) * (side == 0 ? 1 : -1);
+            right[side][0] = across.x * c + fx * cos * s;
+            right[side][1] = sin * s;
+            right[side][2] = across.z * c + fz * cos * s;
+        }
+        placed = true;
+    }
+
+    /** Which way is right at so many slots from the middle. */
+    float[] right(double u) {
+        return right[u < 0 ? 0 : 1];
+    }
+
+    /** Where a point of it is from the camera. */
+    Vector3 on(Vector3 to, double u, double v) {
+        float[] r = right(u);
+        float a = (float) u * cell;
+        float b = (float) -v * cell;
+        return to.set(middle).add(r[0] * a + up[0] * b, r[1] * a + up[1] * b, r[2] * a + up[2] * b);
+    }
+
+    /** Where in the look of a point of it something is that stands so many slots out from it: how much nearer than the point. */
+    float nearer(Vector3 point, double u, float out) {
+        return 1 - out * cell / Math.max(1e-4f, Math.abs(depth(point, right(u))));
+    }
+
+    /** How far something is along what stands square on a wing. */
+    private float depth(Vector3 p, float[] r) {
+        return p.x * (r[1] * up[2] - r[2] * up[1]) + p.y * (r[2] * up[0] - r[0] * up[2]) + p.z * (r[0] * up[1] - r[1] * up[0]);
+    }
+
+    /** What the mouse is on: so many half heights of the screen to the right of its middle and down from it. */
+    double[] point(double x, double y) {
+        double[] on = onto(x, y, right[1]);
+        return on[0] >= 0 ? on : onto(x, y, right[0]);
+    }
+
+    private double[] onto(double x, double y, float[] r) {
+        Vector3 look = new Vector3(ahead).mulAdd(across, (float) x * tan).mulAdd(over, (float) -y * tan);
+        float t = depth(middle, r) / depth(look, r);
+        if (!(t > 0) || cell <= 0) {
+            return new double[]{Math.signum(x) * 1000, 0}; // it goes past
+        }
+        look.scl(t).sub(middle);
+        return new double[]{(look.x * r[0] + look.y * r[1] + look.z * r[2]) / cell, -(look.x * up[0] + look.y * up[1] + look.z * up[2]) / cell};
+    }
+
+    /** Where a point of it is on a screen of a size, from its lower left corner. */
+    Vector3 screen(Vector3 to, double u, double v, int width, int height) {
+        on(to, u, v);
+        float half = height / 2f / (tan * to.dot(ahead));
+        return to.set(width / 2f + to.dot(across) * half, height / 2f + to.dot(over) * half, 0);
+    }
+
+    /** Turns slots right and down of the middle of a wing, and out from it, into places. */
+    void onto(Matrix4 m, int side) {
+        float[] r = right[side];
+        m.idt();
+        m.val[Matrix4.M00] = r[0] * cell;
+        m.val[Matrix4.M10] = r[1] * cell;
+        m.val[Matrix4.M20] = r[2] * cell;
+        m.val[Matrix4.M01] = -up[0] * cell;
+        m.val[Matrix4.M11] = -up[1] * cell;
+        m.val[Matrix4.M21] = -up[2] * cell;
+        m.val[Matrix4.M02] = (r[1] * up[2] - r[2] * up[1]) * cell;
+        m.val[Matrix4.M12] = (r[2] * up[0] - r[0] * up[2]) * cell;
+        m.val[Matrix4.M22] = (r[0] * up[1] - r[1] * up[0]) * cell;
+        m.val[Matrix4.M03] = middle.x;
+        m.val[Matrix4.M13] = middle.y;
+        m.val[Matrix4.M23] = middle.z;
+    }
+}

@@ -9,11 +9,11 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`roadmap.md`](game/roadmap.md) | Where we are, the design workshops still open, and the phases in build order |
 | | [`modes_and_death.md`](game/modes_and_death.md) | The blood relic and coming back, the two modes and what death takes in each, reviving a friend, sharing knowledge |
 | | [`multiplayer.md`](game/multiplayer.md) | The multiplayer roadmap: what the host decides, what the code needs first, the order to build it |
-| | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, and the ideas so far |
+| | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and the ideas so far |
 | | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
 | | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, and the shelters people built there (proposals) |
-| | [`town.md`](game/town.md) | The town and the port: what stands where and why, the town hall, the people (proposals) |
+| | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
 | | [`knowledge.md`](game/knowledge.md) | The knowledge book: an encyclopedia of artifacts, tools, creatures and layers that nothing in the game requires |
 | | [`injuries.md`](game/injuries.md) | What hurts a player, how the bag screen shows where, and getting well |
@@ -28,5 +28,5 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`performance.md`](engine/performance.md) | Measured numbers, what the engine refactor fixed, open performance work |
 | | [`checking.md`](engine/checking.md) | Tests, benchmarks, terrain slices, headless picture and pop-in checks, and which run where |
 
-Game documents are design intent: little of them is built yet. Engine documents describe the
+Game documents are design intent; each says what of it is built. Engine documents describe the
 code as it is; update them in the same change as the code.
