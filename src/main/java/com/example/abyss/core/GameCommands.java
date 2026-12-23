@@ -6,6 +6,7 @@ import com.example.abyss.console.Console;
 import com.example.abyss.entity.Player;
 import com.example.abyss.item.Belongings;
 import com.example.abyss.item.Finds;
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
@@ -236,6 +237,32 @@ final class GameCommands {
                     out.info(own.worn().isEmpty() ? "Nothing has grown into you." : "Grown into you: "
                             + String.join(", ", own.worn().stream().map(k -> String.format(Locale.ROOT, "%s %.0f%%", k.label, 100 * own.growth(k, game.air().age()))).toList()) + ".");
                 }, before -> before.isEmpty() ? java.util.stream.Stream.concat(java.util.stream.Stream.of("all", "none"), kinds(k -> k.sort == Kind.Sort.AUGMENT).stream()).toList() : List.of());
+
+        commands.add("hurt", List.of(), "/hurt [head|body|left_arm|right_arm|left_leg|right_leg] [break]",
+                "Hurts a part of you, or breaks it; alone, says how you are.",
+                (args, out) -> {
+                    var play = game.hands().play;
+                    if (!args.isEmpty()) {
+                        Injuries.Part part;
+                        try {
+                            part = Injuries.Part.valueOf(args.getFirst().toUpperCase(Locale.ROOT));
+                        } catch (IllegalArgumentException e) {
+                            throw new UsageException("No part " + args.getFirst() + ".");
+                        }
+                        if (play.own.injuries.harm(part, args.size() > 1 ? 2 : 1)) {
+                            play.kill("You were hurt too badly.");
+                        }
+                    }
+                    out.info(java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.label + ": " + play.own.injuries.of(p).name().toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.joining(", ")) + ".");
+                }, before -> before.isEmpty() ? java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.name().toLowerCase(Locale.ROOT)).toList() : List.of("break"));
+
+        commands.add("mend", "/mend", "Heals all your injuries.", (args, out) -> {
+            game.hands().play.own.injuries.clear();
+            out.info("Nothing hurts.");
+        });
+
+        commands.add("die", "/die", "Kills you: you leave your body and all you carry where you stand.",
+                (args, out) -> game.hands().play.kill("You died."));
 
         commands.add("finds", List.of(), "/finds [go|only]",
                 "Tells where the nearest artifact lies that nobody has taken, or goes to it; only: where the things are that there is one of.",

@@ -93,6 +93,15 @@ does alone. The game never lists the pairs. A player finds one by growing it, or
 someone else, and the knowledge book then keeps it
 ([`knowledge.md`](knowledge.md)).
 
+Four are in the game, and do this once both have grown in all the way (the numbers are first guesses, in `item/Numbers`):
+
+| Pair | Of | Does |
+|---|---|---|
+| Root Grip | Limpet Grip, Heartwood | You hold any wall for a whole breath: the wind doesn't push you off, and clinging doesn't tire you |
+| Gas Sails | Floater Sacs, Glider Membrane | Rising air lifts you 2.6 times as strongly, enough to climb on the out-breath |
+| Steam Gills | Ember Heart, Brine Gills | Steam and brine don't heat you, and you swim 60% faster |
+| Smouldering Bark | Ember Heart, Heartwood | Heat of any kind gets to you only 40%, and you glow like a small lamp |
+
 ## Tools and utility artifacts
 
 Both hang on the delver's hooks ([`inventory_and_ui.md`](inventory_and_ui.md)), swing, and work

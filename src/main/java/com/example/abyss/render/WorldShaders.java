@@ -86,11 +86,11 @@ final class WorldShaders {
             case GRASS -> P_GRASS;
             case DIRT -> P_DIRT;
             case SAND, SALT, PLASTER, CANVAS, CLOTH, MARBLE -> P_SAND;
-            case WOOD, BARK, DEADWOOD, ROTWOOD, PLANK, TIMBER, THATCH -> P_WOOD;
+            case WOOD, BARK, DEADWOOD, ROTWOOD, PLANK, TIMBER, THATCH, WICKER, LASHING -> P_WOOD;
             case LEAVES, VINE, MOSS, CROP -> P_LEAVES;
             case SANDSTONE, OCHRE, WINDSTONE, SHALE, SHELL, TILE, SLATE -> P_STRATA;
             case RUBBLE, COBBLE -> P_COBBLE;
-            case MUSHROOM, FUNGUS, CORAL, STEM, CAP, GOLD, IRON -> P_SOFT;
+            case MUSHROOM, FUNGUS, CORAL, STEM, CAP, GOLD, IRON, FLESH, BRUISE -> P_SOFT;
             case CRYSTAL -> P_CRYSTAL;
             default -> P_PLAIN;
         };
@@ -117,6 +117,8 @@ final class WorldShaders {
 
     /** Size of the material colour table ({@code u_materials}): room for every {@code VoxelType}. */
     static final int MATERIALS = 64;
+    /** Most lanterns that light the world at once. */
+    static final int LAMPS = 8;
 
     static {
         if (VoxelType.count() > MATERIALS) {
@@ -232,6 +234,10 @@ final class WorldShaders {
             uniform float u_fadeStart;
             uniform float u_fadeEnd;
             uniform float u_light;
+            // Lanterns near the camera: where in the world, and how far each reaches.
+            uniform vec4 u_lamps[8];
+            uniform vec3 u_lampColours[8];
+            uniform int u_lampCount;
             uniform vec3 u_sunDir;
             uniform vec3 u_sunColor;
             uniform vec3 u_skyAmbient;
@@ -325,6 +331,22 @@ final class WorldShaders {
                         * smoothstep(260.0, 320.0, length(world.xz));
             }
 
+            // What lanterns add: each its colour, from where they are, gone at their reach. Walls don't stop it: it is
+            // near, and nothing deep is.
+            vec3 lampLight(vec3 world, vec3 n, float ao) {
+                vec3 sum = vec3(0.0);
+                for (int i = 0; i < u_lampCount; i++) {
+                    vec3 to = u_lamps[i].xyz - world;
+                    float d2 = dot(to, to);
+                    float left = 1.0 - d2 / (u_lamps[i].w * u_lamps[i].w);
+                    if (left > 0.0) {
+                        float facing = dot(n, to) / max(0.3, sqrt(d2));
+                        sum += u_lampColours[i] * left * left * (0.22 + 0.78 * max(facing, 0.0)) / (0.85 + 0.035 * d2);
+                    }
+                }
+                return 1.25 * sum * mix(0.5, 1.0, ao);
+            }
+
             // The light on a point: the sun near the surface, the shaft's light below, the deck's
             // under the Cloud Floor. shadow holds how much of each one's key light gets there
             // (x sun, y shaft, z deck).
@@ -342,7 +364,8 @@ final class WorldShaders {
                 if (deck > 0.0) {
                     light = mix(light, deckLight(world, n, ao, open, shadow.z), deck);
                 }
-                return light * u_light;
+                light *= u_light;
+                return u_lampCount == 0 ? light : light + lampLight(world, n, ao) * (1.0 - 0.8 * min(1.0, light.g));
             }
 
             // How much of the key light reaches a point (rel from the camera, face normal n): the

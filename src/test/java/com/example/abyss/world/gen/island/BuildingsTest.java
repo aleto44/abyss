@@ -128,6 +128,18 @@ class BuildingsTest {
         };
     }
 
+    /** Where a new game starts, before the ledger, on the step before the relic: somebody can stand there. */
+    @Test
+    void thereIsRoomWhereTheGameBegins() {
+        for (int dice = 0; dice < 4; dice++) {
+            Model m = Buildings.of(Kind.HEADQUARTERS, Age.FIELD_STONE, dice, 0, false);
+            for (float[] at : new float[][]{{Buildings.BUNK[0], 0, Buildings.BUNK[1]}, {Buildings.LEDGER[0], 0, Buildings.LEDGER[1] - 8}, {Buildings.SHRINE[0], Buildings.SHRINE[2], Buildings.SHRINE[1]}}) {
+                assertTrue(free(m, (int) at[0], (int) at[1], (int) at[2]), "no room at " + at[0] + ", " + at[2]);
+                assertTrue(!m.empty((int) at[0], (int) at[1] - 1, (int) at[2]), "nothing to stand on at " + at[0] + ", " + at[2]);
+            }
+        }
+    }
+
     /** Whatever there is stands on the ground or on something that does, or hangs from it. */
     @Test
     void nothingFloats() {

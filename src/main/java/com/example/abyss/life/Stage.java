@@ -22,7 +22,7 @@ public final class Stage {
         public final int lod;
         /** Whether they are fading: drawn with holes, which costs more. */
         public final boolean fades;
-        /** Four a figure: first joint, colours, openness, how bright it is at the least; or, below 0, how far it has faded. */
+        /** Four a figure: first joint, colours, openness, how bright it is at the least; or, below 0, how far it has faded; or, from -2 to -3, how far it is made. */
         public float[] members = new float[64];
         public int count;
         /** Where each is from the camera, and how far it reaches: four a figure. */
@@ -54,6 +54,11 @@ public final class Stage {
     /** From here on what is put on is seen through by so much: 0 not at all, 1 altogether. Its shadow stays whole. */
     public void fade(float faded) {
         this.faded = faded;
+    }
+
+    /** From here on what is put on is only there so far as it is made, from the heart outwards, 0 to under 1 ({@code LifeRenderer}); 1 for whole. */
+    public void made(float made) {
+        faded = made >= 1 ? 0 : 2 + made;
     }
 
     /** Empties it for a new frame. */
@@ -147,6 +152,13 @@ public final class Stage {
             joints[o + 3] += x;
             joints[o + 7] += y;
             joints[o + 11] += z;
+        }
+    }
+
+    /** Makes everything put on since there were so many joints smaller and as much nearer to the camera: it looks the same, and no wall comes between. */
+    public void nearer(int from, float by) {
+        for (int o = from * JOINT_FLOATS; o < jointCount * JOINT_FLOATS; o++) {
+            joints[o] *= by;
         }
     }
 

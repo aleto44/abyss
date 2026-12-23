@@ -104,14 +104,31 @@ final class LifeRenderer {
      * The same for who is fading, right before the camera: a screen door, with more holes the further they have. Apart from
      * the other, because a shader that can discard loses the early depth test.
      */
-    private static final String FADING = FRAGMENT.replace("vec4 c = texelFetch", """
+    private static final String FADING = FRAGMENT.replace("out vec4 fragColor;", """
+            uniform vec4 u_mesh;
+            out vec4 fragColor;""").replace("vec4 c = texelFetch(u_colours, v_colour, 0);", """
             const float DOOR[16] = float[](
                     0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
                 ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
-                if (-v_least > (DOOR[cell.y * 4 + cell.x] + 0.5) / 16.0) {
+                if (v_least > -1.5 && -v_least > (DOOR[cell.y * 4 + cell.x] + 0.5) / 16.0) {
                     discard;
                 }
-                vec4 c = texelFetch""");
+                vec4 c = texelFetch(u_colours, v_colour, 0);
+                if (v_least < -1.5) {
+                    // Made as far as this: cube by cube from the heart outwards, blood where it goes on, and blood in it.
+                    float made = -v_least - 2.0;
+                    vec3 cube = floor(v_cell);
+                    vec3 off = u_mesh.xyz + (cube + 0.5) * u_mesh.w - vec3(0.0, 38.0, 1.0);
+                    float g = min(0.97, length(off * vec3(1.25, 1.0, 1.0)) / 41.0 * 0.9 + hash(floor(cube / 3.0)) * 0.1 + hash(cube) * 0.05);
+                    float h = hash(cube.yzx + 7.0);
+                    vec4 blood = h < 0.45 ? vec4(1.0, 0.23, 0.27, 0.75) : vec4(0.5, 0.06, 0.1, 0.1);
+                    if (g > made + 0.13 || g > made && h > 0.13 * (1.0 - (g - made) / 0.13)) {
+                        discard;
+                    }
+                    if (g > made - 0.07 || !gl_FrontFacing) {
+                        c = blood;
+                    }
+                }""");
 
     private static final String SHADOW_VERTEX = "#version 330 core\n" + PLACE + """
             uniform mat4 u_lightMat;
@@ -283,7 +300,7 @@ final class LifeRenderer {
         glUniform1i(sJoints, JOINT_UNIT);
         bindJoints(jointTexture);
         // What is laid out before the eyes casts none: it is on the screen, not in the world.
-        draw(stage, sMesh, (b, i) -> b.members[i + 3] <= 0 && shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
+        draw(stage, sMesh, (b, i) -> b.members[i + 3] <= 0 && b.members[i + 3] > -1.5f && shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
         bindJoints(0);
         shadows.shader.use();
     }
@@ -309,7 +326,14 @@ final class LifeRenderer {
             glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
             glBindTexture(GL_TEXTURE_2D, colourTexture);
             glActiveTexture(GL_TEXTURE0);
+            boolean open = fades && stage.batches().stream().anyMatch(b -> b.fades && b.members[3] < -1.5f); // half made, one sees into them
+            if (open) {
+                glDisable(GL_CULL_FACE);
+            }
             quads += draw(stage, p.uMesh, (b, i) -> b.fades == fades && camera.frustum.sphereInFrustum(b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
+            if (open) {
+                glEnable(GL_CULL_FACE);
+            }
         }
         drawn = stage.figures();
         glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
@@ -352,7 +376,9 @@ final class LifeRenderer {
                 glBindBuffer(GL_ARRAY_BUFFER, members);
                 glVertexAttribPointer(2, 4, GL_FLOAT, false, 16, offset + from * 16L);
                 glUniform4f(uMesh, m.originX(), m.originY(), m.originZ(), m.cube());
-                glDrawElementsInstanced(GL_TRIANGLES, gpu.quads * 6, GL_UNSIGNED_INT, 0L, to - from);
+                for (int q = 0; q < gpu.quads; q += WorldRenderer.MAX_QUADS_PER_CHUNK) {
+                    glDrawElementsInstancedBaseVertex(GL_TRIANGLES, Math.min(gpu.quads - q, WorldRenderer.MAX_QUADS_PER_CHUNK) * 6, GL_UNSIGNED_INT, 0L, to - from, q * 4);
+                }
                 total += (long) gpu.quads * (to - from);
             }
             offset += b.count * 16L;

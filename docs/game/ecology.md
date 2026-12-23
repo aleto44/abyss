@@ -1,7 +1,7 @@
 # Ecology
 
 What lives on each layer, what feeds it, and what it tells a player who watches. Design proposals from the
-2026-12-21 workshop: none of it is built or settled. The layers themselves are in
+2026-12-21 workshop: none of it is built or settled, but the creatures are drawn in the knowledge book already ([`knowledge.md`](knowledge.md#built)). The layers themselves are in
 [`lore.md`](lore.md#the-layers). Every creature and shelter here is drawn in
 [`mockups/delver.html`](mockups/delver.html), "Life, layer by layer".
 

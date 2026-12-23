@@ -159,6 +159,8 @@ final class ClipRecorder {
                     Step.look(0.8f, 40f, -68f),
                     Step.use(Powers.Power.DISSOLVE, 3f)),
                     921, -378, -3, 0, -10),
+            // The knowledge book is taken out, read and written in (BookScenes.film).
+            Clip.at("book", List.of(Step.stand(15f)), 0, -433, 870, 30, -14, 1),
             // On, to the right, back towards the camera; the view round them; a run and a jump; and the view up from the ground.
             Clip.at("third-person", List.of(
                     Step.stand(1f),
@@ -378,6 +380,15 @@ final class ClipRecorder {
         Powers.Power now = use;
         use = null;
         return now;
+    }
+
+    /** Whether the clip is about the knowledge book. */
+    boolean reads() {
+        return clip.name.equals("book");
+    }
+
+    int frame() {
+        return frame;
     }
 
     /** Whether the clip is seen through the player's eyes, so they aren't drawn. */

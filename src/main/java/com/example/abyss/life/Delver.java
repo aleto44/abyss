@@ -1,6 +1,7 @@
 package com.example.abyss.life;
 
 import com.example.abyss.item.Kind;
+import com.example.abyss.item.Pair;
 import com.example.abyss.life.Sculpt.Form;
 import com.example.abyss.life.Sculpt.Paint;
 import com.example.abyss.life.Sculpt.Where;
@@ -69,6 +70,7 @@ final class Delver {
         d.pack(0);
         d.grown();
         Clothes.over(q, l.outfit, () -> d.pack(1.8f));
+        Wounds.over(q, l.outfit.wounds, l.outfit.bound, l.outfit.felt);
     }
 
     /** The forearms and what is on them, each on a joint at its elbow: the left, then the right. */
@@ -83,6 +85,7 @@ final class Delver {
         d.arm(-1);
         d.grown();
         Clothes.arms(whole, l.outfit);
+        Wounds.over(whole, l.outfit.wounds, l.outfit.bound, false);
         q.joint(8.6f, 34, 0.4f);
         q.joint(-8.6f, 34, 0.4f);
         for (Sculpt.Put p : whole.puts) {
@@ -269,20 +272,20 @@ final class Delver {
             sacs(sacs);
         }
         if (gills > 0) {
-            gills(gills, ember > 0.35f && gills > 0.35f);
+            gills(gills, Pair.joined(ember, gills) > 0);
         }
         if (ember > 0) {
             ember(ember);
         }
         // What grows where two meet.
-        if (sacs > 0.35f && glide > 0.35f) {
-            sails(Math.min(sacs, glide));
+        if (Pair.joined(sacs, glide) > 0) {
+            sails(Pair.joined(sacs, glide));
         }
-        if (ember > 0.35f && wood > 0.35f) {
-            smoulder(Math.min(ember, wood));
+        if (Pair.joined(ember, wood) > 0) {
+            smoulder(Pair.joined(ember, wood));
         }
-        if (grip > 0.35f && wood > 0.35f) {
-            rootGrip(Math.min(grip, wood));
+        if (Pair.joined(grip, wood) > 0) {
+            rootGrip(Pair.joined(grip, wood));
         }
         if (o.grown(Kind.HOLLOW_CHEST) > 0) {
             hollow(o.grown(Kind.HOLLOW_CHEST));

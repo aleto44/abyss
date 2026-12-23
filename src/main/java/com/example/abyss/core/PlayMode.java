@@ -2,6 +2,7 @@ package com.example.abyss.core;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -65,6 +66,7 @@ final class PlayMode {
             return;
         }
         play.arrive(life.folk(world), seed);
+        play.live(life);
         if (town != null) {
             try {
                 play.readTown(new DataInputStream(new ByteArrayInputStream(town)));
@@ -77,6 +79,11 @@ final class PlayMode {
 
     /** The keys; call each frame the game has them. */
     void keys(Vector3 eye, Vector3 look) {
+        if (play.down()) {
+            blocks = false;
+            wakes();
+            return;
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.H)) {
             blocks = !blocks;
             play.close();
@@ -84,7 +91,25 @@ final class PlayMode {
         if (blocks) {
             return;
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.J)) {
+            play.read();
+        }
+        if (play.reading.open()) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) || Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) {
+                play.reading.leaf(Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) ? 1 : -1);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
+                play.layOut();
+            }
+            return; // both hands hold it
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {
+            play.pouch();
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
+            if (play.builds()) {
+                play.pouch();
+            }
             play.layOut();
         }
         play.examine(Gdx.input.isKeyPressed(Input.Keys.X));
@@ -93,18 +118,45 @@ final class PlayMode {
         }
         for (int k = 0; k < 9; k++) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1 + k)) {
-                play.choose(k);
+                if (play.builds()) {
+                    play.builds(k);
+                } else {
+                    play.choose(k);
+                }
             }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
             play.drop();
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
-            if (play.isOpen()) {
+            if (play.overBody() && play.own.lifted == null) {
+                play.takeAll();
+            } else if (play.isOpen()) {
                 play.turn();
+            } else if (play.builds()) {
+                play.tint();
             } else {
                 play.gift(eye.x, eye.y, eye.z, look.x, look.y, look.z);
             }
+        }
+    }
+
+    /** Somebody who died chooses where to wake. */
+    private void wakes() {
+        if (!play.choosing()) {
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.A)) {
+            play.turnTo(-1);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) || Gdx.input.isKeyJustPressed(Input.Keys.D)) {
+            play.turnTo(1);
+        }
+        boolean moved = Gdx.input.getDeltaX() != 0 || Gdx.input.getDeltaY() != 0;
+        boolean clicked = Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        boolean on = (moved || clicked) && view.wakes(Gdx.input.getX(), Gdx.input.getY());
+        if (clicked && on || Gdx.input.isKeyJustPressed(Input.Keys.E) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            play.wake();
         }
     }
 
@@ -116,6 +168,10 @@ final class PlayMode {
 
     /** The mouse's buttons, while something is open. */
     void mouse() {
+        if (play.reading.open()) {
+            view.reads(Gdx.input.getX(), Gdx.input.getY(), Gdx.input.isButtonJustPressed(Input.Buttons.LEFT), Gdx.input.isButtonPressed(Input.Buttons.LEFT));
+            return;
+        }
         boolean shift = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
         play.mouse(true, Gdx.input.isButtonPressed(Input.Buttons.LEFT), Gdx.input.isButtonJustPressed(Input.Buttons.LEFT), shift);
         play.mouse(false, Gdx.input.isButtonPressed(Input.Buttons.RIGHT), Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT), shift);
@@ -146,6 +202,17 @@ final class PlayMode {
             Gdx.gl.glDepthMask(true);
             Gdx.gl.glDisable(GL20.GL_BLEND);
         }
+        if (!blocks && play.builds()) {
+            Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+            Gdx.gl.glDepthFunc(camera.depthFunc());
+            Gdx.gl.glDepthMask(false);
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapes.setProjectionMatrix(camera.viewProjection);
+            view.building(shapes, camera.position);
+            Gdx.gl.glDepthMask(true);
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+        }
         if (blocks || !view.lit()) {
             return;
         }
@@ -164,10 +231,25 @@ final class PlayMode {
         batch.begin();
         view.voices(batch, font, camera, width, height);
         batch.end();
+        if (view.wakes(Gdx.graphics.getDeltaTime())) {
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            if (!play.choosing()) { // the view falls into the dark there
+                shapes.setProjectionMatrix(screen);
+                shapes.begin(ShapeRenderer.ShapeType.Filled);
+                view.bars(shapes, width, height);
+                shapes.end();
+            }
+            shapes.setProjectionMatrix(screen);
+            batch.setProjectionMatrix(screen);
+            view.wakes(batch, shapes, font, width, height);
+            return;
+        }
         if (blocks) {
             return;
         }
         Gdx.gl.glEnable(GL20.GL_BLEND); // a batch that ends turns it off
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.setProjectionMatrix(screen);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         view.bars(shapes, width, height);
@@ -187,10 +269,21 @@ final class PlayMode {
         play.close();
         play.examine(false);
         view.close(false);
+        if (name.startsWith("book-")) {
+            BookScenes.set(play, name);
+            return;
+        }
         own.hand = null;
         String what = name.substring(name.lastIndexOf('-') + 1);
         switch (what) {
             case "lantern" -> own.hand = new Item(Kind.ROCKSIGHT_LANTERN);
+            case "lamp" -> own.hand = new Item(Kind.LAMP);
+            case "dark" -> { // the same place without it
+            }
+            case "rope" -> {
+                own.hand = new Item(Kind.HAMMER);
+                play.ropeBy();
+            }
             case "pick" -> own.hand = new Item(Kind.JOINT_PICK);
             case "crate" -> own.hand = new Item(Kind.CRATE);
             case "close" -> {
@@ -213,6 +306,53 @@ final class PlayMode {
         }
     }
 
+    /** What is typed goes into the knowledge book for as long as the pen writes in it; the game doesn't see those keys. */
+    static final class Pen extends InputAdapter {
+        private final PlayMode mode;
+        /** Whether the pen was put down by a key of this frame, which means nothing else then. */
+        private boolean lifted;
+
+        Pen(PlayMode mode) {
+            this.mode = mode;
+        }
+
+        /** Whether the keys are the pen's in this frame. Ask once a frame. */
+        boolean writes() {
+            boolean was = lifted;
+            lifted = false;
+            return was || mode.play.reading.writes();
+        }
+
+        @Override
+        public boolean keyDown(int key) {
+            if (!mode.play.reading.writes()) {
+                return false;
+            }
+            if (key == Input.Keys.ENTER || key == Input.Keys.NUMPAD_ENTER) {
+                mode.play.reading.done();
+                lifted = true;
+            } else if (key == Input.Keys.ESCAPE) {
+                mode.play.reading.forget();
+                lifted = true;
+            }
+            return true;
+        }
+
+        @Override
+        public boolean keyUp(int key) {
+            return mode.play.reading.writes();
+        }
+
+        @Override
+        public boolean keyTyped(char c) {
+            if (!mode.play.reading.writes()) {
+                return lifted; // the letter that belongs to the key that put it down
+            }
+            mode.play.reading.type(c);
+            return true;
+        }
+    }
+
     // ------------------------------------------------------------------ keeping
 
     /** Writes something. */
@@ -225,6 +365,10 @@ final class PlayMode {
         Map<String, byte[]> all = new LinkedHashMap<>();
         all.put("things", bytes(play::writeWorld));
         all.put("player", bytes(play::writePlayer));
+        all.put("fallen", bytes(play::writeFallen));
+        all.put("bases", bytes(play::writeWorks));
+        all.put("dealings", bytes(play.dealings::write));
+        all.put("book", bytes(play::writeBook));
         if (play.arrived()) {
             all.put("town", bytes(play::writeTown));
         } else if (town != null) {
@@ -249,9 +393,23 @@ final class PlayMode {
             if (saved.containsKey("things")) {
                 play.readWorld(new DataInputStream(new ByteArrayInputStream(saved.get("things"))));
             }
+            if (saved.containsKey("fallen")) {
+                play.readFallen(new DataInputStream(new ByteArrayInputStream(saved.get("fallen"))));
+            }
+            if (saved.containsKey("bases")) {
+                play.readWorks(new DataInputStream(new ByteArrayInputStream(saved.get("bases"))));
+            }
+            if (saved.containsKey("dealings")) { // a save from before there was a smuggler has none
+                play.dealings.read(new DataInputStream(new ByteArrayInputStream(saved.get("dealings"))));
+            }
             town = saved.get("town");
             if (saved.containsKey("player")) {
                 play.readPlayer(new DataInputStream(new ByteArrayInputStream(saved.get("player"))));
+            }
+            if (saved.containsKey("book")) {
+                play.readBook(new DataInputStream(new ByteArrayInputStream(saved.get("book"))));
+            } else {
+                play.rememberBook();
             }
         } catch (IOException e) {
             throw new UncheckedIOException("The saved things can't be read", e);

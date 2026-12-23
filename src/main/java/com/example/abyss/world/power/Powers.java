@@ -390,6 +390,16 @@ public final class Powers {
         return true;
     }
 
+    /** Something built comes down: its quarter cubes fly, as many as there is room for. */
+    public void crumble(com.example.abyss.build.Cubes c) {
+        int every = 1 + c.size() / 260;
+        for (int i = random.nextInt(every); i < c.size(); i += every) {
+            long k = c.at.get(i);
+            debris.piece(VoxelType.byId(c.what.get(i) & 0xFF), (com.example.abyss.build.Cubes.x(k) + 0.5) / 4, (com.example.abyss.build.Cubes.y(k) + 0.5) / 4,
+                    (com.example.abyss.build.Cubes.z(k) + 0.5) / 4, spread() * 0.12f, 0.6f * random.nextFloat(), spread() * 0.12f);
+        }
+    }
+
     /** A few chips off a block that holds. */
     public void spark(int x, int y, int z, double px, double py, double pz) {
         VoxelType type = typeAt(x, y, z);

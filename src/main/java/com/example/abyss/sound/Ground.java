@@ -35,9 +35,9 @@ enum Ground {
             case RUBBLE, SHELL, CORAL -> RUBBLE;
             case DIRT, GRASS, CROP -> EARTH;
             case SAND, SALT -> SAND;
-            case WOOD, BARK, DEADWOOD, PLANK, TIMBER -> WOOD;
+            case WOOD, BARK, DEADWOOD, PLANK, TIMBER, WICKER -> WOOD;
             case LEAVES, VINE, MOSS, THATCH -> LEAVES;
-            case MUSHROOM, ROTWOOD, FUNGUS, STEM, CAP, SILK, CANVAS, CLOTH -> SOFT;
+            case MUSHROOM, ROTWOOD, FUNGUS, STEM, CAP, SILK, CANVAS, CLOTH, LASHING, FLESH, BRUISE -> SOFT;
             case CRYSTAL, GLASS, LAMP -> GLASS;
             case GOLD, IRON -> METAL;
         };

@@ -70,6 +70,8 @@ public final class Life {
             // The shapes of all that moves: worked out here, not in the frame that first shows them.
             Beasts.all();
             Things.all();
+            Leader.all();
+            Relic.all();
             Mover.Pose at = new Mover.Pose();
             for (Mover m : all) {
                 for (int t = 0; t < 3600; t += 6) {
@@ -90,7 +92,7 @@ public final class Life {
     /** Everybody of a seed's town and port, and the machines, added to {@code movers}. */
     static Cast cast(long seed, List<Mover> movers) {
         TownMap map = TownMap.of(seed);
-        Walks walks = new Walks(new Walks.Blocks(seed));
+        Walks walks = new Walks(new Walks.Blocks(seed)).round(map);
         for (List<TownPlan.Street> streets : List.of(map.townStreets, map.portStreets)) {
             streets.forEach(s -> walks.street(TownMap.along(s, 3)));
         }
@@ -118,6 +120,11 @@ public final class Life {
             folk = new Folk(world, made.people, made.piles, made.map, seed);
         }
         return folk;
+    }
+
+    /** The animals so near a place, where they are now. */
+    public List<Beast> beasts(double x, double y, double z, double within) {
+        return ready() ? made.wild.near(x, y, z, within) : List.of();
     }
 
     /** What moves and can be stood on, together with some other moving ground. */
@@ -167,6 +174,7 @@ public final class Life {
         }
         // Their days are longer than the clock's hour.
         double t = days(time, age);
+        now = age;
         for (Mover m : movers) {
             m.past(t - time);
             pose.tilt = 0;
@@ -192,6 +200,7 @@ public final class Life {
         if (folk != null) {
             arrows(camera, dt);
         }
+        eyes(camera, t, dt, px, py, pz);
         made.wild.frame(world, stage, camera, t, dt, px, py, pz);
     }
 
@@ -272,6 +281,11 @@ public final class Life {
         if (d < 40 && p.waits) { // not who works a machine: they may be standing on it
             y += settled(world, moment.x, moment.y, moment.z);
         }
+        if (p.isLeader()) {
+            float up = (float) ((py + 1.5 - moment.y - 2.2) / Math.max(1, away));
+            Leader.put(stage, d < 9 ? 0 : d < 24 ? 1 : 2, x, y, z, (float) moment.yaw, t, p.head, here ? up : 0, p.speaks > now, p.fed, (float) (now - p.fedAt), p.open);
+            return;
+        }
         actor.pose(p.look, x, y, z, moment, p.head);
         int lod = d < FINE ? 0 : d < MIDDLE ? 1 : 2;
         stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
@@ -309,6 +323,37 @@ public final class Life {
             hooks = hooks.stream().filter(i -> i.kind() != s.weapon).toList(); // it is in their hand now
         }
         Puppet.put(stage, p.look, p.figure, p.colours, s.stance, hand, d < 70 ? hooks : List.of(), d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y, z, p.open);
+    }
+
+    /** The world's age at this frame. */
+    private double now;
+    /** How far each of the eyes behind the hall is open. */
+    private float[] wide = new float[0];
+
+    /** The eyes in what there is of the leader behind the curtain: they open for whoever comes along it, one after another, and don't let go of them. */
+    private void eyes(Vector3 camera, double t, float dt, double px, double py, double pz) {
+        List<double[]> all = made.map.eyes;
+        if (wide.length != all.size()) {
+            wide = new float[all.size()];
+        }
+        for (int i = 0; i < wide.length; i++) {
+            double[] e = all.get(i);
+            float x = (float) (e[0] - camera.x);
+            float y = (float) (e[1] - camera.y);
+            float z = (float) (e[2] - camera.z);
+            if (x * x + y * y + z * z > 45 * 45) {
+                wide[i] = 0;
+                continue;
+            }
+            double tx = px - e[0];
+            double ty = py + 1.5 - e[1];
+            double tz = pz - e[2];
+            double far = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            float to = far < 13 - i % 3 * 2 ? 1 : i % 2 == 0 ? 0.22f : 0;
+            wide[i] = dt == 0 ? to : wide[i] + (to - wide[i]) * Math.min(1, dt * (1.2f + i % 3));
+            boolean blinks = (t + i * 1.7) % (4.1 + i) < 0.18;
+            Leader.eye(stage, i, x, y, z, (float) tx, (float) ty, (float) tz, blinks ? 0 : wide[i], 0.62f);
+        }
     }
 
     private void arrows(Vector3 camera, float dt) {

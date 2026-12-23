@@ -26,12 +26,12 @@ public enum Kind {
 
     // ------------------------------------------------------------------ artifacts: augments
 
-    EMBER_HEART(AUGMENT, 2, 2, LEGENDARY, "Ember Heart", "A heart that bears heat, more as it grows.", false),
+    EMBER_HEART(AUGMENT, 2, 2, LEGENDARY, "Ember Heart", "A heart that bears heat, more as it grows. Grown in, you can stand by the lava."),
     FLOATER_SACS(AUGMENT, 2, 2, RARE, "Floater Sacs", "You fall slower. Grown in, you can hang in an updraft."),
     GLIDER_MEMBRANE(AUGMENT, 3, 2, RARE, "Glider Membrane", "Hold jump in the air to glide. The out-breath carries you further."),
     LIMPET_GRIP(AUGMENT, 2, 2, COMMON, "Limpet Grip", "Hold jump against a wall to cling to it, polished stone included, and to climb."),
     HEARTWOOD(AUGMENT, 2, 2, RARE, "Heartwood", "Grip wood and roots, and hang under them. You heal slowly by yourself."),
-    BRINE_GILLS(AUGMENT, 2, 2, RARE, "Brine Gills", "You breathe under water. Grown in, you can dive into the brine.", false),
+    BRINE_GILLS(AUGMENT, 2, 2, RARE, "Brine Gills", "You breathe under water. Grown in, you can dive into the brine."),
     SWARM(AUGMENT, 2, 3, UNIQUE, "Swarm", "Look at a thin wall and hold the key: you stream through it, pack and all."),
     /** Blue: the breath whistles through it. */
     HOLLOW_CHEST(AUGMENT, 2, 3, UNIQUE, "Hollow Chest", "Your bag has a good many more slots. The breath whistles through the hole, and what listens hears it.", true, true),
@@ -44,13 +44,16 @@ public enum Kind {
     // ------------------------------------------------------------------ tools: ordinary things, the same for everyone
 
     COINS(MONEY, 1, 1, "Coins", "The town's money."),
-    LAMP(TOOL, 1, 2, "Lamp", "Oil and a flame."),
+    LAMP(TOOL, 1, 2, "Lantern", "Oil and a flame. It gives light in your hand, on a hook, or set down; none in the bag."),
     KNIFE(TOOL, 1, 2, "Knife", "For rope, and worse."),
     SWORD(TOOL, 1, 4, "Guard's sword", "Kept sharp by the town."),
     POWDER(TOOL, 2, 2, "Blasting keg", "Quarry powder with a short fuse. Set it down and get away."),
-    DRESSING(TOOL, 1, 1, 5, "Dressing", "Clean linen and salve: closes a wound."),
+    DRESSING(TOOL, 1, 1, 5, "Splint and bandage", "Makes something broken only hurt, until you can rest."),
+    /** It keeps who gave it blood, wherever it goes ({@link Item#blood}). */
+    BLOOD_RELIC(TOOL, 3, 3, "Blood relic", "Set it down and it takes root. Rooted, it makes whoever gave it blood again, as often as they die. In a bag it sleeps."),
     PICK(TOOL, 2, 5, "Pick", "A miner's."),
-    HAMMER(TOOL, 1, 2, "Hammer", "Iron on a stick."),
+    HAMMER(TOOL, 1, 2, "Hammer", "Iron on a stick. Drives pegs into rock."),
+    PEG(TOOL, 1, 1, 10, "Iron peg", "Drive it into rock with a hammer, and tie a rope to it. It comes out again."),
     TONGS(TOOL, 1, 3, "Tongs", "A smith's."),
     AXE(TOOL, 1, 4, "Axe", "A lumberjack's."),
     SICKLE(TOOL, 2, 2, "Sickle", "For grain."),
@@ -69,7 +72,7 @@ public enum Kind {
     PAIL(TOOL, 2, 2, "Pail", "Full to the brim."),
     PAILS(TOOL, 6, 5, "Pails and yoke", "Two empty pails."),
     YOKE(TOOL, 6, 5, "Water on a yoke", "Two pails, full."),
-    COIL(TOOL, 3, 3, "Coil of rope", "Forty blocks of good hemp."),
+    COIL(TOOL, 3, 3, "Coil of rope", "Forty blocks of good hemp. Tie it to a peg or to wood, and climb it. It is untied where it is tied, at the top."),
     LEDGER(TOOL, 2, 2, "Ledger", "What came in, what went out."),
     QUILL(TOOL, 1, 1, 10, "Quill", "A goose's."),
     BOOK(TOOL, 2, 3, "Great book", "Page after page of the way down."),

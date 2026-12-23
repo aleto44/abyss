@@ -15,10 +15,19 @@ import java.util.List;
 public final class Spread {
 
     /** Whose things these are. */
-    public enum Of {OWN, HOLDER, SHOP, PERSON}
+    public enum Of {
+        OWN, HOLDER, SHOP, PERSON, FALLEN,
+        /** Something they built to keep things in. */
+        CHEST;
 
-    /** What there is a place for beside a grid. */
-    public enum Beside {HEAD, BODY, HOOK, PURSE, HANDS}
+        /** Whether what is in it is the player's own affair, and not the town's. */
+        boolean free() {
+            return this == FALLEN || this == CHEST;
+        }
+    }
+
+    /** What there is a place for beside a grid; and a hurt part of themselves, which takes only what heals it. */
+    public enum Beside {HEAD, BODY, HOOK, PURSE, HANDS, PART}
 
     /** How many slots there is room for on the screen at the least, across and down. */
     private static final double ACROSS = 40;

@@ -542,6 +542,29 @@ final class Wild {
     // ------------------------------------------------------------------ a frame
 
     /** Moves them and sets them on the stage. {@code time} is one that never starts over; {@code dt} 0 for a still picture. */
+    /** The animals so near a place, where they were last seen to be. */
+    List<Beast> near(double x, double y, double z, double within) {
+        List<Beast> out = new ArrayList<>();
+        near(tame, flyers, x, y, z, within, out);
+        for (Cell c : cells.values()) {
+            near(c.walkers, c.flyers, x, y, z, within, out);
+        }
+        return out;
+    }
+
+    private static void near(List<Walker> walkers, List<Flyer> flyers, double x, double y, double z, double within, List<Beast> out) {
+        for (Walker w : walkers) {
+            if (Math.abs(w.x - x) < within && Math.abs(w.y - y) < within && Math.abs(w.z - z) < within) {
+                out.add(new Beast(w.kind.name(), w.x, w.y, w.z));
+            }
+        }
+        for (Flyer f : flyers) {
+            if (Math.abs(f.x - x) < within && Math.abs(f.y - y) < within && Math.abs(f.z - z) < within) {
+                out.add(new Beast(f.bird.name(), f.x, f.y, f.z));
+            }
+        }
+    }
+
     void frame(World world, Stage stage, Vector3 camera, double time, float dt, double px, double py, double pz) {
         int cx = (int) Math.floor(px / CELL);
         int cz = (int) Math.floor(pz / CELL);

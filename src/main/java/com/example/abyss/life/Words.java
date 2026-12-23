@@ -45,6 +45,11 @@ final class Words {
         };
     }
 
+    /** What the leader has to say to a blow. */
+    static String struck(int dice) {
+        return one(dice, "Was that you? How small.", "Oh, do stop. You'll wake the rest of me.", "I felt that. Somewhere at the back, a little later.");
+    }
+
     // ------------------------------------------------------------------ who fights
 
     private static final Set<String> STURDY = Set.of("smith", "lumberjack", "quarryman", "hunter", "butcher", "docker", "stone cutter", "log carrier", "sailor", "lift hand", "ledge hand", "capstan hand", "rope hand",
@@ -176,6 +181,7 @@ final class Words {
                 "servant", "...",
                 "packer", "Two trays to a case, straw between. Then down to the port.",
                 "map keeper", "Everyone who comes back tells me how far they got. I draw it. Some of it agrees.",
+                "ledger keeper", "They come up, they tell me, and I make them write it down themselves. Then somebody else doesn't fall in the same hole.",
                 "outfitter", "Leather, rope, lamps. If you come back you can complain about it.",
                 "hoist keeper", "I wind it up, I look down, I let it down again.",
                 "well keeper", "I wind up the pail and pour it out. They come with two and go with two.",
@@ -226,6 +232,11 @@ final class Words {
 
     /** What they know of the way down, the more the further they have been. */
     static String below(Person p, int dice) {
+        if ((p.role().startsWith("sailor") || p.role().startsWith("dock") || p.role().equals("boatman") || p.role().equals("fisher")) && dice % 2 == 0) {
+            // Nobody says it to anybody's face, but they all know.
+            return one(dice / 2, "It all goes up to him at the hall. Nearly all.", "If you've got something from down there, some of us never saw the back of the port. If you see what I mean.",
+                    "There's somebody round the back who wears a coat in all weathers. I've never asked what for.");
+        }
         if (p.delver() >= 3) {
             return one(dice, "Past the gardens the trees grow the wrong way. You get used to it. Then you come up, and this is wrong.", "It breathes. Out hard, every five minutes. Be holding on to something.",
                     "What's at the bottom isn't a floor.", "Water runs up in the deep places. Bring a lid.", "There's a kind of rock that hears you. Walk where it's dead.");
@@ -245,7 +256,7 @@ final class Words {
     }
 
     static String news(List<String> news, int dice) {
-        return news.isEmpty() ? one(dice, "Nothing much. That's how I like it.", "A ship comes every twenty minutes. That's about it.", "More people every week. I don't know where they'll all sleep.",
+        return news.isEmpty() ? one(dice, "Nothing much. That's how I like it.", "A ship comes every twenty minutes. That's about it.", "More people every week. I don't know where they'll all sleep.", "They pay more down at the port, I heard. Heard from whom? I forget.",
                 "He's hungry again, they say, up at the hall.") : news.get(Math.floorMod(dice, news.size()));
     }
 }

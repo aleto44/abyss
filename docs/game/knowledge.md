@@ -1,7 +1,7 @@
 # The knowledge book
 
-What a delver's book holds. Design intent, from Alex's workshop of 2026-12-22: none of it is built. Drawn, with pages to turn, under
-"The book" in [`mockups/delver.html`](mockups/delver.html).
+What a delver's book holds, from Alex's workshop of 2026-12-22. Drawn, with pages to turn, under "The book" in [`mockups/delver.html`](mockups/delver.html).
+What of it is in the game is under [Built](#built).
 
 ## Decided
 
@@ -56,9 +56,9 @@ One section for each layer:
 - **A friend's note is signed** with their name. What is added to it is in the hand of whoever added it.
 - **When books sync,** new notes and additions go to the others. Crossing out stays in one's own copy, except on one's own notes, so nobody can strike
   things out of a friend's book.
-- **It opens like a book in the hands,** and the world doesn't stop while reading.
+- **It opens like a book in the hands,** and the world doesn't stop while reading. It is a thing in the world, never a picture laid over the screen, decided 2026-12-23.
 
-Sharing it with friends, the master book in the town hall and what death does to it are in [`modes_and_death.md`](modes_and_death.md#shared-knowledge).
+Sharing it with friends, the master ledger and what death does to it are in [`modes_and_death.md`](modes_and_death.md#shared-knowledge).
 
 ### A section with many pages
 
@@ -103,7 +103,45 @@ The creatures are the proposals in [`ecology.md`](ecology.md); the overgrowth is
 | The Boiler | Vent worms: plumes out, safe to cross. In, wait | Obsidian holds. Little else does |
 | The Source | The Undecided: copies whatever comes close | What stays here changes |
 
+## Built
+
+Since 2026-12-23. J takes the book out and puts it away.
+
+- **It is a book in your hands:** leather covers, leaves and a ribbon made of cubes, held up in both hands. It opens as it comes up, sways as you walk, and lies in the light of the place, so a cave colours it. The pages bend into the spine and a
+  turned leaf bends over. Never darker than can be read. In third person the view goes to your own eyes while you read.
+- **It looks as drawn:** slips stuck to the edge of the pages, flags in the colours of the rarities, a corner that lifts where there is more. The world goes on: you can walk while you read, but not use your hands.
+- **Leafing:** click a slip, a flag or a corner, turn the mouse wheel, or use the left and right arrow keys.
+- **Drawings** are made from the very models the game shows, in one colour of ink.
+- **The pen:** click a line to write on after it, or blank paper for a note. Enter, or a click elsewhere, puts the pen down; Esc drops what was being written. A note is
+  80 letters at most. Drag across words to cross them out, and once more to bring them back.
+- **What goes in, and when:**
+
+  | Entry | When |
+  |---|---|
+  | An artifact | It is known: grown into you, or named by the assayer |
+  | A pair of augments | Both have grown in all the way, and have joined ([`character_design.md`](character_design.md#synergies)) |
+  | A tool | The first time it is in your hands |
+  | A layer | The first time you are in it. The island above has no pages |
+  | How a layer grows back | Three blocks have grown before your eyes, within 18 blocks |
+  | The Edge: falling | A fall there hurt you |
+  | The Hanging Gardens: long jumps, floating rock | You landed after a long jump there, or broke a block |
+  | The Throat: the breath | You felt it blow up and down |
+  | The Upside-Down Forest: light from below | You looked down there |
+  | Oceania: the brine | You were in it |
+  | The Drain: air and water; the eruption | A quarter of a minute in it; it erupted while you were there |
+  | The Boiler: the heat | It got to you |
+  | The Source | A few seconds in it |
+  | Goats and bonedroppers | You saw one with nothing in between, once you have been in the Edge |
+  | The layers' other creatures | You copied them from the ledger. It only gives those of layers you have been in |
+
+- **The master ledger** lies open in the delvers' house ([`town.md`](town.md#the-delvers-house)). E at it does both at once: what you know goes in, what you didn't know comes out, and its pages turn. Copying also teaches you what the artifacts in it do.
+- **The creatures of the layers below** don't live in the world yet ([`ecology.md`](ecology.md)). So that they can be looked up, the ledger has them from the start, 22 of them, as delvers before you wrote them down: drawn from the models in the mock-up, with a note each.
+  Once they are in the world, seeing one will be another way to get it. The Undecided is left out until the bottom is worked out.
+- **In an older save** the book begins with the artifacts you know and the layers you have been in.
+
+Not built: sharing with friends nearby. The rules for putting two books together are there and tested; the ledger uses them.
+
 ## Open
 
-- How long a note may be, and how many fit on a page.
+- Whether 80 letters is right for a note.
 - Whether townspeople and other delvers can add to it by telling you things, and whether they may be wrong.

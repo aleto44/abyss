@@ -21,6 +21,7 @@ public final class Marks {
     private static final float[] GLOW = {0.35f, 0.5f, 0.6f, 1, 0.6f};
     private static final int BLUE = COLOURS.length - 1;
     private static final int[] PALE = {0xcdd8de};
+    private static final int[] WELL = {glow(0x52d862, 0.5f)};
 
     static {
         for (int i = 0; i < COLOURS.length; i++) {
@@ -81,6 +82,24 @@ public final class Marks {
                     Look.UNIT * (4.5f + 5 * Sculpt.hash(i, n, salt + 9)) * (float) Math.sin(Math.PI * f));
         }
         stage.add(DUST, PALE, 0, at, open, x, y + tall / 2, z, 2.2f);
+    }
+
+    /**
+     * Green ones, where somebody can get well.
+     *
+     * @param to four numbers for each: where it is from the camera, and how big, of the finest cube
+     * @param n  how many there are
+     */
+    public void well(Stage stage, float[] to, int n, float open) {
+        for (int from = 0; from < n; from += CUBES) {
+            float reach = 0;
+            for (int i = 0; i < CUBES; i++) {
+                int o = Math.min(from + i, n - 1) * 4;
+                at[i].stand(to[o], to[o + 1], to[o + 2], from + i, from + i < n ? Look.UNIT * to[o + 3] : 0);
+                reach = Math.max(reach, Math.max(Math.abs(to[o] - to[from * 4]), Math.max(Math.abs(to[o + 1] - to[from * 4 + 1]), Math.abs(to[o + 2] - to[from * 4 + 2]))));
+            }
+            stage.add(DUST, WELL, 0, at, open, to[from * 4], to[from * 4 + 1], to[from * 4 + 2], reach * 1.8f + 0.2f);
+        }
     }
 
     private void drift(Stage stage, int colour, boolean in, double time, int salt, float x, float y, float z, float tall, float open, float size) {

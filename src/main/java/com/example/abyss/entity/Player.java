@@ -78,6 +78,12 @@ public final class Player extends Body {
     public boolean flying;
     private float flySpeed = FLY_SPEED;
     public boolean noclip;
+    /** How hard they came down on something this tick, in blocks per second; 0 if they didn't. */
+    public float landed;
+    /** Whether they really climbed up something this tick: it takes breath. */
+    public boolean climbing;
+    /** Whether they really ran. */
+    public boolean running;
     /** The world's clock and wind, for the sea's waves and currents; null without them. */
     public Air air;
     /** Ground that moves on its own (Oceania's floating logs), to stand on and ride; null for none. */
@@ -113,6 +119,9 @@ public final class Player extends Body {
     public void tick(World world, PlayerInput input, float dt) {
         boolean collides = !noclip;
         prevFacing = facing;
+        landed = 0;
+        climbing = false;
+        running = false;
         if (!beginTick(world, collides)) {
             return;
         }
@@ -150,7 +159,7 @@ public final class Player extends Body {
         if (feelsWater && water.falling) {
             vy = Math.min(vy, -FALL_PUSH);
         }
-        if (collides && air != null && !gifts.anchored && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
+        if (collides && air != null && !gifts.anchored && !(gifts.rooted > 0 && gifts.way == Gifts.Way.CLING) && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
             // The eruption's blast: steam boiling up carries the body with it.
             float grip = 1f - (float) Math.exp(-dt * BLAST_GRIP * blast[3]);
             vx += (blast[0] - vx) * grip;
@@ -216,6 +225,11 @@ public final class Player extends Body {
         turnsWithMoves = on;
     }
 
+    /** Whether they are seen from outside. */
+    public boolean seen() {
+        return turnsWithMoves;
+    }
+
     /** The body turns to what they aim at for so long, whichever way it goes: for what they do with their hands. */
     public void faceAim(float seconds) {
         facesAim = Math.max(facesAim, seconds);
@@ -278,6 +292,9 @@ public final class Player extends Body {
                 stridePhase -= MathUtils.PI2;
                 prevStridePhase -= MathUtils.PI2;
             }
+        }
+        if (onGround && !wasOnGround && !flying && !noclip) {
+            landed = lastImpactSpeed;
         }
         if (onGround && !wasOnGround && lastImpactSpeed > LANDING_DIP_FROM) {
             stepOffset -= Math.min(LANDING_DIP_MAX, (lastImpactSpeed - LANDING_DIP_FROM) * LANDING_DIP_PER_SPEED);
@@ -347,13 +364,14 @@ public final class Player extends Body {
             moveX /= length;
             moveZ /= length;
         }
-        float speed = input.sprint ? SWIM_FAST_SPEED : SWIM_SPEED;
+        running = input.sprint && gifts.runs && length > 0;
+        float speed = (running ? SWIM_FAST_SPEED : SWIM_SPEED) * gifts.pace * (1 + gifts.jets);
         float blend = 1f - (float) Math.exp(-dt * 4f);
         vx += (moveX * speed + water.cx * submerged - vx) * blend;
         vz += (moveZ * speed + water.cz * submerged - vz) * blend;
         if (input.jump != input.descend) {
             // A stroke up or down beats floating.
-            float target = input.jump ? SWIM_UP_SPEED : -SWIM_UP_SPEED;
+            float target = (input.jump ? SWIM_UP_SPEED : -SWIM_UP_SPEED) * (1 + gifts.jets);
             vy += (target - vy) * blend;
         } else {
             vy = Swimming.vertical(vy, submerged, dt);
@@ -387,14 +405,15 @@ public final class Player extends Body {
             return;
         }
         steers = false;
-        float speed = input.sprint ? SPRINT_SPEED : WALK_SPEED;
+        running = input.sprint && gifts.runs && length > 0;
+        float speed = (running ? SPRINT_SPEED : WALK_SPEED) * gifts.pace;
         float responsiveness = onGround ? 20f : 3f;
         float blend = 1f - (float) Math.exp(-dt * responsiveness);
         vx += (moveX * speed - vx) * blend;
         vz += (moveZ * speed - vz) * blend;
         fall(dt);
-        if (input.jump && onGround) {
-            vy = riding.groundVy() + JUMP_VELOCITY; // off a rising log, higher
+        if (input.jump && onGround && gifts.leap > 0) {
+            vy = riding.groundVy() + JUMP_VELOCITY * gifts.leap; // off a rising log, higher
             onGround = false;
         }
     }
@@ -406,12 +425,15 @@ public final class Player extends Body {
         float fz = MathUtils.sin(yawRad);
         if (gifts.climbs != null && gifts.climbs.at(x, y + HEIGHT * 0.5, z, gifts.rope)) {
             double[] rope = gifts.rope;
-            boolean moves = input.jump || input.descend || rope[4] > 0;
+            // With no arm to climb with, one can still hang on and slide down.
+            boolean up = input.jump && gifts.climb > 0 && !gifts.breathless;
+            boolean moves = up || input.descend || rope[4] > 0;
             if (moves || !onGround) {
                 gifts.way = Gifts.Way.CLIMB;
-                vy = (float) rope[4] + (input.jump ? CLIMB_SPEED : 0) - (input.descend ? CLIMB_SPEED * 2.2f : 0);
+                climbing = up && rope[4] == 0;
+                vy = (float) rope[4] + (up ? CLIMB_SPEED * gifts.climb : 0) - (input.descend ? CLIMB_SPEED * 2.2f : 0);
                 if (rope[4] == 0 && y + HEIGHT * 0.5 > rope[2]) {
-                    vy = Math.min(vy, input.jump ? JUMP_VELOCITY * 0.62f : 0); // off the top, onto the edge
+                    vy = Math.min(vy, up ? JUMP_VELOCITY * 0.62f : 0); // off the top, onto the edge
                 }
                 // Near it, unless they push off.
                 float hold = input.forward == 0 && input.strafe == 0 ? 6 : 1.2f;
@@ -425,10 +447,11 @@ public final class Player extends Body {
             floating(dt);
             return;
         }
-        if (gifts.grip > 0 && gifts.holds(world, this, false) || gifts.roots > 0 && gifts.holds(world, this, true)) {
+        if (gifts.climb > 0 && (gifts.grip > 0 && gifts.holds(world, this, false) || gifts.roots > 0 && gifts.holds(world, this, true))) {
             gifts.way = Gifts.Way.CLING;
-            float strong = Math.max(gifts.grip, gifts.roots);
-            float up = input.forward * CLING_SPEED * (0.4f + 0.6f * strong) * (pitch < -35 ? -1 : 1);
+            climbing = input.forward > 0 && !gifts.breathless && gifts.rooted == 0; // roots don't tire
+            float strong = Math.max(gifts.rooted > 0 ? 1 : gifts.grip, gifts.roots);
+            float up = (gifts.breathless ? Math.min(0, input.forward) : input.forward) * gifts.climb * CLING_SPEED * (0.4f + 0.6f * strong) * (pitch < -35 ? -1 : 1);
             vy = input.descend ? -CLING_SPEED * 1.6f : up;
             float side = input.strafe * CLING_SPEED * 0.8f;
             vx = -fz * side + gifts.wallX * 0.6f;
@@ -442,7 +465,7 @@ public final class Player extends Body {
             // Nose down is faster both ways.
             float dive = MathUtils.clamp(-pitch / 60f, -0.5f, 1);
             breeze();
-            float down = -fall * (1 + dive * 1.6f) + wind[1] * m;
+            float down = -fall * (1 + dive * 1.6f) + wind[1] * m + Math.max(0, wind[1]) * gifts.sails;
             vy += (down - vy) * (1 - (float) Math.exp(-dt * 5));
             float fast = GLIDE_SPEED * (0.55f + 0.45f * m) * (1 + dive * 0.7f);
             float blend = 1 - (float) Math.exp(-dt * 1.6f);

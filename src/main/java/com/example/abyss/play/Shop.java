@@ -1,9 +1,11 @@
 package com.example.abyss.play;
 
 import com.example.abyss.item.Belongings;
+import com.example.abyss.item.Dealings;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Folk;
 import com.example.abyss.life.Heap;
 import com.example.abyss.life.Person;
 
@@ -24,10 +26,8 @@ final class Shop {
     private record Offer(Item item, int price, Heap heap, boolean part, int shelf) {
     }
 
-    /** What the assayer asks for a look at something. */
-    static final int LOOK = 25;
-    /** Whoever sails doesn't ask where something is from, but pays like it. */
-    private static final double SMUGGLED = 0.25;
+    /** Who sells for the hall: they all have the same things, and what one sold none of them has. */
+    private static final String STORE = "scribe";
 
     final Person who;
     final Town town;
@@ -41,14 +41,14 @@ final class Shop {
     }
 
     static boolean trades(Person p) {
-        return switch (p.role()) {
+        return p.isLeader() || Folk.shady(p) || switch (p.role()) {
             case "stallholder", "merchant", "outfitter", "innkeeper", "smith", "quarryman", "harbour clerk", "scribe", "baker", "butcher", "captain", "timber master", "hunter", "miller" -> true;
             default -> false;
         };
     }
 
     String title() {
-        return who.name() + ", " + who.role() + (selling ? ": what they'd buy" : ": for sale");
+        return who.called() + (selling ? ": what they'd buy" : ": for sale");
     }
 
     /** What the outfitter has one of, another each day. */
@@ -57,28 +57,57 @@ final class Shop {
     /** What somebody has on their shelves, whatever comes and goes in the piles. */
     private static Kind[] shelf(Person p, long day) {
         return switch (p.role()) {
-            case "outfitter" -> new Kind[]{LAMP, COIL, KNIFE, PICK, DRESSING, DRESSING, DRESSING, HAMMER, HOOD, WIDE_HAT, CAPE, GREATCOAT, FINERY[(int) Math.floorMod(day, FINERY.length)]};
+            case "outfitter" -> new Kind[]{LAMP, COIL, COIL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, FINERY[(int) Math.floorMod(day, FINERY.length)]};
             case "innkeeper" -> new Kind[]{MUG, MUG, MUG, BOWL, BOWL, BREAD, CHEESE, BOTTLE};
             case "smith" -> new Kind[]{PICK, HAMMER, AXE, KNIFE, SICKLE};
             case "quarryman" -> new Kind[]{POWDER, POWDER, POWDER, PICK};
             case "hunter" -> new Kind[]{BOW, ARROW, ARROW, ARROW, ARROW, HIDE};
             case "captain" -> new Kind[]{BOTTLE, BOTTLE, COIL, LAMP};
-            case "scribe" -> {
-                // What he has had enough of for now.
-                Random r = new Random(p.id().hashCode() * 31L + day);
-                yield new Kind[]{Fill.artifact(r, 1), Fill.artifact(r, 2), Fill.artifact(r, 2)};
+            case STORE -> store(day);
+            case Folk.SMUGGLER -> {
+                // What nobody in town would sell to just anybody.
+                Random r = new Random(p.id().hashCode() * 31L + day * 7);
+                yield new Kind[]{SWORD, POWDER, POWDER, COIL, DRESSING, Fill.artifact(r, 2)};
             }
             default -> new Kind[0];
         };
     }
 
+    /**
+     * What the hall's store has on a day: what every delver needs, what a base is built of, something to wear, a blood relic to carry, and a few
+     * relics other delvers brought up, never one of the rarest. There is so much of each and no more until the next day.
+     */
+    private static Kind[] store(long day) {
+        Random r = new Random(day * 0x9E3779B97F4A7C15L + 11);
+        List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, COIL, COIL, COIL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
+        all.add(FINERY[(int) Math.floorMod(day + 1, FINERY.length)]);
+        all.add(BLOOD_RELIC);
+        for (int found = 0; found < 3; ) {
+            Kind k = Fill.artifact(r, found);
+            if (!all.contains(k)) {
+                all.add(k);
+                found++;
+            }
+        }
+        return all.toArray(Kind[]::new);
+    }
+
+    /** Whose shelves these are, for remembering what was sold off them today. */
+    private String shelves() {
+        return who.role().equals(STORE) ? "the hall" : who.id();
+    }
+
     private void stock() {
         offers.clear();
+        if (who.isLeader() || who.role().equals(Folk.CONTACT)) {
+            return; // they only buy
+        }
         long day = town.day();
         Kind[] shelf = shelf(who, day);
         for (int i = 0; i < shelf.length; i++) {
-            if (!town.sold(who, i)) {
+            if (!town.sold(shelves(), i)) {
                 Item item = new Item(shelf[i]);
+                item = item.times(Math.max(item.count(), Numbers.several(shelf[i])));
                 offers.add(new Offer(item, price(item, 1), null, false, i));
             }
         }
@@ -102,7 +131,7 @@ final class Shop {
             }
             for (int i = 0; i < Math.min(port ? 1 : 3, left); i++) {
                 Item item = new Item(h.kind());
-                offers.add(new Offer(item, price(item, port ? 0.8 : 1), h, false, -1));
+                offers.add(new Offer(item, price(item, port ? Numbers.PORT_PRICE : 1), h, false, -1));
             }
         }
     }
@@ -122,13 +151,15 @@ final class Shop {
         if (town.free()) {
             return 0; // they'd rather have you go
         }
-        return who.role().equals("scribe") ? Numbers.leaderWants(i) : (int) Math.max(1, Math.round(Numbers.worth(i.kind()) * i.count() * share));
+        return who.role().equals(STORE) || Folk.shady(who) ? Numbers.leaderWants(i) : (int) Math.max(1, Math.round(Numbers.worth(i.kind()) * i.count() * share));
     }
 
     /** Whether they have to do with such a thing. */
     private boolean deals(Kind k) {
         return switch (who.role()) {
-            case "scribe" -> k.artifact() || k.sort == Kind.Sort.CURIO;
+            case STORE, "leader", Folk.CONTACT -> k.artifact() || k.sort == Kind.Sort.CURIO;
+            // Anything small enough to go under a coat.
+            case Folk.SMUGGLER -> k.artifact() || k.sort == Kind.Sort.CURIO || k == SWORD || k == POWDER || k == BLOOD_RELIC;
             case "stallholder" -> k.sort == Kind.Sort.FOOD;
             case "innkeeper" -> k.sort == Kind.Sort.FOOD || k == KEG || k == GAME;
             case "outfitter" -> k.sort == Kind.Sort.TOOL || k.sort == Kind.Sort.CLOTHES || k == HIDE || k == CLOTH;
@@ -150,9 +181,13 @@ final class Shop {
             return 0;
         }
         if (who.role().equals("captain")) {
-            return Math.max(1, (int) (Numbers.worth(i.kind()) * i.count() * SMUGGLED));
+            return Math.max(1, (int) (Numbers.worth(i.kind()) * i.count() * Numbers.CAPTAIN));
         }
-        return i.stolen() ? 0 : who.role().equals("scribe") ? Numbers.leaderPays(i, town.play.own.knows(i.kind())) : Numbers.traderPays(i);
+        boolean known = town.play.own.knows(i.kind());
+        if (Folk.shady(who)) {
+            return town.play.dealings.unseen(i, known, i.kind().artifact() || i.kind().sort == Kind.Sort.CURIO ? Dealers.share(who) : Numbers.SMUGGLER_ORDINARY);
+        }
+        return i.stolen() ? 0 : who.isLeader() || who.role().equals(STORE) ? town.play.dealings.hall(i, known) : Numbers.traderPays(i);
     }
 
     void lay(Spread s) {
@@ -166,6 +201,20 @@ final class Shop {
         }
     }
 
+    /** What comes of having sold them something. */
+    private void sold(Item i, int coins) {
+        Dealings all = town.play.dealings;
+        if (Folk.shady(who)) {
+            all.unseen(coins);
+        } else if (who.isLeader() || who.role().equals(STORE)) {
+            all.toHall(i);
+            if (who.isLeader()) {
+                town.play.close(); // that is worth watching
+                town.ate(who, i);
+            }
+        }
+    }
+
     /** One of something, if it is several. */
     private static Item one(Item i) {
         return i.many() ? i.times(1) : i;
@@ -173,49 +222,58 @@ final class Shop {
 
     /** What they point at changes hands: one of it, or when they sell, {@code all} of the stack. */
     void deal(Spread.Slot slot, boolean all) {
-        Play play = town.play;
         if (selling) {
-            Item i = slot.item();
-            int gives = gives(one(i));
-            if (gives == 0) {
-                play.say(i.stolen() && deals(i.kind()) ? "\"I know that mark. Take it back where you got it.\"" : "They don't want it.");
-                return;
-            }
-            int n = i.many() ? all ? i.count() : 1 : i.count();
-            if (play.own.part(i, n) == null) {
-                return;
-            }
-            gives *= i.many() ? n : 1;
-            play.own.bag.put(Item.coins(gives));
-            play.say("+" + gives + " coins");
+            sell(slot.item(), all);
         } else {
-            Offer o = null;
-            for (Offer x : offers) {
-                o = x.item == slot.item() ? x : o;
-            }
-            if (o == null) {
-                return;
-            }
-            if (play.own.bag.coins() < o.price) {
-                play.say("You haven't got " + o.price + " coins.");
-                return;
-            }
-            if (!play.room(o.item)) {
-                return;
-            }
-            if (o.heap != null && o.heap.take(o.part) == null) {
-                play.say("Somebody else had the last one.");
-            } else {
-                play.own.bag.pay(o.price);
-                if (o.price > 0) {
-                    town.folk.pockets(who).put(Item.coins(o.price));
-                }
-                play.own.pocket(o.item);
-                if (o.shelf >= 0) {
-                    town.sells(who, o.shelf);
-                }
-            }
-            stock();
+            buy(slot);
         }
+    }
+
+    void sell(Item i, boolean all) {
+        Play play = town.play;
+        int gives = gives(one(i));
+        if (gives == 0) {
+            play.say(i.stolen() && deals(i.kind()) ? "\"I know that mark. Take it back where you got it.\"" : "They don't want it.");
+            return;
+        }
+        int n = i.many() ? all ? i.count() : 1 : i.count();
+        if (play.own.part(i, n) == null) {
+            return;
+        }
+        gives *= i.many() ? n : 1;
+        play.own.bag.put(Item.coins(gives));
+        play.say("+" + gives + " coins");
+        sold(i.times(n), gives);
+    }
+
+    private void buy(Spread.Slot slot) {
+        Play play = town.play;
+        Offer o = null;
+        for (Offer x : offers) {
+            o = x.item == slot.item() ? x : o;
+        }
+        if (o == null) {
+            return;
+        }
+        if (play.own.bag.coins() < o.price) {
+            play.say("You haven't got " + o.price + " coins.");
+            return;
+        }
+        if (!play.room(o.item)) {
+            return;
+        }
+        if (o.heap != null && o.heap.take(o.part) == null) {
+            play.say("Somebody else had the last one.");
+        } else {
+            play.own.bag.pay(o.price);
+            if (o.price > 0) {
+                town.folk.pockets(who).put(Item.coins(o.price));
+            }
+            play.own.pocket(o.item);
+            if (o.shelf >= 0) {
+                town.sells(shelves(), o.shelf);
+            }
+        }
+        stock();
     }
 }

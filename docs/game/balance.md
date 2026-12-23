@@ -92,7 +92,7 @@ What the numbers don't cure:
 
 - Which goals are right.
 - Which layers each artifact may lie in. Today every one can lie anywhere; the page has a from and a to for each.
-- What the leader pays for the second and third of a kind, and gear at the harbour: the danger-to-book branch has prices of its own (`FIRST_OF_ITS_KIND`, `EACH_AGAIN`) that the simulator doesn't know
-  yet. Tune again once it is merged; its `SOLD_ON` of 3 gives way to 5.6.
+- What the leader pays for the second and third of a kind, and gear at the harbour: the game has prices for them now (`FIRST_OF_ITS_KIND`, `EACH_AGAIN`, `HAD_ENOUGH`) that the simulator doesn't know
+  yet. Teach it those, then tune again.
 - What a "?" pays. Both the hall and the smuggler buy them (decided 2026-12-23); 80% of the plain price is a guess.
 - Shelters and ruins, gear, blood relics and other things to buy are guesses until they are built and merged.

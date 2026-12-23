@@ -34,7 +34,9 @@ public final class TownPlan {
         HOUSE(10, 10), LONG_HOUSE(13, 10), SMALL_HOUSE(9, 9), TENT(7, 7),
         WAREHOUSE(12, 14), HARBOUR_OFFICE(12, 11), TAVERN(15, 13), CHANDLER(12, 11), BOAT_SHED(12, 18),
         FISH_RACKS(12, 8), LIGHTHOUSE(10, 10),
-        MARKET(22, 16), WELL(6, 6), MILL(18, 12), LODGE(11, 11), BUILDING_SITE(12, 13), QUARRY(14, 12);
+        MARKET(22, 16), WELL(6, 6), MILL(18, 12), LODGE(11, 11), BUILDING_SITE(12, 13), QUARRY(14, 12),
+        /** The delvers' own house: their ledger, their beds, and the relic they are made again in. */
+        HEADQUARTERS(28, 26);
 
         final int front;
         final int deep;
@@ -256,6 +258,13 @@ public final class TownPlan {
         List<Street> all = List.copyOf(l.streets);
         List<Street> lip = named(all, "Lip Row", "Gate Street");
         List<Tower> rope = ropeway(l, named(all, "High Street", "Port Road"), all, near(top));
+        // The delvers' house, as near to the pit as there is room for it: nobody goes down without passing it.
+        Layout.Wish brink = (x, z) -> near(gate).at(x, z) + l.back(x, z) / 2;
+        for (int steepest = 9; steepest <= 21 && l.plots.stream().noneMatch(p -> p.kind() == Kind.HEADQUARTERS); steepest += 6) {
+            if (l.place(Kind.HEADQUARTERS, Age.FIELD_STONE, lip, steepest, brink) == null) {
+                l.place(Kind.HEADQUARTERS, Age.FIELD_STONE, all, steepest, brink);
+            }
+        }
         // Where everybody comes: what the ships bring is given out by the square, and water drawn near it and near the yard.
         first(l, Kind.MARKET, Age.PLANK, all, all, 9, near(heart));
         first(l, Kind.WELL, Age.FIELD_STONE, all, all, 6, near(heart));

@@ -32,7 +32,9 @@ final class Actor {
         CHOP, SAW_OVER, SAW_UNDER,
         SOW, REAP, THRESH, AIM, SIT_FISH,
         WIND, UNWIND, TIP, CLEAVE,
-        NAIL, SCRAPE, MILK, HAUL_IN, PUMP;
+        NAIL, SCRAPE, MILK, HAUL_IN, PUMP,
+        /** Stands with something to be seen, and keeps an eye on who is about. */
+        SHOW;
 
         /**
          * How far before them the thing has to begin that they do it to, in blocks, or 0 for what is done to nothing, or to
@@ -225,6 +227,24 @@ final class Actor {
         if (s.close > 0) {
             set(right, right[0] + (-3 - right[0]) * s.close, right[1] + (46 - right[1]) * s.close, right[2] + (11 - right[2]) * s.close);
         }
+        if (s.way == Stance.Way.FOOT && s.limpLeft + s.limpRight > 0) {
+            // Down and over while that foot bears them: it is on the ground while it goes back.
+            float l = s.limpLeft * Math.max(0, -(float) Math.cos(s.step)) * Math.min(1, s.pace);
+            float r = s.limpRight * Math.max(0, (float) Math.cos(s.step)) * Math.min(1, s.pace);
+            drop += 3.2f * (l + r) + 0.8f * Math.max(s.limpLeft, s.limpRight);
+            lean += 0.16f * (r - l) + 0.05f * (s.limpLeft - s.limpRight);
+            bend += 0.1f * (l + r);
+        }
+        if (s.bent > 0 && (s.way == Stance.Way.FOOT || s.way == Stance.Way.AIR)) {
+            bend += 0.24f * s.bent;
+            nod += 0.1f * s.bent;
+        }
+        if (load == null && s.leftHeld) {
+            set(left, 1.6f, 36, 6.6f);
+        }
+        if (load == null && s.rightHeld) {
+            set(right, -1.6f, 36, 6.6f);
+        }
         nod += s.nod;
         this.look += s.head;
         fallen = s.fallen;
@@ -266,7 +286,7 @@ final class Actor {
         rest(look);
         switch (doing) {
             case WALK -> walk(step, pace);
-            case STAND, LISTEN, LEAN, LOOK_OUT -> stand(doing, t);
+            case STAND, LISTEN, LEAN, LOOK_OUT, SHOW -> stand(doing, t);
             case TALK, WAVE, PRAY, PLAY -> talk(doing, t);
             default -> work(doing, t, step, pace);
         }
@@ -333,6 +353,9 @@ final class Actor {
             set(right, -3.6f, 50.5f, 8.4f);
             set(left, 8.2f, 29, 1);
             look = sin(t * 0.24) * 0.9f;
+        } else if (doing == Doing.SHOW) {
+            set(right, -3.6f, 34, 8.6f);
+            look = sin(t * 0.5) * sin(t * 0.19 + 2) * 0.9f;
         } else if (doing == Doing.LISTEN) {
             look *= 0.3f;
             nod = Math.max(0, sin(t * 1.7) * sin(t * 0.4)) * 0.2f;
@@ -677,6 +700,11 @@ final class Actor {
                 if (doing == Doing.WALK) {
                     set(right, -5.4f, 34.5f, 11);
                 }
+            }
+            case WARES -> set(left, 16.4f, 30, 4.6f);
+            case LIDDED -> {
+                set(left, 13, 23, 10);
+                bend += 0.1f;
             }
             case SACK, BOARDS, LOG, FLOUR, BARS -> {
                 set(right, -7, 44, 7.6f);

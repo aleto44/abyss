@@ -2,6 +2,8 @@ package com.example.abyss.item;
 
 import org.junit.jupiter.api.Test;
 
+import com.example.abyss.world.gen.Layer;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -223,7 +225,9 @@ class BagTest {
         own.bag.put(hood);
         own.dress(hood);
         own.learn(Kind.NAIL);
-        own.health = 61;
+        own.injuries.harm(Injuries.Part.LEFT_ARM, 2);
+        own.been(-1700);
+        own.been(-20);
         Belongings again = kept(own);
         // What was on the pointer is in the bag.
         assertEquals(3, again.bag.count(Kind.APPLE));
@@ -232,7 +236,8 @@ class BagTest {
         assertEquals(own.bag.places(), again.bag.places());
         assertEquals(own.everything(), again.everything());
         assertEquals(Kind.HOOD, again.clothed(Kind.Part.HEAD).kind());
-        assertTrue(again.knows(Kind.NAIL) && again.health == 61 && again.bag.coins() == 17);
+        assertTrue(again.knows(Kind.NAIL) && again.injuries.of(Injuries.Part.LEFT_ARM) == Injuries.State.BROKEN && again.bag.coins() == 17);
+        assertTrue(again.deepest() == -1700 && again.been(Layer.HANGING_GARDENS) && again.been(Layer.THE_EDGE) && !again.been(Layer.FOREST_DEPTHS));
     }
 
     /** As it was written while a bag was a list, and what is in it had a volume and a weight. */
@@ -263,7 +268,7 @@ class BagTest {
         assertEquals(had.size() + 2, own.all().size());
         assertEquals(Numbers.BAG_HIGH, own.bag.rows(), "all of it has room");
         nothingOverlaps(own.bag);
-        assertTrue(own.hand.kind() == Kind.JOINT_PICK && own.wears(Kind.HEARTWOOD) && own.knows(Kind.NAIL) && own.health == 80);
+        assertTrue(own.hand.kind() == Kind.JOINT_PICK && own.wears(Kind.HEARTWOOD) && own.knows(Kind.NAIL) && !own.injuries.any());
         // And a chest of then.
         Bag chest = new Bag(10, 8, false);
         ByteArrayOutputStream old = new ByteArrayOutputStream();
