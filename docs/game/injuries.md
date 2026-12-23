@@ -1,0 +1,74 @@
+# Getting hurt and healing
+
+What can hurt a player, how they know, and how they get well. Design intent from the workshop with Alex on 2026-12-22: none of it is built.
+Drawn, with injuries to try, under "Getting hurt" in [`mockups/delver.html`](mockups/delver.html).
+
+## Decided
+
+- **The bag screen shows what is hurt.** The delver on it shows where on the body, because anyone would know at once that their own arm was
+  broken. No item is needed for this.
+- **What can hurt you:** the abyss itself (falls, heat, drowning), hostile creatures, other people (guards, thieves, other delvers), and your
+  friends. Friendly damage is on.
+- **Only a base heals you.** Rest there makes everything whole again; nothing heals by itself on the move. So a bad break halfway down is a real
+  choice: splint it and go on hurt, or turn back.
+- **Three artifacts are exceptions,** each in its own way: Mending Thread, Mending Hands and Heartwood (below). Overlapping a little is fine.
+
+## Proposed: how you know
+
+- **The hurt part turns red on your delver,** through whatever is worn over it. It is what you feel, not what can be seen. Dull red means hurt; deep red with
+  a dark break and a bright edge round it means broken.
+- **Words beside it** say the same and what it does to you: "Left arm: broken. You can't climb with it." Colour is never the only sign.
+- **No health bar, and no numbers.** Away from the bag screen you notice it as you would in life: a limp, an arm held close, hard breathing, a cracked
+  helmet glass, a grip that slips.
+- **Others see only the outside:** the limp, and bandages and splints once there are some. To know more they have to ask you.
+
+## Proposed: six parts, three states
+
+Each part is fine, hurt or broken.
+
+| Part | Hurt | Broken |
+|---|---|---|
+| Head | Sounds are dull, the helmet glass is cracked | The view sways, and you black out for moments |
+| Body | Out of breath sooner | Can't run or climb for long |
+| Either arm | A weaker grip, slower work | Can't climb or hold anything with it |
+| Either leg | Slower, lower jumps | Can't run or jump |
+
+- **Broken arms and legs never kill by themselves.** What kills is more harm to a head or body that is already broken, or one fall or blow far
+  too big to live through.
+- **With friends in the world you go down first** and can be got back up; alone you die
+  ([`modes_and_death.md`](modes_and_death.md#downed-then-dead)).
+
+## Proposed: what does it
+
+| From | Mostly hurts |
+|---|---|
+| A fall | Legs first, then body. A short one does nothing, a middling one hurts, a long one breaks, a very long one kills |
+| Creatures | Where they get hold of you: a low biter the legs, something dropping from above the head and arms |
+| People | Guards use clubs and want you alive. Thieves and other delvers hit whatever is nearest |
+| Friends | Blasts, falling rubble and a badly aimed pick, all by accident or on purpose, exactly as from anyone else |
+| Heat, drowning | No one part. It builds up while you are in it and fades once you are out; too long in it kills |
+
+A blast or falling rock hurts by the same rule whoever caused it, so a player's own does too.
+
+## Proposed: getting well
+
+- **A splint or a bandage** brings a broken part back to hurt, wherever you are, and shows on the body. They are sold in town, and can be made from wood and
+  fibre out of the material pouch.
+- **A friend can do it for you,** faster than you can with one good arm.
+- **The item: Mending Thread** (decided). A spool of living thread. Wind it round a hurt or broken part, yours or a friend's, and within a minute it has sewn
+  itself in and that part is whole. One spool mends one part and is gone. The town hall sells a few, dear enough that nobody
+  uses one for a sprain.
+- **The relic: Mending Hands** (decided), an augment. Lay a hand on a hurt part, a friend's or your own, and hold the key: threads grow across
+  and it slowly heals, while you both stay still. A hurt part takes a few minutes. Broken ones need the hands grown in. Your own body takes twice as
+  long. It makes one player the party's healer without stopping them from being anything else.
+- **Heartwood** (decided) heals its wearer slowly, but only in the shaft's light: free, for one person, and of no use in the dark.
+- **None of them replaces a base:** the thread runs out, and the hands take minutes in a place where standing still for minutes is a risk.
+- **Waking at a relic** gives a new body with nothing wrong with it.
+
+## Open
+
+- How long rest takes, and whether it can be cut short.
+- How far a fall has to be for each state. Landing speed is already recorded.
+- Whether plates and thick coats protect the part they cover, and whether an augmented arm or leg breaks like any other.
+- Whether a friend's damage can be turned off when a world is made.
+- Whether creatures and people have the same six parts. It would let a trap or a blow to the leg slow a guard down.

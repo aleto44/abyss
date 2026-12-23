@@ -89,4 +89,4 @@ a shelter somewhere it makes no sense: leave it out instead.
 
 - Which of these stay, and what is missing. The Edge has no shelter of its own yet.
 - Which creatures harm a player, and how badly.
-- What each is useful for: food, materials, riding.
+- What each is useful for: materials, riding, a way to somewhere. Not food: delvers don't eat ([`lore.md`](lore.md#what-every-delver-is-given)).

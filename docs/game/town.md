@@ -255,5 +255,6 @@ of a house takes six people about a quarter of an hour. It goes on when you aren
 
 - Names of the town, the port and the leader.
 - Whether a player can ride the ropeway to the port. (The stations' cars: yes.)
-- What a ride costs, now that there is money (nothing, so far).
+- What a ride costs, in coins ([`economy.md`](economy.md)); nothing, so far.
+- Where the smuggler stands in the port, and their contact at the ropeway yard: found on any seed, like everything else.
 - Whether the Wall of Names shows real players' dead characters.

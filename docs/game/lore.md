@@ -122,9 +122,9 @@ shape, size and effect.
 
 How a player tells them apart is in [`artifacts.md`](artifacts.md).
 
-**Tools and augments** differ by what the artifact was before:
+**Utility artifacts and augments** differ by what the artifact was before:
 
-- **Tools** come from things that were made: a hook, a lantern, a blade. The object keeps its
+- **Utility artifacts** come from things that were made: a hook, a lantern, a blade. The object keeps its
   purpose, warped: a rope as long as you need it, a lamp that shines through rock.
 - **Augments** usually come from things that were alive: bone, organs, roots, creature parts. They
   join a living body and grow into it, for life, changing it more the longer they are worn
@@ -132,6 +132,8 @@ How a player tells them apart is in [`artifacts.md`](artifacts.md).
 
 These are tendencies, not rules. Anything can be rewritten into anything, and no artifact has to
 belong to one creature or one layer.
+
+A **tool** is none of this: it is ordinary gear made by people, and breaks no rules ([`tools.md`](tools.md)).
 
 **Size doesn't matter** to the rewriting. A pebble and a whole ruined building can both be
 artifacts; the ones too big to carry are landmarks you travel to and use where they stand.
@@ -142,6 +144,22 @@ down.
 
 Going up has no cost of its own: there is no curse on ascending, in the game or in the lore. The
 way back up is hard only because it is a long climb.
+
+### What every delver is given
+
+Before the first trip down, every delver gets three things from the town. The helmet and the bag are relics. They are the only artifacts that are common, and without them nobody would last a week down there.
+The start of the game explains them.
+
+- **The helmet** supplies the body with food and water. Nobody eats or drinks below, and delvers rarely take it off above. It doesn't give
+  air under water, or keep out heat.
+- **The bag** holds whatever fits in it, and nothing in it weighs anything.
+- **The material pouch** holds raw wood, stone, fibre and metal for building, and nothing else ([`bases.md`](bases.md#the-material-pouch)).
+
+**The blood relic.** A third kind stands in the town: give it a drop of blood and it can make you again when you die. Smaller ones can be carried
+and set up at a camp. What that means for a player is in [`modes_and_death.md`](modes_and_death.md#the-blood-relic). A Hard world has
+none at all.
+
+Where the helmets, bags and blood relics come from, and why there are enough helmets for everyone, is open.
 
 ## The village
 
@@ -167,10 +185,10 @@ decades and swallows artifacts because that is the most direct way to take on an
 rule. His body has taken on far too many, and it shows. He is extremely powerful, and his
 abilities are still to be designed.
 
-**The store.** The town hall is also the island's only store for artifacts and what the ships bring, and its stock is the leader's own
-stores: the artifacts delvers sold him and he hasn't eaten yet, and the supplies the ships bring.
-What is for sale changes as delvers sell to him, buy from him, and as he eats. Money is what he
-pays out for artifacts; what it is and what things cost are still to be designed.
+**The store.** The town hall is also the island's only lawful store for artifacts and what the ships bring, and its stock is the leader's own
+stores: a few artifacts other delvers brought up, and the supplies the ships bring. What a player sells him is shipped out or eaten, and doesn't
+come back. Money is coins he mints in the hall and pays out for artifacts. Someone at the port buys them too, for more, and not lawfully
+([`economy.md`](economy.md)).
 Supplies are handed out over the counters of the market near the square, where a clerk from the hall keeps the book; they are his all
 the same. What the island grows, catches and hunts itself is sold by those who did, from the stalls ([`town.md`](town.md#where-things-come-from-and-go)).
 

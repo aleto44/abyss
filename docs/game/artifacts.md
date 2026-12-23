@@ -7,12 +7,14 @@ so far, from the 2026-12-21 workshop. What artifacts are is in
 
 ## Decided
 
+- **Two kinds:** utility artifacts, which are carried and used, and augments, which grow into the body. **Tools are neither:** a tool is ordinary
+  gear, like a rope or a lantern ([`tools.md`](tools.md)).
 - **Most artifacts need no drawback.** Some are only good; some have pros and cons.
 - **Pros and cons are always marked.** An artifact that has them gives off a faint effect of tiny
   **blue** voxels. The tutorial teaches it: blue means think before you use it.
 - **Every other artifact shows its rarity** with the same faint effect in that rarity's colour.
   Only a legendary one is less faint.
-- **An unknown artifact is a "?".** It has no name and no description, tool or augment. Its shape
+- **An unknown artifact is a "?".** It has no name and no description, utility artifact or augment. Its shape
   and its effect are the only clues to what it does.
 - **It becomes known** by using it, or by being close to someone else while theirs is seen working.
   From then on it shows its name and what it does. Players close together share what they know,
@@ -68,13 +70,16 @@ Drawn under "Found" in [`mockups/delver.html`](mockups/delver.html), on five unk
 Say what the player presses, what happens on screen, and where in the abyss they would want it. If
 that takes more than two sentences, the idea isn't ready.
 
+**Overlap is fine.** Two artifacts may do something alike, as long as each has its own way or place: Heartwood heals only in the light,
+Mending Hands anywhere but slowly, Mending Thread at once but only once.
+
 ## Ideas
 
 Names are placeholders. "Blue" means pros and cons.
 
-### Tools: kept
+### Utility artifacts: kept
 
-| Tool | How it plays |
+| Utility artifact | How it plays |
 |---|---|
 | Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick | From the first mockups ([`character_design.md`](character_design.md#the-first-augments)) |
 | The Nail | Nail an object and it stays exactly there, even in mid-air. Pull the nail to free it. There is only one |
@@ -82,12 +87,13 @@ Names are placeholders. "Blue" means pros and cons.
 | Jar of Quiet | Open it and nothing nearby makes a sound: walk past what hunts by hearing |
 | The Early Map | Draws places as they will be after the next regrowth or tide |
 | Upward Bucket | Pour it and the water falls up: swim up the column |
+| Mending Thread | Wind it round a hurt or broken part, yours or a friend's, and it sews itself in and is whole. One spool, one part ([`injuries.md`](injuries.md)) |
 
-### Tools: proposed, not decided
+### Utility artifacts: proposed, not decided
 
-Drawn under "New tools" in [`mockups/delver.html`](mockups/delver.html), with the five above that had no picture.
+Drawn under "Utility artifacts" in [`mockups/delver.html`](mockups/delver.html), with the kept ones above that had none.
 
-| Tool | How it plays |
+| Utility artifact | How it plays |
 |---|---|
 | Folding Stair | Throw it down and it unfolds into twenty steps. Pull the last one to fold it up |
 | Swapping Scales | Touch a pan to each of two things and they trade weights until you close it |
@@ -114,9 +120,10 @@ Powers can still be tuned.
 | Heartwood | Hold the key to grip wood and roots, and hang under them; you heal slowly in the shaft's light | Rarity |
 | Brine Gills | Nothing to press: you breathe under water, and grown in you can dive into the brine | Rarity |
 | Swarm | Look at a crack too small to fit, hold the key, and you stream through it as voxels and re-form on the other side in about a second, pack and all | Rarity |
-| Hollow Chest | Nothing to press: a hole through your chest, and you carry a good deal more. The breath whistles through it, so what hunts by sound hears you when the wind blows | Blue |
+| Hollow Chest | Nothing to press: a hole through your chest, and your bag has a good many more slots. The breath whistles through it, so what hunts by sound hears you when the wind blows | Blue |
 | Passenger | Nothing to press: a small hooded head on your shoulder turns to look at artifacts nearby | Rarity |
 | Small Weather | Hold the key and mist gathers round you to hide in. In the heat it rains on you and cools you | Rarity |
+| Mending Hands | Lay a hand on a hurt part, a friend's or your own, and hold the key: it slowly heals while you both stay still. Grown in, it mends broken ones ([`injuries.md`](injuries.md)) | Rarity |
 
 ### Augments: proposed, not decided
 
@@ -131,7 +138,7 @@ Drawn at three stages under "New augments" in the mockups.
 | Spinneret | Hold the key at a surface: a line runs to it from your wrist and holds you | Rarity |
 | Tidal Blood | Nothing to press: light on the out-breath, heavy on the in-breath | Blue |
 | Feelers | Nothing to press: they bend toward the nearest living thing, through rock and in the dark | Rarity |
-| Hungry Pack | Throw it junk and it makes food. Unfed for a day, it starts on what you carry | Blue |
+| Hungry Pack | **Needs a new use:** it made food out of junk, and nobody eats any more. Idea: feed it junk and it grows more slots; unfed for a day, it starts on what you carry | Blue |
 | Moult | Tap the key to step out of a husk that hunters go for. A new skin takes a few minutes | Rarity |
 
 **Synergy ideas:** Spinneret + Floater Sacs (a long thread carries you on the out-breath); Boulder + Spring
@@ -143,6 +150,33 @@ Hollow Chest (the call reaches a whole cavern).
 **Ideas, not decided:** Swarm + Small Weather (you scatter as mist and drift on the breath);
 Hollow Chest + Passenger (it moves in, and a face looks out of the hole).
 
+### Augments: what each is found as
+
+What lies there before it is in anybody, and what the knowledge book draws ([`knowledge.md`](knowledge.md#artifacts-and-tools)). All are drawn in
+[`mockups/delver.html`](mockups/delver.html); the looks are proposals.
+
+| Augment | Found as |
+|---|---|
+| Ember Heart | A cracked heart, still glowing |
+| Floater Sacs | Three see-through sacs tied in a bunch, pulling upward |
+| Glider Membrane | A fan of skin on five bone spars |
+| Limpet Grip | A ribbed shell with the foot still in it |
+| Heartwood | A stump with light in its cracks, one twig in leaf |
+| Brine Gills | Three frilled stalks with lit tips |
+| Swarm | A broken hourglass whose sand never finishes falling out |
+| Hollow Chest | A birdcage with nothing in it, and more room inside than there should be |
+| Passenger | A rag doll in a delver's hood, with one eye that shines |
+| Small Weather | A corked jar with a cloud in it |
+| Mending Hands | A torn glove that is whole again whenever you look back at it |
+| Spare Hands | A glove with a hand still in it, warm, that shakes yours |
+| Bell Throat | A bell made of bone, with a tongue in it |
+| Boulder | A pebble too heavy for its size, sunk into the boards it lies on |
+| Spring Shins | A hoof that jumps when you put it down |
+| Spinneret | A spool whose thread has no other end |
+| Tidal Blood | A sealed glass of sea with a tide in it |
+| Feelers | Two feathers that bend toward you when you look away |
+| Moult | A perfect empty skin of something your size |
+
 ### Places: kept
 
 - **The Hut.** Its door turns up in many places, always with the same room behind it. What you
@@ -153,11 +187,19 @@ Hollow Chest + Passenger (it moves in, and a face looks out of the hole).
   with things lying at the bottom. The way out is the way in: a small circle of light above you. It
   uses the same trick as the Hut: a space that isn't where its entrance is.
 
+### Given to everyone, or set down: decided
+
+- **The delver's helmet** (food and water) and **the relic bag** (no weight, only room): every delver has both from the start
+  ([`lore.md`](lore.md#what-every-delver-is-given)).
+- **The blood relic, portable.** Set it down at a camp and give it a drop of blood, and you can be made again there. It is bought or
+  found, takes 3 x 3 slots, takes the blood of anyone who interacts with it, and works only once it has taken root where it
+  stands ([`modes_and_death.md`](modes_and_death.md#the-blood-relic)).
+
 ### Cut
 
 Solid Shadow, Late Arm, Own Down, Afterimage, the Undoing Match and the endless staircase.
 
 ## Open
 
-- How rare each artifact is, what it is worth and how many there are at each depth: what is built is a first guess
+- How rare each artifact is, what it is worth, how many slots it takes and how many there are at each depth: what is built is a first guess
   (`item/Finds`, `item/Numbers`).

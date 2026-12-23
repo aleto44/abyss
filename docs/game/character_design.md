@@ -14,8 +14,9 @@ voxel models you can turn, with a builder for trying augments together. Open it 
 | How many can one body take? | No limit for now |
 | What makes an augment grow? | Time worn, nothing else |
 | Synergies | Discovered by the player, not listed up front |
-| The delver's face | Always hidden: hood, goggles, scarf mask |
-| Tools and augments | Stay apart: a tool never changes the body, or reacts to what has grown into it |
+| The delver's face | Always hidden, by the helmet every delver is given |
+| Can augments be hidden? | Yes: a delver can wear things over them, or let them show. The player's choice |
+| Utility artifacts and augments | Stay apart: what is carried never changes the body, or reacts to what has grown into it |
 | Where artifacts come from | Anything, anywhere: no artifact has to belong to a creature or a layer |
 
 ## The look
@@ -53,27 +54,53 @@ An augment joins the body and grows into it for as long as it is worn.
 - **It is permanent.** Putting one on is a decision for the rest of that character's life, so
   one with pros and cons is always marked blue ([`artifacts.md`](artifacts.md)). Wearing an unknown
   one is a gamble the player takes knowingly. A body becomes the record of its run, and losing
-  that body is what resets it: in every mode but Casual, death takes the augments for good
+  that body is what resets it: in Hard, death takes the augments for good. In Normal they come back with you
   ([`modes_and_death.md`](modes_and_death.md)).
 - **There is no limit**, so the cost of taking many is what you turn into. The village leader is
   where that road ends.
 - **It shows in first person** too: the hands and forearms are drawn, changed.
+
+## Worn over the augments
+
+The most experienced delvers have changed so much that many of them dress to hide it. A player can do the same, or walk through town with
+everything showing. Both should look good: the first is a big, quiet shape nobody can read, the second is the whole run on display.
+
+- **Worn things are a layer of their own,** over body and augments, and come off again. An augment never does.
+- **They hide, they don't switch off.** What is underneath still works. Wings or sacs that need room push a coat open when used
+  (proposed).
+- **They give something away.** A coat over bark and shell hangs wrong, light leaks at the seams, a hem lifts by itself. Someone who
+  looks closely can guess, and other delvers do.
+- **Big shapes, not armour sets:** a greatcoat with shoulders built out over what is under them, a robe down to the ground, a mantle of
+  hide strips, a cape, a high collar; over the helmet a hood, a wide hat, a crest.
+- **NPC delvers come both ways.** First ranks have nothing to hide. Among veterans about half cover up, so a huge figure
+  with nothing showing means as much as one covered in augments.
+- **The town judges by what it sees** (proposed), so covering up is also a way not to be feared.
+
+Alex's references are the veteran delvers of Made in Abyss: very different outlines side by side, each known by its shape alone. Ours are
+our own designs. Drawn under "Worn over the augments" in the mockups, each both ways, and the builder at the top can dress any body.
+
+## The helmet
+
+A dome with goggles for eyes and a grille over the mouth, a hose from the jaw to a flask at the nape, and a thin line of light where the relic
+in it works. It feeds its wearer and gives them water ([`lore.md`](lore.md#what-every-delver-is-given)). Everyone's is the same underneath;
+what is worn over it, and what grows through it, tells delvers apart.
 
 ## Synergies
 
 When two augments in one body have both grown far enough, they grow into each other: the places
 they meet change material, gain parts or start an effect, and usually unlock something neither
 does alone. The game never lists the pairs. A player finds one by growing it, or by seeing it on
-someone else, and the journal then keeps it.
+someone else, and the knowledge book then keeps it
+([`knowledge.md`](knowledge.md)).
 
-## Tools
+## Tools and utility artifacts
 
-Tools hang on the delver's hooks ([`inventory_and_ui.md`](inventory_and_ui.md)), swing, and work
+Both hang on the delver's hooks ([`inventory_and_ui.md`](inventory_and_ui.md)), swing, and work
 from where they hang. They have voxel models of their own at the body's voxel size.
 
 ## The first augments
 
-The augments in the mockups, with their synergies and tools. All are kept; what they do is in [`artifacts.md`](artifacts.md#ideas). Names can still change.
+The augments in the mockups, with their synergies, and the first utility artifacts. All are kept; what they do is in [`artifacts.md`](artifacts.md#ideas). Names can still change.
 
 | Augment | What it looks like grown in |
 |---|---|
@@ -95,7 +122,7 @@ The augments in the mockups, with their synergies and tools. All are kept; what 
 | Smouldering Bark | Ember Heart + Heartwood | The bark glows from inside and sheds embers |
 | Root Grip | Limpet Grip + Heartwood | Roots grow out of the suckers and knees |
 
-Tools: Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick.
+Utility artifacts: Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick.
 
 Many more artifacts and creatures will be added, so adding one must stay cheap: a set of shapes
 with growth values, and rules only for the pairs that do something special. Most pairs need none.
@@ -114,6 +141,6 @@ Left: parts that swing on springs, faces of older delvers' gear beyond the outfi
 
 ## Open
 
-- How long an augment takes to grow in, once trips have a length (three game days for now, an hour of play), and whether time
-  spent at the surface counts (for now it does).
+- How long an augment takes to grow in, now that a normal trip is about an hour ([`concept.md`](concept.md#how-long-things-take)): three game days
+  for now, an hour of play. And whether time spent at the surface counts; for now it does.
 - The artifact list itself ([`artifacts.md`](artifacts.md)) and the creatures (ecology workshop).

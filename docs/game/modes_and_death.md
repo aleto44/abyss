@@ -1,32 +1,79 @@
 # Game modes, death and co-op
 
-What a player loses when they die, and how players look after each other. Design intent from the
-2026-12-21 workshop, subject to change: none of it is built. For now, whoever is brought down wakes at the edge of town
-with everything but what was in their hands, and less what they owed if it was the town that did it.
+What a player loses when they die, how they come back, and how players look after each other. Design intent from the
+2026-12-21 workshop and Alex's decisions of 2026-12-22, subject to change: none of it is built. For now, whoever is
+brought down wakes at the edge of town with everything but what was in their hands, and less what they owed if it was the town that did it.
+
+## The blood relic
+
+There is a relic that, given a drop of a delver's blood, can make that delver again. It is why anyone comes back.
+
+- **One stands in the town.** The start of a Normal world shows it: someone explains what it does, the new delver
+  gives it a drop of blood, and from then on that is where they wake.
+- **There are portable ones,** bought or found. A player puts one down at a camp and gives it blood, and once it has taken root that camp is a
+  place to come back at. This is what makes a deep base worth building.
+- **Being made again is seen.** The body is built up voxel by voxel inside the relic, from the heart outwards, and steps out of it.
+  Drawn, moving, under "Coming back" in [`mockups/delver.html`](mockups/delver.html).
+- **In a Hard world there is none,** and nobody mentions one.
+
+It has no name yet. "Blood relic" is what the docs call it.
+
+### It has to take root
+
+Alex's rules, 2026-12-22. They are there so that a relic makes a base worth building, and can't be put down in front of every risky jump.
+
+- **A portable relic only works when it is rooted.** Set down, it grows its legs into the ground, and until that is done nobody can wake at it.
+  First guess: 20 minutes of play. It starts to glow as it goes, so how far along it is can be seen.
+- **In a bag it is asleep,** whoever carries it.
+- **Picking it up puts it back to sleep.** Set down again, it has to root again.
+- **It never forgets.** Everyone who gave it blood stays linked, however often it is moved.
+- **Rooted, it has no limit.** Anyone linked to it can come back at it as often as they die.
+
+What keeps coming back from being free is what stays behind: the delver wakes with nothing they were carrying ([below](#the-modes)).
+
+### Choosing where
+
+A delver who is linked to more than one rooted relic picks where to wake. They see the abyss cut open, with a drop of
+blood glowing at each of their places, how deep each is, and where the body they just left is lying. One press, and
+the view falls down the shaft to that place.
+
+**The map only shows where that player has been.** Everything else is dark: no outline, no layer names, and nothing that gives away how much
+is left. Someone who has only been on the surface sees the town and the rim, and black below it.
+
+- **The picture is scaled to what they know,** so how tall the dark is says nothing about how much further down it goes.
+- **Being told isn't being there.** What friends share ([below](#shared-knowledge)) doesn't light the map up; going there does (proposed).
+- **A relic a friend has rooted somewhere they have never been** is a drop alone in the dark, with no depth (proposed).
 
 ## The modes
 
-A world has one mode, chosen when it is made, and everyone in it plays by it. The modes differ
-**only in what death takes**; creatures, falls, heat and hunger are the same in all three. Each
-takes everything the one before it does, and one thing more.
+There are two for now, Normal and Hard (Alex, 2026-12-22). No death ends a world, and a world's mode never changes. A world has one mode, chosen when it is
+made, and everyone in it plays by it. They differ **only in what death takes**; creatures, falls and heat are the same in both.
 
-| Mode | When you die, you lose | You come back |
+| Mode | When you die, you lose | What happens next |
 |---|---|---|
-| Casual | **Your pack** | At your last camp, with your augments and what you know |
-| Normal | **Your body** too: its augments are gone for good | As a new delver, at the top or at a friend's camp. Your tools, pack and knowledge book lie with your body |
-| Hardcore | **The world** too, for everyone in it | Not at all, or the group plays on in Normal (below) |
+| Normal | **Everything you carry:** the bag's contents, your coins, and your tools and utility artifacts, hooked on or in hand | You are made again at a blood relic you choose, with your augments and what you know |
+| Hard | **The delver** too: the augments for good, and the knowledge book until you fetch it | There is no relic. You start again in the town as a new delver |
 
-**Choosing one.** The player is asked a question, not handed three difficulty names: *"When you
-die, what do you lose?"* with the answers **Your pack**, **Your body**, **The world**, a sentence
-under each, and Normal picked already. Whether the names Casual, Normal and Hardcore appear at all
+**Why Normal takes the tools.** Waking in town with everything would make dying a quick way home. Normal can be this hard because the
+relic is there: a base with a rooted relic, and spare tools in a chest, is how a player makes death cheap, and they have to build it.
+
+**Choosing one.** The player is asked a question, not handed two difficulty names: *"When you
+die, what do you lose?"* with the answers **What you carry** and **Who you are**, a sentence
+under each, and the first picked already. Whether the names Normal and Hard appear at all
 is open.
 
-## Hardcore
+## Hard
 
-- One death, anyone's, ends the world for the whole group.
-- The group then chooses: let the world end, or play on in it as a Normal world. The dead player
-  comes back as Normal's rules say.
-- That can't be undone: a world that was demoted never becomes Hardcore again.
+- **There is no blood relic,** in the town or anywhere else. Apart from that it is the same game.
+- **You come back as a new delver** in the town, with nothing but the helmet and the bag every delver is given. The dead one's name goes on the
+  Wall of Names (proposed).
+- **The world goes on, and everyone keeps playing.** Bases, chests, routes and the master book are all still there. One player's death takes nothing
+  from the others.
+- **The old body waits,** however long it takes. Its things can be fetched, and its knowledge book too: picking that up gives the new delver
+  everything the old one knew. Only the augments are gone for good.
+- **Finding it is meant to be hard.** Nothing marks it: no map, no arrow, no depth. What leads back is the player's own memory of the way, so someone
+  who really knows their way around can do it, and someone who was lost when they died probably can't.
+- A base is worth building here too: it is what one delver leaves the next.
 
 ## Downed, then dead
 
@@ -34,17 +81,24 @@ With another player in the world, someone who would die goes down first. A frien
 in time gets them back up; otherwise they die, by the world's mode. How long that takes is open.
 Alone, there is no downed state.
 
-## Starting at a friend's camp
+## Sharing a blood relic
 
-In a Normal co-op world a new delver can start at a camp a friend has set up, instead of at the top,
-so a death doesn't put an hour's climb between friends. They still come with basic gear and no
-augments, and their old things still lie where they died.
+One portable relic works for a whole group.
+
+1. **Give it blood.** Each player interacts with the relic themselves, once. It can be standing somewhere, or be in another player's hands: they
+   hold it out, and you interact with it there. Nobody can be linked without doing it.
+2. **Put it down** in a base or on bare ground, and let it take root.
+3. **Wake there.** Any linked player who dies can choose it.
+
+Any player can pick it up and move it. While it is in a bag or still rooting, nobody in the group can wake at it.
 
 ## Shared knowledge
 
+What the book holds, and that nothing in the game needs it, is in [`knowledge.md`](knowledge.md).
+
 Players in a party who are close together share what they know: everything one has learned about
-artifacts, places and creatures goes to the others, by itself. It takes being near, so what a
-split-up group has learned meets when they do. A new delver learns it all back by reaching a friend.
+artifacts, places and creatures goes to the others, by itself, and so do the notes they wrote in their books. It takes being near, so what a
+split-up group has learned meets when they do. A delver who lost it all learns it back by reaching a friend.
 
 ## The master book
 
@@ -54,14 +108,18 @@ so dying only loses what was learned since the last trip up.
 
 ## Getting your things back
 
-Nobody brings a body up for you: its things stay where it fell until a player goes for them. That
+Nobody brings a body up for you: its things stay where it fell until a player goes for them. **There is no time limit,** in either mode. The layer
+buries a body slowly, so a late trip means digging, but nothing on it is ever lost
+([`destruction_and_regrowth.md`](destruction_and_regrowth.md#buried-never-lost)). Dying again leaves another body and doesn't clear the first. That
 works because no obstacle has only one way past it ([`artifacts.md`](artifacts.md#the-sandbox)), so
 losing an augment never makes a place impossible to reach again.
 
 ## Open
 
-- Which camps count: any a friend has built, or only one where a friend is now.
-- What Casual does when there is no camp yet (the village, most likely), and whether tools hooked
-  on the outside count as the pack.
-- What happens in Hardcore when a player drops out by losing their connection while in danger.
-- What an ended Hardcore world leaves behind: deleted, or kept as a record to look at.
+- How long rooting takes.
+- Whether time spent rooting counts while nobody is near, or while everyone is asleep or away.
+- What a portable relic costs, how rare it is, and whether the abyss can grow over one or a creature break it. Proposed: it can, like
+  anything left down there, so where the camp stands matters; its drop then goes out on the map.
+- What a delver wakes in: proposed, the helmet and an empty bag, for both are made again with the body. Things worn over the augments
+  stay with the old body like everything else (proposed).
+- What happens in Hard when a player drops out by losing their connection while in danger.
