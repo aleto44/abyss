@@ -111,6 +111,9 @@ public final class Main {
                 System.err.println("Unknown argument: " + arg);
             }
         }
+        if (swapsDir != null || distantDir != null || clip != null || captureDir != null) {
+            config.disableAudio(true); // pictures: nothing to hear, and maybe nothing to play it on
+        }
         if (swapsDir != null) {
             config.setWindowedMode(960, 540);
             config.setInitialVisible(false);

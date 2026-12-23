@@ -364,11 +364,27 @@ public final class Powers {
         carried.clear();
     }
 
+    /** Told of a block that is struck or broken by a blow, and what it was. */
+    public interface Heard {
+        void at(int block, int x, int y, int z);
+    }
+
+    private Heard struck = (block, x, y, z) -> {
+    };
+    private Heard broken = struck;
+
+    /** Who hears a tool strike a block that holds, and break one. */
+    public void setHeard(Heard struck, Heard broken) {
+        this.struck = struck;
+        this.broken = broken;
+    }
+
     /** Breaks off one block, with chips and dust flying: what a blow with a good tool does. False if there is nothing to break. */
     public boolean chip(int x, int y, int z) {
         if (!isMatter(world.getBlock(x, y, z)) || world.getBlock(x, y, z) == VoxelType.CORE.id()) {
             return false;
         }
+        broken.at(world.getBlock(x, y, z), x, y, z);
         debris.openness(openAt(x, y, z));
         breakAt(x, y, z, 8);
         return true;
@@ -388,6 +404,7 @@ public final class Powers {
     public void spark(int x, int y, int z, double px, double py, double pz) {
         VoxelType type = typeAt(x, y, z);
         if (isMatter(type.id())) {
+            struck.at(type.id(), x, y, z);
             for (int i = 0; i < 4; i++) {
                 debris.add(i == 0 ? Debris.Kind.CHIP : Debris.Kind.DUST, type, px, py, pz, spread() * 0.4f, 1.5f * random.nextFloat(), spread() * 0.4f);
             }

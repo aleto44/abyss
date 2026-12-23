@@ -13,6 +13,7 @@ final class WorldUniforms {
 
     /** Texture unit the shadow map is bound to while the world is drawn. */
     static final int SHADOW_UNIT = 3;
+    static final int ISLES_UNIT = 9;
 
     private static final float[] MATERIAL_COLORS = new float[WorldShaders.MATERIALS * 4];
     private static final float[] SHAFT_RADII = Atmosphere.shaftRadii();
@@ -52,6 +53,9 @@ final class WorldUniforms {
     private final int lamps;
     private final int lampColours;
     private final int lampCount;
+    private final int islesLight;
+    private final int islesEye;
+    private final int islesOn;
 
     WorldUniforms(GlShader shader) {
         materials = shader.uniform("u_materials");
@@ -79,6 +83,9 @@ final class WorldUniforms {
         lamps = shader.uniform("u_lamps");
         lampColours = shader.uniform("u_lampColours");
         lampCount = shader.uniform("u_lampCount");
+        islesLight = shader.uniform("u_islesLight");
+        islesEye = shader.uniform("u_islesEye");
+        islesOn = shader.uniform("u_islesOn");
     }
 
     /**
@@ -110,6 +117,12 @@ final class WorldUniforms {
         glUniform3f(glowColor, atmosphere.glowColor.r, atmosphere.glowColor.g, atmosphere.glowColor.b);
         glUniform1i(shadow, SHADOW_UNIT);
         glUniform1fv(shadowRadius, ShadowMap.RADIUS);
+        glUniform1i(islesLight, ISLES_UNIT);
+        glUniform1i(islesOn, shadows != null && shadowsDrawn && shadows.bindIsles(ISLES_UNIT) ? 1 : 0);
+        if (shadows != null) {
+            float[] eye = shadows.eye();
+            glUniform3f(islesEye, eye[0], eye[1], eye[2]);
+        }
         int kind = -1;
         glUniform1i(shadowCascades, shadows != null ? shadows.cascades() : 0);
         if (shadows != null) {

@@ -1,6 +1,7 @@
 package com.example.abyss.render;
 
 import com.example.abyss.world.gen.ShaftLight;
+import com.example.abyss.world.gen.gardens.IslandShade;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
@@ -253,6 +254,12 @@ final class WorldShaders {
             uniform vec3 u_shadowKind;
             // Cascades in use: all for the sun, the near ones for the shaft's and the deck's light.
             uniform int u_shadowCascades;
+            // The floating islands' shade (IslandShade), and where the camera is.
+            uniform sampler3D u_islesLight;
+            uniform vec3 u_islesEye;
+            uniform int u_islesOn;
+            const vec3 ISLES_FROM = vec3(%d.0, %d.0, %d.0);
+            const vec3 ISLES_SIZE = vec3(%d.0, %d.0, %d.0);
 
             """ + WATER_HAZE + """
             float hash2(vec2 p) {
@@ -384,12 +391,23 @@ final class WorldShaders {
                 return 1.0;
             }
 
-            // shadowAt for the light the map is made for, 1 for the others (as lightAt takes it).
-            vec3 shadowsAt(vec3 rel, vec3 n, float dist) {
-                if (dot(u_shadowKind, vec3(1.0)) == 0.0) {
-                    return vec3(1.0);
+            // How much of the shaft's light the islands overhead leave, as far off as they can be seen.
+            float islesLight(vec3 rel, vec3 n) {
+                vec3 p = (u_islesEye + rel + n * 2.0 - ISLES_FROM) / ISLES_SIZE;
+                if (u_islesOn == 0 || any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) {
+                    return 1.0;
                 }
-                return mix(vec3(1.0), vec3(shadowAt(rel, n, dist)), u_shadowKind);
+                return texture(u_islesLight, p.xzy).r;
+            }
+
+            // shadowAt for the light the map is made for, 1 for the others (as lightAt takes it), and the islands' shade.
+            vec3 shadowsAt(vec3 rel, vec3 n, float dist) {
+                vec3 lit = vec3(1.0);
+                if (dot(u_shadowKind, vec3(1.0)) > 0.0) {
+                    lit = mix(lit, vec3(shadowAt(rel, n, dist)), u_shadowKind);
+                }
+                lit.y = min(lit.y, islesLight(rel, n));
+                return lit;
             }
 
             // Blocks of the view ray from cam to cam + rel that pass through the shaft below y = 0.
@@ -434,7 +452,10 @@ final class WorldShaders {
                     VoxelType.WATER.ordinal(), VoxelType.FALLING_WATER.ordinal(),
                     VoxelType.LAMP.ordinal(), VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
                     VoxelType.CLOUD.ordinal(), TEXELS,
-                    ShadowMap.CASCADES, ShadowMap.SIZE, vec(ShadowMap.BREAK_DIR));
+                    ShadowMap.CASCADES, ShadowMap.SIZE,
+                    IslandShade.FROM, IslandShade.BOTTOM, IslandShade.FROM,
+                    IslandShade.WIDE * IslandShade.CELL, IslandShade.HIGH * IslandShade.CELL, IslandShade.WIDE * IslandShade.CELL,
+                    vec(ShadowMap.BREAK_DIR));
 
     /**
      * The surface patterns. A texel is addressed by integer coordinates in world texels on the

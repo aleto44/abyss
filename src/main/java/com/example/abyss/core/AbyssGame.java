@@ -41,6 +41,7 @@ import com.example.abyss.render.RenderStats;
 import com.example.abyss.render.SceneTarget;
 import com.example.abyss.render.SkyRenderer;
 import com.example.abyss.render.WorldRenderer;
+import com.example.abyss.sound.Soundscape;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
@@ -112,6 +113,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private LodStreamer lodStreamer;
     /** The people, what they work, and the animals. */
     private com.example.abyss.life.Life life;
+    /** All that is heard. */
+    private Soundscape sound;
     private WorldRenderer renderer;
     private SceneTarget sceneTarget;
     private SkyRenderer sky;
@@ -330,6 +333,7 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.setWaterfalls(Waterfalls.forSeed(SEED));
         renderer.setSteam(SEED);
         renderer.setRafts(SEED);
+        renderer.setIsles(SEED);
         renderer.setAir(air);
         renderer.setStage(life.stage(), capture == null);
         camera.reversedZ = sceneTarget.isReversedZ();
@@ -341,6 +345,13 @@ public final class AbyssGame extends ApplicationAdapter {
         player.flying = true; // start in fly mode for exploring; a double tap of Space or F toggles walking
         hands = new PlayMode(new Play(world, player, air, powers, SEED));
         renderer.setSheets(hands.view.pages());
+        boolean audible = capture == null && swaps == null && distant == null && clip == null;
+        java.nio.file.Path home = flythrough != null ? null : java.nio.file.Path.of(System.getProperty("user.home"), ".abyss");
+        sound = new Soundscape(SEED, audible, home, line -> Gdx.app.log("Abyss", line));
+        if (flythrough != null) {
+            sound.silence(); // it is played, so that it is measured, but nobody has to listen
+        }
+        powers.setHeard(sound::struck, sound::dug);
         if (capture == null && swaps == null && clip == null && flythrough == null && startPose == null && (saver == null || saver.isNew())) {
             toSpawn(); // in the delvers' house, on their feet
         }
@@ -480,6 +491,7 @@ public final class AbyssGame extends ApplicationAdapter {
             if (capture == null) {
                 hands.meet(life, world, SEED);
                 hands.play.tick(TICK_SECONDS);
+                sound.tick(world, player, air, TICK_SECONDS);
             }
             accumulator -= TICK_SECONDS;
             ticks++;
@@ -497,6 +509,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         updateCamera(accumulator / TICK_SECONDS, dt);
         placeThings(accumulator / TICK_SECONDS);
+        sound.listen(life, camera.position.x, camera.position.y, camera.position.z);
         if (capture == null && (flythrough == null || flythrough.peopled)) {
             float a = accumulator / TICK_SECONDS;
             life.frame(world, camera.position, renderer.movingModels(), air.drawTime(), air.age(), dt, player.lerpX(a), player.lerpY(a), player.lerpZ(a), a);
@@ -516,6 +529,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (!typing) {
             handleBlockInteraction(dt);
         }
+        sound.frame(air, camera.direction.x, camera.direction.y, camera.direction.z, camera.up.x, camera.up.y, camera.up.z, cameraInSea(), dt);
         if (capture == null) {
             faceModels(dt);
             waterFlow.update(dt);
@@ -1025,6 +1039,10 @@ public final class AbyssGame extends ApplicationAdapter {
         return radiusH;
     }
 
+    Soundscape sound() {
+        return sound;
+    }
+
     PlayMode hands() {
         return hands;
     }
@@ -1168,6 +1186,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             if (world.setBlock(target.x(), target.y(), target.z(), VoxelType.AIR)) {
+                sound.dug(target.blockId(), target.x(), target.y(), target.z());
                 blockEdited(target.x(), target.y(), target.z());
                 player.faceAim(Play.FACES);
                 hands.play.broke(target.x(), target.y(), target.z());
@@ -1184,6 +1203,7 @@ public final class AbyssGame extends ApplicationAdapter {
             }
             if (!blocksPlayer && !blocksThing) {
                 if (world.setBlock(px, py, pz, block)) {
+                    sound.placed(block.id(), px, py, pz);
                     blockEdited(px, py, pz);
                     player.faceAim(Play.FACES);
                 }
@@ -1358,12 +1378,24 @@ public final class AbyssGame extends ApplicationAdapter {
         return lines;
     }
 
+    /** The window is put away, or closes. */
+    @Override
+    public void pause() {
+        sound.hush(true);
+    }
+
+    @Override
+    public void resume() {
+        sound.hush(false);
+    }
+
     @Override
     public void dispose() {
         if (saver != null) {
             save();
             saver.close();
         }
+        sound.dispose();
         streamer.dispose();
         lodStreamer.dispose();
         jobs.shutdown();

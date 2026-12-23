@@ -9,7 +9,7 @@ Phases in dependency order: each builds on the one before. The game it builds to
 | Phase | State |
 |---|---|
 | 0 Foundation | Done: eleven layers down to the core at −12,900, each with its own hand-shaped generator, streaming, bench spots and capture views. Edits are saved and the world grows back over them. The town, the port and the ways between them stand on any seed, with about 290 people at their work, and artifacts lie in the abyss |
-| 1 Rendering | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, the shaft's light, glow and veil, caves dark by how closed in they are, glowing lava and core. Left: shadows |
+| 1 Rendering | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, the shaft's light, glow and veil, caves dark by how closed in they are, glowing lava and core, shadows |
 | 2 Player | Done: movement, collision, stepping up single blocks, gravity for the player and models, flying (double tap Space), head bob, the delver's body in third person and down your own arms, mining and placing. Falls hurt |
 | Design workshops | Settled: destruction and regrowth, characters and models, what death takes and how you come back ([`modes_and_death.md`](modes_and_death.md)), the bag ([`inventory_and_ui.md`](inventory_and_ui.md)), no eating or drinking, bases ([`bases.md`](bases.md)), money and trade ([`economy.md`](economy.md)), pace ([`concept.md`](concept.md#how-long-things-take)), the knowledge book ([`knowledge.md`](knowledge.md)). Started: artifacts, ecology, the town. Not started: the bottom |
 | 3 Inventory | Started: the bag as a grid of slots, hooks, clothes, things that lie about and are carried, chests and tables. Left: the helmet and bag as the first gift, clothes and tools the design has added since. Bases: built ([`bases.md`](bases.md#built)), waiting to be tried by hand |
@@ -45,8 +45,8 @@ design doc (or a section of one) in `docs/game/`.
 - Persistence: the seed, the world's age, the player's place and every edit are saved ([`../engine/regrowth.md`](../engine/regrowth.md)). What people and players did and own is saved too.
 - Regrowth: each layer growing back over edited cells and burying what lies there, worked out from elapsed world time when a chunk loads ([`destruction_and_regrowth.md`](destruction_and_regrowth.md)). Built, with the five destructive powers behind `/power` ([`../engine/regrowth.md`](../engine/regrowth.md)). Left: tuning the speeds, and burying gear and corpses.
 
-## Phase 1 – Rendering (what's left)
-- Shadows in the shaft's light.
+## Phase 1 – Rendering
+- Done. Shadows in the shaft's light were the last of it: near ones from everything, far ones from the floating islands ([`../engine/architecture.md`](../engine/architecture.md#rendering-worldrenderer)).
 
 ## Phase 2 – Player (what's left)
 - Nothing. Built: falls and injuries by part of the body, shown on the bag screen ([`injuries.md`](injuries.md#built)).
@@ -108,7 +108,7 @@ The steps, what is sent and what isn't, and what to get right before then: [`mul
 ## Later
 - **Running the town (a far reach, and only maybe).** A way to play where the town's prosperity is the goal: supply lines from bases up to the town, managing what comes in and goes out, and in the end killing the leader and taking his place, after which it is more of a town builder. Until then, one thing keeps the door open: the leader is a post that someone holds, not one fixed person.
 - Meta progression: persistent village upgrades and shared maps.
-- Audio: diegetic sounds, layer ambience, bag rustle, creature tells.
+- Audio: the system is built and plays placeholders for the layers, the air, water, the player, the town, the ropeway and the lifts ([`../engine/sound.md`](../engine/sound.md)). Left: the real sounds, bag rustle, blasts and rubble, creature tells, and creatures that hear.
 - Saving everything: world state, corpses, edits, the store, meta progression.
 - Controls: contextual hooking, climbing and gliding, accessibility options.
 - Performance: LOD for creatures, memory for deep descents ([`../engine/performance.md`](../engine/performance.md#open-work)).

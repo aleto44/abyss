@@ -19,6 +19,7 @@ engine rebuild are in [`performance.md`](performance.md).
 3. **Hands** (`core/PlayMode`, `play/`): what is looked at, and what the keys and buttons do with it. With H they are for
    blocks instead: raycast for the targeted block, then mine (LMB) or place (RMB). Water let loose by an edit
    flows a step every 0.2 s (`world/water/WaterFlow`) and sleeps once it settles.
+   What is heard is worked out from the same moment (`sound/Soundscape`, see [`sound.md`](sound.md)).
    What is due grows back (`world/edit/Regrowth`, see [`regrowth.md`](regrowth.md)), what a
    power threw into the air moves on (`world/power/Powers`), and the world is saved every minute.
 4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
@@ -96,6 +97,7 @@ com.example.abyss
 │   ├── SceneTarget          offscreen target: float colour, float depth buffer (reversed-Z)
 │   ├── PostProcess          bloom, tone curve and grade, into the window
 │   ├── ShadowMap            cascaded shadow map of the key light
+│   ├── IslandShadeTexture   the shade of the Hanging Gardens' floating islands, near and far
 │   ├── PlantRenderer        grass tufts, flowers and moss: instanced models of sixteenth-block cubes
 │   ├── LifeRenderer         people and animals: jointed figures of tiny cubes, drawn instanced
 │   ├── ModelRenderer        models placed in the world, turned about their feet
@@ -123,6 +125,8 @@ com.example.abyss
 │                            Cubes, Plane; see below
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
 │                            to them (Folk); see below
+├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
+│                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds; see sound.md
 ├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
 │                            surface over a body), Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
 ├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)
@@ -289,13 +293,23 @@ com.example.abyss
   a circle of sunlight followed the camera.
   The shaft's and the deck's light don't shine from far away, and slanted shadows from the pit's
   walls darkened every ledge the force field is meant to light, so theirs fall from nearly
-  straight above, only from within 24 blocks (overhangs, floating islands, roots), and only in
-  the two near cascades (out to 96 blocks); the outer cascades' texels are bigger than a block.
+  straight above, only from what is up to 120 blocks over the camera (overhangs, floating islands, roots), and only in
+  the two near cascades (out to 96 blocks); the outer cascades' texels are bigger than a block, and there a wall would
+  shade the one-block ledge beside it. Both look equally far up, as the sun's do: the nearer one once looked 48 blocks up and
+  left a disc of light round whoever stood under an island.
   Near chunks cast into every cascade in use, distant terrain (octants not covered by finer
   terrain) into all of the sun's; transparent blocks and plants cast none. The shader takes the first cascade that
   holds a point, pushes it off its face by a texel and a half, and averages four filtered taps
   for a soft edge; the last cascade fades out towards its edge. The pass runs before the scene
   target is bound, with OpenGL's default depth range. K turns shadows off.
+- **The floating islands' shade** (`world/gen/gardens/IslandShade`, `IslandShadeTexture`, `islesLight` in `WorldShaders`): past
+  96 blocks, and from islands further overhead than 120, the shadow map has nothing, and an island under three others was as bright as
+  the top one. Their shapes are known from the seed alone, so how much light they leave is worked out once, in the background: a grid
+  of 160 × 160 × 188 cells of 8 blocks round the axis from −1,056 to −2,560 (4.8 MB), read with one lookup a pixel wherever the
+  shaft's light falls. It is the same for near and distant terrain and doesn't wait for either to load. Right under an island 8% of the key light is
+  left; further down more gets in round it, half of it at four times the island's radius, and the edge of the shade gets softer. The shaft's cool
+  fill is not touched. The lesser of this and the shadow map counts. It knows the islands as they were made: one that a
+  player digs away or builds keeps, or lacks, its far shade.
 - **Openness**: the sun's and the shaft's light are also scaled by how much open space each
   corner of a near face can see, so light gets into caves logically: a cave mouth facing the
   shaft is lit, the light fades as the cave goes in, and a closed pocket is nearly black (3%)

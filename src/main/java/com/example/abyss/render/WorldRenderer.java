@@ -413,7 +413,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
 
     /** Whether any near or distant mesh is still waiting to go to the GPU, as of now. */
     public boolean hasPendingUploads() {
-        return pendingUploads.size > 0 || lod.pendingCount() > 0;
+        return pendingUploads.size > 0 || lod.pendingCount() > 0 || shadows.waits();
     }
 
     // ------------------------------------------------------------------
@@ -625,6 +625,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             steam.dispose();
         }
         steam = new SteamRenderer(seed);
+    }
+
+    /** The shade of the floating islands of the world with this seed ({@link IslandShadeTexture}). */
+    public void setIsles(long seed) {
+        shadows.setIsles(seed);
     }
 
     /** Oceania's floating rafts for the world with this seed, riding the waves ({@link RaftRenderer}). */
