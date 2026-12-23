@@ -135,9 +135,10 @@ public final class PlayView {
         }
         if (third) {
             stage.fade(fade);
-            outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), alpha);
+            outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), alpha, dt);
             stage.fade(0);
         } else {
+            stance.forget();
             inside(stage, alpha, eye);
         }
         book.show(stage, puppet, from, third, alpha, dt, open);
@@ -358,7 +359,7 @@ public final class PlayView {
         return play.swung < play.swing ? play.swung / play.swing : -1;
     }
 
-    private void outside(Stage stage, float x, float y, float z, float alpha) {
+    private void outside(Stage stage, float x, float y, float z, float alpha, float dt) {
         Player p = play.player;
         float facing = p.facing(alpha);
         stance.yaw = (float) Math.toRadians(facing);
@@ -372,19 +373,24 @@ public final class PlayView {
         // The two count a stride alike: left foot forward at a quarter turn.
         stance.step = p.stridePhase(alpha);
         stance.pace = Math.min(1.25f, p.strideAmount(alpha) * 0.75f);
+        stance.cycle = p.strideLength(alpha);
+        stance.vx = p.wentX;
+        stance.vy = p.vy - p.groundVy();
+        stance.vz = p.wentZ;
+        stance.y = (float) p.lerpY(alpha);
+        stance.depth = (float) (p.submerged * Player.HEIGHT);
+        stance.dt = dt;
         stance.blow = blow();
         stance.chest = Math.min(1, play.putting * 1.6f);
         stance.close = close;
         stance.way = switch (p.gifts.way) {
             case CLIMB -> Stance.Way.CLIMB;
-            case CLING -> Stance.Way.CLING;
+            case CLING -> p.gifts.wallX == 0 && p.gifts.wallZ == 0 ? Stance.Way.HANG : Stance.Way.CLING;
             case GLIDE -> Stance.Way.GLIDE;
-            case FLOAT, STREAM -> Stance.Way.AIR;
-            case FOOT -> p.submerged > 0.45f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
+            case FLOAT, STREAM -> Stance.Way.FLY;
+            case FOOT -> p.flying || p.noclip ? p.onGround && Math.hypot(p.wentX, p.wentZ) < 6 ? Stance.Way.FOOT : Stance.Way.FLY
+                    : p.submerged > 0.45f || p.submerged > 0.01f && !p.onGround && Math.abs(p.vy) < 1.5f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
         };
-        if (stance.way == Stance.Way.CLIMB || stance.way == Stance.Way.CLING) {
-            stance.step = (float) (p.lerpY(alpha) * 3.4);
-        }
         Injuries hurt = play.own.injuries;
         stance.limpLeft = 0.5f * hurt.of(Injuries.Part.LEFT_LEG).ordinal();
         stance.limpRight = 0.5f * hurt.of(Injuries.Part.RIGHT_LEG).ordinal();

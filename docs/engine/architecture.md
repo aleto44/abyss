@@ -389,7 +389,7 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   who changes what they hold for another reason must do it further off than that.
 - **Sitting** (`Cast.seated`, `Actor`): the seat's height is read from the blocks, and thighs, shins and skirts bend over its edge. On a jetty people sit on its rim (`Cast.edge`).
 - **Ground that moves** (`Decks`, `Mover`): cars, decks and the gangplank carry a player like a raft does (`MovingGround`, `Riding`).
-- **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses.
+- **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses ([how bodies move](#how-bodies-move-lifepose-gait-moves-motion)).
   `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
 - **The leader** (`Leader`) is a figure too, of fourteen joints and 137,000 faces, so `LifeRenderer` draws whatever has more faces than the shared index buffer covers in parts. What is behind
   the curtain is blocks (`Buildings.himself`: `FLESH`, `BRUISE`), and only the eyes in it (`TownMap.eyes`, from `Store.EYE`) are figures.
@@ -399,6 +399,28 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
 - `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, a seat under whoever sits, every pile on something and in nothing, brought to and taken from, everybody of the supply chains there, the ships afloat and clear of the
   jetty, the ropeway's crates and the carts through nothing solid, whoever hammers, cuts, scrubs or turns with something there to do it to,
   carters between their shafts in the fourth hour as in the first, and a player who rides each car down.
+
+### How bodies move (`life/Pose`, `Gait`, `Moves`, `Motion`)
+
+Everybody, the player too, holds themselves in one `Pose`: 41 numbers for where hands and feet are, how hips and back are turned, how far the
+whole body is tipped and banked, and how far the coat and pack swing. `Actor.solve` makes joints of it: hips first, the back on them, then arms and legs of two bones
+each that reach for their hand or foot, then the feet, which turn about the ankle. It allocates nothing.
+
+- **`Gait`** walks, runs and stands. It is a function of where in the stride they are (`step`), how fast they go and how long their stride is, so a foot that is
+  down goes back under the body exactly as fast as the body goes on, and stays put on the ground. Between 1.9 and 3.6 blocks/s a walk becomes a run. How long a stride is at a
+  speed is `Stride.length` for everybody. `Gait.Style` is what differs from one to the next (bounce, swing of the arms, stoop, how long a stride, how late), drawn by lot from who they are.
+- **`Moves`** is everything off the ground: in the air, flying, gliding, swimming, on a rope, on a wall, along a branch. On a rope and a wall the hand that holds
+  stays where it is while the body goes by.
+- **Whoever goes by the clock** has nothing but those two. `Timeline.Moment` carries the speed, the stride's length and their style besides the step, so how they walk stays a function of time.
+- **Whoever moves by themselves** (the player, people off their day) has a `Motion`, kept in their `Stance`. It remembers what a function of the present can't know:
+  how fast they just went, for leaning into a start, a stop and a turn; a spring for a landing in the knees; where their feet stand, which they step after once the body has turned or drifted off
+  them; and how far they are tipped over. It is only for the eye, and nothing in the world may read it.
+- **From one way of moving to another** (`Motion.blend`): at the change, the difference between what was shown and what is wanted now is taken along, with its speed, and dies away in a few tenths of a second.
+  Hands are blended as arms, by how they swing about the shoulder, so none goes through the chest on its way up.
+- All of it goes by seconds: the same movement at 40 frames a second and at 240.
+- What they do with their hands goes on top. Tools, loads, carts, blows, limps and held arms are set after the gait, and hands that hold something fixed are pinned to it (`grip`).
+- `MotionTest` holds it to that: no joint jumps between any two ways of moving, planted feet don't slide, hands keep their hold, and limps and broken arms still show. The clips `move-walk`, `move-jump`,
+  `move-climb`, `move-fly`, `move-land` and `move-swim` show it ([`checking.md`](checking.md#clips-of-play-recordclip)).
 
 ### When something happens to them (`life/Folk`)
 
@@ -583,9 +605,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   rest, it settles onto the log's top after moving, and it is pushed out of their sides;
   [`water.md`](water.md#standing-on-a-log)), and the eruption's blast carries it
   up the steam columns ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
-- Walking, the player keeps a stride (`stridePhase`, one cycle per two steps of 0.85 blocks,
-  advanced by the ground actually covered, and `strideAmount`, 0 standing, 1 walking, up to 1.5
-  sprinting, easing in and out). The first-person camera bobs with it: down up to 6 cm between
+- Walking, the player keeps a stride (`stridePhase`, one cycle per two steps,
+  advanced by the ground they cover themselves, not by what carries them, and `strideAmount`, 0 standing, 1 walking, up to 1.5
+  sprinting, easing in and out). A step is longer the faster they go (`Stride.length`: about 1.3 blocks at a walk, 1.8 at a sprint),
+  and footsteps are heard by it. Going down a step doesn't break it. The first-person camera bobs with it: down up to 6 cm between
   steps and 3.5 cm to each side (`bobUp`, `bobSide`; `/bob off` turns it off). A landing faster
   than 5 blocks/s dips the eyes through `stepOffset` (up to 0.35) and they spring back.
 - Third person (F5 or `/third`) is seen with `CameraRig`, three parts that hang from one another:

@@ -150,6 +150,7 @@ final class Cast {
         Figure f = look.finish();
         Person p = new Person(role, look, f, f.colours(), doings, waits);
         p.id = role + " " + people.stream().filter(o -> o.role.equals(role)).count();
+        p.moves();
         people.add(p);
     }
 

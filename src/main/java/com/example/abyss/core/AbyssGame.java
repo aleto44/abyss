@@ -449,7 +449,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (clip != null) {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
             clip.beforeFrame(player, air, player.ground,
-                    streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready());
+                    streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready(), world, hands.play);
         }
         if (distant != null) {
             distantStep(dt);

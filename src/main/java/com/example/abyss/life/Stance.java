@@ -1,12 +1,13 @@
 package com.example.abyss.life;
 
+import com.example.abyss.entity.Stride;
 import com.example.abyss.item.Kind;
 
 /** What somebody is at who follows no timetable: the player, or a townsman who has been startled out of theirs. */
 public final class Stance {
 
-    /** On foot, or how else they hold on or hold themselves. */
-    public enum Way {FOOT, AIR, CLIMB, CLING, GLIDE, SWIM, YIELD, COWER}
+    /** On foot, or how else they hold on or hold themselves: hanging from something overhead, and flying, last. */
+    public enum Way {FOOT, AIR, CLIMB, CLING, GLIDE, SWIM, YIELD, COWER, HANG, FLY}
 
     public Way way = Way.FOOT;
     /** Radians, 0 along +x. */
@@ -14,6 +15,17 @@ public final class Stance {
     /** The walk: where in it they are, in radians, and how much of it shows. */
     public float step;
     public float pace;
+    /** Blocks a whole stride takes them: two steps. */
+    public float cycle = Stride.length(1.4f);
+    /** How fast they go, blocks a second along the axes, over whatever they stand on; and how high they are, in blocks. */
+    public float vx;
+    public float vy;
+    public float vz;
+    public float y;
+    /** How far under the water's surface their feet are, in blocks. */
+    public float depth;
+    /** Seconds since they were last shown; 0 for a picture by itself, with nothing before it. */
+    public float dt;
     /** Seconds, for what sways. */
     public float t;
     /** Which way the head is turned: to the left, and down, radians. */
@@ -37,4 +49,13 @@ public final class Stance {
     public boolean leftHeld;
     public boolean rightHeld;
     public float bent;
+    /** How they move, as nobody else does. */
+    Gait.Style style = Gait.Style.PLAIN;
+    /** What goes on from one frame to the next. */
+    final Motion motion = new Motion();
+
+    /** They were out of sight: how they held themselves until then is of no matter any more. */
+    public void forget() {
+        motion.forget();
+    }
 }

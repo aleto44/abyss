@@ -529,6 +529,21 @@ The descent passes the gardens in about ten seconds, too fast for their near chu
 By itself, sound takes 0.013 to 0.050 ms a frame (`Soundscape.frame`, at seven places, played into memory). Its placeholders are made in 1.6 s when the game
 starts, on a thread that gives way to all others. The islands' shade is 4.8 MB of GPU memory.
 
+### How bodies move (2026-12-23)
+
+Working out where all 316 of the town's people are and how they hold themselves, on one thread, by itself (processor time, three runs of each version side by side, medians): 0.29 to 0.34 ms a frame before (`a91a913`), 0.42 to 0.45 after.
+It left 670 bytes of garbage a frame and leaves none now. In play fewer are posed, only those near enough to be drawn. Most of what it takes is sines, so `Pose.sin` is a short polynomial: with `Math.sin` it took 0.62 ms in one run and 0.34 in another.
+
+`--flythrough=town`, in the order before, after, after, before. **The processor was at 100% throughout, with another session's work, so this settles nothing** beyond there being no large difference:
+
+| Average (p50), ms | Before | After |
+|---|---|---|
+| Square | 12.52 (11.06), 10.76 (10.04) | 12.97 (11.97), 10.65 (10.20) |
+| Station on the lip | 11.89 (10.43), 9.60 (9.43) | 16.35 (11.33), 9.91 (9.74) |
+| Port | 15.12 (13.77), 8.23 (7.66) | 11.79 (11.46), 12.00 (10.59) |
+
+Worth repeating on a quiet machine.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

@@ -52,8 +52,8 @@ public final class Affine {
 
     /** Turns about its own x: what is up goes forward (+z) for a positive angle. */
     public Affine pitch(float angle) {
-        float c = (float) Math.cos(angle);
-        float s = (float) Math.sin(angle);
+        float c = Pose.cos(angle);
+        float s = Pose.sin(angle);
         float tx = bx * c + cx * s;
         float ty = by * c + cy * s;
         float tz = bz * c + cz * s;
@@ -68,8 +68,8 @@ public final class Affine {
 
     /** Turns about its own y: what looks forward (+z) goes to its left (+x) for a positive angle. */
     public Affine turn(float angle) {
-        float c = (float) Math.cos(angle);
-        float s = (float) Math.sin(angle);
+        float c = Pose.cos(angle);
+        float s = Pose.sin(angle);
         float tx = cx * c + ax * s;
         float ty = cy * c + ay * s;
         float tz = cz * c + az * s;
@@ -84,8 +84,8 @@ public final class Affine {
 
     /** Turns about its own z: what is up goes to its right (-x) for a positive angle. */
     public Affine roll(float angle) {
-        float c = (float) Math.cos(angle);
-        float s = (float) Math.sin(angle);
+        float c = Pose.cos(angle);
+        float s = Pose.sin(angle);
         float tx = ax * c + bx * s;
         float ty = ay * c + by * s;
         float tz = az * c + bz * s;

@@ -9,6 +9,8 @@ import static com.example.abyss.life.Look.CALF_L;
 import static com.example.abyss.life.Look.CALF_R;
 import static com.example.abyss.life.Look.ELBOW_L;
 import static com.example.abyss.life.Look.ELBOW_R;
+import static com.example.abyss.life.Look.FOOT_L;
+import static com.example.abyss.life.Look.FOOT_R;
 import static com.example.abyss.life.Look.HIPS;
 import static com.example.abyss.life.Look.HIP_L;
 import static com.example.abyss.life.Look.HIP_R;
@@ -40,7 +42,7 @@ final class Clothes {
             CRESTDARK = 0xb23a2c, CRESTLIGHT = 0xd8694a, HOOD = 0xa87e47, HAT = 0x5c3b25, BAND = 0x5e523a, FEATHER = 0xe9e6da;
     static final int[] FUR = {0x6d4a35, 0x533728, 0x84614a, 0x3f2b22};
     private static final int[] PLATE = {0x7b8288, 0x656b71};
-    private static final int[] UNDER = {HIPS, WAIST, NECK, SHOULDER_L, ELBOW_L, SHOULDER_R, ELBOW_R, HIP_L, KNEE_L, HIP_R, KNEE_R, SKIRT, PACK, CALF_L, CALF_R};
+    private static final int[] UNDER = {HIPS, WAIST, NECK, SHOULDER_L, ELBOW_L, SHOULDER_R, ELBOW_R, HIP_L, KNEE_L, HIP_R, KNEE_R, SKIRT, PACK, CALF_L, CALF_R, FOOT_L, FOOT_R};
 
     private Clothes() {
     }

@@ -175,6 +175,7 @@ public final class Life {
         // Their days are longer than the clock's hour.
         double t = days(time, age);
         now = age;
+        days = t;
         for (Mover m : movers) {
             m.past(t - time);
             pose.tilt = 0;
@@ -223,7 +224,7 @@ public final class Life {
     }
 
     private void person(Person p, World world, Vector3 camera, double t, float dt, double px, double py, double pz) {
-        p.doings.at(t - p.late, moment);
+        moment(p, t);
         if (p.lacks != null && moment.held == p.lacks) {
             moment.held = null;
         }
@@ -258,12 +259,16 @@ public final class Life {
             p.held = blocked ? p.held + dt : Math.max(0, p.held - dt * 0.5f);
             if (blocked) {
                 p.late += dt;
+            }
+            p.stopped = Math.clamp(p.stopped + (blocked ? dt : -dt) * 3.2f, 0, 1);
+            if (p.stopped > 0 && moment.doing == Doing.WALK) {
+                // Between the stride they were in and standing, there or back.
                 moment.before = Doing.WALK;
                 moment.doing = Doing.STAND;
                 moment.beforeStep = moment.step;
                 moment.beforePace = moment.pace;
-                moment.into = Math.min(1, p.held * 4);
-                moment.since = p.held;
+                moment.into = p.stopped * p.stopped * (3 - 2 * p.stopped);
+                moment.since = (float) (t % 600);
             }
         }
         float head = 0;
@@ -286,12 +291,19 @@ public final class Life {
             Leader.put(stage, d < 9 ? 0 : d < 24 ? 1 : 2, x, y, z, (float) moment.yaw, t, p.head, here ? up : 0, p.speaks > now, p.fed, (float) (now - p.fedAt), p.open);
             return;
         }
-        actor.pose(p.look, x, y, z, moment, p.head);
+        actor.pose(p.look, x, y, z, moment, p.head, p.soul == null ? null : p.soul.stance.motion, dt);
         int lod = d < FINE ? 0 : d < MIDDLE ? 1 : 2;
         stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
         if (d < 70 && !p.look.hooks.isEmpty()) {
             Puppet.hang(stage, actor, p.look, p.look.hooks, moment.step, moment.doing == Doing.WALK ? moment.pace : 0, lod, x, y, z, p.open);
         }
+    }
+
+    /** What somebody's day has them do. */
+    private void moment(Person p, double t) {
+        moment.tall = p.look.tall;
+        moment.style = p.style;
+        p.doings.at(t - p.late, moment);
     }
 
     /** Somebody who is off their day: where the last ticks have put them. */
@@ -314,6 +326,19 @@ public final class Life {
         if (s.mode != Soul.Mode.DEAD) {
             din.person(p, s.stance, wx, wy, wz, d * d);
         }
+        if (s.fresh) {
+            // They go on from what their day had them at.
+            s.fresh = false;
+            moment(p, days);
+            actor.holds(p.look, moment, p.head);
+            s.stance.motion.from(actor, (float) moment.yaw);
+        }
+        s.stance.style = p.style;
+        s.stance.vx = (float) ((s.x - s.wasX) / Folk.TICK);
+        s.stance.vy = (float) ((s.y - s.wasY) / Folk.TICK);
+        s.stance.vz = (float) ((s.z - s.wasZ) / Folk.TICK);
+        s.stance.y = (float) wy;
+        s.stance.dt = dt;
         s.stance.yaw = (float) (s.wasYaw + Math.IEEEremainder(s.yaw - s.wasYaw, 2 * Math.PI) * alpha);
         Item hand = s.mode == Soul.Mode.DEAD || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
                 : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && s.weapon != null ? new Item(s.weapon)
@@ -325,8 +350,9 @@ public final class Life {
         Puppet.put(stage, p.look, p.figure, p.colours, s.stance, hand, d < 70 ? hooks : List.of(), d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y, z, p.open);
     }
 
-    /** The world's age at this frame. */
+    /** The world's age at this frame, and the time everybody's day goes by. */
     private double now;
+    private double days;
     /** How far each of the eyes behind the hall is open. */
     private float[] wide = new float[0];
 

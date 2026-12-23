@@ -32,8 +32,11 @@ public final class Person {
     final boolean waits;
     /** Seconds they have been held up so far. */
     double late;
-    /** Seconds they have waited where they are now, and how much of standing they are in. */
+    /** Seconds they have waited where they are now, and how much of standing they are in, 0 to 1. */
     float held;
+    float stopped;
+    /** How they move, as nobody else does. */
+    Gait.Style style = Gait.Style.PLAIN;
     float head;
     float open = 1;
     int seen;
@@ -89,6 +92,12 @@ public final class Person {
         this.waits = waits;
         hooks = new ArrayList<>(look.hooks);
         health = tough();
+    }
+
+    /** Has them move in a way of their own, which goes by what they are called and how they are built. */
+    void moves() {
+        boolean old = List.of(look.holds).contains(Held.STAFF) && look.rank < 0 && look.guard < 0;
+        style = Gait.Style.of(id.hashCode(), old, look.belly || look.wide > 1.09f, look.tall < 0.8f);
     }
 
     /** How much they stand before they fall. */
@@ -222,7 +231,9 @@ public final class Person {
             out.doing = moving ? Doing.PUSH : Doing.STAND;
             out.held = null;
             out.since = (float) (t % 600 + bar * 3.7);
-            out.step = (float) (Math.abs(turning.at(t)) * radius / 1.1 * 2 * Math.PI % (2 * Math.PI) + bar);
+            out.cycle = 1.1;
+            out.speed = (float) Math.max(0.2, Math.abs(speed) * radius);
+            out.step = (float) (Math.abs(turning.at(t)) * radius / out.cycle * 2 * Math.PI % (2 * Math.PI) + bar);
             out.pace = (float) Math.clamp(Math.abs(speed) * radius, 0, 0.8);
             out.into = 1;
         };

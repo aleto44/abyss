@@ -32,7 +32,9 @@ final class Look {
     /** What hangs from the hips while they stand; and in its place, when they sit, what lies round the hips, on the thighs and over the shins. */
     static final int SKIRT = 11, SEAT = 12, LAP_L = 13, SHIN_L = 14, LAP_R = 15, SHIN_R = 16;
     /** What would be in the way of a seat, and is there only while they stand: a pack, and what grows out of the calves. */
-    static final int PACK = 17, CALF_L = 18, CALF_R = 19, JOINTS = 20;
+    static final int PACK = 17, CALF_L = 18, CALF_R = 19;
+    /** Their feet, which turn at the ankles. */
+    static final int FOOT_L = 20, FOOT_R = 21, JOINTS = 22;
     /** Blocks a unit: 58 are 1.8 blocks. */
     static final float UNIT = 1.8f / 58;
     /** Edge of the finest cube, in units: a 48th of a block. */
@@ -256,6 +258,9 @@ final class Look {
             q.joint(s * 3.4f, 15, 0.6f);
         }
         for (int s = 1; s >= -1; s -= 2) {
+            q.joint(s * 3.5f, 3, 0);
+        }
+        for (int s = 1; s >= -1; s -= 2) {
             if (outfit == null) {
                 leg(s);
                 arm(s, w);
@@ -293,7 +298,7 @@ final class Look {
             q.put(rod(s * 3.4f, 15, 0.6f, s * 3.5f, 3, 0, 2.2f, 1.9f), leg);
             q.put(rod(s * 3.5f, high ? 9 : 4, 0.1f, s * 3.5f, 2.2f, 0.2f, 2.3f, 2.4f), boot);
         }
-        q.on(s > 0 ? KNEE_L : KNEE_R);
+        q.on(s > 0 ? FOOT_L : FOOT_R);
         q.put(egg(s * 3.5f, 1.8f, 1.7f, 2.3f, 1.8f, 3.6f), boot);
     }
 

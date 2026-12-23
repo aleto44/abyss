@@ -9,6 +9,8 @@ import static com.example.abyss.life.Look.CALF_L;
 import static com.example.abyss.life.Look.CALF_R;
 import static com.example.abyss.life.Look.ELBOW_L;
 import static com.example.abyss.life.Look.ELBOW_R;
+import static com.example.abyss.life.Look.FOOT_L;
+import static com.example.abyss.life.Look.FOOT_R;
 import static com.example.abyss.life.Look.HIPS;
 import static com.example.abyss.life.Look.HIP_L;
 import static com.example.abyss.life.Look.HIP_R;
@@ -35,7 +37,7 @@ final class Wounds {
     private static final int HURT = 0x8c3d38, HURT2 = 0x702f30, BROKEN = 0x5e0f16, BROKEN2 = 0x450b12, BREAK = 0x14060a, EDGE = glow(0xff5a44, 0.55f), SPLINT = 0x9a7446, SPLINT2 = 0x7c5a34, LINEN = 0xd9cfb8, LINEN2 = 0xbdb198;
 
     /** Per part: the joints it is on; and where the break goes through it, as a height, and which way it leans. */
-    private static final int[][] JOINTS = {{NECK}, {WAIST, HIPS}, {SHOULDER_L, ELBOW_L}, {SHOULDER_R, ELBOW_R}, {HIP_L, KNEE_L, CALF_L, SKIRT}, {HIP_R, KNEE_R, CALF_R, SKIRT}};
+    private static final int[][] JOINTS = {{NECK}, {WAIST, HIPS}, {SHOULDER_L, ELBOW_L}, {SHOULDER_R, ELBOW_R}, {HIP_L, KNEE_L, CALF_L, FOOT_L, SKIRT}, {HIP_R, KNEE_R, CALF_R, FOOT_R, SKIRT}};
     private static final float[] AT = {53, 38, 33.5f, 33.5f, 12.5f, 12.5f};
 
     private Wounds() {

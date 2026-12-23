@@ -47,8 +47,8 @@ public final class Player extends Body {
     private static final float SWIM_UP_SPEED = 4.5f;
     /** Speed a waterfall's sheet pushes down at. */
     private static final float FALL_PUSH = 9f;
-    /** Ground covered by one step, in blocks: half a stride cycle. */
-    static final float STEP_LENGTH = 0.85f;
+    /** In the air for no longer than this, without having jumped, they are still walking: down a step. */
+    private static final float STEPS_DOWN = 0.16f;
     /** How far the eyes drop between steps, and sway to each side, at walking speed. */
     private static final float BOB_HEIGHT = 0.06f;
     private static final float BOB_SWAY = 0.035f;
@@ -111,6 +111,12 @@ public final class Player extends Body {
     /** How much the stride shows: 0 standing or in the air, 1 walking, more sprinting. */
     public float strideAmount;
     public float prevStrideAmount;
+    /** How fast it went in the last tick by itself, over whatever it stands on, in blocks a second. */
+    public float wentX;
+    public float wentZ;
+    private double carriedX;
+    private double carriedZ;
+    private float airborne;
 
     public Player(double x, double y, double z) {
         super(HALF_WIDTH, HEIGHT, x, y, z);
@@ -133,6 +139,8 @@ public final class Player extends Body {
             vy = gifts.streamY;
             vz = gifts.streamZ;
             move(world, dt, false, false);
+            wentX = vx;
+            wentZ = vz;
             face(input, dt);
             return;
         }
@@ -145,6 +153,8 @@ public final class Player extends Body {
         } else {
             riding.clear();
         }
+        carriedX = x;
+        carriedZ = z;
         boolean feelsWater = collides && !flying;
         boolean wet = feelsWater && Swimming.find(world, air, x, y, z, HEIGHT, water);
         submerged = wet ? Swimming.submersion(water.surface, y, HEIGHT) : 0f;
@@ -280,14 +290,19 @@ public final class Player extends Body {
     private void stride(float dt, boolean wasOnGround) {
         prevStridePhase = stridePhase;
         prevStrideAmount = strideAmount;
-        boolean walking = onGround && !flying && !noclip && submerged < 0.5f;
-        double dx = x - prevX;
-        double dz = z - prevZ;
+        airborne = onGround ? 0 : airborne + dt;
+        boolean steps = onGround || airborne < STEPS_DOWN && vy < 2 && gifts.way == Gifts.Way.FOOT;
+        boolean walking = steps && !flying && !noclip && submerged < 0.5f;
+        // What carries it takes no steps.
+        double dx = x - carriedX;
+        double dz = z - carriedZ;
+        wentX = (float) (dx / dt);
+        wentZ = (float) (dz / dt);
         float covered = (float) Math.sqrt(dx * dx + dz * dz);
         float target = walking ? Math.min(1.5f, covered / dt / WALK_SPEED) : 0f;
         strideAmount += (target - strideAmount) * (1f - (float) Math.exp(-dt * BOB_EASE));
         if (walking) {
-            stridePhase += covered * MathUtils.PI / STEP_LENGTH;
+            stridePhase += covered * MathUtils.PI2 / strideLength(1);
             if (stridePhase >= MathUtils.PI2) {
                 stridePhase -= MathUtils.PI2;
                 prevStridePhase -= MathUtils.PI2;
@@ -304,6 +319,16 @@ public final class Player extends Body {
     /** Stride phase between the last tick and this one. */
     public float stridePhase(float alpha) {
         return MathUtils.lerp(prevStridePhase, stridePhase, alpha);
+    }
+
+    /** How far a whole stride takes it as it goes now, two steps, in blocks. */
+    public float strideLength(float alpha) {
+        return Stride.length(strideAmount(alpha) * WALK_SPEED);
+    }
+
+    /** How fast the ground under it rises, in blocks a second. */
+    public float groundVy() {
+        return riding.groundVy();
     }
 
     /** Stride amount between the last tick and this one. */

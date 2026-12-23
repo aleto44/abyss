@@ -92,6 +92,8 @@ public final class Folk {
     private final List<Person> near = new ArrayList<>();
     /** Everybody who is off their day, the dead too. */
     private final Set<Person> off = new LinkedHashSet<>();
+    /** Seconds from one {@link #tick} to the next. */
+    static final float TICK = 1 / 60f;
     private final List<Said> said = new ArrayList<>();
     final List<Arrow> arrows = new ArrayList<>();
     /** Waits for what is worked out in the background: for who runs time faster than it goes, and wants it to come out the same. */
@@ -288,7 +290,7 @@ public final class Folk {
         double up = Double.isNaN(at) ? s.y + (y - s.y) * step / d * 2 : at;
         s.y += Math.clamp(up - s.y, -dt * 6, dt * 3);
         s.turn(Math.atan2(z - s.z, x - s.x), dt * 7);
-        s.stance.way = Stance.Way.CLIMB;
+        s.stance.way = Stance.Way.CLING; // on all fours
         return false;
     }
 
@@ -397,6 +399,7 @@ public final class Folk {
             s.weapon = null;
             s.stance.fallen = 0;
             s.stance.blow = -1;
+            s.fresh = true;
             piles.upset(t);
             off.add(p);
         }
@@ -873,6 +876,7 @@ public final class Folk {
         s.stance.doing = null;
         s.stance.head = 0;
         s.stance.nod = 0;
+        s.stance.bent = 0;
         if (s.stance.blow >= 0) {
             s.stance.blow += dt / 0.55f;
             if (s.stance.blow > 1) {
@@ -891,6 +895,7 @@ public final class Folk {
             s.reels -= dt;
             s.stance.pace = 0;
             s.stance.nod = 0.5f;
+            s.stance.bent = 1;
             p.x = s.x;
             p.y = s.y;
             p.z = s.z;
@@ -953,7 +958,8 @@ public final class Folk {
             double moved = Math.hypot(s.x - dx, s.z - dz);
             float pace = (float) Math.min(1.25, moved / dt / 1.9);
             s.stance.pace += (pace - s.stance.pace) * Math.min(1, dt * 9);
-            s.stance.step += (float) (moved / Timeline.STRIDE * 2 * Math.PI / Math.max(1, Math.min(1.9, moved / dt / 2.2)));
+            s.stance.cycle = (float) Timeline.stride(s.stance.pace * 1.9, p.look.tall, p.style);
+            s.stance.step += (float) (moved / s.stance.cycle * 2 * Math.PI);
             if (Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt)) {
                 die(p, 1, 0); // over the edge
             }
