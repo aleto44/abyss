@@ -12,7 +12,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -216,11 +218,12 @@ class RegrowthTest {
         List<SaveFile.Falling> falling = List.of(new SaveFile.Falling(VoxelType.RUBBLE, 1, -2, 3, 4, -5, 6,
                 7, 8, 9, 12, 4000, 0.5f, 3, 4, 99));
         SaveFile.write(file, SaveFile.encode(state, edits, water, List.of(), List.of()));
-        SaveFile.write(file, SaveFile.encode(state, edits, water, lying, falling)); // over the old one
+        SaveFile.write(file, SaveFile.encode(state, edits, water, lying, falling, Map.of("player", new byte[]{1, 2, 3}))); // over the old one
         SaveFile.Loaded back = SaveFile.read(file);
         assertEquals(state, back.state());
         assertEquals(lying, back.lying());
         assertEquals(falling, back.falling());
+        assertArrayEquals(new byte[]{1, 2, 3}, back.sections().get("player"));
         assertEquals(5, back.water().get(-77L));
         assertEquals(edits.size(), back.edits().size());
         WorldEdits.Edit wood = back.edits().get(-40, floor(), -3);

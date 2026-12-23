@@ -1,5 +1,8 @@
 package com.example.abyss.life;
 
+import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
+import com.example.abyss.item.Rarity;
 import com.example.abyss.life.Look.Held;
 
 import static com.example.abyss.life.Look.*;
@@ -29,6 +32,13 @@ final class Looks {
             l.beard(hair, 1 + (dice >>> 7) % 4);
         }
         return l.size(0.9f + (dice >>> 4 & 7) * 0.035f, 0.94f + (dice >>> 8 & 7) * 0.016f);
+    }
+
+    /** Somebody else in the same clothes: the colours of their figure with other skin and hair. */
+    static int[] another(Look l, Figure f, int dice) {
+        Look o = new Look().skin(pick(SKINS, dice, 21));
+        int hair = pick(HAIRS, dice, 22);
+        return f.dyed(l.skin, o.skin, l.nose, o.nose, l.hair, hair, l.beard, hair);
     }
 
     static Look crew(int dice) {
@@ -101,29 +111,91 @@ final class Looks {
         return Look.of(CREAM, CREAM).size(0.92f, 1).robe(CREAM, 0.12f).belt(GOLD).hat("hood", CREAM).veiled().holds(Held.TRAY);
     }
 
-    static Look guard() {
+    /** Whoever walks the path to the port with a stick, and sees that nothing lies on it. */
+    static Look warden() {
         return Look.of(MAROON, 0x35312d).size(1.1f, 1.05f).coat(MAROON, 15).belt(GOLD).boots(BOOT, true).hat("tri", BLACK).holds(Held.STAFF);
+    }
+
+    /**
+     * One of the town's guards: 0 for the watch, in a coat and a hat; 1 for those in a breastplate, who have been in fights; 2 for
+     * the hall's own, the biggest there are, in iron and gold. A sword hangs on all but the watch.
+     */
+    static Look guard(int dice, int rank) {
+        Look l = body(Look.of(MAROON, 0x35312d), dice).coat(MAROON, 15).belt(GOLD).boots(BOOT, true).holds(Held.SPEAR);
+        l.guard = rank;
+        if (rank == 0) {
+            return l.size(1.08f, 1.03f).hat("tri", BLACK);
+        }
+        l.hooks.add(new Item(Kind.SWORD, 1, "the town"));
+        return rank == 1 ? l.plate(IRON, 0x4d5257).hat("iron", IRON).size(1.14f, 1.05f)
+                : l.plate(0x3b3f46, GOLD).hat("iron", 0x3b3f46).shawl(RED).size(1.26f, 1.14f);
     }
 
     static Look mapKeeper() {
         return Look.of(PURPLE, 0x3c3a44).size(0.9f, 0.97f).skin(SKIN_DARK).hair(HAIR_WHITE, "short").beard(HAIR_WHITE, 9).robe(PURPLE, 0.14f).goggles().holds(Held.BOOK, Held.QUILL);
     }
 
-    static Look delver(int dice) {
-        Look l = body(Look.of(SHIRT, TROUSER), dice).coat(pick(new int[]{0x4a6662, 0x6a4a34, 0x5a5f4a, 0x74502f}, dice, 9), 18).boots(BOOT, true)
-                .scarf(pick(new int[]{SCARF, OCHRE, TEALCLOTH, PURPLE}, dice, 10)).holds(Held.MUG, Held.PACK, Held.FIND, Held.PICK, Held.COIL);
-        l.glove = 0x4a3426;
-        l.cuff = LEATHER;
-        l.barkArm = dice % 5 == 0;
-        return (dice & 8) == 0 ? l.hat("hood", HOOD) : l.goggles();
+    /**
+     * A delver, as far as they have come: 0 for one who was taken on this week, with the bag and the helmet they were given and little else; 1 with gear of
+     * their own; 2 seasoned, the first thing growing in them; 3 a veteran, patched and changed; 4 for one of the few who go all
+     * the way down, in rags, with more of the abyss in them than not. Of the last two about half have covered it up, and the others let it
+     * show. What hangs on their hooks is what they use.
+     */
+    static Look delver(int dice, int rank) {
+        Look l = body(Look.of(SHIRT, TROUSER), dice).boots(BOOT, true).holds(Held.PACK, Held.FIND, Held.PICK, Held.COIL);
+        l.beard = -1;
+        Outfit o = new Outfit().colours(pick(new int[]{0x4a6662, 0x6a4a34, 0x5a5f4a, 0x74502f, 0x4f5468}, dice, 9),
+                pick(new int[]{SCARF, OCHRE, TEALCLOTH, PURPLE}, dice, 10));
+        o.dice = dice;
+        o.wear = new float[]{0.02f, 0.2f, 0.5f, 0.75f, 1}[rank];
+        o.pack = new float[]{0.15f, 0.35f, 0.6f, 0.85f, 1}[rank];
+        o.bedroll = rank > 0;
+        // Which have grown into them: any may meet any.
+        Kind[] all = java.util.Arrays.stream(Kind.values()).filter(k -> k.sort == Kind.Sort.AUGMENT && k.rarity != Rarity.LEGENDARY && (rank > 2 || k.rarity != Rarity.UNIQUE)).toArray(Kind[]::new);
+        for (int i = 0; i < new int[]{0, 0, 1, 2, 4}[rank]; i++) {
+            Kind k = all[Math.floorMod(dice * 7 + i * 3 + (dice >>> 6), all.length)];
+            o.grow(k, rank == 2 ? 0.45f : rank == 3 ? 0.7f + 0.2f * i : 1);
+        }
+        // Kinds they use, the better the longer they have been at it.
+        Kind[] utility = {Kind.JOINT_PICK, Kind.DEPTH_METER, Kind.ROCKSIGHT_LANTERN, Kind.BREATH_ANCHOR, Kind.ENDLESS_ROPE};
+        if (rank == 0) {
+            l.hooks.add(new Item(Kind.LAMP));
+        } else if (rank == 1) {
+            l.hooks.add(new Item(Kind.LAMP));
+            l.hooks.add(new Item(Kind.KNIFE));
+        } else {
+            for (int i = 0; i < (rank == 2 ? 1 : 3); i++) {
+                l.hooks.add(new Item(utility[Math.floorMod((dice >>> 3) + i * 2, utility.length)]));
+            }
+            if (rank == 2) {
+                l.hooks.add(new Item(Kind.LAMP));
+            }
+        }
+        l.rank = rank;
+        int taste = Math.floorMod(dice * 0x9E3779B9 >>> 7, 1 << 20);
+        if (rank > 2) {
+            if ((taste & 1) == 0) {
+                o.over(new Kind[]{Kind.GREATCOAT, Kind.ROBE, Kind.MANTLE, Kind.GREATCOAT, Kind.CAPE, Kind.MANTLE}[(taste >> 1) % 6]);
+                o.over(o.body == Kind.ROBE ? Kind.COWL : new Kind[]{Kind.HOOD, Kind.WIDE_HAT, Kind.CREST, null}[(taste >> 5) % 4]);
+            } else if ((taste >> 1 & 3) == 0) {
+                o.over(Kind.CREST);
+            }
+        } else if (rank > 0) {
+            o.over(new Kind[]{Kind.HOOD, null, Kind.WIDE_HAT, Kind.HOOD, null}[taste % 5]); // nothing to hide yet, but it drips
+        }
+        return o.fit(l);
     }
 
     private static final int TEALCLOTH = 0x3f7a78;
 
     static Look oldDelver() {
-        Look l = Look.of(0x6f6a5a, TROUSER).size(0.92f, 0.96f).hair(HAIR_WHITE, "long").beard(HAIR_WHITE, 10).shawl(0x6a4a34).holds(Held.STAFF, Held.MUG);
-        l.barkArm = true;
-        return l;
+        Look l = Look.of(0x6f6a5a, TROUSER).size(0.92f, 0.96f).boots(BOOT, true).holds(Held.STAFF);
+        Outfit o = new Outfit().colours(0x6a4a34, OCHRE).grow(Kind.HEARTWOOD, 0.95f).over(Kind.MANTLE);
+        o.wear = 0.9f;
+        o.pack = 0.2f;
+        o.bedroll = false;
+        l.rank = 3;
+        return o.fit(l);
     }
 
     static Look goatherd() {

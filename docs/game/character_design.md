@@ -1,8 +1,8 @@
 # Character and model design
 
 How the player, creatures, people, items and buildings look, and how artifacts change the player's
-body. Design intent from the 2026-12-21 workshop: none of it is built (today's player is a 16-cube
-stand-in, `Models.delverBody`). Pictures: [`mockups/delver.html`](mockups/delver.html), a page of
+body, from the 2026-12-21 workshop. Built since 2026-12-22: the delver, all ten augments growing in, the four synergies as they look, the utility artifacts and
+every other thing people carry; see [below](#as-built). Pictures: [`mockups/delver.html`](mockups/delver.html), a page of
 voxel models you can turn, with a builder for trying augments together. Open it in a browser.
 
 ## Decided
@@ -100,24 +100,20 @@ Tools: Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick.
 Many more artifacts and creatures will be added, so adding one must stay cheap: a set of shapes
 with growth values, and rules only for the pairs that do something special. Most pairs need none.
 
-## How the engine could do it
+## As built
 
-- **Model format.** `FineModel` can already be drawn at any cube size. It needs its own colour
-  palette, with glow and see-through flags, in place of the world's `VoxelType` materials.
-- **Composing the delver.** Body, then outfit, then augments cut off at their growth, then synergy
-  rules, then tools at their hooks. Rebuild only when growth crosses a step (say 32 per augment),
-  off the render thread.
-- **Rig.** About 13 rigid parts, each meshed on its own as the stand-in's are now, plus parts that
-  swing on springs (coat skirt, sacs, hooked tools). An augment's voxels move with the part they
-  grew on.
-- **Effects.** Colours flagged as emitters feed the voxel particles.
-- **Authoring.** Models are written in code, from the same shape functions as the terrain. Importing
-  hand-drawn models from a voxel editor can be added later if wanted; nothing depends on it.
+- **One body for everybody.** The player, other delvers and the town's people are the same kind of figure (`life/Figure`, `Look`), at 1/48 block. A
+  delver's helmet, coat and pack go over it, then each augment as far as it has grown, then what two of them do together
+  (`life/Delver`), then what they wear over all of it (`life/Clothes`). It is made again, off the render thread, each time one passes a sixteenth of its growth.
+- **You see it** in third person (F5) and down your own arms.
+- **How far somebody has been shows on them.** The young ones on the ledges have clean, plain coats and a lamp. Older ones are patched and faded, carry utility
+  artifacts on their hooks, and have something grown in, the more the longer they have been at it. About half of the most experienced have covered it with a greatcoat, a robe, a mantle or a cape, and the others let it show.
+- **Things** (`life/Things`) are drawn at the same size, and the same one lies on the ground, hangs on a hook, sits in a hand and is laid out from the bag.
 
-The cost of composing, meshing and drawing at 1/48, with 8 players in view, has not been measured.
+Left: parts that swing on springs, faces of older delvers' gear beyond the outfit, and what the synergies do rather than how they look.
 
 ## Open
 
-- How long an augment takes to grow in, once trips have a length, and whether time spent at the
-  surface counts.
+- How long an augment takes to grow in, once trips have a length (three game days for now, an hour of play), and whether time
+  spent at the surface counts (for now it does).
 - The artifact list itself ([`artifacts.md`](artifacts.md)) and the creatures (ecology workshop).

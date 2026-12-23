@@ -26,14 +26,15 @@ clock the waves run on. It stands still while the game is shut.
 
 One gzipped file per world, `.abyss/saves/NAME.abyss` in the home folder: the seed, the age and
 clock, where the player is, the levels of flowing water, the edits, and the models put
-down with M (standing for dropped gear) with how long they have lain there, and rubble still in the air. The seed makes the rest
+down with M with how long they have lain there, rubble still in the air, and named sections (version 4): `things` (what lies about, was
+set up or taken), `player` (what they carry, wear and know, apart from the world's) and `town` (who is dead, piles that were upset, chests that were opened, what it thinks of whom). The seed makes the rest
 again. It is saved every minute, on closing and by `/save`: put together on the main thread,
 written on its own, beside the old file and then swapped in. A save that can't be read, or was made
 with another seed, is renamed `.unreadable-…` and a new world started; it is never written over.
 
 `--world=NAME` picks the world (default `world`). `--pose` runs save nothing unless given one.
 `--capture` with `--world` takes pictures of a saved world without writing to it. Files of versions 1
-and 2 are still read.
+to 3 are still read.
 
 `VoxelType` ids are in the save, so new materials go at the end of the enum. Changing a generator
 under an old save leaves its edits where they were, in the new terrain.
@@ -63,7 +64,8 @@ A game day is 20 minutes of play (`Habit.DAY`). All are first guesses, to be tun
 change is recorded at that moment, not when the work is done, so what follows from it is timed
 right too. A place left behind costs nothing; when its chunks load, their edits are looked over and
 it runs through what it missed, ending as if it had been watched (`RegrowthTest`). Blocks whose
-neighbours aren't loaded wait for them. Growth runs in rounds 2 s apart, so nearby chunks aren't
+neighbours aren't loaded wait for them. Nothing grows over the town's buildings and the ground they stand on (`Regrowth.keepOff`): people
+put those back ([`architecture.md`](architecture.md#when-something-happens-to-them-lifefolk)). Growth runs in rounds 2 s apart, so nearby chunks aren't
 remeshed for every block, and stop for the frame after 2 ms or 3,000 blocks: a tunnel and a crater
 (about 1,000 blocks) caught up over 45 days took at most 3.2 ms in a frame on the desktop.
 

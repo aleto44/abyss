@@ -13,7 +13,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -34,6 +36,8 @@ final class WorldSaver {
     private final boolean readOnly;
     private final ExecutorService writer = Executors.newSingleThreadExecutor();
     private SaveFile.Loaded loaded;
+    /** The sections of the save by name; those nobody here knows are written back as they were. */
+    private final Map<String, byte[]> sections = new LinkedHashMap<>();
     private float sinceSave;
 
     WorldSaver(Path file, boolean readOnly) {
@@ -55,6 +59,7 @@ final class WorldSaver {
                 throw new IOException("Made with seed " + read.state().seed() + ", this game's is " + seed);
             }
             loaded = read;
+            sections.putAll(read.sections());
             Gdx.app.log("Abyss", "Loaded " + file + ": " + read.edits().size() + " blocks changed");
         } catch (IOException | RuntimeException e) {
             if (readOnly) {
@@ -73,6 +78,11 @@ final class WorldSaver {
     /** The loaded world's edits, or none in a new world. */
     WorldEdits edits() {
         return loaded == null ? new WorldEdits() : loaded.edits();
+    }
+
+    /** What was kept in named sections; empty in a new world. */
+    Map<String, byte[]> sections() {
+        return sections;
     }
 
     /**
@@ -104,14 +114,15 @@ final class WorldSaver {
     }
 
     void save(long seed, Air air, Player player, WaterFlow water, WorldEdits edits, List<SaveFile.Lying> lying,
-              Powers powers) {
+              Powers powers, Map<String, byte[]> kept) {
         sinceSave = 0;
         if (readOnly) {
             return;
         }
+        sections.putAll(kept);
         byte[] bytes = SaveFile.encode(new SaveFile.State(seed, air.age(), air.time(), player.x, player.y,
                 player.z, player.yaw, player.pitch, player.flying), edits, water.levels(), lying,
-                powers.falling());
+                powers.falling(), sections);
         writer.execute(() -> {
             try {
                 SaveFile.write(file, bytes);

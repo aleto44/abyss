@@ -99,6 +99,19 @@ public final class WorldEdits {
         listener.edited(x, y, z);
     }
 
+    /** A block is as it was made again. */
+    public void forget(int x, int y, int z) {
+        long pos = ChunkPos.pack(x >> Chunk.SHIFT, y >> Chunk.SHIFT, z >> Chunk.SHIFT);
+        IntMap<Edit> edits = chunks.get(pos);
+        if (edits != null && edits.remove(Chunk.index(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK)) != null) {
+            size--;
+            if (edits.size == 0) {
+                chunks.remove(pos);
+            }
+            listener.edited(x, y, z);
+        }
+    }
+
     /** Puts one edit in directly: for loading a save. */
     void put(long pos, int index, Edit edit) {
         IntMap<Edit> edits = chunks.get(pos);

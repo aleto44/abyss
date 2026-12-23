@@ -1,7 +1,8 @@
 # Game modes, death and co-op
 
 What a player loses when they die, and how players look after each other. Design intent from the
-2026-12-21 workshop, subject to change: none of it is built.
+2026-12-21 workshop, subject to change: none of it is built. For now, whoever is brought down wakes at the edge of town
+with everything but what was in their hands, and less what they owed if it was the town that did it.
 
 ## The modes
 

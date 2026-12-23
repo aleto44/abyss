@@ -1,6 +1,7 @@
 package com.example.abyss.life;
 
 import com.example.abyss.lib.MinQueue;
+import com.example.abyss.world.World;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.island.TownMap;
@@ -28,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class Walks {
 
-    /** The world's blocks as generated, a chunk at a time. */
-    static final class Blocks {
+    /** The world's blocks as generated, a chunk at a time; or as they are now ({@link Now}). */
+    static class Blocks {
         private record Cells(byte[] blocks, FineBlocks fine) {
         }
 
@@ -72,6 +73,22 @@ final class Walks {
         }
     }
 
+    /** The world as it stands, with all that was dug and built. What isn't loaded counts as rock. Main thread only. */
+    static final class Now extends Blocks {
+        private final World world;
+
+        Now(World world) {
+            super(0);
+            this.world = world;
+        }
+
+        @Override
+        int cube(int qx, int qy, int qz) {
+            int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
+            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : id;
+        }
+    }
+
     private static final int NONE = Integer.MIN_VALUE;
     /** Quarter blocks of room a person needs over their feet. */
     private static final int ROOM = 7;
@@ -87,6 +104,30 @@ final class Walks {
 
     Walks(Blocks blocks) {
         this.blocks = blocks;
+    }
+
+    /** What was found out about the ground is found out again: for a world that changes. */
+    void forget() {
+        floors.clear();
+    }
+
+    /**
+     * The way towards a place, or as near to it as one gets after so many squares; null for nowhere at all. For those who don't
+     * go by a plan.
+     *
+     * @param most how many squares to look at
+     */
+    Route toward(double x, double y, double z, double toX, double toY, double toZ, int most) {
+        long from = stand(x, y, z, 1.2);
+        if (from < 0) {
+            return null;
+        }
+        long to = stand(toX, toY, toZ, 1.6);
+        if (to < 0) {
+            to = key((int) Math.floor(toX * 2), (int) Math.floor(toZ * 2), (int) Math.round(toY * 4));
+        }
+        List<Long> way = search(from, to, most, true);
+        return way == null || way.size() < 2 ? null : trace(way);
     }
 
     private static long key(int i, int j, int h) {
@@ -489,9 +530,13 @@ final class Walks {
     }
 
     private List<Long> search(long from, long to, int most) {
-        if (shut(to) || shut(from)) {
-            return null;
-        }
+        return shut(to) || shut(from) ? null : search(from, to, most, false);
+    }
+
+    /** @param near whether the nearest that was found will do */
+    private List<Long> search(long from, long to, int most, boolean near) {
+        long nearest = from;
+        double least = Double.POSITIVE_INFINITY;
         LongMap<Double> cost = new LongMap<>(1 << 12);
         LongMap<Long> before = new LongMap<>(1 << 12);
         MinQueue open = new MinQueue();
@@ -506,11 +551,7 @@ final class Walks {
             double sofar = open.cost();
             if (at == to) {
                 searched += done;
-                List<Long> way = new ArrayList<>();
-                for (Long k = to; k != null; k = before.get(k)) {
-                    way.add(k);
-                }
-                return way.reversed();
+                return back(before, to);
             }
             if (sofar > cost.get(at)) {
                 continue;
@@ -519,6 +560,13 @@ final class Walks {
             int i = i(at);
             int j = j(at);
             int h = h(at);
+            if (near) {
+                double left = Math.hypot(i - ti, j - tj) + 0.4 * Math.abs(h - h(to));
+                if (left < least) {
+                    least = left;
+                    nearest = at;
+                }
+            }
             int tight = 0;
             for (int s = 0; s < 8; s++) {
                 int f = floor(i + STEPS[s][0], j + STEPS[s][1], h);
@@ -542,7 +590,15 @@ final class Walks {
             }
         }
         searched += done;
-        return null;
+        return near ? back(before, nearest) : null;
+    }
+
+    private static List<Long> back(LongMap<Long> before, long to) {
+        List<Long> way = new ArrayList<>();
+        for (Long k = to; k != null; k = before.get(k)) {
+            way.add(k);
+        }
+        return way.reversed();
     }
 
     private Route trace(List<Long> way) {

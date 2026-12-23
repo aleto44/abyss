@@ -76,6 +76,7 @@ final class Townsfolk {
         t.roads();
         t.homes();
         t.children();
+        Guards.gather(cast);
     }
 
     private Building first(Kind kind) {
@@ -199,8 +200,8 @@ final class Townsfolk {
         cast.finds = stores.pile(hall, Held.TRAY, cx + 20, 66, cx + 13, 66, 2, 2, 8);
         cast.packed = stores.pile(hall, Held.CASE, cx + 19, 26, cx + 12, 26, 2, 2, 8);
         for (int s = -1; s <= 1; s += 2) {
-            cast.round("guard", Looks.guard(), List.of(in(hall, cx + s * 17, -3, cx + s * 14, -40, Doing.STAND, Held.STAFF, 40),
-                    in(hall, cx + s * 20, -8, cx + s * 40, -30, Doing.LOOK_OUT, Held.STAFF, 9)));
+            cast.round("guard", Looks.guard(cast.dice(), 1), List.of(in(hall, cx + s * 17, -3, cx + s * 14, -40, Doing.STAND, Held.SPEAR, 40),
+                    in(hall, cx + s * 20, -8, cx + s * 40, -30, Doing.LOOK_OUT, Held.SPEAR, 9)));
         }
         for (int k = 0; k < 3; k++) {
             int side = k % 2 == 0 ? -1 : 1;
@@ -297,15 +298,15 @@ final class Townsfolk {
     /** Which bench each of those at the wall of names sits on, and how far from its middle, in quarter blocks. */
     private static final int[][] SITTERS = {{1, -3}, {1, 3}, {0, 0}, {4, 2}};
 
-    /** The guests come and go; who pours and who cooks is with the food ({@link Food}). */
+    /** The guests come and go, and the delvers among them only sit: their helmets feed them. Who pours and who cooks is with the food ({@link Food}). */
     private void inn(Building b) {
         int back = b.deep() - 6;
         boolean port = b.inPort();
         // Two at the tables, one on the bench outside.
-        cast.round("guest", port ? Looks.sailor(cast.dice()) : Looks.delver(cast.dice()), List.of(in(b, 13, 19, 18, 19, Doing.SIT_EAT, port ? null : Held.MUG, 1e3)));
-        cast.round("guest", Looks.delver(cast.dice()), List.of(in(b, 23, 19, 18, 19, Doing.SIT_EAT, Held.MUG, cast.about(60)), in(b, b.front() / 2.0 + 2, back - 11, b.front() / 2.0, back, Doing.TALK, null, 12),
+        cast.round("guest", port ? Looks.sailor(cast.dice()) : Looks.delver(cast.dice(), 3), List.of(in(b, 13, 19, 18, 19, port ? Doing.SIT_EAT : Doing.SIT, null, 1e3)));
+        cast.round("guest", Looks.delver(cast.dice(), port ? 1 : 2), List.of(in(b, 23, 19, 18, 19, Doing.SIT, null, cast.about(60)), in(b, b.front() / 2.0 + 2, back - 11, b.front() / 2.0, back, Doing.TALK, null, 12),
                 stroll(port, 9)));
-        cast.round("guest", Looks.delver(cast.dice()), List.of(in(b, 10, 2, 10, -20, Doing.SIT, Held.MUG, cast.about(70)), stroll(port, 14), stroll(port, 8)));
+        cast.round("guest", Looks.delver(cast.dice(), port ? 2 : 4), List.of(in(b, 10, 2, 10, -20, Doing.SIT, null, cast.about(70)), stroll(port, 14), stroll(port, 8)));
     }
 
     // ------------------------------------------------------------------ the port
@@ -437,7 +438,7 @@ final class Townsfolk {
         // The rope's towers and the way are looked after by one who walks it with a staff.
         Timeline watch = Timeline.builder().walk(down, 1.5f, Held.STAFF).stay(Walks.start(up)[0], Walks.start(up)[1], Walks.start(up)[2], Walks.start(up)[3], Doing.LOOK_OUT, null, 12)
                 .walk(up, 1.4f, Held.STAFF).stay(Walks.start(down)[0], Walks.start(down)[1], Walks.start(down)[2], Walks.start(down)[3], Doing.LOOK_OUT, null, 12).build();
-        cast.idle("way warden", Looks.guard(), watch);
+        cast.idle("way warden", Looks.warden(), watch);
     }
 
     /** Down with nothing but a stick of bread, up with a load. */
@@ -512,7 +513,7 @@ final class Townsfolk {
                 day.add(stroll(b.inPort(), 12));
             }
 
-            cast.round(tent ? "delver" : "townsperson", tent ? Looks.delver(cast.dice()) : Looks.townsfolk(cast.dice()), day);
+            cast.round(tent ? "delver" : "townsperson", tent ? Looks.delver(cast.dice(), 1 + i % 3) : Looks.townsfolk(cast.dice()), day);
         }
     }
 

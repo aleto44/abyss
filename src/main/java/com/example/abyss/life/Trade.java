@@ -79,8 +79,8 @@ final class Trade {
         List<Stop> day = List.of(stores.cases.take(), berth.cases.put(), stores.cases.by(Doing.WEIGH, null, 12));
         cast.timed("strong-room man", Looks.bearer(cast.dice()), 1.3, berth.every, berth.landing - 330, day);
         Building b = stores.strong;
-        cast.round("guard", Looks.guard(), List.of(in(b, b.front() / 2.0 + 9, -5, b.front() / 2.0 + 8, -40, Doing.STAND, Held.STAFF, 40).then(Held.STAFF),
-                in(b, b.front() / 2.0 - 9, -6, b.front() / 2.0 - 40, -20, Doing.LOOK_OUT, Held.STAFF, 14).then(Held.STAFF)));
+        cast.round("guard", Looks.guard(cast.dice(), 1), List.of(in(b, b.front() / 2.0 + 9, -5, b.front() / 2.0 + 8, -40, Doing.STAND, Held.SPEAR, 40).then(Held.SPEAR),
+                in(b, b.front() / 2.0 - 9, -6, b.front() / 2.0 - 40, -20, Doing.LOOK_OUT, Held.SPEAR, 14).then(Held.SPEAR)));
     }
 
     // ------------------------------------------------------------------ the market
@@ -161,7 +161,7 @@ final class Trade {
         cast.map.lifts.stream().limit(2).forEach(l -> {
             double[] p = {l.x(-5.2, 0), l.topY, l.z(-5.2, 0)};
             Pile rope = stores.customer(3, 0);
-            cast.relay("delver", () -> Looks.delver(cast.dice()), List.of(rope.by(Doing.TALK, null, 9), rope.take(), new Stop(p[0], p[1], p[2], Math.atan2(l.dirZ, l.dirX), Doing.LOOK_OUT, Held.COIL, Held.COIL, 14, null)));
+            cast.relay("delver", () -> Looks.delver(cast.dice(), 2), List.of(rope.by(Doing.TALK, null, 9), rope.take(), new Stop(p[0], p[1], p[2], Math.atan2(l.dirZ, l.dirX), Doing.LOOK_OUT, Held.COIL, Held.COIL, 14, null)));
         });
     }
 
@@ -205,18 +205,18 @@ final class Trade {
                 Pile p = half == 0 ? from : to;
                 Stop s = p.take();
                 if (guard) {
-                    t.stay(s.x(), s.y(), s.z(), s.yaw(), Doing.STAND, Held.STAFF, 2.4);
+                    t.stay(s.x(), s.y(), s.z(), s.yaw(), Doing.STAND, Held.SPEAR, 2.4);
                 } else {
                     t.hand(s.x(), s.y(), s.z(), s.yaw(), half == 0 ? null : Held.CASE, half == 0 ? Held.CASE : null, 2.4);
                 }
                 for (Route r : ways.subList(half * ways.size() / 2, (half + 1) * ways.size() / 2)) {
-                    t.walk(r, speed, guard ? Held.STAFF : half == 0 ? Held.CASE : null);
+                    t.walk(r, speed, guard ? Held.SPEAR : half == 0 ? Held.CASE : null);
                 }
             }
             Timeline line = t.build();
             double mine = start + k % 5 * 2.6 + k / 5 * 3600;
             cast.hands(line, mine);
-            cast.minding(guard ? "guard" : "bearer", guard ? Looks.guard() : Looks.bearer(cast.dice()), (time, out) -> line.at(time - mine, out));
+            cast.minding(guard ? "guard" : "bearer", guard ? Looks.guard(cast.dice(), 1) : Looks.bearer(cast.dice()), (time, out) -> line.at(time - mine, out));
         }
     }
 }

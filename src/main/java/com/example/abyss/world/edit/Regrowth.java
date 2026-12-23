@@ -98,6 +98,8 @@ public final class Regrowth {
     private final ArrayDeque<Long> loaded = new ArrayDeque<>();
     /** Blocks round things left lying, and when growth reaches them. */
     private final LongMap<Double> mounds = new LongMap<>();
+    /** Where people keep growth off. */
+    private Occupied kept = (x, y, z) -> false;
     private double nextRound;
     private double lastNow;
     private boolean behind;
@@ -107,6 +109,11 @@ public final class Regrowth {
         this.edits = edits;
         this.occupied = occupied;
         this.listener = listener;
+    }
+
+    /** Nothing grows from now on where somebody sees to it that it doesn't. */
+    public void keepOff(Occupied where) {
+        kept = where;
     }
 
     /** A chunk arrived: what was changed in it, or right beside it, may have growing to do. */
@@ -363,7 +370,7 @@ public final class Regrowth {
     Change next(int x, int y, int z) {
         Habit habit = Habit.of(Layer.forY(y));
         int block = world.getBlock(x, y, z);
-        if (habit == null || block == World.UNLOADED) {
+        if (habit == null || block == World.UNLOADED || kept.at(x, y, z)) {
             return null;
         }
         WorldEdits.Edit edit = edits.get(x, y, z);

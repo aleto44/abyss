@@ -137,7 +137,9 @@ class LifeTest {
                 }
                 boolean sits = m.doing.sits();
                 String fault = null;
-                if (sits && m.into >= 1 && !AFLOAT.contains(p.role) && (!solid(cast, m.x, m.y + 0.4, m.z) || solid(cast, m.x, m.y + 0.6, m.z))) {
+                if (p.look.outfit != null && (m.doing == Doing.SIT_EAT || m.doing == Doing.DRINK)) {
+                    fault = "eating, though their helmet feeds them";
+                } else if (sits && m.into >= 1 && !AFLOAT.contains(p.role) && (!solid(cast, m.x, m.y + 0.4, m.z) || solid(cast, m.x, m.y + 0.6, m.z))) {
                     fault = "beside the seat";
                 } else if (solid(cast, m.x, m.y + 1.1, m.z) || !sits && solid(cast, m.x, m.y + 1.6, m.z)) {
                     fault = "in a wall";

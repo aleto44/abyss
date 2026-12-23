@@ -41,7 +41,7 @@ public final class Sculpt {
         }
     }
 
-    enum Mode {OVER, PAINT, FILL}
+    enum Mode {OVER, PAINT, FILL, CUT}
 
     record Put(int joint, Form form, Paint paint, Mode mode) {
     }
@@ -80,6 +80,15 @@ public final class Sculpt {
     /** Fills only what is empty. */
     public Sculpt fill(Form f, int colour) {
         return add(f, (x, y, z) -> colour, Mode.FILL);
+    }
+
+    public Sculpt paint(Form f, Paint paint) {
+        return add(f, paint, Mode.PAINT);
+    }
+
+    /** Takes away what is there. */
+    public Sculpt cut(Form f) {
+        return add(f, (x, y, z) -> NONE, Mode.CUT);
     }
 
     private Sculpt add(Form f, Paint p, Mode mode) {

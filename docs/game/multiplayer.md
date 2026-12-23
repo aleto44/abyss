@@ -153,12 +153,8 @@ would fall and stop between messages.
   whirling.
 - **Yaw never wraps.** It keeps growing as someone turns round and round. Going from one received angle to
   the next has to take the short way, or friends spin.
-- **The stand-in can't look up or down.** Head and torso are one model (`Models.delverBody`) and
-  `PlayerFigure.pose` takes no pitch, so you can't see what a friend is looking at. It has no swimming,
-  falling or downed pose either. Give the new delver
-  ([`character_design.md`](character_design.md)) a head of its own.
-- **One `PlayerFigure` each.** The game holds one, for yourself. The models themselves are shared, so more cost
-  little, until augments make every delver different; then what each one wears has to be sent.
+- **One `Puppet` each.** The game holds one, for yourself. What a friend wears, how far it has grown and what they hold have to be sent;
+  each game makes the body from that by itself, on a thread of its own, when a step of growth is passed.
 - **Friends vanish at 320 blocks** (`WorldRenderer.MODEL_DISTANCE`), though the shaft is seen much further. Someone
   climbing below you needs another sign, such as their light.
 - **Players shouldn't block each other.** Each game sees the other a little late, so two solid players would
@@ -204,10 +200,11 @@ host's. `/tp`, `/fly`, `/noclip`, `/block` and `/power` are cheats: the host all
 | The clock is a `float` that adds up, apart from the age | One count of ticks that both come from | `Air` |
 | Growth and placed blocks keep clear of one player | Of every player | `AbyssGame.isOccupied`, `AbyssGame.handleBlockInteraction` |
 | The stride is worked out inside the player's own tick | Apart, so it works from a friend's received places too | `Player.stride` |
-| Head and torso are one model, which can't look up or down | A head that turns | `PlayerFigure`, `Models.delverBody` |
 | Things are known by their place in a list, and turn towards the one player as they are drawn | A number each, and a yaw the simulation decides | `AbyssGame.Thing`, `AbyssGame.faceModels` |
 | A body the slightest bit inside a block passes through it | Places checked before a body is put there | `Body.clipAxis`, `Body.overlapsSolid` |
-| A save holds one player | The world, and a record per player | `SaveFile` |
+| A save holds one player, in a section of their own | A record per player | `PlayMode.keep` |
+| One `Town` for the one player: what they are talking about, what is laid out before them | One each; what was opened and taken belongs to the world | `play/Town` |
+| Things, blows, deals and crimes go through `Play` and `Town` straight from the key | A key makes a request, and the host carries it out | `Play`, `Town` |
 | Every world has the same seed, 42 | A seed per world, sent on joining | `AbyssGame.SEED` |
 | The game's window, input, simulation and drawing are in one class | A simulation that runs without a window | `AbyssGame` |
 
@@ -231,7 +228,7 @@ These cost little now and save rewriting later:
    hash of the position, which is the model to follow.
 6. **Keep what a body does apart from how it looks.** Stride, bob and camera may read the body, but nothing
    that lasts may read them.
-7. **Save a player's things apart from the world's**, starting with the inventory in Phase 3.
+7. **Save a player's things apart from the world's**, as `Belongings` are.
 
 ## The order to build it
 

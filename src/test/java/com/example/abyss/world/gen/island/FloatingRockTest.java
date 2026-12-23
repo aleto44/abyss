@@ -4,6 +4,8 @@ import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -11,12 +13,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The pit's wall is rough, full of caves and cut by streams, but no piece of it hangs in the air. */
+/**
+ * The pit's wall is rough, full of caves and cut by streams, but no piece of it hangs in the air. One seed after another: each keeps
+ * every thread busy by itself, and at once they would fill the heap.
+ */
 @Tag("slow")
+@Execution(ExecutionMode.SAME_THREAD)
 class FloatingRockTest {
 
     private static final int SIZE = VoxelData.SIZE;
@@ -32,23 +40,27 @@ class FloatingRockTest {
     void noRockHangsOnNothingAroundThePit(long seed) {
         IslandShape shape = new IslandShape(seed);
         List<String> loose = new ArrayList<>();
+        // One for each thread at work, handed on from window to window: each keeps some 100 MB of what it has worked out.
+        Queue<ProceduralGenerator> generators = new ConcurrentLinkedQueue<>();
         for (int k = 0; k < 4; k++) {
             double a = 2 * Math.PI * k / 4 + 0.4;
             float r = shape.pitRadius((float) Math.cos(a), (float) Math.sin(a)) - 25;
-            loose(seed, Math.floorDiv((int) (Math.cos(a) * r), SIZE) - WIDE / 2, Math.floorDiv((int) (Math.sin(a) * r), SIZE) - WIDE / 2, loose);
+            loose(seed, generators, Math.floorDiv((int) (Math.cos(a) * r), SIZE) - WIDE / 2, Math.floorDiv((int) (Math.sin(a) * r), SIZE) - WIDE / 2, loose);
         }
         assertEquals(List.of(), loose, "seed " + seed);
     }
 
-    private static void loose(long seed, int cx, int cz, List<String> out) {
+    private static void loose(long seed, Queue<ProceduralGenerator> generators, int cx, int cz, List<String> out) {
         // 1 rock, 2 what is built: rock that touches that is held by it.
         byte[] is = new byte[X * X * Y];
-        ThreadLocal<ProceduralGenerator> generator = ThreadLocal.withInitial(() -> new ProceduralGenerator(seed));
         IntStream.range(0, WIDE * WIDE * LAYERS).parallel().forEach(i -> {
             int x = i % WIDE;
             int z = i / WIDE % WIDE;
             int y = i / WIDE / WIDE;
-            byte[] blocks = generator.get().generateChunk(cx + x, LOWEST + y, cz + z).getBlocks();
+            ProceduralGenerator free = generators.poll();
+            ProceduralGenerator generator = free == null ? new ProceduralGenerator(seed) : free;
+            byte[] blocks = generator.generateChunk(cx + x, LOWEST + y, cz + z).getBlocks();
+            generators.add(generator);
             for (int b = 0; b < blocks.length; b++) {
                 VoxelType t = VoxelType.byId(blocks[b]);
                 boolean rock = VoxelType.isSolid(blocks[b]) && t != VoxelType.LEAVES && t != VoxelType.WOOD && t != VoxelType.VINE;

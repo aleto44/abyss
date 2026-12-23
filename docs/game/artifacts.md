@@ -1,7 +1,7 @@
 # Artifacts
 
-How artifacts are marked, how a player learns what one does, and the ideas gathered so far. Design
-intent from the 2026-12-21 workshop: none of it is built. What artifacts are is in
+How artifacts are marked, how a player learns what one does, which ones are in the game, and the ideas gathered
+so far, from the 2026-12-21 workshop. What artifacts are is in
 [`lore.md`](lore.md#artifacts); how augments change the body is in
 [`character_design.md`](character_design.md).
 
@@ -17,6 +17,22 @@ intent from the 2026-12-21 workshop: none of it is built. What artifacts are is 
 - **It becomes known** by using it, or by being close to someone else while theirs is seen working.
   From then on it shows its name and what it does. Players close together share what they know,
   and what death does to it depends on the mode ([`modes_and_death.md`](modes_and_death.md)).
+
+## Built
+
+Since 2026-12-22 every artifact under "kept" below lies somewhere in the abyss, with the marking and the "?" as decided.
+
+- **Where.** On floors anywhere from the Edge down, never on the surface. How many there are and how rare goes by depth; no kind belongs to a layer.
+  Each legendary one has a single place in the world. The same seed always has the same finds.
+- **Small finds** are what the first ranks bring up: a light with bone grown round it. They do nothing, and the hall pays for them.
+- **An augment** is put on by holding the right button for 2.6 seconds, and letting go stops it. It then grows in over three
+  game days (an hour of play), and shows on the body as it does.
+- **Known** by using it, or from the assayer in town, who looks at one for 25 coins.
+- **The leader** buys them through his scribe in the hall, as a "?" too, though he gives a quarter more for one that is known.
+- **Not working yet:** the Early Map, Ember Heart (nothing is hot yet) and Brine Gills (nobody runs out of breath yet). They can be found, carried and sold, and the two
+  augments grow in.
+
+`/finds go` takes you to the nearest one, `/item NAME` puts one in your hands, `/wear NAME [0-100]` puts one into your body.
 
 ## The sandbox
 
@@ -143,6 +159,5 @@ Solid Shadow, Late Arm, Own Down, Afterimage, the Undoing Match and the endless 
 
 ## Open
 
-- Whether the village leader or the store can tell you what an unknown artifact is, or buys it as a
-  "?".
-- How rare each artifact is, what it is worth, and where it can be found.
+- How rare each artifact is, what it is worth and how many there are at each depth: what is built is a first guess
+  (`item/Finds`, `item/Numbers`).

@@ -2,7 +2,9 @@ package com.example.abyss.world.gen.island;
 
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * A building in cubes a quarter block wide, as it stands on its plot: x along the front, z from the
@@ -24,6 +26,12 @@ final class Model {
     interface Paint {
         VoxelType at(int x, int y, int z);
     }
+
+    /** Furniture with something in it or on it: its first cube and its last. */
+    record Stored(Buildings.Store what, int x0, int y0, int z0, int x1, int y1, int z1) {
+    }
+
+    final List<Stored> stored = new ArrayList<>();
 
     /** The plot, in cubes. */
     final int width;
@@ -56,6 +64,10 @@ final class Model {
     }
 
     // ------------------------------------------------------------------ drawing
+
+    void store(Buildings.Store what, int x0, int y0, int z0, int x1, int y1, int z1) {
+        stored.add(new Stored(what, x0, y0, z0, x1, y1, z1));
+    }
 
     void set(int x, int y, int z, VoxelType type) {
         int i = index(x, y, z);

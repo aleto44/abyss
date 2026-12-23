@@ -1,0 +1,237 @@
+package com.example.abyss.life;
+
+import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import static com.example.abyss.life.Look.HIPS;
+import static com.example.abyss.life.Look.WAIST;
+
+/**
+ * Puts somebody who moves by themselves on the stage, with what they hold and what hangs on their hooks: the player seen from
+ * outside or down their own arms, and townspeople off their timetable. The player's body is made again, on a thread of its
+ * own, whenever they look different.
+ */
+public final class Puppet {
+
+    /** Blocks a unit of a figure. */
+    public static final float UNIT = Look.UNIT;
+
+    /** Where what hangs outside goes, in units: at the right hip, at the left; and what is long, across the back. */
+    private static final float[][] HOOKS = {{-7.6f, 29.5f, -0.5f}, {7.6f, 29.5f, -0.5f}, {5, 40, -10.5f}, {-5, 40, -10.5f}};
+
+    private static final Actor ACTOR = new Actor();
+    private static final Affine[] ONE = {new Affine()};
+    private static final Affine[] TWO = {new Affine(), new Affine()};
+
+    private Outfit.Body body;
+    private String key = "";
+    private CompletableFuture<Outfit.Body> next;
+
+    /** From now on they look like this; the old look stays until the new one is made. */
+    public void wear(Outfit o) {
+        if (next != null && next.isDone()) {
+            body = next.join();
+            next = null;
+        }
+        String k = o.key();
+        if (next == null && !k.equals(key)) {
+            key = k;
+            next = CompletableFuture.supplyAsync(o::figure);
+        }
+    }
+
+    /** Waits until they look like they should: for pictures. */
+    public void now() {
+        if (next != null) {
+            body = next.join();
+            next = null;
+        }
+    }
+
+    /** Shows them from outside, their feet at a place from the camera. */
+    public void show(Stage stage, Stance s, Item hand, List<Item> hooks, float x, float y, float z, float open) {
+        if (body != null) {
+            put(stage, body.look, body.figure, body.figure.colours(), s, hand, hooks, 0, x, y, z, open);
+        }
+    }
+
+    static void put(Stage stage, Look look, Figure figure, int[] colours, Stance s, Item hand, List<Item> hooks, int lod, float x, float y, float z, float open) {
+        s.hand = hand == null ? null : hand.kind();
+        ACTOR.free(look, x, y, z, s);
+        stage.add(figure, colours, lod, ACTOR.at, open, x, y + 0.9f, z, 1.8f);
+        if (hand != null) {
+            Things.Thing t = Things.of(hand.kind());
+            Affine a = ONE[0];
+            switch (t.grip()) {
+                case ARMS -> {
+                    Look.Held h = Things.held(hand.kind());
+                    a.set(ACTOR.at[WAIST]);
+                    if (h == null) {
+                        a.move(0, 6, 9); // in both arms before them
+                    }
+                }
+                case HAFT -> fist(ACTOR.hand(look, a, false), t);
+                default -> {
+                    ACTOR.hand(look, a, false);
+                    a.stand(a.x, a.y, a.z, s.yaw, Look.UNIT * look.tall);
+                    if (t.grip() == Things.Grip.PALM) {
+                        a.move(0, 1.4f, 1);
+                    }
+                }
+            }
+            stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f + t.reach());
+        }
+        hang(stage, ACTOR, look, hooks, s.step, s.pace, lod, x, y, z, open);
+    }
+
+    /** What hangs on somebody: at their hips, and what is long across their back; outside whatever they wear. */
+    static void hang(Stage stage, Actor actor, Look look, List<Item> hooks, float step, float pace, int lod, float x, float y, float z, float open) {
+        Kind over = look.outfit == null ? null : look.outfit.body;
+        int hip = 0;
+        int back = 2;
+        for (Item i : hooks) {
+            Things.Thing t = Things.of(i.kind());
+            boolean longer = t.reach() > 0.4f;
+            if (longer ? back > 3 : hip > 1) {
+                continue;
+            }
+            float[] p = HOOKS[longer ? back++ : hip++];
+            Affine a = ONE[0].set(actor.at[longer ? WAIST : HIPS]).move(p[0] + (longer ? 0 : Math.signum(p[0]) * Clothes.out(over, p[0] > 0 ? 1 : -1)), p[1] - (longer ? 30 : 28), p[2] - (longer ? Clothes.behind(over) : 0));
+            float swing = pace * 0.22f * (float) Math.sin(step * 2 + hip);
+            if (t.grip() == Things.Grip.HAFT) {
+                // Head down at the hip, head up across the back.
+                a.pitch(longer ? 0 : swing);
+                if (t.upright()) {
+                    a.roll(longer ? (p[0] > 0 ? 0.5f : -0.5f) : (float) Math.PI);
+                } else {
+                    a.pitch((float) Math.PI / 2 + (longer ? 0.5f : 0.15f));
+                }
+            } else {
+                a.pitch(swing).turn(p[0] > 0 ? 1.57f : -1.57f);
+                float[] g = t.figure().pivot(0);
+                a.move(0, g[1] - t.y1(), 0);
+            }
+            stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f);
+        }
+    }
+
+    /** Turns something with a handle so that it stands out of the fist. */
+    private static void fist(Affine a, Things.Thing t) {
+        a.pitch(0.35f);
+        if (t.upright()) {
+            a.pitch((float) Math.PI / 2);
+        }
+    }
+
+    /**
+     * Shows their own arms and what they hold, as they see them.
+     *
+     * @param yaw   which way they look, radians; {@code pitch} up is positive
+     * @param side  how far the view sways to the right, and {@code up} up, in blocks, with their walk
+     * @param blow  how far through a blow, 0 to 1, or -1
+     * @param chest how far something is held to the chest
+     * @param close how far it is held up to look at, turned by {@code turned}
+     */
+    public void arms(Stage stage, Item hand, float yaw, float pitch, float side, float up, float blow, float chest, float close, float turned, float open) {
+        if (body == null) {
+            return;
+        }
+        boolean arms = hand != null && Things.of(hand.kind()).grip() == Things.Grip.ARMS;
+        if (hand == null && blow < 0 && chest <= 0) {
+            return;
+        }
+        // Where the right hand is: to the left, up and ahead of the eyes, in blocks.
+        float px = -0.25f - side;
+        float py = -0.27f + up;
+        float pz = 0.5f;
+        if (hand != null && Things.of(hand.kind()).grip() == Things.Grip.HANG) {
+            px += 0.02f;
+            py += 0.22f;
+            pz += 0.14f;
+        }
+        if (blow >= 0 && blow < 1) {
+            float back = blow < 0.35f ? ease(blow / 0.35f) : 1 - ease((blow - 0.35f) / 0.18f);
+            float on = blow < 0.35f ? 0 : blow < 0.53f ? ease((blow - 0.35f) / 0.18f) : 1 - ease((blow - 0.53f) / 0.47f);
+            px += -0.1f * back + 0.2f * on;
+            py += 0.24f * back - 0.02f * on;
+            pz += -0.14f * back + 0.2f * on;
+        }
+        px += (0.02f - px) * chest;
+        py += (-0.3f - py) * chest;
+        pz += (0.4f - pz) * chest;
+        Affine right = TWO[1];
+        Affine left = TWO[0];
+        reach(right, yaw, pitch, -0.36f, -0.6f, 0.1f, px, py, pz, -1);
+        if (arms || chest > 0) {
+            reach(left, yaw, pitch, 0.36f, -0.6f, 0.1f, arms ? 0.2f : px + 0.1f, arms ? -0.36f : py, pz, 1);
+        } else {
+            left.stand(0, -5, 0, 0, 0);
+        }
+        if (arms) {
+            reach(right, yaw, pitch, -0.36f, -0.6f, 0.1f, -0.2f, -0.36f, pz, -1);
+        }
+        if (close < 0.5f) {
+            stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+        }
+        if (hand == null) {
+            return;
+        }
+        Things.Thing t = Things.of(hand.kind());
+        Affine a = ONE[0];
+        if (close > 0) {
+            float[] p = at(yaw, pitch, 0, -0.01f, 0.52f);
+            // What lies flat is tipped up to be seen from above.
+            double[] size = t.size();
+            t.float_(a, p[0], p[1], p[2], yaw + (float) Math.PI + turned, size[1] < size[0] * 0.6 ? 0.9f : 0.25f, Math.min(1.2f, 0.17f / t.reach()));
+        } else if (arms) {
+            float[] p = at(yaw, pitch, 0, -0.42f, 0.72f);
+            t.float_(a, p[0], p[1], p[2], yaw, 0, Math.min(1, 0.42f / t.reach()));
+        } else {
+            a.set(right).move(-0.8f, -10.2f, 1.6f);
+            if (t.grip() == Things.Grip.HAFT) {
+                fist(a, t);
+            } else {
+                a.stand(a.x, a.y, a.z, yaw, Look.UNIT);
+                if (t.grip() == Things.Grip.PALM) {
+                    a.move(0, 1.4f, 1);
+                }
+            }
+        }
+        stage.add(t.figure(), t.figure().colours(), 0, ONE, open, 0, 0, 0, 1.5f + t.reach());
+    }
+
+    /** A point so far to the left, up and ahead of the eyes, from them. */
+    private static float[] at(float yaw, float pitch, float left, float up, float ahead) {
+        float cy = (float) Math.cos(yaw);
+        float sy = (float) Math.sin(yaw);
+        float cp = (float) Math.cos(pitch);
+        float sp = (float) Math.sin(pitch);
+        return new float[]{cy * cp * ahead - cy * sp * up + sy * left, sp * ahead + cp * up, sy * cp * ahead - sy * sp * up - cy * left};
+    }
+
+    /** A forearm from an elbow to a hand, both given as {@link #at} takes them. */
+    private static void reach(Affine a, float yaw, float pitch, float ex, float ey, float ez, float hx, float hy, float hz, int s) {
+        float[] e = at(yaw, pitch, ex, ey, ez);
+        a.stand(e[0], e[1], e[2], yaw, Look.UNIT).pitch(-pitch);
+        float dx = hx - ex;
+        float dy = hy - ey;
+        float dz = hz - ez;
+        float n = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        float ux = s * 0.8f;
+        float uy = -10.2f;
+        float uz = 1.6f;
+        float m = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
+        // The arm is as long as it is: the hand comes to its place, wherever that puts the elbow.
+        float along = n - m * Look.UNIT;
+        a.move(dx / n * along / Look.UNIT, dy / n * along / Look.UNIT, dz / n * along / Look.UNIT);
+        a.swing(ux / m, uy / m, uz / m, dx / n, dy / n, dz / n);
+    }
+
+    private static float ease(float t) {
+        t = Math.clamp(t, 0f, 1f);
+        return t * t * (3 - 2 * t);
+    }
+}

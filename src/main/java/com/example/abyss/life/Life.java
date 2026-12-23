@@ -1,6 +1,8 @@
 package com.example.abyss.life;
 
 import com.badlogic.gdx.math.Vector3;
+import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
 import com.example.abyss.life.Actor.Doing;
 import com.example.abyss.model.FineModel;
 import com.example.abyss.render.ModelRenderer;
@@ -42,12 +44,15 @@ public final class Life {
     private final Decks decks = new Decks(movers);
     private final Map<Mover, Map<FineModel, ModelRenderer.Instance>> drawn = new IdentityHashMap<>();
     private final Mover.Pose pose = new Mover.Pose();
+    private final Affine[] arrow = {new Affine()};
     private volatile Made made;
     private volatile RuntimeException failed;
 
     /** What the thread makes. */
-    private record Made(List<Person> people, Wild wild, List<String> lost) {
+    private record Made(List<Person> people, Wild wild, List<String> lost, Piles piles, TownMap map) {
     }
+
+    private Folk folk;
 
     public Life(long seed) {
         this.seed = seed;
@@ -62,6 +67,7 @@ public final class Life {
             Wild wild = new Wild(seed, cast.map, cast.tied);
             // The shapes of all that moves: worked out here, not in the frame that first shows them.
             Beasts.all();
+            Things.all();
             Mover.Pose at = new Mover.Pose();
             for (Mover m : all) {
                 for (int t = 0; t < 3600; t += 6) {
@@ -72,7 +78,8 @@ public final class Life {
                 }
             }
             movers.addAll(all);
-            made = new Made(List.copyOf(cast.people), wild, List.copyOf(cast.lost));
+            List<Person> people = List.copyOf(cast.people);
+            made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map);
         } catch (RuntimeException e) {
             failed = e;
         }
@@ -101,6 +108,14 @@ public final class Life {
             throw new IllegalStateException("nobody lives here", failed);
         }
         return made != null;
+    }
+
+    /** The people as they answer to what is done to them, in the world they live in; null until everybody is there. Always the same one. */
+    public Folk folk(World world) {
+        if (folk == null && ready()) {
+            folk = new Folk(world, made.people, made.piles, made.map, seed);
+        }
+        return folk;
     }
 
     /** What moves and can be stood on, together with some other moving ground. */
@@ -138,13 +153,18 @@ public final class Life {
      * @param px      the player's feet
      */
     public void frame(World world, Vector3 camera, List<ModelRenderer.Instance> models, double time, double age, float dt, double px, double py, double pz) {
+        frame(world, camera, models, time, age, dt, px, py, pz, 1);
+    }
+
+    /** @param alpha how far between the last tick and this one those are who are off their day */
+    public void frame(World world, Vector3 camera, List<ModelRenderer.Instance> models, double time, double age, float dt, double px, double py, double pz, float alpha) {
         stage.clear();
         models.clear();
         if (!ready() || camera.y < DEEPEST) {
             return;
         }
         // Their days are longer than the clock's hour.
-        double t = Math.rint((age - time) / 3600) * 3600 + time;
+        double t = days(time, age);
         for (Mover m : movers) {
             m.past(t - time);
             pose.tilt = 0;
@@ -160,9 +180,21 @@ public final class Life {
             }
         }
         for (Person p : made.people) {
-            person(p, world, camera, t, dt, px, py, pz);
+            if (p.off()) {
+                astray(p, world, camera, alpha, dt, px, py, pz);
+            } else {
+                person(p, world, camera, t, dt, px, py, pz);
+            }
+        }
+        if (folk != null) {
+            arrows(camera, dt);
         }
         made.wild.frame(world, stage, camera, t, dt, px, py, pz);
+    }
+
+    /** The time everybody's day goes by, out of the clock that starts over every hour and the world's age. */
+    public static double days(double time, double age) {
+        return Math.rint((age - time) / 3600) * 3600 + time;
     }
 
     private ModelRenderer.Instance instance(Mover m) {
@@ -180,6 +212,17 @@ public final class Life {
 
     private void person(Person p, World world, Vector3 camera, double t, float dt, double px, double py, double pz) {
         p.doings.at(t - p.late, moment);
+        if (p.lacks != null && moment.held == p.lacks) {
+            moment.held = null;
+        }
+        if (p.strayed > 0) {
+            // Back from somewhere: the last step into where they should be.
+            float s = p.strayed * p.strayed * (3 - 2 * p.strayed);
+            moment.x += p.strayX * s;
+            moment.y += p.strayY * s;
+            moment.z += p.strayZ * s;
+            p.strayed = Math.max(0, p.strayed - dt * 1.6f);
+        }
         float x = (float) (moment.x - camera.x);
         float z = (float) (moment.z - camera.z);
         float y = (float) (moment.y - camera.y);
@@ -196,6 +239,9 @@ public final class Life {
             p.late = Math.max(0, p.late - dt * 0.08);
             // Somebody in the way is waited for, a while.
             boolean blocked = moment.doing == Doing.WALK && here && away < 1.3 && tx * Math.cos(moment.yaw) + tz * Math.sin(moment.yaw) > 0.25 && p.held < 8;
+            if (p.talk != null && !blocked) {
+                p.late += dt; // who sits stays sitting while they talk
+            }
             p.held = blocked ? p.held + dt : Math.max(0, p.held - dt * 0.5f);
             if (blocked) {
                 p.late += dt;
@@ -223,11 +269,54 @@ public final class Life {
             y += settled(world, moment.x, moment.y, moment.z);
         }
         actor.pose(p.look, x, y, z, moment, p.head);
-        stage.add(p.figure, p.colours, d < FINE ? 0 : d < MIDDLE ? 1 : 2, actor.at, p.open, x, y + 0.9f, z, 1.6f);
+        int lod = d < FINE ? 0 : d < MIDDLE ? 1 : 2;
+        stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
+        if (d < 70 && !p.look.hooks.isEmpty()) {
+            Puppet.hang(stage, actor, p.look, p.look.hooks, moment.step, moment.doing == Doing.WALK ? moment.pace : 0, lod, x, y, z, p.open);
+        }
     }
 
-    /** Less under a roof. */
-    private static float open(World world, double x, double y, double z) {
+    /** Somebody who is off their day: where the last ticks have put them. */
+    private void astray(Person p, World world, Vector3 camera, float alpha, float dt, double px, double py, double pz) {
+        Soul s = p.soul;
+        double wx = s.wasX + (s.x - s.wasX) * alpha;
+        double wy = s.wasY + (s.y - s.wasY) * alpha;
+        double wz = s.wasZ + (s.z - s.wasZ) * alpha;
+        float x = (float) (wx - camera.x);
+        float y = (float) (wy - camera.y);
+        float z = (float) (wz - camera.z);
+        float d = (float) Math.sqrt(x * x + y * y + z * z);
+        if (d > SEEN || wy < -9000) {
+            return;
+        }
+        if (p.seen-- <= 0) {
+            p.seen = dt > 0 ? 20 : 0;
+            p.open = open(world, wx, wy, wz);
+        }
+        s.stance.yaw = (float) (s.wasYaw + Math.IEEEremainder(s.yaw - s.wasYaw, 2 * Math.PI) * alpha);
+        Item hand = s.mode == Soul.Mode.DEAD || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
+                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && s.weapon != null ? new Item(s.weapon)
+                : s.carried == null ? null : new Item(Things.kind(s.carried));
+        List<Item> hooks = p.hooks;
+        if (hand != null && s.weapon == hand.kind() && !hooks.isEmpty()) {
+            hooks = hooks.stream().filter(i -> i.kind() != s.weapon).toList(); // it is in their hand now
+        }
+        Puppet.put(stage, p.look, p.figure, p.colours, s.stance, hand, d < 70 ? hooks : List.of(), d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y, z, p.open);
+    }
+
+    private void arrows(Vector3 camera, float dt) {
+        for (Folk.Arrow a : folk.arrows) {
+            Things.Thing t = Things.of(Kind.ARROW);
+            float x = (float) (a.x - camera.x);
+            float y = (float) (a.y - camera.y);
+            float z = (float) (a.z - camera.z);
+            arrow[0].stand(x, y, z, (float) Math.atan2(a.vz, a.vx), Look.UNIT * 1.6f).pitch((float) -Math.atan2(a.vy, Math.hypot(a.vx, a.vz)));
+            stage.add(t.figure(), t.figure().colours(), 0, arrow, 1, x, y, z, 1);
+        }
+    }
+
+    /** How open the sky is over a place, as people and things are lit: less under a roof. */
+    public static float open(World world, double x, double y, double z) {
         int bx = (int) Math.floor(x);
         int by = (int) Math.floor(y);
         int bz = (int) Math.floor(z);

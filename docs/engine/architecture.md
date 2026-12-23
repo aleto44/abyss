@@ -14,9 +14,10 @@ engine rebuild are in [`performance.md`](performance.md).
    filled by `core/GameCommands`, which also give the suggestions listed while typing) act on the player and settings; `/tp <layer>` goes to a fixed
    arrival spot per layer (`GameCommands.ARRIVALS`).
 2. **Tick** at a fixed 60 Hz (`Air.tick`, the world's clock, then `Player.tick`, then `Body.tick`
-   for each model put down); the camera and the models interpolate between ticks, and the world
+   for each model put down, then `Play.tick`: things that fall, the town's people who are off their day, repairs); the camera and the models interpolate between ticks, and the world
    is drawn at the same in-between time (`Air.frame`). Models turn to face the player.
-3. **Raycast** for the targeted block, then mine (LMB) or place (RMB). Water let loose by an edit
+3. **Hands** (`core/PlayMode`, `play/`): what is looked at, and what the keys and buttons do with it. With H they are for
+   blocks instead: raycast for the targeted block, then mine (LMB) or place (RMB). Water let loose by an edit
    flows a step every 0.2 s (`world/water/WaterFlow`) and sleeps once it settles.
    What is due grows back (`world/edit/Regrowth`, see [`regrowth.md`](regrowth.md)), what a
    power threw into the air moves on (`world/power/Powers`), and the world is saved every minute.
@@ -50,9 +51,10 @@ com.example.abyss
 │   ├── AbyssGame            owns everything below and runs the frame
 │   ├── FlythroughBenchmark  scripted descent that prints frame-time percentiles
 │   ├── GameCommands         the console's commands and /tp's arrival spot per layer
-│   ├── PlayerFigure         the player's stand-in in third person: five posed models
+│   ├── PlayMode             playing with hands: keys to play/, what is drawn of it, what is saved
 │   ├── WorldSaver           loads the world being played and keeps it saved
-│   └── ViewCapture          renders fixed views to PNG once loaded, compares with a baseline
+│   ├── ViewCapture          renders fixed views to PNG once loaded, compares with a baseline
+│   └── TownScenes           scenes with people in them for ViewCapture, played out before the picture
 ├── engine/
 │   ├── jobs/JobSystem       one worker pool, one priority queue, cancellable jobs
 │   └── profile/             FrameProfiler (CPU scopes, frame history), GpuTimer
@@ -107,9 +109,15 @@ com.example.abyss
 │   ├── SteamRenderer        steam off the Boiler's vents, the eruption, the geyser, sea mist: tiny cubes
 │   ├── RaftRenderer         Oceania's floating logs as models riding the waves, built from shared pieces
 │   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
-├── life/                    who lives on the island and what they move (Life runs it; see below)
-├── entity/                  Body (AABB physics, gravity), Player, Swimming (water's surface over a body),
-│                            Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
+├── item/                    Kind (every kind of thing), Item, Bag, Belongings (what a player has and is), Numbers (prices,
+│                            strength, how much the town puts up with), Finds (where artifacts lie), Lying and Loose (what
+│                            was dropped), Device (what was set up in the world); see below
+├── play/                    Play (what a player does with things), Town (a player and the town), Shop, Fill (what is in
+│                            chests and on tables), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
+│                            to them (Folk); see below
+├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
+│                            surface over a body), Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
 ├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)
 └── debug/                   DebugOverlay (F3), EngineBenchmark (./gradlew bench)
 ```
@@ -280,7 +288,7 @@ com.example.abyss
   terrain) into all of the sun's; transparent blocks and plants cast none. The shader takes the first cascade that
   holds a point, pushes it off its face by a texel and a half, and averages four filtered taps
   for a soft edge; the last cascade fades out towards its edge. The pass runs before the scene
-  target is bound, with OpenGL's default depth range. G turns shadows off.
+  target is bound, with OpenGL's default depth range. K turns shadows off.
 - **Openness**: the sun's and the shaft's light are also scaled by how much open space each
   corner of a near face can see, so light gets into caves logically: a cave mouth facing the
   shaft is lit, the light fades as the cave goes in, and a closed pocket is nearly black (3%)
@@ -366,6 +374,62 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
 - `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, a seat under whoever sits, every pile on something and in nothing, brought to and taken from, everybody of the supply chains there, the ships afloat and clear of the
   jetty, the ropeway's crates and the carts through nothing solid, whoever hammers, cuts, scrubs or turns with something there to do it to,
   carters between their shafts in the fourth hour as in the first, and a player who rides each car down.
+
+### When something happens to them (`life/Folk`)
+
+A timetable can't be argued with, but people can be spoken to, robbed, hit and killed. Both hold because what happened is a thin
+layer over the timetable, not a replacement for it.
+
+- **Off their day.** Whoever is spoken to, frightened, hit or called gets a `Soul`: a place, a mode (`TALK`, `FLEE`, `HIDE`, `CHASE`,
+  `YIELD`, `WORK`, ...) and a `Stance`, and is moved step by step from then on, over the blocks that are really there. When it is over they
+  walk back to where their timetable has them by now, and the `Soul` is dropped. Everybody else is still a lookup by the clock, and what
+  isn't touched costs nothing and isn't saved.
+- **The dead** keep the time they died (`Person.died`). Their body lies 700 s, then they are gone, and after two days
+  somebody new does their work.
+- **Long ways** are found on a thread of their own through the world as it was built (`Ways`); what was dug since is seen on
+  getting there (`Folk.along`). Where nobody is near and no blocks are loaded people go on by the way's own height.
+- **Piles that were upset** (`Piles`). As long as everybody does their part, how much lies in a `Stock` is a function of time. When somebody takes from one,
+  or whoever should bring something doesn't come, that pile is counted by hand: each time somebody would put something down or pick
+  something up, it is looked at whether they are there and have it. Who finds nothing goes on with empty hands and says so, so what is missing goes missing
+  further on: no flour, no bread. A pile that is again as it should be is let go.
+- **Visitors.** Nothing here knows "the player": a `Visitor` is somebody not of the island, with a place, a look and a strength (`might`), and
+  the town has one `Standing` for each ([multiplayer rules](../game/multiplayer.md#rules-until-then)).
+- **What the town knows** is what somebody saw and lived to tell: witnesses within 30 blocks and in sight, or 11 by ear. A crime only its victim saw
+  is known once they have got away (`Person.told`).
+- **Guards** (`Guards`) are people with a round like everybody else. Called, they come from 130 blocks, 260 when somebody is hunted.
+- **Repairs** (`Repairs`). What is broken is what `WorldEdits` says differs from the world as generated, inside a building's box: 7 blocks round its
+  walls, 12 under and 60 over. So nothing about it is saved, and it comes out the same after loading. The plan is the generated chunk, made on a thread of its own.
+  45 s after the damage up to 6 people a building, 18 in all, leave their work for it. They fetch stone and boards from the
+  town's piles, or cut them at the quarry and the sawmill if the piles are empty, and set the nearest block that is missing low
+  down and has something to stand on. With nobody within 130 blocks it goes on by the clock, a block every 7 s, and uses up as much.
+  Regrowth stays off that ground (`Regrowth.keepOff`), and a block put back is forgotten as an edit (`World.restore`).
+- `TownTest` plays it: talking and buying, a chest, a thief fined, a killer brought down, a town that gives in, a house blown up and put
+  back to the last block, and all of it saved and loaded.
+
+## Things and hands (`item/`, `play/`)
+
+What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and [`inventory_and_ui.md`](../game/inventory_and_ui.md#built).
+
+- **One kind of thing for all.** An `Item` is a `Kind`, a number and whose it is. Players, people, chests and the ground
+  hold the same ones, in the same `Bag`. What somebody of the town is seen carrying is taken from them as that item.
+- **A bag is a grid** (`Bag`): each thing is a `Place`, its upper left slot and whether it lies turned. Its size in slots is the kind's (`Kind.wide`, `high`), and `stack` says how many
+  small ones lie in the same slots as one `Item` with a count. What is put in by the game rather than by hand (an old save, what somebody gives) and finds no room goes in a row under the last, from where it can
+  only come out, so nothing is ever lost. Money is a number in the purse. A save from before there were slots is packed anew (`Belongings.read`).
+- **What is open hangs round the player.** `Spread` lays it out flat, in slots from the player's middle, and knows nothing of places. `Hang` puts that into the world: a wing to either side, turned in by 16°,
+  upright until one looks up or down by more than 24°. It is drawn as if it were where they stand, but as much smaller right before the camera, where no wall can be. A slot is a 30th of the screen's height
+  there (`Spread.down`). `AbyssGame.pointer` lets go of the mouse while anything is open, `Hang.point` says which slot it is on and `Play.mouse` does the rest. The things in the slots are the same models as anywhere. `PlayView.plates`
+  draws the slots after the scene. They cast no shadows. What lies in them is lit at least a little of its own (`Stage.light`), or nothing could be told apart deep down.
+- **What the pointer carries** is `Belongings.lifted`, apart from the hands, with where it came from (`Play.Origin`). Closing puts it back there, or wherever there is room, or on the ground. A save puts it in the bag.
+- **What was never touched isn't kept.** Where artifacts lie (`Finds`), what is in a chest and on a table (`Fill`) and in somebody's pockets
+  (`Pockets`) comes from the seed and the place. Saved is only what was opened, taken or sold.
+- **Finds** go by cells of 96 × 64 × 96 blocks. A hash says whether a cell has one and which; the first floor found in it says where. They are worked out on a
+  thread of their own for cells near the player, and not while passing faster than 90 blocks a second.
+- **What lasts goes through `Play`**, with who did it, never straight from a click: later those calls become requests to a host. `PlayView`
+  only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `town`).
+- **Loose things** (`Loose`) are bodies that sleep once they lie still and are woken by a change of the blocks near them.
+- **How people and things look** (`Things`, `Outfit`, `Delver`, `Puppet`). The delver of the workshop in 1/48 blocks: helmet, coat and pack over the
+  body of a `Look`, then each augment as far as it has grown in, 16 steps, then what is worn over all that (`Clothes`), which leaves out what would stick through it. A body is made anew on a thread of its own when a step
+  is passed or something is put on. The player in third person, their own arms, other delvers and people off their day all go through `Puppet`.
 
 ## Distant terrain (`world/lod`, `render/LodMeshes`)
 
@@ -482,11 +546,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   log it eases to the feet at 10 a second (steps up glide; the landing dip is first person only). A
   camera tied to the feet rose and fell with every hop, which looking down read as a zoom on each
   landing. Blocks are still aimed from the eyes.
-- The player's stand-in (`PlayerFigure`) is a delver of five models (`Models.delverBody`, two
-  `delverLeg`s, two `delverArm`s) at 1.8 / 16 blocks a cube, 16 cubes tall like the player, lit and
-  shadowed like any model. It stands at the player's feet facing their yaw, and the legs and arms
-  tilt about the hips and shoulders with the stride (legs up to 32°, arms 26°, each arm with the
-  opposite leg). Captured `THIRD` views stand the same figure, still.
+- What the player looks like in third person, and their arms in first, is a figure like any other in `life/`, posed by what they are
+  doing (`Puppet`; [above](#things-and-hands-item-play)).
+- What artifacts let a body do besides (glide, cling, climb a rope, stream through a wall) is set in `Gifts` before each tick by whoever keeps the
+  player's things; `Player` only moves by it.
 - Walking into a one-block step lifts the body onto it (the move is retried one block higher,
   then settled back down), so slopes and ramps need no jumping. `stepOffset` lowers the camera by
   the lift and eases it back over about a tenth of a second.

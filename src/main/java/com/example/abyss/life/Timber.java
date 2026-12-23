@@ -194,6 +194,7 @@ final class Timber {
             }
         }
         double high = Double.isNaN(over) ? 3.25 : over;
+        double ground = yard.y(); // not the field: what the sawyers' days hold on to stays for good, and this holds all the ways there are
         movers.add(new PitSaw(blade[0], yard.y(), blade[1], yaw, high));
         for (int k = 0; k < 2; k++) {
             boolean up = k == 0;
@@ -203,7 +204,7 @@ final class Timber {
                 Doing saws = up ? Doing.SAW_OVER : Doing.SAW_UNDER;
                 Doing rests = up ? Doing.LOOK_OUT : Doing.STAND;
                 out.x = up ? top[0] : foot[0];
-                out.y = yard.y() + (up ? high : 0);
+                out.y = ground + (up ? high : 0);
                 out.z = up ? top[1] : foot[1];
                 out.yaw = up ? yaw : yaw + Math.PI;
                 out.held = null;

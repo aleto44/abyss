@@ -16,19 +16,22 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
  * A saved world in one gzipped file: the seed, the world's age and clock, where the player is,
- * the levels of flowing water, every edit, what was left lying about, and rubble still in the air. The terrain itself isn't saved: the seed makes
+ * the levels of flowing water, every edit, what was left lying about, rubble still in the air, and named sections for whoever
+ * else has something to keep: a player's things are one, apart from the world's. The terrain itself isn't saved: the seed makes
  * it again.
  */
 public final class SaveFile {
 
     private static final int MAGIC = 0x41425953; // "ABYS"
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     /** Everything in a save besides the edits and the water. */
     public record State(long seed, double age, float clock, double x, double y, double z,
@@ -37,7 +40,7 @@ public final class SaveFile {
 
     /** What {@link #read} gives back. {@code water} maps {@code WaterFlow}'s packed blocks to levels. */
     public record Loaded(State state, WorldEdits edits, LongMap<Integer> water, List<Lying> lying,
-                         List<Falling> falling) {
+                         List<Falling> falling, Map<String, byte[]> sections) {
     }
 
     /** Something left lying in the world: where, turned which way, and the world's age when it came to rest. */
@@ -56,6 +59,12 @@ public final class SaveFile {
     /** The save's bytes, before compression. Main thread: it reads the live edits. */
     public static byte[] encode(State s, WorldEdits edits, LongMap<Integer> water, List<Lying> lying,
                                 List<Falling> falling) {
+        return encode(s, edits, water, lying, falling, Map.of());
+    }
+
+    /** With {@code sections}, by name: what they hold is the business of whoever wrote them. */
+    public static byte[] encode(State s, WorldEdits edits, LongMap<Integer> water, List<Lying> lying,
+                                List<Falling> falling, Map<String, byte[]> sections) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream(64 + edits.size() * 12);
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeInt(MAGIC);
@@ -115,6 +124,12 @@ public final class SaveFile {
                 out.writeFloat(f.age);
                 out.writeFloat(f.hangs);
                 out.writeDouble(f.time);
+            }
+            out.writeInt(sections.size());
+            for (Map.Entry<String, byte[]> e : sections.entrySet()) {
+                out.writeUTF(e.getKey());
+                out.writeInt(e.getValue().length);
+                out.write(e.getValue());
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e); // memory doesn't fail
@@ -182,7 +197,12 @@ public final class SaveFile {
                         in.readDouble(), in.readDouble(), in.readByte(), in.readInt(), in.readFloat(),
                         in.readFloat(), in.readFloat(), in.readDouble()));
             }
-            return new Loaded(state, edits, water, lying, falling);
+            Map<String, byte[]> sections = new LinkedHashMap<>();
+            for (int n = version < 4 ? 0 : in.readInt(); n > 0; n--) {
+                String name = in.readUTF();
+                sections.put(name, in.readNBytes(in.readInt()));
+            }
+            return new Loaded(state, edits, water, lying, falling, sections);
         }
     }
 }

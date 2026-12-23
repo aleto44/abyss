@@ -9,12 +9,12 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`roadmap.md`](game/roadmap.md) | Where we are, the design workshops still open, and the phases in build order |
 | | [`modes_and_death.md`](game/modes_and_death.md) | The three modes, what death takes in each, reviving a friend, sharing knowledge |
 | | [`multiplayer.md`](game/multiplayer.md) | The multiplayer roadmap: what the host decides, what the code needs first, the order to build it |
-| | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, and the ideas so far |
+| | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and the ideas so far |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
 | | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, and the shelters people built there (proposals) |
-| | [`town.md`](game/town.md) | The town and the port: what stands where and why, the town hall, the people (proposals) |
+| | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
-| | [`inventory_and_ui.md`](game/inventory_and_ui.md) | Physical backpack inventory, encumbrance, diegetic UI |
+| | [`inventory_and_ui.md`](game/inventory_and_ui.md) | The bag and its slots, what is worn, diegetic UI |
 | `engine/` | [`architecture.md`](engine/architecture.md) | How the engine works: frame, packages, data formats, streaming, rendering, distant terrain, player, rules |
 | | [`world_generation.md`](engine/world_generation.md) | The generators: one per layer, what each builds, writing a new one |
 | | [`water.md`](engine/water.md) | Sea, still water, brine and falling water, the pit's waterfalls, and the plan for water that moves |
@@ -23,5 +23,5 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`performance.md`](engine/performance.md) | Measured numbers, what the engine refactor fixed, open performance work |
 | | [`checking.md`](engine/checking.md) | Tests, benchmarks, terrain slices, headless picture and pop-in checks, and which run where |
 
-Game documents are design intent: little of them is built yet. Engine documents describe the
+Game documents are design intent; each says what of it is built. Engine documents describe the
 code as it is; update them in the same change as the code.

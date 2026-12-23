@@ -3,13 +3,14 @@
 A voxel survival and adventure game, inspired by Made in Abyss, about going down a vast vertical
 abyss and coming back up with what you found. The world's story, its layers and where artifacts
 come from are in [`lore.md`](lore.md); the build order and the open design questions (the
-workshops) are in [`roadmap.md`](roadmap.md). Design intent: little of this is built yet.
+workshops) are in [`roadmap.md`](roadmap.md), which also says how much of it is built.
 
 ## The pillars
 
 - **Survival and adventure, not monster fighting.** The main threat is the abyss itself: falls,
   heat, getting lost or stuck, running out of what you carried. Creatures are part of an ecology,
-  mostly to be understood, avoided or used; a fight is a costly last resort.
+  mostly to be understood, avoided or used; a fight is a costly last resort. People can be fought, robbed and killed too: nothing
+  stops you, but the town answers ([`town.md`](town.md#crossing-the-town)), and it is where you sell, buy and hear things.
 - **Progression comes from the world, not from stats.** No XP, no levels. Places out of reach and
   conditions you can't survive hold you back; artifacts brought back up open them. A good find
   speeds you up, a lost one sets you back.

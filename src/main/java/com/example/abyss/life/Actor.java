@@ -127,6 +127,121 @@ final class Actor {
         hold(look, m.held);
     }
 
+    /** As {@link #pose}, for somebody who moves by themselves. */
+    void free(Look look, float x, float y, float z, Stance s) {
+        rest(look);
+        if (s.doing != null) {
+            want(look, s.doing, s.t, s.step, s.pace, null);
+        } else if (s.pace > 0.02f) {
+            walk(s.step, s.pace);
+        } else {
+            stand(Doing.STAND, s.t);
+            this.look = 0;
+        }
+        switch (s.way) {
+            case AIR -> {
+                set(left, 11.5f, 30, 4);
+                set(right, -11.5f, 30, 4);
+                set(footL, 3.8f, 5, 4);
+                set(footR, -3.8f, 3.4f, -4);
+            }
+            case CLIMB, CLING -> {
+                boolean wall = s.way == Stance.Way.CLING;
+                float a = sin(s.step);
+                set(left, wall ? 8 : 1, 51 + 6 * a, wall ? 8.5f : 7);
+                set(right, wall ? -8 : -1, 51 - 6 * a, wall ? 8.5f : 7);
+                set(footL, 4, 9 - 4 * a, 6);
+                set(footR, -4, 9 + 4 * a, 6);
+                bend = wall ? 0.05f : 0.1f;
+                nod = -0.2f;
+            }
+            case GLIDE -> {
+                float flap = 0.6f * sin(s.t * 5);
+                set(left, 21, 45 + flap, -1);
+                set(right, -21, 45 + flap, -1);
+                set(footL, 3, 5, -9);
+                set(footR, -3, 5.6f, -11);
+                bend = 0.85f;
+                nod = -0.7f;
+            }
+            case SWIM -> {
+                float a = s.t * 2.4f;
+                set(left, 9 + 5 * sin(a), 41 + 3 * cos(a), 10 - 4 * sin(a));
+                set(right, -9 - 5 * sin(a), 41 + 3 * cos(a), 10 - 4 * sin(a));
+                set(footL, 4, 4 + 2 * sin(a), -5 + 3 * cos(a));
+                set(footR, -4, 4 - 2 * sin(a), -5 - 3 * cos(a));
+                bend = 0.35f;
+                nod = -0.25f;
+            }
+            case YIELD -> {
+                set(left, 9.5f, 56 + 0.5f * sin(s.t * 6), 4);
+                set(right, -9.5f, 56 + 0.5f * sin(s.t * 6 + 1), 4);
+                nod = 0.18f;
+                bend = 0.05f;
+            }
+            case COWER -> {
+                drop = 12;
+                bend = 0.7f;
+                nod = 0.5f;
+                set(left, 4, 49 + 0.6f * sin(s.t * 13), 5);
+                set(right, -4, 49 + 0.6f * sin(s.t * 13 + 1), 5);
+                set(footR, -4.5f, 3, -4);
+                set(footL, 4.5f, 3, 4);
+            }
+            default -> {
+            }
+        }
+        Look.Held load = s.hand == null || Things.of(s.hand).grip() != Things.Grip.ARMS ? null : Things.held(s.hand);
+        Things.Grip grip = s.hand == null ? null : Things.of(s.hand).grip();
+        if (load != null) {
+            carry(load, s.pace > 0.02f ? Doing.WALK : Doing.STAND, s.t);
+        } else if (grip != null && s.way != Stance.Way.CLIMB && s.way != Stance.Way.CLING && s.way != Stance.Way.GLIDE) {
+            switch (grip) {
+                case HANG -> set(right, -10, 37, 9.5f);
+                case PALM -> set(right, -6.4f, 34, 10);
+                case HAFT -> set(right, -9.4f, 30, 8 + right[2] * 0.25f);
+                case ARMS -> {
+                    set(left, 6, 31, 10.6f);
+                    set(right, -6, 31, 10.6f);
+                }
+            }
+        }
+        if (s.blow >= 0 && s.blow < 1) {
+            // Back over the shoulder, then through and down.
+            float back = s.blow < 0.35f ? ease(s.blow / 0.35f) : 1 - ease((s.blow - 0.35f) / 0.18f);
+            float after = s.blow < 0.53f ? 0 : ease((s.blow - 0.53f) / 0.47f);
+            float hx = -8 - 3 * back + 3 * (1 - back) * (1 - after);
+            float hy = 34 + 19 * back;
+            float hz = 14 - 13 * back;
+            set(right, hx + (right[0] - hx) * after, hy + (right[1] - hy) * after, hz + (right[2] - hz) * after);
+            twist -= 0.35f * back - 0.18f * (1 - back) * (1 - after);
+            bend += 0.16f * (1 - back) * (1 - after);
+        }
+        if (s.chest > 0) {
+            set(right, right[0] + (-1 - right[0]) * s.chest, right[1] + (38 - right[1]) * s.chest, right[2] + (7 - right[2]) * s.chest);
+            set(left, left[0] + (3 - left[0]) * s.chest, left[1] + (38 - left[1]) * s.chest, left[2] + (7 - left[2]) * s.chest);
+            nod += 0.35f * s.chest;
+        }
+        if (s.close > 0) {
+            set(right, right[0] + (-3 - right[0]) * s.close, right[1] + (46 - right[1]) * s.close, right[2] + (11 - right[2]) * s.close);
+        }
+        nod += s.nod;
+        this.look += s.head;
+        fallen = s.fallen;
+        solve(look, x, y, z, s.yaw);
+        fallen = 0;
+        hold(look, null);
+    }
+
+    /** How far over onto their back, while a figure is worked out. */
+    private float fallen;
+
+    /** Turns {@code a} to where something in the right hand (or the left) is held: at the grip, its forward along the fist. */
+    Affine hand(Look l, Affine a, boolean leftHand) {
+        float s = leftHand ? 1 : -1;
+        return a.set(at[leftHand ? ELBOW_L : ELBOW_R]).move(s * (9.4f - 8.6f) * l.wide, 23.8f - 34, 2 - 0.4f);
+    }
+
     /** Puts what is wanted aside, or mixes what was put aside in. */
     private void wants(boolean mix, float into) {
         float[] flat = {bend, twist, lean, drop, nod, look};
@@ -588,7 +703,7 @@ final class Actor {
                 set(left, 13, 43.4f, 0);
                 set(right, -13, 43.4f, 0);
             }
-            case STAFF -> {
+            case STAFF, SPEAR -> {
                 if (doing == Doing.WALK || doing == Doing.STAND || doing == Doing.LISTEN || doing == Doing.LOOK_OUT) {
                     set(left, 10, 33, 8 + left[2] * 0.2f);
                 }
@@ -615,6 +730,10 @@ final class Actor {
     private void solve(Look l, float x, float y, float z, float yaw) {
         Affine root = at[HIPS].stand(x, y, z, yaw, Look.UNIT * l.tall);
         root.move(0, 28 - drop, 0);
+        if (fallen > 0) {
+            // Over backwards, down to lie on the ground.
+            root.move(0, -(24 - drop) * fallen, 0).pitch(-fallen * 1.5f);
+        }
         Affine waist = at[WAIST].set(root).move(0, 2, 0).turn(twist).roll(lean).pitch(bend);
         boolean sits = drop > seated * 0.55f;
         at[SKIRT].set(root);
@@ -632,6 +751,12 @@ final class Actor {
         at[LAP_R].set(at[HIP_R]);
         at[SHIN_R].set(at[KNEE_R]);
         for (int j = LAP_L; j <= SHIN_R && !sits; j++) {
+            at[j].hide();
+        }
+        at[Look.PACK].set(waist);
+        at[Look.CALF_L].set(at[KNEE_L]);
+        at[Look.CALF_R].set(at[KNEE_R]);
+        for (int j = Look.PACK; j <= Look.CALF_R && sits; j++) {
             at[j].hide();
         }
     }
