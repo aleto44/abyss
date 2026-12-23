@@ -481,8 +481,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   18³ voxels; for a distant chunk the middle of `sampleAround`'s), and gets a **border** for each of its six sides:
   - a *lid* where the chunk has rock and the coarser level open space: the rock's face, which
     the chunk's own neighbour data would hide;
-  - a *cap* where the chunk has open space and the coarser level rock: the coarser rock's face,
-    looking into the chunk.
+  - a *cap* where the chunk has open space and the coarser level rock on both sides of the border:
+    the coarser rock's face, looking into the chunk. Where the coarser level is open on the chunk's
+    side it draws that face itself, and gets no cap: two faces in one plane, one fully lit and one
+    dark, flickered over a distant cave's mouth whenever the view turned.
 
   Water standing higher on one side than on the other gets the same, but only on the four sides: a sheet lying on
   its surface would pass for its bed, and the shader would draw the lake as foam.

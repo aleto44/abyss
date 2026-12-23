@@ -42,7 +42,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
 | the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
 | the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*WayTest' --tests '*LifeTest'` |
-| what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest'` (~40 s) |
+| what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest' --tests '*DistantSeamsTest'` (~40 s) |
 
 A change to one value or method usually needs one class out of its row. Then:
 
