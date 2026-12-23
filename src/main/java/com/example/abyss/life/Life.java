@@ -45,6 +45,8 @@ public final class Life {
     private final Map<Mover, Map<FineModel, ModelRenderer.Instance>> drawn = new IdentityHashMap<>();
     private final Mover.Pose pose = new Mover.Pose();
     private final Affine[] arrow = {new Affine()};
+    /** Tells whoever listens what all of it sounds like. */
+    public final Din din = new Din();
     private volatile Made made;
     private volatile RuntimeException failed;
 
@@ -175,6 +177,7 @@ public final class Life {
             double dx = pose.x - camera.x;
             double dy = pose.y - camera.y;
             double dz = pose.z - camera.z;
+            din.machine(m, pose, dx * dx + dy * dy + dz * dz, dt);
             if (dx * dx + dy * dy + dz * dz < m.reach * m.reach * DOT * DOT) {
                 models.add(instance(m));
             }
@@ -230,6 +233,7 @@ public final class Life {
         if (d2 > SEEN * SEEN) {
             return;
         }
+        din.person(p, moment, d2);
         double tx = px - moment.x;
         double tz = pz - moment.z;
         double away = Math.sqrt(tx * tx + tz * tz);
@@ -292,6 +296,9 @@ public final class Life {
         if (p.seen-- <= 0) {
             p.seen = dt > 0 ? 20 : 0;
             p.open = open(world, wx, wy, wz);
+        }
+        if (s.mode != Soul.Mode.DEAD) {
+            din.person(p, s.stance, wx, wy, wz, d * d);
         }
         s.stance.yaw = (float) (s.wasYaw + Math.IEEEremainder(s.yaw - s.wasYaw, 2 * Math.PI) * alpha);
         Item hand = s.mode == Soul.Mode.DEAD || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null

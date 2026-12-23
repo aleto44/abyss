@@ -34,6 +34,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
 | `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
 | `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
+| `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town |
 | `item`, `play` | `--tests '*.item.*' --tests '*.play.*'` (~30 s, most of it `TownTest`) |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
 | `world/air`, `world/water` | `--tests '*.air.*' --tests '*.water.*' --tests '*RidingTest'` |
@@ -79,7 +80,7 @@ once the other is done.
 | `sites` | yes, ~4 s a seed | yes, same pictures |
 | `distant` | yes, ~45 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 283, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
+| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 285, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes | no: software-rendered frame times mean nothing |

@@ -125,6 +125,9 @@ final class ViewCapture {
                 new View("gardens-shaft", 0, -1700, 0, 30, -30),
                 new View("gardens-wall", 420, -2000, 0, 0, -8),
                 new View("gardens-foot", 0, -2150, -300, 90, -35),
+                // Islands under islands: the shade of those overhead, from above and standing in it.
+                new View("gardens-shade", 0, -1500, 0, 90, -65),
+                new View("gardens-under", -160, -2268, -210, 45, -6),
                 new View("throat-shaft", 0, -3200, 0, 30, -70),
                 new View("throat-wall", 42, -3300, 0, 0, -6),
                 new View("throat-cave", -11.4f, -3257, 19.3f, 49, -6),

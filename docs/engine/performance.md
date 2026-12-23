@@ -482,6 +482,24 @@ Not in the table: the helmets, clothes and the bag's slots, which came after it.
 the middle one of five was 5.9 / 6.1 / 6.3 ms before (square, station, port) and 6.9 / 7.6 / 5.8 after, but single runs of either lay anywhere from
 4.8 to 11.2 ms. So nothing is settled by it; worth repeating on a quiet one.
 
+### Sound, and the floating islands' shade (2026-12-23)
+
+Frame times against the commit before (`4e0926f`), on the desktop. Another clone was running the game most of the time, so each run watched for that,
+and only those that ran undisturbed count. Milliseconds a frame:
+
+| Flythrough | Before | After |
+|---|---|---|
+| Descent, first pair (average / p99 / worst) | 1.60 / 3.64 / 12.8 | 1.60 / 3.76 / 11.0 |
+| Descent, second pair | 1.59 / 3.68 / 10.4 | 1.66 / 3.91 / 10.2 |
+| Town: square, station, port (averages) | 5.22, 4.71, 5.07 | 5.29, 4.88, 6.02 and 5.28, 5.75, 4.40 |
+
+At most 0.1 ms on the descent, with no frame over 16.7 ms in any of these four. In the town the difference is smaller than that between two runs of the same version.
+Two undisturbed runs of the commit before are left out because something else held them up: a descent at 2.06 with frames up to 85 ms, and a town run at 9.76, 7.96, 7.15.
+The descent passes the gardens in about ten seconds, too fast for their near chunks to load, so standing among the islands was not timed.
+
+By itself, sound takes 0.013 to 0.050 ms a frame (`Soundscape.frame`, at seven places, played into memory). Its placeholders are made in 1.6 s when the game
+starts, on a thread that gives way to all others. The islands' shade is 4.8 MB of GPU memory.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay
@@ -491,10 +509,7 @@ the middle one of five was 5.9 / 6.1 / 6.3 ms before (square, station, port) and
   jitter where it doesn't show, or stop AO from blocking merges.
 - **Hidden faces in near chunks**: vine and crystal faces against solid rock are still drawn;
   hide them, or stop generating buried vines.
-- **Lighting** (roadmap Phase 1): shadows in the shaft's light (light
-  comes from no direction in particular: openness darkens caves and closed pockets, but the
-  underside of a wide overhang is lit like its top). Openness costs ~1.7 ms a chunk to mesh in
-  the shaft; it could be computed on a coarser grid.
+- **Openness** costs ~1.7 ms a chunk to mesh in the shaft; it could be computed on a coarser grid.
 - **Caves in distant terrain**: coarse levels drop them, so from −3,800 to −4,400 a slab around
   the axis is 5% open from afar versus 37% up close. The shaft stays open at every level.
 - **Vegetation**: when plants get their own models, draw them instanced, separate from chunk

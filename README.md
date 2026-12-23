@@ -35,7 +35,7 @@ Console: Enter opens it, Esc closes it, Tab completes, Up/Down recall. `/tp <lay
 one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = where you are), `/layers`,
 `/where` (prints a `/tp` back to here), `/up`/`/down [n]`, `/spawn`, `/fly`, `/speed [n]` (fly speed), `/noclip`, `/rd [n]`,
 `/block [name]`, `/grow [days]` (age the world, so digging grows over),
-`/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/item [name]`, `/wear [augment|all|none] [0-100]` (an augment into your body, grown so far),
+`/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/sound [name]` (plays a sound, or shows what is playing; also `list`, `volume 0-100`, `mute`, `reload`), `/item [name]`, `/wear [augment|all|none] [0-100]` (an augment into your body, grown so far),
 `/finds [go|only]` (the nearest artifact nobody has taken), `/save`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
 `warning`), `/clear`, `/help`.
 
