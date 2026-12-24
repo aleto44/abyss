@@ -2,9 +2,10 @@ package com.example.abyss.item;
 
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.gen.places.BuiltPlaces;
 import com.example.abyss.world.gen.places.Place;
-import com.example.abyss.world.gen.places.Places;
 import com.example.abyss.world.gen.places.Story.Maker;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What people left behind below: the same for everybody, no better than the depth allows, richer the deeper it is, and often nothing at all. */
+@Order(Integer.MAX_VALUE) // PlacesTest has built what it looks at by then
 class LeavingsTest {
 
     /** How many places of a layer are looked into, at most. */
@@ -49,7 +51,7 @@ class LeavingsTest {
         ProceduralGenerator generator = new ProceduralGenerator(42);
         int[] sum = new int[Party.values().length];
         for (Layer layer : List.of(Layer.HANGING_GARDENS, Layer.THE_SPLINTERS, Layer.THE_DRAIN)) {
-            for (Place p : Places.of(42).in(layer, generator, SOME)) {
+            for (Place p : BuiltPlaces.some(42, layer, generator, SOME)) {
                 for (int again = 0; again < 20; again++) { // the same ruin as other dice would have filled it
                     for (Place.Holder o : p.holders) {
                         Place.Holder h = new Place.Holder(o.what(), o.x(), o.y(), o.z(), o.halfWidth(), o.halfHeight(), o.halfDepth(), o.facing(), o.hash() + again, o.worth());
@@ -83,7 +85,7 @@ class LeavingsTest {
         Sum[] sums = new Sum[Layer.values().length];
         for (Layer layer : Layer.values()) {
             Sum sum = sums[layer.ordinal()] = new Sum();
-            for (Place p : Places.of(seed).in(layer, generator, SOME)) {
+            for (Place p : BuiltPlaces.some(seed, layer, generator, SOME)) {
                 Rarity best = Leavings.best(Leavings.depth(p));
                 String at = p.name + " " + p.story + " at " + p.x + " " + p.y + " " + p.z;
                 for (Place.Holder h : p.holders) {

@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * every thread busy by itself, and at once they would fill the heap.
  */
 @Tag("slow")
-@Execution(ExecutionMode.SAME_THREAD)
 class FloatingRockTest {
 
     private static final int SIZE = VoxelData.SIZE;
@@ -36,12 +35,14 @@ class FloatingRockTest {
     private static final int Y = LAYERS * SIZE;
 
     @ParameterizedTest
+    @Execution(ExecutionMode.SAME_THREAD) // on the class it would queue up behind other classes
     @ValueSource(longs = {42, -508950181, 1393})
     void noRockHangsOnNothingAroundThePit(long seed) {
         IslandShape shape = new IslandShape(seed);
         List<String> loose = new ArrayList<>();
         // One for each thread at work, handed on from window to window: each keeps some 100 MB of what it has worked out.
-        Queue<ProceduralGenerator> generators = new ConcurrentLinkedQueue<>();
+        // The first is made here, not in the loop, where all threads would wait for the seed's water, and that for a free thread.
+        Queue<ProceduralGenerator> generators = new ConcurrentLinkedQueue<>(List.of(new ProceduralGenerator(seed)));
         for (int k = 0; k < 4; k++) {
             double a = 2 * Math.PI * k / 4 + 0.4;
             float r = shape.pitRadius((float) Math.cos(a), (float) Math.sin(a)) - 25;

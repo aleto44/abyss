@@ -2,8 +2,8 @@
 
 ```
 ./gradlew test --tests '*PlayerPhysicsTest'  # only the tests named, slow ones included
-./gradlew test                         # every test not tagged slow, ~20 s
-./gradlew test -Pall                   # every test, about two minutes
+./gradlew test                         # every test not tagged slow, ~30 s
+./gradlew test -Pall                   # every test, about four minutes
 ./gradlew bench                        # headless generation / meshing / streaming benchmark, one spot per layer, CPU only
 ./gradlew bench -Players=mycelium,oceania  # ...only those layers' spots
 ./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
@@ -66,7 +66,8 @@ A change to one value or method usually needs one class out of its row. Then:
 - `./gradlew test -Pall` once, before committing a change to world generation, `world/voxel` or `life`.
 
 **Slow tests** carry `@Tag("slow")`, on the class or the method: those that take more than about 3 seconds,
-which build whole towns, forests or layers on several seeds. Tag a new one that does. The plain run leaves them out
+which build whole towns, forests or layers on several seeds. Tag a new one that does. What `@BeforeAll` takes counts too, though the
+report leaves it out of each test's time (`NightsTest`: 28 s that no test showed). The plain run leaves them out
 (`build.gradle`), so nothing but `-Pall` or naming them runs them.
 
 **Tests run at once**, methods too, in one process on half the processor's threads (`src/test/resources/junit-platform.properties`),
@@ -76,8 +77,13 @@ instead of each working them out. So, for a new test:
 - Keep nothing in a static field that a test changes. Each method has its own instance of the class.
 - Look at several seeds with `@ParameterizedTest`, a seed each, not in a loop: they then run side by side. Use the seeds other
   tests use (42, 1749940626, -1155869325, 431529176) before new ones: a new one costs a whole island.
+- Look at many shelters and ruins through `BuiltPlaces`, which builds each once for all tests, not through `Places.in`.
 - Look at single blocks through `GeneratedBlocks`, which keeps each chunk, rather than making a chunk for every block.
 - A `ProceduralGenerator` that has made chunks keeps some 100 MB. One that needs one for each thread lets its seeds follow each other (`FloatingRockTest`).
+- In a parallel stream, make the seed's first `ProceduralGenerator` before the stream, not in it. Otherwise all the pool's threads wait for the seed's water,
+  and that waits for a free thread of the pool: the run hangs for good.
+- `@Execution(SAME_THREAD)` goes on a method. On a class it makes the class queue up behind all others that have it, and with
+  `Lifecycle.PER_CLASS` it isn't needed: those methods follow each other anyway.
 - One that goes by real time is `@Isolated`, and waits for all it asserts, not for a sign of it: jobs finish in any order.
 - One that takes far longer than the rest gets an `@Order`, so it starts first and isn't left running alone at the end.
 
@@ -89,7 +95,7 @@ once the other is done.
 
 | Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
 |---|---|---|
-| `test` | yes, ~20 s; `-Pall` about two minutes | yes, slower |
+| `test` | yes, ~30 s; `-Pall` about four minutes | yes, slower |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
 | `sites` | yes, ~4 s a seed | yes, same pictures |

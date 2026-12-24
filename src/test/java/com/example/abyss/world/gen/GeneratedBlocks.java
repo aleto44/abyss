@@ -16,6 +16,7 @@ public final class GeneratedBlocks {
 
     public GeneratedBlocks(long seed) {
         generators = ThreadLocal.withInitial(() -> new ProceduralGenerator(seed));
+        generators.get(); // the seed's water is worked out before all threads want it: they would wait for it, and it for a free thread
     }
 
     public VoxelType at(int x, int y, int z) {

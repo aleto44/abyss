@@ -19,7 +19,9 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
@@ -30,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The shelters and the abandoned places of a world: the same for everybody, all there, standing on something, and somebody can walk into them. */
+@Tag("slow")
 class PlacesTest {
 
     private static final long[] SEEDS = {42, 1749940626L, -1155869325L, 431529176L};
@@ -43,6 +46,9 @@ class PlacesTest {
     private static final int SHOWN = 14;
     /** How many cubes may hang about a place in the Gardens. */
     private static final int ADRIFT = 150;
+
+    /** The places of a seed once more, each built in another order than those everybody shares. */
+    private static final Map<Long, Places> AGAIN = new ConcurrentHashMap<>();
 
     static Stream<Arguments> layers() {
         return LongStream.of(SEEDS).boxed().flatMap(seed -> Stream.of(Layer.values()).filter(PlacesTest::has).map(layer -> Arguments.of(seed, layer)));
@@ -71,13 +77,12 @@ class PlacesTest {
      */
     @ParameterizedTest
     @MethodSource("layers")
-    @Tag("slow")
     void asThickAsItIsFromAfar(long seed, Layer layer) {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         double near = 0;
         double[] far = new double[3];
         Set<VoxelType> made = layer == Layer.THE_EDGE || layer == Layer.OCEANIA ? MADE : CARRIED;
-        for (Place p : Places.of(seed).in(layer, generator, 100)) {
+        for (Place p : BuiltPlaces.some(seed, layer, generator, 100)) {
             Outline own = new Outline(1, made);
             for (Piece piece : p.pieces) {
                 own.add(piece);
@@ -153,11 +158,10 @@ class PlacesTest {
 
     @ParameterizedTest
     @MethodSource("layers")
-    @Tag("slow")
     void sameWhateverIsBuiltFirst(long seed, Layer layer) {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         ProceduralGenerator other = new ProceduralGenerator(seed);
-        Places again = new Places(seed);
+        Places again = AGAIN.computeIfAbsent(seed, Places::new);
         List<double[]> spots = again.spots(layer, other);
         // The other way round, and only every so many.
         int step = Math.max(1, spots.size() / 12);
@@ -199,11 +203,10 @@ class PlacesTest {
     /** Every chunk a place reaches into has its part of it: nothing is cut off at a chunk's edge, or by how far a chunk looks for places. */
     @ParameterizedTest
     @MethodSource("layers")
-    @Tag("slow")
     void everyChunkHasItsPart(long seed, Layer layer) {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         VoxelData data = new VoxelData();
-        for (Place p : Places.of(seed).in(layer, generator, 12)) {
+        for (Place p : BuiltPlaces.some(seed, layer, generator, 12)) {
             // Those houses stand so close that one may stand in another's yard.
             if (p.name.equals(Kind.ABOUT.sort.label())) {
                 continue;
@@ -276,13 +279,12 @@ class PlacesTest {
     /** Nothing hangs in the air, somebody can walk into each and back out, and gets at what is in it, but for the odd box under what came down on it. */
     @ParameterizedTest
     @MethodSource("layers")
-    @Tag("slow")
     void standsAndCanBeEntered(long seed, Layer layer) {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         StringBuilder wrong = new StringBuilder();
         int things = 0;
         int shut = 0;
-        for (Place p : Places.of(seed).in(layer, generator, SOME)) {
+        for (Place p : BuiltPlaces.some(seed, layer, generator, SOME)) {
             Finished land = Finished.round(p, generator);
             int floating = land.floating(p);
             // In the Gardens what breaks off doesn't fall.
@@ -330,13 +332,12 @@ class PlacesTest {
      */
     @ParameterizedTest
     @MethodSource("layers")
-    @Tag("slow")
     void keepsOutOfSight(long seed, Layer layer) {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         StringBuilder bare = new StringBuilder();
         double sum = 0;
         int many = 0;
-        for (Place p : Places.of(seed).in(layer, generator, SOME)) {
+        for (Place p : BuiltPlaces.some(seed, layer, generator, SOME)) {
             double open = Cover.open(p, generator, 8, 32);
             if (open > BARE) {
                 bare.append(String.format(Locale.ROOT, "%s: %.0f %%%n", at(p), 100 * open));
@@ -374,7 +375,6 @@ class PlacesTest {
     /** Nearly every world has all nine, each in its own layer, with what makes it what it is. */
     @ParameterizedTest
     @ValueSource(longs = {42, 1749940626L, -1155869325L, 431529176L})
-    @Tag("slow")
     void theNineShelters(long seed) {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         int many = 0;

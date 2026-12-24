@@ -64,6 +64,7 @@ public final class Ramble implements Keeper {
 
     public Ramble(long seed) {
         generators = ThreadLocal.withInitial(() -> new ProceduralGenerator(seed));
+        generators.get(); // the seed's water is worked out before all threads want it: they would wait for it, and it for a free thread
         shape = new IslandShape(seed);
         pit = new Pit(seed, noises);
         pit.keep(world, this);

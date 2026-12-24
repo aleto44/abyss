@@ -42,8 +42,8 @@ Which checks are possible depends on the machine:
 | Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
 |---|---|---|
 | `./gradlew test --tests '*NameTest'` (only the tests named, slow ones included) | yes, ~3 s plus the tests | yes |
-| `./gradlew test` (every test not tagged `slow`) | yes, ~20 s | yes |
-| `./gradlew test -Pall` (every test) | yes, about a minute | yes, slower |
+| `./gradlew test` (every test not tagged `slow`) | yes, ~30 s | yes |
+| `./gradlew test -Pall` (every test) | yes, about four minutes | yes, slower |
 | `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | yes | yes, compare runs on the same machine only |
 | `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
 | `./gradlew distantViews [-Ponly=word,...]` (the same places drawn in blocks and in distant terrain, side by side, differences boxed) | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
