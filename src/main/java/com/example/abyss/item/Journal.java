@@ -342,6 +342,8 @@ public final class Journal {
             case JAR_OF_QUIET -> "Open: no sound near it.";
             case EARLY_MAP -> "Shows a place after its next regrowth.";
             case UPWARD_BUCKET -> "Poured water falls up. Swim it.";
+            case BOTTLED_NOON -> "Fill it in the sun. Uncork it in the dark.";
+            case DARK_LANTERN -> "Gives off dark. Nothing sees in.";
             case EMBER_HEART -> "Stand more and more heat.";
             case FLOATER_SACS -> "Fall slower. Grown: hang in an updraft.";
             case GLIDER_MEMBRANE -> "Hold to glide. Out-breath: further.";
@@ -353,7 +355,12 @@ public final class Journal {
             case PASSENGER -> "Its head turns to artifacts nearby.";
             case SMALL_WEATHER -> "Hold for mist to hide in. Rains in the heat.";
             case COIL -> "Tie it off. Climb.";
-            case LAMP -> "Light. Works from a hook.";
+            case LAMP -> "Light. Works from a hook. Cover it when you hear something.";
+            case TORCH -> "Brighter than a lantern. Burns down. Not under water.";
+            case CAP_LAMP -> "Light where you look. Both hands free.";
+            case FLARE -> "White light, half a minute. Loud.";
+            case GLOWCAP -> "Cold light. Sticks where it lands, also under water.";
+            case CANDLE -> "A small light. Marks the way back.";
             case PICK -> "Soil and soft rock. Deep rock: slow.";
             case HAMMER -> "Drives pegs.";
             case PEG -> "Peg in rock, rope on peg.";

@@ -50,11 +50,22 @@ final class Timeline {
 
     /** Seconds to turn from one thing to the next. */
     private static final double TURNING = 0.45;
+    /** And to lie down, or get up. */
+    private static final double LYING = 1.6;
 
     private final Part[] parts;
     private final double[] from;
     final double length;
     private final Moment last = new Moment();
+
+    /** Whether it ends where it starts: else there is nothing to come out of at its start. */
+    private boolean round = true;
+
+    /** The same for once: whoever begins it wasn't at its end just before. */
+    Timeline once() {
+        round = false;
+        return this;
+    }
 
     private Timeline(List<Part> all) {
         parts = all.toArray(new Part[0]);
@@ -70,13 +81,14 @@ final class Timeline {
     /** Main thread only. */
     void at(double time, Moment out) {
         double t = time % length;
-        t = t < 0 ? t + length : t;
+        t = t < 0 ? t + length : t + 0.0; // never -0, which comes before 0
         int i = Arrays.binarySearch(from, t);
         i = i < 0 ? -i - 2 : i;
         double u = t - from[i];
         pose(parts[i], u, out);
         out.into = 1;
-        if (u < TURNING && parts.length > 1) {
+        double turning = parts[i].doing == Doing.SLEEP || parts[i == 0 ? parts.length - 1 : i - 1].doing == Doing.SLEEP ? LYING : TURNING;
+        if (u < turning && parts.length > 1 && (round || i > 0)) {
             Part b = parts[i == 0 ? parts.length - 1 : i - 1];
             last.tall = out.tall;
             last.style = out.style;
@@ -90,7 +102,7 @@ final class Timeline {
             }
             out.speed = speed;
             out.cycle = cycle;
-            double k = u / TURNING;
+            double k = u / turning;
             k = k * k * (3 - 2 * k);
             // A walk starts where the last thing was, a place is stepped onto: both by sliding over from there.
             if (Math.hypot(out.x - last.x, out.z - last.z) < 3) {
@@ -148,6 +160,35 @@ final class Timeline {
             }
         }
         return Double.NaN;
+    }
+
+    /** When something they do begins, each time, and where: seconds, x and z. */
+    List<double[]> all(Doing doing) {
+        List<double[]> out = new ArrayList<>();
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].route == null && parts[i].doing == doing) {
+                out.add(new double[]{from[i], parts[i].x, parts[i].z});
+            }
+        }
+        return out;
+    }
+
+    double[] first(Doing doing) {
+        return all(doing).getFirst();
+    }
+
+    /** A second at which they stand somewhere with nothing in their hands that has to get anywhere: when one can lay down one's work. */
+    double rest() {
+        double best = 0;
+        double most = 0;
+        for (int i = 0; i < parts.length; i++) {
+            Part p = parts[i];
+            if (p.route == null && p.held == p.later && !Piles.goods(p.held) && p.secs > most) {
+                most = p.secs;
+                best = from[i] + Math.min(p.secs - 0.05, Math.max(TURNING + 0.1, p.secs * 0.5));
+            }
+        }
+        return best;
     }
 
     /** The same with a while longer spent at each place, so that it takes a set time. */

@@ -72,7 +72,14 @@ public final class Lying {
                 }
             }
             double y = l.y;
+            double flew = Math.abs(l.vx) + Math.abs(l.vz);
+            double rose = l.vy;
             l.tick(world, dt);
+            if (l.item.kind() == Kind.GLOWCAP && (flew > 1 && Math.abs(l.vx) + Math.abs(l.vz) < flew * 0.6 || rose > 1 && l.vy <= 0)) {
+                l.vx = l.vy = l.vz = 0; // it sticks
+                l.rests = true;
+                continue;
+            }
             l.rests = l.onGround && !l.waitingForChunks && Math.abs(l.vx) + Math.abs(l.vz) < 0.05 && Math.abs(l.y - y) < 1e-4;
         }
     }

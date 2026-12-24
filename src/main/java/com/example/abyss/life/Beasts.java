@@ -20,7 +20,7 @@ final class Beasts {
     }
 
     // The four-legged: which joint is which.
-    private static final int BODY = 0, NECK = 1, LEG = 2, KNEE = 6, TAIL = 10, FOUR_LEGGED = 11;
+    static final int BODY = 0, NECK = 1, LEG = 2, KNEE = 6, TAIL = 10, FOUR_LEGGED = 11;
     // Birds.
     private static final int HEAD = 1, WING = 2, TIP = 4, FOOT = 6, FOLDED = 8, BIRD = 9;
 
@@ -247,26 +247,29 @@ final class Beasts {
      * @param down  how far its head is down to the grass, 0 to 1
      * @param t     its own time, for chewing and a twitch of the tail
      */
-    static void pose(Kind kind, Affine[] at, float x, float y, float z, float yaw, float step, float pace, float down, float t) {
+    static void pose(Kind kind, Affine[] at, float x, float y, float z, float yaw, float step, float pace, float down, float t, float lies) {
         Figure f = kind.figure;
         float hop = kind.hops ? Math.max(0, (float) Math.sin(step)) * pace : 0;
         Affine body = at[BODY].stand(x, y + hop * 0.35f, z, yaw, kind.scale);
         float bob = kind.hops ? 0 : (float) Math.abs(Math.sin(step)) * 0.7f * pace;
-        body.move(0, f.pivot(BODY)[1] + bob, 0).pitch(kind.hops ? -(float) Math.cos(step) * 0.3f * pace : 0);
-        float chew = down > 0.5f ? 0.06f * (float) Math.sin(t * 5.2) : 0;
+        // Lying: the legs are folded under, and the head goes down on them.
+        float hip = f.pivot(LEG)[1];
+        down = Math.max(down * (1 - lies), lies * 0.42f);
+        body.move(0, f.pivot(BODY)[1] + bob - lies * hip * 0.72f + lies * 0.15f * (float) Math.sin(t * 1.3), 0).pitch(kind.hops ? -(float) Math.cos(step) * 0.3f * pace : 0);
+        float chew = down > 0.5f && lies < 0.1f ? 0.06f * (float) Math.sin(t * 5.2) : 0;
         float look = (1 - down) * (1 - pace) * (float) (Math.sin(t * 0.37) * Math.sin(t * 0.21 + 1)) * 0.8f;
         joint(at, f, NECK, BODY).turn(look).pitch(down * kind.reach + chew + pace * 0.12f);
         for (int k = 0; k < 4; k++) {
             float phase = kind.hops ? (k < 2 ? 0.5f : 0) : k == 0 || k == 3 ? 0 : (float) Math.PI;
             float swing = (float) Math.sin(step + phase) * 0.55f * pace;
             float bend = Math.max(0, (float) Math.cos(step + phase)) * 0.7f * pace;
-            joint(at, f, LEG + k, BODY).pitch(-swing - (kind.hops ? hop * 0.5f : 0));
+            joint(at, f, LEG + k, BODY).pitch(-swing - (kind.hops ? hop * 0.5f : 0) - lies * (k < 2 ? 1.35f : 1.2f));
             Affine upper = at[LEG + k];
             float[] a = f.pivot(LEG + k);
             float[] b = f.pivot(KNEE + k);
-            at[KNEE + k].set(upper).move(b[0] - a[0], b[1] - a[1], b[2] - a[2]).pitch(bend);
+            at[KNEE + k].set(upper).move(b[0] - a[0], b[1] - a[1], b[2] - a[2]).pitch(bend + lies * 2.55f);
         }
-        float wag = kind.name.equals("dog") ? 0.6f * (float) Math.sin(t * 9) : t % 7 < 0.8f ? 0.5f * (float) Math.sin(t * 22) : 0;
+        float wag = lies > 0.5f ? 0 : kind.name.equals("dog") ? 0.6f * (float) Math.sin(t * 9) : t % 7 < 0.8f ? 0.5f * (float) Math.sin(t * 22) : 0;
         joint(at, f, TAIL, BODY).turn(wag);
     }
 
@@ -275,6 +278,17 @@ final class Beasts {
         float[] a = f.pivot(on);
         float[] b = f.pivot(joint);
         return at[joint].set(at[on]).move(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    }
+
+    /** Where a kind's eyes are, from where its neck turns: how far to each side, up and ahead, in its own units. */
+    static float[] eyes(String name) {
+        return switch (name) {
+            case "goat" -> new float[]{3.4f, 11.8f, 10.4f};
+            case "sheep" -> new float[]{3.3f, 6, 8.9f};
+            case "hare" -> new float[]{2.9f, 3, 3.9f};
+            case "dog" -> new float[]{2.2f, 8, 8.7f};
+            default -> new float[]{1.5f, 3.8f, 6.3f};
+        };
     }
 
     // ------------------------------------------------------------------ birds

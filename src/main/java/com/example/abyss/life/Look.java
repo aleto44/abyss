@@ -49,6 +49,8 @@ final class Look {
         SICKLE(ELBOW_R), CLEAVER(ELBOW_R), PAIL(ELBOW_R), BOW(ELBOW_L),
         /** The coat held open, with what hangs in it; a crate at their feet, its lid lifted. */
         WARES(WAIST), LIDDED(HIPS),
+        /** A long pole with a small flame at its end, to light lanterns with. */
+        TAPER(ELBOW_L),
         FLAIL(-1), BROOM(-1), HOE(-1), ROD(-1), SAW(-1), PICK(-1), PADDLE(-1), AXE(-1);
 
         final int on;
@@ -59,7 +61,7 @@ final class Look {
 
         /** Whether it is only for show, and nothing one could take out of their hands. */
         boolean shown() {
-            return this == WARES || this == LIDDED;
+            return this == WARES || this == LIDDED || this == TAPER;
         }
     }
 
@@ -583,6 +585,11 @@ final class Look {
                 q.put(rod(hx + 0.6f, 24, -23, hx + 0.6f, 24, 30, 0.7f), WOOD);
                 q.put(rod(hx + 0.6f, 24, 30, hx + 0.6f, 21, 33, 0.7f), WOOD);
                 q.put(rod(hx + 0.6f, 21, 33, hx + 0.6f, 17.6f, 31, 0.6f), WOOD);
+            }
+            case TAPER -> {
+                q.put(rod(hx + 0.6f, 24, -20, hx + 0.6f, 24, 46, 0.6f), WOOD);
+                q.put(rod(hx + 0.6f, 24, 46, hx + 0.6f, 24, 49, 0.9f), IRON);
+                q.put(egg(hx + 0.6f, 24, 51, 1.1f, 1.1f, 2.2f), glow(0xffb457, 1));
             }
             case SPEAR -> {
                 q.put(rod(hx + 0.6f, 24, -23, hx + 0.6f, 24, 36, 0.7f), WOOD);

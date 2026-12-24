@@ -86,6 +86,8 @@ Names are placeholders. "Blue" means pros and cons.
 | Jar of Quiet | Open it and nothing nearby makes a sound: walk past what hunts by hearing |
 | The Early Map | Draws places as they will be after the next regrowth or tide |
 | Upward Bucket | Pour it and the water falls up: swim up the column |
+| Bottled Noon (rare) | Hold it in the sun and it fills with daylight, in two and a half minutes. Uncork it below or at night: ten seconds of noon, 52 blocks round. Whatever has eyes sees it too |
+| Dark Lantern (rare) | Lit, it gives off dark: six blocks of night round you, at noon as well, and your own lights are swallowed. Nobody makes you out from more than two blocks. You see little yourself |
 | Mending Thread | Wind it round a hurt or broken part, yours or a friend's, and it sews itself in and is whole. One spool, one part ([`injuries.md`](injuries.md)) |
 
 ### Utility artifacts: proposed, not decided
@@ -110,7 +112,7 @@ Drawn under "Utility artifacts" in [`mockups/delver.html`](mockups/delver.html),
 Some artifacts are to be weapons (decided 2026-12-22). The first ideas are drawn in [`mockups/mobs.html`](mockups/mobs.html): Quickthorn, Skipping
 Stone, Long Knife, Heavy Dust, Bone of Contention, Twin Pins, Patient Hammer, Swallowed Thunder, Far Fist and The Plumb Line, and the
 augments Quills, Ram Brow and Storm Vein. None is made for one mob, and each says how loud it is.
-Two more are about light: Bottled Noon (saves up daylight, lets it out below) and the Dark Lantern (gives off dark).
+Two more were about light: Bottled Noon and the Dark Lantern, built since (above).
 
 ### Augments: kept
 

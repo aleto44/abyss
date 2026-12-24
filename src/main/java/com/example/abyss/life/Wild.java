@@ -215,11 +215,20 @@ final class Wild {
 
     // ------------------------------------------------------------------ on foot
 
-    private enum Mood {GRAZE, LOOK, WALK, FLEE}
+    private enum Mood {GRAZE, LOOK, WALK, FLEE, SLEEP}
+
+    /** A light that lies or hangs somewhere near, and draws what comes to one. */
+    private record Lure(double x, double y, double z, float far) {
+    }
 
     /** One that walks about a place, a few steps at a time, by what the world is like there. */
     private static final class Walker {
         final Kind kind;
+        final Nature nature;
+        /** How early it turns in, 0 to 1; how far it has lain down; and whether it stands in a light that it can't look away from. */
+        final double early;
+        float lies;
+        boolean caught;
         final double homeX;
         final double homeZ;
         final double range;
@@ -245,6 +254,8 @@ final class Wild {
 
         Walker(Kind kind, double x, double y, double z, double range, int dice) {
             this.kind = kind;
+            nature = Nature.of(kind.name());
+            early = (dice >>> 5 & 255) / 255.0;
             this.x = homeX = x;
             this.y = shownY = y;
             this.z = homeZ = z;
@@ -287,7 +298,7 @@ final class Wild {
             return Double.NaN;
         }
 
-        boolean tick(World world, float dt, double px, double py, double pz) {
+        boolean tick(World world, float dt, double px, double py, double pz, Around a) {
             t += dt;
             if (!landed) {
                 double g = ground(world, x, y, z, 6, 14);
@@ -300,12 +311,77 @@ final class Wild {
             double dx = x - px;
             double dz = z - pz;
             double away = Math.hypot(dx, dz);
-            if (!tied && away < kind.shy() && Math.abs(py - y) < 6 && mood != Mood.FLEE) {
+            boolean up = nature.up().at(a.hour, early);
+            // A light that comes close wakes what looks into lights: it is up for as long as that is there.
+            up |= nature.light() == Nature.Toward.LOOKS && a.night && a.glare > 0 && Math.abs(py - y) < 6 && away < a.glare * 0.3;
+            boolean level = Math.abs(py - y) < 6;
+            // As near as somebody may come that it makes out, or hears.
+            double shy = kind.shy() * (mood == Mood.SLEEP ? 0.35 : Math.max(Senses.seen(a.lit, nature.sees()), Math.min(1.5, a.steps / 6)));
+            caught = false;
+            if (a.glare > 0 && level && away < a.glare * 0.8 && a.night && !tied && mood != Mood.FLEE && mood != Mood.SLEEP) {
+                switch (nature.light()) {
+                    case LOOKS -> {
+                        if (away < a.glare * 0.5) {
+                            mood = Mood.LOOK;
+                            left = Math.max(left, 0.6);
+                            turns(Math.atan2(-dz, -dx), dt);
+                        }
+                    }
+                    case FREEZES -> {
+                        if (away < a.glare * 0.42) {
+                            caught = true;
+                            shy *= 0.4;
+                            mood = Mood.LOOK;
+                            left = Math.max(left, 0.6);
+                            turns(Math.atan2(-dz, -dx), dt);
+                        }
+                    }
+                    case HIDES, COMES -> shy = Math.max(shy, nature.light() == Nature.Toward.HIDES ? a.glare * 0.35 : 0);
+                    default -> {
+                    }
+                }
+            }
+            if (!up && !tied && mood != Mood.FLEE && mood != Mood.SLEEP && !caught && (dt == 0 || left - dt <= 0)) {
+                if (dt == 0 || Math.hypot(x - homeX, z - homeZ) < Math.max(3, range)) {
+                    mood = Mood.SLEEP;
+                    left = 1e9;
+                }
+            } else if (up && mood == Mood.SLEEP) {
+                mood = Mood.LOOK;
+                left = 2 + random.nextDouble() * 4;
+            }
+            if (nature.light() == Nature.Toward.COMES && up && a.night && dt > 0 && mood != Mood.FLEE && left - dt <= 0) {
+                Lure l = a.lure(x, y, z);
+                if (l != null) {
+                    // Round it, not into it; and once there it sits and looks.
+                    double from = Math.hypot(x - l.x, z - l.z);
+                    if (from > 2.4) {
+                        double at = Math.atan2(z - l.z, x - l.x) + (random.nextDouble() - 0.5) * 1.2;
+                        mood = Mood.WALK;
+                        toX = l.x + Math.cos(at) * (1.1 + random.nextDouble());
+                        toZ = l.z + Math.sin(at) * (1.1 + random.nextDouble());
+                        left = 6;
+                    } else {
+                        mood = Mood.LOOK;
+                        yaw = yaw + Math.IEEEremainder(Math.atan2(l.z - z, l.x - x) - yaw, 2 * Math.PI) * 0.6;
+                        left = 5 + random.nextDouble() * 9;
+                    }
+                }
+            }
+            lies += ((mood == Mood.SLEEP ? 1 : 0) - lies) * (dt == 0 ? 1 : Math.min(1, dt * 1.6f));
+            if (!tied && away < shy && level && mood != Mood.FLEE) {
                 mood = Mood.FLEE;
                 left = 1.5 + random.nextDouble() * 1.5;
-                double a = Math.atan2(dz, dx) + (random.nextDouble() - 0.5);
-                toX = x + Math.cos(a) * 40;
-                toZ = z + Math.sin(a) * 40;
+                double off = Math.atan2(dz, dx) + (random.nextDouble() - 0.5);
+                toX = x + Math.cos(off) * 40;
+                toZ = z + Math.sin(off) * 40;
+            }
+            if (a.bang != null && dt > 0 && mood != Mood.FLEE && !tied && Math.hypot(x - a.bang[0], z - a.bang[2]) < a.bang[3]) {
+                mood = Mood.FLEE;
+                left = 3 + random.nextDouble() * 2;
+                double off = Math.atan2(z - a.bang[2], x - a.bang[0]) + (random.nextDouble() - 0.5);
+                toX = x + Math.cos(off) * 60;
+                toZ = z + Math.sin(off) * 60;
             }
             left -= dt;
             if (left <= 0) {
@@ -315,8 +391,8 @@ final class Wild {
             float want = 0;
             if (going) {
                 float speed = mood == Mood.FLEE ? kind.run() : kind.walk();
-                double a = Math.atan2(toZ - z, toX - x);
-                double turn = Math.IEEEremainder(a - yaw, 2 * Math.PI);
+                double way = Math.atan2(toZ - z, toX - x);
+                double turn = Math.IEEEremainder(way - yaw, 2 * Math.PI);
                 yaw += Math.clamp(turn, -dt * 4.5, dt * 4.5);
                 double go = speed * dt * Math.max(0.15, Math.cos(turn)) * size;
                 double nx = x + Math.cos(yaw) * go;
@@ -342,9 +418,14 @@ final class Wild {
             }
             pace += (want - pace) * Math.min(1, dt * 7);
             float head = mood == Mood.GRAZE ? 1 : 0;
-            down += (head - down) * Math.min(1, dt * 2.6f);
+            down += (head - down) * (dt == 0 ? 1 : Math.min(1, dt * 2.6f));
             shownY += (y - shownY) * Math.min(1, dt * 11);
             return true;
+        }
+
+        private void turns(double to, float dt) {
+            double most = dt == 0 ? Math.PI : dt * 3; // in a picture it has done so long ago
+            yaw += Math.clamp(Math.IEEEremainder(to - yaw, 2 * Math.PI), -most, most);
         }
 
         private void next(double away) {
@@ -367,11 +448,50 @@ final class Wild {
         }
     }
 
+    /** What there is to see and hear for all of them, this frame. */
+    static final class Around {
+        double hour = 12;
+        boolean night;
+        /** How well the player is seen, from how far their light is, and how far off their steps are heard. */
+        float lit = 1;
+        float glare;
+        float steps = 6;
+        /** Where something went off, and how far that frightens; or null. */
+        double[] bang;
+        private final List<Lure> lures = new ArrayList<>();
+
+        void lure(double x, double y, double z, float far) {
+            lures.add(new Lure(x, y, z, far));
+        }
+
+        void clear() {
+            lures.clear();
+        }
+
+        private Lure lure(double x, double y, double z) {
+            Lure best = null;
+            double least = 1;
+            for (Lure l : lures) {
+                double d = Math.hypot(l.x - x, l.z - z) / l.far;
+                if (d < least && Math.abs(l.y - y) < 7) {
+                    least = d;
+                    best = l;
+                }
+            }
+            return best;
+        }
+    }
+
+    final Around around = new Around();
+
     // ------------------------------------------------------------------ on the wing
 
     /** One that flies: where it is at a time. */
     private abstract static class Flyer {
         final Bird bird;
+        final Nature nature;
+        /** How far it is away to its roost, 0 to 1. */
+        double roosts;
         double x;
         double y;
         double z;
@@ -385,6 +505,7 @@ final class Wild {
         Flyer(Bird bird, Random r) {
             this.bird = bird;
             own = r.nextDouble() * 1000;
+            nature = Nature.of(bird.name());
         }
 
         abstract void at(double t, float dt, double px, double py, double pz);
@@ -474,7 +595,7 @@ final class Wild {
         @Override
         void at(double t, float dt, double px, double py, double pz) {
             double turn = Math.floor((t + own) / every);
-            boolean due = !Double.isNaN(lastTurn) && turn != lastTurn;
+            boolean due = !Double.isNaN(lastTurn) && turn != lastTurn && roosts < 0.5;
             lastTurn = turn;
             boolean near = Math.abs(px - sx) + Math.abs(pz - sz) < 7 && Math.abs(py - sy) < 5;
             if (since < 0 && dt > 0 && (due || near)) {
@@ -554,12 +675,12 @@ final class Wild {
 
     private static void near(List<Walker> walkers, List<Flyer> flyers, double x, double y, double z, double within, List<Beast> out) {
         for (Walker w : walkers) {
-            if (Math.abs(w.x - x) < within && Math.abs(w.y - y) < within && Math.abs(w.z - z) < within) {
+            if (w.mood != Mood.SLEEP && Math.abs(w.x - x) < within && Math.abs(w.y - y) < within && Math.abs(w.z - z) < within) {
                 out.add(new Beast(w.kind.name(), w.x, w.y, w.z));
             }
         }
         for (Flyer f : flyers) {
-            if (Math.abs(f.x - x) < within && Math.abs(f.y - y) < within && Math.abs(f.z - z) < within) {
+            if (f.roosts < 0.5 && Math.abs(f.x - x) < within && Math.abs(f.y - y) < within && Math.abs(f.z - z) < within) {
                 out.add(new Beast(f.bird.name(), f.x, f.y, f.z));
             }
         }
@@ -602,7 +723,7 @@ final class Wild {
             float size = w.kind.scale() * 40;
             float d2 = x * x + z * z;
             float far = Math.min(200, SEEN * size);
-            if (d2 > far * far || !w.tick(world, dt, px, py, pz)) {
+            if (d2 > far * far || !w.tick(world, dt, px, py, pz, around)) {
                 continue;
             }
             float y = (float) (w.shownY - camera.y);
@@ -610,8 +731,32 @@ final class Wild {
             if (d > far) {
                 continue;
             }
-            Beasts.pose(w.kind, at, x, y, z, (float) w.yaw, w.step, w.pace, w.down, w.t);
+            Beasts.pose(w.kind, at, x, y, z, (float) w.yaw, w.step, w.pace, w.down, w.t, w.lies);
             stage.add(w.kind.figure(), w.colours, lod(d, 1), at, 1, x, y + size / 2, z, size);
+            if (around.night && w.nature.eyes() != 0 && w.lies < 0.4f && around.glare > 0) {
+                eyes(stage, w, px - w.x, pz - w.z, d);
+            }
+        }
+    }
+
+    /** Two points of light at the edge of a light, where something looks into it. */
+    private void eyes(Stage stage, Walker w, double dx, double dz, float d) {
+        if (d < 5 || d > around.glare * 0.9f) {
+            return;
+        }
+        // Only when it looks this way; and it blinks.
+        double off = Math.abs(Math.IEEEremainder(Math.atan2(dz, dx) - w.yaw, 2 * Math.PI));
+        if (off > 0.9 || w.down > 0.5f || (w.t + 0.2 + w.early * 4) % 4.7 < 0.14) {
+            return;
+        }
+        Affine head = at[Beasts.NECK];
+        float s = w.kind.scale();
+        float[] e = Beasts.eyes(w.kind.name());
+        for (int k = -1; k <= 1; k += 2) {
+            float x = head.x + head.ax * e[0] * k + head.bx * e[1] + head.cx * e[2];
+            float y = head.y + head.ay * e[0] * k + head.by * e[1] + head.cy * e[2];
+            float z = head.z + head.az * e[0] * k + head.bz * e[1] + head.cz * e[2];
+            Fittings.eye(stage, w.nature.eyes(), x, y, z, Math.max(1.05f * s, d * 0.0014f));
         }
     }
 
@@ -620,6 +765,19 @@ final class Wild {
             float reach = f.bird.span();
             double far = SEEN * reach * 1.6 + 60;
             f.at(time, dt, px, py, pz);
+            // At dusk those that go round and round go off one after another, low over the land; those that sit stay and put their heads down.
+            boolean up = f.nature.up().at(around.hour, f.own / 1000);
+            f.roosts = Math.clamp(f.roosts + (dt == 0 ? up ? -1 : 1 : (up ? -dt : dt) / 14), 0, 1);
+            if (f.roosts > 0 && f.flying && !(f instanceof Percher)) {
+                if (f.roosts >= 1) {
+                    continue;
+                }
+                double off = f.roosts * f.roosts * 160;
+                double way = f.own * 6.28;
+                f.x += Math.cos(way) * off;
+                f.z += Math.sin(way) * off;
+                f.y += off * 0.12;
+            }
             float x = (float) (f.x - camera.x);
             float y = (float) (f.y - camera.y);
             float z = (float) (f.z - camera.z);
@@ -628,7 +786,7 @@ final class Wild {
                 continue;
             }
             float beat = (float) ((time * f.bird.beat() + f.own) * 2 * Math.PI % (2 * Math.PI));
-            float head = f.flying ? 0 : (float) (Math.sin(time * 0.6 + f.own) * Math.sin(time * 0.23 + f.own * 3)) * 1.3f;
+            float head = f.flying ? 0 : f.roosts > 0.5 ? 2.4f : (float) (Math.sin(time * 0.6 + f.own) * Math.sin(time * 0.23 + f.own * 3)) * 1.3f;
             Beasts.pose(f.bird, at, x, y, z, (float) f.yaw, (float) f.bank, (float) f.climb, beat, (float) f.power(time), f.flying, head);
             stage.add(f.bird.figure(), f.bird.figure().colours(), lod(d, 1.2f), at, 1, x, y, z, reach);
         }

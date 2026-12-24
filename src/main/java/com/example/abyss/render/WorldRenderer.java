@@ -306,7 +306,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
      * all is in its place and before the scene target is bound; it leaves framebuffer 0
      * bound and the viewport changed. {@code layout} is this frame's, as for {@link #render}.
      */
-    public void renderShadows(Camera camera, LodLayout layout) {
+    public void renderShadows(Camera camera, Atmosphere atmosphere, LodLayout layout) {
         lod.setLayout(layout);
         shadowsDrawn = false;
         shadowDrawCalls = 0;
@@ -315,7 +315,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         lod.shadowQuads = 0;
         Part.SHADOW_LIFE.begins();
         if (shadowsOn) {
-            shadows.update(camera);
+            shadows.update(camera, atmosphere.heavens, clock);
         }
         gatherMovers(camera);
         if (!shadowsOn) {
@@ -720,7 +720,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** Tells of anybody on a stage whether they or their shadow can be in view of a camera, as it is when asked. */
     public com.example.abyss.life.Stage.Sight sight(Camera camera) {
         return (x, y, z, reach) -> {
-            float[] light = shadowsOn ? ShadowMap.towardsLight(camera.position.x, camera.position.y, camera.position.z) : NO_LIGHT;
+            float[] light = shadowsOn ? shadows.towardsLight(camera.position.x, camera.position.y, camera.position.z) : NO_LIGHT;
             return camera.seesShadowed(x, y, z, reach + SHADOW_EDGE, light);
         };
     }

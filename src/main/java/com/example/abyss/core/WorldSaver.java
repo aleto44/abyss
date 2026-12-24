@@ -3,6 +3,7 @@ package com.example.abyss.core;
 import com.badlogic.gdx.Gdx;
 import com.example.abyss.entity.Player;
 import com.example.abyss.world.air.Air;
+import com.example.abyss.world.air.Day;
 import com.example.abyss.world.edit.Habit;
 import com.example.abyss.world.edit.SaveFile;
 import com.example.abyss.world.edit.WorldEdits;
@@ -11,6 +12,7 @@ import com.example.abyss.world.water.WaterFlow;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -30,6 +32,8 @@ final class WorldSaver {
     /** A game day, in seconds of play. */
     static final double DAY = Habit.DAY;
     private static final float EVERY_SECONDS = 60f;
+    /** The section with the time of day: how far it is from the world's age. */
+    private static final String HOUR = "hour";
 
     private final Path file;
     /** Only looked at, never saved or set aside: for pictures of a saved world. */
@@ -101,6 +105,12 @@ final class WorldSaver {
         SaveFile.State s = loaded.state();
         air.setAge(s.age());
         air.setTime(s.clock());
+        byte[] hour = sections.get(HOUR);
+        if (hour == null) {
+            air.day.set(Day.STARTS, s.age()); // from before there were days: a morning
+        } else {
+            air.day.setShift(ByteBuffer.wrap(hour).getDouble());
+        }
         player.teleport(s.x(), s.y(), s.z());
         player.yaw = s.yaw();
         player.pitch = s.pitch();
@@ -125,6 +135,7 @@ final class WorldSaver {
             return;
         }
         sections.putAll(kept);
+        sections.put(HOUR, ByteBuffer.allocate(Double.BYTES).putDouble(air.day.shift()).array());
         byte[] bytes = SaveFile.encode(new SaveFile.State(seed, air.age(), air.time(), player.x, player.y,
                 player.z, player.yaw, player.pitch, player.flying), edits, water.levels(), lying,
                 powers.falling(), sections);

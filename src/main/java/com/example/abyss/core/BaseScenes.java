@@ -66,7 +66,7 @@ final class BaseScenes implements Scenes {
 
     @Override
     public View play(View v) {
-        return switch (v.name().substring("base-".length())) {
+        return switch (v.place().substring("base-".length())) {
             case "hollow" -> from(v, X + 8, Y + 2, Z + 1, X - 1, Y + 3.5, Z);
             case "beam" -> { // begun, and shown where it would go
                 stand();
@@ -131,7 +131,7 @@ final class BaseScenes implements Scenes {
             }
             case "just-closed", "at-rest" -> { // the green that tells it is a place to get well
                 play.shut(IN_X, floor(IN_X, IN_Z) + 1, IN_Z);
-                play.homely(v.name().endsWith("rest") ? 60 : 1.5f);
+                play.homely(v.place().endsWith("rest") ? 60 : 1.5f);
                 yield from(v, X - 0.7, floor(X - 0.7, Z), Z, IN_X - 1.6, Y + 1.6, IN_Z + 0.2);
             }
             case "open" -> {

@@ -65,7 +65,7 @@ final class Dealers {
         return switch (deals.trust()) {
             case STRANGER -> one(dice, "Hm.", "What.", "Show me, or walk on.");
             case CURIOUS -> one(dice, "You. Where was the last one from? No, don't tell me here.", "How deep do you go for these?", "The last one's across the water already. They asked if there's more where it came from.");
-            case NAMED -> one(dice, byName() + ". Good. What have you got?", "I've started calling you " + byName() + ". I don't want the real one.", "Quiet tonight, " + byName() + ". Quiet every night. That's the trouble with no night.");
+            case NAMED -> one(dice, byName() + ". Good. What have you got?", "I've started calling you " + byName() + ". I don't want the real one.", "Quiet tonight, " + byName() + ". That's how I like them.");
             case TOLD -> one(dice, byName() + ". You walked all this way? You must have something good.", "How's our friend with the crates, " + byName() + "?", "I pay best here. You know that, " + byName() + ".");
         };
     }

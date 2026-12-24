@@ -110,6 +110,7 @@ public final class Town {
     private final List<Road> roads;
     private final Ropeway ropeway;
     private final List<Lift> lifts;
+    private final StreetLamps lamps;
 
     private Town(long seed) {
         Plan plan = TownPlan.forSeed(seed);
@@ -123,6 +124,7 @@ public final class Town {
         lifts = rim.join();
         ropeway = new Ropeway(plan, town, port, lifts);
         roads = Stream.concat(Stream.of(road), lifts.stream().map(l -> l.road)).toList();
+        lamps = new StreetLamps(plan, road, lifts, this::foot);
     }
 
     /**
@@ -250,6 +252,31 @@ public final class Town {
                 .map(t -> new int[]{t.foot().x(), t.foot().y(), t.foot().z(), t.height()}).toList();
     }
 
+    /** Where the lanterns stand that light the streets and the ways out of town: x, the foot's height, z. */
+    public static List<int[]> lanterns(long seed) {
+        return forSeed(seed).lamps.posts.stream().map(p -> new int[]{p.site().plot().x(), Math.floorDiv(p.site().floor(), 4), p.site().plot().z()}).toList();
+    }
+
+    /** The surface one stands on in a column that a street or its bank has, in quarter blocks; {@link TownGround#NONE} anywhere else. */
+    private int foot(int x, int z) {
+        for (TownGround g : grounds(x, z, 1)) {
+            int c = g.column(x, z);
+            if (c < 0 || g.kind(c) == TownGround.WILD || !owns(g, c, x, z)) {
+                continue;
+            }
+            return switch (g.kind(c)) {
+                case TownGround.PAVED, TownGround.DECK, TownGround.PILE -> g.level(c);
+                case TownGround.BANK -> (g.top(c) + 1) * 4;
+                default -> TownGround.NONE;
+            };
+        }
+        return TownGround.NONE;
+    }
+
+    StreetLamps lamps() {
+        return lamps;
+    }
+
     Road road() {
         return road;
     }
@@ -345,6 +372,9 @@ public final class Town {
             }
         }
         for (Site s : ropeway.towers) {
+            build(null, s, true, blocks, baseX, baseY, baseZ, fromRow, toRow, fine);
+        }
+        for (Site s : lamps.in(baseX, baseZ, SIZE)) {
             build(null, s, true, blocks, baseX, baseY, baseZ, fromRow, toRow, fine);
         }
         int[] rope = ropeway.chunk(baseX >> 5, baseY >> 5, baseZ >> 5);
@@ -617,6 +647,11 @@ public final class Town {
         }
         for (Site s : ropeway.towers) {
             far(s, true, out, ox, oy, oz, stride, n, fromRow, toRow, fine);
+        }
+        if (stride <= FINE_STRIDE) {
+            for (Site s : lamps.in(ox, oz, span)) {
+                far(s, true, out, ox, oy, oz, stride, n, fromRow, toRow, fine);
+            }
         }
         if (stride == 2 && fine != null) {
             rope(out, ox, oy, oz, stride, n, fromRow, toRow, fine);

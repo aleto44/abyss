@@ -224,12 +224,30 @@ grown-in arm of bark under a hide mantle, a ship's master, a child in a delver's
 
 **How they live now.** About 290 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
 cools, washers scrub and hang out cloth, everybody in the [table above](#where-things-come-from-and-go) does their part of it, carters pull handcarts over the pass (two together, for the path has no room to pass one), people sit at the Wall of Names, servants carry for the hall, children run about, and others stroll, sit down to eat, and stop to talk. They walk the streets, go through
-doors and over bridges, and wait if you stand in their way. Whoever sits, sits on something, with their knees bent over its edge. It is always day, so nobody sleeps.
+doors and over bridges, and wait if you stand in their way. Whoever sits, sits on something, with their knees bent over its edge.
+
+### Day and night
+
+Built on 2026-12-24. A day is 40 minutes ([`light.md`](../engine/light.md#the-clock-day)): an hour of it 100 seconds.
+
+- **Most work from 6 to 18.** Then they go home, sit down to supper, go to the tavern or stand about under a lamp with others, and lie down about 22. Everybody walks to their bed, gets into it, and sleeps under a blanket.
+  There are fewer beds than people: two may have one after the other, and who finds none sleeps on straw along a wall. Those from the lower stations ride up and down in the cars.
+- **Who works at night:** the crews at the capstans and landings of all lifts, and of the ropeway, so **both run at any hour**; half of the watch and the guards at the hall, the strong room and the port;
+  the light keeper; the dockers of the evening ship; a scribe in the hall; somebody at the ledger in the delvers' house. They sleep by day.
+- **Hours of others:** bakers from half past two in the morning, the cooks from 9:30 to 21:30, innkeepers from 13 to 1 and their guests with them. Children go to bed at 18.
+- **What a player needs at any hour:** a scribe buys and sells in the hall all night, and the leader is always there. The smuggler is about from 16 to 8, by night more than by day; their contact at the ropeway from 6 to 22.
+  The market and the shops are shut when whoever keeps them is asleep. A sleeper can be woken: they mumble something, and sleep on.
+- **Lamplighters.** From about 19 they go from post to post with a flame on a pole; each lantern is lit when somebody has been there. At first light they go round once more and put them out.
+- **Where light is, somebody is.** Lanterns on posts stand along the streets of both places, the road over the pass and the paths to the lifts. Lamps over doors, windows, candles and hearths burn while somebody is up
+  in that house, and go out one by one. Forge and ovens burn while they are worked at. Over a lift's platform a lamp hangs all night. The harbour light burns from dusk to dawn, and the delvers' house is never dark.
+  All of it is flames: candles, oil and wood.
+- **Lanterns in hand.** Whoever is out of doors in the dark, and whoever works below, has one lit at the belt.
+- **Shelves are filled at sunrise.**
 
 **Animals.** Gulls circle over the port, stand on the jetty and hang round the fish racks and the lighthouse. Hens and a dog are at the farms, cats in the
 streets, and swallows round the big roofs. A herd of goats is above the fields, with a few by each lower station.
 Out on the slopes there are goats, sheep and hares, on the beaches crabs and gulls, and off the gate bonedroppers turn over the pit.
-Those on the ground graze, look up, and run if you come too near.
+Those on the ground graze, look up, and run if you come too near. At night most sleep, and others come out ([`ecology.md`](ecology.md#night-and-light)).
 
 ## Talking and trading
 
@@ -252,6 +270,7 @@ you are.
 - **A little:** a fine. The nearest guard comes and asks for it, or for the thing back. **More:** you are wanted, and they take you in: what isn't yours goes back, what you owe is taken out of your
   purse and then your bag, and you are put out of town. **Killing, or hitting a guard:** you are hunted. They don't talk any more, and the stronger you are the more and the better ones come.
   All but the watchmen shoot at whoever keeps out of reach.
+- **In the dark** they see you as far as you are lit, or as your own light shows. A crime nobody could make out has no witness, unless they heard it. A blow wakes whoever sleeps near.
 - **People** run, hide, or put their hands up; some of the sturdy ones fight back.
 - **Too strong.** How strong you are to them is what has grown into you, whether it shows or is covered by clothes, what you have in your hands and on your hooks, and how many guards you are known to have killed. Past a point nobody stands up to you:
   guards keep back, people hold still while you go through their pockets, and traders let you have things for nothing if you will only go. The fewer guards are left, the sooner that is.

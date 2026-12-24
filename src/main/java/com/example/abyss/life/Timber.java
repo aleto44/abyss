@@ -153,7 +153,16 @@ final class Timber {
     // ------------------------------------------------------------------ from the wood to the yard
 
     private void haul(double[] pile) {
-        double[] gate = yard.at(17, -7);
+        // The cart is left there overnight, so where there is room for all of it, if that is anywhere before the yard.
+        for (int k = 0; k < 9; k++) {
+            if (haul(pile, new int[]{17, 11, 23}[k % 3], -7 - k / 3 * 4, k == 8)) {
+                return;
+            }
+        }
+    }
+
+    private boolean haul(double[] pile, int along, int before, boolean anyway) {
+        double[] gate = yard.at(along, before);
         double street = ground(gate[0], yard.y(), gate[1]); // it can run well below the floor
         double[] in = {gate[0], Double.isNaN(street) ? yard.y() : street, gate[1]};
         Stop by = beside(pile, 0, -19, Doing.STAND, null, 1);
@@ -162,16 +171,41 @@ final class Timber {
             Route out = cast.walks.wide(new double[]{from.x(), from.y(), from.z()}, in);
             Route back = out == null ? null : cast.walks.wide(in, new double[]{from.x(), from.y(), from.z()});
             if (back != null) {
+                if (!anyway && !room(Walks.start(back))) {
+                    return false;
+                }
                 // Only one: two would meet on the way, which has room for one.
-                Carter.add(cast, movers, "log carter", Looks.lumberjack(cast.dice()), 1.05f, List.of(back), List.of(out), null, Held.LOG, 0.1);
-                break;
+                Carter.add(cast, movers, "log carter", Looks.lumberjack(cast.dice()), 1.05f, List.of(back), List.of(out), null, Held.LOG, Clock.MORNING);
+                return true;
             }
             if (from == other) {
-                cast.lost.add("log carter: no way from the wood to the yard");
+                if (anyway) {
+                    cast.lost.add("log carter: no way from the wood to the yard");
+                }
             }
         }
         cast.round("log carrier", Looks.lumberjack(cast.dice()), List.of(taking(beside(pile, 6, -13, Doing.LIFT, null, 1.3), null, Held.LOG), hand(yard, 16, 1.5, 16, 8, Held.LOG, null),
                 in(yard, 29, 8, 20, 12, Doing.TALK, null, 8)));
+        return false;
+    }
+
+    /** Whether a cart stands clear of everything behind somebody who stands there and looks along it. */
+    private boolean room(double[] at) {
+        double axle = 3.4;
+        double foot = ground(at[0] - axle * Math.cos(at[3]), at[1], at[2] - axle * Math.sin(at[3]));
+        double slope = Double.isNaN(foot) ? 0 : (foot - at[1]) / axle;
+        for (double a = -1.2; a > -4.6; a -= 0.25) {
+            for (double b = -0.95; b < 1; b += 0.38) {
+                double x = at[0] + a * Math.cos(at[3]) - b * Math.sin(at[3]);
+                double z = at[2] + a * Math.sin(at[3]) + b * Math.cos(at[3]);
+                for (double up = 1.2; up < 1.7; up += 0.2) {
+                    if (cast.solid(x, (int) Math.floor((at[1] - a * slope + up) * 4), z)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     private static Stop taking(Stop s, Held from, Held to) {
@@ -195,10 +229,10 @@ final class Timber {
         }
         double high = Double.isNaN(over) ? 3.25 : over;
         double ground = yard.y(); // not the field: what the sawyers' days hold on to stays for good, and this holds all the ways there are
-        movers.add(new PitSaw(blade[0], yard.y(), blade[1], yaw, high));
+        cast.byDay(movers, new PitSaw(blade[0], yard.y(), blade[1], yaw, high));
         for (int k = 0; k < 2; k++) {
             boolean up = k == 0;
-            cast.minding("sawyer", Looks.sawyer(cast.dice()).size(1.1f, 1), (t, out) -> {
+            cast.byDay("sawyer", Looks.sawyer(cast.dice()).size(1.1f, 1), (t, out) -> {
                 double u = t % PitSaw.SPELL;
                 boolean works = u < PitSaw.WORK;
                 Doing saws = up ? Doing.SAW_OVER : Doing.SAW_UNDER;

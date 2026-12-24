@@ -109,6 +109,72 @@ public final class TownMap {
         }
     }
 
+    /**
+     * Something that burns, or could: where its light comes from, and the box all of what glows is in, in the world.
+     *
+     * @param in  the building it is in or on; null for one along a way
+     * @param way for those along a way: which, and how far along that; else null
+     */
+    public record Flame(Building in, Buildings.Flame what, Along way, double x, double y, double z, double x0, double y0, double z0, double x1, double y1, double z1) {
+    }
+
+    /** Where along the ways of the town a lantern stands: 0 for the town's streets, 1 for the port's, 2 for the path between them, 3 for a lift's, 4 for a lift's stations; which of them; and how many blocks along. */
+    public record Along(int way, int number, double along) {
+    }
+
+    private static Flame flame(Building b, Model.Burning f) {
+        double[] at = b.at(f.x(), f.z());
+        double[] p = b.at(f.x0(), f.z0());
+        double[] q = b.at(f.x1() + 1, f.z1() + 1);
+        return new Flame(b, f.what(), null, at[0], b.y + f.y() / 4, at[1], Math.min(p[0], q[0]), b.y + f.y0() / 4.0, Math.min(p[1], q[1]), Math.max(p[0], q[0]), b.y + (f.y1() + 1) / 4.0, Math.max(p[1], q[1]));
+    }
+
+    /** Of what stands by itself, looking along no way in particular. */
+    private static void flames(List<Flame> to, Site s, Along way) {
+        double x = s.plot().x();
+        double y = s.floor() + 1;
+        double z = s.plot().z();
+        for (Model.Burning f : s.model().flames) {
+            to.add(new Flame(null, f.what(), way, x + f.x() / 4, y + f.y() / 4, z + f.z() / 4, x + f.x0() / 4.0, y + f.y0() / 4.0, z + f.z0() / 4.0,
+                    x + (f.x1() + 1) / 4.0, y + (f.y1() + 1) / 4.0, z + (f.z1() + 1) / 4.0));
+        }
+    }
+
+    /** A bed: the middle of it, at the top of what one lies on, and which way the head is from the feet. */
+    public record Bed(Building in, double x, double y, double z, double yaw) {
+    }
+
+    /** Somewhere to sit indoors: its middle, the floor it stands on, and which way the table is. */
+    public record Seat(Building in, double x, double y, double z, double yaw) {
+    }
+
+    private static void furnish(List<Bed> beds, List<Seat> seats, Building b, Model m) {
+        for (int[] f : m.beds) {
+            double[] at = b.at(f[0] + 2, f[2] + 4);
+            beds.add(new Bed(b, at[0], b.y + f[1] / 4.0, at[1], b.facing(0, 1)));
+        }
+        for (float[] s : m.seats) {
+            Model.Stored table = null;
+            double least = 16;
+            for (Model.Stored t : m.stored) {
+                double off = Math.hypot(s[0] - Math.clamp(s[0], t.x0(), t.x1() + 1), s[1] - Math.clamp(s[1], t.z0(), t.z1() + 1));
+                if (t.what() == Buildings.Store.TABLE && off < least) {
+                    least = off;
+                    table = t;
+                }
+            }
+            if (table != null) {
+                double[] at = b.at(s[0], s[1]);
+                double[] to = b.at(Math.clamp(s[0], table.x0(), table.x1() + 1), Math.clamp(s[1], table.z0(), table.z1() + 1));
+                // Straight at the table.
+                boolean across = Math.abs(to[0] - at[0]) >= Math.abs(to[1] - at[1]);
+                double ux = across ? Math.signum(to[0] - at[0]) : 0;
+                double uz = across ? 0 : Math.signum(to[1] - at[1]);
+                seats.add(new Seat(b, at[0], b.y, at[1], Math.atan2(uz, ux)));
+            }
+        }
+    }
+
     /** A path: x, the surface and z, a block or so between points. */
     public record Way(float[] x, float[] y, float[] z) {
     }
@@ -140,11 +206,12 @@ public final class TownMap {
             crates = 2 * (int) Math.max(1, Math.rint(length / Ropeway.CRATES / 2));
             spacing = length / crates;
             double way = spacing / Ropeway.SPEED + EASE;
-            // The clock starts over every hour, and by then every crate must have come back to where it was.
-            int rounds = (int) Math.max(1, Math.floor(3600 / (crates * (way + STAND))));
-            every = 3600.0 / (rounds * crates);
+            // Those who turn it come for twelve hours, and find the wheel as the ones before them left it.
+            double shift = com.example.abyss.WorldConstants.DAY_SECONDS / 2.0;
+            int stops = (int) Math.max(1, Math.floor(shift / (way + STAND)));
+            every = shift / stops;
             travel = Math.min(every - STAND, Math.max(way, every * 0.6));
-            double far = rounds * length;
+            double far = stops * spacing;
             turn = Math.rint(far / (2 * Math.PI * Ropeway.SIDE)) * 2 * Math.PI / far;
             double top = (line.top + line.back) / 2.0;
             double foot = length - Math.PI * Ropeway.SIDE / 2;
@@ -208,6 +275,10 @@ public final class TownMap {
     public final Settlement site;
     public final List<Building> buildings;
     public final List<Fixture> fixtures;
+    /** All that burns in the town, the port and between, or could. */
+    public final List<Flame> flames;
+    public final List<Bed> beds;
+    public final List<Seat> seats;
     /** Where eyes have opened in the leader's body behind the hall: x, y and z of each. */
     public final List<double[]> eyes;
     public final List<Street> townStreets;
@@ -226,11 +297,16 @@ public final class TownMap {
         List<Building> all = new ArrayList<>();
         List<Fixture> stored = new ArrayList<>();
         List<double[]> opened = new ArrayList<>();
+        List<Flame> burning = new ArrayList<>();
+        List<Bed> lie = new ArrayList<>();
+        List<Seat> sit = new ArrayList<>();
         for (int k = 0; k < 2; k++) {
             for (Site s : t.grounds().get(k).sites) {
                 Plot p = s.plot();
                 Building b = new Building(p.kind(), p.age(), p.x(), s.floor() + 1, p.z(), p.width(), p.depth(), p.faceX(), p.faceZ(), s.mirrored(), k == 1);
                 all.add(b);
+                s.model().flames.forEach(f -> burning.add(flame(b, f)));
+                furnish(lie, sit, b, s.model());
                 for (Model.Stored m : s.model().stored) {
                     double[] a = b.at(m.x0(), m.z0());
                     double[] c = b.at(m.x1() + 1, m.z1() + 1);
@@ -255,6 +331,17 @@ public final class TownMap {
         portStreets = plan.port().streets();
         portRoad = way(t.road());
         lifts = Town.lifts(seed);
+        for (StreetLamps.Post p : t.lamps().posts) {
+            flames(burning, p.site(), new Along(p.way().ordinal(), p.street(), p.along()));
+        }
+        for (int k = 0; k < lifts.size(); k++) {
+            for (Site s : lifts.get(k).stations) {
+                flames(burning, s, new Along(4, k, 0));
+            }
+        }
+        flames = List.copyOf(burning);
+        beds = List.copyOf(lie);
+        seats = List.copyOf(sit);
         liftPaths = lifts.stream().map(l -> way(l.road)).toList();
         rope = t.ropeway().line == null ? null : new Rope(t.ropeway().line);
     }

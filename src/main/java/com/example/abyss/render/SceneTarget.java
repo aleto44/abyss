@@ -65,13 +65,14 @@ public final class SceneTarget {
      * drawing expects. The window's framebuffer is bound afterwards, so the finished frame can be
      * read from it.
      */
-    public void end() {
+    public void end(Atmosphere atmosphere) {
+        float night = atmosphere.heavens.night;
         if (!reversedZ) {
             return;
         }
         GL45C.glClipControl(GL_LOWER_LEFT, GL45C.GL_NEGATIVE_ONE_TO_ONE);
         glClearDepth(1.0);
-        post.apply(colorTexture, width, height);
+        post.apply(colorTexture, width, height, night);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 

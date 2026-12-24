@@ -83,6 +83,9 @@ public final class Puppet {
                 }
             }
             stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f + t.reach());
+            if (lod == 0) {
+                Flames.of(stage, hand.kind(), a, t, 11);
+            }
         }
         hang(stage, ACTOR, look, hooks, s.step, s.pace, lod, x, y, z, open);
     }
@@ -191,7 +194,10 @@ public final class Puppet {
             t.float_(a, p[0], p[1], p[2], yaw, 0, Math.min(1, 0.42f / t.reach()));
         } else {
             a.set(right).move(-0.8f, -10.2f, 1.6f);
-            if (t.grip() == Things.Grip.HAFT) {
+            if (hand.kind() == Kind.TORCH) {
+                // Upright and a little to the side, so that they see past the flame.
+                a.stand(a.x, a.y, a.z, yaw, Look.UNIT).move(-1.5f, -5, 1).pitch(0.22f);
+            } else if (t.grip() == Things.Grip.HAFT) {
                 fist(a, t);
             } else {
                 a.stand(a.x, a.y, a.z, yaw, Look.UNIT);
@@ -201,6 +207,7 @@ public final class Puppet {
             }
         }
         stage.add(t.figure(), t.figure().colours(), 0, ONE, open, 0, 0, 0, 1.5f + t.reach());
+        Flames.of(stage, hand.kind(), a, t, 11);
     }
 
     /**

@@ -84,10 +84,10 @@ final class Piles {
         }
     }
 
-    /** What is in the hour at a time. */
+    /** A time as it is in the town's day. */
     static double hour(double t) {
-        double h = t % 3600;
-        return h < 0 ? h + 3600 : h;
+        double h = t % Clock.DAY;
+        return h < 0 ? h + Clock.DAY : h;
     }
 
     /** Takes so many parts of one from a pile, whoever does it. False if there aren't as many. */

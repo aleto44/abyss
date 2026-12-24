@@ -102,7 +102,7 @@ final class TownScenes implements Scenes {
     }
 
     private static String what(View v) {
-        return v.name().substring("meet-".length());
+        return v.place().substring("meet-".length());
     }
 
     private static double[] middle(Fixture f) {

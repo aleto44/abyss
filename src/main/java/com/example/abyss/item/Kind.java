@@ -23,6 +23,8 @@ public enum Kind {
     JAR_OF_QUIET(UTILITY, 1, 2, RARE, "Jar of Quiet", "Open it, and nothing near it makes a sound, you included."),
     EARLY_MAP(UTILITY, 2, 1, RARE, "The Early Map", "Draws a place as it will be after the next regrowth or tide.", false),
     UPWARD_BUCKET(UTILITY, 2, 2, RARE, "Upward Bucket", "Pour it, and the water falls up. Swim in the column."),
+    BOTTLED_NOON(UTILITY, 1, 2, RARE, "Bottled Noon", "It fills with daylight while the sun shines on it. Uncork it, and for a moment it is noon round you."),
+    DARK_LANTERN(UTILITY, 1, 2, RARE, "Dark Lantern", "Lit, it gives off dark. Nothing outside sees into it, and you hardly see out."),
 
     // ------------------------------------------------------------------ artifacts: augments
 
@@ -44,7 +46,11 @@ public enum Kind {
     // ------------------------------------------------------------------ tools: ordinary things, the same for everyone
 
     COINS(MONEY, 1, 1, "Coins", "The town's money."),
-    LAMP(TOOL, 1, 2, "Lantern", "Oil and a flame. It gives light in your hand, on a hook, or set down; none in the bag."),
+    LAMP(TOOL, 1, 2, "Lantern", "Oil and a flame. It gives light in your hand, on a hook, or set down; none in the bag. Its shutter covers it."),
+    TORCH(TOOL, 1, 4, 5, "Torch", "Rag and pitch on a stick: bright, and soon burnt down. Hold it, stick it in the ground, or throw it ahead of you. Water puts it out."),
+    CAP_LAMP(CLOTHES, 2, 1, "Candle cap", "A leather cap with a candle in front. It lights what you look at and leaves your hands free.", HEAD),
+    FLARE(TOOL, 1, 1, 3, "Quarry flare", "Powder and salt in a clay pot. It burns white for half a minute, and hisses for everyone to hear."),
+    GLOWCAP(TOOL, 1, 1, 5, "Glowcap", "It goes on glowing after it is picked. Cold and faint, also under water, and it sticks where you throw it."),
     KNIFE(TOOL, 1, 2, "Knife", "For rope, and worse."),
     SWORD(TOOL, 1, 4, "Guard's sword", "Kept sharp by the town."),
     POWDER(TOOL, 2, 2, "Blasting keg", "Quarry powder with a short fuse. Set it down and get away."),

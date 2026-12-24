@@ -96,6 +96,17 @@ public final class Nearby {
     }
 
     /** Whether a place does somebody good who is here: whether there is air in it, whether it stays cool. */
+    public Place in(double x, double y, double z) {
+        for (Place p : found) {
+            for (Place.Refuge r : p.refuges) {
+                if (r.has(x, y, z)) {
+                    return p;
+                }
+            }
+        }
+        return null;
+    }
+
     public boolean has(Place.Good good, double x, double y, double z) {
         for (Place p : found) {
             for (Place.Refuge r : p.refuges) {

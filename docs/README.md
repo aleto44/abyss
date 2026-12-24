@@ -26,6 +26,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`world_generation.md`](engine/world_generation.md) | The generators: one per layer, what each builds, writing a new one |
 | | [`water.md`](engine/water.md) | Sea, still water, brine and falling water, the pit's waterfalls, and the plan for water that moves |
 | | [`air.md`](engine/air.md) | The world's clock, the breath's cycle and the wind |
+| | [`light.md`](engine/light.md) | The time of day, sun and moon, lamps and lights that move, how anything asks how lit a place is |
 | | [`sound.md`](engine/sound.md) | What plays when, hearing a sound by name, putting a file in a placeholder's place, how it is mixed |
 | | [`regrowth.md`](engine/regrowth.md) | Edits, the save file, and the world growing back over what was changed |
 | | [`performance.md`](engine/performance.md) | Measured numbers, what the engine refactor fixed, open performance work |

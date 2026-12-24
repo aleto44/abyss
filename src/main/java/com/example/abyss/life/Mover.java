@@ -43,8 +43,12 @@ abstract class Mover {
     /** Where it is at a time, in the simulation's seconds. */
     abstract void at(double seconds, Pose out);
 
-    /** How many seconds of whole hours are over: that clock starts over every hour, which matters to what isn't done with its round by then. */
-    void past(double hours) {
+    /** Set for what only moves while somebody is there by day to work it. */
+    Clock byDay;
+
+    /** Where it is at the town's time. */
+    final void now(double t, Pose out) {
+        at(byDay == null ? t : byDay.byDay(t), out);
     }
 
     static boolean solid(FineModel m, int x, int y, int z) {

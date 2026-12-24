@@ -23,7 +23,8 @@ Enter or / console · Esc release mouse
 
 Your hands: E take, talk, open · LMB strike, take, buy · RMB use what you hold or set it down (hold it to put an augment into your body) ·
 G drop · wheel (while walking) next thing in hand · 1–9 answer in a talk · hold X look closely ·
-R what has grown into you (stream through a wall, gather mist) · hold jump glide or cling
+R what has grown into you (stream through a wall, gather mist) · hold jump glide or cling ·
+T cover your light, or uncover it · Z sleep until it is light, or dark, where it is safe
 
 The bag: Tab opens and closes it (in a shop: buy or sell). It hangs in the air round you. While it, a chest or a shop is open the mouse is a pointer and the view stays where it is; you can still walk and jump. Esc or E closes it, and the
 mouse looks round again · LMB take a whole stack, lay it down, or drag it · RMB take half a stack, or lay down one; on a single thing of yours, put it on, hang it up or take it in hand · Shift+click straight
@@ -42,7 +43,7 @@ one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = wh
 `/block [name]`, `/grow [days]` (age the world, so digging grows over),
 `/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/sound [name]` (plays a sound, or shows what is playing; also `list`, `volume 0-100`, `mute`, `reload`), `/item [name]`, `/wear [augment|all|none] [0-100]` (an augment into your body, grown so far),
 `/finds [go|only]` (the nearest artifact nobody has taken), `/save`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
-`warning`), `/clear`, `/help`.
+`warning`), `/time [hour|dawn|noon|dusk|midnight|hold|go]` (the hour, or another one), `/clear`, `/help`.
 
 Docs: start at [`docs/README.md`](docs/README.md). Checks and where they run:
 [`docs/engine/checking.md`](docs/engine/checking.md).

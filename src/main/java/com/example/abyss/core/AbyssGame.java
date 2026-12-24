@@ -44,7 +44,10 @@ import com.example.abyss.render.SkyRenderer;
 import com.example.abyss.render.WorldRenderer;
 import com.example.abyss.sound.Soundscape;
 import com.example.abyss.world.World;
+import com.example.abyss.light.Lights;
+import com.example.abyss.render.LampTextures;
 import com.example.abyss.world.air.Air;
+import com.example.abyss.world.air.Day;
 import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.edit.DistantEdits;
@@ -119,6 +122,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private com.example.abyss.life.Below below;
     /** All that is heard. */
     private Soundscape sound;
+    /** Every light but the sky's. */
+    private Lights lights;
     private WorldRenderer renderer;
     private SceneTarget sceneTarget;
     private SkyRenderer sky;
@@ -218,6 +223,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private BlockRaycast.Hit target;
 
     private final float[] startPose;
+    /** The hour it always is, for pictures, films and timings, or NaN in play, where time goes by. */
+    private double hour = Double.NaN;
 
     /** @param startPose x, y, z, yaw, pitch to start at (flying, no collision), or null for spawn */
     public AbyssGame(float[] startPose) {
@@ -263,8 +270,18 @@ public final class AbyssGame extends ApplicationAdapter {
         List<ViewCapture.View> list = new ArrayList<>();
         if (views == null) {
             for (ViewCapture.View view : ViewCapture.standardViews()) {
-                if (only == null || only.stream().anyMatch(word -> view.name().contains(word.trim()))) {
+                if (only == null) {
                     list.add(view);
+                    continue;
+                }
+                for (String word : only) { // crater@22: those with crater in their names, at ten in the evening
+                    String[] parts = word.trim().split("@");
+                    if (view.name().contains(parts[0])) {
+                        list.add(parts.length > 1 ? view.at(parts[1]) : view);
+                        if (parts.length == 1) {
+                            break;
+                        }
+                    }
                 }
             }
         } else {
@@ -293,6 +310,12 @@ public final class AbyssGame extends ApplicationAdapter {
         return game;
     }
 
+    /** Has it always be this hour of the day; else pictures, films and timings are of a late afternoon, and play begins in the morning. */
+    public AbyssGame atHour(double hour) {
+        this.hour = hour;
+        return this;
+    }
+
     /** Loads the world saved at {@code file} when it starts, if there is one, and keeps it saved. */
     public AbyssGame savedAt(java.nio.file.Path file) {
         savePath = file;
@@ -306,6 +329,12 @@ public final class AbyssGame extends ApplicationAdapter {
 
     @Override
     public void create() {
+        if (Double.isNaN(hour) && (capture != null || swaps != null || distant != null || clip != null || flythrough != null)) {
+            hour = Day.AFTERNOON;
+        } else if (hour < 0) {
+            hour = Double.NaN; // time goes on, in a timing too
+        }
+        air.day.hold(hour, false);
         world = new World();
         waterFlow = new WaterFlow(world);
         if (savePath != null) {
@@ -325,8 +354,10 @@ public final class AbyssGame extends ApplicationAdapter {
         world.setLoadListener(regrowth::chunkLoaded);
         jobs = new JobSystem(WorldConstants.WORKER_THREADS);
         powers.setFar(new FarBlocks(world, edits, jobs, () -> new ProceduralGenerator(SEED)));
+        lights = new Lights(world, jobs, () -> new ProceduralGenerator(SEED));
+        atmosphere.lamps = new LampTextures(lights);
         Town.prepare(SEED);
-        life = new com.example.abyss.life.Life(SEED);
+        life = new com.example.abyss.life.Life(SEED, air.day);
         below = new com.example.abyss.life.Below(SEED);
         renderer = new WorldRenderer(world);
         streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(SEED), radiusH, radiusV);
@@ -363,6 +394,21 @@ public final class AbyssGame extends ApplicationAdapter {
             sound.silence(); // it is played, so that it is measured, but nobody has to listen
         }
         powers.setHeard(sound::struck, sound::dug);
+        // What lives near by hears it too: whatever is louder than a step makes it run, from a third of as far as we would hear it.
+        sound.tell((x, y, z, carries) -> {
+            if (carries > 20) {
+                life.startles(x, y, z, carries * 0.35);
+            }
+        });
+        hands.play.hears((cue, x, y, z) -> sound.made(switch (cue) {
+            case LIGHTS -> com.example.abyss.sound.Sound.KINDLE;
+            case HISS -> com.example.abyss.sound.Sound.HISS;
+            case FLARE -> com.example.abyss.sound.Sound.FLARE_CATCHES;
+            case SHUTTER -> com.example.abyss.sound.Sound.SHUTTER;
+            case UNCORKS -> com.example.abyss.sound.Sound.NOON_OPENS;
+            case DARKENS -> com.example.abyss.sound.Sound.DARK_FALLS;
+            case LIES -> com.example.abyss.sound.Sound.LIE_DOWN;
+        }, x, y, z));
         if (capture == null && swaps == null && clip == null && flythrough == null && startPose == null && (saver == null || saver.isNew())) {
             toSpawn(); // in the delvers' house, on their feet
         }
@@ -554,6 +600,7 @@ public final class AbyssGame extends ApplicationAdapter {
             handleBlockInteraction(dt);
         }
         Part.SOUND.begins();
+        hands.play.burning((flare, which, x, y, z) -> sound.burns(flare ? com.example.abyss.sound.Sound.FLARE : com.example.abyss.sound.Sound.TORCH, which, x, y, z));
         sound.frame(air, camera.direction.x, camera.direction.y, camera.direction.z, camera.up.x, camera.up.y, camera.up.z, cameraInSea(), dt);
         Part.EDITS.begins();
         if (capture == null) {
@@ -588,12 +635,19 @@ public final class AbyssGame extends ApplicationAdapter {
         renderScope.begin();
         Part.OTHER.begins();
         applyAir();
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
-        atmosphere.lampCount = below.lights(atmosphere.lamps, atmosphere.lampColours,
-                hands.play.lights(atmosphere.lamps, atmosphere.lampColours, accumulator / TICK_SECONDS), camera.position.x, camera.position.y, camera.position.z);
+        atmosphere.update(air.now(), camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
+        Part.LIGHTS.begins();
+        lights.begin();
+        hands.play.lights(lights, accumulator / TICK_SECONDS);
+        hands.play.darkness(atmosphere.dark, accumulator / TICK_SECONDS);
+        below.lights(lights);
+        life.lights(world, lights);
+        life.sparks(lights, camera.position);
+        atmosphere.lamps.update(camera.position.x, camera.position.y, camera.position.z);
+        Part.OTHER.begins();
         // GPU time from the shadow pass to the end of post-processing.
         gpuTimer.begin();
-        renderer.renderShadows(camera, lodStreamer.layout());
+        renderer.renderShadows(camera, atmosphere, lodStreamer.layout());
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
                 atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         Part.SKY.begins();
@@ -601,7 +655,7 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         drawTargetOutline();
         hands.through(shapes, camera);
-        sceneTarget.end();
+        sceneTarget.end(atmosphere);
         gpuTimer.end();
         renderScope.end();
 
@@ -712,13 +766,13 @@ public final class AbyssGame extends ApplicationAdapter {
     private void drawSwapFrame() {
         air.setTime(10f); // water and plants hold still, so only swaps change the picture
         applyAir();
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
-        renderer.renderShadows(camera, lodStreamer.layout());
+        atmosphere.update(air.now(), camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
+        renderer.renderShadows(camera, atmosphere, lodStreamer.layout());
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
                 atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
-        sceneTarget.end();
+        sceneTarget.end(atmosphere);
         Gdx.gl.glFinish();
     }
 
@@ -732,6 +786,7 @@ public final class AbyssGame extends ApplicationAdapter {
                 & hands.play.peek(player.x, player.y, player.z);
         below.at(player.x, player.y, player.z, 0);
         loaded &= below.ready();
+        capture.view().hold(air.day, hour);
         ViewCapture.View meets = capture.meets();
         if (meets != null && life.ready() && (!capture.gone() || loaded)) {
             if (townScenes == null) {
@@ -757,10 +812,11 @@ public final class AbyssGame extends ApplicationAdapter {
         double age = air.age();
         air.setTime(10f); // the same waves, water and plants in every run, so pictures can be compared
         applyAir();
-        atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
+        atmosphere.update(air.now(), camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         renderer.models().clear();
         boolean stepsBack = capture.behind() || capture.scene() != null && capture.scene().endsWith("-behind"); // once all are in their places
         life.stage().watch(stepsBack ? com.example.abyss.life.Stage.ALL : renderer.sight(camera));
+        life.lantern(capture.lantern() ? 48 : 0);
         if (capture.words()) {
             hands.play.look(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
             hands.view.settle();
@@ -796,20 +852,35 @@ public final class AbyssGame extends ApplicationAdapter {
             }
             hands.show(life.stage(), camera, 10, eye, player, 1, 0, outside, outside ? rig.fade : 0);
         }
-        atmosphere.lampCount = below.lights(atmosphere.lamps, atmosphere.lampColours,
-                capture.words() || scene != null ? hands.play.lights(atmosphere.lamps, atmosphere.lampColours, 1) : 0, camera.position.x, camera.position.y, camera.position.z);
+        lights.begin();
+        if (capture.lantern()) {
+            lights.moving(camera.position.x, camera.position.y - 0.6, camera.position.z, 1.05f, 0.7f, 0.36f, 22, player);
+        }
+        if (capture.words() || scene != null) {
+            hands.play.lights(lights, 1);
+            hands.play.darkness(atmosphere.dark, 1);
+        }
+        below.lights(lights);
+        life.lights(world, lights);
+        life.sparks(lights, camera.position);
+        atmosphere.lamps.update(camera.position.x, camera.position.y, camera.position.z);
+        for (int waited = 0; !lights.settled() && waited < 4000; waited++) { // a picture has all of it at once
+            Thread.onSpinWait();
+            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000);
+            atmosphere.lamps.update(camera.position.x, camera.position.y, camera.position.z);
+        }
         float[] feet = capture.figure();
         if (feet != null) {
             hands.view.stand(life.stage(), camera.position, feet[0], feet[1], feet[2], (float) Math.toRadians(camera.yawDegrees), 10);
         }
-        renderer.renderShadows(camera, lodStreamer.layout());
+        renderer.renderShadows(camera, atmosphere, lodStreamer.layout());
         sceneTarget.begin(width, height, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         sky.render(camera, atmosphere);
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         if (capture.words() || scene != null) {
             hands.through(shapes, camera);
         }
-        sceneTarget.end();
+        sceneTarget.end(atmosphere);
         if (capture.words() || scene != null && hands.play.isOpen() && !scene.equals("book-behind")) { // who reads is seen there, not what
             drawHud();
             air.setTime(now);
@@ -1408,6 +1479,8 @@ public final class AbyssGame extends ApplicationAdapter {
                 renderer.isPlants() ? renderer.plantsDrawn() + " drawn" : "OFF"));
         lines.add(String.format("Models (M places one) %d placed, %d drawn",
                 renderer.models().size(), renderer.modelsDrawn()));
+        double h = air.hour();
+        lines.add(String.format("%02d:%02d   sky light %.2f   moon %.0f%% lit", (int) h, (int) (h % 1 * 60), Day.light(air.now()), 100 * Day.moonLit(air.now())));
         lines.add(String.format("World age %.2f days   %,d blocks changed, %,d waiting to grow   %s",
                 air.age() / WorldSaver.DAY, edits.size(), regrowth.waiting(),
                 saver == null ? "not saved" : "saved to " + savePath.getFileName()));
@@ -1436,7 +1509,7 @@ public final class AbyssGame extends ApplicationAdapter {
             lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
         }
         lines.add("WASD move  Space jump/up  Ctrl down  Shift sprint  Space x2 or F fly  Wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
-        lines.add("E take  Tab bag  Wheel in hand  LMB strike  RMB use  G drop  X look closely  R gifts  H hands or blocks (then LMB mine, RMB place)");
+        lines.add("E take  Tab bag  Wheel in hand  LMB strike  RMB use  G drop  T cover light  Z sleep  X look closely  R gifts  H hands or blocks (then LMB mine, RMB place)");
         lines.add("L distant terrain  C cave culling  K shadows  B bloom  P plants  M model  V vsync  F3 overlay  Enter or / console  Esc release mouse");
         return lines;
     }
@@ -1466,6 +1539,7 @@ public final class AbyssGame extends ApplicationAdapter {
         sceneTarget.dispose();
         sky.dispose();
         ocean.dispose();
+        atmosphere.lamps.dispose();
         gpuTimer.dispose();
         batch.dispose();
         font.dispose();

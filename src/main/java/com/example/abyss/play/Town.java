@@ -12,6 +12,7 @@ import com.example.abyss.life.Folk.Crime;
 import com.example.abyss.life.Heap;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Person;
+import com.example.abyss.life.Senses;
 import com.example.abyss.life.Standing;
 import com.example.abyss.life.Things;
 import com.example.abyss.life.Visitor;
@@ -146,7 +147,7 @@ public final class Town implements Visitor {
     }
 
     long day() {
-        return (long) (play.air.age() / Habit.DAY);
+        return com.example.abyss.world.air.Day.dayOf(play.air.now() - com.example.abyss.world.air.Day.SUNRISE * com.example.abyss.world.air.Day.HOUR); // shelves are filled at sunrise
     }
 
     boolean sold(String whose, int nr) {
@@ -209,12 +210,27 @@ public final class Town implements Visitor {
 
     @Override
     public boolean hidden() {
-        return play.mist.on;
+        return play.hidden();
     }
 
     @Override
     public boolean quiet() {
         return play.quiet.on;
+    }
+
+    @Override
+    public float lit() {
+        return play.lit();
+    }
+
+    @Override
+    public float glare() {
+        return play.glare();
+    }
+
+    @Override
+    public float steps() {
+        return quiet() ? 0 : Senses.steps(Math.hypot(play.player.vx, play.player.vz));
     }
 
     @Override
@@ -257,6 +273,16 @@ public final class Town implements Visitor {
         return false;
     }
 
+    /** The house they are in, or right by, or null. */
+    Building inside() {
+        for (Building b : map.buildings) {
+            if (!b.kind().rough() && x() > b.x() && x() < b.x() + b.width() && z() > b.z() && z() < b.z() + b.depth() && y() > b.y() - 3 && y() < b.y() + 24) {
+                return b;
+            }
+        }
+        return null;
+    }
+
     /** Whether something is between the houses, or near them: only the town builds there. */
     boolean kept(com.example.abyss.build.Work w) {
         var c = w.cubes();
@@ -285,7 +311,7 @@ public final class Town implements Visitor {
     // ------------------------------------------------------------------ time
 
     void tick(float dt) {
-        folk.tick(dt, Life.days(play.air.time(), play.air.age()), play.air.age());
+        folk.tick(dt, folk.days(play.air), play.air.age());
         if (ticks++ % 12 == 0) {
             around();
         }
@@ -700,6 +726,11 @@ public final class Town implements Visitor {
             return;
         }
         if (p.busy()) {
+            return;
+        }
+        if (p.asleep()) {
+            play.say("\"" + folk.mumbles(p, turn++) + "\"");
+            folk.speaks(p, 2);
             return;
         }
         play.close();

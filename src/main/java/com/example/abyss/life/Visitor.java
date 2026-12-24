@@ -23,6 +23,21 @@ public interface Visitor {
 
     boolean quiet();
 
+    /** How light it is where they are, 0 to 1 ({@link Senses#lit}): what they are seen by. */
+    default float lit() {
+        return 1;
+    }
+
+    /** From how far off a light they carry gives them away, in blocks; 0 for none, or a covered one. */
+    default float glare() {
+        return 0;
+    }
+
+    /** How far their steps are heard, in blocks. */
+    default float steps() {
+        return 6;
+    }
+
     /** Whether there is something in their hands that one had better do as told by. */
     boolean armed();
 

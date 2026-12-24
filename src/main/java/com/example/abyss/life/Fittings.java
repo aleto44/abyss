@@ -2,6 +2,7 @@ package com.example.abyss.life;
 
 import com.example.abyss.life.Sculpt.Form;
 
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 import static com.example.abyss.life.Sculpt.box;
@@ -23,6 +24,9 @@ public final class Fittings {
     private static final AtomicReferenceArray<Figure> LAMPS = new AtomicReferenceArray<>(32);
     private static final AtomicReferenceArray<Figure> BANNERS = new AtomicReferenceArray<>(32);
     private static volatile Figure crank;
+    private static volatile Figure spark;
+    private static final AtomicReferenceArray<Figure> QUILTS = new AtomicReferenceArray<>(8);
+    private static volatile Figure pallet;
     private static final Affine[] ONE = {new Affine()};
     private static final Affine[] CLOTH = new Affine[STRIPS];
 
@@ -42,6 +46,11 @@ public final class Fittings {
             bannerOf(i, colours[i]);
         }
         crank();
+        sparkOf();
+        for (int i = 0; i < QUILTS.length(); i++) {
+            quiltOf(i);
+        }
+        palletOf();
     }
 
     private static int shade(int rgb, float by) {
@@ -82,6 +91,104 @@ public final class Fittings {
         ONE[0].stand(x, y, z, yaw, scale);
         Figure f = lampOf(nr, rgb);
         stage.add(f, f.colours(), away < 10 ? 0 : away < 30 ? 1 : 2, ONE, open, x, y + 0.3f, z, scale * 14);
+    }
+
+    private static final int[][] PATCHES = {{0x8a4b3c, 0xb0764c, 0x6d5a48}, {0x4b6478, 0x7f8f8c, 0x3c4a5e}, {0x7a6a42, 0xa8925a, 0x5f6b48}, {0x6e4a5c, 0x94706a, 0x4c4456}};
+
+    /** Over somebody who sleeps: patched wool, higher where they are, and down to the straw at its edges. The first half are for those on their side. */
+    private static Figure quiltOf(int nr) {
+        Figure f = QUILTS.get(nr);
+        if (f == null) {
+            boolean side = nr < 4;
+            int[] c = PATCHES[nr & 3];
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            float high = side ? 13.5f : 9.5f;
+            java.util.function.BinaryOperator<Float> top = (x, z) -> {
+                float across = Math.abs(x) / (side ? 9f : 10.5f);
+                float along = z > 0 ? Math.max(0, (z - 20) / 13) : Math.max(0, (-z - 10) / 8);
+                float hump = 1 / (1 + across * across * across * across) * (1 - 0.55f * Math.min(1, along * along)) * (z > 0 ? 1 - z * 0.011f : 1);
+                return 1.4f + high * hump + noise(x * 0.35f + nr * 7, z * 0.35f, 2) * 1.6f;
+            };
+            s.put(new Form((x, y, z) -> {
+                float h = top.apply(x, z);
+                return Math.max(y - h, h - 2.3f - y);
+            }, -14, 0, -14, 14, high + 5, 31), (x, y, z) -> {
+                int px = (int) Math.floor((x + 40) / 5.5f);
+                int pz = (int) Math.floor((z + 40) / 6.5f);
+                boolean seam = Math.abs((x + 40) / 5.5f - Math.round((x + 40) / 5.5f)) < 0.08f || Math.abs((z + 40) / 6.5f - Math.round((z + 40) / 6.5f)) < 0.07f;
+                int patch = c[(int) (Sculpt.hash(px, pz, nr + 5) * 2.999f)];
+                return z < -10.5f ? 0xc9bda4 : seam ? shade(patch, 0.72f) : noise(x, y, z) > 0.62f ? shade(patch, 0.88f) : patch;
+            });
+            QUILTS.compareAndSet(nr, null, s.finish(Look.CUBE));
+            f = QUILTS.get(nr);
+        }
+        return f;
+    }
+
+    /** A sack of straw to lie on, that has burst here and there, and a smaller one for the head. */
+    private static Figure palletOf() {
+        Figure f = pallet;
+        if (f == null) {
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            s.put(new Form((x, y, z) -> {
+                float edge = Math.max(Math.abs(x) - 12.5f + noise(z * 0.3f, 1, 4) * 2.5f, Math.abs(z + 2) - 33 + noise(x * 0.3f, 2, 9) * 2.5f);
+                return Math.max(Math.max(edge, y - 0.4f - noise(x * 0.4f, 3, z * 0.4f) * 1.1f), -2.6f - y);
+            }, -13, -3, -37, 13, 2, 33), (x, y, z) -> noise(x * 0.8f, y, z * 0.8f) > 0.56f ? 0xc4a254 : noise(x * 0.2f, y, z * 0.2f) > 0.5f ? 0xb5a483 : 0xa8956f);
+            s.put(egg(0, 1.2f, -29, 8.5f, 2.6f, 4.6f), 0xc6b998);
+            pallet = f = s.finish(Look.CUBE);
+        }
+        return f;
+    }
+
+    /** What somebody sleeps under, and on if they have no bed. {@code yaw} is which way their feet are. */
+    static void bedding(Stage stage, int nr, boolean side, boolean straw, int lod, float x, float y, float z, float yaw, float tall, double t, float open) {
+        if (straw) {
+            ONE[0].stand(x, y, z, yaw, Look.UNIT);
+            Figure f = palletOf();
+            stage.add(f, f.colours(), lod, ONE, open, x, y, z, 1.4f);
+        }
+        ONE[0].stand(x, y + 0.012f * (float) Math.sin(t * 1.4), z, yaw, Look.UNIT * Math.min(1.08f, tall));
+        Figure f = quiltOf((side ? 0 : 4) + (nr & 3));
+        stage.add(f, f.colours(), lod, ONE, open, x, y + 0.2f, z, 1.3f);
+    }
+
+    private static Figure sparkOf() {
+        Figure f = spark;
+        if (f == null) {
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            s.put(box(-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f), glow(0xffb45c, 1));
+            spark = f = s.finish(Look.CUBE);
+        }
+        return f;
+    }
+
+    /** What is seen of a flame from afar; from near by there is the flame itself. */
+    static void spark(Stage stage, float x, float y, float z, float strong) {
+        float away = (float) Math.sqrt(x * x + y * y + z * z);
+        if (away < 45) {
+            return;
+        }
+        float wide = Math.min(1, (away - 45) / 30) * Math.max(0.4f, away * 0.0034f) * Math.min(1.5f, 0.75f + 0.3f * strong);
+        ONE[0].stand(x, y, z, 0, wide);
+        Figure f = sparkOf();
+        stage.add(f, f.colours(), 0, ONE, 0, x, y, z, wide); // coarser, there would be nothing left of it
+    }
+
+    private static final Map<Integer, Figure> EYES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** One eye that shines back. */
+    static void eye(Stage stage, int rgb, float x, float y, float z, float wide) {
+        Figure f = EYES.computeIfAbsent(rgb, c -> {
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            s.put(box(-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f), glow(c, 0.42f));
+            return s.finish(Look.CUBE);
+        });
+        ONE[0].stand(x, y, z, 0, wide);
+        stage.add(f, f.colours(), 0, ONE, 0, x, y, z, wide); // coarser, there would be nothing left of it
     }
 
     private static Figure bannerOf(int nr, int rgb) {

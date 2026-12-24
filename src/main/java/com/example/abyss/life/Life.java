@@ -8,7 +8,9 @@ import com.example.abyss.life.Actor.Doing;
 import com.example.abyss.model.FineModel;
 import com.example.abyss.render.ModelRenderer;
 import com.example.abyss.world.MovingGround;
+import com.example.abyss.light.Lights;
 import com.example.abyss.world.World;
+import com.example.abyss.world.air.Day;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.voxel.VoxelType;
@@ -42,7 +44,10 @@ public final class Life {
     private final Timeline.Moment moment = new Timeline.Moment();
     /** Ground that moves; filled when it is known, and asked by the player's ticks from then on. */
     private final List<Mover> movers = new CopyOnWriteArrayList<>();
-    private final Decks decks = new Decks(movers);
+    private final Clock clock = new Clock();
+    private final Decks decks = new Decks(movers, clock);
+    private final Day day;
+    private TownLamps lamps;
     private final Map<Mover, Map<FineModel, ModelRenderer.Instance>> drawn = new IdentityHashMap<>();
     private final Mover.Pose pose = new Mover.Pose();
     private final Affine[] arrow = {new Affine()};
@@ -52,13 +57,15 @@ public final class Life {
     private volatile RuntimeException failed;
 
     /** What the thread makes. */
-    private record Made(List<Person> people, Wild wild, List<String> lost, Piles piles, TownMap map) {
+    private record Made(List<Person> people, Wild wild, List<String> lost, Piles piles, TownMap map, Map<TownMap.Building, List<TownLamps.Up>> up, Map<TownMap.Flame, double[]> rounds) {
     }
 
     private Folk folk;
 
-    public Life(long seed) {
+    /** @param day what hour it is, for all who go by that */
+    public Life(long seed, Day day) {
         this.seed = seed;
+        this.day = day;
         Thread t = Thread.ofPlatform().name("life").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::make);
         t.start();
     }
@@ -66,7 +73,7 @@ public final class Life {
     private void make() {
         try {
             List<Mover> all = new ArrayList<>();
-            Cast cast = cast(seed, all);
+            Cast cast = cast(seed, all, clock);
             Wild wild = new Wild(seed, cast.map, cast.tied);
             // The shapes of all that moves: worked out here, not in the frame that first shows them.
             Beasts.all();
@@ -76,8 +83,8 @@ public final class Life {
             Relic.all();
             Mover.Pose at = new Mover.Pose();
             for (Mover m : all) {
-                for (int t = 0; t < 3600; t += 6) {
-                    m.at(t, at);
+                for (int t = 0; t < Clock.DAY; t += 6) {
+                    m.now(t, at);
                     if (!at.gone) {
                         at.model.mesh();
                     }
@@ -85,14 +92,14 @@ public final class Life {
             }
             movers.addAll(all);
             List<Person> people = List.copyOf(cast.people);
-            made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map);
+            made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map, cast.up, cast.rounds);
         } catch (RuntimeException e) {
             failed = e;
         }
     }
 
     /** Everybody of a seed's town and port, and the machines, added to {@code movers}. */
-    static Cast cast(long seed, List<Mover> movers) {
+    static Cast cast(long seed, List<Mover> movers, Clock clock) {
         TownMap map = TownMap.of(seed);
         Walks walks = new Walks(new Walks.Blocks(seed)).round(map);
         for (List<TownPlan.Street> streets : List.of(map.townStreets, map.portStreets)) {
@@ -100,10 +107,11 @@ public final class Life {
         }
         map.liftPaths.forEach(walks::street);
         walks.street(map.portRoad);
-        Cast cast = new Cast(map, walks, seed);
+        Cast cast = new Cast(map, walks, seed, clock);
         // The ships first: the work at the jetty goes by when they come.
         Ships.launch(cast, movers, seed);
         Townsfolk.gather(cast, movers);
+        Nights.give(cast);
         cast.settle(movers);
         return cast;
     }
@@ -119,10 +127,17 @@ public final class Life {
     /** The people as they answer to what is done to them, in the world they live in; null until everybody is there. Always the same one. */
     public Folk folk(World world) {
         if (folk == null && ready()) {
-            folk = new Folk(world, made.people, made.piles, made.map, seed);
+            folk = new Folk(world, made.people, made.piles, made.map, seed, clock);
         }
         return folk;
     }
+
+    /** From how far off a light shows that is held where the player is: for pictures, which have nobody in them. */
+    public void lantern(float glare) {
+        pictured = glare;
+    }
+
+    private float pictured;
 
     /** The animals so near a place, where they are now. */
     public List<Beast> beasts(double x, double y, double z, double within) {
@@ -138,7 +153,7 @@ public final class Life {
         return stage;
     }
 
-    /** Where someone is at a time, x, y, z and which way they look, if nobody holds them up; null if there is nobody like that. */
+    /** Where someone is at a time ({@link #days}), x, y, z and which way they look, if nobody holds them up; null if there is nobody like that. */
     public double[] whereIs(String role, int which, double time) {
         for (Person p : ready() ? made.people : List.<Person>of()) {
             if (p.role.equals(role) && which-- == 0) {
@@ -171,6 +186,7 @@ public final class Life {
     public void frame(World world, Vector3 camera, List<ModelRenderer.Instance> models, double time, double age, float dt, double px, double py, double pz, float alpha) {
         stage.clear();
         models.clear();
+        lanterns = 0;
         if (!ready() || camera.y < DEEPEST) {
             return;
         }
@@ -179,9 +195,8 @@ public final class Life {
         now = age;
         days = t;
         for (Mover m : movers) {
-            m.past(t - time);
             pose.tilt = 0;
-            m.at(time, pose);
+            m.now(t, pose);
             if (pose.gone) {
                 continue;
             }
@@ -204,13 +219,69 @@ public final class Life {
             arrows(camera, dt);
         }
         eyes(camera, t, dt, px, py, pz);
+        Wild.Around a = made.wild.around;
+        a.hour = clock.hour(t);
+        if (din.heeds()) {
+            if (lamps != null) {
+                lamps.crackle(din, camera.x, camera.y, camera.z);
+            }
+            // The bells ring for those who go to work, at six in the morning and at six in the evening.
+            for (double rings : new double[]{Clock.MORNING / Clock.HOUR, Clock.MORNING / Clock.HOUR + 12}) {
+                if (dt > 0 && rang < rings && a.hour >= rings && a.hour < rings + 0.1) {
+                    for (TownMap.Building b : made.map.all(TownPlan.Kind.TOWN_HALL, TownPlan.Kind.HARBOUR_OFFICE)) {
+                        double[] at = b.at(b.front() / 2.0, b.deep() / 2.0);
+                        din.bell(at[0], b.y() + 16, at[1]);
+                    }
+                }
+            }
+            rang = a.hour;
+        }
+        a.night = Day.light(day.isHeld() ? day.now(age) : t) < 0.45f;
+        Visitor v = folk == null || folk.visitors().isEmpty() ? null : folk.visitors().getFirst();
+        a.lit = v == null || dt == 0 ? 1 : v.hidden() ? 0 : v.lit();
+        a.glare = dt == 0 ? pictured : v == null ? 0 : v.glare();
+        a.steps = v == null ? 6 : v.steps();
+        a.bang = bang;
+        bang = null;
+        if (burning != null && a.night && ++lured % 40 == 1) {
+            a.clear();
+            burning.around(px, py, pz, 90, (x, y, z, far, strong, by) -> {
+                if (!(by instanceof com.example.abyss.entity.Player) && !(by instanceof Person) && strong > 0.3f) {
+                    a.lure(x, y, z, far * 1.3f);
+                }
+            });
+        }
         made.wild.frame(world, stage, camera, t, dt, px, py, pz);
     }
 
-    /** The time everybody's day goes by, out of the clock that starts over every hour and the world's age. */
-    public static double days(double time, double age) {
-        return Math.rint((age - time) / 3600) * 3600 + time;
+    /** The time everybody's day goes by ({@link Clock}), out of the simulation's clock, which starts over every so often, and the world's age. */
+    public double days(double time, double age) {
+        return clock.set(day, time, age);
     }
+
+    /** Lights and puts out what burns in the town, by the hour; from the first time on it is among {@code lights}. */
+    public void lights(World world, Lights lights) {
+        burning = lights;
+        if (!ready()) {
+            return;
+        }
+        if (lamps == null) {
+            lamps = new TownLamps(made.map, lights, world, made.rounds, made.up);
+        }
+        lamps.at(clock.hour(days));
+        for (int i = 0; i < lanterns; i++) {
+            lights.moving(carried[i * 3], carried[i * 3 + 1], carried[i * 3 + 2], 1.05f, 0.66f, 0.31f, 13, carriers[i]);
+        }
+    }
+
+    /** Far off a flame is still a point of light: one cube, never much smaller than a pixel or two. */
+    public void sparks(Lights lights, Vector3 camera) {
+        lights.around(camera.x, camera.y, camera.z, SPARKS, (x, y, z, far, strong, by) ->
+                Fittings.spark(stage, (float) (x - camera.x), (float) (y - camera.y), (float) (z - camera.z), strong));
+    }
+
+    /** Up to where they are drawn, in blocks. */
+    private static final double SPARKS = 1600;
 
     private ModelRenderer.Instance instance(Mover m) {
         ModelRenderer.Instance in = drawn.computeIfAbsent(m, k -> new IdentityHashMap<>()).computeIfAbsent(pose.model, f -> new ModelRenderer.Instance(f, 0, 0, 0, 0));
@@ -245,7 +316,12 @@ public final class Life {
         if (d2 > SEEN * SEEN) {
             return;
         }
-        din.person(p, moment, d2);
+        boolean sleeps = moment.doing == Doing.SLEEP;
+        if (!sleeps) {
+            din.person(p, moment, d2);
+        } else {
+            din.sleeper(p, moment, d2);
+        }
         double tx = px - moment.x;
         double tz = pz - moment.z;
         double away = Math.sqrt(tx * tx + tz * tz);
@@ -274,7 +350,7 @@ public final class Life {
             }
         }
         float head = 0;
-        if (here && away < 5 && dt > 0) {
+        if (here && away < 5 && dt > 0 && !sleeps && moment.doing != Doing.DOZE) {
             // They look at whoever comes close.
             double turn = Math.IEEEremainder(moment.yaw - Math.atan2(tz, tx), 2 * Math.PI);
             head = Math.abs(turn) < 1.7 ? (float) Math.clamp(turn, -1, 1) : 0;
@@ -283,6 +359,10 @@ public final class Life {
         if (p.seen-- <= 0) {
             p.seen = dt > 0 ? 20 : 0;
             p.open = open(world, moment.x, moment.y, moment.z);
+        }
+        boolean lit = lit(p, moment.doing, moment.y);
+        if (lit) {
+            carry(p, moment.x, moment.y, moment.z, moment.yaw);
         }
         float d = (float) Math.sqrt(d2);
         if (d < 40 && p.waits) { // not who works a machine: they may be standing on it
@@ -299,8 +379,49 @@ public final class Life {
         actor.pose(p.look, x, y, z, moment, p.head, p.soul == null ? null : p.soul.stance.motion, dt);
         int lod = d < FINE ? 0 : d < MIDDLE ? 1 : 2;
         stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
-        if (d < 70 && !p.look.hooks.isEmpty()) {
-            Puppet.hang(stage, actor, p.look, p.look.hooks, moment.step, moment.doing == Doing.WALK ? moment.pace : 0, lod, x, y, z, p.open);
+        if (moment.held == Look.Held.TAPER && d < 30) {
+            Flames.at(t);
+            Flames.taper(stage, actor.at[Look.ELBOW_L], p.figure, p.look.wide, p.id.hashCode() & 63);
+        }
+        if (sleeps && d < 90 && (moment.into > 0.55f || moment.before == Doing.SLEEP)) {
+            Fittings.bedding(stage, p.id.hashCode() >> 3, Actor.sideways(p.look), p.straw, lod, x, y, z, (float) moment.yaw, p.look.tall, t + p.id.hashCode() % 7, p.open);
+        } else if (d < 70 && !sleeps && (lit || !p.look.hooks.isEmpty())) {
+            Puppet.hang(stage, actor, p.look, lit ? p.lit() : p.look.hooks, moment.step, moment.doing == Doing.WALK ? moment.pace : 0, lod, x, y, z, p.open);
+        }
+    }
+
+    /** Whether somebody's lantern burns: out of doors in the dark, whatever they are at there. */
+    private boolean lit(Person p, Doing doing, double y) {
+        return p.lantern && doing != Doing.SLEEP && doing != Doing.DOZE && !doing.sits() && (p.open > 0.9f || y < -20) && Clock.within(clock.hour(days), 19.3, 5.3);
+    }
+
+    /** Lanterns people carry in this frame: x, y, z, and whose they are. */
+    private double[] carried = new double[3 * 64];
+    private Person[] carriers = new Person[64];
+    private int lanterns;
+
+    private void carry(Person p, double x, double y, double z, double yaw) {
+        if (lanterns == carriers.length) {
+            carriers = java.util.Arrays.copyOf(carriers, lanterns * 2);
+            carried = java.util.Arrays.copyOf(carried, lanterns * 6);
+        }
+        // At the left hip, a little before them.
+        carried[lanterns * 3] = x + Math.cos(yaw) * 0.2 + Math.sin(yaw) * 0.42;
+        carried[lanterns * 3 + 1] = y + 0.8;
+        carried[lanterns * 3 + 2] = z + Math.sin(yaw) * 0.2 - Math.cos(yaw) * 0.42;
+        carriers[lanterns++] = p;
+    }
+
+    private Lights burning;
+    /** The hour it was when the bells were last looked to. */
+    private double rang = 99;
+    private int lured;
+    private double[] bang;
+
+    /** Something went off there that frightens whatever lives within so many blocks. */
+    public void startles(double x, double y, double z, double within) {
+        if (bang == null || within > bang[3]) {
+            bang = new double[]{x, y, z, within};
         }
     }
 
@@ -348,7 +469,11 @@ public final class Life {
         Item hand = s.mode == Soul.Mode.DEAD || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
                 : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && s.weapon != null ? new Item(s.weapon)
                 : s.carried == null ? null : new Item(Things.kind(s.carried));
-        List<Item> hooks = p.hooks;
+        boolean lit = s.mode != Soul.Mode.DEAD && lit(p, Doing.STAND, wy);
+        if (lit) {
+            carry(p, wx, wy, wz, s.yaw);
+        }
+        List<Item> hooks = lit ? p.lit() : p.hooks;
         if (hand != null && s.weapon == hand.kind() && !hooks.isEmpty()) {
             hooks = hooks.stream().filter(i -> i.kind() != s.weapon).toList(); // it is in their hand now
         }

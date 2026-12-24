@@ -28,8 +28,10 @@ import static org.lwjgl.opengl.GL33.*;
  * position minus the camera's. Depth uses OpenGL's default clip range, so the shadow pass runs
  * before {@link SceneTarget#begin} switches it.
  * <p>
- * <b>What stands still is drawn once.</b> The light never moves, so a cascade's terrain looks the same from it until the camera has gone
- * further than the square has room for ({@link #ROOM}) or some of the terrain changes ({@link #touch}). It is kept in a map of its own, and
+ * <b>What stands still is drawn once</b>, and kept until the camera has gone
+ * further than the square has room for ({@link #ROOM}) or some of the terrain changes ({@link #touch}). The sun and the moon do move, a
+ * little every frame: each cascade follows them in small steps of its own ({@link #TURN}), one cascade in a frame, so there is never more
+ * than one to draw again for it. The light on the faces themselves goes by where the sun is. It is kept in a map of its own, and
  * each frame's map is that with whatever moves drawn over it: only where something was drawn over it last frame is it copied afresh
  * ({@link #over}). Terrain that changes far off waits a few frames for its shadow ({@link #WAIT}), so that a cascade isn't drawn again for each
  * chunk that arrives.
@@ -78,6 +80,14 @@ final class ShadowMap {
     private static final double NEAR_DEPTH_ROOM = 2;
     /** Seconds from one drawing of a cascade's terrain to the next, when it is only that some of it has changed. */
     private static final float[] WAIT = {0f, 0f, 0.03f, 0.06f};
+
+    /**
+     * Seconds from one turning of a cascade after the sun to the next. The sun goes an eighth of a degree in a second, the moon a little more:
+     * by such steps a shadow's edge moves by less than its own softness, which nobody sees.
+     */
+    private static final float[] TURN = {0.2f, 0.25f, 0.5f, 1f};
+    /** The cosine of more than the sun goes in a few seconds: somebody set the clock, or the moon has taken over. */
+    private static final float FAR_OFF = 0.9997f;
 
     static final int SUN = 0;
     static final int SHAFT = 1;
@@ -167,10 +177,14 @@ final class ShadowMap {
     private final int[] stillFramebuffers = new int[CASCADES];
     private final Matrix4[] matrices = new Matrix4[CASCADES];
     private final FloatBuffer matrixData = BufferUtils.createFloatBuffer(16 * CASCADES);
-    /** The light's axes: x and y across the map, d towards the light. */
-    private final float[] ax = new float[3];
-    private final float[] ay = new float[3];
-    private float[] dir = Atmosphere.SUN_DIR;
+    /** Per cascade, the light's axes its map is drawn along: x and y across it, d towards the light. */
+    private final float[][] ax = new float[CASCADES][3];
+    private final float[][] ay = new float[CASCADES][3];
+    private final float[][] dir = new float[CASCADES][3];
+    /** Towards the sun or the moon, as the sky has it now. */
+    private float[] key = {0f, 1f, 0f};
+    /** Per cascade: when it was last turned after the sun. */
+    private final float[] turnedAt = new float[CASCADES];
     /** Per cascade: the middle of its square in the world, along the light's axes. */
     private final double[] middleX = new double[CASCADES];
     private final double[] middleY = new double[CASCADES];
@@ -180,6 +194,7 @@ final class ShadowMap {
     private final float[] camY = new float[CASCADES];
     private final float[] camD = new float[CASCADES];
     /** Per cascade: whether its square lies elsewhere than its terrain was drawn for, whether some of that has changed, and when it was drawn. */
+    private final boolean[] turned = new boolean[CASCADES];
     private final boolean[] moved = new boolean[CASCADES];
     private final boolean[] changed = new boolean[CASCADES];
     private final float[] drawnAt = new float[CASCADES];
@@ -249,8 +264,8 @@ final class ShadowMap {
     }
 
     /** The direction towards the light that casts shadows with the camera at (x, y, z). */
-    static float[] towardsLight(float x, float y, float z) {
-        return lightFor(x, y, z) == SUN ? Atmosphere.SUN_DIR : OVERHEAD;
+    float[] towardsLight(float x, float y, float z) {
+        return lightFor(x, y, z) == SUN ? key : OVERHEAD;
     }
 
     /** Whether terrain that changes far off may wait some frames for its shadow; not in pictures, which stand for themselves. */
@@ -263,33 +278,49 @@ final class ShadowMap {
         return light == SUN ? CASCADES : NEAR_CASCADES;
     }
 
-    /** Places the cascades round the camera, if they aren't well placed still, and picks the light. */
-    void update(Camera camera) {
+    /**
+     * Places the cascades round the camera, if they aren't well placed still, and picks the light.
+     *
+     * @param heavens where the sun or the moon stands
+     * @param now     seconds on the renderer's clock
+     */
+    void update(Camera camera, Heavens heavens, float now) {
         float px = camera.position.x, py = camera.position.y, pz = camera.position.z;
         eye[0] = px;
         eye[1] = py;
         eye[2] = pz;
         int before = light;
         light = lightFor(px, py, pz);
-        dir = light == SUN ? Atmosphere.SUN_DIR : OVERHEAD;
-        // x = up × d, y = d × x.
-        float[] d = dir;
-        float lx = d[2], lz = -d[0];
-        float len = (float) Math.sqrt(lx * lx + lz * lz);
-        ax[0] = lx / len;
-        ax[1] = 0f;
-        ax[2] = lz / len;
-        ay[0] = d[1] * ax[2] - d[2] * ax[1];
-        ay[1] = d[2] * ax[0] - d[0] * ax[2];
-        ay[2] = d[0] * ax[1] - d[1] * ax[0];
-        double camAlongX = (double) px * ax[0] + (double) py * ax[1] + (double) pz * ax[2];
-        double camAlongY = (double) px * ay[0] + (double) py * ay[1] + (double) pz * ay[2];
-        double camAlongD = (double) px * d[0] + (double) py * d[1] + (double) pz * d[2];
+        boolean anew = light != before;
+        key = heavens.key;
+        // One cascade at most is turned after the sun in a frame: drawing one again costs little, all of them would be felt.
+        int turns = -1;
+        for (int i = 0; i < CASCADES; i++) {
+            float late = now - turnedAt[i];
+            if (light == SUN && (late >= TURN[i] || late < 0) && !same(dir[i], key) && (turns < 0 || late / TURN[i] > (now - turnedAt[turns]) / TURN[turns])) {
+                turns = i;
+            }
+        }
+        for (int i = 0; i < CASCADES; i++) {
+            boolean jumped = dir[i][0] * key[0] + dir[i][1] * key[1] + dir[i][2] * key[2] < FAR_OFF;
+            if (anew || light == SUN && (i == turns || jumped || !patient && !same(dir[i], key))) {
+                turn(i, light == SUN ? key : OVERHEAD);
+                turnedAt[i] = now;
+                turned[i] = true;
+            }
+        }
+        double nearD = px * (double) dir[0][0] + py * (double) dir[0][1] + pz * (double) dir[0][2];
         // The lights from overhead stop at one height for all cascades: they are all placed anew together when it is another.
-        boolean all = light != before || light != SUN && Math.abs(camAlongD - middleD[0]) > NEAR_DEPTH_ROOM;
+        boolean every = anew || light != SUN && Math.abs(nearD - middleD[0]) > NEAR_DEPTH_ROOM;
         matrixData.clear();
         for (int i = 0; i < CASCADES; i++) {
             float r = RADIUS[i];
+            float[] ax = this.ax[i], ay = this.ay[i], d = dir[i];
+            double camAlongX = (double) px * ax[0] + (double) py * ax[1] + (double) pz * ax[2];
+            double camAlongY = (double) px * ay[0] + (double) py * ay[1] + (double) pz * ay[2];
+            double camAlongD = (double) px * d[0] + (double) py * d[1] + (double) pz * d[2];
+            boolean all = every || turned[i];
+            turned[i] = false;
             double texel = 2.0 * r / SIZE;
             double goneX = camAlongX - middleX[i];
             double goneY = camAlongY - middleY[i];
@@ -330,6 +361,24 @@ final class ShadowMap {
         matrixData.flip();
     }
 
+    private static boolean same(float[] a, float[] b) {
+        return a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
+    }
+
+    /** Has cascade {@code i} look along {@code d}: x = up × d, y = d × x. */
+    private void turn(int i, float[] d) {
+        System.arraycopy(d, 0, dir[i], 0, 3);
+        float[] x = ax[i], y = ay[i];
+        float lx = d[2], lz = -d[0];
+        float len = (float) Math.sqrt(lx * lx + lz * lz);
+        x[0] = lx / len;
+        x[1] = 0f;
+        x[2] = lz / len;
+        y[0] = d[1] * x[2] - d[2] * x[1];
+        y[1] = d[2] * x[0] - d[0] * x[2];
+        y[2] = d[0] * x[1] - d[1] * x[0];
+    }
+
     /**
      * Whether a box centred {@code (cx, cy, cz)} from the camera, {@code radius} round, can cast
      * a shadow in cascade {@code i}: it lies over the cascade's square, and not wholly past its
@@ -337,15 +386,15 @@ final class ShadowMap {
      */
     boolean touches(int i, float cx, float cy, float cz, float radius) {
         float r = RADIUS[i] + radius;
-        float x = cx * ax[0] + cy * ax[1] + cz * ax[2] + camX[i];
+        float x = cx * ax[i][0] + cy * ax[i][1] + cz * ax[i][2] + camX[i];
         if (Math.abs(x) > r) {
             return false;
         }
-        float y = cx * ay[0] + cy * ay[1] + cz * ay[2] + camY[i];
+        float y = cx * ay[i][0] + cy * ay[i][1] + cz * ay[i][2] + camY[i];
         if (Math.abs(y) > r) {
             return false;
         }
-        float depth = cx * dir[0] + cy * dir[1] + cz * dir[2] + camD[i];
+        float depth = cx * dir[i][0] + cy * dir[i][1] + cz * dir[i][2] + camD[i];
         return depth >= -r && depth <= r + reach[i];
     }
 
@@ -370,8 +419,8 @@ final class ShadowMap {
     /** Something that moves, centred there from the camera and {@code radius} round, is about to be drawn into cascade {@code i} this frame. */
     void over(int i, float cx, float cy, float cz, float radius) {
         float r = RADIUS[i];
-        float x = cx * ax[0] + cy * ax[1] + cz * ax[2] + camX[i] + r;
-        float y = cx * ay[0] + cy * ay[1] + cz * ay[2] + camY[i] + r;
+        float x = cx * ax[i][0] + cy * ax[i][1] + cz * ax[i][2] + camX[i] + r;
+        float y = cx * ay[i][0] + cy * ay[i][1] + cz * ay[i][2] + camY[i] + r;
         float reach = radius * 1.1f + SPARE + 4f * r / SIZE;
         float tiles = TILES / (2f * r);
         int x0 = Math.max(0, (int) ((x - reach) * tiles));

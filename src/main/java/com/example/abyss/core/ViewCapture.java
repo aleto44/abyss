@@ -14,6 +14,7 @@ import com.example.abyss.world.gen.island.Waterfalls;
 import com.example.abyss.entity.Player;
 import com.example.abyss.item.Finds;
 import com.example.abyss.life.Life;
+import com.example.abyss.world.air.Day;
 import com.example.abyss.render.RenderStats;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.gen.ProceduralGenerator;
@@ -79,6 +80,7 @@ final class ViewCapture {
      * A camera position to capture. For {@link Kind#EYE} and {@link Kind#THIRD} views y is
      * where to start looking down for the ground (up, if it starts inside rock).
      * People and what they work are where they are at {@code time}, in seconds.
+     * A name that ends in @ and an hour is of that hour, under a full moon at night, or with an n after it under none: {@code crater@22n}.
      */
     record View(String name, float x, float y, float z, float yaw, float pitch, Kind kind, float time) {
         View(String name, float x, float y, float z, float yaw, float pitch, Kind kind) {
@@ -87,6 +89,24 @@ final class ViewCapture {
 
         View(String name, float x, float y, float z, float yaw, float pitch) {
             this(name, x, y, z, yaw, pitch, Kind.FREE);
+        }
+
+        /** The same view at an hour. */
+        View at(String when) {
+            return new View(name + '@' + when, x, y, z, yaw, pitch, kind, time);
+        }
+
+        /** Its name without the hour. */
+        String place() {
+            int at = name.indexOf('@');
+            return at < 0 ? name : name.substring(0, at);
+        }
+
+        /** Holds the world at this view's hour; {@code otherwise} that for one that has none. */
+        void hold(Day day, double otherwise) {
+            String at = name.substring(name.indexOf('@') + 1);
+            boolean dark = at.endsWith("n");
+            day.hold(name.indexOf('@') < 0 ? otherwise : Double.parseDouble(dark ? at.substring(0, at.length() - 1) : at), dark && name.indexOf('@') >= 0);
         }
     }
 
@@ -172,6 +192,20 @@ final class ViewCapture {
                 new View("hands-close", 0, -436, 870, 30, -4, Kind.HANDS),
                 new View("hands-bag", 0, -436, 870, 30, -8, Kind.HANDS),
                 new View("hands-behind", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("light-lamp", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-covered", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-torch", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-candle", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-cap", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-glowcap", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-flare", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-noon", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-shade", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-laid", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-lamp-behind", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-torch-behind", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-cap-behind", 0, -436, 870, 30, -12, Kind.HANDS),
+                new View("light-shade-behind", 0, -436, 870, 30, -12, Kind.HANDS),
                 // The game's third-person camera: with room, looking down, up from the ground, so close that the player fades, in a cave.
                 new View("behind-open", 0, -436, 870, 30, -14, Kind.BEHIND),
                 new View("behind-down", 0, -436, 870, 30, -70, Kind.BEHIND),
@@ -424,6 +458,10 @@ final class ViewCapture {
         map.all(TownPlan.Kind.FIELD).stream().max(java.util.Comparator.comparingInt(TownMap.Building::y)).ifPresent(f -> {
             double[] to = f.at(f.front() / 2.0, f.deep() + 40);
             double[] from = f.at(f.front() / 2.0 + 40, f.deep() + 40);
+            for (double off : new double[]{26, 12}) {
+                double[] near = f.at(f.front() / 2.0 + off, f.deep() + 40 + off * 0.2);
+                look(views, off > 20 ? "eyes-goats" : "eyes-goats-near", near[0], shape.height((float) near[0], (float) near[1]) + 2.2, near[1], to[0], shape.height((float) to[0], (float) to[1]) + 0.8, to[1], 10);
+            }
             look(views, "life-goats", from[0], shape.height((float) from[0], (float) from[1]) + 4.5, from[1], to[0], shape.height((float) to[0], (float) to[1]) + 1.5, to[1], 10);
         });
         ship(views, "life-gulls", map, dx / d, dz / d, -20, 3.5, 5, 60);
@@ -476,6 +514,18 @@ final class ViewCapture {
         with(views, "cook-3", -0.6f, 1.7f, -1.5f, 5);
         with(views, "stone-porter", 2.4f, 1.2f, 1.8f, 60);
         with(views, "mourner-2", 1.2f, 1.2f, 2.0f, 20);
+        // For the night: @1 for those asleep, @19.6 for the lamplighters.
+        with(views, "smith", 1.4f, 1.7f, 0.9f, 20);
+        with(views, "delver-2", 1.2f, 1.8f, 1.2f, 20);
+        with(views, "guest-3", 1.3f, 1.6f, 1.1f, 20);
+        with(views, "lamplighter", -1.6f, 1.9f, 3f, 20);
+        with(views, "lamplighter-5", -1.6f, 1.9f, 3f, 20);
+        for (int k : new int[]{4, 6, 8, 12}) {
+            with(views, "guard-" + k, 2.8f, 1.5f, 1.6f, 20);
+        }
+        with(views, "porter-2", 2.8f, 1.5f, 1.6f, 20);
+        with(views, "capstan-hand-2", 2.6f, 1.9f, 1.6f, 20);
+        with(views, "townsperson-4", 2.2f, 1.6f, 1.4f, 20);
         for (int k = 1; k <= 6; k++) {
             with(views, "young-delver-" + k, 3.2f, 2.2f, 2.4f, 100 * k);
         }
@@ -661,7 +711,7 @@ final class ViewCapture {
 
     /** What has to be in the hands, or null. */
     String scene() {
-        return views.get(index).kind() == Kind.HANDS ? views.get(index).name() : null;
+        return views.get(index).kind() == Kind.HANDS ? views.get(index).place() : null;
     }
 
     /** Whether the current view is from behind the player, as in third person. */
@@ -726,6 +776,11 @@ final class ViewCapture {
     }
 
     /** Whether what is drawn over the scene belongs in the picture. */
+    /** Whether somebody holds a lantern where it is taken from: to see what shines back. */
+    boolean lantern() {
+        return views.get(index).name().startsWith("eyes-");
+    }
+
     boolean words() {
         return views.get(index).kind() == Kind.MEET;
     }
@@ -733,6 +788,10 @@ final class ViewCapture {
     /** The feet of the figure to draw in the current view, or null when there is none. */
     float[] figure() {
         return views.get(index).kind() == Kind.THIRD ? feet : null;
+    }
+
+    View view() {
+        return views.get(index);
     }
 
     /** What time it is for the people in the current view. */
@@ -747,13 +806,13 @@ final class ViewCapture {
 
     /** The current view, once the people are there to be looked at, as one from a fixed place. */
     private View met(View view) {
-        String who = view.name().substring("life-with-".length());
+        String who = view.place().substring("life-with-".length());
         int which = 0;
         if (Character.isDigit(who.charAt(who.length() - 1))) {
             which = who.charAt(who.length() - 1) - '1';
             who = who.substring(0, who.length() - 2);
         }
-        double[] at = life.whereIs(who.replace('-', ' '), which, view.time());
+        double[] at = life.whereIs(who.replace('-', ' '), which, life.days(view.time(), view.time()));
         if (at == null) {
             System.out.printf("[capture] %s: nobody like that%n", view.name());
             return new View(view.name(), 0, 200, 0, 0, 0);

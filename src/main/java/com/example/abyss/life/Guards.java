@@ -39,8 +39,10 @@ final class Guards {
                 int s = k % 2 == 0 ? -1 : 1;
                 double u = cx + s * (k < 2 ? 15 : 24);
                 double v = k < 2 ? 73 : 46;
+                cast.hours(k < 2 ? 6 : 18, k < 2 ? 18 : 6);
                 cast.round("guard", Looks.guard(cast.dice(), 2), List.of(in(hall, u, v, u, 0, Doing.STAND, Held.SPEAR, 45).then(Held.SPEAR),
                         in(hall, u, v - 6, cx, v - 30, Doing.LOOK_OUT, Held.SPEAR, 12).then(Held.SPEAR)));
+                cast.hours();
             }
         }
     }
@@ -68,7 +70,10 @@ final class Guards {
                 places.remove(at);
                 round.add(cast.anywhere(new Stop(at[0], at[1], at[2], cast.random.nextDouble() * 6.28, i % 2 == 0 ? Doing.LOOK_OUT : Doing.STAND, Held.SPEAR, Held.SPEAR, cast.about(9), Held.SPEAR)));
             }
+            // One goes by day, the next by night; there are more of them about at night.
+            cast.hours(k % 2 == 0 ? 18 : 6, k % 2 == 0 ? 6 : 18);
             cast.round("guard", Looks.guard(cast.dice(), k == 1 ? 1 : 0), 1.35, round);
+            cast.hours();
         }
     }
 }

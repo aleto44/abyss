@@ -31,7 +31,16 @@ final class Model {
     record Stored(Buildings.Store what, int x0, int y0, int z0, int x1, int y1, int z1) {
     }
 
+    /** A flame: what sort, the first and last cube of what glows, and where its light comes from, in cubes. */
+    record Burning(Buildings.Flame what, int x0, int y0, int z0, int x1, int y1, int z1, float x, float y, float z) {
+    }
+
     final List<Stored> stored = new ArrayList<>();
+    final List<Burning> flames = new ArrayList<>();
+    /** The first cube of each bed, with its top: three wide and seven long behind it, and whoever lies in it has their head at the far end. */
+    final List<int[]> beds = new ArrayList<>();
+    /** Where one can sit: the middle of a stool or of a place on a bench, in cubes. */
+    final List<float[]> seats = new ArrayList<>();
 
     /** The plot, in cubes. */
     final int width;
@@ -67,6 +76,11 @@ final class Model {
 
     void store(Buildings.Store what, int x0, int y0, int z0, int x1, int y1, int z1) {
         stored.add(new Stored(what, x0, y0, z0, x1, y1, z1));
+    }
+
+    /** What of it glows, once somebody has lit it. */
+    void burn(Buildings.Flame what, int x0, int y0, int z0, int x1, int y1, int z1) {
+        flames.add(new Burning(what, x0, y0, z0, x1, y1, z1, (x0 + x1 + 1) / 2f, (y0 + y1 + 1) / 2f, (z0 + z1 + 1) / 2f));
     }
 
     void set(int x, int y, int z, VoxelType type) {

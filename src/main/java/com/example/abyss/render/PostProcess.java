@@ -84,6 +84,7 @@ final class PostProcess {
             uniform sampler2D u_scene;
             uniform sampler2D u_bloom;
             uniform float u_bloomOn;
+            uniform float u_night;
             out vec4 fragColor;
             const float KNEE = %s;
 
@@ -100,6 +101,9 @@ final class PostProcess {
                 c = toneCurve(max(c, 0.0));
                 float lum = dot(c, vec3(0.299, 0.587, 0.114));
                 c = mix(vec3(lum), c, 1.10);
+                // In the dark eyes see little colour, and what there is looks blue; what a lamp lights keeps its own.
+                float dim = u_night * (1.0 - smoothstep(0.04, 0.30, lum));
+                c = mix(c, lum * vec3(0.80, 0.98, 1.30), 0.62 * dim);
                 // Warm highlights, cool shadows.
                 c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(0.15, 0.75, lum));
                 vec2 d = v_uv - 0.5;
@@ -119,6 +123,7 @@ final class PostProcess {
     private final int lastScene = last.uniform("u_scene");
     private final int lastBloom = last.uniform("u_bloom");
     private final int lastBloomOn = last.uniform("u_bloomOn");
+    private final int lastNight = last.uniform("u_night");
     private final int vao = glGenVertexArrays();
     private final int[] textures = new int[LEVELS];
     private final int[] framebuffers = new int[LEVELS];
@@ -136,8 +141,8 @@ final class PostProcess {
         return bloomOn;
     }
 
-    /** Draws {@code scene} ({@code w} × {@code h}) to the window's framebuffer. */
-    void apply(int scene, int w, int h) {
+    /** Draws {@code scene} ({@code w} × {@code h}) to the window's framebuffer; {@code night} is 0 by day and 1 when it is dark. */
+    void apply(int scene, int w, int h, float night) {
         glDisable(GL_DEPTH_TEST);
         glDepthMask(false);
         glDisable(GL_CULL_FACE);
@@ -158,6 +163,7 @@ final class PostProcess {
         glBindTexture(GL_TEXTURE_2D, scene);
         glUniform1i(lastScene, 0);
         glUniform1i(lastBloom, 1);
+        glUniform1f(lastNight, night);
         glUniform1f(lastBloomOn, bloomOn ? 1f : 0f);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         glActiveTexture(GL_TEXTURE1);

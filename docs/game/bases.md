@@ -80,7 +80,7 @@ Since 2026-12-23, for one player. All the numbers are first guesses.
 - **You can see that it is ready.** The moment a room is closed, a wave of green runs along its walls. From then on, while you are in it, tiny green cubes rise slowly and the light has a breath of green, a little more while something of you is being mended.
   Open the door and it is gone.
 - **Ladders** up to 16 blocks, and **lifts** up to 40 that hang from a beam or rock overhead and are cranked by whoever stands on them or beside them, about 1.4 blocks a second. Cranking takes one good arm.
-- **Chests** of 8 × 8 slots, **shelves and stands** for one thing each, which goes on glowing and moving there, and **lamps and banners** in eight colours (R picks). A lamp lights what is round it and is seen from 900 blocks.
+- **Chests** of 8 × 8 slots, **shelves and stands** for one thing each, which goes on glowing and moving there, and **lamps and banners** in eight colours (R picks). A lamp lights what is round it and not what is behind a wall, and is seen from 900 blocks. In a closed room one can sleep until morning (Z, [`tools.md`](tools.md#light)).
 - **Overgrown.** Skin first, closed over after three or four hours of play, on the outside only, faster and with other plants from layer to layer. A blade cuts it back, bare hands tear at it, and a door grown over is torn free with a few presses of E. From twice that
   age, growth can carry a beam off its rock. In the Upside-Down Forest it grafts fast and never does.
 - **The portable blood relic** takes root there ([`modes_and_death.md`](modes_and_death.md#built)).

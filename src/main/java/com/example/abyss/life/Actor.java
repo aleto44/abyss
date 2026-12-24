@@ -38,7 +38,13 @@ final class Actor extends Pose {
         WIND, UNWIND, TIP, CLEAVE,
         NAIL, SCRAPE, MILK, HAUL_IN, PUMP,
         /** Stands with something to be seen, and keeps an eye on who is about. */
-        SHOW;
+        SHOW,
+        /** Holds up a pole with a flame on it. */
+        LIGHT,
+        /** Sits asleep, their chin on their chest. */
+        DOZE,
+        /** Lies in their bed: which way they look is where their feet are. */
+        SLEEP;
 
         /**
          * How far before them the thing has to begin that they do it to, in blocks, or 0 for what is done to nothing, or to
@@ -64,7 +70,7 @@ final class Actor extends Pose {
 
         /** Whether it is done sitting on something. */
         boolean sits() {
-            return this == SIT || this == SIT_EAT || this == WRITE || this == MEND || this == SIT_FISH;
+            return this == SIT || this == SIT_EAT || this == DOZE || this == WRITE || this == MEND || this == SIT_FISH;
         }
     }
 
@@ -90,6 +96,7 @@ final class Actor extends Pose {
     final Affine[] at = new Affine[32];
     /** How far down the hips are when they rest on a seat. */
     private float seated;
+    private float tall = 1;
     /** Whether they are at something, now or a moment ago, that they may be so low down for that their clothes lie on their thighs. */
     private boolean settles;
     /** What the ground they are on is to their joints, lying over or not; and how their hips and chest are turned against it, in units. */
@@ -125,8 +132,20 @@ final class Actor extends Pose {
         if (before != null) {
             before.ease(this, m.doing.ordinal(), dt);
         }
-        solve(look, x, y, z, (float) m.yaw);
-        hold(look, m.held);
+        float down = m.doing == Doing.SLEEP ? m.before == Doing.SLEEP ? 1 : m.into : m.before == Doing.SLEEP && m.into < 1 ? 1 - m.into : 0;
+        if (down == 0) {
+            solve(look, x, y, z, (float) m.yaw);
+            hold(look, m.held);
+            return;
+        }
+        boolean side = sideways(look);
+        fallen = ease(down);
+        solve(look, x, y + (side ? 1.8f * Look.UNIT * look.tall * fallen : 0), z, (float) m.yaw);
+        if (side) {
+            roll(look, (nature(look, 2) < 0.5f ? 1 : -1) * 1.45f * ease(down * 2 - 1));
+        }
+        fallen = 0;
+        hold(look, down < 0.5f ? m.held : null);
     }
 
     /** How somebody holds themselves at a moment of their day, before the joints are worked out. */
@@ -407,8 +426,42 @@ final class Actor extends Pose {
         switch (doing) {
             case STAND, LISTEN, LEAN, LOOK_OUT, SHOW -> stand(doing, t);
             case TALK, WAVE, PRAY, PLAY -> talk(doing, t);
+            case SLEEP -> sleeps(look, t);
             default -> work(doing, t);
         }
+    }
+
+    /** How somebody lies who sleeps, before they are laid down: on their back or on a side, each always the same. */
+    private void sleeps(Look l, float t) {
+        float b = nature(l, 3);
+        if (sideways(l)) {
+            bend = 0.2f + 0.25f * b;
+            set(left, 5, 38 + 5 * b, 12);
+            set(right, -4, 33 + 4 * b, 11);
+            set(footL, 3.5f, 8 + 6 * b, 6 + 4 * b);
+            set(footR, -3.5f, 6 + 7 * b, 3 + 4 * b);
+            nod = 0.3f;
+        } else {
+            boolean arms = b < 0.6f;
+            set(left, arms ? 3.5f : 11, arms ? 36 : 31, arms ? 9 + 0.5f * sin(t * 1.4) : 0);
+            set(right, arms ? -3 : -11, arms ? 34 : 29, arms ? 9 + 0.5f * sin(t * 1.4) : 0);
+            set(footL, 4.5f, 3 + (b > 0.8f ? 7 : 0), 0);
+            set(footR, -4.5f, 3, 0);
+            look = (b - 0.5f) * 1.2f;
+            nod = 0.12f;
+        }
+        bend += 0.012f * sin(t * 1.4);
+    }
+
+    /** A number of their own from 0 to 1. */
+    private static float nature(Look l, int salt) {
+        int h = (l.skin * 31 ^ l.top) * 31 + l.hair + (int) (l.tall * 977) * 131 + salt * 7919;
+        h ^= h >>> 15;
+        return (h * 0x2c1b3c6d >>> 8 & 1023) / 1023f;
+    }
+
+    static boolean sideways(Look l) {
+        return nature(l, 1) < 0.55f;
     }
 
     private void rest(Look l) {
@@ -417,6 +470,7 @@ final class Actor extends Pose {
         set(right, -9.2f * w, 25.6f, 1.6f);
         set(footL, 3.5f, 3, 0);
         set(footR, -3.5f, 3, 0);
+        tall = l.tall;
         seated = 28 - PADDING - HIGH / (Look.UNIT * l.tall);
         straight();
     }
@@ -473,10 +527,12 @@ final class Actor extends Pose {
 
     private void work(Doing doing, float t) {
         switch (doing) {
-            case SIT, SIT_EAT, WRITE, MEND, SIT_FISH -> {
+            case SIT, SIT_EAT, WRITE, MEND, SIT_FISH, DOZE -> {
                 drop = seated;
-                set(footL, 4, 3, 11.5f);
-                set(footR, -4, 3, 11.5f);
+                // A child's feet don't get to the floor.
+                float hang = tall < 0.85f ? Math.max(3, 28 - seated - 12) : 3;
+                set(footL, 4, hang, 11.5f);
+                set(footR, -4, hang, 11.5f);
                 set(left, 5, 29, 9);
                 set(right, -5, 29, 9);
                 look = sin(t * 0.27) * 0.5f;
@@ -489,6 +545,12 @@ final class Actor extends Pose {
                     nod = 0.4f;
                     look = 0.05f;
                     bend = 0.1f;
+                } else if (doing == Doing.DOZE) {
+                    look = 0.2f;
+                    nod = 0.62f + 0.04f * sin(t * 1.5);
+                    bend = 0.16f + 0.02f * sin(t * 1.5);
+                    set(left, 3, 30, 10);
+                    set(right, -3, 30, 10);
                 } else if (doing == Doing.SIT_FISH) {
                     float jig = 0.8f * sin(t * 1.3) + 0.5f * sin(t * 3.7);
                     set(right, -4, 31, 7);
@@ -799,6 +861,14 @@ final class Actor extends Pose {
             case YOKE, PAILS -> {
                 set(left, 13, 43.4f, 0);
                 set(right, -13, 43.4f, 0);
+            }
+            case TAPER -> {
+                if (doing == Doing.LIGHT) {
+                    set(left, 6, 47 + 1.5f * sin(t * 2.2), 9);
+                    nod = -0.35f;
+                } else {
+                    set(left, 10, 33, 8 + (left[2] - 1.6f) * 0.2f);
+                }
             }
             case STAFF, SPEAR -> {
                 if (doing == Doing.WALK || doing == Doing.STAND || doing == Doing.LISTEN || doing == Doing.LOOK_OUT) {

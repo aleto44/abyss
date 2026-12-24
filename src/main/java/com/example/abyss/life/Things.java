@@ -274,6 +274,21 @@ public final class Things {
                 s.put(disc(0, 0, 3.2f, 10, 11), Look.ROPE);
                 yield done(s, Grip.PALM, false);
             }
+            case BOTTLED_NOON -> {
+                s.joint(0, 0, 0);
+                s.put(egg(0, 4.4f, 0, 3.7f, 4.2f, 3.7f), (x, y, z) -> hash((int) Math.floor(x * 1.4f), (int) Math.floor(y * 1.4f), (int) Math.floor(z * 1.4f)) < 0.09f ? glow(0xffe9a8, 0.6f) : noise(x * 0.6f, y * 0.6f, z * 0.6f) > 0.55f ? glow(0x9a6a1e, 0.34f) : glow(0x6e4310, 0.26f));
+                s.paint(field(-5, 0, -5, 5, 11, 5, (x, y, z) -> Math.floorMod((int) Math.floor(y * 0.5f + Math.atan2(z, x) * 0.95f), 4) == 0), GLASS);
+                s.put(disc(0, 0, 1.4f, 8, 11), GLASS);
+                s.put(disc(0, 0, 1.7f, 10.6f, 12.6f), 0x8a6a44);
+                s.put(disc(0, 0, 1.9f, 9.2f, 10), Look.BRASS);
+                yield done(s, Grip.PALM, false);
+            }
+            case DARK_LANTERN -> {
+                s.joint(0, 12.6f, 0);
+                lantern(s, VOID, 0x2b2a33, true);
+                s.put(ball(0, 4.8f, 0, 2.2f), (x, y, z) -> hash(Math.round(x * 1.5f), Math.round(y * 1.5f), Math.round(z * 1.5f)) < 0.07f ? STAR : VOID);
+                yield done(s, Grip.HANG, false);
+            }
             case EARLY_MAP -> {
                 s.joint(0, 1.6f, 0);
                 s.put(rod(-7, 1.6f, 0, 7, 1.6f, 0, 1.6f), Look.CREAM);
@@ -503,6 +518,36 @@ public final class Things {
                 s.joint(0, 0, 0);
                 s.put(new Form((x, y, z) -> (float) Math.hypot(x, z) - 1.6f - y * 0.55f, -3.2f, 0, -3.2f, 3.2f, 2.6f, 3.2f), Look.WOOD);
                 s.put(disc(0, 0, 2.3f, 2, 2.9f), (x, y, z) -> hash(Math.round(x * 1.5f), 2, Math.round(z * 1.5f)) < 0.25f ? 0x7f9a4a : 0xa85f34);
+                yield done(s, Grip.PALM, false);
+            }
+            case TORCH -> {
+                s.joint(0, 6, 0);
+                s.put(rod(0, 0, 0, 0.3f, 17, 0.2f, 0.75f, 0.95f), Look.WOOD);
+                s.put(rod(0.3f, 16, 0.2f, 0.3f, 21, 0.2f, 1.5f, 1.8f), (x, y, z) -> noise(x, y * 1.6f, z) > 0.52f ? 0x3a2a20 : 0x6b4d34);
+                s.put(rod(0.3f, 17.4f, 0.2f, 0.3f, 18, 0.2f, 1.95f), Look.ROPE);
+                s.put(egg(0.3f, 22.6f, 0.2f, 1.7f, 2.6f, 1.7f), glow(0xff9a3c, 1));
+                s.put(egg(0.5f, 24.6f, 0.1f, 0.8f, 2.1f, 0.8f), glow(0xffd98a, 1));
+                yield done(s, Grip.HAFT, false);
+            }
+            case CAP_LAMP -> {
+                Clothes.folded(s, k);
+                yield done(s, Grip.PALM, false);
+            }
+            case FLARE -> {
+                s.joint(0, 0, 0);
+                s.put(egg(0, 2.5f, 0, 2.5f, 2.6f, 2.5f).where((x, y, z) -> y > 0), 0xa5633f);
+                s.put(disc(0, 0, 1.5f, 4.6f, 5.8f), 0x8b5033);
+                s.put(disc(0, 0, 1.2f, 5.6f, 6.4f), 0xd9d3c4);
+                s.put(rod(0, 6, 0, 1.2f, 8.4f, 0.5f, 0.4f), Look.ROPE);
+                s.paint(field(-3, 1.8f, -3, 3, 2.8f, 3, (x, y, z) -> true), 0xd9d3c4);
+                yield done(s, Grip.PALM, false);
+            }
+            case GLOWCAP -> {
+                s.joint(0, 0, 0);
+                s.put(rod(0, 0, 0, 0.5f, 3.2f, 0.2f, 0.8f, 0.6f), 0xcfe0cf);
+                s.put(egg(0.5f, 3.2f, 0.2f, 3, 2.5f, 3).where((x, y, z) -> y > 3), (x, y, z) -> noise(x * 0.9f, y, z * 0.9f) > 0.62f ? glow(0xc9ffe9, 1) : glow(0x54d6b4, 0.75f));
+                s.put(rod(1.8f, 0, -1, 2.3f, 1.7f, -1.3f, 0.5f), 0xcfe0cf);
+                s.put(egg(2.4f, 1.8f, -1.4f, 1.3f, 1.2f, 1.3f).where((x, y, z) -> y > 1.6f), glow(0x54d6b4, 0.75f));
                 yield done(s, Grip.PALM, false);
             }
             case CANDLE -> {

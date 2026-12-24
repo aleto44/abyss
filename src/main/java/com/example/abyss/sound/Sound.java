@@ -43,6 +43,10 @@ public enum Sound {
     /** With the ears under water; everything else is dulled. */
     BED_UNDER_WATER(bed(0.40f), all(air(50, 220, 0.8f, 0.17), notes(9, 200, 420, 1.7, 0.12, 0.3f))),
 
+    /** On top of it at night: crickets and whatever calls far off, down to the Gardens, and below that what little there is. */
+    BED_NIGHT(bed(0.26f), all(bursts(150, 3600, 4300, 0.018, 0.5f), notes(5, 420, 460, 0.82, 0.42, 0.5f), air(200, 700, 0.12f, 0.08))),
+    BED_NIGHT_BELOW(bed(0.22f), all(air(70, 240, 0.35f, 0.08), notes(4, 240, 330, 0.7, 0.9, 0.5f))),
+
     // ---- The air.
     WIND(bed(0.42f), all(air(220, 900, 0.8f, 0.25), air(700, 1500, 0.15f, 0.42))),
     BREATH_OUT(bed(0.60f), all(air(110, 480, 0.9f, 0.17), hum(0.2f, 87))),
@@ -101,7 +105,28 @@ public enum Sound {
     /** A blow on a block that holds. */
     STRIKE(event(0.2, 0.45f, 32), hit(240, 900, 3200, 0.5f, 0.025)),
 
+    // ---- Light, and what gives it.
+    FIRE(from(0.30f, 2, 18), all(air(140, 600, 0.25f, 0.6), bursts(46, 900, 3200, 0.018, 0.8f))),
+    TORCH(from(0.16f, 1.5f, 14), all(air(180, 700, 0.5f, 2.4), bursts(14, 1200, 3000, 0.015, 0.5f))),
+    FLARE(from(0.55f, 3, 60), all(air(900, 2600, 0.7f, 3.1), bursts(60, 900, 2800, 0.02, 0.5f))),
+    FLARE_CATCHES(event(0.9, 0.80f, 60), all(hit(140, 600, 2400, 0.9f, 0.16), s -> s.fade(s.noise(1000, 2800), 0.02, 0.5))),
+    KINDLE(event(0.5, 0.30f, 16), all(bursts(3, 2600, 5200, 0.02, 0.9f), s -> s.fade(s.noise(300, 1300), 0.12, 0.2))),
+    HISS(event(0.8, 0.45f, 18), s -> s.fade(s.noise(1000, 2700), 0.01, 0.28)),
+    SHUTTER(event(0.18, 0.28f, 10), all(ring(0.018, 1900, 2700), hit(420, 900, 2600, 0.3f, 0.012))),
+    NOON_OPENS(event(1.4, 0.45f, 24), all(hit(300, 300, 1200, 0.3f, 0.02), s -> s.fade(s.tone(784), 0.5, 0.5), s -> s.fade(s.tone(1175), 0.7, 0.4))),
+    DARK_FALLS(event(1.2, 0.45f, 18), all(s -> s.fade(s.noise(60, 260), 0.35, 0.4), s -> s.fade(s.tone(58), 0.3, 0.5))),
+    LIE_DOWN(event(0.7, 0.30f, 10), s -> s.fade(s.noise(300, 1500), 0.14, 0.2)),
+
     // ---- The town.
+    TOWN_BELL(event(5, 0.60f, 420), all(ring(1.1, 392, 588, 941), s -> {
+        float[] out = s.silence();
+        for (int i = 1; i < 4; i++) {
+            s.ping(out, i * 1.1, 392, 391, 1.6, 0.9f);
+            s.ping(out, i * 1.1, 941, 940, 0.8, 0.4f);
+        }
+        return out;
+    })),
+    TOWN_SNORE(event(1.3, 0.13f, 9), s -> s.fade(s.noise(90, 340), 0.5, 0.35)),
     TOWN_MURMUR(from(0.35f, 14, 110), all(air(250, 800, 0.35f, 0.42), notes(44, 170, 330, 0.9, 0.24, 0.5f))),
     TOWN_VOICE(event(0.6, 0.30f, 22), notes(4, 180, 300, 0.85, 0.13, 1)),
     TOWN_STEP(event(0.15, 0.16f, 14), hit(120, 300, 1200, 0.4f, 0.02)),

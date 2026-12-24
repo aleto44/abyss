@@ -395,14 +395,37 @@ final class Walks {
     }
 
     Route find(long from, long to) {
-        List<Long> back = found.getOrDefault(to, Map.of()).get(from);
-        if (back != null) {
-            return trace(back.reversed());
+        List<Long> way = squares(from, to);
+        return way == null ? null : trace(way);
+    }
+
+    private List<Long> squares(long from, long to) {
+        Map<Long, List<Long>> there = found.getOrDefault(from, Map.of());
+        if (there.containsKey(to)) {
+            return there.get(to);
+        }
+        Map<Long, List<Long>> back = found.getOrDefault(to, Map.of());
+        if (back.containsKey(from)) {
+            List<Long> way = back.get(from);
+            return way == null ? null : way.reversed();
         }
         List<Long> way = byStreet(from, to);
         way = way == null ? search(from, to) : way;
         found.computeIfAbsent(from, k -> new HashMap<>()).put(to, way);
-        return way == null ? null : trace(way);
+        return way;
+    }
+
+    /** How far it is on foot, in blocks, or infinitely far: takes much less time than the way itself. */
+    double far(long from, long to) {
+        List<Long> way = from == to ? List.of() : squares(from, to);
+        if (way == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double sum = 0;
+        for (int k = 1; k < way.size(); k++) {
+            sum += Math.hypot(i(way.get(k)) - i(way.get(k - 1)), j(way.get(k)) - j(way.get(k - 1))) / 2;
+        }
+        return sum;
     }
 
     // ------------------------------------------------------------------ by the streets
@@ -558,6 +581,21 @@ final class Walks {
             }
         }
         return null;
+    }
+
+    /** The corner of a street nearest to a place, or -1 if there is none within {@value #TO_STREET} blocks. */
+    long joint(double x, double y, double z) {
+        long best = -1;
+        double least = TO_STREET;
+        for (long k : joints) {
+            double[] p = place(k);
+            double d = Math.hypot(p[0] - x, p[2] - z) + Math.abs(p[1] - y) * 2;
+            if (d < least && !shut(k)) {
+                least = d;
+                best = k;
+            }
+        }
+        return best;
     }
 
     /** Whether a place is shut in: a roof, a cellar, a rock in a stream. Found out from its side, that takes no time. */

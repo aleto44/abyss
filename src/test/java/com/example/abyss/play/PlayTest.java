@@ -10,6 +10,8 @@ import com.example.abyss.item.Kind;
 import com.example.abyss.item.Pair;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.world.World;
+import java.util.ArrayList;
+import java.util.List;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.edit.Regrowth;
@@ -669,19 +671,28 @@ class PlayTest {
 
     @Test
     void aLanternLightsInTheHandOnAHookAndOnTheGroundButNotInTheBag() {
-        float[] out = new float[32];
-        assertEquals(0, play.lights(out, new float[3 * out.length / 4], 1), "it is in the bag");
+        assertEquals(List.of(), burning(), "it is in the bag");
         Item lamp = play.own.bag.items().stream().filter(i -> i.kind() == Kind.LAMP).findFirst().orElseThrow();
         play.own.lose(lamp);
         play.own.hooks.add(lamp);
-        assertEquals(1, play.lights(out, new float[3 * out.length / 4], 1));
-        assertEquals(Numbers.lights(Kind.LAMP), out[3]);
+        assertEquals(List.of((float) Numbers.lights(Kind.LAMP)), burning());
         play.own.hooks.clear();
         play.give(lamp);
         play.drop();
-        assertEquals(1, play.lights(out, new float[3 * out.length / 4], 1));
+        assertEquals(1, burning().size());
         play.dies();
-        assertEquals(1, play.lights(out, new float[3 * out.length / 4], 1), "and still when they are dead");
+        assertEquals(1, burning().size(), "and still when they are dead");
+    }
+
+    /** How far each light reaches that is there now. */
+    private List<Float> burning() {
+        com.example.abyss.light.Lights lights = new com.example.abyss.light.Lights(world, null, null);
+        lights.begin();
+        play.lights(lights, 1);
+        lights.begin(); // asked about, there are those of the frame before
+        List<Float> out = new ArrayList<>();
+        lights.around(player.x, player.y, player.z, 100, (x, y, z, far, strong, by) -> out.add(far));
+        return out;
     }
 
     @Test

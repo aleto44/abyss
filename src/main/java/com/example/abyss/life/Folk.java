@@ -105,10 +105,18 @@ public final class Folk {
     private double age;
     private int ticks;
     private int searches;
+    private final Clock clock;
+
+    /** The time everybody's day goes by, at the simulation's last tick. */
+    public double days(com.example.abyss.world.air.Air air) {
+        return clock.set(air.day, air.time(), air.age());
+    }
+
     /** How far between the last tick and this one things are drawn. */
     float alpha = 1;
 
-    Folk(World world, List<Person> people, Piles piles, TownMap map, long seed) {
+    Folk(World world, List<Person> people, Piles piles, TownMap map, long seed, Clock clock) {
+        this.clock = clock;
         this.world = world;
         this.people = people;
         this.piles = piles;
@@ -116,6 +124,10 @@ public final class Folk {
         now = new Walks(new Walks.Now(world)).round(map);
         ways = new Ways(seed, map);
         repairs = new Repairs(this, world, map, seed);
+    }
+
+    List<Visitor> visitors() {
+        return visitors;
     }
 
     public void welcome(Visitor v) {
@@ -174,7 +186,12 @@ public final class Folk {
     // ------------------------------------------------------------------ what they say
 
     public String greets(Person p, Visitor v, int dice) {
-        return p.lacks != null && standing(v).mood() == Standing.Mood.FINE && dice % 2 == 0 ? Words.missing(p.lacks, dice) : Words.greet(p, standing(v), yielding(v), dice + p.id.hashCode());
+        return p.lacks != null && standing(v).mood() == Standing.Mood.FINE && dice % 2 == 0 ? Words.missing(p.lacks, dice) : Words.greet(p, standing(v), yielding(v), clock.hour(t), dice + p.id.hashCode());
+    }
+
+    /** What somebody says who is woken. */
+    public String mumbles(Person p, int dice) {
+        return Words.mumble(p, clock.hour(t), dice);
     }
 
     public String works(Person p) {
@@ -486,7 +503,7 @@ public final class Folk {
     /** What nobody turns round from to talk: they do it over their shoulder, and stay as they are. */
     private static boolean held(Doing d) {
         return switch (d) {
-            case SHOW, PUSH, CRANK, SIT, SIT_EAT, SIT_FISH, PRAY, SAW_UNDER, WIND, UNWIND, PUMP, HAUL_IN -> true;
+            case SLEEP, DOZE, SHOW, PUSH, CRANK, SIT, SIT_EAT, SIT_FISH, PRAY, SAW_UNDER, WIND, UNWIND, PUMP, HAUL_IN -> true;
             default -> false;
         };
     }
@@ -541,10 +558,18 @@ public final class Folk {
 
     /** Whether somebody sees a visitor: near enough, not behind their back, with nothing between, and no mist round them. */
     boolean sees(Person w, Visitor v) {
+        if (w.asleep()) {
+            return false;
+        }
         double dx = v.x() - w.x;
         double dz = v.z() - w.z;
         double d = Math.sqrt(dx * dx + dz * dz + (v.y() - w.y) * (v.y() - w.y));
-        if (d > (w.guard() >= 0 ? WATCHES : SEES) || v.hidden() && d > 2) {
+        if (v.hidden() && d > 2) {
+            return false;
+        }
+        // By day as far as one sees; in the dark as far as there is light on them, or their own light shows.
+        double far = (w.guard() >= 0 ? WATCHES : SEES) * Senses.seen(v.lit(), 0);
+        if (d > Math.max(far, w.guard() >= 0 ? v.glare() : v.glare() * 0.6)) {
             return false;
         }
         double yaw = w.off() ? w.soul.yaw : w.yaw;
@@ -1225,7 +1250,7 @@ public final class Folk {
             }
         }
         double d = away(p, v);
-        if ((ticks + p.id.hashCode()) % 6 == 0 && (sees(p, v) || d < 5 && !v.quiet())) {
+        if ((ticks + p.id.hashCode()) % 6 == 0 && (sees(p, v) || d < Math.max(2.5, v.steps()) && !v.quiet())) {
             s.seen = t;
         }
         if (t - s.seen < 1.5) {

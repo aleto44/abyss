@@ -193,9 +193,9 @@ final class LiftCrew {
         double cz = z(foot, Lift.CAPSTAN, 0);
         movers.add(new Machines.Bars(cx, y, cz, Lift.BARS, turning));
         for (int i = 0; i < (foot ? FOOT : TOP); i++) {
-            cast.minding("capstan hand", Looks.crew(cast.dice()), Person.pushing(cx, y, cz, RADIUS, foot ? i * 2 : i, turning));
+            cast.crew("capstan hand", Looks.crew(cast.dice()), Looks::crew, Person.pushing(cx, y, cz, RADIUS, foot ? i * 2 : i, turning));
         }
-        cast.minding(foot ? "ledge hand" : "lift hand", Looks.hand(cast.dice()), (t, out) -> hand.at(lift.at(t), out));
+        cast.crew(foot ? "ledge hand" : "lift hand", Looks.hand(cast.dice()), Looks::hand, (t, out) -> hand.at(lift.at(t), out));
         if (foot) {
             // Finds from the bench into the crate, and each into the book.
             Timeline sorter = Timeline.builder()
@@ -210,6 +210,9 @@ final class LiftCrew {
                     .stay(x(false, 1.7, 0), y, z(false, 1.7, 0), yaw(false, 0.4, 1), Doing.WEIGH, Held.LEDGER, 8)
                     .stay(x(false, 1.7, 0), y, z(false, 1.7, 0), yaw(false, 0.4, -1), Doing.TALK, Held.LEDGER, 6).build();
             cast.idle("lift keeper", Looks.keeper(), keeper);
+            cast.hours(18, 6);
+            cast.idle("lift keeper", Looks.keeper(), keeper);
+            cast.hours();
         }
     }
 }

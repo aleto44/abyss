@@ -20,6 +20,8 @@ public final class Air {
 
     public final Wind wind;
     public final Eruption eruption;
+    /** What time of day it is: {@link #now} says so in seconds since the first midnight. */
+    public final Day day = new Day();
     private float seconds;
     private float previous;
     private float drawn;
@@ -64,6 +66,16 @@ public final class Air {
 
     public void setAge(double seconds) {
         age = seconds;
+    }
+
+    /** Seconds since the first midnight, for all that goes by the hour ({@link Day}). */
+    public double now() {
+        return day.now(age);
+    }
+
+    /** The hour, 0 to 24. */
+    public double hour() {
+        return day.hour(age);
     }
 
     /** The simulation's time: what bodies, swimming and pushes are worked out at. */

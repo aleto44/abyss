@@ -53,9 +53,14 @@ class AmbienceTest {
 
     /** What is held after a second at a place. */
     private static MixerTest.Count heard(float breath, double x, double y, double z, float closed, boolean under, World world, List<Waterfalls.Sheet> falls) {
+        return heard(12, breath, x, y, z, closed, under, world, falls);
+    }
+
+    private static MixerTest.Count heard(double hour, float breath, double x, double y, double z, float closed, boolean under, World world, List<Waterfalls.Sheet> falls) {
         Mixer mixer = new Mixer();
         MixerTest.Count out = new MixerTest.Count();
         Air air = new Air(42);
+        air.day.hold(hour, false);
         air.setTime(breath);
         Waters waters = new Waters();
         Noises noises = new Noises();
@@ -86,6 +91,21 @@ class AmbienceTest {
         assertTrue(in.of(Sound.BREATH_IN) > 0.05f && in.of(Sound.BREATH_OUT) == 0, "in");
         float cave = heard(at(Breath.Stage.OUT_BREATH) + 30, 0, y, 0, 1, false, new World(), List.of()).of(Sound.BREATH_OUT);
         assertTrue(cave < out.of(Sound.BREATH_OUT) * 0.4f, "little of it in a cave");
+    }
+
+    @Test
+    void theNightHasABackgroundOfItsOwn() {
+        double[] places = {60, -1000, -3200};
+        Sound[] night = {Sound.BED_NIGHT, Sound.BED_NIGHT, Sound.BED_NIGHT_BELOW};
+        for (int i = 0; i < places.length; i++) {
+            MixerTest.Count noon = heard(12, 0, 3000, places[i], 0, 0, false, new World(), List.of());
+            MixerTest.Count dark = heard(0, 0, 3000, places[i], 0, 0, false, new World(), List.of());
+            assertEquals(0, noon.of(night[i]), "at noon at " + places[i]);
+            assertTrue(dark.of(night[i]) > 0.1f, "at midnight at " + places[i]);
+        }
+        Sound day = Sound.BED_SURFACE;
+        assertTrue(heard(0, 0, 3000, 60, 0, 0, false, new World(), List.of()).of(day) < heard(12, 0, 3000, 60, 0, 0, false, new World(), List.of()).of(day) * 0.7f);
+        assertEquals(0, heard(0, 0, 3000, -13_000, 0, 0, false, new World(), List.of()).of(Sound.BED_NIGHT_BELOW), "it makes no odds down there");
     }
 
     @Test

@@ -128,6 +128,12 @@ final class PlayMode {
         if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
             play.drop();
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+            play.cover();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.Z)) {
+            play.sleep();
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             if (play.overBody() && play.own.lifted == null) {
                 play.takeAll();
@@ -271,6 +277,12 @@ final class PlayMode {
         view.close(false);
         if (name.startsWith("book-")) {
             BookScenes.set(play, name);
+            return;
+        }
+        play.lit("");
+        if (name.startsWith("light-")) {
+            own.hooks.clear();
+            play.lit(name.split("-")[1]);
             return;
         }
         own.hand = null;

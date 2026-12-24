@@ -162,7 +162,7 @@ final class OceaniaRenderer {
                 float cosTheta = max(dot(n, -view), 0.0);
                 float fresnel = 0.02 + 0.98 * pow(1.0 - cosTheta, 5.0);
                 // What it mirrors: the canopy's dim green-grey overhead, lit as the air is.
-                vec3 mirror = mix(u_groundAmbient, u_skyAmbient, 0.5) * 1.4 + u_fogColor * 0.4;
+                vec3 mirror = vec3(0.63, 0.679, 0.742) * u_daylight + u_fogColor * 0.4;
                 vec3 body = mix(SHALLOW, DEEP, smoothstep(0.0, 30.0, floorDepth)) * light;
                 vec3 color = mix(body, mirror * u_light, fresnel);
                 float alpha = mix(1.0 - exp(-thickness * 0.12), 1.0, fresnel);

@@ -48,9 +48,9 @@ public final class Leavings {
 
     /** Delvers of today: what the outfitter sold them. */
     private static final Row[] TOWN_BAG = {row(DRESSING, 6, 3), row(CANDLE, 5, 4), row(COIL, 4, 1), row(LAMP, 3, 1), row(KNIFE, 3, 1), row(BOTTLE, 2, 1), row(LETTER, 3, 2),
-            row(HOOD, 2, 1), row(BOW, 2, 1), row(PICK, 1, 1), row(HAMMER, 1, 1), row(POWDER, 1, 1)};
+            row(TORCH, 2, 3), row(HOOD, 2, 1), row(BOW, 2, 1), row(PICK, 1, 1), row(HAMMER, 1, 1), row(POWDER, 1, 1)};
     private static final Row[] TOWN_STORE = {row(CANDLE, 5, 6), row(COIL, 4, 1), row(DRESSING, 4, 3), row(BOTTLE, 3, 3), row(LAMP, 2, 1), row(PICK, 2, 1), row(HAMMER, 2, 1),
-            row(CLOTH, 1, 1), row(HIDE, 1, 2), row(AXE, 1, 1), row(POWDER, 1, 1), sea(NET, 3, 1), sea(PADDLE, 3, 1)};
+            row(TORCH, 2, 5), row(CAP_LAMP, 1, 1), row(CLOTH, 1, 1), row(HIDE, 1, 2), row(AXE, 1, 1), row(POWDER, 1, 1), sea(NET, 3, 1), sea(PADDLE, 3, 1)};
     private static final Row[] TOWN_CHEST = {row(DRESSING, 4, 4), row(LAMP, 2, 1), row(KNIFE, 2, 1), row(POWDER, 2, 1), row(LETTER, 2, 3), row(BOW, 2, 1), row(CAPE, 1, 1),
             row(GREATCOAT, 1, 1), row(COIL, 2, 1)};
 
@@ -58,7 +58,7 @@ public final class Leavings {
     private static final Row[] COMPANY_BAG = {row(CANDLE, 5, 5), row(KNIFE, 4, 1), row(LETTER, 3, 3), row(LAMP, 2, 1), row(COIL, 2, 1), row(PICK, 2, 1), row(BOTTLE, 2, 1),
             row(DRESSING, 2, 2), row(HAMMER, 1, 1)};
     private static final Row[] COMPANY_STORE = {row(BARS, 4, 3), row(CANDLE, 4, 10), row(PICK, 3, 2), row(HAMMER, 3, 2), row(COIL, 3, 2), row(POWDER, 3, 2), row(BOTTLE, 3, 3),
-            row(AXE, 2, 1), row(CLOTH, 1, 1), row(SAW, 1, 1), row(PAIL, 1, 1), row(TONGS, 1, 1), sea(NET, 4, 1), sea(PADDLE, 3, 1)};
+            row(AXE, 2, 1), row(TORCH, 2, 5), row(FLARE, 2, 3), row(CAP_LAMP, 1, 1), row(CLOTH, 1, 1), row(SAW, 1, 1), row(PAIL, 1, 1), row(TONGS, 1, 1), sea(NET, 4, 1), sea(PADDLE, 3, 1)};
     private static final Row[] COMPANY_CHEST = {row(LETTER, 3, 5), row(LEDGER, 3, 1), row(CANDLE, 2, 6), row(POWDER, 2, 1), row(DRESSING, 2, 3), row(SPEAR, 1, 1), row(GREATCOAT, 1, 1),
             row(COWL, 1, 1)};
 
@@ -73,7 +73,8 @@ public final class Leavings {
             row(KNIFE, 1, 1), sea(NET, 2, 1), sea(FISH, 2, 2)};
 
     /** What lies about, by what for. */
-    private static final Row[] TOWN_LIGHT = {row(LAMP, 1, 1), row(CANDLE, 1, 1)};
+    private static final Row[] TOWN_LIGHT = {row(LAMP, 2, 1), row(CANDLE, 2, 1), row(TORCH, 1, 1)};
+    private static final Row[] ELDER_LIGHT = {row(GLOWCAP, 1, 1)};
     private static final Row[] TOWN_TOOL = {row(KNIFE, 3, 1), row(PICK, 3, 1), row(HAMMER, 3, 1), row(AXE, 2, 1), row(STAFF, 2, 1), row(BOW, 1, 1), sea(PADDLE, 4, 1), sea(ROD, 2, 1)};
     private static final Row[] TOWN_STUFF = {row(COIL, 4, 1), row(DRESSING, 3, 1), row(BOTTLE, 3, 1), row(LETTER, 2, 1), row(HOOD, 1, 1), row(PAIL, 1, 1), sea(NET, 3, 1)};
     private static final Row[] COMPANY_LIGHT = {row(LAMP, 1, 1), row(CANDLE, 2, 1)};
@@ -236,7 +237,7 @@ public final class Leavings {
         Maker by = p.story.maker();
         Row[] of = switch (l.role()) {
             case PRIZE -> null;
-            case LIGHT -> by == Maker.TOWN ? TOWN_LIGHT : by == Maker.COMPANY ? COMPANY_LIGHT : null; // before that they went by what shines of itself
+            case LIGHT -> by == Maker.TOWN ? TOWN_LIGHT : by == Maker.COMPANY ? COMPANY_LIGHT : ELDER_LIGHT; // before that they went by what shines of itself
             case TOOL -> by == Maker.TOWN ? TOWN_TOOL : by == Maker.COMPANY ? COMPANY_TOOL : by == Maker.FIRST ? FIRST_TOOL : null;
             case STUFF -> by == Maker.TOWN ? TOWN_STUFF : by == Maker.COMPANY ? COMPANY_STUFF : by == Maker.FIRST ? FIRST_STUFF : null;
         };

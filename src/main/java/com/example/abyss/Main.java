@@ -39,6 +39,8 @@ import java.util.List;
  *   <li>{@code --clip=NAME [--clips-dir=DIR]}: records a scripted clip of play, every frame a
  *       picture in DIR/NAME (default build/clips), in a hidden window, and exits; see
  *       {@code core/ClipRecorder}. {@code --size} sets the picture size.</li>
+ *   <li>{@code --hour=H}: it is always this hour, 0 to 24, with a full moon at night; with -1 time goes on in a timing as well. Without it pictures, clips and timings are of a late
+ *       afternoon. A view's name may have its own: {@code crater@22}, or {@code crater@22n} for a night without a moon.</li>
  * </ul>
  */
 public final class Main {
@@ -75,6 +77,7 @@ public final class Main {
         List<String> only = null;
         String clip = null;
         String worldName = null;
+        double hour = Double.NaN;
         Path clipDir = Path.of("build/clips");
         for (String arg : args) {
             if (arg.equals("--flythrough") || arg.startsWith("--flythrough=")) {
@@ -119,6 +122,8 @@ public final class Main {
                 clip = arg.substring("--clip=".length());
             } else if (arg.startsWith("--clips-dir=")) {
                 clipDir = Path.of(arg.substring("--clips-dir=".length()));
+            } else if (arg.startsWith("--hour=")) {
+                hour = Double.parseDouble(arg.substring("--hour=".length()));
             } else if (arg.startsWith("--only=")) {
                 only = List.of(arg.substring("--only=".length()).split(","));
             } else if (arg.startsWith("--size=")) {
@@ -137,7 +142,7 @@ public final class Main {
             config.setWindowedMode(960, 540);
             config.setInitialVisible(false);
             config.setResizable(false);
-            new Lwjgl3Application(AbyssGame.forSwaps(swapsDir, fades, only), config);
+            new Lwjgl3Application(AbyssGame.forSwaps(swapsDir, fades, only).atHour(hour), config);
             return;
         }
         config.setWindowedMode(width, height);
@@ -145,14 +150,14 @@ public final class Main {
             createFolder(distantDir);
             config.setInitialVisible(false);
             config.setResizable(false);
-            AbyssGame game = AbyssGame.forDistant(distantDir, only);
+            AbyssGame game = AbyssGame.forDistant(distantDir, only).atHour(hour);
             new Lwjgl3Application(game, config);
             System.exit(game.exitCode());
         }
         if (clip != null) {
             config.setInitialVisible(false);
             config.setResizable(false);
-            new Lwjgl3Application(AbyssGame.forClip(clip, clipDir), config);
+            new Lwjgl3Application(AbyssGame.forClip(clip, clipDir).atHour(hour), config);
             return;
         }
         if (flythrough != null) {
@@ -161,11 +166,11 @@ public final class Main {
                 BusyComputer.beside(busy);
             }
             FirstTurn.forThisThread();
-            new Lwjgl3Application(AbyssGame.forFlythrough(flythrough, gpu, framesDir), config);
+            new Lwjgl3Application(AbyssGame.forFlythrough(flythrough, gpu, framesDir).atHour(hour), config);
             return;
         }
         if (captureDir == null) {
-            AbyssGame game = new AbyssGame(pose);
+            AbyssGame game = new AbyssGame(pose).atHour(hour);
             if (pose == null || worldName != null) {
                 game.savedAt(savePath(worldName == null ? "world" : worldName));
             }
@@ -180,7 +185,7 @@ public final class Main {
         createFolder(captureDir);
         config.setInitialVisible(false);
         config.setResizable(false);
-        AbyssGame game = AbyssGame.forCapture(views, only, captureDir, baselineDir);
+        AbyssGame game = AbyssGame.forCapture(views, only, captureDir, baselineDir).atHour(hour);
         if (worldName != null) {
             game.savedAt(savePath(worldName)); // only read
         }

@@ -35,6 +35,11 @@ public final class Person {
     /** Seconds they have waited where they are now, and how much of standing they are in, 0 to 1. */
     float held;
     float stopped;
+    /** Whether they have a lantern for when it is dark outside, and what hangs on them then. */
+    boolean lantern;
+    private List<Item> lit;
+    /** Whether they sleep on straw, and not in a bed. */
+    boolean straw;
     /** How they move, as nobody else does. */
     Gait.Style style = Gait.Style.PLAIN;
     float head;
@@ -94,9 +99,24 @@ public final class Person {
         health = tough();
     }
 
+    private static final java.util.Set<String> NIGHTLY = java.util.Set.of("porter", "carter", "log carter", "way warden", "lift porter", "lift keeper", "lift hand", "ledge hand", "docker", "light keeper", "hunter",
+            "market porter", "rope porter", "strong-room man", "water carrier", "baker", "innkeeper", "hoist keeper");
+
+    /** What hangs on them while their lantern burns. */
+    List<Item> lit() {
+        if (lit == null) {
+            lit = new ArrayList<>();
+            lit.add(new Item(Kind.LAMP));
+            hooks.stream().filter(i -> i.kind() != Kind.LAMP).forEach(lit::add);
+        }
+        return lit;
+    }
+
     /** Has them move in a way of their own, which goes by what they are called and how they are built. */
     void moves() {
         boolean old = List.of(look.holds).contains(Held.STAFF) && look.rank < 0 && look.guard < 0;
+        // One of a few who go together has one; of those who only go home, one in three.
+        lantern = !isLeader() && !isChild() && !role.equals("lamplighter") && !role.equals(Folk.SMUGGLER) && (look.guard >= 0 || look.rank >= 0 || NIGHTLY.contains(role) || Math.floorMod(id.hashCode() * 31 >> 4, 3) == 0);
         style = Gait.Style.of(id.hashCode(), old, look.belly || look.wide > 1.09f, look.tall < 0.8f);
     }
 
@@ -139,6 +159,11 @@ public final class Person {
 
     public boolean dead() {
         return soul != null && soul.mode == Soul.Mode.DEAD;
+    }
+
+    /** Whether they see and say nothing, being asleep. */
+    public boolean asleep() {
+        return !off() && (doing == Doing.SLEEP || doing == Doing.DOZE);
     }
 
     /** Whether they have their hands up. */

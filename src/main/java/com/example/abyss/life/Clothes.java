@@ -288,6 +288,7 @@ final class Clothes {
                 }
             }
             case WIDE_HAT -> hat(q, 0, 0);
+            case CAP_LAMP -> cap(q, 0);
             default -> {
                 for (int i = 0; i < 11; i++) {
                     float a = -0.55f + i * 0.3f;
@@ -320,6 +321,15 @@ final class Clothes {
 
     // ------------------------------------------------------------------ taken off
 
+    /** Leather over the crown of the helmet, and a candle in a clip before it, with its own drips down the front. */
+    private static void cap(Sculpt q, float up) {
+        q.put(egg(0, 53.4f + up, 0, 6.6f, 6.7f, 6.7f).shell(0.9f).where((x, y, z) -> y > 55.2f + up), (x, y, z) -> Math.abs(x) < 0.5f || Math.abs(y - 56 - up) < 0.6f ? Look.LEATHER2 : Look.LEATHER);
+        q.put(rod(-1.5f, 56.4f + up, 6.6f, 1.5f, 56.4f + up, 6.6f, 0.8f), Look.BRASS);
+        q.put(rod(0, 56.6f + up, 7.4f, 0, 60.4f + up, 7.4f, 0.95f), Look.CREAM);
+        q.put(rod(0.5f, 56.2f + up, 7.9f, 0.6f, 58 + up, 7.9f, 0.4f), Look.CREAM);
+        q.put(egg(0, 61.6f + up, 7.4f, 0.6f, 1.3f, 0.6f), Sculpt.glow(0xffc46a, 1));
+    }
+
     /** As it lies when nobody wears it: folded. */
     static void folded(Sculpt q, Kind k) {
         q.joint(0, 0, 0);
@@ -330,6 +340,7 @@ final class Clothes {
                 q.put(rod(4, 2.4f, 0, 7, 1.2f, -1.4f, 1.5f, 0.5f), HOOD);
             }
             case WIDE_HAT -> hat(q, -54, 0);
+            case CAP_LAMP -> cap(q, -53.5f);
             case COWL -> {
                 q.put(rod(0, 3.2f, 3, 0, 3.4f, -4, 4.4f, 3).where((x, y, z) -> y > 0), ROBE);
                 q.put(rod(0, 3.4f, -4, 1.6f, 3, -9, 3, 1), ROBEDARK);

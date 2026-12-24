@@ -395,7 +395,7 @@ final class Condition {
             told = false;
         }
         float wood = play.own.growth(Kind.HEARTWOOD, play.air.age());
-        if (wood > 0 && hurt && lit(p)) {
+        if (wood > 0 && hurt && com.example.abyss.world.air.Day.light(play.air.now()) > 0.4f && lit(p)) {
             body().heal(dt * wood / Numbers.HEARTWOOD_HEALS);
         }
     }
@@ -409,6 +409,16 @@ final class Condition {
     /** Whether they are getting well where they are. */
     boolean resting() {
         return rests && unhurt > CALM;
+    }
+
+    /** Whether nothing has hurt or frightened them for a while. */
+    boolean calm() {
+        return unhurt > CALM;
+    }
+
+    /** Whether the sun, or its light that comes down the shaft, falls on them. */
+    boolean sunlit() {
+        return lit(play.player);
     }
 
     /** Whether the light that comes down the shaft falls on them. */

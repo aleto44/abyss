@@ -22,6 +22,7 @@ import com.example.abyss.item.Loose;
 import com.example.abyss.item.Lying;
 import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.light.Lights;
 import com.example.abyss.life.Below;
 import com.example.abyss.item.Remains;
 import com.example.abyss.item.Stuff;
@@ -29,12 +30,12 @@ import com.example.abyss.life.Folk;
 import com.example.abyss.life.Visitor;
 import com.example.abyss.life.Heap;
 import com.example.abyss.life.Person;
+import com.example.abyss.life.Senses;
 import com.example.abyss.life.Things;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.edit.Habit;
 import com.example.abyss.world.gen.Layer;
-import com.example.abyss.world.gen.island.Buildings;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
@@ -139,6 +140,9 @@ public final class Play {
     boolean examining;
     final Charge mist = new Charge(14, 40);
     final Charge quiet = new Charge(60, 90);
+    /** Their lights, and how they sleep. */
+    final Glow glow = new Glow(this);
+    final Sleep sleep = new Sleep(this);
     private float cooling;
     private float doored;
     private float streams;
@@ -285,12 +289,12 @@ public final class Play {
 
     /** Whether they lie on the ground, knocked out, or are dead: whatever is asked of them until they wake is let go by. */
     public boolean down() {
-        return body.away() || town != null && town.down();
+        return body.away() || sleep.on() || town != null && town.down();
     }
 
     /** Whether they are to be seen from outside, whichever way they like it. */
     public boolean outside() {
-        return body.outside();
+        return body.outside() || sleep.on();
     }
 
     /** Whether they are dead and look where to wake. */
@@ -506,6 +510,105 @@ public final class Play {
         return clock < noteUntil ? note : "";
     }
 
+    /** They lie down to sleep, if they can here. */
+    public void sleep() {
+        if (!down()) {
+            close();
+            sleep.lie();
+        }
+    }
+
+    /** Gives them one of the lights, burning, for a picture; or with no such name puts all of that away. */
+    public void lit(String what) {
+        glow.show(what);
+    }
+
+    /** They cover their light, or open it again. */
+    public void cover() {
+        if (!down()) {
+            glow.cover();
+        }
+    }
+
+    /** Whether nothing outside can make them out: they stand in a dark of their own. */
+    public boolean hidden() {
+        return glow.hidden() || mist.on;
+    }
+
+    /** Frightens whatever lives near a place. */
+    interface Startling {
+        void startles(double x, double y, double z, double within);
+    }
+
+    private Startling startling = (x, y, z, within) -> { };
+
+    /** Told of what they do that is heard. */
+    public interface Hears {
+        void heard(Cue cue, double x, double y, double z);
+    }
+
+    /** Told of what of theirs burns near by: a flare, or a torch. */
+    public interface Burns {
+        void burns(boolean flare, int which, double x, double y, double z);
+    }
+
+    Hears hears = (cue, x, y, z) -> { };
+
+    public void hears(Hears to) {
+        hears = to;
+    }
+
+    public void burning(Burns to) {
+        glow.burning(to);
+    }
+
+    /** Whether it is a flare that burns. */
+    boolean burns(Loose l) {
+        return glow.burns(l);
+    }
+
+    void startles(double x, double y, double z, double within) {
+        startling.startles(x, y, z, within);
+    }
+
+    private Lights burning;
+    private final Lights.Lit into = new Lights.Lit();
+    private float lit = 1;
+    private int litAt = -99;
+
+    /** How light it is where they are, 0 to 1. */
+    public float lit() {
+        if (slow - litAt > 5 || slow < litAt) {
+            litAt = slow;
+            float open = com.example.abyss.life.Life.open(world, player.x, player.y, player.z);
+            lit = glow.dark ? 0 : Senses.lit(burning, into, com.example.abyss.world.air.Day.light(air.now()), open, player.x, player.y, player.z);
+        }
+        return lit;
+    }
+
+    /** From how far off their light gives them away. */
+    public float glare() {
+        return glow.glare();
+    }
+
+    /** The dark they carry about, for the picture: where its middle is, and how far it goes; nothing for 0. */
+    public void darkness(float[] out, float alpha) {
+        out[0] = (float) player.lerpX(alpha);
+        out[1] = (float) player.lerpY(alpha) + 1;
+        out[2] = (float) player.lerpZ(alpha);
+        out[3] = glow.dark ? Numbers.DARK_FAR : 0;
+    }
+
+    /** Whether there is water at a place. */
+    boolean wet(double x, double y, double z) {
+        int id = world.getBlock((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+        return id == VoxelType.WATER.ordinal() || id == VoxelType.FALLING_WATER.ordinal();
+    }
+
+    void knows(Kind k) {
+        learn(k);
+    }
+
     private void learn(Kind k) {
         if (own.learn(k)) {
             say("Now you know: " + k.label + ". " + k.does);
@@ -567,6 +670,8 @@ public final class Play {
         through();
         mist.tick(dt);
         quiet.tick(dt);
+        glow.tick(dt);
+        sleep.tick(dt);
         works.tick(dt);
         homes.tick(player.x, player.y + 1, player.z, dt);
         if (homes.closed(player.x, player.y + 1, player.z)) {
@@ -1400,12 +1505,26 @@ public final class Play {
             return;
         }
         Item i = own.hand;
+        if (i.kind() == Kind.TORCH) {
+            glow.thrown();
+            relay();
+            return;
+        }
         own.hand = null;
         toss(i, i.kind().slots() > 15 ? 1.5f : THROW * 0.5f);
         relay();
     }
 
     void toss(Item i, float speed) {
+        throwing(i, speed);
+    }
+
+    /** Throws something the way they look. */
+    Loose throwing(Item i, float speed) {
+        return throwing(i, speed, air.age());
+    }
+
+    Loose throwing(Item i, float speed, double since) {
         double yaw = Math.toRadians(player.aimYaw());
         double pitch = Math.toRadians(player.aimPitch());
         player.faceAim(FACES);
@@ -1418,7 +1537,7 @@ public final class Play {
             x = player.x;
             z = player.z;
         }
-        lying.drop(i, x, y, z, (float) yaw, player.vx + (float) Math.cos(yaw) * ahead * speed, 1 + (float) Math.sin(pitch) * speed, player.vz + (float) Math.sin(yaw) * ahead * speed, air.age());
+        return lying.drop(i, x, y, z, (float) yaw, player.vx + (float) Math.cos(yaw) * ahead * speed, 1 + (float) Math.sin(pitch) * speed, player.vz + (float) Math.sin(yaw) * ahead * speed, since);
     }
 
     /** Takes the next thing they have in hand, or the one before; nothing at all is one of them. */
@@ -1504,6 +1623,7 @@ public final class Play {
     /** The animals that are about can be seen from now on. */
     public void live(com.example.abyss.life.Life life) {
         witness.beasts = life::beasts;
+        startling = life::startles;
     }
 
     /** Holds what is in the hands up to look at closely. */
@@ -1658,6 +1778,10 @@ public final class Play {
         }
         if (!k.works) {
             say("You turn it over. Nothing happens that you can see.");
+            return;
+        }
+        if (glow.use(i, k == Kind.TORCH || k == Kind.CANDLE ? floor(x, y, z, dx, dy, dz) : null)) {
+            cooling = 0.25f;
             return;
         }
         switch (k) {
@@ -2049,92 +2173,62 @@ public final class Play {
 
     // ------------------------------------------------------------------ light
 
-    /**
-     * The lanterns near the player that are lit: what they hold and what hangs on their hooks, what lies about, what still hangs on
-     * those they were. Four numbers each: where it is, and how far it lights. How many there are.
-     */
-    public int lights(float[] out, float[] colours, float alpha) {
-        int n = lights(out, alpha);
-        for (int i = 0; i < n; i++) {
-            colours[i * 3] = 1;
-            colours[i * 3 + 1] = 0.70f;
-            colours[i * 3 + 2] = 0.40f;
-        }
-        for (Work w : works.all()) {
-            boolean lamp = w.sort == Work.Sort.LAMP;
-            int m = light(out, n, w.ax, w.ay + (lamp ? 0.2 : 0.3), w.az, lamp ? Numbers.BASE_LAMP : w.shown != null ? Numbers.lights(w.shown.kind()) : 0);
-            if (m > n) {
-                int rgb = lamp ? Furnish.RGB[w.colour] : 0xffb366;
-                float most = Math.max(rgb >> 16 & 255, Math.max(rgb >> 8 & 255, rgb & 255));
-                for (int k = 0; k < 3; k++) { // a tint, not a flood: what it lights keeps its own colours
-                    colours[n * 3 + k] = 0.42f * new float[]{1, 0.8f, 0.58f}[k] + 0.58f * (rgb >> 16 - 8 * k & 255) / most;
-                }
-                n = m;
-            }
-        }
-        TownMap.Building home = town == null ? null : town.home();
-        if (home != null && Math.abs(home.x() - player.x) + Math.abs(home.z() - player.z) < 90) {
-            for (float[] l : Buildings.LIGHTS) {
-                double[] at = home.at(l[0], l[1]);
-                int m = light(out, n, at[0], home.y() + l[2] / 4, at[1], l[3]);
-                if (m > n) {
-                    System.arraycopy(l, 4, colours, n * 3, 3);
-                    n = m;
-                }
-            }
-        }
-        for (Homes.Room r : homes.rooms()) {
-            // A breath of green in a room that is closed, and more of it for a moment when it has just become one.
-            float now = r.glow * (Numbers.HOME_GLOWS + 2.2f * Numbers.HOME_GLOWS * (float) Math.sin(Math.PI * Math.min(1, r.lit / Homes.CLOSES)));
-            int m = now < 0.01f ? n : light(out, n, r.middle[0], r.middle[1], r.middle[2], Math.clamp(r.wide * 2.2f + 3, 6, 18));
-            if (m > n) {
-                colours[n * 3] = 0.35f * now;
-                colours[n * 3 + 1] = now;
-                colours[n * 3 + 2] = 0.45f * now;
-                n = m;
-            }
-        }
-        return n;
-    }
-
-    private int lights(float[] out, float alpha) {
-        int n = 0;
+    /** Says every light that is the player's or near them: what they hold and wear, what lies about, their bases' and their home's. */
+    public void lights(Lights to, float alpha) {
+        burning = to;
         if (!down()) {
-            double yaw = Math.toRadians(player.yaw);
-            float most = 0;
-            if (own.hand != null) {
-                most = Numbers.lights(own.hand.kind());
-            }
-            for (Item i : own.hooks) {
-                most = Math.max(most, Numbers.lights(i.kind()));
-            }
-            n = light(out, n, player.lerpX(alpha) + Math.cos(yaw) * 0.35, player.lerpY(alpha) + 1.25, player.lerpZ(alpha) + Math.sin(yaw) * 0.35, most);
-        }
-        if (!down()) {
-            n = light(out, n, player.lerpX(alpha), player.lerpY(alpha) + 1, player.lerpZ(alpha), own.growth(Pair.SMOULDERING_BARK, air.age()) * Numbers.BARK_GLOWS * Numbers.BASE_LAMP);
+            double x = player.lerpX(alpha);
+            double y = player.lerpY(alpha);
+            double z = player.lerpZ(alpha);
+            glow.lights(to, alpha);
+            flame(to, x, y + 1, z, own.growth(Pair.SMOULDERING_BARK, air.age()) * Numbers.BARK_GLOWS * Numbers.BASE_LAMP, player);
         }
         for (Remains r : fallen) {
             float most = r.hand == null ? 0 : Numbers.lights(r.hand.kind());
             for (Item i : r.hooks) {
                 most = Math.max(most, Numbers.lights(i.kind()));
             }
-            n = light(out, n, r.x, r.y + 0.5, r.z, most);
+            if (near(r.x, r.y, r.z)) {
+                to.still(r, r.x, r.y + 0.5, r.z, FLAME[0], FLAME[1], FLAME[2], most, r);
+            }
         }
         for (Loose l : lying.all()) {
-            n = light(out, n, l.lerpX(alpha), l.lerpY(alpha) + 0.35, l.lerpZ(alpha), Numbers.lights(l.item.kind()));
+            if (near(l.x, l.y, l.z)) {
+                glow.lies(to, l, alpha);
+            }
         }
-        return n;
+        for (Work w : works.all()) {
+            boolean lamp = w.sort == Work.Sort.LAMP;
+            float far = lamp ? Numbers.BASE_LAMP : w.shown != null ? Numbers.lights(w.shown.kind()) : 0;
+            if (far > 0 && near(w.ax, w.ay, w.az)) {
+                int rgb = lamp ? Furnish.RGB[w.colour] : 0xffb366;
+                float most = Math.max(rgb >> 16 & 255, Math.max(rgb >> 8 & 255, rgb & 255));
+                float[] c = new float[3];
+                for (int k = 0; k < 3; k++) { // a tint, not a flood: what it lights keeps its own colours
+                    c[k] = 0.42f * WARM[k] + 0.58f * (rgb >> 16 - 8 * k & 255) / most;
+                }
+                to.still(w, w.ax, w.ay + (lamp ? 0.2 : 0.3), w.az, c[0], c[1], c[2], far, w);
+            }
+        }
+        for (Homes.Room r : homes.rooms()) {
+            // A breath of green in a room that is closed, and more of it for a moment when it has just become one.
+            float now = r.glow * (Numbers.HOME_GLOWS + 2.2f * Numbers.HOME_GLOWS * (float) Math.sin(Math.PI * Math.min(1, r.lit / Homes.CLOSES)));
+            if (now >= 0.01f && near(r.middle[0], r.middle[1], r.middle[2])) {
+                to.moving(r.middle[0], r.middle[1], r.middle[2], 0.35f * now, now, 0.45f * now, Math.clamp(r.wide * 2.2f + 3, 6, 18), r);
+            }
+        }
     }
 
-    private int light(float[] out, int n, double x, double y, double z, float far) {
-        if (far <= 0 || n * 4 >= out.length || Math.abs(x - player.x) + Math.abs(y - player.y) + Math.abs(z - player.z) > 160) {
-            return n;
-        }
-        out[n * 4] = (float) x;
-        out[n * 4 + 1] = (float) y;
-        out[n * 4 + 2] = (float) z;
-        out[n * 4 + 3] = far;
-        return n + 1;
+    private static final float[] FLAME = {1, 0.70f, 0.40f};
+    private static final float[] WARM = {1, 0.8f, 0.58f};
+
+    private static void flame(Lights to, double x, double y, double z, float far, Object by) {
+        to.moving(x, y, z, FLAME[0], FLAME[1], FLAME[2], far, by);
+    }
+
+    /** Whether a light there may be seen from here: as far as a base's lamps are. */
+    private boolean near(double x, double y, double z) {
+        return Math.abs(x - player.x) + Math.abs(y - player.y) + Math.abs(z - player.z) < 1200;
     }
 
     // ------------------------------------------------------------------ the nail, the door, the bucket, the keg

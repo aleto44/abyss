@@ -71,7 +71,7 @@ com.example.abyss
 ├── world/
 │   ├── World                chunk map (LongMap) + block get/set + edit listener
 │   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride
-│   ├── air/                 Air (the world's clock for water, waves, plants and the breath), Breath
+│   ├── air/                 Day (the hour, the sun and the moon), Air (the world's clock for water, waves, plants and the breath), Breath
 │   │                        (the eruption cycle), Wind (the air's movement anywhere), Eruption
 │   │                        (the blast's push); see air.md
 │   ├── water/               OceaniaSea (Oceania's waves, funnel, tide and currents as formulas),
@@ -113,6 +113,8 @@ com.example.abyss
 │   ├── LifeRenderer         people and animals: jointed figures of tiny cubes, drawn instanced
 │   ├── ModelRenderer        models placed in the world, turned about their feet
 │   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
+│   ├── Heavens              what the sky gives at an hour: sun, moon, colours
+│   ├── LampTextures         the lamps' light on the graphics card, and its GLSL
 │   ├── Atmosphere           per-layer haze colour, visibility, light level; sun, sky, shaft light and veil
 │   ├── SkyRenderer          sky gradient, sun disk; in the abyss, the air at the end of drawn terrain
 │   ├── OceanRenderer        the sea surface: waves, reflection, depth colour, foam
@@ -136,6 +138,7 @@ com.example.abyss
 ├── build/                   what players build: Work (one beam, fill, door...), Works (all of them, in the world's blocks), Shapes
 │                            (beams, fills, doors), Furnish (ladders, lifts, chests, lamps), Overgrowth, Closed (is a room shut in),
 │                            Cubes, Plane; see below
+├── light/                   Lights: every light that isn't the sky's, for drawing and for asking (light.md)
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
 │                            to them (Folk); Below (what moves in the shelters, and those who died below); see below
 ├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
@@ -339,7 +342,8 @@ com.example.abyss
   left a disc of light round whoever stood under an island.
   Near chunks cast into every cascade in use, distant terrain (octants not covered by finer
   terrain) into all of the sun's; transparent blocks and plants cast none.
-  **What stands still is drawn once**: the light never moves, so a cascade's terrain is kept in a map of its own (64 MB more on the card) and only drawn again
+  **What stands still is drawn once**: a cascade's terrain is kept in a map of its own (64 MB more on the card) and only drawn again when it is time to follow the sun
+  ([`light.md`](light.md#what-the-sky-gives-heavens): one cascade in a frame at most),
   when the camera has gone further than its square has room for (7% of its radius; the new one is placed ahead of the way they go) or when
   terrain that casts into it changes (`ShadowMap.touch`, called for each mesh that comes, goes or changes and each distant octant that
   is drawn or no longer drawn). A change in the two outer cascades waits up to 0.03 and 0.06 seconds for more of them (`WAIT`); not in pictures.
@@ -425,8 +429,11 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   any. The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
   ways of their own (`Walks.wide`), further from walls and banks, and none over steps. A cart's wheels follow where its puller went,
   and it tips with the ground.
-- **One clock.** Machines (`Machines`, `Ships`: cars, crates, capstans, the pit saw, ships) are pure functions of the world's time and
-  repeat within its hour, so whoever loads a car sees the crate leave as it appears in their arms. People run on the same time less
+- **Day and night** (`Clock`, `Workday`, `Nights`): everybody goes by the town's time, seconds since the first midnight. Work is a round laid down once, from the hour it begins (`Cast.hours`) and for 12 hours; `Nights` then finds the rest of each day:
+  the way home, supper, the evening, a bed or straw, and the way back. `Lamplighters` have rounds of their own, and `TownLamps` lights a post when they have been there and a house's lamps while somebody is up in it. A shift for the night takes its looks from
+  dice of its own (`cast.others`), so whoever was there before looks as they did.
+- **One clock.** Machines (`Machines`, `Ships`: cars, crates, capstans, the pit saw, ships) are pure functions of the town's time and
+  repeat within an hour of it, so whoever loads a car sees the crate leave as it appears in their arms. People run on the same time less
   what they have been held up by a player in the way. A round that isn't a whole part of the hour goes by the hours too (`Mover.past`), as
   a cart's does: by the clock alone it would leave its puller behind from the second hour on.
 - **Within reach** (`Doing.reach`, `Cast.near`): whoever works at something says only roughly where; they step up to it until it is as near as
@@ -544,7 +551,8 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **A body left behind** (`Remains`) is a `Body` with a bag. It falls like anything else, sleeps, and nothing grows where it lies. The body growing in the relic is one figure whose fragments are left out by how far each is from the heart
   (`Stage.made`, `LifeRenderer`).
 - **Ropes and pegs** are `Device`s. A coil keeps how far behind it its tie is, not which peg: `Play.on` finds that by place, so there is nothing to go stale. Ten times a second `loosened` lets go what nothing holds.
-- **Lanterns** (`Play.lights`): up to 8 within 160 blocks, given to `Atmosphere.lamps` each frame and added in `WorldShaders.lampLight`, so terrain, plants and people are all lit by them. No shadows. With none lit the shader skips it.
+- **Lights** (`play/Glow`): what the player carries, wears, set down or threw, how long it still burns, and whether it is covered. It says so to `Lights` each frame, as everybody does ([`light.md`](light.md)).
+- **Sleeping** (`play/Sleep`) moves the shift of the day, and nothing else.
 - **What is built** (`build/`) is `Work`s: each a set of quarter cubes with a number, a sort and what it takes to be held. `Works` writes them into the world as `FINE` blocks (`WorldEdits`, by hand), over what was in the block before
   (`Under`), so collision, meshing, light and distant terrain need nothing new, and takes them out again when one goes. A block that several works share is composed anew. `settle` lets go whatever no chain of touching works ties to rock or
   a tree; it runs when something changes, not each tick.
@@ -554,7 +562,7 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   40 blocks of anything built is in one, and whether those that are known are closed still. What was found (`Closed.Found`) holds, for whoever is in the same air, until a chunk that was looked at or something built
   changes, so the air is followed again only then.
 - **Growth on a base** (`Overgrowth`) is a function of the time since a work was built or cut back, worked out when somebody is near and at most a step an hour, so an hour away costs what a minute does. It is a `Work` of its own, tied to its host.
-- **Coloured lamps** use the lanterns' slots, with a colour each (`u_lampColours`). Lamps, banners and cranks are drawn by `life/Fittings` like figures, their shapes made on the
+- **Coloured lamps** are lamps like any other, with a colour each. Lamps, banners and cranks are drawn by `life/Fittings` like figures, their shapes made on the
   `life` thread with all others (`Fittings.all`): a new kind of shape that is only made when it is first drawn holds up that frame.
 - **Loose things** (`Loose`) are bodies that sleep once they lie still and are woken by a change of the blocks near them.
 - **How people and things look** (`Things`, `Outfit`, `Delver`, `Puppet`). The delver of the workshop in 1/48 blocks: helmet, coat and pack over the

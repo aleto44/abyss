@@ -11,7 +11,9 @@ import java.util.Map;
 public final class Din {
 
     /** What is heard of a person, each time it happens. */
-    public enum Work {STEP, VOICE, HAMMER, SAW, CHOP, SCRAPE, DIG}
+    public enum Work {STEP, VOICE, HAMMER, SAW, CHOP, SCRAPE, DIG,
+        /** A lamp is lit, and somebody asleep breathes. */
+        KINDLE, SNORE}
 
     /** What goes on for as long as it moves. */
     public enum Engine {LIFT, ROPEWAY, CAPSTAN, WINDLASS, SAW_PIT, BELLOWS, CART, SHIP}
@@ -22,6 +24,14 @@ public final class Din {
 
         /** Something that moves, every frame it is near: {@code speed} is 0 to 1 of as fast as it goes. */
         void runs(Engine engine, int which, double x, double y, double z, float speed);
+
+        /** A fire that crackles, every frame it is near: {@code big} is 0 to 1. */
+        default void burns(int which, double x, double y, double z, float big) {
+        }
+
+        /** A bell is rung, for the day's work or for the night's. */
+        default void bell(double x, double y, double z) {
+        }
 
         /** Someone is there, every frame they are near. */
         void person(double x, double y, double z);
@@ -73,6 +83,25 @@ public final class Din {
         beat(p, s.doing == null ? Actor.Doing.WALK : s.doing, s.t, s.step, s.pace, x, y, z);
     }
 
+    /** Somebody asleep: only heard close by. */
+    void sleeper(Person p, Timeline.Moment m, double away2) {
+        if (ear != null && away2 < 14 * 14) {
+            beat(p, Actor.Doing.SLEEP, m.since + (p.id.hashCode() & 63), 0, 0, m.x, m.y, m.z);
+        }
+    }
+
+    boolean heeds() {
+        return ear != null;
+    }
+
+    void burns(int which, double x, double y, double z, float big) {
+        ear.burns(which, x, y, z, big);
+    }
+
+    void bell(double x, double y, double z) {
+        ear.bell(x, y, z);
+    }
+
     private void beat(Person p, Actor.Doing doing, float since, float step, float pace, double x, double y, double z) {
         Work w = work(doing);
         long now = w == null || w == Work.STEP && pace < 0.1f ? 0 : beats(doing, since, step) * 16 + w.ordinal() + 1;
@@ -93,6 +122,8 @@ public final class Din {
             case CHOP, CLEAVE, THRESH -> Work.CHOP;
             case PLANE, SCRAPE, SCRUB, SWEEP -> Work.SCRAPE;
             case HOE, PICK -> Work.DIG;
+            case LIGHT -> Work.KINDLE;
+            case SLEEP -> Work.SNORE;
             default -> null;
         };
     }
@@ -115,6 +146,9 @@ public final class Din {
             // Down again after the top.
             case HOE -> t * 2 / (2 * Math.PI) - 0.5;
             case PICK -> t * 2.4 / (2 * Math.PI) - 0.75;
+            // Once, as the flame takes; and with each breath, slow.
+            case LIGHT -> t < 0.9f ? 0 : 1;
+            case SLEEP -> t * 1.4 / (2 * Math.PI);
             default -> 0;
         });
     }

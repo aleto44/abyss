@@ -36,7 +36,16 @@ public final class Soundscape {
     private final Enclosure enclosure = new Enclosure();
     private final Waters waters = new Waters();
     private final Ambience ambience;
-    private final PlayerSounds player = new PlayerSounds(this::noise);
+    /** Told of what the player makes heard, and how far that carries: whatever lives near by hears it too. */
+    public interface Startles {
+        void heard(double x, double y, double z, double carries);
+    }
+
+    private Startles startles = (x, y, z, carries) -> { };
+    private final PlayerSounds player = new PlayerSounds((s, x, y, z, loud, pitch) -> {
+        noise(s, x, y, z, loud, pitch);
+        startles.heard(x, y, z, s.far * Math.min(1, loud));
+    });
     private final TownSounds town = new TownSounds(mixer, (s, x, y, z, loud, pitch) -> noise(s, x, y, z, loud, pitch));
     private boolean mapped;
     private double now;
@@ -163,6 +172,24 @@ public final class Soundscape {
         Ground g = id <= 0 ? null : id == VoxelType.FINE.ordinal() ? Ground.WOOD : Ground.of(VoxelType.byId(id));
         if (g != null) {
             noise(how == 0 ? g.dig : g.place, x + 0.5, y + 0.5, z + 0.5, loud, 0.95f + 0.1f * (float) Math.random());
+            startles.heard(x + 0.5, y + 0.5, z + 0.5, (how == 0 ? g.dig : g.place).far * loud);
+        }
+    }
+
+    public void tell(Startles to) {
+        startles = to;
+    }
+
+    /** The player did something that is heard, where they are or somewhere. */
+    public void made(Sound s, double x, double y, double z) {
+        noise(s, x, y, z, 1, 0.95f + 0.1f * (float) Math.random());
+        startles.heard(x, y, z, s.far);
+    }
+
+    /** Something of theirs burns there: every frame, before {@link #frame}. */
+    public void burns(Sound s, int which, double x, double y, double z) {
+        if (out != null) {
+            mixer.hold(s, which, x, y, z, 1, 1);
         }
     }
 

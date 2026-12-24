@@ -79,6 +79,10 @@ public final class Numbers {
             case SPEAR -> 40;
             case POWDER -> 45;
             case LAMP -> 16;
+            case TORCH -> 2;
+            case CAP_LAMP -> 30;
+            case FLARE -> 9;
+            case GLOWCAP -> 3;
             case KNIFE -> 8;
             case DRESSING, PAIL -> 6;
             case PICK, AXE, BOW -> 22;
@@ -122,7 +126,7 @@ public final class Numbers {
 
     /** How many a seller hands over at a time of what is of little use by itself. */
     public static int several(Kind k) {
-        return k == Kind.PEG ? 5 : 1;
+        return k == Kind.PEG || k == Kind.TORCH ? 5 : k == Kind.CANDLE ? 3 : 1;
     }
 
     // ------------------------------------------------------------------ tools
@@ -137,8 +141,47 @@ public final class Numbers {
             case LAMP -> 22;
             case ROCKSIGHT_LANTERN -> 16;
             case CANDLE -> 8;
-            default -> 0;
+            case TORCH -> 28;
+            case CAP_LAMP -> 14;
+            case GLOWCAP -> 7;
+            default -> 0; // a flare only when it is lit
         };
+    }
+
+    /** What colour that light is, and how strong right by it: red, green and blue. */
+    public static float[] shines(Kind k) {
+        return switch (k) {
+            case TORCH -> TORCH_LIGHT;
+            case GLOWCAP -> GLOWCAP_LIGHT;
+            case FLARE -> FLARE_LIGHT;
+            case CANDLE, CAP_LAMP -> CANDLE_LIGHT;
+            default -> LANTERN_LIGHT;
+        };
+    }
+
+    private static final float[] LANTERN_LIGHT = {1.15f, 0.79f, 0.45f};
+    private static final float[] CANDLE_LIGHT = {0.9f, 0.62f, 0.33f};
+    private static final float[] TORCH_LIGHT = {1.5f, 0.86f, 0.36f};
+    private static final float[] GLOWCAP_LIGHT = {0.16f, 0.62f, 0.5f};
+    private static final float[] FLARE_LIGHT = {2.3f, 2.15f, 1.9f};
+    private static final float[] NOON_LIGHT = {1.9f, 1.75f, 1.45f};
+
+    /** A lantern with its shutter down, or a cap with a hand before it, lights one's own feet. */
+    public static final float COVERED = 2.8f;
+    /** How long a torch burns, in seconds: a good four hours of the day there. */
+    public static final float TORCH_BURNS = 420;
+    /** How far a flare lights, and for how many seconds. */
+    public static final float FLARE_FAR = 46;
+    public static final float FLARE_BURNS = 30;
+    /** How far a bottled noon lights, for how many seconds, and how many seconds of sunshine fill it. */
+    public static final float NOON_FAR = 52;
+    public static final float NOON_LASTS = 10;
+    public static final float NOON_FILLS = 150;
+    /** How far the dark of a lantern of it goes. */
+    public static final float DARK_FAR = 6;
+
+    public static float[] noon() {
+        return NOON_LIGHT;
     }
 
     // ------------------------------------------------------------------ building

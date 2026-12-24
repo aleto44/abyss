@@ -86,7 +86,7 @@ Not built: dull sounds for a hurt head, others' injuries, being helped by a frie
 
 ## Open
 
-- Whether rest can be cut short.
+- Whether rest can be cut short. So far sleeping a night in a room of your own counts as having rested for as long.
 - Whether plates and thick coats protect the part they cover, and whether an augmented arm or leg breaks like any other.
 - Whether a friend's damage can be turned off when a world is made.
 - Whether creatures and people have the same six parts. It would let a trap or a blow to the leg slow a guard down.

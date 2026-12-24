@@ -14,6 +14,7 @@ import com.example.abyss.sound.Sound;
 import com.example.abyss.sound.Soundscape;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
+import com.example.abyss.world.air.Day;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
@@ -158,6 +159,37 @@ final class GameCommands {
                 (args, out) -> breath(game.air(), game.player(), args, out),
                 before -> before.isEmpty() ? List.of("eruption", "out", "lull", "in", "warning") : List.of());
 
+        commands.add("time", List.of("hour"), "/time [HOUR|dawn|noon|dusk|midnight | hold | go]",
+                "Shows the hour, or makes it another: 21.5 is half past nine in the evening. hold stops it there, go lets it run on.",
+                (args, out) -> {
+                    Air air = game.air();
+                    if (!args.isEmpty()) {
+                        switch (args.getFirst().toLowerCase(Locale.ROOT)) {
+                            case "hold" -> air.day.freeze(air.age());
+                            case "go" -> air.day.hold(Double.NaN, false);
+                            case "dawn" -> air.day.set(Day.SUNRISE, air.age());
+                            case "noon" -> air.day.set(13, air.age());
+                            case "dusk" -> air.day.set(Day.SUNSET - 0.4, air.age());
+                            case "midnight" -> air.day.set(1, air.age());
+                            default -> {
+                                double hour;
+                                try {
+                                    hour = Double.parseDouble(args.getFirst());
+                                } catch (NumberFormatException e) {
+                                    throw new UsageException("\"" + args.getFirst() + "\" is not an hour, 0 to 24.");
+                                }
+                                if (!(hour >= 0 && hour < 24)) {
+                                    throw new UsageException("An hour is from 0 to 24.");
+                                }
+                                air.day.set(hour, air.age());
+                            }
+                        }
+                    }
+                    double h = air.hour();
+                    out.info(String.format(Locale.ROOT, "It is %02d:%02d%s. The moon is %.0f%% lit.", (int) h, (int) (h % 1 * 60),
+                            air.day.isHeld() ? ", and stays so" : "", 100 * Day.moonLit(air.now())));
+                }, before -> before.isEmpty() ? List.of("dawn", "noon", "dusk", "midnight", "hold", "go") : List.of());
+
         commands.add("grow", List.of("age"), "/grow [days]",
                 "Makes the world this many game days older, so what was dug and built grows over; alone, shows its age.",
                 (args, out) -> {
@@ -171,7 +203,9 @@ final class GameCommands {
                         if (!(days >= 0 && days <= 10_000)) {
                             throw new UsageException("Between 0 and 10000 days: the world can't grow younger.");
                         }
+                        double hour = game.air().hour();
                         game.air().setAge(game.air().age() + days * WorldSaver.DAY);
+                        game.air().day.set(hour, game.air().age());
                     }
                     out.info(String.format(Locale.ROOT, "The world is %.1f days old.", game.air().age() / WorldSaver.DAY));
                 }, null);

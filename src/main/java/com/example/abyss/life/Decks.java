@@ -21,6 +21,7 @@ final class Decks implements MovingGround {
     private static final double TOUCH = 1e-6;
 
     private final List<Mover> movers;
+    private final Clock clock;
     private final Mover.Pose pose = new Mover.Pose();
     private final Mover.Pose then = new Mover.Pose();
     // A box seen from a mover, in its cubes.
@@ -28,8 +29,9 @@ final class Decks implements MovingGround {
     private double v;
     private double half;
 
-    Decks(List<Mover> movers) {
+    Decks(List<Mover> movers, Clock clock) {
         this.movers = movers;
+        this.clock = clock;
     }
 
     private boolean near(Mover m, double x, double y, double z) {
@@ -57,7 +59,7 @@ final class Decks implements MovingGround {
         int level = 0;
         double top = minTop - TOUCH;
         for (Mover m : movers) {
-            m.at(seconds, pose);
+            m.now(seconds + clock.ahead, pose);
             if (!near(m, x, minTop, z)) {
                 continue;
             }
@@ -93,7 +95,7 @@ final class Decks implements MovingGround {
         if (!(piece instanceof Deck d)) {
             return Double.NaN;
         }
-        d.mover.at(seconds, pose);
+        d.mover.now(seconds + clock.ahead, pose);
         see(d.mover, x, z, halfWidth);
         for (int cz = (int) Math.floor(v - half + TOUCH); cz <= (int) Math.floor(v + half - TOUCH) && !pose.gone; cz++) {
             for (int cx = (int) Math.floor(u - half + TOUCH); cx <= (int) Math.floor(u + half - TOUCH); cx++) {
@@ -112,8 +114,8 @@ final class Decks implements MovingGround {
         if (!(piece instanceof Deck d)) {
             return;
         }
-        d.mover.at(from, pose);
-        d.mover.at(to, then);
+        d.mover.now(from + clock.ahead, pose);
+        d.mover.now(to + clock.ahead, then);
         double turn = then.yaw - pose.yaw;
         double c = Math.cos(turn);
         double s = Math.sin(turn);
@@ -130,7 +132,7 @@ final class Decks implements MovingGround {
         out[2] = 0;
         boolean any = false;
         for (Mover m : movers) {
-            m.at(seconds, pose);
+            m.now(seconds + clock.ahead, pose);
             if (!near(m, x, y, z)) {
                 continue;
             }

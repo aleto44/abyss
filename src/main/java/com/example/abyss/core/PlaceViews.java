@@ -61,8 +61,8 @@ final class PlaceViews {
 
     /** The same view with somewhere to stand. */
     View find(View view) {
-        boolean kept = view.name().startsWith("shelter-");
-        String what = view.name().substring(view.name().indexOf('-') + 1);
+        boolean kept = view.place().startsWith("shelter-");
+        String what = view.place().substring(view.place().indexOf('-') + 1);
         Place place = kept ? shelter(what) : left(view, what);
         if (place == null) {
             System.out.printf("[capture] %s: there is none%n", view.name());

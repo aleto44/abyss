@@ -79,6 +79,7 @@ final class Townsfolk {
         Guards.gather(cast);
         Smugglers.gather(cast, t.townStreets, t.portStreets);
         t.headquarters(); // last, so that everybody else stays who they were
+        Lamplighters.gather(cast);
     }
 
     private Building first(Kind kind) {
@@ -182,7 +183,7 @@ final class Townsfolk {
             double tv = k == 0 ? v1 : v0;
             Timeline line = cast.line("talker", 1, List.of(in(b, u, v, tu, tv, first, null, secs), in(b, u, v, tu, tv, then, null, secs)));
             if (line != null) {
-                cast.minding("talker", Looks.townsfolk(cast.dice()), (t, out) -> line.at(t + start, out));
+                cast.byDay("talker", Looks.townsfolk(cast.dice()), (t, out) -> line.at(t + start, out));
             }
         }
     }
@@ -202,8 +203,13 @@ final class Townsfolk {
         cast.finds = stores.pile(hall, Held.TRAY, cx + 20, 66, cx + 13, 66, 2, 2, 8);
         cast.packed = stores.pile(hall, Held.CASE, cx + 19, 26, cx + 12, 26, 2, 2, 8);
         for (int s = -1; s <= 1; s += 2) {
-            cast.round("guard", Looks.guard(cast.dice(), 1), List.of(in(hall, cx + s * 17, -3, cx + s * 14, -40, Doing.STAND, Held.SPEAR, 40),
-                    in(hall, cx + s * 20, -8, cx + s * 40, -30, Doing.LOOK_OUT, Held.SPEAR, 9)));
+            List<Stop> gate = List.of(in(hall, cx + s * 17, -3, cx + s * 14, -40, Doing.STAND, Held.SPEAR, 40),
+                    in(hall, cx + s * 20, -8, cx + s * 40, -30, Doing.LOOK_OUT, Held.SPEAR, 9));
+            cast.round("guard", Looks.guard(cast.dice(), 1), gate);
+            // Somebody stands before the hall at night too.
+            cast.hours(18, 6);
+            cast.round("guard", Looks.guard(cast.others.nextInt() & 0xFFFFFF, 1), gate);
+            cast.hours();
         }
         for (int k = 0; k < 3; k++) {
             int side = k % 2 == 0 ? -1 : 1;
@@ -211,6 +217,11 @@ final class Townsfolk {
             cast.round("scribe", Looks.clerk(cast.dice()), List.of(in(hall, cx + side * 42, z + 13, cx + side * 42, z + 6, Doing.WEIGH, Held.LEDGER, 14),
                     in(hall, cx + side * 30, z + 20, cx, z + 30, Doing.TALK, Held.LEDGER, 6)));
         }
+        // Whoever comes up in the middle of the night finds somebody to write it down, and pay.
+        cast.hours(18, 6);
+        cast.round("scribe", Looks.clerk(cast.others.nextInt() & 0xFFFFFF), List.of(in(hall, cx - 42, 41, cx - 42, 34, Doing.WEIGH, Held.LEDGER, 14),
+                in(hall, cx - 30, 48, cx, 58, Doing.LOOK_OUT, Held.LEDGER, 9)));
+        cast.hours();
         // He himself: his middle over the seat, looking down the hall.
         double[] seat = hall.at(cx, Buildings.THRONE);
         double looks = hall.facing(0, 1) + Math.PI;
@@ -318,11 +329,14 @@ final class Townsfolk {
     private void inn(Building b) {
         int back = b.deep() - 6;
         boolean port = b.inPort();
+        // They sit there until late.
+        cast.hours(13.5, 25.5 % 24);
         // Two at the tables, one on the bench outside.
         cast.round("guest", port ? Looks.sailor(cast.dice()) : Looks.delver(cast.dice(), 3), List.of(in(b, 13, 19, 18, 19, port ? Doing.SIT_EAT : Doing.SIT, null, 1e3)));
         cast.round("guest", Looks.delver(cast.dice(), port ? 1 : 2), List.of(in(b, 23, 19, 18, 19, Doing.SIT, null, cast.about(60)), in(b, b.front() / 2.0 + 2, back - 11, b.front() / 2.0, back, Doing.TALK, null, 12),
                 stroll(port, 9)));
         cast.round("guest", Looks.delver(cast.dice(), port ? 2 : 4), List.of(in(b, 10, 2, 10, -20, Doing.SIT, null, cast.about(70)), stroll(port, 14), stroll(port, 8)));
+        cast.hours();
     }
 
     // ------------------------------------------------------------------ the delvers' house
@@ -333,15 +347,24 @@ final class Townsfolk {
         if (b == null) {
             return;
         }
-        cast.round("ledger keeper", Looks.oldDelver(), List.of(in(b, 55.5, 47.5, 55.5, 40, Doing.WEIGH, Held.QUILL, 18), in(b, 63, 50, 66, 20, Doing.LOOK_OUT, null, 9),
-                in(b, 18, 63, 18, 70, Doing.READ, null, 8), in(b, 48, 48, 30, 40, Doing.TALK, null, 8)));
+        List<Stop> ledger = List.of(in(b, 55.5, 47.5, 55.5, 40, Doing.WEIGH, Held.QUILL, 18), in(b, 63, 50, 66, 20, Doing.LOOK_OUT, null, 9),
+                in(b, 18, 63, 18, 70, Doing.READ, null, 8), in(b, 48, 48, 30, 40, Doing.TALK, null, 8));
+        cast.round("ledger keeper", Looks.oldDelver(), ledger);
+        // At night somebody younger has the ledger.
+        cast.hours(18, 6);
+        cast.round("ledger keeper", Looks.delver(cast.others.nextInt() & 0xFFFFFF, 3), ledger);
+        cast.hours(12, 24);
         cast.round("delver", Looks.delver(cast.dice(), 3), List.of(in(b, 23.5, 40, 8, 40, Doing.SIT, null, 1e3)));
+        cast.hours();
         cast.round("delver", Looks.delver(cast.dice(), 1), List.of(in(b, 18, 28.5, 18, 40, Doing.SIT, null, cast.about(70)), in(b, 28, 18, 28, 10, Doing.READ, null, 12), stroll(false, 10)));
         cast.round("delver", Looks.delver(cast.dice(), 2), List.of(in(b, 74.5, 30, 81, 30, Doing.SIT, null, 1e3)));
+        cast.hours(15, 3);
         cast.round("delver", Looks.delver(cast.dice(), 0), List.of(in(b, 88.5, 37, 81, 37, Doing.SIT, null, cast.about(50)), in(b, 97, 28, 104, 28, Doing.READ, null, 14), in(b, 83, 16.5, 83, 10, Doing.READ, null, 11)));
         cast.round("delver", Looks.delver(cast.dice(), 4), List.of(in(b, 37, 24, 60, 24, Doing.LEAN, null, cast.about(80)), in(b, 40, 58, 20, 58, Doing.STAND, null, cast.about(40))));
+        cast.hours(8, 20);
         cast.round("delver", Looks.delver(cast.dice(), 0), List.of(in(b, 55.5, 63, 55.5, 85, Doing.PRAY, null, cast.about(24)), in(b, 78, 62, 78, 70, Doing.READ, null, 12), stroll(false, 8), shoppingOr(12)));
         cast.round("delver", Looks.delver(cast.dice(), 2), List.of(in(b, 18, 4.5, 18, -20, Doing.SIT, null, cast.about(80)), stroll(false, 12)));
+        cast.hours();
     }
 
     // ------------------------------------------------------------------ the port
@@ -386,7 +409,9 @@ final class Townsfolk {
                     in(b, b.front() - 5, b.deep() - 10, b.front() - 3, b.deep() - 3, Doing.LIFT, null, 2.6)));
         }
         for (Building b : map.all(Kind.LIGHTHOUSE)) {
+            cast.hours(18, 6);
             cast.round("light keeper", Looks.lightKeeper(), List.of(door(b, true, Doing.LOOK_OUT, null, 20), door(b, false, Doing.SWEEP, Held.BROOM, 14)));
+            cast.hours();
         }
         double[] p = jetty(0.12, 0);
         cast.round("old captain", Looks.captain(), List.of(at(p[0], p[1], p[2], p[3], Doing.LOOK_OUT, null, 26), stroll(true, 9), stroll(true, 12)));
@@ -444,7 +469,7 @@ final class Townsfolk {
                     out.addLast(legs[1]);
                     back.addFirst(legs[2]);
                 }
-                Carter.add(cast, movers, "carter", look, speed, out, back, null, load, 0.4 + (k - 5) * 0.009);
+                Carter.add(cast, movers, "carter", look, speed, out, back, null, load, 5.2 * Clock.HOUR + (k - 5) * 9);
                 continue;
             }
             if (legs != null) {
@@ -452,28 +477,26 @@ final class Townsfolk {
                 Timeline best = null;
                 for (float s = 1.05f; s < 1.45f; s += 0.05f) {
                     Timeline line = porter(legs, down, up, s, fish ? stores.yardFish : stores.yardSacks, fish ? stores.driedFish : stores.storeSacks, load);
-                    if (best == null || Cast.day(line.length) - line.length < Cast.day(best.length) - best.length) {
+                    if (best == null || Cast.every(line.length) < Cast.every(best.length) || Cast.every(line.length) == Cast.every(best.length) && line.length > best.length) {
                         best = line;
                     }
                 }
-                Timeline line = best.stretched(Cast.day(best.length));
-                for (int m = 0; m < Math.max(1, line.length / 3600); m++) {
-                    double ahead = offset * line.length + m * 3600;
-                    cast.hands(line, -ahead);
-                    cast.minding("porter", m == 0 ? look : Looks.porter(cast.dice()), (time, out) -> line.at(time + ahead, out));
+                // As many as it takes for one to set out every day. Some go in the afternoon, and are on the path at night with a lantern.
+                for (int m = 0; m < Cast.every(best.length) / Clock.DAY; m++) {
+                    cast.haul("porter", m == 0 ? look : Looks.porter(cast.dice()), best, (4.5 + 11 * offset) * Clock.HOUR + m * Clock.DAY, false);
                     sent++;
                 }
             } else {
                 double[] a = Walks.start(down);
                 double[] b = Walks.start(up);
                 Timeline line = Timeline.builder().stay(a[0], a[1], a[2], a[3], Doing.STAND, null, 6).walk(down, speed, null).stay(b[0], b[1], b[2], b[3], Doing.STAND, load, 6).walk(up, speed, load).build();
-                cast.minding("porter", look, (time, out) -> line.at(time + offset * line.length, out));
+                cast.haul("porter", look, line, (4.5 + 11 * offset) * Clock.HOUR, false);
             }
         }
         // The rope's towers and the way are looked after by one who walks it with a staff.
         Timeline watch = Timeline.builder().walk(down, 1.5f, Held.STAFF).stay(Walks.start(up)[0], Walks.start(up)[1], Walks.start(up)[2], Walks.start(up)[3], Doing.LOOK_OUT, null, 12)
                 .walk(up, 1.4f, Held.STAFF).stay(Walks.start(down)[0], Walks.start(down)[1], Walks.start(down)[2], Walks.start(down)[3], Doing.LOOK_OUT, null, 12).build();
-        cast.idle("way warden", Looks.warden(), watch);
+        cast.haul("way warden", Looks.warden(), watch, 5 * Clock.HOUR, true);
     }
 
     /** Down with nothing but a stick of bread, up with a load. */
@@ -553,6 +576,7 @@ final class Townsfolk {
     }
 
     private void children() {
+        cast.hours(8, 18);
         for (int k = 0; k < 6; k++) {
             boolean port = k > 3 || square == null;
             List<Stop> day = new ArrayList<>();
@@ -569,5 +593,6 @@ final class Townsfolk {
             }
             cast.round("child", Looks.child(cast.dice()), 2.3, day);
         }
+        cast.hours();
     }
 }

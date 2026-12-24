@@ -42,6 +42,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `build` | `--tests '*.build.*' --tests '*PlayTest'`, and `captureViews -Ponly=base-` for how it stands on real rock |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
 | `world/air`, `world/water` | `--tests '*.air.*' --tests '*.water.*' --tests '*RidingTest'` |
+| `light`, the player's lights, what creatures make of them | `--tests '*.light.*' --tests '*GlowTest' --tests '*NatureTest'`; who works and sleeps when, and the lamps: `--tests '*NightsTest'` |
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
 | `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
@@ -287,6 +288,8 @@ until near
 and distant terrain have finished loading and uploading, saves the frame as a PNG and writes
 `report.txt` with chunk, GPU MB and quad counts per view.
 
+- **At another hour:** a name may end in `@` and an hour, with `n` for a night without a moon: `-Ponly=square@22,forest-shaft@13,light-torch@23n`. Without one it is late afternoon, as it always was.
+  `light-*` are the lights a player has, in the hand and `-behind` in third person; `eyes-*` animals that look into a lantern.
 - Rendering is deterministic: two runs on one machine match pixel for pixel.
 - With `-Pbaseline=DIR`, a view fails when more than 2% of its pixels moved by more than 24
   in a channel. The exit code is 1 on a failure or a load timeout.
@@ -320,6 +323,8 @@ first frame.
 - `station-ride`: on foot in the car of a station on the lip, down to the ledge (about 75 s; 8 minutes to film).
 - `ship-comes`: the trading ship coming in to the jetty (32 s). `square`: people in the square before the town hall (16 s).
 - `third-person`: the game's own third-person camera on the meadow (12.6 s): on, to the right, back towards the camera, the view round a standing player, a run and a jump, and the view up from the ground.
+- `night-torch` (a torch carried through the Forest Depths without a moon, thrown, and picked up again), `night-town` (over the square with a lantern at 22), `nightfall` (18:12 to 22:42 over the town in fourteen seconds):
+  light that moves, from `core/NightClips`.
 - `move-walk`, `move-jump`, `move-climb`, `move-fly`, `move-land`, `move-swim`: how the player's body moves, from beside them (`core/MoveClips`): walking, running, stopping and turning;
   jumps and landings from different heights; a rope and a wall; hovering, flying, banking, diving and stopping; coming down out of flight onto their feet; and swimming (9 to 23 s). Look at the frames in sequence, not only at the film.
 - `book`: the knowledge book taken out, leafed through, written in and put away, by the mouse on what is on the page (15 s).

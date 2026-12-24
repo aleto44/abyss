@@ -34,6 +34,7 @@ the placeholder plays.
 | `bed-…` one for each layer, two for the Cloud Floor (over and under its deck) | everywhere in the layer, giving way to the next over 96 blocks to each side of where they meet, as the haze does. In a cave a third of it is left |
 | `bed-cave` | the more closed in it is round the ears (`Enclosure`: 32 ways looked along, two a tick, up to 28 blocks). Everything placed is then a little dull and echoes |
 | `bed-under-water` | with the ears in water; everything else is dull |
+| `bed-night`, `bed-night-below` | at night: crickets and a far call from the surface to the Hanging Gardens, something lower from the Throat to the Upside-Down Forest. The layer's own is then half as loud and a little lower |
 | `wind`, `breath-out`, `breath-in` | as fast as the air moves where the ears are ([`air.md`](air.md)): across, up and down. A tenth of it in a cave |
 | `breath-warning`, `eruption`, `eruption-burst` | the breath's warning from Oceania down, the eruption from the Cloud Floor's end down, and one blow from the vents as it starts |
 | `waterfall`, `stream` | the pit's falls and rapids, from the nearest place on each (`Waterfalls.Sheet`), and falling or running water in the chunks round the ears (`Waters`: one chunk a tick, 3 × 3 × 3 of them). Water runs where its surface isn't level |
@@ -46,6 +47,12 @@ the placeholder plays.
 | `town-step`, `town-voice`, `town-hammer`, `town-saw`, `town-chop`, `town-scrape`, `town-dig` | people at their work within 90 blocks, at the moment the arm or foot comes down |
 | `bellows`, `windlass`, `cart`, `ropeway`, `lift`, `capstan`, `ship` | each while it moves, from where it is; `lift-stop` when a car comes to rest |
 | `harbour` | from the quay |
+| `town-bell` | the hall's and the harbour office's, at 6 and at 18: the day's work and the night's |
+| `fire` | hearths, ovens, forges and open fires that burn within 18 blocks |
+| `kindle`, `town-snore` | a lamplighter lights one; somebody asleep, within 14 blocks |
+| `torch`, `flare`, `flare-catches` | what burns in your hand or lies about; a flare as it catches is heard 60 blocks |
+| `shutter`, `hiss` | a light covered or uncovered; a torch goes out |
+| `noon-opens`, `dark-falls`, `lie-down` | Bottled Noon, the Dark Lantern, lying down to sleep |
 
 ## How it works
 
@@ -66,7 +73,8 @@ the placeholder plays.
 - **`life/Din`** tells what the town sounds like: `Life` shows it each person and machine it moves, and out of the same numbers that
   move an arm (`Actor`) it tells when the hammer lands. It knows nothing of `sound/`.
 - **`Noises`** remembers for 5 seconds what made a noise, where, and how far it carries: what happens at a moment, such as a step, a
-  landing, a blow or the eruption, not the wind and the water. **Nothing asks yet.** It is for creatures that hunt or flee by ear.
+  landing, a blow or the eruption, not the wind and the water. **Nothing asks it yet.** Animals are told at once instead (`Soundscape.tell`): what the player makes heard frightens them from a third of as far as it carries.
+- **The player's own** come as a `Cue` (`play/`), which knows nothing of `sound/`; `AbyssGame` says which sound each is.
 
 ## Adding one
 
@@ -81,4 +89,4 @@ about as loud, loops don't jump where they begin again, little is above 6 kHz, n
 Whole scenes were played through OpenAL into memory once and measured (2026-12-23): from −38 dB on the calm surface to −22 dB next to the biggest
 fall, highest peak 0.49, nothing clipped, 25 at once at the most. **What they sound like has not been judged by anyone's ears.**
 
-Not there yet: rubble, blasts and the other powers, things picked up and used, trade, animals, voices, the plants.
+Not there yet: rubble, blasts and the other powers, things picked up and used but for lights, trade, animals, voices, the plants.

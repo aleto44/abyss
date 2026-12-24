@@ -57,10 +57,10 @@ final class Shop {
     /** What somebody has on their shelves, whatever comes and goes in the piles. */
     private static Kind[] shelf(Person p, long day) {
         return switch (p.role()) {
-            case "outfitter" -> new Kind[]{LAMP, COIL, COIL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, FINERY[(int) Math.floorMod(day, FINERY.length)]};
+            case "outfitter" -> new Kind[]{LAMP, TORCH, TORCH, CANDLE, CANDLE, CAP_LAMP, COIL, COIL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, FINERY[(int) Math.floorMod(day, FINERY.length)]};
             case "innkeeper" -> new Kind[]{MUG, MUG, MUG, BOWL, BOWL, BREAD, CHEESE, BOTTLE};
             case "smith" -> new Kind[]{PICK, HAMMER, AXE, KNIFE, SICKLE};
-            case "quarryman" -> new Kind[]{POWDER, POWDER, POWDER, PICK};
+            case "quarryman" -> new Kind[]{POWDER, POWDER, POWDER, FLARE, FLARE, FLARE, PICK};
             case "hunter" -> new Kind[]{BOW, ARROW, ARROW, ARROW, ARROW, HIDE};
             case "captain" -> new Kind[]{BOTTLE, BOTTLE, COIL, LAMP};
             case STORE -> store(day);
@@ -79,7 +79,7 @@ final class Shop {
      */
     private static Kind[] store(long day) {
         Random r = new Random(day * 0x9E3779B97F4A7C15L + 11);
-        List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, COIL, COIL, COIL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
+        List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, TORCH, TORCH, TORCH, FLARE, COIL, COIL, COIL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
         all.add(FINERY[(int) Math.floorMod(day + 1, FINERY.length)]);
         all.add(BLOOD_RELIC);
         for (int found = 0; found < 3; ) {
@@ -164,7 +164,7 @@ final class Shop {
             case "innkeeper" -> k.sort == Kind.Sort.FOOD || k == KEG || k == GAME;
             case "outfitter" -> k.sort == Kind.Sort.TOOL || k.sort == Kind.Sort.CLOTHES || k == HIDE || k == CLOTH;
             case "smith" -> k == BARS || k == PICK || k == HAMMER || k == AXE || k == SICKLE || k == TONGS || k == SWORD || k == SPEAR || k == KNIFE || k == CLEAVER || k == SAW;
-            case "quarryman" -> k == STONE || k == POWDER || k == PICK;
+            case "quarryman" -> k == STONE || k == POWDER || k == PICK || k == FLARE;
             case "timber master" -> k == BOARDS || k == LOG || k == SAW || k == AXE;
             case "merchant", "harbour clerk" -> k.sort == Kind.Sort.GOODS && k != PACK && k != LOG && k != STONE && k != CHEST && k != CASE || k == COIL || k == BOTTLE || k == LAMP;
             case "baker" -> k == LOAF || k == BREAD || k == FLOUR;

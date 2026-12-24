@@ -71,6 +71,10 @@ final class Trade {
                 Timeline line = cast.line("docker", 1.45, day);
                 if (line != null && line.length < berth.every - 5) {
                     cast.idle("docker", look, line.stretched(berth.every), berth.landing + 6 + k * 13);
+                    // Another for the ship that comes in the evening.
+                    cast.hours(18, 6);
+                    cast.idle("docker", Looks.docker(cast.others.nextInt() & 0xFFFFFF), line.stretched(berth.every), berth.landing + 6 + k * 13);
+                    cast.hours();
                     break;
                 }
             }
@@ -78,9 +82,16 @@ final class Trade {
         // What goes out stands ready before the ship is in.
         List<Stop> day = List.of(stores.cases.take(), berth.cases.put(), stores.cases.by(Doing.WEIGH, null, 12));
         cast.timed("strong-room man", Looks.bearer(cast.dice()), 1.3, berth.every, berth.landing - 330, day);
+        cast.hours(18, 6);
+        cast.timed("strong-room man", Looks.bearer(cast.others.nextInt() & 0xFFFFFF), 1.3, berth.every, berth.landing - 330, day);
+        cast.hours();
         Building b = stores.strong;
-        cast.round("guard", Looks.guard(cast.dice(), 1), List.of(in(b, b.front() / 2.0 + 9, -5, b.front() / 2.0 + 8, -40, Doing.STAND, Held.SPEAR, 40).then(Held.SPEAR),
-                in(b, b.front() / 2.0 - 9, -6, b.front() / 2.0 - 40, -20, Doing.LOOK_OUT, Held.SPEAR, 14).then(Held.SPEAR)));
+        List<Stop> keeps = List.of(in(b, b.front() / 2.0 + 9, -5, b.front() / 2.0 + 8, -40, Doing.STAND, Held.SPEAR, 40).then(Held.SPEAR),
+                in(b, b.front() / 2.0 - 9, -6, b.front() / 2.0 - 40, -20, Doing.LOOK_OUT, Held.SPEAR, 14).then(Held.SPEAR));
+        cast.round("guard", Looks.guard(cast.dice(), 1), keeps);
+        cast.hours(18, 6);
+        cast.round("guard", Looks.guard(cast.others.nextInt() & 0xFFFFFF, 1), keeps);
+        cast.hours();
     }
 
     // ------------------------------------------------------------------ the market
@@ -144,12 +155,11 @@ final class Trade {
             // By the clock alone, so that the bellows go with him.
             Timeline boy = cast.line("smith's boy", 1.3, List.of(in(smithy, 26.3, back - 8.5, 20, back - 8.5, Doing.PUMP, null, 34), stores.customer(0, 0).take(), iron.put()));
             if (boy != null) {
-                boy = boy.stretched(Cast.day(boy.length));
-                cast.hands(boy, 0);
-                cast.minding("smith's boy", Looks.apprentice(), boy::at);
+                boy = boy.stretched(cast.day(boy.length));
+                cast.byDay("smith's boy", Looks.apprentice(), boy);
                 double[] hinge = smithy.at(20, back - 8.5);
                 double[] end = smithy.at(21, back - 8.5);
-                movers.add(new Machines.Bellows(boy, hinge[0], smithy.y() + 0.77, hinge[1], Math.atan2(end[1] - hinge[1], end[0] - hinge[0])));
+                cast.byDay(movers, new Machines.Bellows(boy, hinge[0], smithy.y() + 0.77, hinge[1], Math.atan2(end[1] - hinge[1], end[0] - hinge[0])));
             }
         }
         Building shop = stores.first(Kind.OUTFITTER);
@@ -186,18 +196,15 @@ final class Trade {
             far += r.length();
         }
         double stands = 2 * 2.4;
-        // At a walk that brings them round in a whole part of the hour.
-        double day = 14400;
-        for (double d : new double[]{600, 720, 900, 1200, 1800, 3600, 7200, 10800}) {
-            if (far / (d - stands) < 1.45) {
-                day = d;
-                break;
-            }
+        // At a walk that brings them home in as few days as can be, with a night's sleep before they go again.
+        double day = Clock.DAY;
+        while (far / (day - Cast.OWN - stands) > 1.45) {
+            day += Clock.DAY;
         }
-        float speed = (float) (far / (day - stands));
-        double start = cast.random.nextDouble() * day;
-        // If it takes them longer than an hour there are more such parties, each where the one before it was an hour ago.
-        int parties = (int) Math.max(1, day / 3600);
+        float speed = (float) Math.max(1.12, far / (day - Cast.OWN - stands));
+        double start = (6 + cast.random.nextDouble()) * Clock.HOUR;
+        // If it takes them longer than a day there are more such parties, each where the one before it was a day ago.
+        int parties = (int) (day / Clock.DAY);
         for (int k = 0; k < 5 * parties; k++) {
             boolean guard = k % 5 % 4 == 0;
             Timeline.Builder t = Timeline.builder();
@@ -214,9 +221,7 @@ final class Trade {
                 }
             }
             Timeline line = t.build();
-            double mine = start + k % 5 * 2.6 + k / 5 * 3600;
-            cast.hands(line, mine);
-            cast.minding(guard ? "guard" : "bearer", guard ? Looks.guard(cast.dice(), 1) : Looks.bearer(cast.dice()), (time, out) -> line.at(time - mine, out));
+            cast.haul(guard ? "guard" : "bearer", guard ? Looks.guard(cast.dice(), 1) : Looks.bearer(cast.dice()), line, start + k % 5 * 2.6 + k / 5 * Clock.DAY, false);
         }
     }
 }

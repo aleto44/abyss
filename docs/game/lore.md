@@ -42,7 +42,7 @@ Four things run through the whole abyss and tie the layers into one system:
 - **Light.** It is the sun's. The force field in the shaft carries it down, which is why even deep layers are
   bright by day; caves facing away from the shaft are dark (built: see [`concept.md`](concept.md)). When the sun
   sets, every layer goes dark at the same moment, and only what makes its own light still shows, such as lava,
-  glowing animals and lamps (decided 2026-12-23; day and night aren't built yet). Each layer does something different with the light.
+  glowing animals and lamps (built 2026-12-24: [`light.md`](../engine/light.md)). The moon gives a little, the more of it there is. Each layer does something different with the light.
 - **The breath.** The abyss breathes in and out on a cycle, so wind runs down the shaft for a
   while, then up. The breath is driven by the boiling at the bottom (see the Boiler).
 

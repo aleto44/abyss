@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen.island;
 
+import com.example.abyss.WorldConstants;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 import com.example.abyss.world.gen.island.TownGround.Site;
 import com.example.abyss.world.gen.island.TownPlan.Plot;
@@ -94,8 +95,8 @@ public final class Lift {
         dirZ = (footZ - topZ) / length;
         trip = (length - 2 * DOCK) / SPEED + EASE;
         phase = number * 23f;
-        // A whole number of rounds an hour, when the clock starts over.
-        wait = 1800f / (int) (1800 / (trip + WAIT)) - trip;
+        // A whole number of rounds in every twelve hours, so that a shift finds it as the one before it left it.
+        wait = (float) (WorldConstants.DAY_SECONDS / 4) / (int) (WorldConstants.DAY_SECONDS / 4 / (trip + WAIT)) - trip;
         stations = List.of(site(c.x, c.floor, c.z, dirX, dirZ, true), site(c.toX, c.toFloor, c.toZ, -dirX, -dirZ, false));
     }
 
@@ -650,6 +651,14 @@ public final class Lift {
                     (a1 * wx - b1 * wz + ACROSS / 2f) * 4 - 0.5f, (y1 + ROOTS) * 4 - 0.5f, (a1 * wz + b1 * wx + ACROSS / 2f) * 4 - 0.5f, thick * 4, type);
         }
 
+        /** Something that glows, about half a block wide, with its middle there. */
+        private void burn(Buildings.Flame what, float a, float b, float y) {
+            int cx = Math.round((a * wx - b * wz + ACROSS / 2f) * 4);
+            int cz = Math.round((a * wz + b * wx + ACROSS / 2f) * 4);
+            int cy = Math.round((y + ROOTS) * 4);
+            m.burn(what, cx - 1, cy - 1, cz - 1, cx, cy, cz);
+        }
+
         Model draw() {
             // What holds it up: posts into the ground, and at the lip struts from the rock out to the edge.
             for (float b : new float[]{-5, 0, 5}) {
@@ -743,6 +752,7 @@ public final class Lift {
                 box(-3.6f, 4.75f, 0.5f, -3.35f, 5, 1, VoxelType.CRYSTAL);
                 box(-2.9f, 4.9f, 0.5f, -2.4f, 5.2f, 0.75f, VoxelType.GOLD);
                 box(-2, 4.8f, 0.5f, -1.75f, 5.05f, 0.75f, VoxelType.LAMP);
+                burn(Buildings.Flame.KEPT, -1.9f, 4.9f, 0.65f);
                 box(-1.6f, 4.9f, 0.5f, -1.3f, 5.1f, 1, VoxelType.CRYSTAL);
             }
             box(-4, -5 * s - 0.4f, 0.25f, -1, -5 * s + 0.4f, 0.5f, VoxelType.PLANK);
@@ -750,9 +760,16 @@ public final class Lift {
             box(-1.5f, -5 * s - 0.2f, 0, -1.2f, -5 * s + 0.2f, 0.25f, VoxelType.TIMBER);
             for (float b : new float[]{-3.9f, 3.9f}) {
                 box(EDGE - 0.6f, b - 0.25f, HANG - 1.3f, EDGE - 0.1f, b + 0.25f, HANG - 0.8f, VoxelType.LAMP);
+                burn(Buildings.Flame.HANGING, EDGE - 0.35f, b, HANG - 1.05f);
                 box(EDGE - 0.6f, b - 0.25f, HANG - 0.8f, EDGE - 0.1f, b + 0.25f, HANG - 0.55f, VoxelType.IRON);
                 box(EDGE - 0.4f, b - 0.12f, HANG - 0.55f, EDGE - 0.15f, b + 0.13f, HANG + 1.2f, VoxelType.IRON);
             }
+            // And one under the roof behind the capstan, for those who push at night.
+            box(-5.75f, -0.25f, HANG - 1.6f, -5.25f, 0.25f, HANG - 1.1f, VoxelType.LAMP);
+            burn(Buildings.Flame.HANGING, -5.5f, 0, HANG - 1.35f);
+            box(-5.75f, -0.25f, HANG - 1.1f, -5.25f, 0.25f, HANG - 0.85f, VoxelType.IRON);
+            box(-5.62f, -0.12f, HANG - 0.85f, -5.37f, 0.13f, HANG + 1.2f, VoxelType.IRON);
+            box(-6, -0.12f, HANG + 0.95f, -5.37f, 0.13f, HANG + 1.2f, VoxelType.IRON);
             box(EDGE - 0.5f, -0.25f, 2.4f, EDGE, 0.25f, 2.9f, VoxelType.GOLD);
             beam(EDGE - 0.25f, 0, 2.9f, EDGE - 0.25f, 0, HANG + 1.2f, 0.18f, VoxelType.DEADWOOD);
             if (!top) {

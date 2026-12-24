@@ -28,6 +28,19 @@ public final class Buildings {
         EYE
     }
 
+    /** What gives light, each with hours of its own ({@code life.TownLamps}). */
+    public enum Flame {
+        /** On a post in a street or a square; beside a door; hung under a beam where people work; on a table. */
+        POST, DOOR, HANGING, CANDLE,
+        HEARTH, OVEN, FORGE,
+        /** Outside a tent. */
+        FIRE,
+        /** The lighthouse's. */
+        BEACON,
+        /** What nobody lets go out: for the dead, for the relic, over the ledger. */
+        KEPT
+    }
+
     /** Cubes from one floor to the next: three and a half blocks and the boards, so that nobody meets a ceiling on the stairs. */
     static final int STOREY = 15;
     private static final int VARIANTS = 4;
@@ -318,6 +331,7 @@ public final class Buildings {
         m.box(x - 3, -1, z - 1, x + 3, -1, z + 1, COBBLE);
         m.box(x - 5, 9, z - 1, x - 5, 9, z - 1, IRON);
         m.box(x - 5, 7, z - 1, x - 5, 8, z - 1, LAMP);
+        m.burn(Flame.DOOR, x - 5, 7, z - 1, x - 5, 8, z - 1);
     }
 
     /** A hearth against the wall at the left, and its chimney up through the roof. */
@@ -327,6 +341,7 @@ public final class Buildings {
         m.box(x + 1, 1, z - 2, x + 4, 4, z + 2, AIR);
         m.box(x + 1, 1, z - 1, x + 2, 1, z + 1, LAMP);
         m.box(x + 1, 2, z, x + 1, 2, z, LAMP);
+        m.burn(Flame.HEARTH, x + 1, 1, z - 1, x + 2, 2, z + 1);
         // A pot over the fire.
         m.box(x + 3, 2, z - 1, x + 4, 3, z + 1, (a, y, c) -> y == 3 && a == x + 3 && c == z ? OCHRE : IRON);
         chimney(x, z, 7, above);
@@ -357,12 +372,14 @@ public final class Buildings {
 
     private void stool(int x, int z) {
         m.box(x, 0, z, x + 1, 1, z + 1, TIMBER);
+        m.seats.add(new float[]{x + 1, z + 1});
     }
 
     private void bed(int x, int y, int z, VoxelType blanket) {
         m.box(x, y, z, x + 3, y + 1, z + 7, PLANK);
         m.box(x, y + 2, z, x + 3, y + 2, z + 5, blanket);
         m.box(x, y + 2, z + 6, x + 3, y + 2, z + 7, CANVAS);
+        m.beds.add(new int[]{x, y + 3, z});
     }
 
     private void barrel(int x, int y, int z) {
@@ -480,7 +497,15 @@ public final class Buildings {
         m.box(x, y - 6, z - 7, x, y - 1, z - 2, (a, c, d) -> c == y - 1 || c == y - 6 || d == z - 7 || d == z - 2 ? TIMBER : paint);
     }
 
+    /** On a table or a chest, for the evening. */
+    private void candle(int x, int y, int z) {
+        m.set(x, y, z, CANVAS);
+        m.set(x, y + 1, z, LAMP);
+        m.burn(Flame.CANDLE, x, y + 1, z, x, y + 1, z);
+    }
+
     private void lampPost(int x, int z) {
+        m.burn(Flame.POST, x, 13, z, x, 14, z);
         m.box(x, 0, z, x, 11, z, TIMBER);
         m.box(x - 1, 12, z - 1, x + 1, 12, z + 1, IRON);
         m.box(x, 13, z, x, 14, z, LAMP);
@@ -535,11 +560,13 @@ public final class Buildings {
         table(w.x0 + 3, w.z0 + 3, w.x0 + 3 + table, w.z0 + 6);
         stool(w.x0 + 4, w.z0 + 8);
         stool(w.x0 + 1 + table, w.z0 + 8);
+        candle(w.x0 + 3 + table / 2, 3, w.z0 + 4);
         VoxelType blanket = new VoxelType[]{CLOTH, SLATE, MOSS, OCHRE}[salt % 4];
         if (storeys > 1) {
             stairs(w, 0);
             bed(w.x0 + 7, STOREY, back - 8, blanket);
             chest(w.x0 + 13, STOREY, back - 1);
+            candle(w.x0 + 16, STOREY + 3, back);
             shelves(w.x0 + 8, w.x1 - 9, back);
         } else {
             bed(w.x1 - 5, 0, back - 8, blanket);
@@ -571,18 +598,23 @@ public final class Buildings {
         m.box(mid, 0, 2, mid, 15, 2, TIMBER);
         m.box(mid, 14, 2, mid, 14, b - 2, TIMBER);
         m.box(mid - 8, 0, 11, mid - 5, 1, 19, salt % 3 == 0 ? CLOTH : MOSS);
+        m.beds.add(new int[]{mid - 8, 2, 12});
         crate(mid + 4, 0, 16, 3);
         // A cold ring of stones, or one still burning.
         for (int k = 0; k < 8; k++) {
             m.set(r - 2 + (int) Math.round(2 * Math.cos(k * 0.785)), 0, 1 + (int) Math.round(2 * Math.sin(k * 0.785)), COBBLE);
         }
         m.box(r - 2, 0, 1, r - 2, 0, 1, salt % 2 == 0 ? LAMP : TIMBER);
+        if (salt % 2 == 0) {
+            m.burn(Flame.FIRE, r - 2, 0, 1, r - 2, 0, 1);
+        }
     }
 
     private void farm() {
         Walls w = house(3, 3, r - 3, b - 4, 1, true, 1.15f);
         hearth(w, 14, w.top + 3);
         table(w.x1 - 14, w.z0 + 3, w.x1 - 5, w.z0 + 6);
+        candle(w.x1 - 10, 3, w.z0 + 4);
         stool(w.x1 - 12, w.z0 + 8);
         stool(w.x1 - 7, w.z0 + 8);
         bed(w.x1 - 5, 0, b - 15, CLOTH);
@@ -612,6 +644,7 @@ public final class Buildings {
             stool(x - 3, w.z0 + 14);
             stool(x + 7, w.z0 + 14);
             m.set(x + 2, 4, w.z0 + 15, LAMP);
+            m.burn(Flame.CANDLE, x + 2, 4, w.z0 + 15, x + 2, 4, w.z0 + 15);
             m.store(Store.TABLE, x, 0, w.z0 + 12, x + 5, 3, w.z0 + 17);
         }
         m.store(Store.TABLE, w.x0 + 12, 0, back - 8, w.x1 - 12, 4, back - 6);
@@ -637,6 +670,7 @@ public final class Buildings {
         m.store(Store.TABLE, w.x0 + 8, 0, back - 9, w.x1 - 8, 4, back - 7);
         shelves(w.x0 + 4, w.x1 - 8, back);
         stairs(w, 0);
+        lamp(r / 2, 13, back - 14);
         bed(w.x0 + 4, STOREY, back - 8, MOSS);
         chimney(w.x0 + 2, w.z1 - 6, STOREY, w.top + 2);
         // The wares out front, under cloth.
@@ -668,6 +702,7 @@ public final class Buildings {
         m.box(x + 3, 7, back - 8, x + 3, 8, back - 8, IRON);
         shelves(w.x0 + 4, w.x1 - 8, back);
         stairs(w, 0);
+        lamp(r / 2, 13, back - 14);
         chimney(w.x0 + 2, w.z1 - 6, STOREY, w.top + 2);
         sign(w.x1 - 1, 12, w.z0, GOLD);
     }
@@ -675,6 +710,7 @@ public final class Buildings {
     private void mapHouse() {
         Walls w = house(3, 3, r - 3, b - 3, 1, true, 0.8f);
         table(w.x0 + 9, 22, w.x0 + 18, 28);
+        lamp(w.x0 + 13, 15, 25);
         m.box(w.x0 + 10, 3, 23, w.x0 + 17, 3, 27, (x, y, z) -> hash(x, 1, z) < 160 ? OCHRE : CANVAS);
         // The tower they watch the sky from, on the back corner.
         float cx = r - 10.5f;
@@ -703,6 +739,7 @@ public final class Buildings {
         // The forge under its hood.
         m.box(8, 0, b - 13, 19, 4, b - 5, this::stone);
         m.box(10, 4, b - 11, 17, 4, b - 7, (x, y, z) -> hash(x, 0, z) < 700 ? LAMP : IRON);
+        m.burn(Flame.FORGE, 10, 4, b - 11, 17, 4, b - 7);
         for (int k = 0; k < 6; k++) {
             m.box(8 + k, 11 + k, b - 13 + k, 19 - k, 11 + k, b - 5, this::stone);
         }
@@ -724,6 +761,7 @@ public final class Buildings {
     /** A lamp hung under a beam. */
     private void lamp(int x, int y, int z) {
         m.box(x, y - 2, z, x, y - 1, z, LAMP);
+        m.burn(Flame.HANGING, x, y - 2, z, x, y - 1, z);
         // On as much chain as it takes to whatever is over it.
         for (int k = y; k < y + 40 && (k == y || m.empty(x, k, z)); k++) {
             m.set(x, k, z, IRON);
@@ -808,6 +846,7 @@ public final class Buildings {
         // The oven fills a corner.
         m.box(w.x0 + 2, 0, back - 12, w.x0 + 12, 9, back, this::stone);
         m.box(w.x0 + 10, 3, back - 8, w.x0 + 12, 6, back - 4, (x, y, z) -> x == w.x0 + 10 ? LAMP : AIR);
+        m.burn(Flame.OVEN, w.x0 + 10, 3, back - 8, w.x0 + 11, 6, back - 4);
         chimney(w.x0 + 4, back - 5, 9, w.top + 5);
         m.box(w.x0 + 5, 0, w.z0 + 6, w.x0 + 12, 4, w.z0 + 8, (x, y, z) -> y == 4 ? PLANK : boards(x, y, z));
         for (int k = 0; k < 4; k++) {
@@ -915,6 +954,9 @@ public final class Buildings {
             int x = 4 + k * 7;
             m.box(x, 0, z0 - 2, x + 1, 0, z0 - 1, STONE);
             m.set(x, 1, z0 - 1, k % 4 == 1 ? IRON : LAMP);
+            if (k % 4 != 1) {
+                m.burn(Flame.KEPT, x, 1, z0 - 1, x, 1, z0 - 1);
+            }
         }
         // Benches well back from it, in two rows, those behind looking between those in front.
         for (int k = 0; k < 5; k++) {
@@ -1265,6 +1307,7 @@ public final class Buildings {
         m.box(w.x0 + 9, 3, back - 8, w.x0 + 13, 3, back - 6, CANVAS);
         shelves(w.x0 + 4, w.x1 - 9, back);
         stairs(w, 0);
+        lamp(r / 2, 13, back - 14);
         chimney(w.x0 + 2, w.z1 - 6, STOREY, w.top + 2);
         // A bell in a turret, for fog, and a flag.
         int x = r / 2;
@@ -1363,6 +1406,7 @@ public final class Buildings {
         m.round(c, c, 11, tall + 2, tall + 14, 1.2f, (x, y, z) -> (x - (int) c) % 5 == 0 && z != (int) c ? IRON : GLASS);
         m.box((int) c + 8, tall + 2, (int) c - 2, (int) c + 12, tall + 11, (int) c + 2, AIR);
         m.round(c, c, 3, tall + 2, tall + 10, 0, (x, y, z) -> y < tall + 4 ? IRON : LAMP);
+        m.burn(Flame.BEACON, (int) c - 3, tall + 4, (int) c - 3, (int) c + 3, tall + 10, (int) c + 3);
         for (int k = 0; k < 10; k++) {
             m.round(c, c, 13 - k * 1.3f, tall + 15 + k, tall + 15 + k, 0, (x, y, z) -> TILE);
         }
@@ -1374,8 +1418,6 @@ public final class Buildings {
     /** Where the great book lies in the delvers' house, and how high; and the relic, and what it stands on: quarter blocks along the front, back and up. */
     public static final float[] LEDGER = {55.5f, 40.5f, 5};
     public static final float[] SHRINE = {55.5f, 85.5f, 3};
-    /** What gives light in there: where it is, how far it lights in blocks, and its colour. The lamp over the ledger, the fire, the candles about the relic, and those on the table. */
-    public static final float[][] LIGHTS = {{55.5f, 40.5f, 15, 15, 1, 0.74f, 0.44f}, {13, 40, 4, 10, 1, 0.5f, 0.2f}, {55.5f, 82, 9, 7.5f, 1, 0.34f, 0.2f}, {81.5f, 33.5f, 8, 7, 0.9f, 0.62f, 0.34f}};
     /** Where one wakes who begins: beside the lowest bunk. */
     public static final float[] BUNK = {95.5f, 52};
     /** The boards that notices are pinned to: along the front, back, up, and how wide and high; each faces into the hall. {@code side} is 0 for the front wall, 1 the left one, 2 the right one and 3 the back one. */
@@ -1463,6 +1505,7 @@ public final class Buildings {
             m.box(x, 5, 33, x, 5 + (x & 1), 33, CANVAS);
             m.set(x, 6 + (x & 1), 33, LAMP);
         }
+        m.burn(Flame.CANDLE, 80, 6, 33, 82, 7, 33);
         long_(73, 24, 43);
         long_(87, 24, 43);
         // Two bunks one over the other, twice; whoever has nowhere else sleeps here.
@@ -1560,6 +1603,7 @@ public final class Buildings {
         m.box(cx, 22, 2, cx, 24, 2, IRON);
         m.box(cx - 1, 21, 1, cx + 1, 21, 3, IRON);
         m.box(cx - 1, 18, 1, cx + 1, 20, 3, LAMP);
+        m.burn(Flame.DOOR, cx - 1, 18, 1, cx + 1, 20, 3);
         m.box(cx - 1, 17, 1, cx + 1, 17, 3, IRON);
     }
 
@@ -1579,6 +1623,7 @@ public final class Buildings {
         m.box(cx, 20, z, cx, eaves - 2, z, IRON);
         m.box(cx - 1, 19, z - 1, cx + 1, 19, z + 1, IRON);
         m.box(cx - 1, 16, z - 1, cx + 1, 18, z + 1, LAMP);
+        m.burn(Flame.KEPT, cx - 1, 16, z - 1, cx + 1, 18, z + 1);
         m.box(cx - 1, 15, z - 1, cx + 1, 15, z + 1, IRON);
     }
 
@@ -1644,6 +1689,7 @@ public final class Buildings {
                 m.set(x, h + 1, z, hash(k, 7, 7) < 800 ? LAMP : SHALE);
             }
         }
+        m.flames.add(new Model.Burning(Flame.KEPT, (int) mx - 13, 0, (int) mz - 13, (int) mx + 13, 5, (int) mz + 13, mx, 9, mz - 3.5f));
         // The boots of those who didn't, along the wall on the way in.
         for (int side = -1; side <= 1; side += 2) {
             for (int k = 0; k < 1; k++) {
@@ -1749,6 +1795,7 @@ public final class Buildings {
             m.box(x, 0, front + 3, x, 15, front + 9, (a, y, z) -> y % 5 == 2 ? GOLD : TIMBER);
             m.box(cx + side * 12, 0, 2, cx + side * 12, 11, 2, IRON);
             m.box(cx + side * 12 - 1, 12, 1, cx + side * 12 + 1, 14, 3, LAMP);
+            m.burn(Flame.POST, cx + side * 12 - 1, 12, 1, cx + side * 12 + 1, 14, 3);
         }
         // Inside: columns, clerks' desks, the seat at the far end under its hangings.
         for (int z = front + 14; z < hallBack - 24; z += 18) {
@@ -1758,6 +1805,7 @@ public final class Buildings {
                 m.box(x - 5, 0, z + 6, x + 5, 4, z + 10, (a, y, c) -> y == 4 ? PLANK : boards(a, y, c));
                 m.box(x - 3, 5, z + 7, x + 1, 5, z + 9, CANVAS);
                 m.set(x + 4, 5, z + 8, LAMP);
+                m.burn(Flame.CANDLE, x + 4, 5, z + 8, x + 4, 5, z + 8);
                 m.store(Store.TABLE, x - 5, 0, z + 6, x + 5, 4, z + 10);
                 lamp(cx + side * 16, 35, z);
             }
@@ -1948,6 +1996,7 @@ public final class Buildings {
         // The way through from the hall, up steps if the hill is.
         for (int k = 0; k < 3; k++) {
             m.box(cx + 47, y0 + 17, z0 + 16 + k * 28, cx + 49, y0 + 19, z0 + 18 + k * 28, LAMP);
+            m.burn(Flame.KEPT, cx + 47, y0 + 17, z0 + 16 + k * 28, cx + 49, y0 + 19, z0 + 18 + k * 28);
             m.box(cx + 47, y0 + 20, z0 + 16 + k * 28, cx + 60, y0 + 20, z0 + 17 + k * 28, IRON);
         }
         int wall = z0 - 2;

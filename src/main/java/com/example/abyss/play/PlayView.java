@@ -22,6 +22,7 @@ import com.example.abyss.build.Furnish;
 import com.example.abyss.build.Work;
 import com.example.abyss.life.Affine;
 import com.example.abyss.life.Fittings;
+import com.example.abyss.life.Flames;
 import com.example.abyss.life.Folk;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Marks;
@@ -164,11 +165,15 @@ public final class PlayView {
     /** What lies about and is set up. */
     public void world(Stage stage, Vector3 camera, double time) {
         book.pages.clear();
+        Flames.at(time);
         for (Loose l : play.lying.all()) {
             float x = (float) (l.lerpX(1) - camera.x);
             float y = (float) (l.lerpY(1) - camera.y);
             float z = (float) (l.lerpZ(1) - camera.z);
             lying(stage, l.item.kind(), x, y, z, l.yaw, time, System.identityHashCode(l) & 0xFFF, l.x, l.y, l.z);
+            if (play.burns(l)) {
+                Flames.flare(stage, x, y, z, 31);
+            }
         }
         for (Finds.Find f : play.near) {
             lying(stage, f.kind(), (float) (f.x() - camera.x), (float) (f.y() - camera.y), (float) (f.z() - camera.z), f.yaw(), time, (int) f.key() & 0xFFF, f.x(), f.y(), f.z());
@@ -310,6 +315,7 @@ public final class PlayView {
         if (away < t.reach() * DOT) {
             t.lie(one[0], x, y, z, yaw, 1);
             stage.add(t.figure(), t.figure().colours(), lod(away), one, light, x, y, z, t.reach() * 2 + 0.1f);
+            Flames.of(stage, k, one[0], t, salt);
         }
         if (away < MARKED) {
             marks.show(stage, k, play.own.knows(k), time, salt, x, y, z, (float) t.size()[1], light, 1);
@@ -397,6 +403,7 @@ public final class PlayView {
         stance.leftHeld = hurt.of(Injuries.Part.LEFT_ARM) == Injuries.State.BROKEN;
         stance.rightHeld = hurt.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN && play.own.hand == null && stance.blow < 0;
         stance.bent = 0.5f * hurt.of(Injuries.Part.BODY).ordinal();
+        stance.fallen = play.sleep.lies();
         float made = play.body.made();
         if (made < 1) {
             stage.made(made);
@@ -798,7 +805,7 @@ public final class PlayView {
     /** Bars and boxes: before the text. */
     public void bars(ShapeRenderer shapes, int width, int height) {
         feels(shapes, width, height);
-        float dark = Math.max(play.body.dark(), play.town == null ? 0 : play.town.dark());
+        float dark = Math.max(play.body.dark(), Math.max(play.sleep.dark(), play.town == null ? 0 : play.town.dark()));
         if (dark > 0) {
             shapes.setColor(0.02f, 0.01f, 0.02f, dark);
             shapes.rect(0, 0, width, height);
@@ -1050,9 +1057,12 @@ public final class PlayView {
                 case JOINT_PICK -> "right click: open the rock";
                 case JAR_OF_QUIET -> "right click: open or close";
                 case UPWARD_BUCKET -> "right click: pour it";
+                case BOTTLED_NOON -> "right click: uncork it, or put the cork back";
+                case DARK_LANTERN -> "right click: light it, or put it out";
+                case ROCKSIGHT_LANTERN -> "in your hand it works   T: cover it";
                 default -> "in your hand it works";
             };
-            case CLOTHES -> "right click: put it on";
+            case CLOTHES -> "right click: put it on" + (k == Kind.CAP_LAMP ? "   T: cover it" : "");
             default -> switch (k) {
                 case POWDER -> "right click: set it down and light it";
                 case DRESSING -> "right click: splint or bandage what is broken";
@@ -1061,6 +1071,10 @@ public final class PlayView {
                 case PEG -> "right click: drive it in, with a hammer";
                 case BLOOD_RELIC -> "right click: set it down, to take root";
                 case BOARDS, LOG, STONE, SHEAF, CLOTH, BARS -> "right click: into your pouch, to build with";
+                case LAMP -> "right click: set it down   T: cover it";
+                case TORCH -> "right click: stick it in the ground, or throw it";
+                case FLARE -> "right click: light it and throw it";
+                case GLOWCAP -> "right click: throw it, and it sticks";
                 default -> "right click: set it down";
             };
         };

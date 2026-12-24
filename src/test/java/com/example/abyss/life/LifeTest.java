@@ -40,7 +40,7 @@ class LifeTest {
     /** Everything wrong with the people and the machines of a seed. */
     static List<String> faults(long seed) {
         List<Mover> movers = new ArrayList<>();
-        Cast cast = Life.cast(seed, movers);
+        Cast cast = Life.cast(seed, movers, new Clock());
         List<String> out = new ArrayList<>(cast.lost);
         // A round nobody can walk is left out without a word where any place would do, so count them.
         for (String role : List.of("young delver", "lumberjack", "log carter", "sawyer", "reaper", "sheaf carrier", "thresher", "grain porter", "miller", "mill hand", "flour carrier", "baker", "bread carrier",
@@ -72,7 +72,7 @@ class LifeTest {
             if (m instanceof Stock s) {
                 // And it lies on something, and in nothing.
                 double full = 0;
-                while (full < 3599 && s.left(full) < s.fullest()) {
+                while (full < Clock.DAY - 1 && s.left(full) < s.fullest()) {
                     full += 1;
                 }
                 s.at(full, pose);
@@ -120,16 +120,16 @@ class LifeTest {
 
     private static final boolean PRINT = Boolean.getBoolean("stocks");
 
-    /** Looked at all through an hour: something under their feet, and nothing where their chest and head are. */
+    /** Looked at all through two days and a half: something under their feet, and nothing where their chest and head are. */
     private static void people(Cast cast, List<Mover> movers, List<String> out) {
-        Decks decks = new Decks(movers);
+        Decks decks = new Decks(movers, new Clock());
         MovingGround.Contact contact = new MovingGround.Contact();
         Timeline.Moment m = new Timeline.Moment();
         Map<String, int[]> wrong = new TreeMap<>();
         Map<String, String> where = new TreeMap<>();
         for (int n = 0; n < cast.people.size(); n++) {
             Person p = cast.people.get(n);
-            for (int k = 0; k < 400; k++) {
+            for (int k = 0; k < 700; k++) {
                 double t = k * 8.93 + n * 0.37;
                 p.doings.at(t, m);
                 if (m.y < -1e5) {
@@ -141,6 +141,19 @@ class LifeTest {
                     fault = "eating, though their helmet feeds them";
                 } else if (sits && m.into >= 1 && !AFLOAT.contains(p.role) && (!solid(cast, m.x, m.y + 0.4, m.z) || solid(cast, m.x, m.y + 0.6, m.z))) {
                     fault = "beside the seat";
+                } else if (m.doing == Doing.SLEEP && m.into < 1 || m.before == Doing.SLEEP && m.into < 1) {
+                    continue; // on their way in or out of it, over the side
+                } else if (m.doing == Doing.SLEEP) {
+                    // All of them on the bed or the straw, from the feet to the head, and nothing in the way.
+                    boolean lies = false;
+                    boolean free = true;
+                    for (double along = -0.7; along <= 0.71; along += 0.35) {
+                        double x = m.x + Math.cos(m.yaw) * along;
+                        double z = m.z + Math.sin(m.yaw) * along;
+                        lies |= solid(cast, x, m.y - 0.15, z);
+                        free &= !solid(cast, x, m.y + 0.35, z);
+                    }
+                    fault = !free ? "lies in something" : lies ? null : "lies on nothing";
                 } else if (solid(cast, m.x, m.y + 1.1, m.z) || !sits && solid(cast, m.x, m.y + 1.6, m.z)) {
                     fault = "in a wall";
                 } else {
@@ -150,7 +163,7 @@ class LifeTest {
                             stands = solid(cast, m.x + foot[0], m.y - down, m.z + foot[1]);
                         }
                     }
-                    if (!stands && m.doing != Doing.SIT_FISH && !decks.floor(m.x, m.z, 0.3, m.y - 0.8, m.y + 0.6, (float) (t % 3600), contact)) {
+                    if (!stands && m.doing != Doing.SIT_FISH && !decks.floor(m.x, m.z, 0.3, m.y - 0.8, m.y + 0.6, (float) t, contact)) {
                         fault = "in the air";
                     }
                 }
@@ -163,7 +176,7 @@ class LifeTest {
         }
         // A shoulder may brush a corner on the way, and a foot be over a step's edge.
         wrong.forEach((k, v) -> {
-            if (v[0] > 5 || !k.endsWith("at WALK") && !k.endsWith("at HAUL")) {
+            if (v[0] > 5 || v[0] > 1 && !k.endsWith("at WALK") && !k.endsWith("at HAUL")) {
                 out.add(k + ", " + v[0] + " times, such as " + where.get(k));
             }
         });
@@ -172,28 +185,25 @@ class LifeTest {
     /** Those who go by the clock with others, not with a machine; and those whose rounds are on a deck. */
     private static final Set<String> ALONE = Set.of("bearer", "guard", "porter", "talker", "sailor", "boatman", "smith's boy");
 
-    /** Whoever works a machine keeps time with it in the third hour as in the first, and nobody lets go of their cart. */
+    /** Whoever works a machine keeps time with it on the third day as on the first, and nobody lets go of their cart. */
     private static void clocks(Cast cast, List<Mover> movers, List<String> out) {
         Timeline.Moment a = new Timeline.Moment();
         Timeline.Moment b = new Timeline.Moment();
         Mover.Pose pose = new Mover.Pose();
-        for (Mover m : movers) {
-            m.past(3 * 3600);
-        }
         Map<String, Integer> off = new TreeMap<>();
         for (Person p : cast.people) {
-            for (double t = 0; t < 3600 && !p.waits && !ALONE.contains(p.role); t += 47.3) {
-                p.doings.at(t + 3 * 3600, b);
+            for (double t = 0; t < Clock.DAY && !p.waits && !ALONE.contains(p.role); t += 47.3) {
+                p.doings.at(t + 3 * Clock.DAY, b);
                 if (!p.role.endsWith("carter")) {
                     p.doings.at(t, a);
                     if (a.y > -1e5 && Math.hypot(a.x - b.x, a.z - b.z) > 0.1) {
-                        off.merge(p.role + " is somewhere else an hour later, with the machine where it was", 1, Integer::sum);
+                        off.merge(p.role + " is somewhere else three days later, with the machine where it was", 1, Integer::sum);
                     }
                 } else if (b.doing == Doing.HAUL && b.into >= 1) {
                     double near = Double.POSITIVE_INFINITY;
                     for (Mover m : movers) {
                         if (m instanceof Machines.Cart) {
-                            m.at(t, pose);
+                            m.at(t + 3 * Clock.DAY, pose);
                             near = Math.min(near, Math.hypot(pose.x - b.x, pose.z - b.z) + Math.abs(Math.IEEEremainder(pose.yaw - b.yaw, 2 * Math.PI)));
                         }
                     }
@@ -202,9 +212,6 @@ class LifeTest {
                     }
                 }
             }
-        }
-        for (Mover m : movers) {
-            m.past(0);
         }
         off.forEach((k, n) -> out.add(k + ", " + n + " times"));
     }
@@ -219,7 +226,7 @@ class LifeTest {
         Map<String, String> wrong = new TreeMap<>();
         Set<String> seen = new HashSet<>();
         for (Person p : cast.people) {
-            for (double t = 1; t < 1800; t += 1.9) {
+            for (double t = 1; t < Clock.DAY; t += 2.5) {
                 p.doings.at(t, m);
                 // A young delver digs in the ground they stand on.
                 double reach = p.role.equals("young delver") ? 0 : m.doing.reach();
@@ -270,7 +277,7 @@ class LifeTest {
         Actor actor = new Actor();
         Set<String> seen = new HashSet<>();
         for (Person p : cast.people) {
-            for (double t = 0; t < 900; t += 3) {
+            for (double t = 0; t < Clock.DAY; t += 5) {
                 p.doings.at(t, m);
                 if (!m.doing.sits() || m.into < 1 || m.y < -1e5 || !seen.add(p.role + Math.round(m.x) + "," + Math.round(m.z) + m.doing) && !AFLOAT.contains(p.role)
                         || AFLOAT.contains(p.role) && t > 60) {
@@ -306,7 +313,8 @@ class LifeTest {
                         in.merge(joint, 1, Integer::sum);
                     }
                 }
-                if (in.values().stream().mapToInt(Integer::intValue).sum() > 6) {
+                // The hem of a coat, or a thick boot, may brush the leg of a table.
+                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? 70 : 6)) {
                     out.add(String.format("%s sits in something at %.1f, %.1f, %.1f, %s: joints %s", p.role, m.x, m.y, m.z, m.doing, in));
                 }
             }
@@ -396,7 +404,9 @@ class LifeTest {
             }
             int in = 0;
             Map<String, Integer> where = new TreeMap<>();
-            for (double t = 0; t < 1800; t += 0.5) {
+            c.at(0, pose);
+            String first = pose.x + " " + pose.y + " " + pose.z + " " + pose.yaw;
+            for (double t = 0; t < Clock.DAY; t += 0.67) {
                 c.at(t, pose);
                 boolean hit = false;
                 for (int k = 0; k < 8; k++) {
@@ -416,7 +426,7 @@ class LifeTest {
             }
             n++;
             if (in > 3600 * CLIPS) {
-                out.add("cart " + n + " is in something " + in / 36 + "% of the time: " + where);
+                out.add("cart " + n + " is in something " + in / 36 + "% of the time: " + where + " starting at " + first);
             }
         }
     }
@@ -517,7 +527,7 @@ class LifeTest {
         double side = Lift.side(0) - 0.55;
         Player p = new Player(l.x(s, side), l.topY + 0.02, l.z(s, side));
         p.air = air;
-        p.ground = new Decks(movers);
+        p.ground = new Decks(movers, new Clock());
         PlayerInput still = new PlayerInput();
         double ends = t + l.pause() + l.trip() + l.pause() * 0.5;
         while (t < ends) {

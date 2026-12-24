@@ -50,7 +50,7 @@ Since 2026-12-23. Every number is in `item/Numbers`, and none of them is decided
 - **Prices at the hall:** 98, 550, 1,600 and 9,000 by rarity ([`balance.md`](balance.md)). The first of its kind pays 1.3 times that, each one after it 7% less, and never less than 35%: that prices go down but stop somewhere is decided (2026-12-23), where they stop is a first guess. It counts for the whole party and doesn't recover. A "?" is bought too; a
   known one brings a quarter more.
 - **The store** is the clerks': rope, lanterns, hammer, pick, pegs, splints, bars, boards, cloth, clothes, a few common, rare and epic relics other delvers brought up, at 5.6 times what the hall pays, and one blood relic at 2,500 coins.
-  All of the clerks sell off the same shelf, and it is filled again the next day (20 minutes).
+  All of the clerks sell off the same shelf, and it is filled again at sunrise. One of them is there all night.
 - **Savings.** A clerk keeps coins ("About my coins."). They are safe from dying, and can only be had back there.
 - **The smuggler** ("Name, pedlar", which is what the town takes them for) stands behind the port's houses, wherever on that seed is furthest from its streets, with a coat full of finds. They pay 1.5 times what the hall would for a first one, whatever the hall has had already. Something stolen
   fetches 40% of what it would. They also sell what the hall won't to just anybody: a sword, blasting powder, and a find a day.

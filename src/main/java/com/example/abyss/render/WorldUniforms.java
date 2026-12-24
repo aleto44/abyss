@@ -39,6 +39,9 @@ final class WorldUniforms {
     private final int sunDir;
     private final int sunColor;
     private final int skyAmbient;
+    private final int daylight;
+    private final int night;
+    private final int dark;
     private final int groundAmbient;
     private final int shaftRadius;
     private final int shaftColor;
@@ -50,9 +53,7 @@ final class WorldUniforms {
     private final int shadowRadius;
     private final int shadowKind;
     private final int shadowCascades;
-    private final int lamps;
-    private final int lampColours;
-    private final int lampCount;
+    private final LampTextures.Uniforms lamps;
     private final int islesLight;
     private final int islesEye;
     private final int islesOn;
@@ -68,6 +69,9 @@ final class WorldUniforms {
         light = shader.uniform("u_light");
         sunDir = shader.uniform("u_sunDir");
         sunColor = shader.uniform("u_sunColor");
+        daylight = shader.uniform("u_daylight");
+        night = shader.uniform("u_night");
+        dark = shader.uniform("u_dark");
         skyAmbient = shader.uniform("u_skyAmbient");
         groundAmbient = shader.uniform("u_groundAmbient");
         shaftRadius = shader.uniform("u_shaftRadius");
@@ -80,9 +84,7 @@ final class WorldUniforms {
         shadowRadius = shader.uniform("u_shadowRadius");
         shadowKind = shader.uniform("u_shadowKind");
         shadowCascades = shader.uniform("u_shadowCascades");
-        lamps = shader.uniform("u_lamps");
-        lampColours = shader.uniform("u_lampColours");
-        lampCount = shader.uniform("u_lampCount");
+        lamps = new LampTextures.Uniforms(shader);
         islesLight = shader.uniform("u_islesLight");
         islesEye = shader.uniform("u_islesEye");
         islesOn = shader.uniform("u_islesOn");
@@ -101,10 +103,12 @@ final class WorldUniforms {
         glUniform1f(fadeStart, atmosphere.fadeStart);
         glUniform1f(fadeEnd, atmosphere.fadeEnd);
         glUniform1f(light, atmosphere.light);
-        glUniform4fv(lamps, atmosphere.lamps);
-        glUniform3fv(lampColours, atmosphere.lampColours);
-        glUniform1i(lampCount, atmosphere.lampCount);
-        float[] sd = Atmosphere.SUN_DIR, sc = Atmosphere.SUN_COLOR, sa = Atmosphere.SKY_AMBIENT, ga = Atmosphere.GROUND_AMBIENT;
+        lamps.set(atmosphere.lamps, seconds);
+        Heavens h = atmosphere.heavens;
+        float[] sd = h.key, sc = h.keyColor, sa = h.skyAmbient, ga = h.groundAmbient, dl = atmosphere.daylight;
+        glUniform3f(daylight, dl[0], dl[1], dl[2]);
+        glUniform1f(night, h.night);
+        glUniform4fv(dark, atmosphere.dark);
         glUniform3f(sunDir, sd[0], sd[1], sd[2]);
         glUniform3f(sunColor, sc[0], sc[1], sc[2]);
         glUniform3f(skyAmbient, sa[0], sa[1], sa[2]);

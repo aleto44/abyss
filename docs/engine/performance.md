@@ -237,6 +237,36 @@ shelters, ruins and the town (30 without a pixel different, the others with 1 to
 - **People and animals** are the largest thing the main thread still works on in the town, 0.2 to 0.3 ms with their shadows 0.1 to 0.2 more.
 - **The first two seconds on a full PC**: some draw calls wait 100 to 200 ms inside the graphics driver, in both versions. Nothing of the game's holds them up.
 
+## Day and night (2026-12-24)
+
+Lamps, a sun that moves, and a town that sleeps ([`light.md`](light.md)). Before is `f4982e7`. Same desktop, shown window, 1600x900, vsync off, seed 42, one run of each, with small jobs of another session running now and
+then, so tenths of a millisecond and single long frames mean little. Average / 1 in 100 over, ms:
+
+| | Before | At 13 | At 22, lamps lit |
+|---|---|---|---|
+| Standing in the square | 1.3 / 3.2 | 1.5 / 3.5 | 2.0 / 4.1 |
+| Walking the streets | 1.3 / 3.5 | 1.4 / 3.5 | 1.8 / 4.1 |
+| Over the square | 1.5 / 2.5 | 1.6 / 3.9 | 1.8 / 5.6 |
+| A station on the lip | 1.4 / 2.9 | 1.3 / 2.4 | 1.3 / 2.1 |
+| The port | 1.5 / 2.5 | 1.8 / 3.2 | 1.6 / 2.1 |
+| The rim | 1.3 / 2.1 | 1.4 / 2.5 | 1.3 / 2.2 |
+| The Edge | 1.2 / 2.1 | 1.2 / 2.2 | 1.1 / 2.4 |
+| Forest Depths | 1.4 / 2.9 | 1.3 / 2.0 | 1.3 / 4.0 |
+| Hanging Gardens | 2.1 / 4.1 | 2.2 / 3.1 | 2.2 / 5.0 |
+| The Throat | 0.9 / 2.0 | 0.9 / 2.7 | 0.9 / 1.3 |
+| Cloud Floor | 1.0 / 1.9 | 0.8 / 1.5 | 0.8 / 1.4 |
+| The Splinters | 1.9 / 2.6 | 2.0 / 2.8 | 2.0 / 2.7 |
+| Upside-Down Forest | 1.4 / 2.1 | 1.5 / 1.9 | 1.5 / 1.9 |
+| Oceania | 1.4 / 3.9 | 1.3 / 2.0 | 1.2 / 1.4 |
+| The Boiler | 1.2 / 1.8 | 1.2 / 1.5 | 1.3 / 3.8 |
+| A base with 27 lamps | 1.1 / 2.2 | 1.4 / 3.2 | 1.2 / 3.6 |
+
+No scene has more than 0.8% of its frames over 7 ms, by day or by night. At 2560x1440, before → at 22: standing 2.1 → 2.3, over the square 2.8 → 3.1, the port 2.3 → 2.8, the base 2.0 → 2.1.
+
+With time running (`--hour=-1`, from 8 in the morning), so that the shadows follow the sun: standing 1.3 / 2.4, over the square 1.6 / 2.1, the forest 1.3 / 1.4, the Splinters 1.9 / 2.7, the Edge 1.1 / 1.2. A moving sun can't be told from one that is held.
+
+The very first frame of the town, with everybody and every lamp in it for the first time, takes 29 to 32 ms (18 before). It is one frame, while the world appears.
+
 ## Results
 
 ### Near chunks only

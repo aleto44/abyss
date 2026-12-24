@@ -89,7 +89,7 @@ design doc (or a section of one) in `docs/game/`.
 ## Phase 8 – Ecology & Wildlife
 - Each layer's ecology from the ecology workshop: species with fixed layer ranges, what they eat, where they live and how they fit their layer.
 - A state machine per creature (idle, alert, aggressive, pacified), with visual tells and behaviour a player can learn, so most encounters can be avoided, used or calmed.
-- Day and night: the light in the shaft follows the sun, so night is dark on every layer, with creatures that are only out, or more active, after dark.
+- Built: day and night, on every layer; lamps, torches and whatever else is carried; the town's day and night shifts; how the surface's animals and the guards take to the dark and to a light ([`ecology.md`](ecology.md#night-and-light)). Left: the creatures below, which only need a row each.
 - Hunting, sound, light and fighting: hunters that come to a noise or a light or follow a trail, animals that hide from them, and fights a player can win ([`ecology.md`](ecology.md#hunting-sound-light-and-fighting)).
 - What creatures are useful for: materials, routes they make or reveal.
 - Milestone: Every layer feels inhabited, and knowing its creatures matters more than fighting them.

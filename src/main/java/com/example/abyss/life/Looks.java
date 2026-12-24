@@ -255,6 +255,10 @@ final class Looks {
         return Look.of(WHITE, 0x3c3a44).size(0.9f, 0.98f).skin(SKIN_DARK).hair(HAIR, "short").coat(0x3f6f9a, 14).hat("flat", NAVY).goggles().holds(Held.LEDGER, Held.QUILL);
     }
 
+    static Look lamplighter(int dice) {
+        return body(Look.of(pick(TOPS, dice, 19), 0x35312d), dice).coat(0x4a4038, 14).hat("tri", BLACK).scarf(SCARF).boots(BOOT, true).holds(Held.TAPER);
+    }
+
     static Look lightKeeper() {
         return Look.of(0x6f8894, 0x3f4a50).size(1, 0.98f).hair(HAIR_WHITE, "short").beard(HAIR_WHITE, 5).coat(OCHRE, 13).hat("woolly", NAVY).holds(Held.BROOM);
     }

@@ -1,7 +1,7 @@
 # Ecology
 
 What lives on each layer, what feeds it, and what it tells a player who watches. Design proposals from the
-2026-12-21 workshop: none of it is built or settled, but the creatures are drawn in the knowledge book already ([`knowledge.md`](knowledge.md#built)). The layers themselves are in
+2026-12-21 workshop: but for [night and light](#night-and-light) and the surface's animals none of it is built or settled, but the creatures are drawn in the knowledge book already ([`knowledge.md`](knowledge.md#built)). The layers themselves are in
 [`lore.md`](lore.md#the-layers). Every creature and shelter here is drawn in
 [`mockups/delver.html`](mockups/delver.html), "Life, layer by layer".
 
@@ -21,19 +21,65 @@ What lives on each layer, what feeds it, and what it tells a player who watches.
 
 - **Some mobs actively hunt the player.**
 - **Sound matters,** once the game has sound: some hostile mobs come looking for it, and some animals hide from it.
-- **Light matters as well as sound.** The world has day and night: things change after dark, and some mobs are more active then.
+- **Light matters as well as sound.** The world has day and night: things change after dark, and some mobs are more active then ([built](#night-and-light)).
 - **Night is dark on every layer.** All the light in the shaft is the sun's ([`lore.md`](lore.md#how-the-layers-work-together)), so when the sun is gone it is gone everywhere (2026-12-23).
 - **Players can fight back.** This is an adventure, not a run-based roguelike, so a hostile mob isn't only something to run from.
 - **Killing is sometimes worth it.**
 - **Some artifacts are weapons.**
 
 **Proposed,** all of it in the temporary workshop page [`mockups/mobs.html`](mockups/mobs.html) until it is settled, then to be moved here:
-fifteen new mobs, how far each sound carries, how a lantern shows you to things with eyes, how a fight goes, what a kill is worth, ten weapons and three augments, and which of the
+fifteen new mobs, how far each sound carries, how a fight goes, what a kill is worth, ten weapons and three augments, and which of the
 creatures below come to a noise or a light, hide from it or ignore it, and which are out at night.
 
 **Proposed for the night:** each layer changes in its own way after dark (the page has a list), and what still shows makes its own light:
 lava, mushrooms on real shelves, the sea where something swims. At dusk small glowing animals (Risers) climb the shaft to feed, hunters follow
 them, and at dawn all of them sink again. So the Cloud Floor is quieter at night, and the Throat is busiest at dusk and dawn.
+
+## Night and light
+
+Built on 2026-12-24, for every animal and guard there is. The rules are written so that a new creature only needs a row in a table.
+
+**What a light does for you, and against you:**
+
+- **By day no light matters.** At night you are made out only as far as you are lit: in the dark from about a sixth of the usual distance, under a street lamp from all of it (`life/Senses`).
+- **A light you carry open is seen from 2.6 times as far as it lights:** a torch from some 70 blocks, a lantern from 57, a candle cap from 36. It goes in a straight line. One corner stops it.
+- **Covered, it lights your own feet** (3 blocks) and gives nobody away. A torch can't be covered.
+- **Set down, thrown or hung up, it is no longer you.** Whatever comes to lights goes there, and nobody who sees it sees you by it, unless you stand in it.
+- **Steps are told apart from that.** Creeping is heard from 3 blocks, walking from 6, running from 13, lit or not. Your light gives you away long before your feet do.
+
+**What a creature does about it** (`life/Nature`, one row each): when it is up, what a light does to it, what colour its eyes shine back, and how much it sees in the dark.
+
+| | Up | A light | Eyes shine back | Sees in the dark |
+|---|---|---|---|---|
+| Goat, sheep | by day; asleep on their folded legs at night | stop and look; a light that comes close wakes them | amber, pale green | half |
+| Hare | at night | freezes in it, until you are right before it | red | well |
+| Dog | at all hours | looks | orange | well |
+| Cat | at night | comes to a lamp and stays round it | green | as by day |
+| Crab | at night | comes to it | | some |
+| Hen | by day | pays no heed | | hardly |
+| Gull, swallow, bonedropper | by day; at dusk they go off to roost one after another | pays no heed | | |
+| Guards | in two shifts, more at night, with lanterns | see you by it | | no better than anyone |
+
+- **Eyes shine back.** What looks into your light shows as two dots beyond the edge of it, before you can see what they belong to. They blink, and go out when it turns away.
+- **What can come of a light:** *not at all, looks, comes, hides, freezes*. "Comes" is only to a light nobody holds; one that is carried it keeps away from as it does from you. "Hides" has nobody yet.
+- **A bang** (a blow on rock, a flare that catches, a hard landing) makes them run, further the louder it was.
+- **Guards in the dark** see you as far as you are lit or your light shows. In the Dark Lantern's pool nobody sees you from more than 2 blocks. They hear you running.
+
+**For the creatures still to come** (proposed; from [`mockups/mobs.html`](mockups/mobs.html)):
+
+| | At night | A light |
+|---|---|---|
+| Stairgoat | less | none; its eyes shine back |
+| Bonedropper | less, roosts at dusk | none |
+| Seamsnake | more | hides |
+| Glider | more | comes |
+| Net-spinner | more | none |
+| Underswinger | less | comes |
+| Islehopper | less | hides |
+| Leafwhale | more | comes |
+| Vent worms, false shelf, kettleback | the same | none |
+| Moss ox, podfall | less | none |
+| Floater | more | none |
 
 ## Food webs
 
@@ -110,6 +156,6 @@ a shelter somewhere it makes no sense: leave it out instead.
 
 - Which of these stay, and what is missing. The Edge has no shelter of its own yet.
 - Which creatures harm a player, and how badly.
-- How long a day is, and how dark night is: black without a lamp every night, or lit by moonlight carried down the shaft, dim at a full moon and black at a new one.
+- Whether a day of 40 minutes, a third of it night, is right, and the moon as it is: a full moon shows the way, at a new one it is black without a lamp. Built so, and one setting each ([`light.md`](../engine/light.md#the-clock-day)).
 - How frightening hunters should be, whether one follows you between layers, and whether a base is always safe from them.
 - What each is useful for: materials, riding, a way to somewhere. Not food: delvers don't eat ([`lore.md`](lore.md#what-every-delver-is-given)).

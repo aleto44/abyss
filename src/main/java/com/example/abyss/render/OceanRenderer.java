@@ -57,7 +57,7 @@ public final class OceanRenderer {
             uniform float u_fogDensity;
             uniform float u_light;
             out vec4 fragColor;
-            """ + SkyRenderer.SKY_GLSL + WorldShaders.WATER_HAZE + """
+            """ + SkyRenderer.SKY_GLSL + WorldShaders.WATER_HAZE + LampTextures.GLSL + """
 
             const vec3 SHALLOW = vec3(0.16, 0.58, 0.58);
             const vec3 DEEP = vec3(0.025, 0.14, 0.26);
@@ -113,7 +113,7 @@ public final class OceanRenderer {
                 if (v_rel.y > 0.0) {
                     // Under the sea, looking up at the surface.
                     vec3 c = mix(DEEP * 1.8, vec3(0.45, 0.66, 0.70), pow(max(-view.y, 0.0), 2.0));
-                    fragColor = vec4(throughWater(c * u_light, u_fogColor, u_fogDensity, v_rel, dist), 0.92);
+                    fragColor = vec4(throughWater(c * u_light * u_daylight, u_fogColor, u_fogDensity, v_rel, dist), 0.92);
                     return;
                 }
 
@@ -124,8 +124,8 @@ public final class OceanRenderer {
                 vec3 sky = skyColor(r);
                 float spec = pow(max(dot(r, u_sunDir), 0.0), 350.0) * 6.0;
 
-                float sunUp = max(u_sunDir.y, 0.0);
-                vec3 body = mix(SHALLOW, DEEP, smoothstep(0.0, 35.0, floorDepth)) * (0.55 + 0.6 * sunUp);
+                float sunUp = max(u_sun.y, 0.0);
+                vec3 body = mix(SHALLOW, DEEP, smoothstep(0.0, 35.0, floorDepth)) * (0.55 + 0.6 * sunUp) * u_daylight;
                 float alpha = 1.0 - exp(-thickness * 0.10);
 
                 vec3 color = mix(body, sky, fresnel);
@@ -135,9 +135,16 @@ public final class OceanRenderer {
                 float lap = 0.35 * sin(dot(world, vec2(0.21, 0.17)) + u_time * 1.4)
                           + 0.25 * sin(dot(world, vec2(-0.37, 0.29)) - u_time * 1.1);
                 float foam = (1.0 - smoothstep(0.0, 1.3, floorDepth + lap)) * step(floorDepth, 3.0);
-                color = mix(color, vec3(0.93, 0.96, 0.95), foam * 0.85);
+                color = mix(color, vec3(0.93, 0.96, 0.95) * u_daylight, foam * 0.85);
                 alpha = max(alpha, foam * 0.85);
 
+                if (dist < 900.0) {
+                    // Lamps on the jetty and the shore: the water gives some of it back, more where a wave leans towards it.
+                    vec3 lamp = lampLight(vec3(world.x, v_rel.y + u_camPos.y, world.y), normalize(vec3(-sl.x * 5.0, 1.0, -sl.y * 5.0)));
+                    float gives = max(lamp.r, max(lamp.g, lamp.b));
+                    color += lamp * (0.12 + 0.55 * pow(1.0 - cosTheta, 2.0));
+                    alpha = min(1.0, alpha + 0.25 * gives);
+                }
                 color += u_sunColor * spec;
                 alpha = min(1.0, alpha + spec);
 
@@ -163,6 +170,7 @@ public final class OceanRenderer {
     private final int uFogDensity = shader.uniform("u_fogDensity");
     private final int uLight = shader.uniform("u_light");
     private final SkyRenderer.SunUniforms sun = new SkyRenderer.SunUniforms(shader);
+    private final LampTextures.Uniforms lamps = new LampTextures.Uniforms(shader);
     private float time;
     /** Half the side of the sea plane: far enough that its edge sits on the horizon. */
     private static final float SEA_EXTENT = 80_000f;
@@ -205,7 +213,8 @@ public final class OceanRenderer {
         glUniform3f(uFogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         glUniform1f(uFogDensity, atmosphere.fogDensity);
         glUniform1f(uLight, atmosphere.light);
-        sun.set();
+        sun.set(atmosphere);
+        lamps.set(atmosphere.lamps, time);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, depthTexture);
         glUniform1i(uDepth, 0);

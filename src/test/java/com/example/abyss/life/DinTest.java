@@ -63,7 +63,7 @@ class DinTest {
         });
         // Where and when each sort of machine moves, and each sort of work is done.
         List<Mover> movers = new ArrayList<>();
-        Cast cast = Life.cast(42, movers);
+        Cast cast = Life.cast(42, movers, new Clock());
         Map<Object, double[]> places = new HashMap<>();
         Mover.Pose a = new Mover.Pose();
         Mover.Pose b = new Mover.Pose();

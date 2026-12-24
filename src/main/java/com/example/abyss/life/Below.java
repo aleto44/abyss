@@ -1,6 +1,7 @@
 package com.example.abyss.life;
 
 import com.badlogic.gdx.math.Vector3;
+import com.example.abyss.light.Lights;
 import com.example.abyss.model.FineModel;
 import com.example.abyss.render.ModelRenderer;
 import com.example.abyss.world.MovingGround;
@@ -12,7 +13,6 @@ import com.example.abyss.world.voxel.VoxelType;
 import com.example.abyss.world.water.OceaniaSea;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -53,7 +53,7 @@ public final class Below {
 
     /** What moves and can be stood on or is in the way, together with some other moving ground. */
     public MovingGround ground(MovingGround other) {
-        return new Decks.Both(other, new Decks(movers));
+        return new Decks.Both(other, new Decks(movers, new Clock()));
     }
 
     /** They are here now, this fast, in blocks a second: what is near is looked up as they go. */
@@ -95,43 +95,14 @@ public final class Below {
         }
     }
 
-    /**
-     * The flames burning near by in what is kept, nearest first, after those already in the lists.
-     *
-     * @param out     filled with four numbers for each: x, y, z in the world and how far it lights
-     * @param colours filled with three for each
-     * @param n       how many there are already
-     * @return how many there are then
-     */
-    public int lights(float[] out, float[] colours, int n, double x, double y, double z) {
-        List<Place.Lit> lit = new ArrayList<>();
+    /** Says which flames burn near by in what is kept. */
+    public void lights(Lights to) {
         for (Place p : all) {
             for (Place.Lit l : p.lit) {
-                if (away(l, x, y, z) < 90 * 90) {
-                    lit.add(l);
-                }
+                float strong = (float) Math.min(1, l.far() / 24); // a small flame in a small room
+                to.still(l, l.x(), l.y(), l.z(), strong, 0.7f * strong, 0.4f * strong, (float) l.far(), l.far() / 2, p); // whatever is lit in there burns
             }
         }
-        lit.sort(Comparator.comparingDouble(l -> away(l, x, y, z) / (l.far() * l.far())));
-        for (Place.Lit l : lit) {
-            if (n * 4 >= out.length) {
-                break;
-            }
-            out[n * 4] = (float) l.x();
-            out[n * 4 + 1] = (float) l.y();
-            out[n * 4 + 2] = (float) l.z();
-            out[n * 4 + 3] = (float) l.far();
-            float strong = (float) Math.min(1, l.far() / 24); // a small flame in a small room
-            colours[n * 3] = strong;
-            colours[n * 3 + 1] = 0.7f * strong;
-            colours[n * 3 + 2] = 0.4f * strong;
-            n++;
-        }
-        return n;
-    }
-
-    private static double away(Place.Lit l, double x, double y, double z) {
-        return (l.x() - x) * (l.x() - x) + (l.y() - y) * (l.y() - y) + (l.z() - z) * (l.z() - z);
     }
 
     // ------------------------------------------------------------------ drawing it

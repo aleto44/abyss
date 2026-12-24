@@ -7,7 +7,7 @@ the history behind them is **proposed** and waits for Alex. How it works: [`../e
 ## A light means somebody keeps it
 
 Every shelter that is kept has a lamp burning. An abandoned place never has. So a light far off is worth going to, and a dark
-doorway is a question. Nobody lives in the shelters yet; resting, healing and trading there come with the people below.
+doorway is a question. Nobody lives in the shelters yet; one can sleep the night there (Z), healing and trading come with the people below.
 What is on their shelves belongs to the house ("the Low Lamp"), so taking it is taking from somebody: the town's traders know the
 mark and won't buy it, and its guards take it back with whatever else isn't yours.
 

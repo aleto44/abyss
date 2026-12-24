@@ -39,8 +39,8 @@ final class RopeCrew {
         at = half + side * RIM;
         goods = b.inPort() ? putGoods(rope.every()) : takeGoods(rope.every());
         boards = b.inPort() ? takeBoards(rope.every()) : putBoards(rope.every());
-        cast.minding("rope loader", Looks.docker(cast.dice()), (t, out) -> goods.at(t, out));
-        cast.minding("rope loader", Looks.docker(cast.dice()), (t, out) -> boards.at(t, out));
+        cast.crew("rope loader", Looks.docker(cast.dice()), Looks::docker, (t, out) -> goods.at(t, out));
+        cast.crew("rope loader", Looks.docker(cast.dice()), Looks::docker, (t, out) -> boards.at(t, out));
 
         double[] c = b.at(middle, half);
         double ox = end[0] - c[0];
@@ -49,7 +49,7 @@ final class RopeCrew {
         Machines.Turning turning = t -> way * rope.turned(t);
         movers.add(new Machines.Bars(c[0], b.y(), c[1], 2.5f, turning));
         for (int k = 0; k < 4; k++) {
-            cast.minding("rope hand", Looks.crew(cast.dice()), Person.pushing(c[0], b.y(), c[1], 1.95, k, turning));
+            cast.crew("rope hand", Looks.crew(cast.dice()), Looks::crew, Person.pushing(c[0], b.y(), c[1], 1.95, k, turning));
         }
     }
 

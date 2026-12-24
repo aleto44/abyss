@@ -39,6 +39,9 @@ final class Cast {
     final TownMap map;
     final Walks walks;
     final Random random;
+    /** For whoever came to the town since: so that everybody else stays who they were. */
+    final Random others;
+    final Clock clock;
     final long seed;
     final List<Person> people = new ArrayList<>();
     /** Goats that are tied up somewhere to be milked: x, y, z and which way they stand. */
@@ -49,8 +52,10 @@ final class Cast {
     private final Set<Double> anywhere = new HashSet<>();
     private final Map<Long, Map<Long, Route>> known = new HashMap<>();
 
-    Cast(TownMap map, Walks walks, long seed) {
+    Cast(TownMap map, Walks walks, long seed, Clock clock) {
         this.map = map;
+        this.clock = clock;
+        others = new Random(seed * 131 + 3);
         this.walks = walks;
         this.seed = seed;
         random = new Random(seed * 31 + 7);
@@ -76,53 +81,61 @@ final class Cast {
     Stores.Pile finds;
     Stores.Pile packed;
 
+    /** When somebody is up in each building: its lamps go by that. */
+    final Map<Building, List<TownLamps.Up>> up = new HashMap<>();
+    /** When whoever goes round with the pole lights each lantern in the streets, and when they put it out: hours. */
+    final Map<TownMap.Flame, double[]> rounds = new HashMap<>();
+    /** Who has no bed they could get to, for tests: they work on. */
+    final List<String> homeless = new ArrayList<>();
+
     // ------------------------------------------------------------------ people
 
     /** All that anybody picks up or puts down in an hour. */
     private final List<Stock.Hand> hands = new ArrayList<>();
     /** The same by who does it, for when one of them can't: {@link Piles}. */
     final List<Piles.Act> acts = new ArrayList<>();
-    /** Lengths of a day of which a whole number makes an hour, in seconds. */
-    private static final int[] DAYS = {20, 24, 30, 36, 40, 45, 48, 50, 60, 72, 75, 80, 90, 100, 120, 144, 150, 180, 200, 225, 240, 300, 360, 400, 450, 600, 720, 900, 1200, 1800, 3600, 7200, 10800, 14400};
+    /** Seconds nobody does without between one stretch of work and the next: home, a bed, and back. */
+    static final double OWN = 640;
+    /** When those who are added from now on begin their work, and for how long, in seconds. */
+    private double from = Clock.MORNING;
+    private double secs = Clock.SHIFT;
+
+    /** Those who are added from now on work from one hour to another. */
+    void hours(double from, double to) {
+        this.from = from * Clock.HOUR;
+        secs = Clock.between(from, to);
+    }
+
+    /** They work as most do. */
+    void hours() {
+        hours(6, 18);
+    }
 
     /**
      * Counts what somebody does with their hands, for the piles they do it at: their line starts over at {@code start}, and again
-     * after its length. Whoever is added next is the one who does it.
+     * after its length, as long as they work. Whoever is added next is the one who does it.
      */
-    void hands(Timeline line, double start) {
-        int times = (int) Math.round(3600 / line.length);
-        double hours = Math.rint(line.length / 3600);
-        if (Math.abs(line.length - hours * 3600) < 0.5 || Math.abs(times * line.length - 3600) < 0.5) {
-            for (Stock.Hand h : line.hands()) {
-                acts.add(new Piles.Act(people.size(), start + h.time(), line.length, h));
-            }
-        }
-        if (hours > 1 && Math.abs(line.length - hours * 3600) < 0.5) {
-            // One of a few who do the same, each an hour after the last: this is what each does of it.
-            for (Stock.Hand h : line.hands()) {
-                double t = (start + h.time()) % line.length;
-                t = t < 0 ? t + line.length : t;
-                if (t < 3600) {
-                    hands.add(new Stock.Hand(t, h.x(), h.y(), h.z(), h.from(), h.to()));
-                }
-            }
-            return;
-        }
-        if (Math.abs(times * line.length - 3600) > 0.5) {
-            return; // never at the same time in two hours running
-        }
+    private void hands(Timeline line, double start, Workday day) {
+        int times = (int) Math.max(1, Math.round(day.secs / line.length));
         for (Stock.Hand h : line.hands()) {
+            double first = (start + h.time() - day.from) % line.length;
+            first = day.from + (first < 0 ? first + line.length : first);
             for (int k = 0; k < times; k++) {
-                double t = (start + h.time() + k * line.length) % 3600;
-                hands.add(new Stock.Hand(t < 0 ? t + 3600 : t, h.x(), h.y(), h.z(), h.from(), h.to()));
+                double t = first + k * line.length;
+                acts.add(new Piles.Act(people.size(), t, day.every, h));
+                // One of a few who do the same, each a day after the last: this is what each does of it.
+                double in = t % day.every;
+                if (in < Clock.DAY) {
+                    hands.add(new Stock.Hand(in, h.x(), h.y(), h.z(), h.from(), h.to()));
+                }
             }
         }
     }
 
-    /** The same for whoever was added last, once an hour. */
+    /** The same for whoever was added last, once a day. */
     void hand(Stock.Hand h) {
         hands.add(h);
-        acts.add(new Piles.Act(people.size() - 1, h.time(), 3600, h));
+        acts.add(new Piles.Act(people.size() - 1, h.time(), Clock.DAY, h));
     }
 
     /** Once everybody has their day: how much lies in each pile at what time. */
@@ -139,6 +152,9 @@ final class Cast {
         }
     }
 
+    /** As long as somebody stands where their work begins or ends, which may be on something that isn't always there. */
+    static final double EXACT = 0.75;
+
     /** Whether one can walk from one stop to another. */
     boolean reaches(Stop from, Stop to) {
         long a = walks.stand(from.x, from.y, from.z, 2.2);
@@ -154,19 +170,87 @@ final class Cast {
         people.add(p);
     }
 
-    /** Someone whose work goes by a machine's time. */
+    /** Someone whose work goes by a machine's time, day and night: they live where it is. */
     void minding(String role, Look look, Person.Doings doings) {
         add(role, look, doings, false);
     }
 
-    /** Someone who does the same few things on the spot. */
-    void idle(String role, Look look, Timeline line) {
-        idle(role, look, line, random.nextDouble() * line.length);
+    /** Someone who works a machine that stands still at night: by its own time ({@link Clock#byDay}). */
+    void byDay(String role, Look look, Person.Doings doings) {
+        add(role, look, new Workday(clock, (t, out) -> doings.at(t - Clock.MORNING, out), Clock.MORNING, Clock.SHIFT, Clock.DAY), false);
     }
 
+    /** The same by a line that things are moved about in. */
+    void byDay(String role, Look look, Timeline line) {
+        Workday day = new Workday(clock, (t, out) -> line.at(t - Clock.MORNING, out), Clock.MORNING, Clock.SHIFT, Clock.DAY);
+        hands(line, Clock.MORNING, day);
+        add(role, look, day, false);
+    }
+
+    /** Adds what moves only while such a one is there. */
+    void byDay(List<Mover> movers, Mover m) {
+        m.byDay = clock;
+        movers.add(m);
+    }
+
+    /** Two for a machine that never stands still: one has the day, the other the night. {@code look} makes the one who came later. */
+    void crew(String role, Look look, java.util.function.IntFunction<Look> other, Person.Doings doings) {
+        add(role, look, new Workday(clock, doings, Clock.MORNING, Clock.SHIFT, Clock.DAY), false);
+        add(role, other.apply(others.nextInt() & 0xFFFFFF), new Workday(clock, doings, Clock.MORNING + Clock.SHIFT, Clock.SHIFT, Clock.DAY), false);
+    }
+
+    /** Someone who does the same few things on the spot. */
+    void idle(String role, Look look, Timeline line) {
+        idle(role, look, line, Double.NaN);
+    }
+
+    /** @param start when they would begin their round, for those who have to keep a time; NaN for whenever */
     void idle(String role, Look look, Timeline line, double start) {
-        hands(line, start);
-        add(role, look, (t, out) -> line.at(t - start, out), true);
+        if (line.length > secs + 0.5) {
+            haul(role, look, line, Double.isNaN(start) ? from + (random.nextDouble() - 0.5) * 3 * Clock.HOUR : start, true);
+            return;
+        }
+        line = line.stretched(day(line.length));
+        double rest = line.rest();
+        // They come and go when it suits their work: whatever they had in their hands is where it should be.
+        double begin;
+        if (Double.isNaN(start)) {
+            begin = from + (random.nextDouble() - 0.5) * Clock.HOUR;
+            start = begin - rest;
+        } else {
+            double u = (start + rest - from) % line.length;
+            begin = from + (u < 0 ? u + line.length : u);
+        }
+        Timeline round = line;
+        double starts = start;
+        Workday day = new Workday(clock, (t, out) -> round.at(t - starts, out), begin, secs, Clock.DAY);
+        hands(line, start, day);
+        add(role, look, day, true);
+    }
+
+    /** After how many seconds somebody begins again whose round is as long as that: a whole number of days, with a bed in between. */
+    static double every(double secs) {
+        return Clock.DAY * Math.ceil((secs + OWN) / Clock.DAY);
+    }
+
+    /** Someone who is out so long that it takes more than their working hours, once in as many days as it takes; night or day, they go on. */
+    void haul(String role, Look look, Timeline line, double begin, boolean waits) {
+        haul(role, look, line, begin, waits, null);
+    }
+
+    /** @param pulls which way the cart points at a time that they pull; null for whoever has none */
+    void haul(String role, Look look, Timeline line, double begin, boolean waits, java.util.function.DoubleUnaryOperator pulls) {
+        double every = every(line.length);
+        Workday day = new Workday(clock, (t, out) -> {
+            // Which day it is they set out on is no part of their round.
+            double u = (t - begin) % every;
+            line.at(Math.min(u < 0 ? u + every : u, line.length - 1e-3), out);
+            if (pulls != null && out.doing == Doing.HAUL) {
+                out.yaw = pulls.applyAsDouble(t);
+            }
+        }, begin, line.length, every);
+        hands(line, begin, day);
+        add(role, look, day, waits);
     }
 
     /** Someone whose round takes a set time and starts at one: for those who go by the ship, or go together. */
@@ -175,18 +259,18 @@ final class Cast {
         if (line == null) {
             return false;
         }
-        idle(role, look, line.stretched(line.length <= every ? every : day(line.length)), start);
+        idle(role, look, line.length <= every ? line.stretched(every) : line, start);
         return true;
     }
 
-    /** The shortest day that has room for so many seconds, of which a whole number makes an hour. */
-    static double day(double secs) {
-        for (int d : DAYS) {
-            if (d >= secs) {
-                return d;
+    /** The shortest round that has room for so many seconds and fits a whole number of times into the hours they work. */
+    double day(double length) {
+        for (int n = (int) Math.floor(secs / Math.max(15, length) + 1e-6); n > 0; n--) {
+            if (Math.abs(secs / n * 2 - Math.rint(secs / n * 2)) < 1e-9 && secs / n >= length - 1e-6) {
+                return secs / n;
             }
         }
-        return secs;
+        return length;
     }
 
     /** Someone with a round of places to go; false if there was no way to any. */
@@ -195,20 +279,23 @@ final class Cast {
         if (line == null) {
             return false;
         }
-        idle(role, look, line.stretched(day(line.length)));
+        idle(role, look, line);
         return true;
     }
 
-    /** The same, by as many as it takes for one of them to be round every hour, however far it is. */
+    /** The same, by as many as it takes for one of them to be round every day, however far it is. */
     void relay(String role, java.util.function.Supplier<Look> look, List<Stop> stops) {
         Timeline line = line(role, 1.25 + random.nextDouble() * 0.25, stops);
         if (line == null) {
             return;
         }
-        line = line.stretched(day(line.length));
-        double start = random.nextDouble() * line.length;
-        for (int k = 0; k < Math.max(1, Math.rint(line.length / 3600)); k++) {
-            idle(role, look.get(), line, start + k * 3600);
+        if (line.length <= secs) {
+            idle(role, look.get(), line);
+            return;
+        }
+        double start = from + (random.nextDouble() - 0.5) * 3 * Clock.HOUR;
+        for (int k = 0; k < every(line.length) / Clock.DAY; k++) {
+            haul(role, look.get(), line, start + k * Clock.DAY, true);
         }
     }
 
@@ -218,15 +305,24 @@ final class Cast {
 
     /** The round of stops as a timeline, or null. */
     Timeline line(String role, double speed, List<Stop> stops) {
+        return line(role, speed, stops, true);
+    }
+
+    /** @param round whether they go back to the first from the last; else they go to each once, and null is what comes of it if there is one they can't get to */
+    Timeline line(String role, double speed, List<Stop> stops, boolean round) {
         List<Stop> can = new ArrayList<>();
         List<Long> feet = new ArrayList<>();
         boolean loose = false; // so far only somewhere that may as well be left out
         for (Stop s : stops) {
-            long at = walks.stand(s.x, s.y, s.z, 2.2);
+            // Into a bed from beside it, wherever that was.
+            long at = s.doing == Doing.SLEEP && !feet.isEmpty() ? feet.getLast() : walks.stand(s.x, s.y, s.z, 2.2);
             if (loose && can.size() == 1 && at >= 0 && !anywhere.contains(s.x) && route(feet.getLast(), at) == null) {
                 // Nobody gets out of there: it goes, not the place that matters.
                 can.clear();
                 feet.clear();
+            }
+            if (at < 0 && !round) {
+                return null;
             }
             if (at < 0 && !anywhere.contains(s.x)) {
                 lost.add(role + ": nowhere to stand at " + (int) s.x + ", " + (int) s.y + ", " + (int) s.z + " for " + s.doing);
@@ -234,12 +330,14 @@ final class Cast {
                 loose = can.isEmpty() && anywhere.contains(s.x);
                 can.add(settled(s, at));
                 feet.add(at);
+            } else if (!round) {
+                return null;
             } else if (!anywhere.contains(s.x)) {
                 lost.add(role + ": no way to " + (int) s.x + ", " + (int) s.y + ", " + (int) s.z + " for " + s.doing);
             }
         }
         // No further than there is a way back from.
-        while (can.size() > 1 && route(feet.getLast(), feet.getFirst()) == null) {
+        while (round && can.size() > 1 && route(feet.getLast(), feet.getFirst()) == null) {
             can.removeLast();
             feet.removeLast();
             if (can.size() == 1) {
@@ -260,17 +358,19 @@ final class Cast {
                 t.stay(s.x, s.y, s.z, yaw, s.doing, s.held, s.secs);
             }
             int next = (i + 1) % can.size();
-            if (can.size() > 1 && !feet.get(i).equals(feet.get(next))) {
+            if (can.size() > 1 && (round || next > 0) && !feet.get(i).equals(feet.get(next))) {
                 float fast = (float) (speed * pace(s.carry));
                 double[] a = Walks.place(feet.get(i));
                 double[] b = Walks.place(feet.get(next));
                 Stop n = can.get(next);
-                step(t, s.x, s.y, s.z, a[0], a[1], a[2], fast, s.carry);
+                if (s.doing != Doing.SLEEP) {
+                    step(t, s.x, s.y, s.z, a[0], a[1], a[2], fast, s.carry);
+                }
                 t.walk(route(feet.get(i), feet.get(next)), fast, s.carry);
                 step(t, b[0], b[1], b[2], n.x, n.y, n.z, fast, s.carry);
             }
         }
-        return t.build();
+        return round ? t.build() : t.build().once();
     }
 
     /**
@@ -334,6 +434,9 @@ final class Cast {
 
     /** On the floor that is really there; or next to the spot if somebody standing there would be in something. */
     private Stop settled(Stop s, long at) {
+        if (s.doing == Doing.SLEEP || s.doing == Doing.STAND && s.secs == EXACT) {
+            return s;
+        }
         if (s.doing.sits()) {
             return seated(s);
         }
@@ -364,7 +467,15 @@ final class Cast {
                     far += 0.02;
                 }
                 if (far < 1.2 && !solid(x + ax * (far + 0.3), q, z + az * (far + 0.3))) {
-                    far -= Actor.BACK;
+                    while (solid(x + ax * (far + 0.002), q, z + az * (far + 0.002))) {
+                        far += 0.002;
+                    }
+                    // Further back where their knees would be in a table.
+                    boolean table = false;
+                    for (double on = 0.05; on < 0.6 && !table; on += 0.1) {
+                        table = solid(x + ax * (far + on), q + 1, z + az * (far + on)) || solid(x + ax * (far + on), q + 2, z + az * (far + on));
+                    }
+                    far -= table ? 0.165 : Actor.BACK;
                     return new Stop(x + ax * far, (q + 1) / 4.0 - Actor.HIGH, z + az * far, s.yaw, s.doing, s.held, s.later, s.secs, s.carry);
                 }
             }

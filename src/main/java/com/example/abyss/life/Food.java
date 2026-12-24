@@ -80,7 +80,7 @@ final class Food {
         });
         double[] trough = w.at(10, 2.5);
         movers.add(Machines.Still.water(11, 3, trough[0], y + 0.5, trough[1], in));
-        movers.add(new Machines.Bucket(shaft[0], y + Buildings.DRUM / 4.0 - 0.25, shaft[1], in, line.when(null, Held.PAIL, 0), line.when(Held.PAIL, null, 0)));
+        cast.byDay(movers, new Machines.Bucket(shaft[0], y + Buildings.DRUM / 4.0 - 0.25, shaft[1], in, line.when(null, Held.PAIL, 0), line.when(Held.PAIL, null, 0)));
     }
 
     /**
@@ -102,10 +102,10 @@ final class Food {
                 .stay(stands[0], step, stands[1], yaw, Doing.WIND, null, Machines.UP - Machines.DOWN - Machines.DIPS);
         then.accept(day, stands);
         Timeline line = day.stay(stands[0], step, stands[1], yaw, Doing.STAND, null, Machines.DRAWS - day.length()).build();
-        cast.minding(role, look, line::at);
+        cast.byDay(role, look, line);
         double axis = b.y() + Buildings.DRUM / 4.0;
-        movers.add(Machines.Windlass.drum(middle[0], axis, middle[1], yaw, thick));
-        movers.add(Machines.Windlass.crank(arm[0], axis, arm[1], yaw, left));
+        cast.byDay(movers, Machines.Windlass.drum(middle[0], axis, middle[1], yaw, thick));
+        cast.byDay(movers, Machines.Windlass.crank(arm[0], axis, arm[1], yaw, left));
         return line;
     }
 
@@ -241,14 +241,14 @@ final class Food {
         cast.round("grain porter", Looks.grainCarrier(cast.dice()), day);
 
         double[] c = mill.at(Buildings.STONES[0], Buildings.STONES[1]);
-        movers.add(new Machines.Bars(c[0], mill.y(), c[1], 2.3f, Machines::millstones));
+        cast.byDay(movers, new Machines.Bars(c[0], mill.y(), c[1], 2.3f, Machines::millstones));
         for (int k = 0; k < 2; k++) {
-            cast.minding("mill hand", Looks.millhand(cast.dice()), Person.pushing(c[0], mill.y(), c[1], 2.4, k * 2, Machines::millstones));
+            cast.byDay("mill hand", Looks.millhand(cast.dice()), Person.pushing(c[0], mill.y(), c[1], 2.4, k * 2, Machines::millstones));
         }
         // While the stones stand still: more in at the top, and what came out into sacks.
         double u = Buildings.STONES[0];
         double v = Buildings.STONES[1];
-        cast.timed("miller", Looks.miller(), 1.3, 120, Machines.TURNS_FOR + 1, List.of(hand(mill, u + 7, v - 7, u, v, Held.SACK, null), in(mill, u + 9, v - 10, u, v, Doing.STAND, null, 20), hopper.by(Doing.WEIGH, null, 9), hopper.take()));
+        cast.timed("miller", Looks.miller(), 1.3, 120, Clock.MORNING + Machines.TURNS_FOR + 1, List.of(hand(mill, u + 7, v - 7, u, v, Held.SACK, null), in(mill, u + 9, v - 10, u, v, Doing.STAND, null, 20), hopper.by(Doing.WEIGH, null, 9), hopper.take()));
         cast.round("mill hand", Looks.millhand(cast.dice()), List.of(in(mill, 53, 36.5, 53, 42, Doing.STIR, null, 50), hand(mill, 53, 36.5, 53, 42, null, Held.FLOUR), flour.put()));
 
         Building bakery = stores.first(Kind.BAKERY);
@@ -266,7 +266,10 @@ final class Food {
             // A sack makes more than one batch.
             day.addAll(List.of(in(b, 12, 14, 11, 9, Doing.KNEAD, null, 26), in(b, 19, back - 6, 13, back - 6, Doing.STIR, null, 18), hand(b, 19, back - 6, 13, back - 6, null, Held.LOAF), bread.put()));
         }
+        // There is bread before anybody else is up.
+        cast.hours(2.5, 14.5);
         cast.round("baker", Looks.baker(), day);
+        cast.hours();
         for (int k = 0; k < 2; k++) {
             cast.round("flour carrier", Looks.grainCarrier(cast.dice()), List.of(flour.take(), sacks.put(), sacks.by(Doing.TALK, null, 6)));
             if (stores.stalls[0] != null) {
@@ -365,11 +368,15 @@ final class Food {
         Pile larder = stores.pile(b, food, mid - 10, 2, mid - 10, -4, 2, 1, 2);
         Stop stirs = in(b, 11, b.deep() / 2.0, 6, b.deep() / 2.0, Doing.STIR, Held.SPOON, 40);
         Stop serves = in(b, b.front() / 2.0 + 5, back - 3.6, b.front() / 2.0 + 5, 0, Doing.WEIGH, null, 9);
+        // They are open until late.
+        cast.hours(9.5, 21.5);
         cast.round("cook", Looks.cook(), List.of(larder.take(), changing(stirs, food, Held.SPOON), stirs, serves, stirs, serves, stirs, serves));
         Stop pours = in(b, b.front() / 2.0, back - 3.6, b.front() / 2.0, 0, Doing.POUR, Held.MUG, 14).then(Held.MUG);
         Stop talks = in(b, 24, 24, 17, 19, Doing.TALK, Held.MUG, 6);
+        cast.hours(13, 1);
         if (port) {
             cast.round("innkeeper", Looks.innkeeper(true), List.of(pours, talks, in(b, b.front() / 2.0 - 5, back - 3.6, b.front() / 2.0 - 5, 0, Doing.STAND, null, 8)));
+            cast.hours();
             if (stores.driedFish != null) {
                 cast.round("kitchen boy", Looks.carrier(cast.dice()), List.of(stores.driedFish.take(), larder.put(), door(b, true, Doing.LEAN, null, 9)));
             }
@@ -383,6 +390,7 @@ final class Food {
         } else {
             cast.round("innkeeper", Looks.innkeeper(false), List.of(pours, talks));
         }
+        cast.hours();
         // What the stalls have, a different one each time.
         for (int k = 0; k < 2 && stores.square != null; k++) {
             errands.addAll(stores.food());

@@ -157,7 +157,7 @@ public final class Finds {
         if (middle > 0 || middle < Layer.BOTTOM || dice > rich + small(layer)) {
             return null;
         }
-        Kind kind = dice > rich ? Kind.FIND : artifact(mix(h + 1), -middle / (double) -Layer.BOTTOM);
+        Kind kind = dice > rich ? (layer == Layer.THE_SPLINTERS || layer == Layer.HANGING_GARDENS) && unit(mix(h + 3)) < 0.3 ? Kind.GLOWCAP : Kind.FIND : artifact(mix(h + 1), -middle / (double) -Layer.BOTTOM);
         double[] p = place(cx, cy, cz, h, generator, data);
         return p == null ? null : new Find(key, kind, p[0], p[1], p[2], (float) p[3]);
     }

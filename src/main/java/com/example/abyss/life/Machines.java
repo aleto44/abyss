@@ -622,7 +622,6 @@ final class Machines {
         private final double y;
         private final double z;
         private final double yaw;
-        private double past;
 
         /** @param x where it is hinged, {@code yaw} from there to whoever works it by {@code line} */
         Bellows(Timeline line, double x, double y, double z, double yaw) {
@@ -635,13 +634,8 @@ final class Machines {
         }
 
         @Override
-        void past(double hours) {
-            past = hours;
-        }
-
-        @Override
         void at(double seconds, Pose out) {
-            line.at(seconds + past, m);
+            line.at(seconds, m);
             double up = m.doing == Actor.Doing.PUMP ? Math.sin(m.since * Actor.PUMPS) * m.into : 0;
             out.x = x;
             out.y = y;
@@ -674,18 +668,20 @@ final class Machines {
         }
 
         private final Timeline line;
-        private final double offset;
+        /** When its puller sets out, and after how long again: from when they are back until then it stands. */
+        private final double begin;
+        private final double every;
         private final Timeline.Moment m = new Timeline.Moment();
-        private double past;
         /** Which way it points and how it tips with the ground, every {@value #EACH} seconds of its line. */
         private static final double EACH = 0.25;
         private final float[] yaws;
         private final float[] tilts;
 
-        Cart(Timeline line, double offset, Walks walks) {
+        Cart(Timeline line, double begin, double every, Walks walks) {
             super(EMPTY, PULLER, 0, 5);
             this.line = line;
-            this.offset = offset;
+            this.begin = begin;
+            this.every = every;
             int n = (int) Math.ceil(line.length / EACH) + 1;
             yaws = new float[n];
             tilts = new float[n];
@@ -753,9 +749,16 @@ final class Machines {
             return n == 0 ? 0 : (float) -Math.atan2(Math.clamp(sum / n, -2.5, 2.5), AXLE);
         }
 
-        /** Which way it points at a time of its line: whoever pulls it does too, with both hands on the bar. */
-        double yaw(double when) {
-            return between(yaws, when);
+        /** How far it is on its way at a time. */
+        double since(double t) {
+            double u = (t - begin) % every;
+            u = u < 0 ? u + every : u;
+            return Math.min(u, line.length - 1e-3);
+        }
+
+        /** Which way it points at a time: whoever pulls it does too, with both hands on the bar. */
+        double yaw(double t) {
+            return between(yaws, since(t));
         }
 
         private double between(float[] of, double when) {
@@ -797,14 +800,8 @@ final class Machines {
         }
 
         @Override
-        void past(double hours) {
-            past = hours;
-        }
-
-        @Override
         void at(double seconds, Pose out) {
-            // Its round is no part of an hour. By the clock alone it would be somewhere else than its carter from the second hour on.
-            double t = seconds + past + offset;
+            double t = since(seconds);
             line.at(t, m);
             out.x = m.x;
             out.z = m.z;

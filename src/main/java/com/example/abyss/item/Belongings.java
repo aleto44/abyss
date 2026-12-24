@@ -139,7 +139,7 @@ public final class Belongings {
     }
 
     public static boolean hangs(Kind k) {
-        return k.sort == Kind.Sort.UTILITY && k != Kind.HALF_DOOR || k.sort == Kind.Sort.TOOL && k.slots() <= 16;
+        return k.sort == Kind.Sort.UTILITY && k != Kind.HALF_DOOR || k.sort == Kind.Sort.TOOL && k.slots() <= 16 && k != Kind.TORCH; // not against the leg
     }
 
     /** Takes something of theirs out from wherever they have it. False if they haven't. */

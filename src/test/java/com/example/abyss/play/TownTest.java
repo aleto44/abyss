@@ -85,15 +85,12 @@ class TownTest {
             regrowth.changed(x, y, z);
             play.changed(x, y, z);
         });
-        life = new Life(SEED);
+        life = new Life(SEED, air.day);
         while (!life.ready()) {
             Thread.sleep(20);
         }
         folk = life.folk(world);
         folk.patient = true;
-        for (int i = 0; i < 1800; i++) {
-            air.tick(0.5f); // well into the morning
-        }
     }
 
     /** Somebody new, whom nobody has heard of: only what was done to the town stays. */
@@ -102,6 +99,7 @@ class TownTest {
         if (town != null) {
             folk.leave(town);
         }
+        air.day.set(10, air.age()); // everybody is at work
         player = new Player(0, 0, 0);
         play = new Play(world, player, air, powers, SEED);
         play.arrive(folk, SEED);
@@ -309,13 +307,13 @@ class TownTest {
         play.own.hand = new Item(Kind.SWORD);
         for (int i = 0; i < 20 && !p.dead(); i++) {
             if (Math.hypot(p.x() - player.x, p.z() - player.z) > 2) {
-                go(p.x() + 1.1, p.y() + 0.05, p.z(), p.x(), p.z());
+                beside(p, 1.1);
             }
             lookAt(p);
             play.strike();
             run(0.7);
         }
-        assertTrue(p.dead());
+        assertTrue(p.dead(), p.role() + " " + p.x() + " " + p.y() + " " + p.z() + " asleep " + p.asleep() + " " + folk.state());
         // Where there is a guard: only what is near is loaded here, and they walk through nothing else.
         beside(find("guard"), 6);
         run(0.3);
@@ -519,6 +517,7 @@ class TownTest {
     @Test
     @Order(-2)
     void theSmugglerComesRoundAndTellsOfTheirFriend() {
+        air.day.set(18, air.age()); // by day he sleeps
         Person p = find(Folk.SMUGGLER);
         assertEquals(p.name() + ", pedlar", p.called(), "called like anybody else");
         go(p.x() + Math.cos(p.yaw()) * 1.4, p.y(), p.z() + Math.sin(p.yaw()) * 1.4, p.x(), p.z());

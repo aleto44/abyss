@@ -24,7 +24,15 @@ public final class World {
         void onBlockChanged(int wx, int wy, int wz);
     }
 
+    /** Told of chunks that have come, with their edits in them, and of blocks that have changed. */
+    public interface Watcher {
+        void loaded(Chunk chunk);
+
+        void changed(int wx, int wy, int wz);
+    }
+
     private final LongMap<Chunk> chunks = new LongMap<>(8192);
+    private final java.util.List<Watcher> watchers = new java.util.ArrayList<>();
     private int comings;
     private EditListener editListener = (x, y, z) -> { };
 
@@ -68,6 +76,10 @@ public final class World {
         this.editListener = listener;
     }
 
+    public void watch(Watcher watcher) {
+        watchers.add(watcher);
+    }
+
     public Chunk getChunk(long pos) {
         return chunks.get(pos);
     }
@@ -83,6 +95,9 @@ public final class World {
         chunks.put(chunk.pos(), chunk);
         comings++;
         loadListener.accept(chunk.pos());
+        for (Watcher w : watchers) {
+            w.loaded(chunk);
+        }
     }
 
     public Chunk removeChunk(long pos) {
@@ -174,6 +189,9 @@ public final class World {
                 edits.record(wx, wy, wz, before, type.id(), cubes, stage, time);
             }
             editListener.onBlockChanged(wx, wy, wz);
+            for (Watcher w : watchers) {
+                w.changed(wx, wy, wz);
+            }
         }
         return changed;
     }

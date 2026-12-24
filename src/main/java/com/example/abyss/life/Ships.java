@@ -760,8 +760,8 @@ final class Ships {
             for (Stock.Hand h : work.hands()) {
                 double x = ship.lane.x + h.x() * c - h.z() * s;
                 double z = ship.lane.z + h.x() * s + h.z() * c;
-                for (double time = EVERY / 2 + wait + h.time(); time < 3600 + EVERY / 2; time += EVERY) {
-                    cast.hand(new Stock.Hand(time % 3600, x, h.y(), z, h.from(), h.to()));
+                for (double time = EVERY / 2 + wait + h.time(); time < Clock.DAY + EVERY / 2; time += EVERY) {
+                    cast.hand(new Stock.Hand(time % Clock.DAY, x, h.y(), z, h.from(), h.to()));
                 }
             }
         }

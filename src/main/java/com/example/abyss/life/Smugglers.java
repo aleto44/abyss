@@ -31,6 +31,8 @@ final class Smugglers {
                 port.add(b);
             }
         }
+        // He does his business in the dark, and is there until the morning's first ship has been emptied; by day he sleeps.
+        cast.hours(16, 8);
         place(cast, Folk.SMUGGLER, Looks.smuggler(), Held.WARES, corner(cast, port, harbour));
         Building station = map.all(Kind.ROPE_STATION).stream().filter(b -> !b.inPort()).findFirst().orElse(null);
         double[] by = station == null ? null : corner(cast, List.of(station), town);
@@ -39,7 +41,10 @@ final class Smugglers {
             by = corner(cast, map.buildings.stream().filter(b -> !b.inPort() && !b.kind().open && b.kind() != Kind.TOWN_HALL && b != station)
                     .sorted(Comparator.comparingDouble(b -> station == null ? 0 : Math.hypot(b.x() - station.x(), b.z() - station.z()))).limit(20).toList(), town);
         }
+        // Whoever keeps the crates has the day: one of the two is always up.
+        cast.hours(6, 22);
         place(cast, Folk.CONTACT, Looks.crateKeeper(), Held.LIDDED, by);
+        cast.hours();
     }
 
     private static void place(Cast cast, String role, Look look, Held shows, double[] at) {
@@ -47,8 +52,8 @@ final class Smugglers {
             cast.lost.add(role + ": nowhere to stand");
             return;
         }
-        // They never leave it. Now and then there is nothing to be seen.
-        cast.idle(role, look, Timeline.builder().stay(at[0], at[1], at[2], at[3], Doing.SHOW, shows, 50).stay(at[0], at[1], at[2], at[3], Doing.LOOK_OUT, null, 10).build());
+        // They don't leave it. Now and then there is nothing to be seen.
+        cast.idle(role, look, Timeline.builder().stay(at[0], at[1], at[2], at[3], Doing.SHOW, shows, 50).stay(at[0], at[1], at[2], at[3], Doing.LOOK_OUT, null, 4).build());
     }
 
     /** The best place by one of some houses, with a wall behind it and a way to it: x, y, z and which way one looks there. Null if there is none. */

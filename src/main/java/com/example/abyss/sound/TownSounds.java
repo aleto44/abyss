@@ -69,6 +69,16 @@ final class TownSounds implements Din.Ear {
     }
 
     @Override
+    public void burns(int which, double px, double py, double pz, float big) {
+        mixer.hold(Sound.FIRE, which, px, py, pz, big, 0.9f + 0.03f * (which & 7));
+    }
+
+    @Override
+    public void bell(double px, double py, double pz) {
+        heard.once(Sound.TOWN_BELL, px, py, pz, 1, 1);
+    }
+
+    @Override
     public void did(Din.Work work, double px, double py, double pz) {
         Sound s = switch (work) {
             case STEP -> Sound.TOWN_STEP;
@@ -78,6 +88,8 @@ final class TownSounds implements Din.Ear {
             case CHOP -> Sound.TOWN_CHOP;
             case SCRAPE -> Sound.TOWN_SCRAPE;
             case DIG -> Sound.TOWN_DIG;
+            case KINDLE -> Sound.KINDLE;
+            case SNORE -> Sound.TOWN_SNORE;
         };
         float off = work == Din.Work.VOICE ? 0.35f : 0.12f;
         heard.once(s, px, py, pz, 0.8f + 0.2f * random.nextFloat(), 1 - off / 2 + off * random.nextFloat());

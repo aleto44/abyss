@@ -34,23 +34,18 @@ final class Carter {
      * @param out    the ways there, one after another
      * @param back   the ways back
      * @param there  what is in it on the way there, {@code home} on the way back
-     * @param offset how far into their round they are at the start, from 0 to 1
+     * @param begin  when they set out, in seconds after midnight; they do so every day, or every so many as it takes them
      */
-    static void add(Cast cast, List<Mover> movers, String role, Look look, float speed, List<Route> out, List<Route> back, Held there, Held home, double offset) {
+    static void add(Cast cast, List<Mover> movers, String role, Look look, float speed, List<Route> out, List<Route> back, Held there, Held home, double begin) {
         Carter c = new Carter(cast.walks);
         c.go(out, speed, there);
         c.stop(end(out), Walks.start(back.getFirst())[3], there, home);
         c.go(back, speed, home);
         c.stop(end(back), Walks.start(out.getFirst())[3], home, there);
         Timeline line = c.person.build();
-        double ahead = line.length * offset;
-        Machines.Cart cart = new Machines.Cart(c.cart.build(), ahead, cast.walks);
-        cast.minding(role, look, (t, m) -> {
-            line.at(t + ahead, m);
-            if (m.doing == Doing.HAUL) {
-                m.yaw = cart.yaw(t + ahead);
-            }
-        });
+        double every = Cast.every(line.length);
+        Machines.Cart cart = new Machines.Cart(c.cart.build(), begin, every, cast.walks);
+        cast.haul(role, look, line, begin, false, cart::yaw);
         movers.add(cart);
     }
 

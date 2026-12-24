@@ -250,6 +250,8 @@ public final class DistantAudit {
             way.stream().skip(way.size() / 4).filter(p -> p[3] == k).findFirst().ifPresent(p -> spots.add(new Spot(
                     k == 0 ? "path" : k == 1 ? "path bridge" : "path tunnel", (int) p[0], (int) p[1], (int) p[2])));
         }
+        // A lantern on its post, on the path to the port.
+        Town.lanterns(seed).stream().skip(Town.lanterns(seed).size() / 2).limit(1).forEach(p -> spots.add(new Spot("street lamp", p[0], p[1], p[2])));
         List<int[]> towers = Town.towers(seed);
         if (!towers.isEmpty()) {
             int[] t = towers.get(towers.size() / 2);

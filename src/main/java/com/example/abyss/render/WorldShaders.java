@@ -21,7 +21,7 @@ import com.example.abyss.world.voxel.VoxelType;
  * so far terrain fades towards the haze colour but its shape stays readable, plus a fade to
  * the haze colour over the last stretch before the end of distant terrain.
  * <p>
- * <b>Light</b> near the surface: sunlight from {@code Atmosphere.SUN_DIR} plus sky and ground light,
+ * <b>Light</b> near the surface: sunlight, or at night the moon's, from {@code Heavens.key} plus sky and ground light,
  * faded out by the surface's own height: fully lit above y = {@value #SUN_FULL_Y}, gone below
  * y = {@value #SUN_GONE_Y}.
  * <p>
@@ -117,9 +117,6 @@ final class WorldShaders {
 
     /** Size of the material colour table ({@code u_materials}): room for every {@code VoxelType}. */
     static final int MATERIALS = 64;
-    /** Most lanterns that light the world at once. */
-    static final int LAMPS = 8;
-
     static {
         if (VoxelType.count() > MATERIALS) {
             throw new IllegalStateException("u_materials holds " + MATERIALS + " materials");
@@ -229,6 +226,7 @@ final class WorldShaders {
             const int WATER = %d;
             const int FALLING_WATER = %d;
             const int LAMP = %d;
+            const int GLASS = %d;
             const int LAVA = %d;
             const int CORE = %d;
             const int DIRT = %d;
@@ -248,13 +246,14 @@ final class WorldShaders {
             uniform float u_fadeStart;
             uniform float u_fadeEnd;
             uniform float u_light;
-            // Lanterns near the camera: where in the world, and how far each reaches.
-            uniform vec4 u_lamps[8];
-            uniform vec3 u_lampColours[8];
-            uniform int u_lampCount;
             uniform vec3 u_sunDir;
             uniform vec3 u_sunColor;
             uniform vec3 u_skyAmbient;
+            // The light of the sky at this hour, against that of the afternoon the colours were made for; and how much night it is.
+            uniform vec3 u_daylight;
+            uniform float u_night;
+            // A dark that gives off dark: where, and how far; and how little is seen out of it.
+            uniform vec4 u_dark;
             uniform vec3 u_groundAmbient;
             uniform float u_shaftRadius[SHAFT_TABLE];
             uniform vec3 u_shaftColor;
@@ -275,7 +274,7 @@ final class WorldShaders {
             const vec3 ISLES_FROM = vec3(%d.0, %d.0, %d.0);
             const vec3 ISLES_SIZE = vec3(%d.0, %d.0, %d.0);
 
-            """ + WATER_HAZE + """
+            """ + WATER_HAZE + LampTextures.GLSL + """
             float hash2(vec2 p) {
                 p = fract(p * vec2(0.1031, 0.1030));
                 p += dot(p, p.yx + 33.33);
@@ -345,28 +344,12 @@ final class WorldShaders {
                         * smoothstep(260.0, 320.0, length(world.xz));
             }
 
-            // What lanterns add: each its colour, from where they are, gone at their reach. Walls don't stop it: it is
-            // near, and nothing deep is.
-            vec3 lampLight(vec3 world, vec3 n, float ao) {
-                vec3 sum = vec3(0.0);
-                for (int i = 0; i < u_lampCount; i++) {
-                    vec3 to = u_lamps[i].xyz - world;
-                    float d2 = dot(to, to);
-                    float left = 1.0 - d2 / (u_lamps[i].w * u_lamps[i].w);
-                    if (left > 0.0) {
-                        float facing = dot(n, to) / max(0.3, sqrt(d2));
-                        sum += u_lampColours[i] * left * left * (0.22 + 0.78 * max(facing, 0.0)) / (0.85 + 0.035 * d2);
-                    }
-                }
-                return 1.25 * sum * mix(0.5, 1.0, ao);
-            }
-
             // The light on a point: the sun near the surface, the shaft's light below, the deck's
             // under the Cloud Floor. shadow holds how much of each one's key light gets there
             // (x sun, y shaft, z deck).
             vec3 lightAt(vec3 world, vec3 n, float ao, float open, vec3 shadow) {
                 float sun = smoothstep(SUN_GONE_Y, SUN_FULL_Y, world.y);
-                vec3 light = sun < 1.0 ? shaftLight(world, n, ao, open, shadow.y) : vec3(0.0);
+                vec3 light = sun < 1.0 ? shaftLight(world, n, ao, open, shadow.y) * u_daylight : vec3(0.0);
                 if (sun > 0.0) {
                     float ndl = max(dot(n, u_sunDir), 0.0) * shadow.x;
                     vec3 ambient = mix(u_groundAmbient, u_skyAmbient, n.y * 0.5 + 0.5);
@@ -376,10 +359,16 @@ final class WorldShaders {
                 }
                 float deck = underDeck(world);
                 if (deck > 0.0) {
-                    light = mix(light, deckLight(world, n, ao, open, shadow.z), deck);
+                    light = mix(light, deckLight(world, n, ao, open, shadow.z) * u_daylight, deck);
                 }
                 light *= u_light;
-                return u_lampCount == 0 ? light : light + lampLight(world, n, ao) * (1.0 - 0.8 * min(1.0, light.g));
+                light += lampLight(world, n) * mix(0.5, 1.0, ao) * (1.0 - 0.8 * min(1.0, light.g));
+                if (u_dark.w > 0.0) {
+                    // Its edge is ragged, a texel at a time.
+                    float far = distance(floor(world * 8.0) / 8.0, u_dark.xyz) + 0.35 * sin(dot(floor(world * 8.0), vec3(1.7, 2.3, 1.1)));
+                    light *= mix(0.025, 1.0, smoothstep(0.62 * u_dark.w, u_dark.w, far));
+                }
+                return light;
             }
 
             // How much of the key light reaches a point (rel from the camera, face normal n): the
@@ -450,7 +439,7 @@ final class WorldShaders {
                 float camY = world.y - rel.y;
                 float mistZone = smoothstep(-6300.0, -6550.0, midY) * smoothstep(-7250.0, -7050.0, midY)
                         * (1.0 - smoothstep(-4415.0, -4385.0, camY));
-                color = mix(color, MIST_COLOR, mistZone * (1.0 - exp(-dist / MIST_DISTANCE)));
+                color = mix(color, MIST_COLOR * u_daylight, mistZone * (1.0 - exp(-dist / MIST_DISTANCE)));
                 float glow = GLOW_MAX * (1.0 - exp(-max(throughShaft(world - rel, rel, dist) - GLOW_CLEAR, 0.0) / GLOW_DEPTH));
                 color = mix(color, u_glowColor, glow);
                 float dy = rel.y;
@@ -464,7 +453,7 @@ final class WorldShaders {
                     GLOW_SAMPLES, GLOW_DEPTH, GLOW_MAX, GLOW_CLEAR, CLOSED_LIGHT,
                     Float.toString(ShaftLight.FADE_BASE), Float.toString(ShaftLight.FADE_SLOPE),
                     VoxelType.WATER.ordinal(), VoxelType.FALLING_WATER.ordinal(),
-                    VoxelType.LAMP.ordinal(), VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
+                    VoxelType.LAMP.ordinal(), VoxelType.GLASS.ordinal(), VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
                     VoxelType.CLOUD.ordinal(), TEXELS,
                     ShadowMap.CASCADES, ShadowMap.SIZE,
                     IslandShade.FROM, IslandShade.BOTTOM, IslandShade.FROM,
@@ -832,12 +821,23 @@ final class WorldShaders {
                     float up = 0.5 + 0.5 * n.y;
                     vec3 tint = mix(vec3(0.80, 0.84, 0.90), vec3(1.0, 0.995, 0.98), up);
                     float soft = mix(0.82, 1.0, smoothstep(0.0, 1.0, v_ao));
-                    color = tint * soft * (0.78 + 0.32 * lum);
+                    color = tint * soft * (0.78 * u_daylight + 0.32 * lum);
                     alpha = 1.0;
+                }
+                if (v_material == GLASS && u_model == 0) {
+                    // A pane with a light behind it.
+                    vec3 behind = lampLight(world - n * 0.6, -n);
+                    // However near the lamp: a pane is never a lamp itself.
+                    behind /= 1.0 + 0.9 * max(behind.r, max(behind.g, behind.b));
+                    color += vec3(0.95, 0.80, 0.55) * behind * (0.75 + 0.35 * grain);
+                    alpha = mix(alpha, 0.80, min(1.0, 1.6 * behind.r));
                 }
                 if (v_material == LAVA || v_material == CORE || v_material == LAMP) {
                     // Hot enough to glow: its own light, whatever falls on it.
-                    color = albedo * (v_material == CORE ? 1.3 : 1.0) * (0.80 + 0.35 * grain);
+                    vec3 glows = albedo * (v_material == CORE ? 1.3 : 1.0) * (0.80 + 0.35 * grain);
+                    float burns = v_material == LAMP && u_model == 0 ? lampBurns(world - n * 0.03) : 1.0;
+                    // Sooty glass with a wick in it.
+                    color = mix(vec3(0.42, 0.36, 0.28) * grain * light, glows, burns);
                 }
                 // Only a top face seen from above: behind a side face, or the surface seen from below,
                 // is often open air, not water.

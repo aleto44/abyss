@@ -90,6 +90,7 @@ final class SteamRenderer {
             flat out float v_alpha;
             flat out float v_shade;
             flat out float v_soft;
+            uniform vec3 u_daylight;
             flat out vec3 v_glow; // light let through it: the air's, and low down the core's
             out float v_dist;
 
@@ -228,7 +229,7 @@ final class SteamRenderer {
                             * (1.0 - 0.85 * smoothstep(0.5, 4.0 + 4.0 * h.x, fall));
                     alpha = 0.80;
                     shade = 0.05 + 0.25 * h.z;
-                    glow = vec3(0.30, 0.33, 0.35) * (1.0 - shade);
+                    glow = vec3(0.30, 0.33, 0.35) * (1.0 - shade) * u_daylight;
                 } else if (kind == %d) {
                     // A cloud of steam: shot up, slowing, swelling, rolling outwards over itself, then
                     // leaning away downwind and thinning.
@@ -284,7 +285,7 @@ final class SteamRenderer {
                             * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.35 + 0.4 * h.x, 1.0, t));
                     alpha = 0.34 * (1.0 - 0.6 * t);
                     shade = clamp(0.32 - 0.40 * i_origin.y + 0.16 * (h.z - 0.5), 0.0, 1.0);
-                    glow = vec3(0.26, 0.28, 0.30) * (1.0 - 0.75 * shade);
+                    glow = vec3(0.26, 0.28, 0.30) * (1.0 - 0.75 * shade) * u_daylight;
                 } else if (kind == %d) {
                     // The warning: steam seeping up out of the core, thicker and thicker, until the
                     // blast comes through the sea.
@@ -302,7 +303,7 @@ final class SteamRenderer {
                             * smoothstep(k.x - 0.15, k.x + 0.05, near);
                     alpha = 0.36;
                     shade = clamp(0.45 - 0.4 * i_origin.y, 0.0, 1.0);
-                    glow = 0.2 + vec3(1.0, 0.50, 0.18) * 0.25 * near * exp(-max(p.y - u_seaLevel + 110.0, 0.0) / 50.0);
+                    glow = 0.2 * u_daylight + vec3(1.0, 0.50, 0.18) * 0.25 * near * exp(-max(p.y - u_seaLevel + 110.0, 0.0) / 50.0);
                 } else {
                     // Specks hanging in the water, drifting and sinking slowly.
                     vec3 at = p + u_moteTile * vec3(14.0, -5.0, -11.0) * (u_time / 3600.0)
@@ -368,7 +369,7 @@ final class SteamRenderer {
                 vec3 light = lightAt(v_world, n, 1.0, 1.0, vec3(1.0));
                 // White to warm grey, flat per cube; steam is lit through, so it glows a little.
                 vec3 albedo = mix(vec3(1.0, 1.0, 0.99), vec3(0.50, 0.54, 0.59), v_shade);
-                vec3 color = albedo * (light * 0.8 + 0.35);
+                vec3 color = albedo * (light * 0.8 + 0.35 * u_daylight);
                 color += v_glow;
                 fragColor = vec4(throughAir(color, v_world, v_rel, v_dist), v_alpha * soft);
             }

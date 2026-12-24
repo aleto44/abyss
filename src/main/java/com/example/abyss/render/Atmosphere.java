@@ -15,7 +15,8 @@ import com.example.abyss.world.gen.ShaftLight;
  * fully.
  * <p>
  * Near the surface there is also a sky ({@link SkyRenderer}) and sunlight: the sun's direction
- * and colours are fixed here, shared by the sky, the terrain shader and the sea. Sunlight on
+ * and colours go by the hour ({@link Heavens}), shared by the sky, the terrain shader and the sea. All other light is the
+ * sky's too, carried down, so every colour here is taken by {@link #daylight}: at night it is dark on every layer. Sunlight on
  * terrain depends on the terrain's own depth, not the camera's (see {@link WorldShaders}); the
  * sky fades into the layer's haze as the camera goes down the pit. Under the sea the haze turns
  * to murky blue-green and closes in, darker the deeper the camera is; nothing past four times
@@ -35,20 +36,20 @@ public final class Atmosphere {
     private static final float FADE_START = 0.80f;
     private static final float FADE_END = 0.98f;
 
-    /** @param visibility blocks at which terrain has faded 63% into the haze */
-    private record Mood(Color fog, float light, float visibility) {
+    /**
+     * @param visibility blocks at which terrain has faded 63% into the haze
+     * @param own        how much of its light and of its haze's colour is there without the sky: near the core all of it
+     */
+    private record Mood(Color fog, float light, float visibility, float own) {
+        Mood(Color fog, float light, float visibility) {
+            this(fog, light, visibility, 0);
+        }
     }
 
     private static final Mood[] MOODS = new Mood[Layer.values().length];
 
-    /** Towards the sun: low in the west-south-west, late afternoon. */
-    public static final float[] SUN_DIR = normalize(0.62f, 0.50f, 0.34f);
-    public static final float[] SUN_COLOR = {1.00f, 0.86f, 0.68f};
-    /** Light from the open sky on surfaces facing up, and bounced light on those facing down. */
-    public static final float[] SKY_AMBIENT = {0.50f, 0.60f, 0.74f};
-    public static final float[] GROUND_AMBIENT = {0.40f, 0.37f, 0.32f};
-    public static final float[] HORIZON = {0.74f, 0.82f, 0.90f};
-    public static final float[] ZENITH = {0.27f, 0.50f, 0.84f};
+    /** The sun, the moon and the colours of the sky at this hour. */
+    public final Heavens heavens = new Heavens();
 
     /** Light carried down the shaft by the force field: pale, slightly warm. */
     public static final float[] SHAFT_COLOR = {1.00f, 0.96f, 0.86f};
@@ -63,11 +64,6 @@ public final class Atmosphere {
     private static final float SKY_FULL_Y = -150f;
     private static final float SKY_GONE_Y = -900f;
 
-    private static float[] normalize(float x, float y, float z) {
-        float l = (float) Math.sqrt(x * x + y * y + z * z);
-        return new float[]{x / l, y / l, z / l};
-    }
-
     static {
         MOODS[Layer.SURFACE.ordinal()] = new Mood(new Color(0.74f, 0.82f, 0.90f, 1f), 1.00f, 7000f);
         MOODS[Layer.THE_EDGE.ordinal()] = new Mood(new Color(0.50f, 0.66f, 0.82f, 1f), 0.95f, 7000f);
@@ -78,9 +74,9 @@ public final class Atmosphere {
         MOODS[Layer.THE_SPLINTERS.ordinal()] = new Mood(new Color(0.22f, 0.24f, 0.26f, 1f), 0.60f, 900f);
         MOODS[Layer.UPSIDE_DOWN_FOREST.ordinal()] = new Mood(new Color(0.12f, 0.20f, 0.18f, 1f), 0.60f, 3500f);
         MOODS[Layer.OCEANIA.ordinal()] = new Mood(new Color(0.10f, 0.18f, 0.26f, 1f), 0.58f, 4000f);
-        MOODS[Layer.THE_DRAIN.ordinal()] = new Mood(new Color(0.14f, 0.20f, 0.26f, 1f), 0.60f, 1500f);
-        MOODS[Layer.THE_BOILER.ordinal()] = new Mood(new Color(0.42f, 0.24f, 0.14f, 1f), 0.85f, 1800f);
-        MOODS[Layer.THE_SOURCE.ordinal()] = new Mood(new Color(0.85f, 0.55f, 0.30f, 1f), 1.10f, 1200f);
+        MOODS[Layer.THE_DRAIN.ordinal()] = new Mood(new Color(0.14f, 0.20f, 0.26f, 1f), 0.60f, 1500f, 0.04f);
+        MOODS[Layer.THE_BOILER.ordinal()] = new Mood(new Color(0.42f, 0.24f, 0.14f, 1f), 0.85f, 1800f, 0.55f);
+        MOODS[Layer.THE_SOURCE.ordinal()] = new Mood(new Color(0.85f, 0.55f, 0.30f, 1f), 1.10f, 1200f, 1f);
     }
 
     /**
@@ -105,11 +101,10 @@ public final class Atmosphere {
     /** How much of the sky shows, 1 at the surface down to 0 deep in the pit. */
     public float skyAmount;
     public boolean underwater;
-    /** Lanterns: x, y, z in the world and how far they reach, four numbers each, so many of them. */
-    public final float[] lamps = new float[4 * WorldShaders.LAMPS];
-    /** And the colour of each one's light, three numbers. */
-    public final float[] lampColours = new float[3 * WorldShaders.LAMPS];
-    public int lampCount;
+    /** All light that isn't the sky's; null for none. */
+    public LampTextures lamps;
+    /** A dark that somebody carries about: where its middle is and how far it goes, in blocks; nothing for 0. */
+    public final float[] dark = new float[4];
     /** With the camera under water, the height of the surface over it. */
     public float waterSurface;
     /** What terrain far above the camera fades into: the shaft's light seen through the field. */
@@ -120,6 +115,8 @@ public final class Atmosphere {
     public final Color glowColor = new Color();
     /** 1 when the camera is inside the shaft below y = 0, falling to 0 just past its edge. */
     public float inShaft;
+    /** The light of the sky where the camera is, against that of the afternoon, with whatever light the depths have of their own. */
+    public final float[] daylight = {1f, 1f, 1f};
     /** Distance to the end of drawn terrain. */
     public float reach;
 
@@ -127,10 +124,11 @@ public final class Atmosphere {
      * Recomputes for a camera at ({@code worldX}, {@code worldY}, {@code worldZ}), with terrain
      * drawn out to {@code reachBlocks}; {@code inSea} when the camera is in water
      * whose surface over it is at {@code surface},
-     * {@code inCloud} when it is in the Cloud Floor's cloud.
+     * {@code inCloud} when it is in the Cloud Floor's cloud; {@code now} the seconds since the first midnight ({@link Day#now}).
      */
-    public void update(float worldX, float worldY, float worldZ, float reachBlocks, boolean inSea, float surface,
+    public void update(double now, float worldX, float worldY, float worldZ, float reachBlocks, boolean inSea, float surface,
                        boolean inCloud) {
+        heavens.at(now);
         reach = reachBlocks;
         underwater = inSea;
         waterSurface = surface;
@@ -166,12 +164,26 @@ public final class Atmosphere {
             light = IN_CLOUD.light;
             visibility = IN_CLOUD.visibility;
         }
+        // Drawn for the afternoon, and at other hours as much of it as there is light. What is near the core has its own.
+        float own = MathUtils.lerp(current.own, blended.own, t);
+        for (int i = 0; i < 3; i++) {
+            daylight[i] = heavens.lit(1f, i, own);
+        }
+        fogColor.r *= daylight[0];
+        fogColor.g *= daylight[1];
+        fogColor.b *= daylight[2];
+        if (skyAmount > 0 && !inCloud) {
+            // Up here the haze is the sky's own colour at its foot, or the sea would end in a line.
+            float[] h = heavens.horizon;
+            float[] d = Heavens.DAY_HORIZON;
+            fogColor.lerp(fogColor.r / daylight[0] * h[0] / d[0], fogColor.g / daylight[1] * h[1] / d[1], fogColor.b / daylight[2] * h[2] / d[2], 1f, skyAmount);
+        }
         fogDensity = 1f / visibility;
         fadeStart = reachBlocks * FADE_START;
         fadeEnd = reachBlocks * FADE_END;
         if (inSea) {
             float lit = MathUtils.lerp(DEEP_LIGHT, 1f, (float) Math.exp(-Math.max(0f, surface - worldY) / DEEP_BLOCKS));
-            fogColor.set(UNDERWATER.fog).mul(lit);
+            fogColor.set(UNDERWATER.fog).mul(lit * daylight[0], lit * daylight[1], lit * daylight[2], 1f);
             fogColor.a = 1f;
             light = UNDERWATER.light * lit;
             fogDensity = 1f / UNDERWATER.visibility;
@@ -185,9 +197,9 @@ public final class Atmosphere {
         }
         // Inside the shaft everything is a little brighter.
         light *= 1f + IN_SHAFT_LIGHT * inShaft;
-        glowColor.set(fogColor).lerp(SHAFT_COLOR[0], SHAFT_COLOR[1], SHAFT_COLOR[2], 1f, 0.85f).mul(1.05f).clamp();
+        glowColor.set(fogColor).lerp(SHAFT_COLOR[0] * daylight[0], SHAFT_COLOR[1] * daylight[1], SHAFT_COLOR[2] * daylight[2], 1f, 0.85f).mul(1.05f).clamp();
         glowColor.a = 1f;
-        veilUp.set(fogColor).lerp(SHAFT_COLOR[0], SHAFT_COLOR[1], SHAFT_COLOR[2], 1f, 0.65f).mul(1.15f);
+        veilUp.set(fogColor).lerp(SHAFT_COLOR[0] * daylight[0], SHAFT_COLOR[1] * daylight[1], SHAFT_COLOR[2] * daylight[2], 1f, 0.65f).mul(1.15f);
         veilUp.clamp();
         veilUp.a = 1f;
         veilDown.set(fogColor).mul(0.30f);

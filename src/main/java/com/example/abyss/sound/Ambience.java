@@ -2,6 +2,7 @@ package com.example.abyss.sound;
 
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
+import com.example.abyss.world.air.Day;
 import com.example.abyss.world.air.Eruption;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.cloud.CloudFloorGenerator;
@@ -89,12 +90,19 @@ final class Ambience {
     void frame(Mixer mixer, Noises noises, Air air, Waters waters, double x, double y, double z, float closed, boolean underWater) {
         float t = air.drawTime();
         float open = 1 - closed;
+        float night = Math.clamp((0.55f - Day.light(air.now())) * 4.5f, 0, 1);
         beds((float) y, beds);
         for (int i = 0; i < beds.length; i++) {
             if (beds[i] > 0) {
-                mixer.hold(Sound.values()[i], beds[i] * (BED_IN_CAVE + (1 - BED_IN_CAVE) * open), 1);
+                // At night whatever sang by day is still, and what is left of it is lower.
+                mixer.hold(Sound.values()[i], beds[i] * (BED_IN_CAVE + (1 - BED_IN_CAVE) * open) * (1 - 0.5f * night), 1 - 0.12f * night);
             }
         }
+        // In the sea's dome and further down there is no telling night from day by the ear.
+        float above = ramp((float) y, Layer.HANGING_GARDENS.getYEnd() + BLEND, Layer.HANGING_GARDENS.getYEnd() - BLEND);
+        float below = ramp((float) y, Layer.OCEANIA.getYStart() + BLEND, Layer.OCEANIA.getYStart() - BLEND);
+        mixer.hold(Sound.BED_NIGHT, night * (1 - above) * open * (underWater ? 0 : 1), 1);
+        mixer.hold(Sound.BED_NIGHT_BELOW, night * above * (1 - below) * open, 1);
         mixer.hold(Sound.BED_CAVE, closed, 1);
         mixer.hold(Sound.BED_UNDER_WATER, underWater ? 1 : 0, 1);
         breathing(mixer, noises, air, t, x, y, z, WIND_IN_CAVE + (1 - WIND_IN_CAVE) * open);

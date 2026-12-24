@@ -22,6 +22,11 @@ public final class Loose extends Body {
         this.since = since;
     }
 
+    /** Whether it has come to lie still. */
+    public boolean rests() {
+        return rests;
+    }
+
     /** Something came up under it: it lies on that now. */
     public void lift(double to) {
         y = Math.max(y, to);

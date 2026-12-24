@@ -24,6 +24,13 @@ public final class WorldConstants {
     public static final int WORKER_THREADS =
             Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 4));
 
+    /** How long a day is, from one midnight to the next, in seconds of play: 40 minutes. A third of it is night ({@code world/air/Day}). */
+    public static final double DAY_SECONDS = 40 * 60;
+
+    /** How bright the darkest night is, under a new moon, and the brightest, under a full one: of the light of day. 0 for pitch black. */
+    public static final float NEW_MOON_LIGHT = 0.062f;
+    public static final float FULL_MOON_LIGHT = 0.30f;
+
     private WorldConstants() {
     }
 }

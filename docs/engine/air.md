@@ -12,6 +12,7 @@ same moment (`time`). Renderers draw at `drawTime`, the moment between the last 
 the bodies are drawn at too (`frame(alpha)`), so water, waves, logs, plants and the breath run in
 step with the player at any frame rate. Captured views set it to 10 s, which holds all of them
 still the same way every run.
+What time of day it is, and where the sun stands, is `Day`: the world's age and a shift ([`light.md`](light.md)).
 The time runs to an hour and starts over (precision in shaders); the breath's cycle divides the
 hour, so it carries on unbroken across the wrap.
 

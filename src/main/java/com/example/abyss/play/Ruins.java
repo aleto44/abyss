@@ -64,6 +64,11 @@ final class Ruins {
         return below.near.has(good, play.player.x, play.player.y + 0.5, play.player.z);
     }
 
+    /** The place they are in some room of, or null. */
+    Place refuge(double x, double y, double z) {
+        return below.near.in(x, y + 0.5, z);
+    }
+
     /** What lies about in the places near by, taken or not: the same list until there are others near. */
     List<Finds.Find> lying() {
         List<Place> now = below.near.all();

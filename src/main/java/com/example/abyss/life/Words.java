@@ -74,7 +74,16 @@ final class Words {
     // ------------------------------------------------------------------ talk
 
     /** What somebody says when they are spoken to. */
-    static String greet(Person p, Standing s, boolean feared, int dice) {
+    /** Out of their sleep. */
+    static String mumble(Person p, double hour, int dice) {
+        if (hour > 6.5 && hour < 19) {
+            return p.isChild() ? "Mm." : one(dice, "I work nights. Go away.", "Mm. When it's dark.", "Some of us were up all night so you could ride down.");
+        }
+        return p.isChild() ? one(dice, "Is it morning?", "Mm.") : one(dice, "Mm? It's the middle of the night.", "Come back when it's light.", "What. No. Tomorrow.", "Mm. The hall has somebody up. Ask there.");
+    }
+
+    static String greet(Person p, Standing s, boolean feared, double hour, int dice) {
+        boolean night = hour < 5 || hour > 20.7;
         if (p.isChild()) {
             return one(dice, "Are you a delver? You look like a delver.", "I'm going down there when I'm big.", "I found a snail. It's mine.", "Did you see the bonedroppers?");
         }
@@ -89,7 +98,7 @@ final class Words {
         }
         if (p.guard() >= 0) {
             return s.mood() == Standing.Mood.OWES ? "You've a fine to pay. Settle it, and we're done." : p.guard() == 2 ? one(dice, "The hall is open. Your hands stay off what's in it.", "Speak.")
-                    : one(dice, "Keep to the street and we'll get along.", "Quiet day. Keep it that way.", "Everything here belongs to somebody. Remember that.");
+                    : one(dice, "Keep to the street and we'll get along.", night ? "Quiet night. Keep it that way." : "Quiet day. Keep it that way.", "Everything here belongs to somebody. Remember that.");
         }
         return switch (p.delver()) {
             case 0 -> one(dice, "Three days down and I've been sick on two of them.", "They gave me a bag, a lamp and this helmet. I haven't been hungry since. I miss it.");
@@ -97,7 +106,10 @@ final class Words {
             case 2 -> one(dice, "It stops itching after a week. Nearly.", "First thing that grows in, you keep looking at it. Then you don't.");
             case 3 -> one(dice, "I can feel the weather down there from up here.", "Don't sit on my left. It isn't always asleep.");
             case 4 -> one(dice, "...", "You smell of the top.", "I only came up for salt.");
-            default -> one(dice, "Morning. It's always morning.", "Watch your step by the lip.", "Yes?", "Mind the carts.", "New here, or just dusty?", "What can I do for you?");
+            default -> night ? one(dice, "You're up late.", "Mind the lip in the dark. It doesn't mind you.", "Yes?", "Got a light with you? Good.", "Everybody sensible is asleep. What can I do for you?")
+                    : hour < 9 ? one(dice, "Morning.", "Early. Good.", "Mind the carts.", "Sleep well? They say the pit hums at night.", "What can I do for you?")
+                    : hour > 18 ? one(dice, "Evening.", "They'll be lighting the lamps soon.", "Watch your step by the lip.", "Yes?", "Late to be going down.")
+                    : one(dice, "Watch your step by the lip.", "Yes?", "Mind the carts.", "New here, or just dusty?", "What can I do for you?");
         };
     }
 
