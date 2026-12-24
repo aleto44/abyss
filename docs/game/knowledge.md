@@ -138,6 +138,7 @@ Since 2026-12-23. J takes the book out and puts it away.
 - **The master ledger** lies open in the delvers' house ([`town.md`](town.md#the-delvers-house)). E at it does both at once: what you know goes in, what you didn't know comes out, and its pages turn. Copying also teaches you what the artifacts in it do.
 - **The creatures of the layers below** don't live in the world yet ([`ecology.md`](ecology.md)). So that they can be looked up, the ledger has them from the start, all but the goat's and the bonedropper's with their notes, as delvers before you wrote them down: drawn from the models in the mock-up.
   Once they are in the world, seeing one will be another way to get it. The Undecided is left out until the bottom is worked out.
+- **The book of somebody who is dead for good** lies with their body. Reading it (E) puts all of it into yours, their notes in their hand ([`modes_and_death.md`](modes_and_death.md#built)).
 - **In an older save** the book begins with the artifacts you know and the layers you have been in.
 
 ### What the ledger begins with
@@ -152,6 +153,7 @@ Since 2026-12-23. J takes the book out and puts it away.
 | The Edge | Falling, how it grows back, three notes, and its creatures |
 
 - **Every note is signed** by one of four delvers who were there before: Marit, Wendel, Bas and Tam. What the book has a line for anyway is in the book's own hand.
+- **In a Hard world** the note on dying is another one: that whoever dies stays dead, instead of how the blood relic wakes one (`Ledger.begin`).
 - **It gives nothing away:** no artifact is named, no layer below the Edge has more than it had (the creatures, for whoever has been there), and nothing is said of the bottom.
 - **What somebody wrote or struck stays.** The notes have the same keys in every world, so copying twice gives nothing twice, whoever copies from whom, and somebody who joins late gets the same. A world from before has them in its ledger the next time it is loaded.
 - **Changing it:** a note's number is its own for good. One with other words needs a new number, or older worlds keep the old words.

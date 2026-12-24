@@ -74,6 +74,7 @@ public final class Life {
             Fittings.all(Furnish.RGB);
             Leader.all();
             Relic.all();
+            Helmet.all();
             Mover.Pose at = new Mover.Pose();
             for (Mover m : all) {
                 for (int t = 0; t < 3600; t += 6) {
@@ -106,6 +107,13 @@ public final class Life {
         Townsfolk.gather(cast, movers);
         cast.settle(movers);
         return cast;
+    }
+
+    /** The world is put away: whoever works for it on a thread of their own stops. */
+    public void close() {
+        if (folk != null) {
+            folk.close();
+        }
     }
 
     /** Whether everybody is there who will be. Throws what went wrong in the making, if anything did. */

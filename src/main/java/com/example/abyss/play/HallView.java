@@ -63,15 +63,24 @@ final class HallView {
         glows.show(stage, b, camera, time, open);
     }
 
+    void dispose() {
+        for (Texture t : papers) {
+            if (t != null) {
+                t.dispose();
+            }
+        }
+    }
+
     private boolean painted(boolean wait) {
         if (hung == papers.length) {
             return true;
         }
         if (painting == null) {
+            boolean hard = play.fate.hard();
             painting = CompletableFuture.supplyAsync(() -> {
                 Pixmap[] all = new Pixmap[papers.length];
                 for (int i = 0; i < all.length; i++) {
-                    all[i] = i == all.length - 1 ? Notices.ledger() : Notices.board(i);
+                    all[i] = i == all.length - 1 ? Notices.ledger() : Notices.board(i, hard);
                 }
                 return all;
             });

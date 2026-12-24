@@ -342,7 +342,7 @@ final class Shelters {
             double z = (lo[2] + hi[2]) / 2;
             out.add(new Spot(Lie.SHELF, Layer.THE_SPLINTERS, x, y, z, Math.atan2(-z, -x), 10, Dice.of(seed, 0xB4AC, Math.round(x * 4), Math.round(z * 4)),
                     new Slung.Shelves(c.ends.stream().map(e -> new double[]{e.x, e.y, e.z}).toArray(double[][]::new))));
-            if (out.size() == TRIES) {
+            if (out.size() == HANGING) {
                 break;
             }
         }
@@ -350,7 +350,9 @@ final class Shelters {
     }
 
     /** How many of the ways three shelves can be joined are looked at for how hidden they are. */
-    private static final int CAMPS = 300;
+    private static final int CAMPS = 400;
+    /** How many of those are tried: many turn out too steep or too narrow once the blocks are there. */
+    private static final int HANGING = 90;
 
     /** How open the ends of some bridges lie, on the average: other shelves are in the way, and the Hollow's wall. */
     private static double open(List<Shelf> hollow, List<End> ends) {

@@ -52,6 +52,7 @@ public final class Finds {
 
     private final long seed;
     private final Party party;
+    private final Thread thread;
     private final Map<Long, List<Find>> cells = new HashMap<>();
     private final ArrayDeque<Long> order = new ArrayDeque<>();
     private final Set<Long> asked = new HashSet<>();
@@ -76,8 +77,13 @@ public final class Finds {
     public Finds(long seed, Party party) {
         this.seed = seed;
         this.party = party;
-        Thread t = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
-        t.start();
+        thread = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
+        thread.start();
+    }
+
+    /** Nobody looks for anything any more. */
+    public void close() {
+        thread.interrupt();
     }
 
     /**
@@ -118,7 +124,7 @@ public final class Finds {
         VoxelData data = new VoxelData();
         List<Find> all = new ArrayList<>();
         for (Kind k : Kind.values()) {
-            if (k.rarity == Rarity.LEGENDARY) {
+            if (k.rarity == Rarity.LEGENDARY && !Thread.currentThread().isInterrupted()) {
                 all.addAll(places(k, generator, data));
             }
         }
@@ -260,7 +266,7 @@ public final class Finds {
         long h = mix(seed * 131 + kind.name().hashCode());
         int top = Layer.THE_THROAT.getYStart();
         List<Find> out = new ArrayList<>();
-        for (int k = 0; k < MANY_TRIES && out.size() < party.gold; k++) {
+        for (int k = 0; k < MANY_TRIES && out.size() < party.gold && !Thread.currentThread().isInterrupted(); k++) {
             // What is round the player doesn't wait for this.
             for (long[] cell = wanted.pollLast(); cell != null; cell = wanted.pollLast()) {
                 look(cell, generator, data);

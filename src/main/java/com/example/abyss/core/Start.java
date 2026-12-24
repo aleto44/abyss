@@ -1,0 +1,314 @@
+package com.example.abyss.core;
+
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.InputAdapter;
+import com.example.abyss.item.Party;
+import com.example.abyss.life.Life;
+import com.example.abyss.life.Stage;
+import com.example.abyss.play.Shelf;
+import com.example.abyss.play.Shelf.Book;
+import com.example.abyss.render.Atmosphere;
+import com.example.abyss.render.Camera;
+import com.example.abyss.render.Sheets;
+import com.example.abyss.render.Tableau;
+import com.example.abyss.world.gen.PerSeed;
+import com.example.abyss.world.gen.island.Town;
+import com.example.abyss.world.gen.island.TownMap;
+import com.example.abyss.world.gen.island.Waterfalls;
+
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * The game as it is played: the {@link Shelf} of all {@link Worlds}, then the {@link AbyssGame} of the one that was chosen, and the shelf again when it is
+ * put away. Of a game nothing is kept but what it saved: the next one is made anew.
+ */
+public final class Start extends ApplicationAdapter implements Shelf.Keeper {
+
+    private final Path home;
+    /** The world to go into at once, or null; and where in it, or null. */
+    private final String first;
+    private final float[] pose;
+    private final Party party;
+    private Worlds worlds;
+    private Shelf shelf;
+    private Tableau tableau;
+    private final Stage stage = new Stage();
+    private final Sheets sheets = new Sheets();
+    private final Camera camera = new Camera();
+    private final Atmosphere air = new Atmosphere();
+    private float time;
+    private AbyssGame game;
+    private Worlds.World in;
+    private boolean leaving;
+    /** The seed the next world gets that is left to chance. */
+    private long chance;
+    private final Map<Long, Ahead> ahead = new HashMap<>();
+
+    /** What is worked out of a world before anybody goes into it: whether it has a town to begin in, and those who live there. */
+    private record Ahead(CompletableFuture<Boolean> town, Life life) {
+    }
+
+    /**
+     * @param home  the game's folder; worlds are in {@code saves} there
+     * @param first the world to go into at once, made if there is none of that name; or null for the shelf
+     * @param party how many that one is for, if it is made
+     * @param pose  where to be in it, or null
+     */
+    public Start(Path home, String first, Party party, float[] pose) {
+        this.home = home;
+        this.first = first;
+        this.party = party;
+        this.pose = pose;
+    }
+
+    @Override
+    public void create() {
+        worlds = new Worlds(home.resolve("saves"));
+        if (first == null) {
+            shows();
+        } else {
+            enter(worlds.named(first, party));
+        }
+    }
+
+    // ------------------------------------------------------------------ the shelf
+
+    private void shows() {
+        tableau = new Tableau();
+        camera.reversedZ = tableau.isReversedZ();
+        List<Book> books = books();
+        shelf = new Shelf(books, this);
+        if (books.size() < 2) {
+            near(books.isEmpty() ? null : books.getFirst()); // it can hardly be another
+        }
+        Gdx.input.setCursorCatched(false);
+        Gdx.input.setInputProcessor(new InputAdapter() {
+            @Override
+            public boolean keyTyped(char c) {
+                if (c == '\b') {
+                    key(com.badlogic.gdx.Input.Keys.BACKSPACE); // held down it comes again and again, as other letters do
+                } else {
+                    shelf.typed(c);
+                }
+                return true;
+            }
+
+            @Override
+            public boolean keyDown(int key) {
+                return key != com.badlogic.gdx.Input.Keys.BACKSPACE && key(key);
+            }
+
+            private boolean key(int key) {
+                shelf.key(key);
+                return true;
+            }
+        });
+    }
+
+    private List<Book> books() {
+        return worlds.all().stream().map(w -> new Book(w.id, w.name(), w.seed(), w.hard(), w.days(), Files.exists(worlds.save(w)), w.delver(), w.dead())).toList();
+    }
+
+    private void putAway() {
+        shelf.dispose();
+        tableau.dispose();
+        shelf = null;
+        tableau = null;
+        stage.clear();
+        sheets.clear();
+    }
+
+    private Worlds.World of(Book b) {
+        return worlds.all().stream().filter(w -> w.id.equals(b.id())).findFirst().orElseThrow();
+    }
+
+    /** The island of a seed, its water, its town and its people, which take some seconds: begins with them if nobody has. */
+    private Ahead ahead(long seed) {
+        return ahead.computeIfAbsent(seed, s -> {
+            Town.prepare(s);
+            return new Ahead(CompletableFuture.supplyAsync(() -> {
+                Waterfalls.forSeed(s);
+                return TownMap.of(s).start() != null;
+            }, work -> Thread.ofPlatform().name("next world").daemon().start(work)), new Life(s));
+        });
+    }
+
+    @Override
+    public void near(Book b) {
+        ahead(b == null ? next() : b.seed());
+    }
+
+    private long next() {
+        Ahead a = ahead.get(chance);
+        if (chance == 0 || a != null && a.town.isDone() && !a.town.join()) {
+            chance = Worlds.chance(); // or one with nowhere to begin
+        }
+        return chance;
+    }
+
+    @Override
+    public boolean ready(Book b, String seed) {
+        if (b == null && seed.isBlank()) {
+            Ahead a = ahead(next());
+            return a.town.getNow(false) && a.life.ready();
+        }
+        Ahead a = ahead(b == null ? Worlds.seed(seed.strip()) : b.seed());
+        return a.town.isDone() && (b != null && b.begun() && !of(b).sits || a.life.ready()); // somebody has to be there when it begins
+    }
+
+    @Override
+    public void opens(Book b) {
+        putAway();
+        enter(of(b));
+    }
+
+    @Override
+    public void makes(String name, String seed, boolean hard) {
+        putAway();
+        enter(worlds.make(name, seed.isBlank() ? String.valueOf(next()) : seed, hard, Party.ALONE)); // until the page asks how many they are
+    }
+
+    @Override
+    public void renames(Book b, String name) {
+        worlds.rename(of(b), name);
+        shelf.stand(books());
+    }
+
+    @Override
+    public void tears(Book b) {
+        try {
+            worlds.delete(of(b));
+        } catch (UncheckedIOException e) {
+            Gdx.app.error("Abyss", "It is still there", e);
+        }
+        shelf.stand(books());
+    }
+
+    @Override
+    public void leaves() {
+        Gdx.app.exit();
+    }
+
+    // ------------------------------------------------------------------ a world
+
+    private void enter(Worlds.World w) {
+        Gdx.app.log("Abyss", "World \"" + w.name() + "\", seed " + w.seed() + (w.hard() ? ", hard" : ""));
+        in = w;
+        chance = 0;
+        Ahead a = ahead.remove(w.seed());
+        ahead.clear();
+        PerSeed.keepOnly(w.seed());
+        game = new AbyssGame(pose).at(home).savedAt(worlds.save(w)).world(w.seed(), w.hard(), () -> leaving = true).expects(w.party).lived(a == null ? null : a.life);
+        game.create();
+        game.resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        if (game.seed() != w.seed) {
+            w.seed = game.seed(); // the save knows better
+        }
+        Gdx.input.setCursorCatched(true);
+    }
+
+    /** Leaves the world: it is saved, and all that was made for it is let go. */
+    private void leave() {
+        AbyssGame g = game;
+        game = null;
+        g.dispose();
+        worlds.left(in, g.age(), g.delver(), g.dead(), g.sits());
+        in = null;
+    }
+
+    @Override
+    public void render() {
+        if (game != null) {
+            game.render();
+            if (leaving) {
+                leaving = false;
+                back();
+            }
+            return;
+        }
+        float dt = Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
+        time += dt;
+        camera.viewportWidth = Gdx.graphics.getBackBufferWidth();
+        camera.viewportHeight = Gdx.graphics.getBackBufferHeight();
+        shelf.mouse(2f * Gdx.input.getX() / Math.max(1, Gdx.graphics.getWidth()) - 1, 1 - 2f * Gdx.input.getY() / Math.max(1, Gdx.graphics.getHeight()),
+                Gdx.input.justTouched());
+        stage.clear();
+        sheets.clear();
+        shelf.show(stage, sheets, camera, air, dt);
+        if (shelf != null) { // it may have been left
+            tableau.draw(stage, sheets, camera, air, time, camera.viewportWidth, camera.viewportHeight);
+        }
+    }
+
+    /** For checks: puts the world away, as Esc does; goes into one again by its place on the shelf; and what can be told of the one that is open. */
+    public void back() {
+        leave();
+        shows();
+    }
+
+    public void again(int nr) {
+        putAway();
+        enter(worlds.all().get(nr));
+    }
+
+    /** For checks: whether the page would let one in now, to a new world of a seed or to one by its place on the shelf. */
+    public boolean lets(String seed, int nr) {
+        return ready(seed != null ? null : books().get(nr), seed);
+    }
+
+    public boolean settled() {
+        return game != null && game.settled();
+    }
+
+    public String told() {
+        return game.told();
+    }
+
+    /** Whether the dark a world begins with is over, and there is something to see. */
+    public boolean seen() {
+        return game != null && game.play().opening.dark() < 1;
+    }
+
+    /** For checks: the world that is open is played by {@code by} from now on, every frame {@code beat} seconds of the game long. */
+    public com.example.abyss.play.Play drives(java.util.function.BiConsumer<com.example.abyss.entity.PlayerInput, com.example.abyss.entity.Player> by, float beat) {
+        game.driven(by, beat);
+        return game.play();
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        if (game != null) {
+            game.resize(width, height);
+        }
+    }
+
+    @Override
+    public void pause() {
+        if (game != null) {
+            game.pause();
+        }
+    }
+
+    @Override
+    public void resume() {
+        if (game != null) {
+            game.resume();
+        }
+    }
+
+    @Override
+    public void dispose() {
+        if (game != null) {
+            leave();
+        } else if (shelf != null) {
+            putAway();
+        }
+    }
+}

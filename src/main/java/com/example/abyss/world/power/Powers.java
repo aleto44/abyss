@@ -512,7 +512,7 @@ public final class Powers {
 
     private boolean hasRoom(int x, int y, int z) {
         int block = world.getBlock(x, y, z);
-        return (block == VoxelType.AIR.id() || VoxelType.isWater(block)) && !occupied.at(x, y, z);
+        return (block == VoxelType.AIR.id() || VoxelType.isWater(block) || block == VoxelType.BRINE.id()) && !occupied.at(x, y, z);
     }
 
     /** Blocks within {@code radius} of one that hang together with it, side to side. */

@@ -23,7 +23,7 @@ class LedgerTest {
 
     private static Journal ledger() {
         Journal l = new Journal("");
-        Ledger.begin(l);
+        Ledger.begin(l, false);
         return l;
     }
 
@@ -71,11 +71,24 @@ class LedgerTest {
         assertFalse(gold.matches(".*(one|only|every|each|all|enough).*"), gold);
     }
 
+    /** Where nobody is made again it doesn't promise that anybody is. */
+    @Test
+    void saysNothingOfWakingInAHardWorld() {
+        Journal hard = new Journal("");
+        Ledger.begin(hard, true);
+        assertEquals(ledger().notes(Journal.TOWN).size(), hard.notes(Journal.TOWN).size());
+        for (String key : hard.notes(Journal.TOWN)) {
+            assertFalse(text(hard, key).toLowerCase().matches(".*(wake|bleed|blood).*"), text(hard, key));
+            assertTrue(text(hard, key).length() < Journal.NOTE);
+        }
+        assertTrue(ledger().notes(Journal.TOWN).stream().anyMatch(k -> text(ledger(), k).contains("wake")));
+    }
+
     @Test
     void beginningAgainChangesNothing() throws IOException {
         Journal l = kept(ledger());
         int before = l.changes();
-        Ledger.begin(l);
+        Ledger.begin(l, false);
         assertEquals(before, l.changes());
     }
 
@@ -87,7 +100,7 @@ class LedgerTest {
         wren.met(Kind.HEARTWOOD);
         old.copy(wren);
         old = kept(old);
-        Ledger.begin(old);
+        Ledger.begin(old, false);
         assertEquals("The soup is good on Mondays.", text(old, old.notes(Journal.TOWN).getFirst()));
         assertEquals(ledger().notes(Journal.TOWN).size() + 1, old.notes(Journal.TOWN).size());
         assertEquals(List.of(Kind.HEARTWOOD), old.artifacts());

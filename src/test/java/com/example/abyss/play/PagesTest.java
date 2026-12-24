@@ -65,7 +65,7 @@ class PagesTest {
     @Test
     void theLedgerOpensSections() {
         Journal ledger = new Journal("");
-        com.example.abyss.item.Ledger.begin(ledger);
+        com.example.abyss.item.Ledger.begin(ledger, false);
         Journal j = new Journal("Alex");
         j.copy(ledger);
         assertEquals(List.of("artifacts", "lights", "tools", "town", "THE_EDGE"), Pages.slips(j).stream().map(Pages.Slip::id).toList());

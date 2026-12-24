@@ -1,6 +1,7 @@
 package com.example.abyss.world.gen.island;
 
 import com.example.abyss.world.gen.LayerGenerator;
+import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.island.IslandSites.Settlement;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 import com.example.abyss.world.gen.island.TownGround.Site;
@@ -18,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinWorkerThread;
@@ -100,7 +100,7 @@ public final class Town {
         }
     }
 
-    private static final Map<Long, Making> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, Making> BY_SEED = PerSeed.map();
 
     private final TownGround town;
     private final TownGround port;

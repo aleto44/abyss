@@ -46,6 +46,8 @@ the placeholder plays.
 | `town-step`, `town-voice`, `town-hammer`, `town-saw`, `town-chop`, `town-scrape`, `town-dig` | people at their work within 90 blocks, at the moment the arm or foot comes down |
 | `bellows`, `windlass`, `cart`, `ropeway`, `lift`, `capstan`, `ship` | each while it moves, from where it is; `lift-stop` when a car comes to rest |
 | `harbour` | from the quay |
+| `helmet-on`, `helmet-ring`, `helmet-tap` | in the first minutes: the helmet comes down over the ears, is let go of, and is tapped to see if it sits |
+| `drop`, `chisel` | a drop of blood on the relic; a name being cut, in the dark after somebody has died for good |
 
 ## How it works
 

@@ -8,8 +8,8 @@ bring down isn't dead: they wake at the edge of town with everything but what wa
 
 There is a relic that, given a drop of a delver's blood, can make that delver again. It is why anyone comes back.
 
-- **One stands in the town.** The start of a Normal world shows it: someone explains what it does, the new delver
-  gives it a drop of blood, and from then on that is where they wake.
+- **One stands in the town.** At the start of a Normal world somebody explains what it does. Whether the new delver
+  gives it a drop of blood is up to them ([`first_minutes.md`](first_minutes.md)); from then on that is where they wake.
 - **There are portable ones,** bought or found. A player puts one down at a camp and gives it blood, and once it has taken root that camp is a
   place to come back at. This is what makes a deep base worth building.
 - **Being made again is seen.** The body is built up voxel by voxel inside the relic, from the heart outwards, and steps out of it.
@@ -59,14 +59,15 @@ relic is there: a base with a rooted relic, and spare tools in a chest, is how a
 
 **Choosing one.** The player is asked a question, not handed two difficulty names: *"When you
 die, what do you lose?"* with the answers **What you carry** and **Who you are**, a sentence
-under each, and the first picked already. Whether the names Normal and Hard appear at all
-is open.
+under each, and the first picked already. The names Normal and Hard appear nowhere in the game: a
+world's book says in a sentence what death takes there.
 
 ## Hard
 
 - **There is no blood relic,** in the town or anywhere else. Apart from that it is the same game.
 - **You come back as a new delver** in the town, with nothing but the helmet and the bag every delver is given. The dead one's name goes on the
-  Wall of Names (proposed).
+  Wall of Names.
+- **The same goes for whoever never gave the relic any blood** in a Normal world. Nobody can make them again, so somebody new starts, as here.
 - **The world goes on, and everyone keeps playing.** Bases, chests, routes and the master book are all still there. One player's death takes nothing
   from the others.
 - **The old body waits,** however long it takes. Its things can be fetched, and its knowledge book too: picking that up gives the new delver
@@ -116,15 +117,22 @@ losing an augment never makes a place impossible to reach again.
 
 ## Built
 
-Since 2026-12-23: Normal, for one player.
+Normal since 2026-12-23, Hard and giving the blood yourself since 2026-12-24, for one player.
 
-- **The town's relic** stands in a chamber of its own behind the delvers' house ([`town.md`](town.md#the-delvers-house)), set apart and well kept, because being made again is nothing anyone wants. Everyone is linked to it from the start; giving it the drop of blood waits for the first minutes of the game to be told.
+- **A world's mode** is asked when it is made ([`inventory_and_ui.md`](inventory_and_ui.md#the-shelf-of-worlds)), and never again. Every world from before is Normal, and everybody in it has given their blood already.
+- **In Hard** no blood relic is about: the stone in the house's chamber has the oldest helmet on it instead, the store sells none, none lies in the abyss, and neither the boards nor the people speak of one.
+- **Dead for good.** The view goes outside the body and it falls, as in Normal. There is no map to choose from: it gets dark, a chisel taps, and somebody else sits in the delvers' house ([`first_minutes.md`](first_minutes.md#the-next-one)). They have the helmet
+  and an empty bag, no augments, nothing hurt, and an empty book. The town has nothing against them. What the hall holds in savings and has bought, chests, bases and the ledger are as they were.
+- **The old body** lies where it fell, for good, with everything and the book. Looked at, it says "NAME's book" with E: reading it gives the new one all the old one knew, and what they wrote, in their hand.
+- **The Wall of Names** has the names of a world's own dead cut into it, twenty at most to be read. Each delver is called something, out of 55 names; nobody asks a player for one.
+
+- **The town's relic** stands in a chamber of its own behind the delvers' house ([`town.md`](town.md#the-delvers-house)), set apart and well kept, because being made again is nothing anyone wants. Nobody is linked to it until they give it a drop of blood (E): one hand pricks the other and the stone drinks it.
 - **Dying.** The view goes outside the body, which falls over and stays with everything: hands, hooks, bag, coins and what was worn over the augments. Then the abyss is shown cut open, lit only where you have been, with
   a drop at every place you can wake, how deep each is, and where the body lies. You choose one and the view falls to it.
 - **Being made** takes five seconds: the body grows cube by cube from the heart outwards, inside the relic, and steps out with the helmet, an empty bag, the augments and nothing hurt.
 - **A portable relic** is set down with a right click, given a drop of blood with E, and roots in 20 minutes of play, wherever it stands: in a base or not, watched or not. Its legs sink into the ground as it does. Only then is it a
   drop on the map. Taken up, or if the ground under it goes, it sleeps and has to root again; the blood stays in it. The hall's store has one a day ([`economy.md`](economy.md#built)).
-- **The master book** lies in the delvers' house ([`knowledge.md`](knowledge.md#built)). In Normal nobody loses their own, so it is of use once there are friends, or Hard; and at the start, for what earlier delvers left in it.
+- **The master book** lies in the delvers' house ([`knowledge.md`](knowledge.md#built)). In Normal nobody loses their own, so it is of use at the start, for what earlier delvers left in it, to whoever comes after somebody who is dead for good, and once there are friends.
 - **The body waits** for good, however many there are. Looked at, it opens like a chest (E), and R takes back all there is room for. Clothes and hooked things go back where they were. Nothing grows over it yet.
 
 ## Open

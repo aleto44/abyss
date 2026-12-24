@@ -27,7 +27,6 @@ public final class Ledger {
             new Says(Journal.TOWN, "Bas", 1, "The lifts stop at the ledges. From there you climb."),
             new Says(Journal.TOWN, "Marit", 2, "Walls, roof, a door that shuts. Rest in there and you mend."),
             new Says(Journal.TOWN, "Bas", 2, "A lamp burning far down is a shelter. A dark doorway isn't."),
-            new Says(Journal.TOWN, "Wendel", 2, "Die, and you wake on the stone behind the arch. Your pack doesn't."),
             new Says(Journal.TOWN, "Tam", 1, "If anybody finds a left boot, it's mine."),
             new Says(Journal.LIGHTS, "Marit", 3, "A blue one won't show how rare it is. Not until you know it."),
             new Says(Journal.LIGHTS, "Wendel", 3, "That hand on the sideboard is mine. It was a blue one."),
@@ -35,11 +34,19 @@ public final class Ledger {
             new Says(Layer.THE_EDGE.name(), "Marit", 4, "It breathes. When it breathes out, be off the rope."),
             new Says(Layer.THE_EDGE.name(), "Tam", 2, "Look under the ledges. Nobody looks under the ledges."));
 
+    /** What becomes of the dead, which isn't the same in every world: nobody is made again in a Hard one. */
+    private static final Says DEAD = new Says(Journal.TOWN, "Wendel", 2, "Bleed once on the stone behind the arch. Die after that, and you wake on it.");
+    private static final Says DEAD_FOR_GOOD = new Says(Journal.TOWN, "Wendel", 2, "Whoever dies down there stays dead. We cut the name in the wall.");
+
     private Ledger() {
     }
 
-    /** Puts in what isn't there yet, and leaves everything else as it is. */
-    public static void begin(Journal ledger) {
+    /**
+     * Puts in what isn't there yet, and leaves everything else as it is.
+     *
+     * @param hard whether nobody is made again in this world
+     */
+    public static void begin(Journal ledger, boolean hard) {
         for (Hint h : Hint.values()) {
             if (h.layer == Layer.SURFACE || h.layer == Layer.THE_EDGE) {
                 ledger.witnessed(h);
@@ -52,5 +59,7 @@ public final class Ledger {
         for (Says s : NOTES) {
             ledger.signed(s.page, s.who, s.nr, s.text);
         }
+        Says dead = hard ? DEAD_FOR_GOOD : DEAD;
+        ledger.signed(dead.page, dead.who, dead.nr, dead.text);
     }
 }

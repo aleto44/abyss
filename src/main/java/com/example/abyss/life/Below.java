@@ -51,6 +51,11 @@ public final class Below {
         near = new Nearby(seed);
     }
 
+    /** The world is put away. */
+    public void close() {
+        near.close();
+    }
+
     /** What moves and can be stood on or is in the way, together with some other moving ground. */
     public MovingGround ground(MovingGround other) {
         return new Decks.Both(other, new Decks(movers));

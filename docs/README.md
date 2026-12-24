@@ -8,6 +8,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`lore.md`](game/lore.md) | The core, the planned layers to −12,900 and how they connect, where artifacts come from, the village and its leader |
 | | [`roadmap.md`](game/roadmap.md) | Where we are, the design workshops still open, and the phases in build order |
 | | [`modes_and_death.md`](game/modes_and_death.md) | The blood relic and coming back, the two modes and what death takes in each, reviving a friend, sharing knowledge |
+| | [`first_minutes.md`](game/first_minutes.md) | How a delver begins: the helmet, who puts it on you, what they tell, and how they take it if you walk out |
 | | [`multiplayer.md`](game/multiplayer.md) | The multiplayer roadmap: what the host decides, what the code needs first, the order to build it |
 | | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and the ideas so far |
 | | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does |
@@ -21,7 +22,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`economy.md`](game/economy.md) | Coins, selling relics at the hall or to the smuggler at the port, and what money buys |
 | | [`balance.md`](game/balance.md) | Tuning prices, how many artifacts there are, how rare and where: the simulator in `balance/`, the goals, and what it says |
 | | [`bases.md`](game/bases.md) | What a base is for, and building one by stretching a frame over the rock and filling it |
-| | [`inventory_and_ui.md`](game/inventory_and_ui.md) | The relic bag and its slots, what is worn and hooked on, diegetic UI |
+| | [`inventory_and_ui.md`](game/inventory_and_ui.md) | The shelf of worlds the game opens with, the relic bag and its slots, what is worn and hooked on, diegetic UI |
 | `engine/` | [`architecture.md`](engine/architecture.md) | How the engine works: frame, packages, data formats, streaming, rendering, distant terrain, player, rules |
 | | [`world_generation.md`](engine/world_generation.md) | The generators: one per layer, what each builds, writing a new one |
 | | [`water.md`](engine/water.md) | Sea, still water, brine and falling water, the pit's waterfalls, and the plan for water that moves |

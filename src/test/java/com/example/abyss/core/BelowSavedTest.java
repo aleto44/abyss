@@ -61,7 +61,7 @@ class BelowSavedTest {
     @Test
     void whatWasOpenedIsSavedWithTheRest() throws IOException {
         PlayMode m = knowing();
-        m.restore(Map.of("below", opened()));
+        m.restore(Map.of("below", opened()), 42);
         assertArrayEquals(opened(), m.keep().get("below"));
     }
 
@@ -70,7 +70,7 @@ class BelowSavedTest {
         Map<String, byte[]> saved = knowing().keep();
         byte[] none = saved.remove("below");
         PlayMode m = knowing();
-        m.restore(saved);
+        m.restore(saved, 42);
         assertArrayEquals(none, m.keep().get("below"));
     }
 
@@ -78,6 +78,6 @@ class BelowSavedTest {
     void untilItIsKnownWhatThereIsNothingIsSavedOfIt() {
         Map<String, byte[]> saved = mode().keep();
         assertFalse(saved.containsKey("below"));
-        mode().restore(saved);
+        mode().restore(saved, 42);
     }
 }

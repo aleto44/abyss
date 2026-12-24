@@ -27,12 +27,19 @@ clock the waves run on. It stands still while the game is shut.
 One gzipped file per world, `.abyss/saves/NAME.abyss` in the home folder: the seed, the age and
 clock, where the player is, the levels of flowing water, the edits, and the models put
 down with M with how long they have lain there, rubble still in the air, and named sections (version 4): `things` (what lies about, was
-set up or taken), `player` (what they carry, wear and know, apart from the world's), `fallen` (bodies), `bases`, `dealings` (what was sold to whom), `book` (the knowledge book and the village's), `town` (who is dead, piles that were upset, chests that were opened, what it thinks of whom) and `below` (the boxes and bags that were opened down there). The seed makes the rest
+set up or taken), `player` (what they carry, wear and know, apart from the world's), `fallen` (bodies), `bases`, `dealings` (what was sold to whom), `book` (the knowledge book and the village's), `town` (who is dead, piles that were upset, chests that were opened, what it thinks of whom) and `below` (the boxes and bags that were opened down there), `delver` (what death takes here, who is down there now, whether the relic has their blood, who is dead for good and their books), `opening` (how far the first minutes
+have got, where the bag is, and how whoever fits the helmets took it) and `bagless`. A section that isn't there leaves things as they are for a world from before it: Normal, linked, with a bag, nothing going on. The seed makes the rest
 again. It is saved every minute, on closing and by `/save`: put together on the main thread,
 written on its own, beside the old file and then swapped in. A save that can't be read, or was made
 with another seed, is renamed `.unreadable-…` and a new world started; it is never written over.
 
-`--world=NAME` picks the world (default `world`). `--pose` runs save nothing unless given one.
+**Several worlds (`core/Worlds`, `core/Start`).** `NAME.about` beside each save says in a few lines of text what it is called, its seed, its mode, when it was made, its age, who is there, how many are dead and whether somebody still sits on the bench (`sits`: the page of its book then waits for the town's people): what the shelf
+shows without opening a save. A save without one is taken in as it is and listed first: it is copied to `saves/as-they-were/` and the copy compared byte for byte before anything else happens, and
+the seed is read out of the save. Tearing a world up deletes its save and its `.about`, never what is in `as-they-were`. `Start` is what runs: the shelf, then an `AbyssGame` for the chosen world, then the shelf
+again. A game is made anew each time and keeps nothing; what is worked out per seed (the island, its water, the town, the great trees) is held in `PerSeed` maps, and that of the last world is let go when another one is gone into (`PerSeed.keepOnly`).
+
+`--world=NAME` goes straight into a world, made with seed 42 if there is none of that name. `--home=DIR` uses another folder than `.abyss` for all of it, and is how to try something without touching one's own worlds.
+`--pose` runs save nothing unless given a world.
 `--capture` with `--world` takes pictures of a saved world without writing to it. Files of versions 1
 to 3 are still read.
 
@@ -125,7 +132,8 @@ at rest within 20 s (`PowersTest`). What broke off above the Gardens falls on th
 workers generate the chunks along its path, with the edits laid over them, and drops them after 5 to 10 s unused; a
 piece whose blocks aren't made yet waits, then catches up. Where it comes to rest it becomes an edit, there when
 the chunk loads and seen from afar. A piece that comes into the loaded world is handed over to it. So a blast
-halfway down the Throat ends up on the Cloud Floor, about a minute later (`FallingRubbleTest`). Rubble is saved
+halfway down the Throat ends up on the Cloud Floor or, what goes down the middle, through the Hollow on the bed of Oceania, a minute or more later
+(`FallingRubbleTest`). Rubble is saved
 in the air; chips and dust aren't, and are gone once out of the loaded world.
 
 `DebrisRenderer` draws the cubes instanced with their material's surface pattern, a texel the size it is on a

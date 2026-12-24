@@ -41,7 +41,7 @@ In a chunk, a block can be finer than a block: `FINE`, 4 × 4 × 4 cubes a quart
 with a material each (see [`architecture.md`](architecture.md#data)). While a chunk is generated
 its `FineGrid` is the thread's active one (`FineGrid.active()`), so stamps reach it without
 passing it along. Distant terrain has the same for what `block` makes `FINE`: cubes a quarter of a *voxel*
-wide, from `fineCube` with the stride (the Throat's nets and the Hollow's shelf fungi use it; `stamp`s don't).
+wide, from `fineCube` with the stride (the Throat's nets and the Hollow's fungus use it; `stamp`s don't).
 
 - `GridGenerator.block` may return `FINE` for a block only partly filled; `fineCube(col, x, y, z)`
   is then asked for each of its cubes, at the cube's centre. At a stride above 1 a `FINE` answer
@@ -564,16 +564,21 @@ mushrooms: the Cloud Floor, the Splinters and the dome.
   (±1.5, 3 round, 9 long), split along it in places, weathered bare with bark in scraps and
   moss in patches. Its great roots, tunnels, limbs and crown are
   `RootedForest`'s (the mother tree, above).
-- Inside: bracket fungus in clusters, as it grows in rotten wood. Every 45–220 blocks (mostly
-  close, now and then a long bare stretch) a cluster of 3–8 brackets: one big one reaching
-  1.05–1.45 × the hollow's radius across it, the rest smaller (0.12–0.57 ×) bunched round and
-  under it. Each cluster is roughly opposite the last, so there is no straight view (or fall)
-  from one layer into the next. A bracket is a half-ellipse in plan, its top domed and sloping
-  to the lip, `STEM` underneath and at the lip, `OCHRE`/`ROTWOOD`/`FUNGUS` in zones on top.
-  Clusters stay 45 clear of the layer boundaries.
-- Mushrooms: 60% of brackets over 25 in reach carry a clump of 3–12 stalked mushrooms
-  (`FineShapes.mushroom`, `CAP` or `MUSHROOM`) part way out on top, one big and the rest
-  smaller, bunched (stride 2 and finer).
+- Inside: small bracket fungus on the wood (`WallFungus`), as it grows up a dead trunk: thin pale fans, most 1–3 blocks
+  wide, drawn in quarter-block cubes, one over the other in uneven stacks. The stacks stand bunched in colonies (3D noise,
+  1/75) with strays round them and bare stretches between; the minerals' streaks give way to them. There are too many to keep:
+  the wall is cut into cells by angle and height, each stack is picked by its cell's hash, and an instance keeps the
+  cells asked for last. Each bracket sits on the wall's real blocks (`HollowTree.face`), and none grows over a hole.
+- Among them larger ones, the shelves (`HollowTree.brackets`): every 5–95 blocks of height (mostly close) a tier of 5–12, on the
+  thickest colony of five places tried. One reaches 22–42 out (one in eight 20 more), the rest 3.5–30, most of them small; a quarter more in the
+  trunk, which is wider. The middle stays open all the way down: a drop into the dark, by Alex's choice, and past it
+  shelves to land on. In plan half an ellipse with a wavy rim, the top drooping to a thin lip, in raised rings of `STEM`,
+  `FUNGUS` and `ROTWOOD`, dark or green by the wall. Tiers stay 45 clear of the layer boundaries.
+  Bracket camp and the tunnel's abandoned places stand on them, going by their shape alone (`HollowTree.shelves`).
+- Mushrooms: 70% of shelves over 11 in reach carry a clump of 2–10 small stalked ones (`FineShapes.mushroom`, `CAP`,
+  at most 1 in radius), stride 2 and finer.
+- From afar both are `FINE` up to 8-block voxels, at least a quarter voxel thick. The mineral bands can't be drawn in voxels
+  of 4 and up: there each voxel is `OCHRE` or `SALT` by hash, as often as in the bands.
 
 ## The Upside-Down Forest and Oceania (`world/gen/dome`)
 

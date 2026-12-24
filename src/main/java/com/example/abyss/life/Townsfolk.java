@@ -338,10 +338,12 @@ final class Townsfolk {
         cast.round("delver", Looks.delver(cast.dice(), 3), List.of(in(b, 23.5, 40, 8, 40, Doing.SIT, null, 1e3)));
         cast.round("delver", Looks.delver(cast.dice(), 1), List.of(in(b, 18, 28.5, 18, 40, Doing.SIT, null, cast.about(70)), in(b, 28, 18, 28, 10, Doing.READ, null, 12), stroll(false, 10)));
         cast.round("delver", Looks.delver(cast.dice(), 2), List.of(in(b, 74.5, 30, 81, 30, Doing.SIT, null, 1e3)));
-        cast.round("delver", Looks.delver(cast.dice(), 0), List.of(in(b, 88.5, 37, 81, 37, Doing.SIT, null, cast.about(50)), in(b, 97, 28, 104, 28, Doing.READ, null, 14), in(b, 83, 16.5, 83, 10, Doing.READ, null, 11)));
+        cast.round("delver", Looks.delver(cast.dice(), 0), List.of(in(b, 88.5, 27, 81, 27, Doing.SIT, null, cast.about(50)), in(b, 97, 28, 104, 28, Doing.READ, null, 14), in(b, 83, 16.5, 83, 10, Doing.READ, null, 11)));
         cast.round("delver", Looks.delver(cast.dice(), 4), List.of(in(b, 37, 24, 60, 24, Doing.LEAN, null, cast.about(80)), in(b, 40, 58, 20, 58, Doing.STAND, null, cast.about(40))));
         cast.round("delver", Looks.delver(cast.dice(), 0), List.of(in(b, 55.5, 63, 55.5, 85, Doing.PRAY, null, cast.about(24)), in(b, 78, 62, 78, 70, Doing.READ, null, 12), stroll(false, 8), shoppingOr(12)));
         cast.round("delver", Looks.delver(cast.dice(), 2), List.of(in(b, 18, 4.5, 18, -20, Doing.SIT, null, cast.about(80)), stroll(false, 12)));
+        // Sees to the helmets, at the end of the long table, and to whoever gets one ({@link Fitter}).
+        cast.round(Fitter.ROLE, Looks.fitter(), List.of(in(b, 81, 48.5, 81, 40, Doing.SCRUB, null, 1e3)));
     }
 
     // ------------------------------------------------------------------ the port

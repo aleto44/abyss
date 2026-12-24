@@ -58,14 +58,14 @@ class PlayModeTest {
         a.play.own.been(-1000);
         Map<String, byte[]> saved = a.keep();
         PlayMode b = mode();
-        b.restore(saved);
+        b.restore(saved, 42);
         assertEquals(List.of(Hint.EDGE_FALLS), b.play.book.hints(Layer.THE_EDGE));
         assertEquals(1, b.play.book.notes("THE_EDGE").size());
         assertEquals(List.of(Kind.HEARTWOOD), b.play.master.artifacts());
         // From before there was a book.
         saved.remove("book");
         PlayMode c = mode();
-        c.restore(saved);
+        c.restore(saved, 42);
         assertEquals(List.of(Kind.JOINT_PICK), c.play.book.artifacts());
         assertTrue(c.play.book.hints(Layer.THE_EDGE).isEmpty());
         assertEquals(java.util.Set.of(Layer.forY(-1000)), c.play.book.layers());

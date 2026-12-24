@@ -35,6 +35,12 @@ final class WakeView {
 
     private final GlyphLayout layout = new GlyphLayout();
     private Texture drawn;
+
+    void dispose() {
+        if (drawn != null) {
+            drawn.dispose();
+        }
+    }
     private String of = "";
     private int cols;
     private int rows;

@@ -101,6 +101,13 @@ public enum Sound {
     /** A blow on a block that holds. */
     STRIKE(event(0.2, 0.45f, 32), hit(240, 900, 3200, 0.5f, 0.025)),
 
+    // ---- The delvers' house: a helmet put on, seen to and let go of; a drop of blood; a name cut into stone.
+    HELMET_ON(event(0.9, 0.55f, 14), all(s -> s.fade(s.noise(140, 900), 0.16, 0.12), hit(130, 260, 1500, 0.5f, 0.06))),
+    HELMET_RING(event(0.35, 0.40f, 14), all(ring(0.045, 610, 930), hit(260, 700, 2600, 0.3f, 0.015))),
+    HELMET_TAP(event(0.3, 0.45f, 16), ring(0.06, 410, 655)),
+    DROP(event(0.5, 0.40f, 14), all(notes(2, 420, 760, 1.5, 0.09, 0.6f), hit(180, 300, 1200, 0.3f, 0.03))),
+    CHISEL(event(0.3, 0.45f, 40), all(ring(0.03, 1180, 1790), bursts(5, 1400, 3400, 0.02, 0.4f))),
+
     // ---- The town.
     TOWN_MURMUR(from(0.35f, 14, 110), all(air(250, 800, 0.35f, 0.42), notes(44, 170, 330, 0.9, 0.24, 0.5f))),
     TOWN_VOICE(event(0.6, 0.30f, 22), notes(4, 180, 300, 0.85, 0.13, 1)),

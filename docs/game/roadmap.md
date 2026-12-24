@@ -12,11 +12,11 @@ Phases in dependency order: each builds on the one before. The game it builds to
 | 1 Rendering | Done: greedy meshing, per-layer haze and light, frustum and cave culling, distant terrain to 8 km, the shaft's light, glow and veil, caves dark by how closed in they are, glowing lava and core, shadows |
 | 2 Player | Done: movement, collision, stepping up single blocks, gravity for the player and models, flying (double tap Space), head bob, the delver's body in third person and down your own arms, mining and placing. Falls hurt |
 | Design workshops | Settled: destruction and regrowth, characters and models, what death takes and how you come back ([`modes_and_death.md`](modes_and_death.md)), the bag ([`inventory_and_ui.md`](inventory_and_ui.md)), no eating or drinking, bases ([`bases.md`](bases.md)), money and trade ([`economy.md`](economy.md)), pace ([`concept.md`](concept.md#how-long-things-take)), the knowledge book ([`knowledge.md`](knowledge.md)). Started: artifacts, ecology, the town. Not started: the bottom |
-| 3 Inventory | Started: the bag as a grid of slots, hooks, clothes, things that lie about and are carried, chests and tables. Left: the helmet and bag as the first gift, clothes and tools the design has added since. Bases: built ([`bases.md`](bases.md#built)), waiting to be tried by hand |
+| 3 Inventory | Started: the bag as a grid of slots, hooks, clothes, things that lie about and are carried, chests and tables. The helmet and the bag are the first gift ([`first_minutes.md`](first_minutes.md)). Left: clothes and tools the design has added since. Bases: built ([`bases.md`](bases.md#built)), waiting to be tried by hand |
 | 4 The village | Started: talking, trading out of the town's real piles, the leader on his throne and what is behind the curtain, selling to him, the hall's store and savings, the smuggler, their trust and their contact ([`economy.md`](economy.md#built)). Left: prices tuned by playing |
 | 7 Artifacts | Started: all twenty kept artifacts can be found, carried, sold and seen on the body; nineteen do what they say. Left: the Early Map |
 | The town's answer | Built: health and fighting, theft and witnesses, guards, a town that gives in to the far too strong, buildings put back by hand ([`town.md`](town.md#crossing-the-town)) |
-| 5 Death | Started: injuries by part of the body, heat and air, the body left behind, the town's relic and choosing where to wake. Portable relics root and are woken at. The game begins in the delvers' house. Left: Hard, the first minutes of the game |
+| 5 Death | Started: injuries by part of the body, heat and air, the body left behind, the town's relic and choosing where to wake. Portable relics root and are woken at. Normal and Hard, chosen when a world is made. The game begins in the delvers' house, with a helmet put on you ([`first_minutes.md`](first_minutes.md)). Left: a relic shared by a group, the layer growing over a body |
 | 6 The knowledge book | Started: the book with its drawings, pages and notes, pairs, the layers' creatures, what goes into it when, and the master ledger in the delvers' house ([`knowledge.md`](knowledge.md#built)). Left: sharing with friends |
 | 8 onward | Not started |
 
@@ -42,6 +42,7 @@ design doc (or a section of one) in `docs/game/`.
 ## Phase 0 – Foundation (what's left)
 - Things that change over time: the breath's clock and the wind are built ([`../engine/air.md`](../engine/air.md)), and so are the tide, the whirlpool slackening before an eruption, the eruption's steam and geyser, swimming and water that flows where the player digs ([`../engine/water.md`](../engine/water.md)). The eruption pushes the player, but doesn't harm anything yet.
 - Tuning how many artifacts there are, and how rare, at each depth (`item/Finds`).
+- Worlds: built. Any number of them, each with its own seed, mode and save, on the shelf the game opens with ([`inventory_and_ui.md`](inventory_and_ui.md#the-shelf-of-worlds)).
 - Persistence: the seed, the world's age, the player's place and every edit are saved ([`../engine/regrowth.md`](../engine/regrowth.md)). What people and players did and own is saved too.
 - Regrowth: each layer growing back over edited cells and burying what lies there, worked out from elapsed world time when a chunk loads ([`destruction_and_regrowth.md`](destruction_and_regrowth.md)). Built, with the five destructive powers behind `/power` ([`../engine/regrowth.md`](../engine/regrowth.md)). Left: tuning the speeds, and burying gear and corpses.
 
@@ -53,7 +54,7 @@ design doc (or a section of one) in `docs/game/`.
 
 ## Phase 3 – Inventory & Survival
 - Built: the bag's grid of slots, what is worn over the augments and what hangs on the hooks, on the player too ([`inventory_and_ui.md`](inventory_and_ui.md#built)).
-- The start of the game: being given the helmet and the bag, and what they do.
+- Built: the start of the game, being given the helmet and the bag, and what they do ([`first_minutes.md`](first_minutes.md)).
 - Built: bases ([`bases.md`](bases.md#built)): beams, fills, doors, windows, ladders, lifts, chests, shelves, lamps and banners out of the material pouch, resting there, and layers growing over them.
 - Milestone: A delver who comes up with a full bag and has had to choose what to leave behind.
 
@@ -67,11 +68,10 @@ design doc (or a section of one) in `docs/game/`.
 
 ## Phase 5 – Death, Corpses & Respawn
 - Built: Normal, the body that stays with all you had, the relic in the town, being made again and the map to choose where ([`modes_and_death.md`](modes_and_death.md#built)).
-- Hard, and choosing a mode ([`modes_and_death.md`](modes_and_death.md)).
-- Built: portable relics for camps, and the relic's chamber in the delvers' house, where the game begins. Left: the drop of blood in the first minutes ([`modes_and_death.md`](modes_and_death.md#the-blood-relic)).
+- Built: Hard, and choosing a mode when a world is made: a new delver in the same world, who can fetch the old one's things and knowledge book, and the dead one's name on the Wall of Names.
+- Built: portable relics for camps, the relic's chamber in the delvers' house, where the game begins, and the drop of blood as one's own act.
 - One relic shared by a group: giving it blood while a friend holds it.
 - The layer growing over a body.
-- Hard: a new delver in the same world, who can fetch the old one's things and knowledge book.
 - Milestone: Die deep, wake at a camp of your own, and fetch your things.
 
 ## Phase 6 – The Knowledge Book

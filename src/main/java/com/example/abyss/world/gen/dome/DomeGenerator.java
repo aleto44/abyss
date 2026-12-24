@@ -247,7 +247,8 @@ public final class DomeGenerator extends GridGenerator {
                 }
                 return fungus.GetNoise(x, z) > 0.55f ? VoxelType.MUSHROOM : VoxelType.SAND;
             }
-            return d < 5f && stride <= 2 ? VoxelType.DIRT : VoxelType.BASALT;
+            // From afar a voxel of it under the skin, or steep slopes would show basalt.
+            return d < (stride <= 2 ? 5f : 2f * stride) ? VoxelType.DIRT : VoxelType.BASALT;
         }
         if (y <= colSurface[col]) {
             if (y < colHalo[col]) {
