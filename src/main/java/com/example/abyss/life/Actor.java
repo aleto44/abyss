@@ -190,6 +190,135 @@ final class Actor extends Pose {
         return ease(foot == 0 ? into * 1.7f : into * 1.7f - 0.7f);
     }
 
+    private final float[] blade = new float[Swing.SIZE];
+    /** Which way over they fall: to their left from backwards, radians. */
+    private float fallsTo;
+
+    /** With all of their body, from the feet up. */
+    private void swings(Stance s, Stance.Way way) {
+        s.swing.pose(s.alpha, blade);
+        float k = blade[Swing.SHARE];
+        boolean foot = way == Stance.Way.FOOT;
+        // Aimed low they go for it with their back and their knees, and not with the arm alone.
+        float low = -s.aims;
+        toward(right, blade[Swing.HAND], blade[Swing.HAND + 1] - 9 * low, blade[Swing.HAND + 2] - 1.5f * Math.abs(low), k);
+        if (!s.leftHeld) {
+            toward(left, blade[Swing.OTHER], blade[Swing.OTHER + 1], blade[Swing.OTHER + 2], 0.85f * k);
+        }
+        twist += (blade[Swing.TWIST] - twist) * k;
+        bend += (blade[Swing.BEND] + 0.45f * Math.max(0, low)) * k;
+        lean += blade[Swing.LEAN] * k;
+        nod -= 0.5f * blade[Swing.BEND] * k;
+        look -= 0.8f * blade[Swing.TWIST] * k; // the eyes stay on it
+        if (foot) {
+            hipTurn += blade[Swing.HIPS] * k;
+            look -= 0.8f * blade[Swing.HIPS] * k;
+            float still = s.motion.goes() ? 0.35f : 1;
+            swayZ += blade[Swing.AHEAD] * k * still;
+            drop += (blade[Swing.DROP] + 5 * Math.max(0, low)) * k;
+            if (!s.motion.goes()) {
+                float step = blade[Swing.STEP] / 7.5f;
+                footL[2] += blade[Swing.STEP] * k;
+                footL[1] += 2.2f * sin(Math.PI * Math.clamp(step, 0f, 1f)) * k;
+                footR[2] -= 3 * k * step;
+                reach(1, 1);
+            }
+        }
+    }
+
+    /** What a blow just did to them: the part it met goes with it, and the rest follows; and they hold on to what hurts. */
+    private void suffers(Stance s) {
+        if (s.clutch > 0 && s.clutches != null && s.fallen < 0.2f) {
+            switch (s.clutches) {
+                case RIGHT_ARM -> {
+                    toward(right, -8.4f, 33, 5.5f, s.clutch);
+                    toward(left, -5.6f, 35.5f, 8.2f, s.clutch);
+                }
+                case LEFT_ARM -> {
+                    toward(left, 8.4f, 33, 5.5f, s.clutch);
+                    toward(right, 5.6f, 35.5f, 8.2f, s.clutch);
+                }
+                case BODY -> {
+                    toward(left, 1.5f, 36, 7, s.clutch);
+                    bend += 0.2f * s.clutch;
+                }
+                case HEAD -> toward(left, 3.5f, 52, 6, s.clutch);
+                default -> {
+                }
+            }
+        }
+        if (s.limp) {
+            float k = Math.min(1, s.fallen * 1.6f);
+            toward(this.left, 13.5f, 43, -3, 0.9f * k);
+            toward(right, -12.5f, 34, -3, 0.9f * k);
+        }
+        if (s.jolted == null || s.jolt > 1.2f) {
+            return;
+        }
+        float e = s.joltBy * Math.min(1, s.jolt * 22) * (float) Math.exp(-5.2f * Math.max(0, s.jolt - 0.05f));
+        float left = s.joltLeft * e;
+        float ahead = s.joltAhead * e;
+        swayX += 2.6f * left;
+        swayZ += 2.6f * ahead;
+        switch (s.jolted) {
+            case HEAD -> {
+                look += 1.05f * left;
+                nod += 0.8f * ahead;
+                twist += 0.4f * left;
+                bend += 0.2f * ahead;
+                lean -= 0.18f * left;
+            }
+            case BODY -> {
+                bend += 0.42f * ahead + 0.16f * e;
+                lean -= 0.34f * left;
+                twist += 0.4f * left;
+                nod += 0.3f * e;
+                drop += 2.4f * e;
+            }
+            case LEFT_ARM -> {
+                twist += -0.7f * ahead + 0.3f * left;
+                lean -= 0.12f * left;
+                toward(this.left, this.left[0] + 7 * left, this.left[1] + 7 * e, this.left[2] + 9 * ahead, 1);
+            }
+            case RIGHT_ARM -> {
+                twist += 0.7f * ahead + 0.3f * left;
+                lean -= 0.12f * left;
+                toward(right, right[0] + 7 * left, right[1] + 7 * e, right[2] + 9 * ahead, 1);
+            }
+            case LEFT_LEG, RIGHT_LEG -> {
+                float side = s.jolted == com.example.abyss.item.Injuries.Part.LEFT_LEG ? 1 : -1;
+                drop += 6.5f * e;
+                bend += 0.4f * e;
+                lean -= side * 0.26f * e;
+                float[] f = side > 0 ? footL : footR;
+                f[0] += 3 * left;
+                f[2] += 5 * ahead;
+            }
+        }
+        // Nobody is thrown further than their legs are long.
+        if (s.fallen == 0 && s.down == 0 && s.way == Stance.Way.FOOT) {
+            reach(1, 1);
+        }
+    }
+
+    /** Down on the ground, a leg out before them: they push themselves away backwards, with their hands and the foot they have. */
+    private void sits(Stance s) {
+        float k = s.down;
+        float push = Math.min(1, s.pace * 3);
+        float c = sin(s.step);
+        settles |= k > 0.4f;
+        boolean leftGone = s.clutches == com.example.abyss.item.Injuries.Part.LEFT_LEG;
+        drop = mix(drop, 22.6f, k);
+        bend = mix(bend, -0.3f - 0.06f * c * push, k);
+        twist = mix(twist, 0.12f * c * push, k);
+        nod += 0.35f * k;
+        toward(leftGone ? footR : footL, leftGone ? -4.6f : 4.6f, 3 + 1.2f * Math.max(0, c) * push, 17.5f - 3 * c * push, k);
+        toward(leftGone ? footL : footR, leftGone ? 5 : -5, 7.5f + sin(s.t * 9) * 0.4f, 21, k);
+        // One hand behind them on the ground, the other at the leg.
+        toward(leftGone ? right : left, leftGone ? -11.5f : 11.5f, 25, -9 + 2.5f * c * push, k);
+        toward(leftGone ? left : right, leftGone ? 5.5f : -5.5f, 30.5f, 12.5f, k);
+    }
+
     /** As {@link #pose}, for somebody who moves by themselves. */
     void free(Look look, float x, float y, float z, Stance s) {
         settles = s.way == Stance.Way.COWER || s.way == Stance.Way.ROLL || s.seat > 0.35f;
@@ -242,6 +371,9 @@ final class Actor extends Pose {
             twist -= 0.35f * back - 0.18f * (1 - back) * (1 - after);
             bend += 0.16f * (1 - back) * (1 - after);
         }
+        if (s.swing != null && s.swing.on()) {
+            swings(s, way);
+        }
         if (s.chest > 0) {
             toward(right, -1, 38, 7, s.chest);
             toward(left, 3, 38, 7, s.chest);
@@ -292,10 +424,13 @@ final class Actor extends Pose {
         if (load == null && s.rightHeld) {
             set(right, -1.6f, 36, 6.6f);
         }
+        if (s.down > 0) {
+            sits(s);
+        }
         if (s.tends > 0 && s.tended != null) {
             tends(s);
         }
-        if (s.shiver > 0.2f && s.tends == 0 && way == Stance.Way.FOOT && s.hand == null && s.blow < 0 && s.chest + s.close + s.reach == 0 && s.doing == null && s.seat == 0) {
+        if (s.shiver > 0.2f && s.tends == 0 && s.down == 0 && way == Stance.Way.FOOT && s.hand == null && s.blow < 0 && s.chest + s.close + s.reach == 0 && s.doing == null && s.seat == 0) {
             // Arms about themselves, and bent over them.
             float hugs = Math.min(1, (s.shiver - 0.2f) * 2.5f) * (s.motion.goes() ? 0.6f : 1);
             if (!s.leftHeld) {
@@ -308,6 +443,7 @@ final class Actor extends Pose {
             nod += 0.16f * hugs;
         }
         s.motion.blend(this, s);
+        suffers(s);
         if (s.shiver > 0) {
             for (int k = 0; k < 3; k++) {
                 left[k] += 0.75f * s.shiver * Stance.tremble(s.t, k);
@@ -317,9 +453,10 @@ final class Actor extends Pose {
             lean += 0.012f * s.shiver * Stance.tremble(s.t, 11);
         }
         fallen = s.fallen;
+        fallsTo = s.over;
         over = way == Stance.Way.ROLL && !s.stumbles ? 2 * (float) Math.PI * ease(Math.clamp((s.rolled - 0.06f) / 0.76f, 0f, 1f)) : 0;
         solve(look, x, y, z, s.yaw);
-        fallen = over = 0;
+        fallen = over = fallsTo = 0;
         hold(look, null);
     }
 
@@ -976,7 +1113,8 @@ final class Actor extends Pose {
         }
         if (fallen > 0) {
             // Over backwards, down to lie on the ground.
-            body.move(0, 28 - drop - (24 - drop) * fallen, 0).pitch(-fallen * 1.5f).move(0, drop - 28, 0);
+            float aside = Math.abs(sin(fallsTo));
+            body.move(0, 28 - drop - (24 - 3.5f * aside - drop) * fallen, 0).turn(fallsTo).pitch(-fallen * 1.5f).turn(-fallsTo).move(0, drop - 28, 0);
         }
         boolean askew = hipTurn != 0 || hipRoll != 0 || hipPitch != 0;
         Affine root = at[HIPS].set(body).move(swayX, 28 - drop, swayZ);

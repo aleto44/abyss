@@ -7,9 +7,12 @@ import com.example.abyss.entity.Body;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.item.Bag;
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Cut;
+import com.example.abyss.life.Touch;
 import com.example.abyss.life.Doors;
 import com.example.abyss.life.Folk;
 import com.example.abyss.life.Heap;
@@ -823,6 +826,198 @@ class TownTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         play.writeTown(new DataOutputStream(out));
         return out.toByteArray();
+    }
+
+    /** Somebody to practise on, before them, whose left side is at their right hand. */
+    private Person partner() {
+        if (town.sparring() == null) {
+            double[] field = life.whereIs("farmer", 0, folk.time());
+            go(field[0], field[1], field[2], field[0] + 1, field[2]);
+            run(0.5);
+            double[] site = {player.x, player.y, player.z};
+            boolean came = false;
+            for (int k = 0; k < 40 && !came; k++) {
+                go(site[0] + Math.cos(k * 0.8) * k * 0.6, site[1], site[2] + Math.sin(k * 0.8) * k * 0.6, site[0], site[2]);
+                double y = com.example.abyss.life.Footing.ground(world, player.x, player.y, player.z, 2, 4);
+                if (!Double.isNaN(y)) {
+                    player.y = y;
+                    came = play.spar("person", false) == null;
+                }
+            }
+            assertTrue(came, "nobody came");
+        } else {
+            assertNull(play.spar("person", false));
+        }
+        return town.sparring();
+    }
+
+    /** A blow at a height on somebody, so far to their left. */
+    private com.example.abyss.life.Cut cuts(Person p, double left, double up, boolean heavy, boolean stab) {
+        double lx = Math.sin(p.yaw());
+        double lz = -Math.cos(p.yaw());
+        float dx = (float) -Math.cos(p.yaw());
+        float dz = (float) -Math.sin(p.yaw());
+        double x = p.x() + lx * left - dx * 1.5;
+        double y = p.y() + up;
+        double z = p.z() + lz * left - dz * 1.5;
+        com.example.abyss.life.Touch.Spot at = folk.touch(p, x, y, z, dx, 0, dz, 3);
+        assertNotNull(at, "nothing there");
+        float[] looks = {dx, 0, dz};
+        com.example.abyss.life.Cut c = new com.example.abyss.life.Cut(Kind.SWORD, heavy, stab, 1, stab ? looks : new float[]{(float) lx, 0, (float) lz}, looks,
+                x + dx * at.far(), y, z + dz * at.far(), at, play.blade.strewn);
+        folk.cut(town, p, c);
+        return c;
+    }
+
+    @Test
+    @Order(9)
+    void aBladeDoesToSomebodyWhatItWouldWhereItGoes() {
+        Person p = partner();
+        assertFalse(cuts(p, 0.13, 0.3, false, false).severed, "a quick one only cuts");
+        assertTrue(p.wound(Injuries.Part.LEFT_LEG) > 0);
+        assertTrue(cuts(p, 0.13, 0.3, true, false).severed, "a heavy one goes through");
+        assertEquals(3, p.wound(Injuries.Part.LEFT_LEG));
+        assertFalse(p.dead(), "nobody falls dead of a leg");
+        assertEquals(0, p.wound(Injuries.Part.RIGHT_LEG));
+
+        p = partner();
+        assertEquals(0, p.wound(Injuries.Part.LEFT_LEG), "somebody fresh");
+        for (int i = 0; i < 6; i++) {
+            assertFalse(cuts(p, 0.13, 0.3, true, true).severed, "a stab goes in, not through");
+        }
+        assertFalse(p.dead());
+
+        p = partner();
+        for (int i = 0; i < 6 && !p.dead(); i++) {
+            cuts(p, 0, 1.1, true, false);
+        }
+        assertTrue(p.dead(), "but of the body they do");
+        partner();
+        play.spar("none", false);
+        assertNull(town.sparring());
+    }
+
+    @Test
+    @Order(9)
+    void theSwordGoesWhereTheMouseDoes() {
+        Person p = partner();
+        assertEquals(Kind.SWORD, play.own.hand.kind());
+        float yaw = player.yaw;
+        player.pitch = -18; // at their chest
+        float before = town.standing().anger();
+        for (int blow = 0; blow < 2; blow++) {
+            for (int i = 0; i < 60; i++) {
+                frame(0);
+            }
+            player.yaw = yaw + 3;
+            for (int i = 0; i < 40; i++) {
+                frame(i < 3 || i > 12 ? 0 : -1.2f);
+                if (i == 5) {
+                    play.press(true);
+                } else if (i == 8) {
+                    play.press(false);
+                }
+                if (play.blade.swing().cuts()) {
+                    assertFalse(play.blade.swing().stabs());
+                }
+            }
+        }
+        assertTrue(p.health() < 1 && java.util.Arrays.stream(Injuries.Part.values()).anyMatch(q -> p.wound(q) > 0), "it met them");
+        assertEquals(before, town.standing().anger(), 1e-3f, "they came for this");
+        play.spar("none", false);
+    }
+
+    /** A blow with anything on one place of somebody, as {@link Touch} would have it. */
+    private Cut lands(Person p, Kind with, int joint, float[] at, boolean heavy) {
+        folk.touch(p, p.x() - 1.5, p.y() + 1, p.z(), 1, 0, 0, 3); // so that it is known how they stand
+        Cut c = new Cut(with, heavy, false, 1, new float[]{1, 0, 0}, new float[]{0, 0, 1}, p.x(), p.y() + 1, p.z(), new Touch.Spot(joint, 1, at[0], at[1], at[2]), play.blade.strewn);
+        folk.cut(town, p, c);
+        return c;
+    }
+
+    private static final int NECK = 2, WAIST = 1, SHOULDER_L = 3, KNEE_R = 10;
+
+    @Test
+    @Order(9)
+    void platesThrowABladeBackAndCoverOnlyWhatTheyCover() {
+        partner();
+        assertNull(play.spar("guard", false));
+        Person p = town.sparring();
+        assertTrue(p.guard() >= 1, "in plates");
+        float before = p.health();
+        assertTrue(lands(p, Kind.SWORD, WAIST, new float[]{0, 38, 5}, true).glanced);
+        assertTrue(before - p.health() < 0.1f, "hardly felt");
+        assertEquals(0, p.wound(Injuries.Part.BODY));
+        assertFalse(lands(p, Kind.HAMMER, WAIST, new float[]{0, 38, 5}, false).glanced, "weight goes through");
+        assertTrue(p.health() < before - 0.1f);
+        Cut leg = lands(p, Kind.SWORD, KNEE_R, new float[]{-3, 9, 1}, false);
+        assertFalse(leg.glanced, "the legs are bare");
+        assertTrue(p.wound(Injuries.Part.RIGHT_LEG) > 0);
+        play.spar("none", false);
+    }
+
+    @Test
+    @Order(9)
+    void aBlowStopsAtTheWeaponInItsWay() {
+        Person p = partner();
+        for (Kind k : new Kind[]{Kind.SWORD, Kind.AXE, Kind.SPEAR, Kind.HAMMER}) {
+            p = partner();
+            play.own.hand = new com.example.abyss.item.Item(k);
+            double[] steel = folk.steel(p);
+            assertNotNull(steel, "they hold a sword out");
+            double x = (steel[0] + steel[3]) / 2;
+            double y = (steel[1] + steel[4]) / 2;
+            double z = (steel[2] + steel[5]) / 2;
+            double dx = p.x() - player.x;
+            double dz = p.z() - player.z;
+            double n = Math.hypot(dx, dz);
+            Town.Clash c = town.clash(x - dx / n, y, z - dz / n, (float) (dx / n), 0, (float) (dz / n), 3, 0.09);
+            assertNotNull(c, "in the way of a " + k);
+            assertEquals(1, c.far(), 0.15);
+            assertNull(town.clash(x - dx / n, y + 0.5, z - dz / n, (float) (dx / n), 0, (float) (dz / n), 3, 0.09), "over it there is nothing");
+        }
+        float before = p.health();
+        town.parried(p, 1, 0, true);
+        assertEquals(before, p.health(), 1e-6f, "that doesn't hurt");
+        // And theirs at what the player holds.
+        player.pitch = 0;
+        play.own.hand = new com.example.abyss.item.Item(Kind.SWORD);
+        double[] mine = play.steel();
+        assertNotNull(mine);
+        assertTrue(Math.hypot(mine[3] - player.x, mine[5] - player.z) > 0.6, "held out ahead");
+        play.own.hand = null;
+        assertNull(play.steel(), "bare hands stop nothing");
+        play.spar("none", false);
+    }
+
+    @Test
+    @Order(9)
+    void theDeadComeApart() {
+        Person p = partner();
+        for (int i = 0; i < 9 && !p.dead(); i++) {
+            lands(p, Kind.SWORD, WAIST, new float[]{0, 38, 4}, true);
+        }
+        assertTrue(p.dead());
+        float anger = town.standing().anger();
+        assertTrue(lands(p, Kind.AXE, SHOULDER_L, new float[]{7.5f, 39, 0}, false).severed, "an arm at the shoulder");
+        assertTrue(lands(p, Kind.SWORD, NECK, new float[]{0, 48, 0}, true).severed, "the head");
+        assertEquals(3, p.wound(Injuries.Part.HEAD));
+        assertFalse(lands(p, Kind.HAMMER, KNEE_R, new float[]{-3, 9, 1}, true).severed, "a hammer takes nothing off");
+        assertEquals(2, play.blade.strewn.pieces());
+        assertEquals(anger, town.standing().anger(), 1e-3f);
+        p = partner();
+        assertFalse(p.dead());
+        assertEquals(0, p.wound(Injuries.Part.HEAD), "somebody new, whole");
+        play.spar("none", false);
+    }
+
+    /** One picture and one tick, with the look moved so far to the right. */
+    private void frame(float right) {
+        player.yaw += right;
+        play.looks(TICK);
+        air.tick(TICK);
+        player.tick(world, input, TICK);
+        play.tick(TICK);
     }
 
     @Test

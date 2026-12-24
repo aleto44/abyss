@@ -17,7 +17,7 @@ import java.util.List;
 final class Follower extends Beast {
 
     private static final Figure FIGURE = Bodies.follower();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_FOLLOWER);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_FOLLOWER);
     private static final float[][] SOLES = {{10.6f, 3, 25}, {-10.6f, 3, 25}, {10.6f, 3, -27}, {-10.6f, 3, -27}};
     private static final int[][] COATS = {FIGURE.colours(), FIGURE.dyed(Bodies.PALE, 0xa9a39f, Bodies.PALE2, 0x8b8583, Bodies.PALE3, 0x5f5a5c)};
 
@@ -62,6 +62,23 @@ final class Follower extends Beast {
     @Override
     float wide() {
         return 0.42f;
+    }
+
+    @Override
+    int part(int joint) {
+        return joint >= Bodies.HAND ? LEGS + joint - Bodies.HAND : super.part(joint);
+    }
+
+    @Override
+    int[] hangs(int joint) {
+        int part = part(joint);
+        int hand = Bodies.HAND + part - LEGS;
+        return part < LEGS ? super.hangs(joint) : joint == hand ? new int[]{hand} : holds(joint) == 0 ? new int[]{joint, joint + 1, hand} : new int[]{joint, hand};
+    }
+
+    @Override
+    int holds(int joint) {
+        return joint >= Bodies.HAND ? firstLeg() + (joint - Bodies.HAND) * 2 + 1 : super.holds(joint);
     }
 
     @Override
@@ -552,28 +569,28 @@ final class Follower extends Beast {
             float py = (float) (mix(wasY, y, alpha) - cy);
             float pz = (float) (mix(wasZ, z, alpha) - cz);
             float k = upright;
-            Affine b = RIG.at[0].stand(px, py, pz, (float) turned(wasYaw, yaw, alpha), scale);
+            Affine b = rig.at[0].stand(px, py, pz, (float) turned(wasYaw, yaw, alpha), scale);
             b.move(0, 36 - 4 * k, -6 * k).pitch(-1.42f * k);
             for (int i = 0; i < 4; i++) {
                 float s = i % 2 == 0 ? 1 : -1;
                 float w = (float) Math.sin(climbY * 3.4 + (i == 0 || i == 3 ? 0 : Math.PI));
-                float[] to = RIG.where(0, s * 4, 14, (i < 2 ? 34 : -20) + 11 * w);
-                RIG.reach(Bodies.LEG + i * 2, Bodies.LEG + i * 2 + 1, SOLES[i], to[0], to[1], to[2], s, 0, i < 2 ? -0.6f : 0.4f);
-                RIG.joint(Bodies.HAND + i).pitch(-0.5f);
+                float[] to = rig.where(0, s * 4, 14, (i < 2 ? 34 : -20) + 11 * w);
+                rig.reach(Bodies.LEG + i * 2, Bodies.LEG + i * 2 + 1, SOLES[i], to[0], to[1], to[2], s, 0, i < 2 ? -0.6f : 0.4f);
+                rig.joint(Bodies.HAND + i).pitch(-0.5f);
             }
-            RIG.joint(Bodies.NECK).pitch(-0.2f);
-            RIG.joint(Bodies.HEAD).pitch(0.3f + 0.1f * (float) Math.sin(t * 8)).turn(0.3f * (float) Math.sin(t * 1.3));
-            RIG.joint(Bodies.TAIL);
-            return RIG;
+            rig.joint(Bodies.NECK).pitch(-0.2f);
+            rig.joint(Bodies.HEAD).pitch(0.3f + 0.1f * (float) Math.sin(t * 8)).turn(0.3f * (float) Math.sin(t * 1.3));
+            rig.joint(Bodies.TAIL);
+            return rig;
         }
-        body(RIG, cx, cy, cz, alpha);
+        body(rig, cx, cy, cz, alpha);
         float sniff = down > 0.5f ? 0.07f * (float) Math.sin(t * 13) * (sniffs > 1 ? 0.4f : 1) : 0;
         float sweep = down > 0.5f ? 0.35f * (float) Math.sin(t * 1.9) : 0;
-        RIG.joint(Bodies.NECK).turn(looks * 0.5f + sweep).pitch(down * 0.42f - 0.35f * (1 - down) + (does == Does.SWIPES ? 0.3f : 0));
-        RIG.joint(Bodies.HEAD).turn(looks * 0.4f + sweep * 0.6f).pitch(sniff + (1 - down) * 0.25f - down * 0.25f);
-        RIG.joint(Bodies.TAIL).turn(0.2f * (float) Math.sin(t * 2.2));
+        rig.joint(Bodies.NECK).turn(looks * 0.5f + sweep).pitch(down * 0.42f - 0.35f * (1 - down) + (does == Does.SWIPES ? 0.3f : 0));
+        rig.joint(Bodies.HEAD).turn(looks * 0.4f + sweep * 0.6f).pitch(sniff + (1 - down) * 0.25f - down * 0.25f);
+        rig.joint(Bodies.TAIL).turn(0.2f * (float) Math.sin(t * 2.2));
         for (int i = 0; i < 4; i++) {
-            Affine h = RIG.joint(Bodies.HAND + i);
+            Affine h = rig.joint(Bodies.HAND + i);
             if (i < 2 && rears > 0.2f) {
                 h.pitch(-0.7f);
             }
@@ -583,11 +600,11 @@ final class Follower extends Beast {
             float u = 1 - left / 0.38f;
             int i = side() > 0 ? 0 : 1;
             float s = i == 0 ? 1 : -1;
-            float[] to = RIG.where(0, s * (22 - 30 * u), 24 - 14 * u, 34 + 10 * (float) Math.sin(u * 3.14));
-            RIG.reach(Bodies.LEG + i * 2, Bodies.LEG + i * 2 + 1, SOLES[i], to[0], to[1], to[2], s, 0.4f, -1);
-            RIG.joint(Bodies.HAND + i).pitch(0.4f);
+            float[] to = rig.where(0, s * (22 - 30 * u), 24 - 14 * u, 34 + 10 * (float) Math.sin(u * 3.14));
+            rig.reach(Bodies.LEG + i * 2, Bodies.LEG + i * 2 + 1, SOLES[i], to[0], to[1], to[2], s, 0.4f, -1);
+            rig.joint(Bodies.HAND + i).pitch(0.4f);
         }
-        return RIG;
+        return rig;
     }
 
     @Override

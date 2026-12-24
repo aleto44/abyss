@@ -613,6 +613,90 @@ public final class Town implements Visitor {
         theft(l.item, l.x, l.y, l.z, null);
     }
 
+    /** Somebody comes to be practised on, right before them; false if nobody can. */
+    boolean spars(double x, double y, double z, boolean fights, boolean plated) {
+        return folk.spar(this, x, y, z, fights, plated) != null;
+    }
+
+    Person sparring() {
+        return folk.sparring();
+    }
+
+    void rests() {
+        folk.rests();
+    }
+
+    /** Whom a blade's line meets, and where. */
+    record Met(Person who, com.example.abyss.life.Touch.Spot spot) {
+    }
+
+    Met touch(double x, double y, double z, float dx, float dy, float dz, float free, java.util.Collection<Object> met) {
+        Met best = null;
+        for (Person p : folk.near()) {
+            double r = free + 1.2;
+            if (met.contains(p) || Math.abs(p.x() - x) > r || Math.abs(p.z() - z) > r || Math.abs(p.y() + 0.9 - y) > r + 0.6) {
+                continue;
+            }
+            com.example.abyss.life.Touch.Spot s = folk.touch(p, x, y, z, dx, dy, dz, free);
+            if (s != null) {
+                free = s.far();
+                best = new Met(p, s);
+            }
+        }
+        // Doors and what stands about are in the way.
+        return best == null || free(x, y, z, dx, dy, dz, free) < best.spot.far() - 0.05 ? null : best;
+    }
+
+    /** What a blow meets that somebody holds: whose it is, and how far along the line. */
+    record Clash(Person who, double far) {
+    }
+
+    /** The first weapon in somebody's hand along a line, or null. */
+    Clash clash(double x, double y, double z, float dx, float dy, float dz, double free, double wide) {
+        Clash best = null;
+        for (Person p : folk.near()) {
+            if (Math.abs(p.x() - x) > free + 1.5 || Math.abs(p.z() - z) > free + 1.5) {
+                continue;
+            }
+            double t = com.example.abyss.life.Steel.meets(folk.steel(p), x, y, z, dx, dy, dz, free, wide);
+            if (t > 0.4 && t < free) {
+                free = t;
+                best = new Clash(p, t);
+            }
+        }
+        return best;
+    }
+
+    /** A blow met what somebody holds. */
+    void parried(Person p, float px, float pz, boolean heavy) {
+        if (talk != null && talk.who == p) {
+            leave();
+        }
+        play.opening.hits(p);
+        folk.parried(this, p, px, pz, heavy);
+    }
+
+    @Override
+    public double[] steel() {
+        return play.steel();
+    }
+
+    @Override
+    public void stopped(double x, double y, double z, Person by) {
+        play.stopped(x, y, z);
+    }
+
+    /** A blade meets somebody. */
+    void cut(Met m, com.example.abyss.life.Cut c) {
+        if (talk != null && talk.who == m.who) {
+            leave();
+        }
+        if (!m.who.dead()) {
+            play.opening.hits(m.who);
+        }
+        folk.cut(this, m.who, c);
+    }
+
     /** A blow falls on whoever stands there. */
     boolean strike(double x, double y, double z, float dx, float dy, float dz, double free, Kind with) {
         Person hit = null;
@@ -632,16 +716,11 @@ public final class Town implements Visitor {
             return false;
         }
         double n = Math.max(0.05, Math.hypot(dx, dz));
-        Belongings own = play.own;
-        float grown = 0;
-        for (Kind k : own.worn()) {
-            grown += own.growth(k, play.air.age());
-        }
         if (talk != null && talk.who == hit) {
             leave();
         }
         play.opening.hits(hit);
-        return folk.strike(this, hit, Numbers.harm(with) * (1 + Numbers.STRONGER * grown), dx / n, dz / n);
+        return folk.strike(this, hit, Numbers.harm(with), dx / n, dz / n);
     }
 
     void take(Heap h) {

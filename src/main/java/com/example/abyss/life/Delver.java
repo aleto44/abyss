@@ -98,6 +98,15 @@ final class Delver {
 
     /** The forearms and what is on them, each on a joint at its elbow: the left, then the right. */
     static Figure arms(Look l) {
+        return arms(l, false);
+    }
+
+    /** The upper arms, each on a joint at its elbow; they go on past the shoulder, which nobody sees of themselves. */
+    static Figure uppers(Look l) {
+        return arms(l, true);
+    }
+
+    private static Figure arms(Look l, boolean upper) {
         Sculpt q = new Sculpt();
         Sculpt whole = new Sculpt();
         for (int j = 0; j < JOINTS; j++) {
@@ -114,9 +123,13 @@ final class Delver {
         q.joint(8.6f, 34, 0.4f);
         q.joint(-8.6f, 34, 0.4f);
         for (Sculpt.Put p : whole.puts) {
-            if (p.joint() == ELBOW_L || p.joint() == ELBOW_R) {
-                q.puts.add(new Sculpt.Put(p.joint() == ELBOW_L ? 0 : 1, p.form(), p.paint(), p.mode()));
+            int left = upper ? SHOULDER_L : ELBOW_L;
+            if (p.joint() == left || p.joint() == (upper ? SHOULDER_R : ELBOW_R)) {
+                q.puts.add(new Sculpt.Put(p.joint() == left ? 0 : 1, p.form(), p.paint(), p.mode()));
             }
+        }
+        for (int s = -1; upper && s <= 1; s += 2) {
+            q.on(s > 0 ? 0 : 1).put(rod(s * 6.8f, 43, 0, s * 5, 52, -0.4f, 2.3f), l.outfit.body == Kind.GREATCOAT || l.outfit.body == Kind.ROBE ? Clothes.sleeve(l.outfit.body) : d.coat);
         }
         return q.finish(Look.CUBE);
     }

@@ -190,6 +190,7 @@ final class PlayMode {
 
     /** The buttons, once it is known what is looked at. {@code left} is false when the left one does something else. */
     void buttons(Vector3 eye, Vector3 look, float dt, boolean left) {
+        play.looks(dt);
         if (left) {
             play.press(Gdx.input.isButtonPressed(Input.Buttons.LEFT));
         }

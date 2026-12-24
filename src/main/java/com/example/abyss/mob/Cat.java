@@ -16,7 +16,7 @@ import java.util.List;
 final class Cat extends Beast {
 
     private static final Figure FIGURE = Bodies.cat();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_CAT);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_CAT);
     private static final float[][] SOLES = {{5.6f, 0, 14}, {-5.6f, 0, 14}, {5.6f, 0, -14}, {-5.6f, 0, -14}};
     private static final int[] OPEN = FIGURE.colours();
     /** Its eyes shut to slits. */
@@ -145,6 +145,15 @@ final class Cat extends Beast {
         return false;
     }
 
+    /** It stands on the ground at its home, wherever it hung. */
+    void down() {
+        perched = wings = false;
+        hangs = 0;
+        does = Does.PROWL;
+        left = 0;
+        settle(home.x(), home.y(), home.z(), 2, 4);
+    }
+
     private void hang() {
         does = Does.HANG;
         perched = true;
@@ -203,7 +212,7 @@ final class Cat extends Beast {
                 }
                 if (left <= 0) {
                     wantsLies = 0;
-                    if (prey == null || !prey.there() || tried >= POUNCES || away(prey) > 30) {
+                    if (prey == null || !prey.there() || tried >= (pit.bold ? 99 : POUNCES) || away(prey) > 30) {
                         off();
                     } else {
                         does = Does.STALK;
@@ -218,7 +227,7 @@ final class Cat extends Beast {
                 stand();
                 wantsLies = 0.5f;
                 face(prey.x(), prey.z(), dt, 9);
-                if (watched(prey, 0.75) && left > 0.15f) {
+                if (!pit.bold && watched(prey, 0.75) && left > 0.15f) {
                     does = Does.STALK; // seen: not now
                     left = 9;
                     unseen = 0;
@@ -318,7 +327,7 @@ final class Cat extends Beast {
             return;
         }
         double d = away(prey);
-        boolean seen = watched(prey, 0.5);
+        boolean seen = !pit.bold && watched(prey, 0.5);
         double behind = prey.yaw() + Math.PI + side() * (seen ? 0.9 : 0.2);
         double far = seen ? 9 : 5;
         go(prey.x() + Math.cos(behind) * far, prey.z() + Math.sin(behind) * far, seen ? 4.6f : 5.2f);
@@ -331,7 +340,7 @@ final class Cat extends Beast {
             }
         } else {
             unseen += dt;
-            if (unseen > 0.7f && d < 7.5 && d > 1.8 && sees(prey, 16, 0.6f)) {
+            if (lame() > 0.5f && unseen > 0.7f && d < 7.5 && d > 1.8 && sees(prey, 16, 0.6f)) {
                 does = Does.WIGGLE;
                 left = 0.75f;
                 pit.sound(Sound.CAT_GROWL, this, 0.9f, 1.15f);
@@ -409,7 +418,7 @@ final class Cat extends Beast {
             prey = by;
             does = Does.DROP;
             hit = true;
-        } else if (hurt > tough() * 0.55f) {
+        } else if (hurt > tough() * 0.55f && !pit.bold) {
             prey = by;
             off();
         } else if (by != null && does != Does.POUNCE) {
@@ -417,6 +426,30 @@ final class Cat extends Beast {
             does = Does.CROUCH;
             left = 0.5f;
         }
+    }
+
+    @Override
+    void maimed(Quarry by) {
+        // It has had enough, for good.
+        prey = by;
+        tried = 99;
+        off();
+    }
+
+    @Override
+    int part(int joint) {
+        return joint >= Bodies.TAIL2 ? TAIL : super.part(joint);
+    }
+
+    @Override
+    int[] hangs(int joint) {
+        return joint == Bodies.TAIL ? new int[]{Bodies.TAIL, Bodies.TAIL2, Bodies.TAIL3} : joint == Bodies.TAIL2 ? new int[]{Bodies.TAIL2, Bodies.TAIL3}
+                : joint == Bodies.TAIL3 ? new int[]{Bodies.TAIL3} : super.hangs(joint);
+    }
+
+    @Override
+    int holds(int joint) {
+        return joint == Bodies.TAIL2 ? Bodies.TAIL : joint == Bodies.TAIL3 ? Bodies.TAIL2 : super.holds(joint);
     }
 
     @Override
@@ -479,33 +512,33 @@ final class Cat extends Beast {
     Rig pose(double cx, double cy, double cz, float alpha) {
         if (perched || hangs > 0 && falls) {
             float k = perched ? 1 : hangs;
-            Affine b = RIG.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) yaw, scale);
+            Affine b = rig.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) yaw, scale);
             b.move(0, 36 * k + 12 * (1 - k), 0).pitch(1.5f * k);
             float reaches = does == Does.CREAK ? 1 - Math.max(0, left / 0.85f) : perched ? 0 : 1;
             for (int i = 0; i < 4; i++) {
                 float s = i % 2 == 0 ? 1 : -1;
-                float[] w = RIG.where(0, s * (4 + 3 * reaches), 15 - 6 * reaches, i < 2 ? 8 + 16 * reaches : -9 - 4 * reaches);
-                RIG.joint(Bodies.NECK);
-                RIG.reach(Bodies.LEG + i * 2, Bodies.LEG + i * 2 + 1, SOLES[i], w[0], w[1], w[2], s * 0.3f, 0, -1);
+                float[] w = rig.where(0, s * (4 + 3 * reaches), 15 - 6 * reaches, i < 2 ? 8 + 16 * reaches : -9 - 4 * reaches);
+                rig.joint(Bodies.NECK);
+                rig.reach(Bodies.LEG + i * 2, Bodies.LEG + i * 2 + 1, SOLES[i], w[0], w[1], w[2], s * 0.3f, 0, -1);
             }
-            RIG.joint(Bodies.NECK).pitch(-0.35f * k);
-            RIG.joint(Bodies.HEAD).pitch(-0.75f * k);
-            RIG.joint(Bodies.TAIL).pitch(0.1f * k);
-            RIG.joint(Bodies.TAIL2).pitch(-0.15f * k);
-            RIG.joint(Bodies.TAIL3).pitch(0.3f * k);
-            return RIG;
+            rig.joint(Bodies.NECK).pitch(-0.35f * k);
+            rig.joint(Bodies.HEAD).pitch(-0.75f * k);
+            rig.joint(Bodies.TAIL).pitch(0.1f * k);
+            rig.joint(Bodies.TAIL2).pitch(-0.15f * k);
+            rig.joint(Bodies.TAIL3).pitch(0.3f * k);
+            return rig;
         }
-        body(RIG, cx, cy, cz, alpha);
+        body(rig, cx, cy, cz, alpha);
         boolean tense = does == Does.WIGGLE || does == Does.CROUCH;
-        RIG.at[0].turn(does == Does.WIGGLE ? 0.09f * (float) Math.sin(t * 26) : 0);
+        rig.at[0].turn(does == Does.WIGGLE ? 0.09f * (float) Math.sin(t * 26) : 0);
         float low = does == Does.STALK || tense ? 0.35f : 0.05f;
-        RIG.joint(Bodies.NECK).turn(looks * 0.5f).pitch(low);
-        RIG.joint(Bodies.HEAD).turn(looks * 0.5f).pitch(-low * 0.9f);
+        rig.joint(Bodies.NECK).turn(looks * 0.5f).pitch(low);
+        rig.joint(Bodies.HEAD).turn(looks * 0.5f).pitch(-low * 0.9f);
         float lash = tense ? 0.7f * (float) Math.sin(t * 7) : 0.35f * (float) Math.sin(t * 1.6);
-        RIG.joint(Bodies.TAIL).pitch(falls ? 0.3f : -0.35f).turn(lash * 0.4f);
-        RIG.joint(Bodies.TAIL2).pitch(-0.1f).turn(lash * 0.6f);
-        RIG.joint(Bodies.TAIL3).pitch(0.5f).turn(lash);
-        return RIG;
+        rig.joint(Bodies.TAIL).pitch(falls ? 0.3f : -0.35f).turn(lash * 0.4f);
+        rig.joint(Bodies.TAIL2).pitch(-0.1f).turn(lash * 0.6f);
+        rig.joint(Bodies.TAIL3).pitch(0.5f).turn(lash);
+        return rig;
     }
 
     @Override

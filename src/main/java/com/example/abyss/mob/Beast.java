@@ -22,6 +22,11 @@ abstract class Beast extends Mob {
     float wantsLooks;
     private float bob;
     private float bobs;
+    /** Thrown over to its right, and forward, by a blow: how far, and how fast it comes back. */
+    private float tips;
+    private float tipping;
+    private float dips;
+    private float dipping;
 
     Beast(Pit pit, Home home, int slot, float unit, float... feet) {
         super(pit, home, slot);
@@ -92,6 +97,93 @@ abstract class Beast extends Mob {
         }
         bobs += (-bob * 90 - bobs * 11) * dt;
         bob += bobs * dt * 1.6f;
+        // On three legs it goes down over the one that is gone at every step, and comes up again.
+        float leanR = 0;
+        float leanP = 0;
+        if (flesh != null && !dead) {
+            for (int i = 0; i < soles().length; i++) {
+                int level = flesh.level(LEGS + i);
+                if (level > 0) {
+                    float much = level > 2 ? 1 : level * 0.35f;
+                    float beat = 0.6f + 0.4f * (float) Math.sin(t * (4 + 2.2 * Math.min(3, speed)));
+                    float k = much * (speed > 0.2 ? 0.5f + 0.9f * beat : 0.7f);
+                    leanR += (soles()[i][0] > 0 ? -1 : 1) * 0.13f * k;
+                    leanP += (soles()[i][2] >= 0 ? 1 : -1) * 0.15f * k;
+                }
+            }
+        }
+        tipping += ((leanR - tips) * 95 - tipping * 10) * dt;
+        tips += tipping * dt;
+        dipping += ((leanP - dips) * 95 - dipping * 10) * dt;
+        dips += dipping * dt;
+        if (off() > 1) {
+            wantsLies = 0.75f; // it drags itself
+        }
+    }
+
+    /** The first joint of its first leg; each leg has two, one after the other. */
+    int firstLeg() {
+        return Bodies.LEG;
+    }
+
+    /** How many legs it has lost. */
+    private int off() {
+        int n = 0;
+        for (int i = 0; flesh != null && i < soles().length; i++) {
+            n += flesh.level(LEGS + i) > 2 ? 1 : 0;
+        }
+        return n;
+    }
+
+    @Override
+    float lame() {
+        if (flesh == null) {
+            return 1;
+        }
+        float k = 1;
+        for (int i = 0; i < soles().length; i++) {
+            int level = flesh.level(LEGS + i);
+            k *= level == 0 ? 1 : level == 1 ? 0.8f : level == 2 ? 0.55f : 0.45f;
+        }
+        return Math.max(0.1f, k);
+    }
+
+    @Override
+    int part(int joint) {
+        int leg = Math.floorDiv(joint - firstLeg(), 2);
+        return joint == Bodies.BODY ? TRUNK : joint < Bodies.TAIL ? HEAD : joint == Bodies.TAIL ? TAIL : leg >= 0 && leg < soles().length ? LEGS + leg : TRUNK;
+    }
+
+    @Override
+    int[] hangs(int joint) {
+        int part = part(joint);
+        return joint == Bodies.HEAD ? new int[]{joint} : part == HEAD ? new int[]{Bodies.NECK, Bodies.HEAD}
+                : part >= LEGS ? holds(joint) == 0 ? new int[]{joint, joint + 1} : new int[]{joint} : null;
+    }
+
+    @Override
+    int holds(int joint) {
+        return joint == Bodies.HEAD ? Bodies.NECK : joint == Bodies.NECK || joint == Bodies.TAIL ? Bodies.BODY
+                : part(joint) >= LEGS && Math.floorMod(joint - firstLeg(), 2) == 0 ? Bodies.BODY : joint - 1;
+    }
+
+    @Override
+    void thrown(int part, float left, float ahead, float how) {
+        float h = Math.min(2, how);
+        if (part == HEAD) {
+            looks = Math.clamp(looks + 1.1f * left * h, -1.5f, 1.5f);
+            down = Math.clamp(down + 0.5f * h, -0.5f, 1.3f);
+            tipping -= 1.2f * left * h;
+        } else if (part >= LEGS) {
+            float[] s = soles()[part - LEGS];
+            tipping += (s[0] > 0 ? -1 : 1) * 2.6f * h - left * h;
+            dipping += (s[2] >= 0 ? 1 : -1) * 2.8f * h;
+            bobs -= 0.7f * h;
+        } else {
+            tipping -= 3.4f * left * h;
+            dipping += 1.8f * ahead * h;
+            bobs -= 0.8f * h;
+        }
     }
 
     /** Feet came down. */
@@ -139,7 +231,7 @@ abstract class Beast extends Mob {
         Affine b = r.at[0].stand((float) (px - cx), (float) (under - cy), (float) (pz - cz), (float) turned(wasYaw, yaw, alpha), scale);
         float breath = (float) Math.sin(t * 1.7) * 0.25f;
         fallen(b, high).move(0, high * (1 - lies * sinks()) + bob / scale + breath * (1 - Math.min(1, Math.abs(vx) + Math.abs(vz))), r.figure.pivot(0)[2]);
-        b.pitch((float) (-Math.atan(tilt) - rears + (falls ? -vy * 0.02 : 0) + flinch * 0.5));
+        b.roll(dead ? 0 : tips).pitch((float) (-Math.atan(tilt) - rears + (falls ? -vy * 0.02 : 0) + flinch * 0.3) + (dead ? 0 : dips));
         r.joint(1);
         r.joint(2);
         r.joint(3);
@@ -151,6 +243,12 @@ abstract class Beast extends Mob {
             if (dead || falls) {
                 // Hanging, or stretched out stiffly beside it.
                 float[] w = r.where(0, soles[i][0] * 0.9f, soles[i][1] + (dead ? 2 : 4), soles[i][2] * (dead ? 1.15f : 0.9f));
+                tx = w[0];
+                ty = w[1];
+                tz = w[2];
+            } else if (flesh != null && flesh.level(LEGS + i) > 2) {
+                // What is left of it is held up, and jerks along with the others.
+                float[] w = r.where(0, soles[i][0], soles[i][1] + 5 + 1.5f * (float) Math.sin(t * 9 + i), soles[i][2] * 0.9f + 2);
                 tx = w[0];
                 ty = w[1];
                 tz = w[2];

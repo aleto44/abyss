@@ -14,7 +14,7 @@ import com.example.abyss.sound.Sound;
 final class Glim extends Mob {
 
     private static final Figure FIGURE = Bodies.glim();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_GLIM);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_GLIM);
     private static final int[] SHINES = FIGURE.colours();
     private static final int[] DARK = FIGURE.dyed(Bodies.GLIM_A, 0x716b60, Bodies.GLIM_B, 0x7c7a72);
 
@@ -190,7 +190,7 @@ final class Glim extends Mob {
         double lx = upY * fz - upZ * fy;
         double ly = upZ * fx - upX * fz;
         double lz = upX * fy - upY * fx;
-        Affine b = RIG.at[0];
+        Affine b = rig.at[0];
         b.ax = (float) lx * scale;
         b.ay = (float) ly * scale;
         b.az = (float) lz * scale;
@@ -203,11 +203,11 @@ final class Glim extends Mob {
         b.x = (float) (mix(wasX, x, alpha) - cx);
         b.y = (float) (mix(wasY, y, alpha) - cy);
         b.z = (float) (mix(wasZ, z, alpha) - cz);
-        Affine shell = RIG.joint(1).move(0, -2.6f * shut, 0).pitch(0.05f * (float) Math.sin(t * 0.9));
+        Affine shell = rig.joint(1).move(0, -2.6f * shut, 0).pitch(0.05f * (float) Math.sin(t * 0.9));
         if (shut > 0.2f) {
             shell.scale(1.05f);
             b.scale(0);
         }
-        return RIG;
+        return rig;
     }
 }

@@ -15,7 +15,7 @@ import java.util.List;
 final class Stump extends Mob {
 
     private static final Figure FIGURE = Bodies.stump();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_STUMP);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_STUMP);
     /** It moves only where it is darker than this. */
     static final float LIT = 0.17f;
 
@@ -364,18 +364,18 @@ final class Stump extends Mob {
         float e = o * o * (3 - 2 * o);
         double a = turned(wasYaw, yaw, alpha);
         float walk = (float) Math.min(1, Math.hypot(vx, vz) / 3) * (dead ? 0 : 1);
-        var b = RIG.at[0].stand(px, py, pz, (float) a, scale);
+        var b = rig.at[0].stand(px, py, pz, (float) a, scale);
         fallen(b, 30).move(0, 30 + e * 2 + walk * 1.2f * (float) Math.sin(t * 9), 0).pitch(leans * (0.35f + 0.65f * e) - gapes * 0.25f - flinch * 0.6f);
         // Shut, its head is down between its shoulders, under the broken edge.
         float bend = does == Does.LISTENS ? 0.35f : 0;
-        RIG.joint(Bodies.STUMP_HEAD).move(0, -9 * (1 - e) + 3 * e, -5 * (1 - e) + 3 * e).turn(does == Does.LISTENS ? 0.5f * (float) Math.sin(t * 0.63) : 0)
+        rig.joint(Bodies.STUMP_HEAD).move(0, -9 * (1 - e) + 3 * e, -5 * (1 - e) + 3 * e).turn(does == Does.LISTENS ? 0.5f * (float) Math.sin(t * 0.63) : 0)
                 .pitch(-0.1f * e - gapes * 0.75f + bend).roll(does == Does.LISTENS ? 0.45f * (float) Math.sin(t * 0.41) : 0).scale(0.72f + 0.28f * e);
-        RIG.joint(Bodies.STUMP_JAW).pitch(gapes * 1.15f + 0.12f * e);
+        rig.joint(Bodies.STUMP_JAW).pitch(gapes * 1.15f + 0.12f * e);
         float flap = walk * 0.12f * (float) Math.sin(t * 9 + 1);
         for (int k = 0; k < 2; k++) {
             int s = k == 0 ? 1 : -1;
             float spread = e * 1.05f + gapes * 0.75f + flap;
-            RIG.joint(Bodies.WING + k).turn(s * spread).roll(-s * e * 0.1f).pitch(e * 0.08f);
+            rig.joint(Bodies.WING + k).turn(s * spread).roll(-s * e * 0.1f).pitch(e * 0.08f);
         }
         float c = (float) Math.cos(a);
         float sn = (float) Math.sin(a);
@@ -387,14 +387,14 @@ final class Stump extends Mob {
             float tz = (float) (f[2] - cz) - sn * 4 * scale;
             float ty = (float) (f[1] - cy) + 1.6f * scale;
             if (dead) {
-                float[] w = RIG.where(0, sole[0], 4, 8);
+                float[] w = rig.where(0, sole[0], 4, 8);
                 tx = w[0];
                 ty = w[1];
                 tz = w[2];
             }
-            RIG.reach(Bodies.STUMP_LEG + k * 2, Bodies.STUMP_LEG + k * 2 + 1, sole, tx, ty, tz, 0, 0, -1);
+            rig.reach(Bodies.STUMP_LEG + k * 2, Bodies.STUMP_LEG + k * 2 + 1, sole, tx, ty, tz, 0, 0, -1);
         }
-        return RIG;
+        return rig;
     }
 
     @Override

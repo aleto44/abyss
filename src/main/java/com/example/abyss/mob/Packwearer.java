@@ -18,7 +18,7 @@ import java.util.List;
 final class Packwearer extends Mob {
 
     private static final Figure FIGURE = Bodies.packwearer();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_PACKWEARER);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_PACKWEARER);
     private static final int[][] COATS = {FIGURE.colours(), FIGURE.dyed(Bodies.PACK_A, 0x4f6660, Bodies.PACK_B, 0x3a4d48), FIGURE.dyed(Bodies.PACK_A, 0x8a6a4a, Bodies.PACK_B, 0x6a4c32)};
     private static final int MOST = 5;
 
@@ -236,6 +236,32 @@ final class Packwearer extends Mob {
         }
     }
 
+    /** Its body and its claws are shell all round, but for the mouth below in front. What it wears is only a pack. */
+    @Override
+    boolean hard(com.example.abyss.life.Touch.Spot s) {
+        return s.joint() == Bodies.BODY && !(s.z() > 9 && s.y() < 12.8f) || s.joint() >= Bodies.CLAW && s.joint() < Bodies.CRAB_LEG;
+    }
+
+    @Override
+    boolean worn(com.example.abyss.life.Touch.Spot s) {
+        return s.joint() == Bodies.PACK;
+    }
+
+    @Override
+    int part(int joint) {
+        return joint == Bodies.STALKS ? HEAD : joint >= Bodies.CRAB_LEG && joint < Bodies.STALKS ? LEGS + (joint - Bodies.CRAB_LEG) / 2 : TRUNK;
+    }
+
+    @Override
+    int[] hangs(int joint) {
+        return part(joint) < LEGS ? null : holds(joint) == 0 ? new int[]{joint, joint + 1} : new int[]{joint};
+    }
+
+    @Override
+    int holds(int joint) {
+        return part(joint) >= LEGS && (joint - Bodies.CRAB_LEG) % 2 == 1 ? joint - 1 : 0;
+    }
+
     @Override
     void struck(Quarry by, float harm) {
         drops(1);
@@ -319,12 +345,12 @@ final class Packwearer extends Mob {
         float e = up * up * (3 - 2 * up);
         double a = turned(wasYaw, yaw, alpha) + shown;
         float bob = (float) (Math.min(1, Math.hypot(vx, vz)) * Math.sin(t * 17) * 0.6);
-        Affine b = RIG.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) a, scale);
+        Affine b = rig.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) a, scale);
         fallen(b, 14).move(0, 14 - 13.5f * (1 - e) + bob, 0).pitch(-0.1f * e - flinch * 0.5f);
-        RIG.joint(Bodies.PACK).pitch(0.12f * e + bob * 0.03f).roll(bob * 0.05f);
+        rig.joint(Bodies.PACK).pitch(0.12f * e + bob * 0.03f).roll(bob * 0.05f);
         // Its eyes come out last.
         float out = Math.clamp(e * 1.6f - 0.4f, 0f, 1f);
-        Affine stalks = RIG.joint(Bodies.STALKS).move(0, -4 * (1 - out), -6 * (1 - out)).pitch(-0.12f * (float) Math.sin(t * 1.3)).scale(0.3f + 0.7f * out);
+        Affine stalks = rig.joint(Bodies.STALKS).move(0, -4 * (1 - out), -6 * (1 - out)).pitch(-0.12f * (float) Math.sin(t * 1.3)).scale(0.3f + 0.7f * out);
         if (out <= 0) {
             stalks.hide();
         }
@@ -332,8 +358,8 @@ final class Packwearer extends Mob {
             float s = k == 0 ? 1 : -1;
             float snap = snaps > 0 ? (float) Math.sin(snaps / 0.3f * 3.14f) : 0;
             float wave = e * 0.12f * (float) Math.sin(t * 3 + k * 2);
-            RIG.joint(Bodies.CLAW + k * 2).turn(-s * (1 - e) * 1.1f).pitch(-0.5f * e + wave + 0.8f * (1 - e));
-            RIG.joint(Bodies.CLAW + k * 2 + 1).turn(s * (0.35f - 0.6f * snap) - s * 1.5f * (1 - e)).pitch(-0.35f * e + 0.6f * snap);
+            rig.joint(Bodies.CLAW + k * 2).turn(-s * (1 - e) * 1.1f).pitch(-0.5f * e + wave + 0.8f * (1 - e));
+            rig.joint(Bodies.CLAW + k * 2 + 1).turn(s * (0.35f - 0.6f * snap) - s * 1.5f * (1 - e)).pitch(-0.35f * e + 0.6f * snap);
         }
         for (int k = 0; k < 6; k++) {
             int s = k < 3 ? 1 : -1;
@@ -345,14 +371,14 @@ final class Packwearer extends Mob {
             float tz = (float) (f[2] - cz);
             if (e < 1 || dead || falls) {
                 // Drawn in under the pack, all but the toes.
-                float[] w = RIG.where(0, s * (dead ? 15 : 12.4f), dead ? 22 : 14.4f, dead ? sole[2] * 0.5f : sole[2] * 0.62f);
+                float[] w = rig.where(0, s * (dead ? 15 : 12.4f), dead ? 22 : 14.4f, dead ? sole[2] * 0.5f : sole[2] * 0.62f);
                 float m = dead || falls ? 0 : e;
                 tx = w[0] + (tx - w[0]) * m;
                 ty = (dead ? w[1] : (float) (mix(wasY, y, alpha) - cy) + 0.02f) + (ty - (dead ? w[1] : (float) (mix(wasY, y, alpha) - cy) + 0.02f)) * m;
                 tz = w[2] + (tz - w[2]) * m;
             }
-            RIG.reach(Bodies.CRAB_LEG + k * 2, Bodies.CRAB_LEG + k * 2 + 1, sole, tx, ty, tz, s * 0.6f, e < 0.3f && !dead ? 0.2f : 1, 0);
+            rig.reach(Bodies.CRAB_LEG + k * 2, Bodies.CRAB_LEG + k * 2 + 1, sole, tx, ty, tz, s * 0.6f, e < 0.3f && !dead ? 0.2f : 1, 0);
         }
-        return RIG;
+        return rig;
     }
 }

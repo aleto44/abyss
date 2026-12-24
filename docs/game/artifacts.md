@@ -87,7 +87,7 @@ Mending Hands anywhere but slowly, Mending Thread at once but only once.
 
 ## Ideas
 
-Names are placeholders. "Blue" means pros and cons.
+Names are placeholders. "Blue" means pros and cons. What each is good for in a fight, and the ideas made for one, are sorted in [`fighting.md`](fighting.md#offensive-artifacts) into offense and defense.
 
 ### Utility artifacts: kept
 
@@ -110,13 +110,10 @@ Drawn under "Utility artifacts" in [`mockups/delver.html`](mockups/delver.html),
 | Utility artifact | How it plays |
 |---|---|
 | Folding Stair | Throw it down and it unfolds into twenty steps. Pull the last one to fold it up |
-| Swapping Scales | Touch a pan to each of two things and they trade weights until you close it |
 | Bottle of Breath | Uncork it in the wind to fill it, and again later to let all that wind out at once |
 | Ledge Chalk | A line drawn on a wall becomes a ledge one hand deep. It rubs off after a while |
-| Hurry Can | Water a plant and it grows ten years while you pour. It hurries regrowth too |
 | Slow Candle | Everything in its light but you moves at a quarter speed. It burns down for good |
-| Stubborn Cork | Push it into anything and that thing floats |
-| Echo Shell | Keeps the last ten seconds it heard, and plays them where you throw it |
+| Echo Shell | Turn it to choose a sound, out of all those you have ever heard: footsteps, a pick, a blast, a creature's call. Throw it or set it down, and it makes that sound there, as loud as the real one, until you pick it up |
 | Open Umbrella | Nothing falling gets past it. Held in a fall, it slows you |
 | Homesick Compass | Set it down and it points to that place from then on |
 
@@ -146,7 +143,7 @@ Powers can still be tuned.
 
 | Augment | How it plays | Marked |
 |---|---|---|
-| Ember Heart | Nothing to press: you withstand heat, more as it grows, until you can stand in the Drain's steam and walk the Boiler's rock | Rarity |
+| Ember Heart | Nothing to press: you withstand heat, more as it grows, until you can stand in the Drain's steam and walk the Boiler's rock. It is to keep you warm in the cold too ([`injuries.md`](injuries.md#cold)) | Rarity |
 | Floater Sacs | Nothing to press: you fall slower, and grown in you hang in an updraft | Rarity |
 | Glider Membrane | Hold the key in the air to glide; the out-breath carries you further | Rarity |
 | Limpet Grip | Hold the key at a wall to cling to it, polished stone included | Rarity |
@@ -171,7 +168,6 @@ Drawn at three stages under "New augments" in the mockups.
 | Spinneret | Hold the key at a surface: a line runs to it from your wrist and holds you | Rarity |
 | Tidal Blood | Nothing to press: light on the out-breath, heavy on the in-breath | Blue |
 | Feelers | Nothing to press: they bend toward the nearest living thing, through rock and in the dark | Rarity |
-| Hungry Pack | **Needs a new use:** it made food out of junk, and nobody eats any more. Idea: feed it junk and it grows more slots; unfed for a day, it starts on what you carry | Blue |
 | Moult | Tap the key to step out of a husk that hunters go for. A new skin takes a few minutes | Rarity |
 
 **Two together** do nothing but look it: Steam Gills, Gas Sails, Smouldering Bark and Root Grip ([`character_design.md`](character_design.md#synergies)). Decided 2026-12-24.

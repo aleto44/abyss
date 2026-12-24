@@ -14,7 +14,7 @@ import java.util.List;
 final class Ox extends Beast {
 
     private static final Figure FIGURE = Bodies.ox();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_FOUR);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_FOUR);
     private static final float[][] SOLES = {{14.6f, 0, 20}, {-14.6f, 0, 20}, {14.6f, 0, -24}, {-14.6f, 0, -24}};
     private static final int[][] COATS = {FIGURE.colours(), FIGURE.dyed(Bodies.FUR_A, 0x5a4a3c, Bodies.FUR_B, 0x41362c), FIGURE.dyed(Bodies.FUR_A, 0x7d5f43, Bodies.FUR_B, 0x634a34)};
 
@@ -366,13 +366,13 @@ final class Ox extends Beast {
 
     @Override
     Rig pose(double cx, double cy, double cz, float alpha) {
-        body(RIG, cx, cy, cz, alpha);
+        body(rig, cx, cy, cz, alpha);
         float paw = does == Does.WARN ? 0.06f * (float) Math.sin(t * 11) : 0;
         float chew = does == Does.GRAZE && down > 0.8f ? 0.05f * (float) Math.sin(t * 3.1) : 0;
-        RIG.joint(Bodies.NECK).turn(looks * 0.5f).pitch(down * 0.62f - 0.12f + paw);
-        RIG.joint(Bodies.HEAD).turn(looks * 0.4f).pitch(does == Does.CHARGE || does == Does.WARN ? 0.45f : chew + 0.05f);
-        RIG.joint(Bodies.TAIL).roll(t % 9 < 1.6f ? 0.5f * (float) Math.sin(t * 6) : 0.05f * (float) Math.sin(t)).pitch(does == Does.CHARGE ? -0.8f : 0);
-        return RIG;
+        rig.joint(Bodies.NECK).turn(looks * 0.5f).pitch(down * 0.62f - 0.12f + paw);
+        rig.joint(Bodies.HEAD).turn(looks * 0.4f).pitch(does == Does.CHARGE || does == Does.WARN ? 0.45f : chew + 0.05f);
+        rig.joint(Bodies.TAIL).roll(t % 9 < 1.6f ? 0.5f * (float) Math.sin(t * 6) : 0.05f * (float) Math.sin(t)).pitch(does == Does.CHARGE ? -0.8f : 0);
+        return rig;
     }
 
     @Override

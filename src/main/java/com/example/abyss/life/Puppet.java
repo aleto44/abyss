@@ -26,6 +26,8 @@ public final class Puppet {
     private static final Actor ACTOR = new Actor();
     private static final Affine[] ONE = {new Affine()};
     private static final Affine[] TWO = {new Affine(), new Affine()};
+    private static final Affine HELD = new Affine();
+    private static final Affine[] UPPER = {new Affine(), new Affine()};
 
     private Outfit.Body body;
     private String key = "";
@@ -59,10 +61,26 @@ public final class Puppet {
         }
     }
 
+    /** What whoever was put on the stage last had in their hand, as a line in the world, seen from a place in it; or null. */
+    static double[] steel(Item hand, double x, double y, double z) {
+        return hand == null || !Steel.is(hand.kind()) ? null : Steel.drawn(HELD, Things.of(hand.kind()), x, y, z);
+    }
+
+    /** How the joints were of whoever was put on the stage last. */
+    static Affine[] shown() {
+        return ACTOR.at;
+    }
+
     static void put(Stage stage, Look look, Figure figure, int[] colours, Stance s, Item hand, List<Item> hooks, int lod, float x, float y, float z, float open) {
         s.hand = hand == null ? null : hand.kind();
         ACTOR.free(look, x, y, z, s);
+        if (s.flesh != null) {
+            s.flesh.hide(ACTOR.at);
+        }
         stage.add(figure, colours, lod, ACTOR.at, open, x, y + 0.9f, z, 1.8f);
+        if (s.flesh != null) {
+            s.flesh.show(stage, figure, ACTOR.at, lod, open, x, y + 0.9f, z);
+        }
         if (hand != null) {
             Things.Thing t = Things.of(hand.kind());
             Affine a = ONE[0];
@@ -74,7 +92,14 @@ public final class Puppet {
                         a.move(0, 6, 9); // in both arms before them
                     }
                 }
-                case HAFT -> fist(ACTOR.hand(look, a, false), t);
+                case HAFT -> {
+                    fist(ACTOR.hand(look, a, false), t);
+                    if (s.swing != null && s.swing.on()) {
+                        s.swing.pose(s.alpha, BLADE);
+                        FACING.stand(0, 0, 0, s.yaw, 1).pitch(-s.aims);
+                        blade(a, FACING, 1);
+                    }
+                }
                 default -> {
                     ACTOR.hand(look, a, false);
                     a.stand(a.x, a.y, a.z, s.yaw, Look.UNIT * look.tall);
@@ -83,6 +108,7 @@ public final class Puppet {
                     }
                 }
             }
+            HELD.set(a);
             stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f + t.reach());
             if (lod == 0) {
                 Flames.of(stage, hand.kind(), a, t, 11);
@@ -120,6 +146,65 @@ public final class Puppet {
             }
             stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f);
         }
+    }
+
+    private static final float[] BLADE = new float[Swing.SIZE];
+    private static final Affine FACING = new Affine();
+
+    /** Turns a blade from how it lies in the hand to where its swing has it. {@code facing}: which way the body that swings it looks. */
+    private static void blade(Affine a, Affine facing, float share) {
+        float k = BLADE[Swing.SHARE] * share;
+        float scale = (float) Math.sqrt(a.bx * a.bx + a.by * a.by + a.bz * a.bz);
+        float[] z = {a.cx / scale, a.cy / scale, a.cz / scale};
+        float[] y = {a.bx / scale, a.by / scale, a.bz / scale};
+        toward(z, facing, Swing.BLADE, k);
+        toward(y, facing, Swing.SPINE, k);
+        float dot = z[0] * y[0] + z[1] * y[1] + z[2] * y[2];
+        for (int i = 0; i < 3; i++) {
+            y[i] -= dot * z[i];
+        }
+        float n = (float) Math.sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]);
+        if (n < 1e-3f) {
+            return;
+        }
+        for (int i = 0; i < 3; i++) {
+            y[i] /= n;
+        }
+        a.ax = (y[1] * z[2] - y[2] * z[1]) * scale;
+        a.ay = (y[2] * z[0] - y[0] * z[2]) * scale;
+        a.az = (y[0] * z[1] - y[1] * z[0]) * scale;
+        a.bx = y[0] * scale;
+        a.by = y[1] * scale;
+        a.bz = y[2] * scale;
+        a.cx = z[0] * scale;
+        a.cy = z[1] * scale;
+        a.cz = z[2] * scale;
+    }
+
+    private static void toward(float[] v, Affine f, int at, float k) {
+        float l = BLADE[at];
+        float u = BLADE[at + 1];
+        float h = BLADE[at + 2];
+        v[0] += (f.ax * l + f.bx * u + f.cx * h - v[0]) * k;
+        v[1] += (f.ay * l + f.by * u + f.cy * h - v[1]) * k;
+        v[2] += (f.az * l + f.bz * u + f.cz * h - v[2]) * k;
+        float n = Math.max(1e-3f, (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+        for (int i = 0; i < 3; i++) {
+            v[i] /= n;
+        }
+    }
+
+    private Swing swing;
+    private float swingAlpha;
+    private float aimYaw;
+    private float aimPitch;
+
+    /** They swing a blade in what {@link #arms} shows next, at something that is that way: radians, up is positive. */
+    public void swings(Swing s, float alpha, float yaw, float pitch) {
+        swing = s;
+        swingAlpha = alpha;
+        aimYaw = yaw;
+        aimPitch = pitch;
     }
 
     /** Turns something with a handle so that it stands out of the fist. */
@@ -164,6 +249,21 @@ public final class Puppet {
             py += 0.24f * back - 0.02f * on;
             pz += -0.14f * back + 0.2f * on;
         }
+        boolean swings = swing != null && swing.on() && hand != null && Things.of(hand.kind()).grip() == Things.Grip.HAFT;
+        if (swings) {
+            // It goes through what they aimed at, though their look has gone on; but never out of sight.
+            swing.pose(swingAlpha, BLADE);
+            float k = BLADE[Swing.SHARE];
+            float offYaw = Math.clamp((float) Math.IEEEremainder(aimYaw - yaw, 2 * Math.PI), -0.45f, 0.45f);
+            float offPitch = Math.clamp(aimPitch - pitch, -0.35f, 0.35f);
+            FACING.stand(0, 0, 0, yaw + offYaw, 1).pitch(-pitch - offPitch);
+            float hx = -0.07f + (BLADE[Swing.HAND] + 4) * 0.033f - 0.55f * offYaw;
+            float hy = -0.2f + (BLADE[Swing.HAND + 1] - 40) * 0.0235f + 0.5f * offPitch;
+            float hz = 0.3f + 0.024f * BLADE[Swing.HAND + 2];
+            px += (hx - px) * k;
+            py += (hy - py) * k;
+            pz += (hz - pz) * k;
+        }
         px += (0.02f - px) * chest;
         py += (-0.3f - py) * chest;
         pz += (0.4f - pz) * chest;
@@ -184,6 +284,7 @@ public final class Puppet {
         }
         if (close < 0.5f) {
             stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+            uppers(stage, yaw, pitch, arms || chest > 0, true, open);
         }
         if (hand == null) {
             return;
@@ -205,6 +306,9 @@ public final class Puppet {
                 a.stand(a.x, a.y, a.z, yaw, Look.UNIT).move(-1.5f, -5, 1).pitch(0.22f);
             } else if (t.grip() == Things.Grip.HAFT) {
                 fist(a, t);
+                if (swings) {
+                    blade(a, FACING, 1);
+                }
             } else {
                 a.stand(a.x, a.y, a.z, yaw, Look.UNIT);
                 if (t.grip() == Things.Grip.PALM) {
@@ -248,6 +352,7 @@ public final class Puppet {
             b = at(yaw, pitch, s * (head ? 0.1f : -0.02f), head ? 0.5f : -0.6f, head ? 0.4f : 0.5f);
         }
         stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+        uppers(stage, yaw, pitch, part.arm() || byLeft, part.arm() || !byLeft, open);
         return new float[]{a[0], a[1], a[2], b[0], b[1], b[2]};
     }
 
@@ -290,6 +395,36 @@ public final class Puppet {
         float along = n - m * Look.UNIT;
         a.move(dx / n * along / Look.UNIT, dy / n * along / Look.UNIT, dz / n * along / Look.UNIT);
         a.swing(ux / m, uy / m, uz / m, dx / n, dy / n, dz / n);
+    }
+
+    /** The upper arms of those forearms that are to be seen. */
+    private void uppers(Stage stage, float yaw, float pitch, boolean left, boolean right, float open) {
+        for (int k = 0; k < 2; k++) {
+            if (k == 0 ? left : right) {
+                shoulder(UPPER[k], TWO[k], yaw, pitch, k == 0 ? 1 : -1);
+            } else {
+                UPPER[k].stand(0, -5, 0, 0, 0);
+            }
+        }
+        stage.add(body.uppers, body.uppers.colours(), 0, UPPER, open, 0, 0, 0, 1.2f);
+    }
+
+    /** The upper arm, from the elbow of a forearm that is where it should be back to the shoulder: however far they reach, it is still their arm. */
+    private static void shoulder(Affine a, Affine fore, float yaw, float pitch, int s) {
+        float[] to = at(yaw, pitch, s * 0.25f, -0.36f, -0.16f);
+        float dx = to[0] - fore.x;
+        float dy = to[1] - fore.y;
+        float dz = to[2] - fore.z;
+        float n = Math.max(1e-3f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+        // From the elbow to the shoulder as it was made.
+        float ux = s * -1.8f;
+        float uy = 9;
+        float uz = -0.4f;
+        float m = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
+        // The way it goes, as a body sees it that stands like that.
+        float cy = (float) Math.cos(yaw);
+        float sy = (float) Math.sin(yaw);
+        a.stand(fore.x, fore.y, fore.z, yaw, Look.UNIT).swing(ux / m, uy / m, uz / m, (sy * dx - cy * dz) / n, dy / n, (cy * dx + sy * dz) / n);
     }
 
     private static float ease(float t) {

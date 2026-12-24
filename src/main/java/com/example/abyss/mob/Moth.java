@@ -12,7 +12,7 @@ import com.example.abyss.sound.Sound;
 final class Moth extends Mob {
 
     private static final Figure FIGURE = Bodies.moth();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_MOTH);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_MOTH);
     private static final int[] SPREAD = FIGURE.colours();
     private static final int[] BARK = FIGURE.dyed(0xf0a24a, 0x6f5d4b, 0xf0c27a, 0x8a7763);
 
@@ -243,7 +243,7 @@ final class Moth extends Mob {
 
     @Override
     Rig pose(double cx, double cy, double cz, float alpha) {
-        Affine b = RIG.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) turned(wasYaw, yaw, alpha), scale);
+        Affine b = rig.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) turned(wasYaw, yaw, alpha), scale);
         float open;
         if (sits) {
             // Head up, its back to whoever looks at the bark.
@@ -253,8 +253,8 @@ final class Moth extends Mob {
             b.move(0, 1, 0).pitch(-0.35f);
             open = dead ? 0.1f : 0.35f + 0.85f * (float) Math.sin(beat);
         }
-        RIG.joint(1).roll(open);
-        RIG.joint(2).roll(-open);
-        return RIG;
+        rig.joint(1).roll(open);
+        rig.joint(2).roll(-open);
+        return rig;
     }
 }

@@ -144,6 +144,11 @@ final class Clothes {
         }
     }
 
+    /** The colour of its sleeves. */
+    static int sleeve(Kind k) {
+        return k == Kind.GREATCOAT ? COAT : ROBELIGHT;
+    }
+
     /** The colour of what glows under there, or -1. */
     private static int leak(Outfit o) {
         return o.grown(Kind.EMBER_HEART) > 0.2f ? glow(0xff7a22, 0.8f) : o.grown(Kind.BRINE_GILLS) > 0.2f ? glow(0x46e6cf, 0.6f) : o.grown(Kind.HOLLOW_CHEST) > 0.2f ? glow(0xe6e0ff, 0.8f) : -1;

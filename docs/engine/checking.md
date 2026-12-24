@@ -43,6 +43,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
 | `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
 | how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest'` (~1 s), and `--tests '*LifeTest'` for whoever sits, pushes or works |
+| the sword and what every weapon does where it lands (`Flick`, `Blade`, `Swing`, `Steel`, `Touch`, `Cut`, `Flesh`, `Strewn`) | `--tests '*FlickTest' --tests '*SwingTest' --tests '*mob.CutTest' --tests '*TownTest'` (~35 s, all but the last ~2 s) |
 | `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
 | `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s) |
 | `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town, `--tests '*CallsTest'` of its animals, `--tests '*HandlingTest'` of a player's things, `--tests '*PowersTest'` of rubble |
@@ -344,6 +345,7 @@ first frame. It has the game's sound, worked out frame by frame like the picture
   light that moves, from `core/NightClips`.
 - `move-walk`, `move-jump`, `move-climb`, `move-fly`, `move-land`, `move-swim`, `move-roll` (crouching, a roll, and three in a row, the third a stumble): how the player's body moves, from beside them (`core/MoveClips`): walking, running, stopping and turning;
   jumps and landings from different heights; a rope and a wall; hovering, flying, banking, diving and stopping; coming down out of flight onto their feet; and swimming (9 to 23 s). Look at the frames in sequence, not only at the film.
+- `sword-ways`, `sword-eyes` (every blow with the sword, from outside and through their own eyes), `sword-arm`, `sword-leg`, `sword-death`, `sword-fight`, `sword-cat`: what a cut does to somebody and to a creature; `sword-clash`, `sword-axe` (a blow that meets the sword they hold out), `sword-plate` (a guard's plates), `sword-dead` (hacking at somebody dead) (`core/SwordClips`).
 - `wild-goats`, `wild-terns`, `wild-snuffer`, `wild-pack`, `wild-ox`, `wild-cat`, `wild-stump`, `wild-follower`, `wild-fight`: meeting each of them, from behind the player (`core/WildClips`): how it moves, how it hunts, a lamp covered and uncovered before the stump, a follower stopped with meat, and a fight with one (10 to 23 s).
 - `book`: the knowledge book taken out, leafed through, written in and put away, by the mouse on what is on the page (15 s).
 - `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).

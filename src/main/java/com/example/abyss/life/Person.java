@@ -75,6 +75,17 @@ public final class Person {
     Bag pockets;
     List<Item> hooks;
     float health;
+    /** What blades have done to them, or null; and when they last did, by the world's age. */
+    Flesh flesh;
+    double cutAt;
+    /** How their joints were when they were last drawn close by, from where, and at which of the town's ticks. */
+    Affine[] posed;
+    double posedX;
+    double posedY;
+    double posedZ;
+    int posedAt = -999;
+    /** What they had in their hand then, as {@link Steel} has it, or null. */
+    double[] steel;
     /** When they died, by the world's age, and how many had their place before them. */
     double died = Double.NaN;
     int before;
@@ -123,6 +134,44 @@ public final class Person {
     /** How much they stand before they fall. */
     float tough() {
         return look.guard >= 0 ? new float[]{90, 140, 260}[look.guard] : look.rank >= 0 ? 80 + 35 * look.rank : 60;
+    }
+
+    /** Remembers how they were just drawn: a blow meets them as they were seen. */
+    void posed(Affine[] at, double x, double y, double z, int tick) {
+        if (posed == null) {
+            posed = new Affine[Look.JOINTS];
+            for (int j = 0; j < posed.length; j++) {
+                posed[j] = new Affine();
+            }
+        }
+        for (int j = 0; j < posed.length; j++) {
+            posed[j].set(at[j]);
+        }
+        posedX = x;
+        posedY = y;
+        posedZ = z;
+        posedAt = tick;
+    }
+
+    /** Where their right elbow was seen last, or null. */
+    public double[] elbow() {
+        Affine a = posed == null ? null : posed[Look.ELBOW_R];
+        return a == null ? null : new double[]{posedX + a.x, posedY + a.y, posedZ + a.z};
+    }
+
+    /** How bad a part of them is: 0 for fine, 1 hurt, 2 useless, 3 gone. */
+    public int wound(com.example.abyss.item.Injuries.Part p) {
+        return flesh == null ? 0 : flesh.level(p.ordinal());
+    }
+
+    /** Whether they can't stand any more, for want of a leg. */
+    boolean lamed() {
+        return wound(com.example.abyss.item.Injuries.Part.LEFT_LEG) > 2 || wound(com.example.abyss.item.Injuries.Part.RIGHT_LEG) > 2;
+    }
+
+    /** Whether there is a hand to hold a weapon with. */
+    boolean disarmed() {
+        return wound(com.example.abyss.item.Injuries.Part.RIGHT_ARM) > 1;
     }
 
     /** Whether they go their own ways, and not those of their day. */

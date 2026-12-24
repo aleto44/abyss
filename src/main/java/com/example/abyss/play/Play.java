@@ -24,6 +24,7 @@ import com.example.abyss.item.Lying;
 import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.light.Lights;
+import com.example.abyss.life.Cut;
 import com.example.abyss.life.Below;
 import com.example.abyss.item.Remains;
 import com.example.abyss.item.Stuff;
@@ -143,8 +144,12 @@ public final class Play {
     private double noteUntil;
     /** Seconds since the last blow began, and how long it takes. */
     float swung = 9;
+    /** When this blow was thrown back, by the same clock, or -1. */
+    float bounced = -1;
     float swing = 0.5f;
     private boolean landed = true;
+    /** What they do with a sword. */
+    public final Blade blade = new Blade(this);
     /** The left button has done its work: it has to be let go of before it does anything else. */
     private boolean spent;
     /** How long an augment has been held to the chest. */
@@ -256,6 +261,7 @@ public final class Play {
     /** The people of the town are there. */
     public void arrive(Folk folk, long seed) {
         town = new Town(this, folk, seed);
+        folk.strews(blade.strewn);
         folk.gates(new Gates(works, overgrowth, (s, x, y, z, loud) -> heard(s, x, y, z, loud, 1)));
     }
 
@@ -799,6 +805,7 @@ public final class Play {
             landed = true;
             land();
         }
+        blade.tick(dt);
         lying.tick(world, dt, player.x, player.y, player.z);
         if (prey != null) {
             prey.tick(dt);
@@ -2142,7 +2149,7 @@ public final class Play {
     }
 
     /** How far along a look the block it hits begins. */
-    private static double meets(BlockRaycast.Hit h, double x, double y, double z, float dx, float dy, float dz) {
+    static double meets(BlockRaycast.Hit h, double x, double y, double z, float dx, float dy, float dz) {
         double from = 0;
         double[] o = {x, y, z};
         float[] d = {dx, dy, dz};
@@ -2801,8 +2808,14 @@ public final class Play {
 
     /** The left button is down. The click that put away what was open isn't a blow as well, however long it lasts: they have to let go first. */
     public void press(boolean down) {
+        boolean sword = own.hand != null && Blade.is(own.hand.kind()) && !building.on;
+        if (sword || !down) {
+            blade.press(down && !spent);
+        }
         if (!down) {
             spent = false;
+        } else if (sword) {
+            opening.up();
         } else if (!spent) {
             if (building.on && spread == null && !down()) {
                 spent = true;
@@ -2824,14 +2837,119 @@ public final class Play {
         if (spread != null || down() || player.rolling()) {
             return;
         }
-        if (swung >= swing) {
+        if (own.hand != null && Blade.is(own.hand.kind())) {
+            blade.act(new float[]{1, 0}, false);
+        } else if (swung >= swing) {
             blow(Numbers.swing(own.hand == null ? null : own.hand.kind()));
             landed = false;
         }
     }
 
+    /** Whether they are in a state to strike. */
+    boolean fights() {
+        return spread == null && !down() && !player.rolling() && !body.away();
+    }
+
+    /**
+     * Somebody or something to try a weapon on, a few steps ahead, with a sword to do it: a person who lets it happen, one who fights back, or a creature by its
+     * name, which may stand {@code still} until the first blow; none sends them away. Nobody minds what is done to a person who came for this.
+     *
+     * @return what is wrong, or null
+     */
+    public String spar(String what, boolean still) {
+        boolean person = what.equals("person") || what.equals("guard") || what.equals("fight");
+        if (what.equals("none")) {
+            if (town != null) {
+                town.rests();
+            }
+            if (prey != null) {
+                prey.pit.natural();
+            }
+            return null;
+        }
+        double yaw = Math.toRadians(player.yaw);
+        double far = person ? 2.1 : 3.3;
+        double x = player.x + Math.cos(yaw) * far;
+        double z = player.z + Math.sin(yaw) * far;
+        double y = com.example.abyss.life.Footing.ground(world, x, player.y, z, 2, 4);
+        if (Double.isNaN(y)) {
+            return "There is no level ground ahead of you to stand on.";
+        }
+        if (person) {
+            if (town == null) {
+                return "The town isn't there yet.";
+            }
+            if (!town.spars(x, y, z, what.equals("fight"), what.equals("guard"))) {
+                return "There is nobody who could come.";
+            }
+        } else {
+            if (prey == null) {
+                return "There are no creatures here.";
+            }
+            if (prey.safe(x, y, z)) {
+                return "No creature comes this close to the town. Go some way off from it.";
+            }
+            String kind = switch (what) {
+                case "goat", "goats" -> "GOATS";
+                case "ox", "oxen" -> "OXEN";
+                case "cat" -> "CAT";
+                case "crab" -> "PACKWEARER";
+                default -> what.toUpperCase(java.util.Locale.ROOT);
+            };
+            prey.pit.empty();
+            try {
+                prey.pit.put(kind, x, y, z, yaw + Math.PI, 7);
+                prey.pit.turn(0, yaw + Math.PI / 2);
+                prey.pit.bold(still);
+            } catch (IllegalArgumentException e) {
+                return "There is no such creature.";
+            }
+        }
+        if (own.hand == null || Cut.Way.of(own.hand.kind()) == Cut.Way.BLUNT) {
+            give(new Item(Kind.SWORD));
+        }
+        return null;
+    }
+
+    /** Where the right elbow of whoever they practise on is, or null. */
+    public double[] elbow() {
+        com.example.abyss.life.Person p = town == null ? null : town.sparring();
+        return p == null ? null : p.elbow();
+    }
+
+    /** Where whoever they practise on is, and which way a creature looks; or null. */
+    public double[] sparring() {
+        com.example.abyss.life.Person p = town == null ? null : town.sparring();
+        if (p != null) {
+            return new double[]{p.x(), p.y(), p.z()};
+        }
+        if (prey == null || prey.pit.all().isEmpty()) {
+            return null;
+        }
+        Pit.Seen s = prey.pit.all().getFirst();
+        return new double[]{s.x(), s.y(), s.z(), s.yaw()};
+    }
+
+    /** Every frame: how the look moves is part of how a blade does. */
+    /** Where the weapon in their hand is, to stop somebody's blow with, or null. */
+    double[] steel() {
+        return own.hand == null || !fights() || player.gifts.way != com.example.abyss.entity.Gifts.Way.FOOT ? null
+                : com.example.abyss.life.Steel.held(player.x, player.y, player.z, Math.toRadians(blade.swing().on() ? blade.yaw() : player.yaw), Math.toRadians(blade.pitch()),
+                blade.swing(), own.hand.kind(), 1);
+    }
+
+    /** Somebody's blow met it. */
+    void stopped(double x, double y, double z) {
+        blade.stopped(x, y, z);
+    }
+
+    public void looks(float dt) {
+        blade.looks(dt);
+    }
+
     private void blow(float seconds) {
         swung = 0;
+        bounced = -1;
         swing = seconds / own.injuries.work() / body.chill.slows();
         player.faceAim(seconds);
     }
@@ -2848,12 +2966,32 @@ public final class Play {
         double z = player.z;
         BlockRaycast.Hit h = BlockRaycast.cast(world, x, y, z, dx, dy, dz, REACH + 0.6f);
         Kind k = own.hand == null ? null : own.hand.kind();
+        if (Cut.Way.of(k) != Cut.Way.BLUNT) {
+            Blade.Landed l = blade.lands(k, new float[]{dx, dy, dz}, h == null ? 9 : distance(h, x, y, z, dx, dy, dz) + 0.05);
+            if (l == Blade.Landed.BOUNCED) {
+                bounced = swung;
+                swing = Math.max(swing, swung + 0.45f / own.injuries.work() / body.chill.slows());
+            }
+            if (l != Blade.Landed.NOBODY) {
+                return;
+            }
+        }
         if (town != null && town.strike(x, y, z, dx, dy, dz, h == null ? REACH : distance(h, x, y, z, dx, dy, dz) + 0.5, k)) {
             return;
         }
         if (prey != null && prey.pit.strike(x, y, z, dx, dy, dz, h == null ? REACH : distance(h, x, y, z, dx, dy, dz) + 0.3, Numbers.harm(k) * own.injuries.work(), prey)) {
             return;
         }
+        hews(h, k, x, y, z, dx, dy, dz);
+    }
+
+    /** What a blade does to what grows there, or stands there, when it meets nobody. */
+    void hews(float dx, float dy, float dz) {
+        double y = player.y + player.eyes();
+        hews(BlockRaycast.cast(world, player.x, y, player.z, dx, dy, dz, REACH + 0.6f), own.hand == null ? null : own.hand.kind(), player.x, y, player.z, dx, dy, dz);
+    }
+
+    private void hews(BlockRaycast.Hit h, Kind k, double x, double y, double z, float dx, float dy, float dz) {
         if (h == null) {
             return;
         }

@@ -88,6 +88,7 @@ design doc (or a section of one) in `docs/game/`.
 - Milestone: Artifacts are findable, usable and sellable, visibly change the character, and gate progress through the layers.
 
 ## Phase 8 – Ecology & Wildlife
+- Fighting, in a large session of its own (started: the sword goes the way the mouse does, and cuts where it goes): the moves, weapons that differ, bow and arrows for players, animals that can be hit, armor ([`fighting.md`](fighting.md#to-be-built)).
 - Each layer's ecology from the ecology workshop: species with fixed layer ranges, what they eat, where they live and how they fit their layer.
 - Built: the Edge and the Forest Depths, each creature with its own ways, tells to learn, and more than one answer; the senses and the machinery the deeper layers will use ([`../engine/creatures.md`](../engine/creatures.md)).
 - Built: day and night, on every layer; lamps, torches and whatever else is carried; the town's day and night shifts; how the surface's animals and the guards take to the dark and to a light ([`ecology.md`](ecology.md#night-and-light)).

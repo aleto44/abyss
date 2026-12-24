@@ -64,8 +64,8 @@ Sharing it with friends, the master ledger and what death does to it are in [`mo
 ### A section with many pages
 
 There will be far more artifacts, tools and creatures than are designed today, so the book is laid out for hundreds of each, decided. It is drawn in
-[`mockups/delver.html`](mockups/delver.html) with 21 utility artifacts, 19 augments and 9 tools (and 4 pairs, since taken out), and once more as a test, stuffed with
-126, 95, 32 and 45 of them and 18 creatures in one layer.
+[`mockups/delver.html`](mockups/delver.html) with 18 utility artifacts, 19 augments and 9 tools (and 4 pairs, since taken out), and once more as a test, stuffed with
+108, 95, 32 and 45 of them and 18 creatures in one layer.
 
 - **A slip appears with its first entry,** the tiny ones too. The big Artifacts slip opens the first of its tiny ones.
 - **Every slip is stuck to the edge of a page,** decided. A tiny one is only shorter and narrower, and never hangs off another slip.

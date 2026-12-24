@@ -430,7 +430,17 @@ public final class Life {
         }
         actor.pose(p.look, x, y, z, moment, p.head, p.soul == null ? null : p.soul.stance.motion, dt);
         int lod = d < FINE ? 0 : d < MIDDLE ? 1 : 2;
+        if (p.flesh != null) {
+            p.flesh.pegs = true; // they are on their feet again, one way or another
+            p.flesh.hide(actor.at);
+        }
+        if (d < CLOSE) {
+            p.posed(actor.at, camera.x, camera.y, camera.z, folk.ticks());
+        }
         stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
+        if (p.flesh != null) {
+            p.flesh.show(stage, p.figure, actor.at, lod, p.open, x, y + 0.9f, z);
+        }
         if (moment.held == Look.Held.TAPER && d < 30) {
             Flames.at(t);
             Flames.taper(stage, actor.at[Look.ELBOW_L], p.figure, p.look.wide, p.id.hashCode() & 63);
@@ -465,6 +475,8 @@ public final class Life {
     }
 
     private Lights burning;
+    /** Within so many blocks it is remembered how people were drawn, for blows to meet them so. */
+    private static final float CLOSE = 9;
     /** The hour it was when the bells were last looked to. */
     private double rang = 99;
     private int lured;
@@ -517,9 +529,14 @@ public final class Life {
         s.stance.vz = (float) ((s.z - s.wasZ) / Folk.TICK);
         s.stance.y = (float) wy;
         s.stance.dt = dt;
+        s.stance.alpha = alpha;
+        s.stance.flesh = p.flesh;
+        if (p.flesh != null) {
+            p.flesh.pegs = !p.dead() && (!p.lamed() || s.stance.down == 0);
+        }
         s.stance.yaw = (float) (s.wasYaw + Math.IEEEremainder(s.yaw - s.wasYaw, 2 * Math.PI) * alpha);
         Item hand = s.mode == Soul.Mode.DEAD || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
-                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && s.weapon != null ? new Item(s.weapon)
+                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.SPAR || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && s.weapon != null ? new Item(s.weapon)
                 : s.carried == null ? null : new Item(Things.kind(s.carried));
         boolean lit = s.mode != Soul.Mode.DEAD && lit(p, Doing.STAND, wy);
         if (lit) {
@@ -530,6 +547,10 @@ public final class Life {
             hooks = hooks.stream().filter(i -> i.kind() != s.weapon).toList(); // it is in their hand now
         }
         Puppet.put(stage, p.look, p.figure, p.colours, s.stance, hand, d < 70 ? hooks : List.of(), d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y, z, p.open);
+        if (d < CLOSE) {
+            p.posed(Puppet.shown(), camera.x, camera.y, camera.z, folk.ticks());
+            p.steel = Puppet.steel(hand, camera.x, camera.y, camera.z);
+        }
     }
 
     /** The world's age at this frame, and the time everybody's day goes by. */

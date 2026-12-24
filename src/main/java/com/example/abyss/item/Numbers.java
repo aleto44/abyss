@@ -340,8 +340,7 @@ public final class Numbers {
 
     /** What people of the town can take. A player has no health, but {@link Injuries}. */
     public static final float HEALTH = 100;
-    /** How much harder somebody hits for each augment that has grown in, and how hard with nothing at all in their hands. */
-    public static final float STRONGER = 0.15f;
+    /** How hard somebody hits with nothing at all in their hands. */
     public static final float BARE_HANDS = 9;
 
     /** What one blow takes off someone's health. */

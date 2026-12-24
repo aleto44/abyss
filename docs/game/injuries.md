@@ -13,6 +13,9 @@ Drawn, with injuries to try, under "Getting hurt" in [`mockups/delver.html`](moc
   choice: splint it and go on hurt, or turn back.
 - **Three artifacts are exceptions,** each in its own way: Mending Thread, Mending Hands and Heartwood (below). Overlapping a little is fine.
 
+- **An arm or a leg can come off** (decided 2026-12-24), by something sharp enough and hard enough, by the same rules for players, people and creatures
+  ([`fighting.md`](fighting.md#what-comes-off)). Healing grows it back, with any augment that had grown into it. A stump can be bandaged, but leaving it open never kills.
+
 ## Proposed: how you know
 
 - **The hurt part turns red on your delver,** through whatever is worn over it. It is what you feel, not what can be seen. Dull red means hurt; deep red with
@@ -22,18 +25,18 @@ Drawn, with injuries to try, under "Getting hurt" in [`mockups/delver.html`](moc
   helmet glass, a grip that slips.
 - **Others see only the outside:** the limp, and bandages and splints once there are some. To know more they have to ask you.
 
-## Proposed: six parts, three states
+## Proposed: six parts, and how bad
 
-Each part is fine, hurt or broken.
+Each part is fine, hurt or broken, and arms and legs can be gone.
 
-| Part | Hurt | Broken |
-|---|---|---|
-| Head | Sounds are dull, the helmet glass is cracked | The view sways, and you black out for moments |
-| Body | Out of breath sooner | Can't run or climb for long |
-| Either arm | A weaker grip, slower work | Can't climb or hold anything with it |
-| Either leg | Slower, lower jumps | Can't run or jump |
+| Part | Hurt | Broken | Gone |
+|---|---|---|---|
+| Head | Sounds are dull, the helmet glass is cracked | The view sways, and you black out for moments | Dead |
+| Body | Out of breath sooner | Can't run or climb for long | |
+| Either arm | A weaker grip, slower work | Can't climb or hold anything with it | The same, and what it held lies on the ground |
+| Either leg | Slower, lower jumps | Can't run or jump | Hopping on a staff or a spear, or crawling |
 
-- **Broken arms and legs never kill by themselves.** What kills is more harm to a head or body that is already broken, or one fall or blow far
+- **Broken arms and legs never kill by themselves,** and neither do lost ones. What kills is more harm to a head or body that is already broken, or one fall or blow far
   too big to live through.
 - **With friends in the world you go down first** and can be got back up; alone you die
   ([`modes_and_death.md`](modes_and_death.md#downed-then-dead)).
@@ -55,7 +58,7 @@ A blast or falling rock hurts by the same rule whoever caused it, so a player's 
 **Decided** (2026-12-24; what stands is under [Built](#built)):
 
 - **Some places are cold.** Without something that keeps you warm you get slower there, and tremble.
-- **What keeps you warm:** Ember Heart, a greatcoat, a quilted coat to some extent, and other things that may come later.
+- **What keeps you warm:** Ember Heart, a greatcoat, a quilted coat to some extent ([`fighting.md`](fighting.md#armor)), and other things that may come later.
 
 **Proposed:**
 
@@ -71,6 +74,8 @@ A blast or falling rock hurts by the same rule whoever caused it, so a player's 
 
 - **A splint or a bandage** brings a broken part back to hurt, wherever you are, and shows on the body. They are sold in town, and can be made from wood and
   fibre out of the material pouch.
+- **What is gone grows back by the same steps,** one after the other: gone, broken, hurt, fine. At a base that is bones first, then thin new flesh, then an arm. A splint and
+  bandage closes a stump, and doesn't grow anything. Mending Thread does the whole of it at once, for one part, and Mending Hands need to be grown in for it, as for a break.
 - **A friend can do it for you,** faster than you can with one good arm.
 - **The item: Mending Thread** (decided). A spool of living thread. Wind it round a hurt or broken part, yours or a friend's, and within a minute it has sewn
   itself in and that part is whole. One spool mends one part and is gone. The town hall sells a few, dear enough that nobody
@@ -114,6 +119,6 @@ Not built: others' injuries, being helped by a friend.
 ## Open
 
 - Whether rest can be cut short. So far sleeping a night in a room of your own counts as having rested for as long.
-- Whether plates and thick coats protect the part they cover, and whether an augmented arm or leg breaks like any other.
+- Whether an augmented arm or leg breaks like any other. (What armor does is in [`fighting.md`](fighting.md#armor).)
 - Whether a friend's damage can be turned off when a world is made.
 - Whether creatures and people have the same six parts. It would let a trap or a blow to the leg slow a guard down.

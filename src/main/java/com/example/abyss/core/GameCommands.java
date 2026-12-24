@@ -255,6 +255,16 @@ final class GameCommands {
                     out.info("In hand: " + i.kind().label + (i.kind().works ? "." : ". It does nothing yet."));
                 }, before -> before.isEmpty() ? kinds(k -> true) : List.of());
 
+        commands.add("spar", List.of(), "/spar [person|fight|guard|cat|crab|goats|oxen|none] [still]",
+                "Puts a sword in your hand and somebody before you to try it on: a person who lets you, one who fights back, or a creature (still: it stands there until the first blow). Again for a fresh one.",
+                (args, out) -> {
+                    String wrong = game.hands().play.spar(args.isEmpty() ? "person" : args.getFirst().toLowerCase(Locale.ROOT), args.contains("still"));
+                    if (wrong != null) {
+                        throw new UsageException(wrong);
+                    }
+                    out.info(args.contains("none") ? "They are gone." : "Move the mouse as you click: the sword goes that way. Keep still to stab, hold and let go for a heavy one.");
+                }, before -> before.isEmpty() ? List.of("person", "fight", "guard", "cat", "crab", "goats", "oxen", "none") : List.of("still"));
+
         commands.add("wear", List.of(), "/wear [augment|all|none] [how far grown, 0 to 100]",
                 "Puts an augment into your body, grown so far (fully if you don't say).",
                 (args, out) -> {

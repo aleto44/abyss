@@ -21,6 +21,8 @@ final class Soul {
         FIGHT, CATCH, SEARCH,
         /** On an errand somebody gave them. */
         WORK,
+        /** Standing up to somebody who asked them to, for practice. */
+        SPAR,
         DEAD
     }
 
@@ -72,6 +74,8 @@ final class Soul {
     double shoots;
     Errand errand;
     double falls;
+    /** Whether all of this is only practice: nobody holds it against anybody. */
+    boolean practice;
 
     void keep() {
         wasX = x;

@@ -299,8 +299,9 @@ final class ClipRecorder {
                 .or(() -> WildClips.of(name))
                 .or(() -> SoundClips.of(name))
                 .or(() -> ColdClips.of(name))
+                .or(() -> SwordClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -374,12 +375,14 @@ final class ClipRecorder {
         NightClips.act(clip, recording ? frame : -1, play, player, air);
         WildClips.act(clip, recording ? frame : -1, play, player, air, world);
         ColdClips.act(clip, recording ? frame : -1, play, player, air, world);
+        SwordClips.act(clip, recording ? frame : -1, play, player);
         if (recording) {
             return;
         }
         if (clip.site != null) {
             if (clip.filmed && loaded && !prepared) {
                 MoveClips.prepare(clip, world, play);
+                SwordClips.prepare(clip, world);
                 prepared = true;
                 return; // what was built loads first
             }
@@ -472,7 +475,7 @@ final class ClipRecorder {
 
     /** Whether the clip is seen through the player's eyes, so they aren't drawn. */
     boolean firstPerson() {
-        return clip.site != null && !clip.behind && !clip.filmed;
+        return clip.site != null && !clip.behind && (!clip.filmed || SwordClips.own(clip));
     }
 
     /** Whether the clip is seen with the game's own third-person camera. */
@@ -482,11 +485,12 @@ final class ClipRecorder {
 
     /** The film camera for this frame: circling the player's eyes, looking at them. */
     void placeCamera(Vector3 eye, com.example.abyss.render.Camera camera) {
-        if (clip.site != null && !clip.filmed) {
+        if (firstPerson()) {
             camera.position.set(eye);
             return;
         }
         float t = frame * FRAME;
+        SwordClips.between(clip, eye);
         float yaw = (clip.filmed ? clip.site[3] : (float) Math.toDegrees(log.angle())) + clip.cameraBearing + clip.cameraSpin * t;
         float yr = yaw * MathUtils.degreesToRadians;
         float pr = clip.cameraPitch * MathUtils.degreesToRadians;

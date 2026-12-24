@@ -1,0 +1,119 @@
+package com.example.abyss.life;
+
+import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+/** Where a line first meets a figure as it stands at that moment: which piece of it, and where on it. What is hit is what was seen to be in the way. */
+public final class Touch {
+
+    /** The piece, how far along the line, and where in the figure as it was made; and the line's way there, in the piece's own space. */
+    public record Spot(int joint, float far, float x, float y, float z) {
+    }
+
+    /** Per figure and piece its faces, six numbers each: which axis they are square to, where on it, and their two sides. */
+    private static final Map<Figure, float[][]> FACES = new IdentityHashMap<>();
+
+    private Touch() {
+    }
+
+    /**
+     * @param at     its joints, in the space the line is in
+     * @param pieces how many of them count: those after are what it holds
+     * @param x      where the line begins, and its way, of length one
+     */
+    public static Spot of(Figure f, Affine[] at, int pieces, float x, float y, float z, float dx, float dy, float dz, float far) {
+        float[][] faces = faces(f);
+        Spot best = null;
+        for (int j = 0; j < Math.min(pieces, faces.length); j++) {
+            Affine a = at[j];
+            float n = a.bx * a.bx + a.by * a.by + a.bz * a.bz;
+            if (n < 1e-9f || faces[j].length == 0) {
+                continue;
+            }
+            float[] p = f.pivot(j);
+            float ox = x - a.x;
+            float oy = y - a.y;
+            float oz = z - a.z;
+            float[] from = {(a.ax * ox + a.ay * oy + a.az * oz) / n + p[0], (a.bx * ox + a.by * oy + a.bz * oz) / n + p[1], (a.cx * ox + a.cy * oy + a.cz * oz) / n + p[2]};
+            float[] way = {(a.ax * dx + a.ay * dy + a.az * dz) / n, (a.bx * dx + a.by * dy + a.bz * dz) / n, (a.cx * dx + a.cy * dy + a.cz * dz) / n};
+            float[] all = faces[j];
+            for (int i = 0; i < all.length; i += 6) {
+                int k = (int) all[i];
+                if (Math.abs(way[k]) < 1e-6f) {
+                    continue;
+                }
+                float t = (all[i + 1] - from[k]) / way[k];
+                if (t < 0 || t > far) {
+                    continue;
+                }
+                float u = from[(k + 1) % 3] + way[(k + 1) % 3] * t;
+                float v = from[(k + 2) % 3] + way[(k + 2) % 3] * t;
+                if (u >= all[i + 2] && u <= all[i + 3] && v >= all[i + 4] && v <= all[i + 5]) {
+                    far = t;
+                    best = new Spot(j, t, from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t);
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Half how thick a piece is where it hangs on the next, across the way it is long: 1 for up and down, 2 for before and behind. */
+    public static float thick(Figure f, int joint, int along) {
+        float[] p = f.pivot(joint);
+        float[] all = faces(f)[joint];
+        float low = Float.MAX_VALUE;
+        float high = -Float.MAX_VALUE;
+        int across = along == 1 ? 2 : 1;
+        for (int i = 0; i < all.length; i += 6) {
+            int k = (int) all[i];
+            float[] from = new float[3];
+            float[] to = new float[3];
+            from[k] = to[k] = all[i + 1];
+            from[(k + 1) % 3] = all[i + 2];
+            to[(k + 1) % 3] = all[i + 3];
+            from[(k + 2) % 3] = all[i + 4];
+            to[(k + 2) % 3] = all[i + 5];
+            if (from[along] < p[along] + 1.2f && to[along] > p[along] - 1.2f) {
+                low = Math.min(low, from[across]);
+                high = Math.max(high, to[across]);
+            }
+        }
+        return high < low ? 1.5f : Math.max(0.8f, (high - low) / 2);
+    }
+
+    private static synchronized float[][] faces(Figure f) {
+        return FACES.computeIfAbsent(f, k -> {
+            Figure.Mesh m = k.mesh(1);
+            int[] v = m.vertices();
+            float[][] out = new float[k.joints()][0];
+            int[] count = new int[out.length];
+            for (int q = 0; q + 8 <= v.length; q += 8) {
+                int j = v[q + 1] >>> 16 & 0xFFFF;
+                float[] low = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
+                float[] high = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+                for (int c = 0; c < 4; c++) {
+                    int p = v[q + c * 2];
+                    float[] at = {(p & 255) * m.cube() + m.originX(), (p >> 8 & 255) * m.cube() + m.originY(), (p >> 16 & 255) * m.cube() + m.originZ()};
+                    for (int a = 0; a < 3; a++) {
+                        low[a] = Math.min(low[a], at[a]);
+                        high[a] = Math.max(high[a], at[a]);
+                    }
+                }
+                int axis = high[0] - low[0] < 1e-4f ? 0 : high[1] - low[1] < 1e-4f ? 1 : 2;
+                if (count[j] + 6 > out[j].length) {
+                    out[j] = Arrays.copyOf(out[j], Math.max(96, out[j].length * 2));
+                }
+                int b = (axis + 1) % 3;
+                int d = (axis + 2) % 3;
+                float[] put = {axis, low[axis], low[b], high[b], low[d], high[d]};
+                System.arraycopy(put, 0, out[j], count[j], 6);
+                count[j] += 6;
+            }
+            for (int j = 0; j < out.length; j++) {
+                out[j] = Arrays.copyOf(out[j], count[j]);
+            }
+            return out;
+        });
+    }
+}

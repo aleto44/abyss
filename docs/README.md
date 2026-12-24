@@ -19,6 +19,8 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
 | | [`knowledge.md`](game/knowledge.md) | The knowledge book: an encyclopedia of artifacts, tools, creatures and layers that nothing in the game requires |
+| | [`fighting.md`](game/fighting.md) | How a fight works: blows, shoving, rolling, and what a hit does by where, with what and how hard ([drawn](game/mockups/fight.html)) |
+| | [`delvers.md`](game/delvers.md) | Other delvers below: hostile or not, meeting them, and reputation (design only) |
 | | [`injuries.md`](game/injuries.md) | What hurts a player, how the bag screen shows where, and getting well |
 | | [`economy.md`](game/economy.md) | Coins, selling relics at the hall or to the smuggler at the port, and what money buys |
 | | [`balance.md`](game/balance.md) | Tuning prices, how many artifacts there are, how rare and where: the simulator in `balance/`, the goals, and what it says |

@@ -19,7 +19,7 @@ import java.util.List;
 final class Snuffer extends Beast {
 
     private static final Figure FIGURE = Bodies.snuffer();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_SNUFFER);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_SNUFFER);
     private static final float[][] SOLES = {{25, 1.6f, 13}, {-25, 1.6f, 13}, {27, 1.6f, -13}, {-27, 1.6f, -13}};
     private static final int[] DULL = FIGURE.colours();
     private static final int[] LIT = FIGURE.dyed(Bodies.THROAT_A, Sculpt.glow(0xfff2c4, 1), Bodies.THROAT_B, Sculpt.glow(0xffb04a, 0.7f), Bodies.THROAT_C, Sculpt.glow(0x8a4a26, 0.35f));
@@ -65,6 +65,21 @@ final class Snuffer extends Beast {
     @Override
     float wide() {
         return 0.5f;
+    }
+
+    @Override
+    int firstLeg() {
+        return Bodies.SNUFF_LEG;
+    }
+
+    @Override
+    int part(int joint) {
+        return joint > Bodies.SNUFF_TAIL && joint < Bodies.SNUFF_LEG ? HEAD : super.part(joint);
+    }
+
+    @Override
+    int[] hangs(int joint) {
+        return part(joint) == HEAD ? null : super.hangs(joint); // its head is all of its front
     }
 
     @Override
@@ -409,20 +424,20 @@ final class Snuffer extends Beast {
         double pz = mix(wasZ, z, alpha) - cz;
         double speed = Math.hypot(vx, vz);
         float waddle = (float) (Math.min(1, speed) * Math.sin(t * 6.4));
-        Affine b = RIG.at[0].stand((float) px, (float) py, (float) pz, (float) turned(wasYaw, yaw, alpha), scale);
+        Affine b = rig.at[0].stand((float) px, (float) py, (float) pz, (float) turned(wasYaw, yaw, alpha), scale);
         float breath = 0.4f * (float) Math.sin(t * 1.1);
         fallen(b, 14).move(0, 17 - lies * 6 + breath + (float) Math.abs(waddle), -10).roll(waddle * 0.09f).turn(waddle * 0.07f).pitch(-rears + flinch * 0.6f);
-        RIG.joint(Bodies.JAW).pitch(gape * 0.62f + 0.03f * (float) Math.sin(t * 1.1));
-        Affine throat = RIG.joint(Bodies.THROAT);
+        rig.joint(Bodies.JAW).pitch(gape * 0.62f + 0.03f * (float) Math.sin(t * 1.1));
+        Affine throat = rig.joint(Bodies.THROAT);
         if (swallowed != null) {
             throat.scale(1.12f + 0.05f * (float) Math.sin(t * 2.3));
         } else if (gape > 0.2f) {
             throat.hide();
         }
-        RIG.joint(Bodies.SNUFF_TAIL).turn(-waddle * 0.35f + 0.1f * (float) Math.sin(t * 0.8));
+        rig.joint(Bodies.SNUFF_TAIL).turn(-waddle * 0.35f + 0.1f * (float) Math.sin(t * 0.8));
         for (int k = 0; k < 2; k++) {
             float blink = t % 5.3f < 0.16f || does == Does.SLEEPS ? 1 : 0;
-            RIG.joint(Bodies.LID + k).move(0, does == Does.SLEEPS ? -4 : -gape * 3.4f, 0).pitch(blink * 0.7f).turn(wantsLooks * 0.3f);
+            rig.joint(Bodies.LID + k).move(0, does == Does.SLEEPS ? -4 : -gape * 3.4f, 0).pitch(blink * 0.7f).turn(wantsLooks * 0.3f);
         }
         for (int i = 0; i < 4; i++) {
             double[] f = gait.foot(i, alpha);
@@ -430,14 +445,14 @@ final class Snuffer extends Beast {
             float ty = (float) (f[1] - cy) + 1.6f * scale;
             float tz = (float) (f[2] - cz);
             if (dead || falls) {
-                float[] w = RIG.where(0, SOLES[i][0], 6, SOLES[i][2]);
+                float[] w = rig.where(0, SOLES[i][0], 6, SOLES[i][2]);
                 tx = w[0];
                 ty = w[1];
                 tz = w[2];
             }
-            RIG.reach(Bodies.SNUFF_LEG + i * 2, Bodies.SNUFF_LEG + i * 2 + 1, SOLES[i], tx, ty, tz, i % 2 == 0 ? 0.9f : -0.9f, 0.9f, 0);
+            rig.reach(Bodies.SNUFF_LEG + i * 2, Bodies.SNUFF_LEG + i * 2 + 1, SOLES[i], tx, ty, tz, i % 2 == 0 ? 0.9f : -0.9f, 0.9f, 0);
         }
-        return RIG;
+        return rig;
     }
 
     @Override

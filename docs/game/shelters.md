@@ -225,4 +225,4 @@ the ledge), Rain House up on its spire, the Hangers in their leaves, the tide ho
 - **Bodies:** old delvers' are apart from what a dead player leaves; the two want to look and open alike.
 - **Loot:** new gear needs a row in `item/Leavings`. Pegs have none yet; rope, lanterns and splints lie in boxes already.
 - **The knowledge book** knows nothing of ruins yet.
-- **People** in the nine shelters, and resting, healing and trading there.
+- **People** in the nine shelters, and resting, healing and trading there ([`delvers.md`](delvers.md)).

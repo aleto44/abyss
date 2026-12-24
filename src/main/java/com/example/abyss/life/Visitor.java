@@ -51,6 +51,15 @@ public interface Visitor {
     /** Whether there is something in their hands that one had better do as told by. */
     boolean armed();
 
+    /** Where the weapon in their hand is, as {@link Steel} has it, or null: a blow that meets it goes no further. */
+    default double[] steel() {
+        return null;
+    }
+
+    /** Somebody's blow met their weapon there, and not them. */
+    default void stopped(double x, double y, double z, Person by) {
+    }
+
     /** Whether they lie on the ground. */
     boolean down();
 

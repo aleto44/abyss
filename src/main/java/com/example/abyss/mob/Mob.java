@@ -4,9 +4,12 @@ import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.life.Affine;
+import com.example.abyss.life.Cut;
 import com.example.abyss.life.Figure;
+import com.example.abyss.life.Flesh;
 import com.example.abyss.life.Footing;
 import com.example.abyss.life.Stage;
+import com.example.abyss.life.Touch;
 import com.example.abyss.sound.Sound;
 import com.example.abyss.world.voxel.VoxelType;
 import java.util.List;
@@ -230,6 +233,8 @@ abstract class Mob {
             reels();
         } else if (bone != null) {
             quarrels(dt);
+        } else if (pit.still && hurt == 0) {
+            stand();
         } else {
             live(dt);
         }
@@ -248,7 +253,7 @@ abstract class Mob {
         goes = true;
         toX = tx;
         toZ = tz;
-        fast = speed;
+        fast = speed * lame();
     }
 
     void stand() {
@@ -501,7 +506,7 @@ abstract class Mob {
             double px = x + c * d;
             double pz = z + s * d;
             g = Footing.ground(pit.world, px, g, pz, steps(), drops());
-            if (Double.isNaN(g) || g > Pit.TOP || !may(px, g, pz)) {
+            if (Double.isNaN(g) || g > pit.top() || !may(px, g, pz)) {
                 return false;
             }
             for (double h = 1.1; h < tall(); h++) {
@@ -584,6 +589,123 @@ abstract class Mob {
 
     /** How it looks while it can't find its feet. */
     void reels() {
+    }
+
+    /** What blades have done to it, or null. */
+    Flesh flesh;
+
+    /** The parts a blow tells apart: the first leg is {@code LEGS}, and the others come after it. */
+    static final int HEAD = 0, TRUNK = 1, TAIL = 2, LEGS = 3;
+
+    /** Which part of it a joint is. */
+    int part(int joint) {
+        return TRUNK;
+    }
+
+    /** What comes off with a joint, itself first; or null for what doesn't come off. */
+    int[] hangs(int joint) {
+        return null;
+    }
+
+    /** Whether that is only something it wears: there is nothing in it to bleed, and little to hurt. */
+    boolean worn(Touch.Spot s) {
+        return false;
+    }
+
+    /** Whether it is shell or the like where a blow meets it: that throws a blade back. */
+    boolean hard(Touch.Spot s) {
+        return false;
+    }
+
+    /** Which joint one hangs on. */
+    int holds(int joint) {
+        return 0;
+    }
+
+    /** How fast it still gets on, of how fast it would. */
+    float lame() {
+        return 1;
+    }
+
+    /** It lost a limb, and lives. */
+    void maimed(Quarry by) {
+    }
+
+    /** A blow throws the part it met: to its left and ahead, and how hard. */
+    void thrown(int part, float left, float ahead, float how) {
+    }
+
+    /** Where a line meets it, as it stands now. */
+    final Touch.Spot touch(double ex, double ey, double ez, float dx, float dy, float dz, float far) {
+        Rig r = pose(ex, ey, ez, 1);
+        if (flesh != null) {
+            flesh.hide(r.at);
+        }
+        return Touch.of(r.figure, r.at, r.at.length, 0, 0, 0, dx, dy, dz, far);
+    }
+
+    /** A blade meets it, and does to it what it would there. */
+    final void cut(Cut c, Quarry by) {
+        int joint = c.spot.joint();
+        int part = part(joint);
+        boolean limb = part >= TAIL;
+        float fresh = dead ? com.example.abyss.life.Folk.fresh(pit.age - diedAt) : 1;
+        boolean shell = hard(c.spot);
+        c.glanced = shell && c.way.bounces();
+        boolean worn = worn(c.spot);
+        float harm = com.example.abyss.item.Numbers.harm(c.with) * c.harder() * (part == HEAD ? 1.5f : limb ? 0.45f : c.stab ? 1.2f : 1) * (shell ? c.way.through() : worn ? 0.35f : 1);
+        if (limb) {
+            harm = Math.min(harm, Math.max(0, tough() - hurt - 1)); // nothing dies of a leg
+        }
+        if (flesh == null) {
+            flesh = new Flesh();
+        }
+        Rig r = pose(c.x, c.y, c.z, 1);
+        int had = flesh.level(part);
+        int[] pieces = c.glanced ? null : hangs(joint);
+        boolean thin = part == TAIL || part >= LEGS && holds(joint) != 0;
+        boolean big = weight() >= 3; // that takes one more
+        boolean off = pieces != null && !flesh.gone(joint)
+                && (part == HEAD && !dead ? c.heavy && hurt + harm >= tough() && c.severs(1, true, false) : c.severs(big ? had - 1 : had, thin && !big, dead && !(big && had == 0)));
+        if (off) {
+            Affine end = r.at[pieces[0]];
+            boolean along = part == TAIL || part == HEAD;
+            float s = along ? 1 : -1;
+            float ox = along ? part == TAIL ? -end.cx : end.cx : -end.bx;
+            float oy = along ? part == TAIL ? -end.cy : end.cy : -end.by;
+            float oz = along ? part == TAIL ? -end.cz : end.cz : -end.bz;
+            float n = Math.max(1e-6f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz));
+            float wide = Touch.thick(r.figure, pieces[0], along ? 2 : 1);
+            c.strewn.falls(r.figure, coat(), r.at, pieces, c.x, c.y, c.z, new float[]{end.x, end.y, end.z}, new float[]{ox / n, oy / n, oz / n}, wide, fresh,
+                    c.mx * 2.6f + c.lx * 0.8f, 2 + Math.max(0, c.my) * 1.5f, c.mz * 2.6f + c.lz * 0.8f);
+            flesh.sever(pieces, holds(pieces[0]), r.figure.pivot(pieces[0]).clone(), wide, along ? new float[]{0, 0, part == TAIL ? -s : s} : new float[]{0, s, 0}, false, fresh);
+            flesh.level(part, 3);
+            c.severed = true;
+        } else if (!c.glanced && !worn) {
+            if (c.way.opens()) {
+                flesh.mark(c, r.at[joint], c.force <= 0.7f, fresh);
+            }
+            flesh.level(part, limb || dead ? Math.min(2, had + (c.heavy ? 2 : 1)) : 1);
+        }
+        int many = c.glanced || worn || !c.way.opens() ? 0 : Math.round((c.heavy ? 12 : 6) * fresh);
+        c.strewn.drips(c.x, c.y, c.z, c.stab ? -c.lx : c.mx * 0.8f - c.lx * 0.4f, c.stab ? 0.2f : c.my * 0.8f + 0.1f, c.stab ? -c.lz : c.mz * 0.8f - c.lz * 0.4f, many, 2.6f);
+        if (dead) {
+            return;
+        }
+        float[] push = c.push();
+        double cos = Math.cos(yaw);
+        double sin = Math.sin(yaw);
+        float ahead = (float) (push[0] * cos + push[1] * sin);
+        float left = (float) (push[0] * sin - push[1] * cos);
+        thrown(part, left, ahead, c.harder() / (float) Math.sqrt(Math.max(0.6f, weight())));
+        if (hurt + harm >= tough()) {
+            side = left > 0 ? -1 : 1; // over, the way the blow went
+        }
+        hurt(harm, push[0], push[1], by);
+        c.killed = dead;
+        if (c.severed && !dead) {
+            maimed(by);
+        }
     }
 
     // ------------------------------------------------------------------ a bone to fight over
@@ -734,7 +856,13 @@ abstract class Mob {
             return;
         }
         Rig r = pose(cx, cy, cz, alpha);
+        if (flesh != null) {
+            flesh.hide(r.at);
+        }
         stage.add(r.figure, coat(), lod, r.at, open, px, py, pz, reach());
+        if (flesh != null) {
+            flesh.show(stage, r.figure, r.at, lod, open, px, py, pz);
+        }
         if (shines && d2 > 25) {
             float[] e = dead ? null : eyes(r);
             if (e != null) {
@@ -751,7 +879,7 @@ abstract class Mob {
     Affine fallen(Affine at, float half) {
         if (over > 0) {
             float o = over * over * (3 - 2 * over);
-            at.roll(o * 1.45f * side).move(side * half * o * -0.4f, -half * 0.35f * o, 0);
+            at.roll(o * 1.45f * side).move(side * half * o * 0.4f, -half * 0.35f * o, 0); // it lies on the ground, not in it
         }
         return at;
     }

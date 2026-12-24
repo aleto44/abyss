@@ -502,6 +502,27 @@ each that reach for their hand or foot, then the feet, which turn about the ankl
 - `MotionTest` holds it to that: no joint jumps between any two ways of moving, planted feet don't slide, hands keep their hold, and limps and broken arms still show. The clips `move-walk`, `move-jump`,
   `move-climb`, `move-fly`, `move-land`, `move-swim` and `move-roll` show it ([`checking.md`](checking.md#clips-of-play-recordclip)).
 
+### A blow with a sword (`play/Flick`, `play/Blade`, `life/Swing`, `life/Cut`)
+
+Only the sword goes the way of the mouse so far; every other weapon still strikes what is looked at, but lands by the same rules ([`fighting.md`](../game/fighting.md#swinging-with-the-mouse)).
+
+- **`Flick`** keeps how the look moved, frame by frame, and says which way a click was meant: how the mouse moves round the click, less how it moved before, so following somebody isn't a flick.
+  Under about one degree it is a stab.
+- **`Blade`** is the player's sword: what the button does, and what is in the blade's way. While the blade goes round, lines are cast from the eyes a twentieth of a radian apart, through where they aimed at the click.
+  Each finds the first body or wall, and nobody is met twice by one blow. A wall right beside them throws the blade back.
+- **`Swing`** is how a blow looks and when it lands: drawn back, held, round, on and home. Hand, blade and its back edge go along one path that is turned to the blow's direction. The guards and whoever fights back use it too.
+- **`Touch`** finds which piece of a body a line meets, against the faces of the figure as it was last drawn, so what is hit is what was seen in the way.
+- **`Cut`** is one blow on its way to whoever it meets. `Folk.cut` and `Mob.cut` decide what it does, by where it went; **`Flesh`** keeps the wounds, stumps and missing pieces and draws them;
+  **`Strewn`** is what falls off, and the few cubes that drip. None of it is saved.
+- **Being hit** is a jolt in the `Stance` (`jolted`, `joltLeft`, `joltAhead`): head, shoulder or leg gives way from the blow, and whoever dies falls the way it went.
+- **`Steel`** is where a weapon is, as a line in the world: as it was last drawn for whoever is in view (`Person.steel`), worked out from their pose for everybody else and for the player (`Visitor.steel`).
+  Every blow looks for one in its way before it looks for a body, whoever strikes. One that meets it is thrown back and does nothing, and so is the other's own blow if it was coming.
+- **What a weapon is like** is `Cut.Way`: whether it cuts, goes in or breaks, whether iron and shell throw it back, and how much is felt through them. `Folk.plated` and `Mob.hard` say where that is.
+  Weapons other than the sword come through `Blade.lands`: a few lines round what is looked at, then the same `Cut`.
+- **The dead** take cuts as well (`Folk.hacks`, `Mob.cut`), without harm. `Folk.fresh` says how much they still bleed: as the living for 15 seconds, then less and less until three minutes.
+- **Through their own eyes** the forearms are drawn, and the upper arms from there to a shoulder just out of sight (`Outfit.Body.uppers`, `Puppet.shoulder`), so no arm ends in the air.
+- `/spar` puts somebody or a creature there to try it on, and the clips `sword-*` show it ([`checking.md`](checking.md#clips-of-play-recordclip)). `FlickTest`, `SwingTest`, `CutTest` and `TownTest` hold it.
+
 ### When something happens to them (`life/Folk`)
 
 A timetable can't be argued with, but people can be spoken to, robbed, hit and killed. Both hold because what happened is a thin

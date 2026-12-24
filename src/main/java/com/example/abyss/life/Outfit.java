@@ -95,7 +95,7 @@ public final class Outfit {
     /** A whole figure of somebody dressed like this. */
     public Body figure() {
         Look l = fit(new Look());
-        return new Body(l, l.finish(), Delver.arms(l));
+        return new Body(l, l.finish(), Delver.arms(l), Delver.uppers(l));
     }
 
     /** Puts it all on somebody. */
@@ -111,11 +111,13 @@ public final class Outfit {
         final Look look;
         public final Figure figure;
         public final Figure arms;
+        final Figure uppers;
 
-        Body(Look look, Figure figure, Figure arms) {
+        Body(Look look, Figure figure, Figure arms, Figure uppers) {
             this.look = look;
             this.figure = figure;
             this.arms = arms;
+            this.uppers = uppers;
         }
     }
 }

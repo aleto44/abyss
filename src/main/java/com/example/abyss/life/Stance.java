@@ -35,6 +35,25 @@ public final class Stance {
     public Kind hand;
     /** How far through a blow they are, from 0 to 1; anything else for none. */
     public float blow = -1;
+    /** A blow with a blade, or null; how far between two ticks it is shown; and how far up they aim, radians. */
+    public Swing swing;
+    public float alpha = 1;
+    public float aims;
+    /** What is wrong with them as blows left it, or null. */
+    Flesh flesh;
+    /** What a blow just did: which part it threw, how hard, which way (to their left, and ahead), and how many seconds ago. */
+    com.example.abyss.item.Injuries.Part jolted;
+    float joltBy;
+    float joltLeft;
+    float joltAhead;
+    float jolt;
+    /** How far they are down on the ground, because a leg doesn't carry them, 0 to 1; and which part they hold. */
+    float down;
+    com.example.abyss.item.Injuries.Part clutches;
+    float clutch;
+    /** Which way over they fall, radians round to their left from on their back; and whether they fall like somebody who can't help it. */
+    float over;
+    boolean limp;
     /** How far something is held to the chest, 0 to 1; and before the eyes. */
     public float chest;
     public float close;

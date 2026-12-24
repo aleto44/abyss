@@ -14,7 +14,7 @@ import java.util.List;
 final class Goat extends Beast {
 
     private static final Figure FIGURE = Bodies.goat();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_FOUR);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_FOUR);
     private static final float[][] SOLES = {{3.9f, 0.6f, 7}, {-3.9f, 0.6f, 7}, {3.9f, 0.6f, -8}, {-3.9f, 0.6f, -8}};
     private static final int[][] COATS = {FIGURE.colours(), FIGURE.dyed(Bodies.WOOL, 0xb79f7c, Bodies.WOOL2, 0x94795a), FIGURE.dyed(Bodies.WOOL, 0x7a5f47, Bodies.WOOL2, 0x5f4937),
             FIGURE.dyed(Bodies.WOOL, 0xd8d2c8, Bodies.WOOL2, 0x8b8680)};
@@ -337,12 +337,12 @@ final class Goat extends Beast {
 
     @Override
     Rig pose(double cx, double cy, double cz, float alpha) {
-        body(RIG, cx, cy, cz, alpha);
+        body(rig, cx, cy, cz, alpha);
         float nod = down * (does == Does.LOWER || does == Does.BUTT ? 1 : 1.5f) - 0.1f + (does == Does.GRAZE && down > 0.8f ? 0.07f * (float) Math.sin(t * 5.2) : 0);
-        RIG.joint(Bodies.NECK).turn(looks * 0.6f).pitch(nod);
-        RIG.joint(Bodies.HEAD).turn(looks * 0.5f).pitch(does == Does.LOWER || does == Does.BUTT ? 0.75f : -nod * 0.25f);
-        RIG.joint(Bodies.TAIL).turn(t % 6 < 0.8f ? 0.6f * (float) Math.sin(t * 24) : 0).pitch(does == Does.FLEE ? -0.9f : 0);
-        return RIG;
+        rig.joint(Bodies.NECK).turn(looks * 0.6f).pitch(nod);
+        rig.joint(Bodies.HEAD).turn(looks * 0.5f).pitch(does == Does.LOWER || does == Does.BUTT ? 0.75f : -nod * 0.25f);
+        rig.joint(Bodies.TAIL).turn(t % 6 < 0.8f ? 0.6f * (float) Math.sin(t * 24) : 0).pitch(does == Does.FLEE ? -0.9f : 0);
+        return rig;
     }
 
     @Override

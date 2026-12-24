@@ -23,7 +23,7 @@ What lives on each layer, what feeds it, and what it tells a player who watches.
 - **Sound matters,** once the game has sound: some hostile mobs come looking for it, and some animals hide from it.
 - **Light matters as well as sound.** The world has day and night: things change after dark, and some mobs are more active then ([built](#night-and-light)).
 - **Night is dark on every layer.** All the light in the shaft is the sun's ([`lore.md`](lore.md#how-the-layers-work-together)), so when the sun is gone it is gone everywhere (2026-12-23).
-- **Players can fight back.** This is an adventure, not a run-based roguelike, so a hostile mob isn't only something to run from.
+- **Players can fight back** ([`fighting.md`](fighting.md)). This is an adventure, not a run-based roguelike, so a hostile mob isn't only something to run from.
 - **Killing is sometimes worth it.**
 - **Some artifacts are weapons.**
 

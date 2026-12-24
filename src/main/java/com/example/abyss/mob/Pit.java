@@ -101,6 +101,26 @@ public final class Pit {
         this.keeper = keeper;
     }
 
+    /** Those that are there were put there to be fought: none of them waits for a back to be turned. */
+    boolean bold;
+    /** And whether they stand there until the first blow. */
+    boolean still;
+
+    public void bold(boolean still) {
+        bold = true;
+        this.still = still;
+        for (Mob m : all) {
+            if (m instanceof Cat c) {
+                c.down();
+            }
+        }
+    }
+
+    /** How high up any of them goes; where they were put for a picture or a trial, anywhere. */
+    double top() {
+        return pictured ? Double.MAX_VALUE : TOP;
+    }
+
     /** One more who comes down. */
     public void joins(Quarry q) {
         quarries.add(q);
@@ -499,6 +519,30 @@ public final class Pit {
         return true;
     }
 
+    /** Where a blade's line meets one of them, and which; {@code met} are those it has been through. */
+    public record Met(Object what, com.example.abyss.life.Touch.Spot spot) {
+    }
+
+    public Met touch(double x, double y, double z, float dx, float dy, float dz, float far, java.util.Collection<Object> met) {
+        Met best = null;
+        for (Mob m : all) {
+            double r = far + m.reach();
+            if (!m.solid() || m.gone() || met.contains(m) || Math.abs(m.x - x) > r || Math.abs(m.y - y) > r || Math.abs(m.z - z) > r) {
+                continue;
+            }
+            com.example.abyss.life.Touch.Spot s = m.touch(x, y, z, dx, dy, dz, far);
+            if (s != null) {
+                far = s.far();
+                best = new Met(m, s);
+            }
+        }
+        return best;
+    }
+
+    public void cut(Met m, com.example.abyss.life.Cut c, Quarry by) {
+        ((Mob) m.what()).cut(c, by);
+    }
+
     /** What can be done with what somebody looks at: a dead one, or a pack that isn't one. */
     public record Found(Object what, double x, double y, double z, String title, String does) {
     }
@@ -648,6 +692,7 @@ public final class Pit {
         all.clear();
         byHome.clear();
         pictured = true;
+        bold = still = false;
     }
 
     /** It is as it would be again. */
@@ -655,7 +700,7 @@ public final class Pit {
         if (pictured) {
             all.clear();
             byHome.clear();
-            pictured = false;
+            pictured = bold = still = false;
             looked = -99;
         }
     }

@@ -471,6 +471,7 @@ final class Motion {
         boolean blow = s.blow >= 0 && s.blow < 1;
         int on = way.ordinal() | (goes ? 1 : 0) << 8 | (way == Way.FOOT && !goes ? 1 : 0) << 9 | (s.doing == null ? 0 : 1 + s.doing.ordinal()) << 10;
         on |= (s.hand == null ? 0 : 1 + s.hand.ordinal()) << 17;
+        on |= s.down > 0 ? 1 << 16 : 0;
         on |= (blow ? 1 : 0) << 27 | (s.leftHeld ? 1 : 0) << 28 | (s.rightHeld ? 1 : 0) << 29;
         p.nod += nod(s);
         p.look += head;

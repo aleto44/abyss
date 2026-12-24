@@ -16,7 +16,7 @@ import com.example.abyss.sound.Sound;
 final class Tern extends Mob {
 
     private static final Figure FIGURE = Bodies.tern();
-    private static final Rig RIG = new Rig(FIGURE, Bodies.ON_TERN);
+    private final Rig rig = new Rig(FIGURE, Bodies.ON_TERN);
     private static final Figure NEST = nest();
     private static final float WARNS = 15;
     private static final float DIVES = 9.5f;
@@ -333,25 +333,25 @@ final class Tern extends Mob {
     Rig pose(double cx, double cy, double cz, float alpha) {
         boolean air = spread > 0.4f && !dead;
         float climb = air ? (float) Math.atan2(vy, Math.max(1, Math.hypot(vx, vz))) : 0;
-        Affine b = RIG.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) turned(wasYaw, yaw, alpha), scale);
+        Affine b = rig.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) turned(wasYaw, yaw, alpha), scale);
         fallen(b, 8).move(0, 9, 0).pitch(-climb).roll(air ? bank * 0.9f : 0);
-        RIG.joint(Bodies.BIRD_HEAD).pitch(climb * 0.4f).turn(air ? 0 : 0.6f * (float) (Math.sin(t * 0.9) * Math.sin(t * 0.37)));
+        rig.joint(Bodies.BIRD_HEAD).pitch(climb * 0.4f).turn(air ? 0 : 0.6f * (float) (Math.sin(t * 0.9) * Math.sin(t * 0.37)));
         boolean dives = does == Does.DIVES;
         float lift = dives ? 0.55f : 0.15f + 0.8f * (float) Math.sin(beat);
         float tip = dives ? -0.2f : -0.2f + 0.7f * (float) Math.sin(beat - 0.9f);
         for (int k = 0; k < 2; k++) {
             int s = k == 0 ? 1 : -1;
-            Affine w = RIG.joint(Bodies.ARM + k).turn(dives ? -s * 0.75f : 0).roll(s * lift);
-            Affine h = RIG.joint(Bodies.TIP + k).turn(dives ? -s * 0.4f : 0).roll(s * tip);
+            Affine w = rig.joint(Bodies.ARM + k).turn(dives ? -s * 0.75f : 0).roll(s * lift);
+            Affine h = rig.joint(Bodies.TIP + k).turn(dives ? -s * 0.4f : 0).roll(s * tip);
             if (!air) {
                 w.hide();
                 h.hide();
             }
         }
-        Affine folded = RIG.joint(Bodies.FOLDED);
+        Affine folded = rig.joint(Bodies.FOLDED);
         if (air) {
             folded.hide();
         }
-        return RIG;
+        return rig;
     }
 }

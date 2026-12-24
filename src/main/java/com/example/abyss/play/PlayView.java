@@ -204,6 +204,7 @@ public final class PlayView {
         }
         fittings(stage, camera, time);
         well.show(stage, marks, camera, time);
+        play.blade.strewn.show(stage, camera.x, camera.y, camera.z, (x, y, z) -> Life.open(play.world, x, y, z));
         for (Remains r : play.fallen) {
             fallen(stage, r, (float) (r.lerpX(1) - camera.x), (float) (r.lerpY(1) - camera.y), (float) (r.lerpZ(1) - camera.z));
         }
@@ -387,7 +388,11 @@ public final class PlayView {
     }
 
     private float blow() {
-        return play.swung < play.swing ? play.swung / play.swing : -1;
+        if (play.swung >= play.swing) {
+            return -1;
+        }
+        // Thrown back, it goes up again the way it came, and only then home.
+        return play.bounced < 0 ? play.swung / play.swing : 0.42f * (1 - (play.swung - play.bounced) / (play.swing - play.bounced));
     }
 
     private void outside(Stage stage, float x, float y, float z, float alpha, float dt) {
@@ -412,6 +417,9 @@ public final class PlayView {
         stance.depth = (float) (p.submerged * Player.HEIGHT);
         stance.dt = dt;
         stance.blow = blow();
+        stance.swing = play.blade.swing();
+        stance.alpha = alpha;
+        stance.aims = (float) Math.toRadians(play.blade.pitch());
         stance.chest = Math.min(1, play.putting * 1.6f);
         stance.close = close;
         stance.way = switch (p.gifts.way) {
@@ -457,6 +465,7 @@ public final class PlayView {
         if (book.out()) {
             return; // both are at the book
         }
+        puppet.swings(play.blade.swing(), alpha, (float) Math.toRadians(play.blade.yaw()), (float) Math.toRadians(play.blade.pitch()));
         Injuries.Part at = play.mender.at();
         if (at != null && blow() < 0) {
             mend.path = puppet.tends(stage, at, play.own.injuries.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch),
