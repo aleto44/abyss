@@ -35,14 +35,12 @@ import java.util.SplittableRandom;
  *       ragged edge of vertical splinters, split by cracks, mossy at the foot, with a dark cleft
  *       into the hollow and rotten wood heaped round it inside and out ({@link #stump}).</li>
  * </ul>
- * Inside, bracket fungus grows out of the rotten wood in clusters: tiers of overlapping
- * brackets, one big and the rest smaller, in clumps up the hollow with stalked mushrooms on
- * them. Each cluster's big bracket reaches past the middle, so there is no straight view (or
- * fall) from one layer into the next: you drop from bracket to bracket.
+ * Inside, small bracket fungus grows on the rotten wood in colonies ({@link WallFungus}), and among it
+ * larger ones, in tiers: shelves to land and to build on ({@link #shelves}). The middle is open all the way down.
  * <p>
- * Each generator that draws it asks {@link #block} first near the axis, and {@link #stamp} for
- * the mushrooms. The strands' paths and the brackets are built once per seed and shared; an
- * instance only adds noise, so keep one per generator.
+ * Each generator that draws it asks {@link #block} first near the axis, and {@link #cube} for what
+ * is {@code FINE}. The strands' paths are built once per seed and shared; an instance adds noise and
+ * the fungus asked for last, so keep one per generator.
  */
 public final class HollowTree {
 
@@ -63,10 +61,13 @@ public final class HollowTree {
     private static final int SUMMIT = RootedForest.SUMMIT;
     /** Brackets stay clear of the layer boundaries, where the shaft must run straight on. */
     private static final int[] BOUNDARIES = {Layer.CLOUD_FLOOR.getYEnd(), Layer.THE_SPLINTERS.getYEnd()};
+    /** A shelf goes on this far behind where the wall should be, for the wall is uneven; and its rim waves out to this much of its size. */
+    private static final float BACK = 14f;
+    private static final float RIM = 1.12f;
     /** How far the taproot's middle wanders off the axis. */
     private static final float WANDER = 60f;
     /** More than the noise in {@link #inner} ever narrows the hollow by. */
-    private static final float INNER_ROUGH = 15f;
+    private static final float INNER_ROUGH = 20f;
     /** How far the trunk's strands splay out into the ceiling. */
     private static final float FLARE = 330f;
     /** Where the trunk's broken end begins: its wall reaches down from here, further on its long side. */
@@ -84,19 +85,24 @@ public final class HollowTree {
     private static final int ANGLES = 1024;
 
     /**
-     * Strand positions and radii per row, and the brackets inside, built once per seed; and the
+     * Strand positions and radii per row, the larger brackets inside and the first to look at from each row; and the
      * stump's broken top: its height above the summit by angle, and the angle of the cleft.
      */
-    private record Strands(float[] x, float[] z, float[] r, float[] ringIn, float[] ringOut, Bracket[] brackets,
+    private record Strands(float[] x, float[] z, float[] r, float[] ringIn, float[] ringOut, Bracket[] brackets, int[] firstShelf,
                            float[] stumpTop, float cleft, int endSeed) {
     }
 
     /**
-     * A bracket of fungus growing out of the wall at angle {@code a}, its top at {@code y} where it
-     * meets the wall: reaching {@code reach} into the hollow, {@code half} wide along the wall,
-     * {@code thick} at the wall. {@code clump} is how many stalked mushrooms grow on it.
+     * One of the larger brackets, a shelf somebody can stand on: it grows out of the wall at (x, z), its top at about {@code y} there, away from
+     * the direction (dx, dz) and {@code reach} into the hollow, {@code half} to either side along the wall, {@code thick} at the wall.
+     * {@code clump} is how many small stalked mushrooms grow on it.
      */
-    record Bracket(float y, float a, float reach, float half, float thick, int clump, int hash) {
+    record Bracket(float x, float y, float z, float dx, float dz, float reach, float half, float thick, int clump, int hash) {
+
+        /** The height of its top, t of the way to its lip. */
+        float top(float t) {
+            return y + 1f + thick * (0.75f * (1f - t * t) - 0.35f * t);
+        }
     }
 
     private static final Map<Long, Strands> BY_SEED = PerSeed.map();
@@ -109,16 +115,18 @@ public final class HollowTree {
     private final FastNoiseLite gap;
     private final FastNoiseLite rim;
     private final FastNoiseLite zone;
+    private final WallFungus fungus;
 
     public HollowTree(long seed) {
         s = BY_SEED.computeIfAbsent(seed, HollowTree::build);
-        inner = GridGenerator.noise(seed ^ 0x4011L, 1f / 40f, 2);
+        inner = roughness(seed);
         holes = GridGenerator.noise(seed ^ 0x4013L, 1f / 16f, 2);
         rot = GridGenerator.noise(seed ^ 0x4012L, 1f / 26f, 2);
         streaks = GridGenerator.noise(seed ^ 0x4015L, 1f / 9f, 1);
         gap = GridGenerator.noise(seed ^ 0x4017L, 1f / 110f, 2);
         rim = GridGenerator.noise(seed ^ 0x4018L, 1f / 25f, 1);
         zone = GridGenerator.noise(seed ^ 0x4019L, 1f / 7f, 1);
+        fungus = new WallFungus(this, seed);
     }
 
     /** How far out from the axis the tree reaches at most: callers check it from here in. */
@@ -250,7 +258,8 @@ public final class HollowTree {
             ringIn[row] = lo;
             ringOut[row] = hi;
         }
-        return new Strands(x, z, r, ringIn, ringOut, brackets(rnd), stumpTop, cleft, endSeed);
+        Bracket[] shelves = brackets(seed, rnd);
+        return new Strands(x, z, r, ringIn, ringOut, shelves, firstShelves(shelves), stumpTop, cleft, endSeed);
     }
 
     /**
@@ -369,43 +378,55 @@ public final class HollowTree {
     }
 
     /**
-     * The fungus: clusters up the hollow at uneven heights, bunched as fungus grows where the rot
-     * suits it. Each cluster is a tier of overlapping brackets round one spot on the wall: a big
-     * one reaching past the middle, smaller ones beside and below it; some carry a clump of
-     * stalked mushrooms. Each cluster grows roughly across the hollow from the last, so between
-     * them they cover it.
+     * The larger brackets, in tiers where the small ones ({@link WallFungus}) stand thickest: one that reaches further out, and others over,
+     * under and beside it. None comes near the hollow's middle, which is open all the way down.
      */
-    private static Bracket[] brackets(SplittableRandom rnd) {
+    private static Bracket[] brackets(long seed, SplittableRandom rnd) {
+        FastNoiseLite rough = roughness(seed);
+        FastNoiseLite colony = WallFungus.colonies(seed);
         List<Bracket> out = new ArrayList<>();
-        float angle = (float) (rnd.nextDouble() * Math.PI * 2);
-        float y = SUMMIT - 50f;
-        while (y > BOTTOM + 90f) {
+        for (float y = SUMMIT - 60f; y > BOTTOM + 110f; ) {
             boolean near = false;
             for (int b : BOUNDARIES) {
                 near |= Math.abs(y - b) < 45f;
             }
             if (!near) {
                 float hr = hollowRadius(y);
-                angle += (float) (Math.PI + (rnd.nextDouble() - 0.5) * 2.2);
-                int n = 3 + rnd.nextInt(6);
-                float spread = 0.25f + 0.5f * (float) rnd.nextDouble();
+                // The trunk is wider than the root, and what grows in it larger.
+                float grown = (float) Math.sqrt(hr / INNER);
+                double angle = 0;
+                float best = -1f;
+                for (int k = 0; k < 5; k++) {
+                    double a = rnd.nextDouble() * Math.PI * 2;
+                    float d = WallFungus.dense(colony, (float) Math.cos(a) * hr, y, (float) Math.sin(a) * hr);
+                    if (d > best) {
+                        best = d;
+                        angle = a;
+                    }
+                }
+                int n = 5 + rnd.nextInt(8);
+                float spread = 16f + 34f * (float) rnd.nextDouble();
                 for (int i = 0; i < n; i++) {
                     boolean big = i == 0;
-                    float a = big ? angle : angle + spread * (float) (rnd.nextDouble() * 2 - 1);
-                    // The big one at the top of the tier, the rest stepping down the wall under it.
-                    float by = big ? y : y - 3f - 26f * (float) Math.pow(rnd.nextDouble(), 1.5);
-                    float reach = big ? (1.05f + 0.4f * (float) rnd.nextDouble()) * hr
-                            : (0.12f + 0.45f * (float) Math.pow(rnd.nextDouble(), 1.6)) * hr;
-                    float half = reach * (0.9f + 0.5f * (float) rnd.nextDouble());
-                    float thick = Math.max(2.5f, reach * (0.06f + 0.05f * (float) rnd.nextDouble()));
-                    int clump = reach > 25f && rnd.nextDouble() < 0.6 ? 3 + rnd.nextInt(10) : 0;
-                    out.add(new Bracket(by, a, reach, Math.min(half, hr * 1.6f), thick, clump, rnd.nextInt()));
+                    double a = big ? angle : angle + spread * (rnd.nextDouble() * 2 - 1) / hr;
+                    float by = big ? y : y + 10f - 36f * (float) rnd.nextDouble();
+                    // Of all sizes down to the largest of the small ones; now and then one reaches far out.
+                    float reach = grown * (big ? 22f + 20f * (float) rnd.nextDouble() + (rnd.nextDouble() < 0.12 ? 20f : 0f)
+                            : 3.5f + 26f * (float) Math.pow(rnd.nextDouble(), 1.6));
+                    float half = reach * (0.75f + 0.55f * (float) rnd.nextDouble());
+                    float thick = Math.max(1f, reach * (0.06f + 0.04f * (float) rnd.nextDouble()));
+                    int clump = reach > 11f && rnd.nextDouble() < 0.7 ? 2 + rnd.nextInt(9) : 0;
+                    float dx = (float) Math.cos(a);
+                    float dz = (float) Math.sin(a);
+                    float foot = inner(rough, Math.round(by), dx, dz);
+                    out.add(new Bracket(dx * foot + Math.round(wanderX(by)), by, dz * foot + Math.round(wanderZ(by)), dx, dz,
+                            reach, half, thick, clump, rnd.nextInt()));
                 }
             }
-            // Clusters bunch up: often close, now and then a long bare stretch.
-            double gapRoll = rnd.nextDouble();
-            y -= gapRoll < 0.55 ? 45f + 40f * (float) rnd.nextDouble()
-                    : gapRoll < 0.9 ? 85f + 60f * (float) rnd.nextDouble() : 150f + 70f * (float) rnd.nextDouble();
+            // Tiers bunch up: often close in height, now and then a long bare stretch.
+            double gap = rnd.nextDouble();
+            y -= gap < 0.65 ? 5f + 17f * (float) rnd.nextDouble()
+                    : gap < 0.93 ? 22f + 28f * (float) rnd.nextDouble() : 50f + 45f * (float) rnd.nextDouble();
         }
         out.sort((p, q) -> Float.compare(q.y(), p.y()));
         return out.toArray(new Bracket[0]);
@@ -430,15 +451,21 @@ public final class HollowTree {
     public List<Shelf> shelves() {
         List<Shelf> out = new ArrayList<>();
         for (Bracket b : s.brackets) {
-            float hr = hollowRadius(b.y());
-            out.add(new Shelf((float) Math.cos(b.a()) * hr + Math.round(wanderX(b.y())), b.y(), (float) Math.sin(b.a()) * hr + Math.round(wanderZ(b.y())),
-                    (float) (b.a() + Math.PI), b.reach(), b.half(), b.thick()));
+            out.add(new Shelf(b.x(), b.y(), b.z(), (float) Math.atan2(-b.dz(), -b.dx()), b.reach(), b.half(), b.thick()));
         }
         return out;
     }
 
     /** Radius of the hollow at height y in direction (dx, dz): fluted where its strands fused, ragged where it rotted. */
     public float inner(int y, float dx, float dz) {
+        return inner(inner, y, dx, dz);
+    }
+
+    private static FastNoiseLite roughness(long seed) {
+        return GridGenerator.noise(seed ^ 0x4011L, 1f / 40f, 2);
+    }
+
+    private static float inner(FastNoiseLite inner, int y, float dx, float dz) {
         float a = (float) Math.atan2(dz, dx);
         float flute = (float) Math.abs(Math.sin(a * STRANDS * 0.5f + 0.002f * y));
         return hollowRadius(y) + 12f * inner.GetNoise(dx * 50f, y, dz * 50f) + 7f * flute;
@@ -456,6 +483,8 @@ public final class HollowTree {
             return stump(x, y, z, r, dx, dz, stride);
         }
         boolean stone = y < SUMMIT && y > CEILING;
+        int wx = x;
+        int wz = z;
         if (stone) {
             // The taproot wanders as it climbs, centred again where it meets the trunk and the stump.
             x -= Math.round(wanderX(y));
@@ -475,9 +504,16 @@ public final class HollowTree {
             if (y < BOTTOM - 60 || y >= SUMMIT + 40) {
                 return null;
             }
-            VoxelType f = fungus(x, y, z, r, stride);
-            // Two voxels of 4 or 8 are far thicker than a bracket: it is drawn in their quarters.
-            return f != VoxelType.AIR && (stride == 4 || stride == 8) ? VoxelType.FINE : f;
+            VoxelType shelf = shelf(wx, y, wz, stride);
+            if (shelf != null) {
+                return shelf;
+            }
+            // The small brackets are smaller than a block: drawn in its cubes, and in the quarters of distant voxels.
+            if (inside || stride > 8 || r < in - WallFungus.REACH - 1.5f * stride - 2f) {
+                return VoxelType.AIR;
+            }
+            float mid = stride == 1 ? 0.5f : 0f;
+            return fungus.near(wx + mid, y + mid, wz + mid, stride) ? VoxelType.FINE : VoxelType.AIR;
         }
         if (y < BREAK_TOP + 60) {
             VoxelType e = brokenEnd(x, y, z, r, in, dx, dz, stride);
@@ -503,14 +539,189 @@ public final class HollowTree {
         return null;
     }
 
-    /** What fills the cube centred at (x, y, z), a quarter as wide as a distant voxel of {@code stride}, that {@link #block} made {@code FINE}. */
+    /** What fills the cube centred at (x, y, z), a quarter as wide as a voxel of {@code stride}, that {@link #block} made {@code FINE}. */
     public VoxelType cube(float x, float y, float z, int stride) {
-        int bx = (int) Math.floor(x);
-        int bz = (int) Math.floor(z);
-        float r = (float) Math.sqrt((float) bx * bx + (float) bz * bz);
-        float inv = 1f / Math.max(r, 1f);
-        VoxelType t = block(bx, (int) Math.floor(y), bz, r, bx * inv, bz * inv, stride / 4);
+        for (int i = firstShelf(y); i < s.brackets.length && s.brackets[i].y() > y - 7f; i++) {
+            VoxelType t = shelfCube(s.brackets[i], x, y, z, 0.25f * stride);
+            if (t != null) {
+                return t;
+            }
+        }
+        VoxelType t = fungus.at(x, y, z, 0.25f * stride);
         return t == null ? VoxelType.AIR : t;
+    }
+
+    /** The first of the shelves, from the top down, that may reach down to height y. */
+    private int firstShelf(float y) {
+        return s.firstShelf[Math.clamp((int) Math.floor(y) - Y_MIN, 0, s.firstShelf.length - 1)];
+    }
+
+    private static int[] firstShelves(Bracket[] shelves) {
+        int[] out = new int[Y_MAX - Y_MIN + 1];
+        int first = 0;
+        for (int row = out.length - 1; row >= 0; row--) {
+            while (first < shelves.length && shelves[first].y() > row + Y_MIN + 15f) {
+                first++;
+            }
+            out[row] = first;
+        }
+        return out;
+    }
+
+    /** The larger brackets in block or voxel (x, y, z): {@code FINE} where the surface of one may pass through it, what it is made of well inside, else null. */
+    private VoxelType shelf(int x, int y, int z, int stride) {
+        float mid = stride == 1 ? 0.5f : 0f;
+        float cy = y + mid;
+        float half = 0.5f * stride;
+        for (int i = firstShelf(cy - half); i < s.brackets.length && s.brackets[i].y() > cy - half - 7f; i++) {
+            Bracket k = s.brackets[i];
+            float px = x + mid - k.x();
+            float pz = z + mid - k.z();
+            float out = -(px * k.dx() + pz * k.dz());
+            float along = pz * k.dx() - px * k.dz();
+            float pad = 0.71f * stride;
+            if (out < -BACK - pad || out > k.reach() * RIM + pad || Math.abs(along) > k.half() * RIM + pad) {
+                continue;
+            }
+            float o = Math.max(0f, out) / k.reach();
+            float w = along / k.half();
+            float t = (float) Math.sqrt(o * o + w * w);
+            float edge = pad / Math.min(k.reach(), k.half());
+            if (t > RIM + edge) {
+                continue;
+            }
+            float slope = 0.4f + 0.12f * stride;
+            float top = k.top(Math.min(t, 1f));
+            float under = Math.min(under(k, Math.min(t, 1f)), top - Math.max(0.6f, 0.5f * stride));
+            if (cy - half > top + slope || cy + half < under - slope) {
+                continue;
+            }
+            if (stride > 8) {
+                return VoxelType.STEM;
+            }
+            if (t + edge < 0.85f && cy + half < top - slope && cy - half > under + slope) {
+                return VoxelType.STEM;
+            }
+            return VoxelType.FINE;
+        }
+        return null;
+    }
+
+    private static float under(Bracket k, float t) {
+        return k.y() + 0.4f - k.thick() * 0.35f * (1f - t);
+    }
+
+    /**
+     * What of shelf {@code k} is in a cube at (x, y, z), or null: half an ellipse seen from above with a wavy rim, its top drooping from the wall to a
+     * thin lip, in rings as the small ones have them, a little raised; pale flesh underneath.
+     */
+    private VoxelType shelfCube(Bracket k, float x, float y, float z, float cube) {
+        if (y > k.y() + k.thick() + 2f || y < k.y() - k.thick() - 1f - cube) {
+            return null;
+        }
+        float px = x - k.x();
+        float pz = z - k.z();
+        float out = -(px * k.dx() + pz * k.dz());
+        float along = pz * k.dx() - px * k.dz();
+        if (out < -BACK || out > k.reach() * RIM || Math.abs(along) > k.half() * RIM) {
+            return null;
+        }
+        float o = Math.max(0f, out) / k.reach();
+        float w = along / k.half();
+        float t = (float) Math.sqrt(o * o + w * w);
+        if (t > RIM) {
+            return null;
+        }
+        // Lobes round the rim, each shelf its own; the rings follow them.
+        float turn = (float) Math.atan2(o, w);
+        float phase = 6.28f * GridGenerator.unit(k.hash(), 0);
+        float wave = 0.035f * (float) Math.sin(5f * turn + phase) + 0.02f * (float) Math.sin(13f * turn + 2f * phase)
+                + 0.05f * zone.GetNoise(x, k.y() * 3f, z);
+        float q = t - wave * Math.min(1f, 2f * t);
+        if (q >= 1f) {
+            return null;
+        }
+        float size = Math.min(k.reach(), k.half());
+        float ring = q * (3f + 0.16f * size) + 0.25f * zone.GetNoise(x * 0.4f, k.y(), z * 0.4f) + GridGenerator.unit(k.hash(), 10);
+        ring -= (float) Math.floor(ring);
+        float at = Math.clamp(q, 0f, 1f);
+        float top = k.top(at) + 0.22f * (float) Math.sin(6.28f * ring);
+        // From afar two cubes thick, or the top's colours would show from below.
+        float under = Math.min(under(k, at), top - (cube > 0.7f ? 1.5f * cube : 0.6f));
+        if (y >= top || y < under) {
+            return null;
+        }
+        if (y < top - Math.max(0.5f, cube) || q > 0.95f) {
+            return VoxelType.STEM;
+        }
+        float old = q + 0.18f * zone.GetNoise(x * 0.7f, z * 0.7f);
+        if (old < 0.3f) {
+            // The oldest of it, by the wall: gone dark, green with algae in places.
+            return ring < 0.4f ? VoxelType.DEADWOOD : zone.GetNoise(x * 0.5f + 40f, z * 0.5f) > 0.45f ? VoxelType.MOSS : VoxelType.ROTWOOD;
+        }
+        return ring < 0.42f ? VoxelType.STEM : ring < 0.86f ? VoxelType.FUNGUS : VoxelType.ROTWOOD;
+    }
+
+    /** The small stalked mushrooms in clumps on the shelves' tops. Stride 1 and 2 only. */
+    public void stamp(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow) {
+        if (stride > 2) {
+            return;
+        }
+        int last = (n - 1) * stride;
+        float y0 = oy + fromRow * stride - 8f;
+        float y1 = oy + (toRow - 1) * stride + 8f;
+        for (int i = firstShelf(y1); i < s.brackets.length; i++) {
+            Bracket k = s.brackets[i];
+            if (k.y() < y0) {
+                break;
+            }
+            if (k.clump() == 0 || k.y() > y1) {
+                continue;
+            }
+            float cOut = k.reach() * (0.3f + 0.3f * GridGenerator.unit(k.hash(), 0));
+            float cAlong = k.half() * 0.7f * (GridGenerator.unit(k.hash(), 8) - 0.5f);
+            for (int m = 0; m < k.clump(); m++) {
+                int h = GridGenerator.mix(k.hash(), m);
+                // Bunched: most close to the middle, a few straggling out.
+                float spread = m == 0 ? 0f : (1f + 0.12f * k.reach()) * (float) Math.pow(GridGenerator.unit(h, 0), 1.4);
+                float turn = GridGenerator.unit(h, 8) * 6.283f;
+                float mo = cOut + (float) Math.cos(turn) * spread;
+                float ma = cAlong + (float) Math.sin(turn) * spread;
+                float t = (float) Math.hypot(mo / k.reach(), ma / k.half());
+                float x = k.x() - k.dx() * mo - k.dz() * ma;
+                float z = k.z() - k.dz() * mo + k.dx() * ma;
+                if (mo < 2f || t > 0.8f || x < ox - 3 || x > ox + last + 3 || z < oz - 3 || z > oz + last + 3) {
+                    continue;
+                }
+                float u = GridGenerator.unit(h, 16);
+                float cap = 0.3f + 0.65f * u * u;
+                FineShapes.mushroom(out, ox, oy, oz, stride, n, fromRow, toRow, x, k.top(t) - 0.3f, z,
+                        cap * (1.7f + 1.2f * GridGenerator.unit(h, 22)), cap, VoxelType.CAP);
+            }
+        }
+    }
+
+    /**
+     * How far from the hollow's middle its wood begins in row y in direction (dx, dz), as the blocks have it; NaN where it is rotted through.
+     */
+    float face(int y, float dx, float dz) {
+        float in = inner(y, dx, dz);
+        int lastX = Integer.MIN_VALUE;
+        int lastZ = 0;
+        for (float r = in - 2.5f; r < in + 4f; r += 0.25f) {
+            int x = (int) Math.floor(dx * r);
+            int z = (int) Math.floor(dz * r);
+            if (x == lastX && z == lastZ) {
+                continue;
+            }
+            lastX = x;
+            lastZ = z;
+            float br = (float) Math.sqrt((float) x * x + (float) z * z);
+            if (br >= inner(y, x / br, z / br)) {
+                return rot.GetNoise(x, y * 0.6f, z) > 0.52f ? Float.NaN : r;
+            }
+        }
+        return Float.NaN;
     }
 
     /**
@@ -614,8 +825,12 @@ public final class HollowTree {
         }
         if (depth < Math.max(2.5f, stride)) {
             // The inside face: soft rot, the steam's minerals streaking it in the stone.
-            if (stone && streaks.GetNoise(x, y * 0.15f, z) > 0.2f) {
-                return Math.floorMod(Math.floorDiv(y, stride), 7) < 2 ? VoxelType.OCHRE : VoxelType.SALT;
+            // None where the fungus stands thick: it grows on the wood.
+            float streak = stone ? streaks.GetNoise(x, y * 0.15f, z) : 0f;
+            if (streak > 0.2f && streak > 0.2f + 1.2f * fungus.dense(x, y, z)) {
+                // In bands two blocks high; larger voxels can't show those, and take either as often as the bands do.
+                int band = stride < 4 ? Math.floorMod(Math.floorDiv(y, stride), 7) : Math.floorMod(GridGenerator.mix(x, y, z), 7);
+                return band < 2 ? VoxelType.OCHRE : VoxelType.SALT;
             }
             return holes.GetNoise(x * 0.5f, y * 0.12f, z * 0.5f) > 0.1f ? VoxelType.DEADWOOD : VoxelType.ROTWOOD;
         }
@@ -670,134 +885,5 @@ public final class HollowTree {
             return VoxelType.ROTWOOD;
         }
         return null;
-    }
-
-    /** Fungus at (x, y, z) inside the hollow (root-centred), or air. */
-    private VoxelType fungus(int x, int y, int z, float r, int stride) {
-        Bracket[] b = s.brackets;
-        // Sorted from the top down; a bracket reaches at most ~20 above its y and 40 below.
-        int lo = 0;
-        int hi = b.length;
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (b[mid].y() > y + 40f) {
-                lo = mid + 1;
-            } else {
-                hi = mid;
-            }
-        }
-        for (int i = lo; i < b.length && b[i].y() >= y - 20f - stride; i++) {
-            VoxelType t = bracketBlock(b[i], x, y, z, stride);
-            if (t != null) {
-                return t;
-            }
-        }
-        return VoxelType.AIR;
-    }
-
-    /**
-     * Bracket {@code k}'s block at (x, y, z), or null outside it. In plan a half-ellipse out of
-     * the wall; its top slopes from the wall down to a thin lip, its underside nearly flat. The
-     * top is zoned brown to tan, the lip and the pores underneath pale.
-     */
-    private VoxelType bracketBlock(Bracket k, int x, int y, int z, int stride) {
-        // Most brackets asked about are nowhere near: above or below its thickest, or past its longest reach (below).
-        if (y > k.y() + 0.75f * k.thick() + 0.5f * stride + 0.1f
-                || y < k.y() - 0.35f * k.thick() - Math.clamp(stride, 1f, 8f) - 0.5f * stride - 0.1f) {
-            return null;
-        }
-        float hr = hollowRadius(k.y());
-        float ca = (float) Math.cos(k.a());
-        float sa = (float) Math.sin(k.a());
-        // From the point on the wall it grows from: out into the hollow, and along the wall.
-        float px = x - ca * hr;
-        float pz = z - sa * hr;
-        float out = -(px * ca + pz * sa);
-        float along = -px * sa + pz * ca;
-        if (out < -6f) {
-            return null;
-        }
-        float most = Math.max(0f, out) / (k.reach() * 1.07f);
-        if (most * most + along / k.half() * (along / k.half()) >= 1.001f) {
-            return null;
-        }
-        float reach = k.reach() * (1f + 0.05f * inner.GetNoise(x * 0.3f, k.y(), z * 0.3f));
-        float o = Math.max(0f, out) / reach;
-        float w = along / k.half();
-        float q = o * o + w * w;
-        if (q >= 1f) {
-            return null;
-        }
-        float t = (float) Math.sqrt(q);
-        float topY = k.y() + k.thick() * (0.75f * (1f - t * t) - 0.35f * t);
-        float underY = k.y() - k.thick() * 0.35f * (1f - t) - 0.6f;
-        float bottom = Math.min(underY, topY - Math.max(1f, Math.min(8f, stride)));
-        if (y > topY + 0.5f * stride || y < bottom - 0.5f * stride) {
-            return null;
-        }
-        // From afar two voxels thick: the pores under the zoned top.
-        if (stride > 1 ? y < topY - 0.5f * stride || t > 0.88f : y < underY + 0.8f || t > 0.94f) {
-            return VoxelType.STEM;
-        }
-        float zoneT = t + 0.06f * zone.GetNoise(x, z);
-        if (zoneT < 0.35f) {
-            return VoxelType.OCHRE;
-        }
-        return zoneT < 0.55f && zone.GetNoise(x * 0.5f + 40f, z * 0.5f) > -0.2f ? VoxelType.ROTWOOD : VoxelType.FUNGUS;
-    }
-
-    /**
-     * Stalked mushrooms in clumps on the brackets' tops: one big, the rest smaller and bunched
-     * round it. Stride 1 and 2 only.
-     */
-    public void stamp(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow) {
-        if (stride > 2) {
-            return;
-        }
-        int last = (n - 1) * stride;
-        float y0 = oy + fromRow * stride - 12f;
-        float y1 = oy + (toRow - 1) * stride + 2f;
-        if (y1 < Y_MIN || y0 > Y_MAX || ox > reach() || oz > reach() || ox + last < -reach() || oz + last < -reach()) {
-            return;
-        }
-        for (Bracket k : s.brackets) {
-            if (k.clump() == 0 || k.y() < y0 - 6f || k.y() > y1) {
-                continue;
-            }
-            float wx = wanderX(k.y());
-            float wz = wanderZ(k.y());
-            float hr = hollowRadius(k.y());
-            float ca = (float) Math.cos(k.a());
-            float sa = (float) Math.sin(k.a());
-            // The clump's middle, part way out along the bracket.
-            float cOut = k.reach() * (0.25f + 0.3f * GridGenerator.unit(k.hash(), 0));
-            float cAlong = k.half() * 0.4f * (GridGenerator.unit(k.hash(), 8) - 0.5f);
-            for (int m = 0; m < k.clump(); m++) {
-                int h = GridGenerator.mix(k.hash(), m);
-                // Bunched: most close to the middle, a few straggling out.
-                float spread = m == 0 ? 0f : (2f + 0.12f * k.reach()) * (float) Math.pow(GridGenerator.unit(h, 0), 0.7);
-                float turn = GridGenerator.unit(h, 8) * 6.283f;
-                float mo = cOut + (float) Math.cos(turn) * spread;
-                float ma = cAlong + (float) Math.sin(turn) * spread;
-                float o = mo / k.reach();
-                float w = ma / k.half();
-                float q = o * o + w * w;
-                if (mo < 3f || q > 0.7f) {
-                    continue;
-                }
-                float t = (float) Math.sqrt(q);
-                float topY = k.y() + k.thick() * (0.75f * (1f - t * t) - 0.35f * t);
-                float x = wx + ca * (hr - mo) - sa * ma;
-                float z = wz + sa * (hr - mo) + ca * ma;
-                if (x < ox - 8 || x > ox + last + 8 || z < oz - 8 || z > oz + last + 8) {
-                    continue;
-                }
-                float size = m == 0 ? 1f : 0.25f + 0.6f * GridGenerator.unit(h, 16) * (1f - 0.5f * spread / (2f + 0.12f * k.reach()));
-                float cap = Math.max(0.35f, size * Math.min(5.5f, 1.2f + 0.05f * k.reach()));
-                float height = cap * (1.2f + 0.9f * GridGenerator.unit(h, 24));
-                VoxelType capType = (k.hash() & 1) == 0 ? VoxelType.CAP : VoxelType.MUSHROOM;
-                FineShapes.mushroom(out, ox, oy, oz, stride, n, fromRow, toRow, x, topY - 0.3f, z, height, cap, capType);
-            }
-        }
     }
 }

@@ -127,6 +127,11 @@ public final class CloudFloorGenerator extends GridGenerator {
     }
 
     @Override
+    protected VoxelType fineCube(int col, float x, float y, float z, int stride) {
+        return land.hollow().cube(x, y, z, stride);
+    }
+
+    @Override
     protected VoxelType block(int col, int x, int y, int z, int stride) {
         float r = colR[col];
         float wall = meanRadius(y);

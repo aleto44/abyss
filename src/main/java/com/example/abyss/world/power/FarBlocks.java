@@ -143,7 +143,7 @@ public final class FarBlocks {
      */
     boolean settle(int x, int y, int z, VoxelType type, double time) {
         int block = block(x, y, z);
-        if (world.getBlock(x, y, z) != World.UNLOADED || block != VoxelType.AIR.id() && !VoxelType.isWater(block)) {
+        if (world.getBlock(x, y, z) != World.UNLOADED || block != VoxelType.AIR.id() && !VoxelType.isWater(block) && block != VoxelType.BRINE.id()) {
             return false;
         }
         edits.record(x, y, z, generated(x, y, z), type.id(), null, WorldEdits.BY_HAND, time);

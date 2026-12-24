@@ -49,7 +49,7 @@ Four things run through the whole abyss and tie the layers into one system:
 What lives on each layer: [`ecology.md`](ecology.md).
 
 Each layer is its own adventure. Arriving in one, you can't see the next: something in the world
-hides it (a canopy, a cloud, a bend, a fungus shelf), never a wall of fog. Going on down should
+hides it (a canopy, a cloud, a bend, the dark at the end of the Hollow), never a wall of fog. Going on down should
 stay easy once you choose to: you drop through, you don't have to search for a way.
 
 ## The layers
