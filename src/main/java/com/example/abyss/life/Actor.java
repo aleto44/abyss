@@ -192,7 +192,7 @@ final class Actor extends Pose {
 
     /** As {@link #pose}, for somebody who moves by themselves. */
     void free(Look look, float x, float y, float z, Stance s) {
-        settles = s.way == Stance.Way.COWER || s.seat > 0.35f;
+        settles = s.way == Stance.Way.COWER || s.way == Stance.Way.ROLL || s.seat > 0.35f;
         rest(look);
         if (s.doing != null) {
             // Their hands are at it; what the rest of them does goes by what is under their feet.
@@ -263,6 +263,15 @@ final class Actor extends Pose {
             bend += 0.24f * s.bent;
             nod += 0.1f * s.bent;
         }
+        if (s.low > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
+            // Down on bent knees, their weight over their feet and their eyes ahead.
+            drop += 11.5f * s.low;
+            bend += 0.72f * s.low;
+            nod -= 0.5f * s.low;
+            swayZ -= 4.5f * s.low;
+            toward(left, 7.5f, 33, 9, 0.6f * s.low);
+            toward(right, -7.5f, 33, 9, 0.6f * s.low);
+        }
         if (s.seat > 0 && way == Stance.Way.FOOT) {
             drop += (seated - drop) * s.seat;
             toward(footL, 4, 3, 11.5f, s.seat);
@@ -285,8 +294,9 @@ final class Actor extends Pose {
         }
         s.motion.blend(this, s);
         fallen = s.fallen;
+        over = way == Stance.Way.ROLL && !s.stumbles ? 2 * (float) Math.PI * ease(Math.clamp((s.rolled - 0.06f) / 0.76f, 0f, 1f)) : 0;
         solve(look, x, y, z, s.yaw);
-        fallen = 0;
+        fallen = over = 0;
         hold(look, null);
     }
 
@@ -317,6 +327,10 @@ final class Actor extends Pose {
         }
     }
 
+    /** How far over they have rolled, while a figure is worked out: radians, forward. */
+    private float over;
+    /** How high over the ground the middle of somebody is who is rolled up. */
+    private static final float BALL = 14;
     /** How far over onto their back, while a figure is worked out. */
     private float fallen;
 
@@ -915,6 +929,9 @@ final class Actor extends Pose {
         }
         if (tip != 0 || bank != 0) {
             body.move(0, MIDDLE, 0).roll(bank).pitch(tip).move(0, -MIDDLE, 0);
+        }
+        if (over > 0) {
+            body.move(0, BALL, 0).pitch(over).move(0, -BALL, 0);
         }
         if (fallen > 0) {
             // Over backwards, down to lie on the ground.

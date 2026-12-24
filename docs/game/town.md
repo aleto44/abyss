@@ -126,7 +126,7 @@ Every kind of building has its own design (`Buildings`), in quarter-block cubes,
 beds, tables, shelves, stairs to the upper floors. Homes and shops come in four variants, mirrored or not.
 Every floor can be walked to, up to the map house's tower, with room over one's head (`BuildingsTest`), and the smallest home has
 space to move round the table.
-Doors stand open. Not as in the pictures yet: the smithy's water wheel, and cranes on the quay.
+Workshops, inns and halls have their doors open by day, and homes keep theirs shut. People open them and let them fall to behind them, and E does the same for a player. Not as in the pictures yet: the smithy's water wheel, and cranes on the quay.
 
 **The town hall** has the leader on his throne (`life/Leader`). Behind the curtain, up the steps beside it, is the rest of him: he fills the back rooms, one can
 walk along him, and the eyes in him open and follow whoever does. His roots come out through the hall's walls beside the windows.

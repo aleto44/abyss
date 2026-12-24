@@ -21,12 +21,12 @@ machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa instal
 
 The game opens with a shelf of books, one for each world: click one to open it, or the empty one to begin a new one. In a world, Esc lets go of the mouse and Esc again puts the world back on the shelf.
 
-Controls: WASD move · Space jump / fly up / swim up · Ctrl go softly / fly down / dive · Shift sprint · Space twice or F fly / walk · wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
+Controls: WASD move · Space jump / fly up / swim up · Ctrl crouch / fly down / dive · Shift sprint · Space twice roll · F fly / walk · wheel camera nearer or further (all the way in: first person; out again: third) · Alt+wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
 Home back to the delvers' house · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
 Enter or / console · Esc release mouse, and again: leave the world
 
-Your hands: E take, talk, open · LMB strike, take, buy · RMB use what you hold or set it down (hold it to put an augment into your body) ·
-G drop · wheel (while walking) next thing in hand · 1–9 answer in a talk · hold X look closely ·
+Your hands: E take, talk, open or close a door · LMB strike, take, buy · RMB use what you hold or set it down (hold it to put an augment into your body) ·
+G drop · Alt+wheel (while walking) next thing in hand · 1–9 answer in a talk · hold X look closely ·
 R what has grown into you (stream through a wall, gather mist) · hold jump glide or cling ·
 T cover your light, or uncover it · Z sleep until it is light, or dark, where it is safe
 
@@ -39,7 +39,7 @@ Building: Q takes the pouch out and puts it away · wheel or 1–9 what to build
 The knowledge book: J opens and closes it · LMB a slip, a flag or a corner to leaf (or wheel, or left/right arrow); a line or blank paper to write there; drag across words to cross them out, and back ·
 Enter puts the pen down · Esc drops what you were writing, or closes the book
 
-H turns the hands to blocks and back, for building and testing: LMB mine · RMB place · 1–9 or wheel pick block
+H turns the hands to blocks and back, for building and testing: LMB mine · RMB place · 1–9 or Alt+wheel pick block
 
 Console: Enter opens it, Esc closes it, Tab completes, Up/Down recall. `/tp <layer>` (a name, part of
 one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = where you are), `/layers`,
@@ -47,7 +47,7 @@ one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = wh
 `/block [name]`, `/grow [days]` (age the world, so digging grows over),
 `/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/sound [name]` (plays a sound, or shows what is playing; also `list`, `volume 0-100`, `mute`, `reload`), `/item [name]`, `/wear [augment|all|none] [0-100]` (an augment into your body, grown so far),
 `/finds [go|only]` (the nearest artifact nobody has taken), `/save`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
-`warning`), `/time [hour|dawn|noon|dusk|midnight|hold|go]` (the hour, or another one), `/clear`, `/help`.
+`warning`), `/time [hour|dawn|noon|dusk|midnight|hold|go]` (the hour, or another one), `/calm` (the town forgets what you did and is no longer afraid of you), `/clear`, `/help`.
 
 Docs: start at [`docs/README.md`](docs/README.md). Checks and where they run:
 [`docs/engine/checking.md`](docs/engine/checking.md).

@@ -9,6 +9,8 @@ public final class PlayerInput {
     public boolean jump;
     public boolean descend;
     public boolean sprint;
+    /** They throw themselves into a roll: for the one tick it begins in. */
+    public boolean roll;
 
     public void clear() {
         forward = 0;
@@ -16,5 +18,6 @@ public final class PlayerInput {
         jump = false;
         descend = false;
         sprint = false;
+        roll = false;
     }
 }

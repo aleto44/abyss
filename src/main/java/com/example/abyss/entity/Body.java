@@ -41,7 +41,8 @@ public class Body {
     private static final float GROUND_FRICTION = 12f;
 
     public final double halfWidth;
-    public final double height;
+    /** How tall it is now: somebody who crouches is less so. */
+    public double height;
 
     public double x;
     public double y;

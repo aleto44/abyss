@@ -12,6 +12,16 @@ public interface Visitor {
 
     double z();
 
+    /** Whether they are throwing themselves out of the way: nothing swung or shot at them hits. */
+    default boolean untouchable() {
+        return false;
+    }
+
+    /** How tall they are now, in blocks: less when they crouch. */
+    default double height() {
+        return 1.8;
+    }
+
     /** Radians, 0 along +x. */
     double yaw();
 

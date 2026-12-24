@@ -170,7 +170,7 @@ would fall and stop between messages.
   player, and `save` writes that yaw. Whom they look at must be the host's choice, or not be saved.
 
 **Stays on each machine, never sent:** head bob, the dip on landing, the third-person camera
-(`CameraRig`), the double tap of Space, `/bob`, `/third` and `/rd`. The camera follows
+(`CameraRig`), how far the wheel has the camera, the double tap of Space (the roll itself is sent), `/bob`, `/third` and `/rd`. The camera follows
 the player it is given, so watching a friend while you are down is within reach.
 
 **Console commands need an owner.** `/grow` and `/breath` move the world's clock for everyone and `/save` is the

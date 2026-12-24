@@ -413,6 +413,12 @@ public final class PlayView {
             case FOOT -> p.flying || p.noclip ? p.onGround && Math.hypot(p.wentX, p.wentZ) < 6 ? Stance.Way.FOOT : Stance.Way.FLY
                     : p.submerged > 0.45f || p.submerged > 0.01f && !p.onGround && Math.abs(p.vy) < 1.5f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
         };
+        stance.low = p.low(alpha);
+        stance.rolled = p.rolled(alpha);
+        stance.stumbles = p.stumbling();
+        if (p.rolling()) {
+            stance.way = Stance.Way.ROLL;
+        }
         Injuries hurt = play.own.injuries;
         stance.limpLeft = 0.5f * hurt.of(Injuries.Part.LEFT_LEG).ordinal();
         stance.limpRight = 0.5f * hurt.of(Injuries.Part.RIGHT_LEG).ordinal();
@@ -1050,7 +1056,7 @@ public final class PlayView {
             if (!play.opening.seated()) { // whoever sits there has nothing to be told about their hands
                 middle(batch, font, hand == null ? "Empty hands" : play.title(hand), width, 48);
                 font.setColor(1, 1, 1, 0.6f);
-                middle(batch, font, hand == null ? "E take   wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width, 26);
+                middle(batch, font, hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width, 26);
                 font.setColor(1, 1, 1, 1);
             }
             if (play.town != null && play.town.talk != null) {

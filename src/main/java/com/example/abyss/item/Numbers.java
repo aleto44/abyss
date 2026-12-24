@@ -283,6 +283,8 @@ public final class Numbers {
     public static final float BREATH_HURT = 14;
     public static final float BREATH_BROKEN = 5;
     public static final float BREATH_BACK = 7;
+    /** A roll takes as much of it as so many seconds of running. */
+    public static final float ROLL_BREATH = 2;
     /** Seconds of rest that take every part from broken to hurt, or from hurt to fine. */
     public static final float REST = 60;
     /** How strong the green in a closed room is: of a lamp. */

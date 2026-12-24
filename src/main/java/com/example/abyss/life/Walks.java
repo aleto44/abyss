@@ -103,6 +103,8 @@ class Walks {
     /** The world as it stands, with all that was dug and built. What isn't loaded counts as rock. Main thread only. */
     static final class Now extends Blocks {
         private final World world;
+        /** The doors that players built: a shut one is no wall to who can open it. */
+        Gates gates;
 
         Now(World world) {
             super(0);
@@ -112,7 +114,7 @@ class Walks {
         @Override
         int cube(int qx, int qy, int qz) {
             int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
-            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : id;
+            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : gates != null && VoxelType.isSolid(id) && gates.gives(qx, qy, qz, true) ? VoxelType.AIR.ordinal() : id;
         }
 
         @Override

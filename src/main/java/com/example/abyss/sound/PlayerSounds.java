@@ -28,6 +28,10 @@ final class PlayerSounds {
     private static final float STROKE = 0.8f;
     /** How far the steps of somebody are heard who goes softly, of what they would be. */
     private static final float SOFTLY = 0.22f;
+    /** What is left of the noise of a landing by somebody who takes it with bent knees, but for a hard one. */
+    private static final float BENT = 0.45f;
+    /** As far through a roll their shoulder is on the ground. */
+    private static final float SHOULDER = 0.3f;
     /** How much of them is under water when they are in it, all the way under, and out again with their head. */
     private static final float WET = 0.02f;
     private static final float DIVED = 0.98f;
@@ -69,11 +73,20 @@ final class PlayerSounds {
     }
 
     private void feet(World world, Player p) {
+        if (p.tumbled) {
+            say(Sound.LIE_DOWN, p, 1);
+            step(world, p, 0.8f);
+        }
+        float rolled = p.rolled(1);
+        float before = p.rolled(0);
+        if (p.onGround && before < SHOULDER && rolled >= SHOULDER) {
+            say(Sound.LAND_SOFT, p, p.stumbling() ? 1 : 0.7f);
+        }
         if (p.onGround && !ground) {
             float hit = p.lastImpactSpeed;
             if (hit >= LANDS) {
                 Sound s = hit < LANDS_WELL ? Sound.LAND_SOFT : hit < LANDS_HARD ? Sound.LAND : Sound.LAND_HARD;
-                say(s, p, 0.6f + 0.4f * Math.min(1, hit / 40));
+                say(s, p, (0.6f + 0.4f * Math.min(1, hit / 40)) * (p.low(1) > 0.5f && !p.rolling() && hit < LANDS_HARD ? BENT : 1));
                 step(world, p, 0.9f);
             }
             return;

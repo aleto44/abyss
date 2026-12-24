@@ -40,6 +40,8 @@ final class Model implements Serializable {
     final List<Burning> flames = new ArrayList<>();
     /** The first cube of each bed, with its top: three wide and seven long behind it, and whoever lies in it has their head at the far end. */
     final List<int[]> beds = new ArrayList<>();
+    /** Where a door hangs: the middle of its opening along the wall, and the wall's outer side, in cubes ({@link TownMap.Door}). */
+    final List<int[]> doors = new ArrayList<>();
     /** Where one can sit: the middle of a stool or of a place on a bench, in cubes. */
     final List<float[]> seats = new ArrayList<>();
 

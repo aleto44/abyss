@@ -227,6 +227,7 @@ final class Motion {
                 wantsTip = 0;
             }
             case AIR -> Moves.air(p, up, ahead, lead, s.t);
+            case ROLL -> Moves.roll(p, s.rolled, s.stumbles);
             case CLIMB -> {
                 phase += up * dt / Moves.ROPE * 2 * (float) Math.PI;
                 Moves.rope(p, phase, gets(Math.abs(up), dt), Pose.ramp(-up, 4, 6.5f), Moves.ROPE / unit, s.t);
@@ -491,6 +492,7 @@ final class Motion {
         }
         return switch (way) {
             case AIR -> 17;
+            case ROLL -> 26;
             case FLY -> was == Way.AIR.ordinal() || was == Way.FOOT.ordinal() ? 6.5f : 8;
             case GLIDE, SWIM -> 7;
             case HANG -> 8;
