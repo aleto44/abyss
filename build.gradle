@@ -203,16 +203,17 @@ tasks.named('test') {
     systemProperty 'java.util.concurrent.ForkJoinPool.common.parallelism', Math.max(2, Runtime.runtime.availableProcessors().intdiv(2))
 }
 
-// The numbers the balance simulator works from (docs/game/balance.md): ./gradlew balanceData [-Pmeasure]
-// Writes balance/game.json out of the game's own code; with -Pmeasure also counts what lies in the abyss on
-// three seeds into balance/measured.json, which is only needed when Finds or the terrain has changed.
+// The numbers the balance simulator works from (docs/game/balance.md): ./gradlew balanceData [-Pmeasure[=floor|ruins]]
+// Writes balance/game.json out of the game's own code; with -Pmeasure also counts what lies in the abyss into
+// balance/measured.json (needed when Finds or the terrain has changed) and what is in its ruins into
+// balance/ruins.json (when world/gen/places or Leavings has). Name one of them to count only that.
 tasks.register('balanceData', JavaExec) {
     group = 'balance'
-    description = 'Writes the game\'s numbers to balance/game.json, and with -Pmeasure what lies in the abyss to balance/measured.json.'
+    description = 'Writes the game\'s numbers to balance/game.json, and with -Pmeasure what lies in the abyss and in its ruins to balance/measured.json and ruins.json.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.example.abyss.item.BalanceData'
     jvmArgs = ['-Xmx4g', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
-    args = [file('balance').path] + (project.hasProperty('measure') ? ['measure'] : [])
+    args = [file('balance').path] + (project.hasProperty('measure') ? [project.property('measure') ?: 'all'] : [])
 }
 
 // Plays out many players' careers by rules of thumb and says which goals the game's numbers meet: ./gradlew balance

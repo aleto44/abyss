@@ -1,13 +1,13 @@
 {
   "THE_EDGE": {"out": 1200, "cells": 330, "floor": 333391, "places": 89, "floorNear": 6198974, "placesNear": 1655},
-  "FOREST_DEPTHS": {"out": 1200, "cells": 330, "floor": 176218, "places": 55, "floorNear": 2866978, "placesNear": 895},
-  "HANGING_GARDENS": {"out": 1200, "cells": 330, "floor": 184550, "places": 49, "floorNear": 4289336, "placesNear": 1139},
-  "THE_THROAT": {"out": 300, "cells": 330, "floor": 17418, "places": 33, "floorNear": 37953, "placesNear": 72},
+  "FOREST_DEPTHS": {"out": 1200, "cells": 330, "floor": 176324, "places": 55, "floorNear": 2868702, "placesNear": 895},
+  "HANGING_GARDENS": {"out": 1200, "cells": 330, "floor": 184558, "places": 49, "floorNear": 4289522, "placesNear": 1139},
+  "THE_THROAT": {"out": 300, "cells": 330, "floor": 17366, "places": 33, "floorNear": 37840, "placesNear": 72},
   "CLOUD_FLOOR": {"out": 1200, "cells": 330, "floor": 276780, "places": 66, "floorNear": 16725690, "placesNear": 3988},
-  "THE_SPLINTERS": {"out": 1200, "cells": 330, "floor": 976444, "places": 308, "floorNear": 13616785, "placesNear": 4295},
-  "UPSIDE_DOWN_FOREST": {"out": 1200, "cells": 330, "floor": 528069, "places": 117, "floorNear": 11046105, "placesNear": 2447},
+  "THE_SPLINTERS": {"out": 1200, "cells": 330, "floor": 976509, "places": 308, "floorNear": 13617691, "placesNear": 4295},
+  "UPSIDE_DOWN_FOREST": {"out": 1200, "cells": 330, "floor": 528221, "places": 117, "floorNear": 11049285, "placesNear": 2447},
   "OCEANIA": {"out": 1200, "cells": 330, "floor": 5117, "places": 2, "floorNear": 261646, "placesNear": 102},
-  "THE_DRAIN": {"out": 300, "cells": 330, "floor": 58013, "places": 50, "floorNear": 84272, "placesNear": 73},
-  "THE_BOILER": {"out": 1200, "cells": 330, "floor": 135508, "places": 48, "floorNear": 3149495, "placesNear": 1116},
+  "THE_DRAIN": {"out": 300, "cells": 330, "floor": 58006, "places": 50, "floorNear": 84261, "placesNear": 73},
+  "THE_BOILER": {"out": 1200, "cells": 330, "floor": 135513, "places": 48, "floorNear": 3149611, "placesNear": 1116},
   "THE_SOURCE": {"out": 1200, "cells": 330, "floor": 9690, "places": 8, "floorNear": 135130, "placesNear": 112}
 }

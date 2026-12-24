@@ -3,7 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
 const B = require('./model.js');
 const read = f => JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8'));
-const game = read('game.json'), measured = read('measured.json'), settings = read('settings.json');
+const game = read('game.json'), measured = B.counted(read('measured.json'), read('ruins.json')), settings = read('settings.json');
 const fresh = () => B.values(B.knobs(game, settings));
 const run = (v, players = 200, seed = 1) => B.simulate(v, game, measured, settings, {players, seed});
 
@@ -54,9 +54,36 @@ test('a layer with no unique artifacts gives their share to the others', () => {
 });
 
 test('a layer that is picked clean brings nothing more', () => {
-  const v = fresh(); v['reach.share'] = 0.001; v['ruins.layer'] = 0; v['deepest'] = 0;
+  const v = fresh(); v['reach.share'] = 0.001; v['ruins.many'] = 0; v['deepest'] = 0;
   const s = run(v, 60);
   assert.ok(s.curves.earned[59].mid - s.curves.earned[29].mid < 60);
+});
+
+test('what a ruin is worth agrees with working it out by hand', () => {
+  const v = fresh(), all = B.layers(v, game, measured);
+  // In the Edge there is nothing but common artifacts in one; from the Cloud Floor down they are as rare as any that lie about.
+  const worth = (id, artifact) => { const l = measured[id].left; return l.artifacts * artifact + l.finds * game.small.worth + l.coins + l.gear * v['ruins.gear']; };
+  const cloud = all.findIndex(l => l.id === 'CLOUD_FLOOR');
+  assert.ok(Math.abs(all[0].ruin.worth - worth('THE_EDGE', game.worth[0])) < 1e-6);
+  assert.ok(Math.abs(all[cloud].ruin.worth / worth('CLOUD_FLOOR', all[cloud].artifactWorth) - 1) < 1e-6);
+});
+
+test('nothing in a ruin is rarer than the game lets it be so deep', () => {
+  B.layers(fresh(), game, measured).forEach((l, i) => {
+    l.ruin.bags.forEach((b, r) => assert.equal(b.share > 0, r <= game.layers[i].ruinsBest, `${l.id}, ${B.RARITIES[r]}`));
+    assert.ok(Math.abs(l.ruin.bags.reduce((a, b) => a + b.share, 0) - 1) < 1e-9);
+  });
+});
+
+test('ruins run out, and bring more when there are more of them', () => {
+  const few = fresh(); few['deepest'] = 3; few['reach.share'] = 1e-4;
+  const s = run(few, 100), there = B.layers(few, game, measured).slice(0, 4).reduce((a, l) => a + l.ruin.near, 0);
+  assert.ok(s.metrics.ruinsEach > 0 && s.metrics.ruinsEach < there, `${s.metrics.ruinsEach} of ${there}`);
+  const more = fresh(); more['ruins.many'] = 3;
+  const a = run(fresh(), 400).metrics, b = run(more, 400).metrics;
+  assert.ok(b.ruinsEach > 2 * a.ruinsEach && b.hourLate > a.hourLate && b.ruinsShare > a.ruinsShare);
+  const none = fresh(); none['ruins.many'] = 0;
+  assert.equal(run(none).metrics.ruinsEach, 0);
 });
 
 test('coins and artifacts add up, and nobody owes anything', () => {

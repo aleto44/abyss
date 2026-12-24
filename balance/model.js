@@ -1,6 +1,7 @@
 // The balance simulator: plays out many players' careers by rules of thumb, not by running the game.
-// It works from game.json (what the game's code says), measured.json (what lies in the abyss) and
-// settings.json (guesses about players, prices the game hasn't got yet, and what we want it to feel like).
+// It works from game.json (what the game's code says), measured.json and ruins.json (what lies in the abyss, and
+// what people left behind there) and settings.json (guesses about players, prices the game hasn't got yet, and
+// what we want it to feel like).
 // The same file runs in node (run.js) and in the page (page.html). How it works: docs/game/balance.md.
 (function (root) {
 'use strict';
@@ -66,6 +67,8 @@ function knobs(game, settings) {
     add('from.' + k.id, 0, 'game', `${k.name}: the first layer it lies in, counted from 0, the Edge`);
     add('to.' + k.id, game.layers.length - 1, 'game', `${k.name}: the last layer it lies in`);
   }
+  add('ruins.many', 1, 'game', 'Ruins: times as many as the game builds');
+  add('ruins.artifacts', 1, 'game', 'Ruins: times as many artifacts in one as the game puts there');
   for (const [id, s] of Object.entries(settings.guesses)) add(id, s.value, 'guess', s.what);
   for (const [id, value] of Object.entries(settings.changes || {})) {
     if (!out[id]) throw new Error(`settings.json changes "${id}", which is no number of the simulator's`);
@@ -75,6 +78,9 @@ function knobs(game, settings) {
 }
 
 const values = k => Object.fromEntries(Object.entries(k).map(([id, e]) => [id, e.value]));
+
+/** What was counted in the abyss and in its ruins, layer by layer. */
+const counted = (measured, ruins) => Object.fromEntries(Object.entries(measured).map(([id, m]) => [id, Object.assign({}, m, {left: ruins[id]})]));
 
 /** What the numbers come to in each layer, before anybody plays. */
 function layers(v, game, measured) {
@@ -101,10 +107,17 @@ function layers(v, game, measured) {
     // Places for a find passed in a minute of looking about, while there are fresh ones.
     const placesAMinute = v['search.floor'] * v['walk.' + l.id] / (m.floor / Math.max(1, m.places));
     const worth = bags.reduce((a, b, r) => a + b.share * pays[r], 0);
+    // In a ruin there is nothing rarer than the game allows so deep. What that shuts out goes to the others.
+    const left = m.left, allowed = bags.reduce((a, b, r) => a + (r <= l.ruinsBest ? b.share : 0), 0);
+    const ruin = {
+      near: left.near * v['ruins.many'], met: left.met * v['ruins.many'], artifacts: left.artifacts * v['ruins.artifacts'], finds: left.finds,
+      coins: left.coins, gear: left.gear * v['ruins.gear'], slots: left.slots * v['ruins.gear'], bags: bags.map((b, r) => Object.assign({}, b, {share: r <= l.ruinsBest && allowed ? b.share / allowed : 0}))
+    };
+    ruin.worth = ruin.artifacts * ruin.bags.reduce((a, b, r) => a + b.share * pays[r], 0) + ruin.finds * v['pays.small'] + ruin.coins + ruin.gear;
     return {
       id: l.id, name: l.name, depth, bags, artifact, small, placesAMinute,
       places: m.placesNear * v['reach.share'],
-      artifactWorth: worth,
+      artifactWorth: worth, ruin,
       // Coins an hour of looking about brings, sold at the hall.
       searchHour: 60 * placesAMinute * (artifact * worth + small * v['pays.small'])
     };
@@ -117,13 +130,13 @@ function career(v, game, ls, type, roll, hours) {
   const kinds = game.kinds;
   const pays = kinds.map(k => v['pays.' + k.rarity.toLowerCase()]);
   const have = new Uint8Array(kinds.length), known = new Uint8Array(kinds.length), sold = new Uint16Array(kinds.length);
-  const seen = new Float64Array(ls.length);
+  const seen = new Float64Array(ls.length), opened = new Uint16Array(ls.length);
   const singles = kinds.map((k, i) => k.rarity === 'LEGENDARY' ? i : -1).filter(i => i >= 0);
   const singlePlaces = ls.slice(3).reduce((a, l) => a + l.places / v['reach.share'], 0);
   let t = 0, coins = game.firstCoins, earned = 0, spent = 0, deep = -1, progress = 0, trust = 0, an = 0, relic = false;
   const out = {earned: [], coins: [], kinds: [], deep: [], first: {}, trips: [], deaths: 0, lost: 0, sales: 0, port: 0, contact: 0,
     bought: 0, found: 0, full: 0, byLayer: new Float64Array(ls.length), reached: new Float64Array(ls.length).fill(NaN), all: NaN, noKit: 0,
-    byKind: new Uint16Array(kinds.length), foundIn: new Float64Array(ls.length), allFound: NaN, luck: 0};
+    byKind: new Uint16Array(kinds.length), foundIn: new Float64Array(ls.length), allFound: NaN, luck: 0, opened, inRuins: 0};
   const distinct = () => have.reduce((a, b) => a + (b ? 1 : 0), 0);
   const findable = kinds.filter(k => k.rarity !== 'LEGENDARY').length;
   const ever = new Uint8Array(kinds.length);
@@ -133,9 +146,9 @@ function career(v, game, ls, type, roll, hours) {
       out.earned.push(earned); out.coins.push(coins); out.kinds.push(distinct()); out.deep.push(deep + 1);
     }
   };
-  const draw = l => {
+  const draw = bags => {
     let d = roll(), bag = null;
-    for (const b of l.bags) { if (b.share && (bag = b, d -= b.share) < 0) break; }
+    for (const b of bags) { if (b.share && (bag = b, d -= b.share) < 0) break; }
     let w = roll() * bag.all;
     for (const [n, weight] of bag.kinds) if ((w -= weight) < 0) return n;
     return bag.kinds[bag.kinds.length - 1][0];
@@ -149,15 +162,21 @@ function career(v, game, ls, type, roll, hours) {
     const fresh = Math.max(0, 1 - seen[i] / Math.max(1, l.places));
     const places = l.placesAMinute * minutes * type.eyes * fresh;
     seen[i] += places;
-    for (let n = poisson(places * l.artifact, roll); n > 0; n--) haul.push([draw(l), i]);
+    for (let n = poisson(places * l.artifact, roll); n > 0; n--) haul.push([draw(l.bags), i]);
     for (let n = poisson(places * l.small, roll); n > 0; n--) haul.push([-1, i]);
     if (i >= 3) out.luck += places / singlePlaces * v['legend.help'] * singles.length;
     if (i >= 3) for (const k of singles) if (!ever[k] && roll() < places / singlePlaces * v['legend.help']) haul.push([k, i]);
   };
+  /** The ruins somebody comes upon who goes so much of one way through a layer. What they have emptied stays empty, and there are only so many. */
   const ruins = (i, haul, share) => {
-    for (let n = poisson(v['ruins.layer'] * share, roll); n > 0; n--) {
-      if (roll() < v['ruins.artifact']) haul.push([draw(ls[i]), i]);
-      haul.coins += v['ruins.coins'] * (1 + 4 * ls[i].depth) * 2 * roll();
+    const r = ls[i].ruin, notices = Math.min(1, v['ruins.seen'] * type.eyes);
+    const fresh = Math.max(0, 1 - opened[i] / Math.max(1, r.near));
+    for (let n = poisson(r.met * notices * share * fresh, roll); n > 0; n--) {
+      opened[i]++;
+      for (let a = poisson(r.artifacts, roll); a > 0; a--) haul.push([draw(r.bags), i, true]);
+      for (let a = poisson(r.finds, roll); a > 0; a--) haul.push([-1, i]);
+      const much = 2 * roll();
+      haul.coins += r.coins * much; haul.gear += r.gear * much; haul.slots += r.slots * much;
     }
   };
 
@@ -192,7 +211,7 @@ function career(v, game, ls, type, roll, hours) {
     }
     const way = there(goal, cross);
     const look = Math.max(v['trip.look'], v['trip.minutes'] - way);
-    const haul = []; haul.coins = 0;
+    const haul = []; haul.coins = haul.gear = haul.slots = 0;
     for (let i = 0; i < goal; i++) {
       search(i, way / goal * v['way.look'], haul);
       ruins(i, haul, 0.15); // the way is known, and so is what stands along it
@@ -209,7 +228,7 @@ function career(v, game, ls, type, roll, hours) {
       if (back) minutes += way + 10;
       else {
         out.lost += haul.reduce((a, h) => a + (h[0] < 0 ? v['pays.small'] : pays[h[0]]), 0);
-        haul.length = 0; haul.coins = 0;
+        haul.length = haul.coins = haul.gear = haul.slots = 0;
         // The tools and utility artifacts they had with them stay down there; augments are theirs for good.
         const with_ = kinds.map((k, i) => i).filter(i => have[i] && kinds[i].sort === 'UTILITY');
         for (let n = 0; n < v['deaths.carried'] && with_.length; n++) have[with_.splice(Math.floor(roll() * with_.length), 1)[0]] = 0;
@@ -227,6 +246,8 @@ function career(v, game, ls, type, roll, hours) {
     if (hollow >= 0 && have[hollow]) room += 32;
     const home = haul.filter(h => (room -= slots(h)) >= 0 || (room += slots(h), false));
     if (home.length < haul.length) out.full++;
+    // Gear out of ruins brings the least for its size, so it gets what room is left.
+    const gear = haul.gear * Math.min(1, room / Math.max(1, haul.slots));
     // What is kept, and what the rest would bring at each door.
     const sell = [];
     let hall = 0, port = 0;
@@ -238,6 +259,7 @@ function career(v, game, ls, type, roll, hours) {
         continue;
       }
       out.found++; out.byKind[k]++; out.foundIn[i]++;
+      if (h[2]) out.inRuins++;
       const r = kinds[k].rarity;
       const at = t + minutes / 60;
       if (out.first.any === undefined) out.first.any = at;
@@ -260,7 +282,7 @@ function career(v, game, ls, type, roll, hours) {
     }
     t += (minutes + v['minutes.town']) / 60;
     if (distinct() >= findable && isNaN(out.all)) out.all = t;
-    let got = haul.coins;
+    let got = haul.coins + gear;
     if (hall > 0) {
       out.sales++;
       const anHour = an || 60 * hall / minutes;
@@ -327,7 +349,8 @@ function simulate(v, game, measured, settings, options = {}) {
     bottomAt: mid(never(c => c.reached[v.deepest]), 0.5),
     idleCoins: 100 * sum(c => c.finalCoins) / Math.max(1, sum(c => c.earned[c.earned.length - 1])),
     weakestLayer: 100 * Math.min(...steps),
-    foundEach: allFound / careers.length
+    foundEach: allFound / careers.length,
+    ruinsEach: sum(c => c.opened.reduce((a, b) => a + b, 0)) / careers.length, ruinsShare: 100 * sum(c => c.inRuins) / Math.max(1, allFound)
   };
   return {
     metrics, steps, worthIt, layers: ls, careers: careers.length, hours,
@@ -410,6 +433,6 @@ function tune(v, game, measured, settings, options = {}) {
   return {changes, before: start, after: best};
 }
 
-const api = {RARITIES, knobs, values, layers, simulate, check, tune, dice, poisson};
+const api = {RARITIES, knobs, values, counted, layers, simulate, check, tune, dice, poisson};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Balance = api;
 })(typeof self !== 'undefined' ? self : this);

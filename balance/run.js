@@ -9,7 +9,7 @@ const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf('--' + name); return i < 0 ? null : args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : ''; };
 for (const a of args.filter(a => a.startsWith('--'))) if (!['--set', '--sweep', '--tune', '--list', '--out'].includes(a)) { console.error('No such option: ' + a); process.exit(2); }
 
-const game = read('game.json'), measured = read('measured.json'), settings = read('settings.json');
+const game = read('game.json'), measured = Balance.counted(read('measured.json'), read('ruins.json')), settings = read('settings.json');
 const knobs = Balance.knobs(game, settings), v = Balance.values(knobs);
 const set = (id, value) => {
   if (!(id in v)) { console.error(`No number called "${id}". Look for it with --list WORD.`); process.exit(2); }
@@ -54,6 +54,9 @@ for (const g of goals(s)) say(`  ${g.state === 'ok' ? 'ok  ' : g.state === 'low'
 say(); say('What a layer is worth                 coins/h of    coins/h with    minutes per    hours until');
 say('                                      searching      the way there     artifact      picked clean');
 for (const w of s.worthIt) say(`  ${w.name.padEnd(30)} ${show(w.search).padStart(12)} ${show(w.hour).padStart(15)} ${show(w.artifactEvery).padStart(14)} ${show(w.runs).padStart(15)}`);
+say(); say('Ruins                                    in the       near one      come upon     artifacts       worth of');
+say('                                          layer       way down     first time        in one     one, coins');
+for (const l of s.layers) if (l.ruin.near) say(`  ${l.name.padEnd(30)} ${show(l.ruin.near).padStart(12)} ${l.ruin.met.toFixed(1).padStart(14)} ${(l.ruin.met * v['ruins.seen']).toFixed(1).padStart(14)} ${l.ruin.artifacts.toFixed(2).padStart(13)} ${show(l.ruin.worth).padStart(14)}`);
 say(); say('A career, half of players (and from the lowest to the highest tenth)');
 for (const h of [2, 5, 10, 20, 40, 60].filter(h => h <= s.hours)) {
   const p = c => { const x = s.curves[c][h - 1]; return `${show(x.mid)} (${show(x.low)}–${show(x.high)})`; };
@@ -65,6 +68,7 @@ say(); say('Also');
 const m = s.metrics;
 say(`  a trip brings ${show(m.tripEarly)} early and ${show(m.tripLate)} late; the bag is full on ${show(m.fullBags, '%')} of trips; one death in ${show(m.deadHours)} h; no money for gear on ${show(m.brokeTrips, '%')} of trips`);
 say(`  every artifact but the one-of-a-kind ones owned after: ${show(m.allKinds, 'h')}; anything one-of-a-kind ever found by ${show(m.legendaryEver, '%')} of players; the Boiler known after: ${show(m.bottomAt, 'h')}`);
+say(`  ruins opened: ${show(m.ruinsEach)}; of all artifacts found, ${show(m.ruinsShare, '%')} were in one`);
 for (const t of s.byType) say(`  ${t.name.padEnd(8)} earned ${show(t.earned).padStart(8)}   artifacts ${String(t.kinds).padStart(2)}   layers ${String(t.deep).padStart(2)}   deaths ${t.deaths}`);
 
 const out = option('out') || path.join(__dirname, '..', 'build', 'balance');

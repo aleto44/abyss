@@ -56,9 +56,8 @@
     "legend.help":       {"value": 1,    "what": "Times likelier to come on something one of a kind than by blind luck: hints, the Passenger, a map"},
     "store.stocks":      {"value": 0.35, "what": "How often the store has a relic one still wants"},
 
-    "ruins.layer":       {"value": 1.4,  "what": "Shelters and ruins come upon the first time through a layer. Being built now"},
-    "ruins.artifact":    {"value": 0.25, "what": "How often one holds an artifact"},
-    "ruins.coins":       {"value": 20,   "what": "Coins in one near the top; five times that at the bottom"}
+    "ruins.seen":        {"value": 0.6,  "what": "Ruins: share of those within 45 blocks of the way that somebody notices. All of them are hidden"},
+    "ruins.gear":        {"value": 0.5,  "what": "Ruins: share of the gear in one that somebody takes along, to sell it or to buy less"}
   },
 
   "goals": [

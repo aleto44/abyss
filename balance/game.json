@@ -1,16 +1,16 @@
 {
   "layers": [
-    {"id": "THE_EDGE", "name": "The Edge", "top": 0, "end": -800, "artifacts": 0.033, "small": 0.3, "shares": [0.734496, 0.234202, 0.031302]},
-    {"id": "FOREST_DEPTHS", "name": "Forest Depths", "top": -800, "end": -1500, "artifacts": 0.06, "small": 0.22, "shares": [0.705426, 0.260829, 0.033744]},
-    {"id": "HANGING_GARDENS", "name": "Hanging Gardens", "top": -1500, "end": -2500, "artifacts": 0.13, "small": 0.22, "shares": [0.672481, 0.291008, 0.036512]},
-    {"id": "THE_THROAT", "name": "The Throat", "top": -2500, "end": -4000, "artifacts": 0.18, "small": 0.22, "shares": [0.624031, 0.335388, 0.040581]},
-    {"id": "CLOUD_FLOOR", "name": "Cloud Floor", "top": -4000, "end": -6600, "artifacts": 0.098, "small": 0.22, "shares": [0.544574, 0.408171, 0.047256]},
-    {"id": "THE_SPLINTERS", "name": "The Splinters", "top": -6600, "end": -7200, "artifacts": 0.089, "small": 0.22, "shares": [0.482558, 0.464977, 0.052465]},
-    {"id": "UPSIDE_DOWN_FOREST", "name": "Upside Down Forest", "top": -7200, "end": -8100, "artifacts": 0.2, "small": 0.22, "shares": [0.453488, 0.491605, 0.054907]},
-    {"id": "OCEANIA", "name": "Oceania", "top": -8100, "end": -10300, "artifacts": 0.18, "small": 0.22, "shares": [0.393411, 0.546636, 0.059953]},
-    {"id": "THE_DRAIN", "name": "The Drain", "top": -10300, "end": -11300, "artifacts": 0.26, "small": 0.22, "shares": [0.331395, 0.603442, 0.065163]},
-    {"id": "THE_BOILER", "name": "The Boiler", "top": -11300, "end": -12300, "artifacts": 0.26, "small": 0.22, "shares": [0.292636, 0.638946, 0.068419]},
-    {"id": "THE_SOURCE", "name": "The Source", "top": -12300, "end": -12900, "artifacts": 0.5, "small": 0.22, "shares": [0.261628, 0.667349, 0.071023]}
+    {"id": "THE_EDGE", "name": "The Edge", "top": 0, "end": -800, "artifacts": 0.033, "small": 0.3, "shares": [0.734496, 0.234202, 0.031302], "ruinsBest": 0},
+    {"id": "FOREST_DEPTHS", "name": "Forest Depths", "top": -800, "end": -1500, "artifacts": 0.06, "small": 0.22, "shares": [0.705426, 0.260829, 0.033744], "ruinsBest": 1},
+    {"id": "HANGING_GARDENS", "name": "Hanging Gardens", "top": -1500, "end": -2500, "artifacts": 0.13, "small": 0.22, "shares": [0.672481, 0.291008, 0.036512], "ruinsBest": 1},
+    {"id": "THE_THROAT", "name": "The Throat", "top": -2500, "end": -4000, "artifacts": 0.18, "small": 0.22, "shares": [0.624031, 0.335388, 0.040581], "ruinsBest": 1},
+    {"id": "CLOUD_FLOOR", "name": "Cloud Floor", "top": -4000, "end": -6600, "artifacts": 0.098, "small": 0.22, "shares": [0.544574, 0.408171, 0.047256], "ruinsBest": 2},
+    {"id": "THE_SPLINTERS", "name": "The Splinters", "top": -6600, "end": -7200, "artifacts": 0.089, "small": 0.22, "shares": [0.482558, 0.464977, 0.052465], "ruinsBest": 2},
+    {"id": "UPSIDE_DOWN_FOREST", "name": "Upside Down Forest", "top": -7200, "end": -8100, "artifacts": 0.2, "small": 0.22, "shares": [0.453488, 0.491605, 0.054907], "ruinsBest": 2},
+    {"id": "OCEANIA", "name": "Oceania", "top": -8100, "end": -10300, "artifacts": 0.18, "small": 0.22, "shares": [0.393411, 0.546636, 0.059953], "ruinsBest": 2},
+    {"id": "THE_DRAIN", "name": "The Drain", "top": -10300, "end": -11300, "artifacts": 0.26, "small": 0.22, "shares": [0.331395, 0.603442, 0.065163], "ruinsBest": 2},
+    {"id": "THE_BOILER", "name": "The Boiler", "top": -11300, "end": -12300, "artifacts": 0.26, "small": 0.22, "shares": [0.292636, 0.638946, 0.068419], "ruinsBest": 2},
+    {"id": "THE_SOURCE", "name": "The Source", "top": -12300, "end": -12900, "artifacts": 0.5, "small": 0.22, "shares": [0.261628, 0.667349, 0.071023], "ruinsBest": 2}
   ],
   "kinds": [
     {"id": "ENDLESS_ROPE", "name": "Endless Rope", "sort": "UTILITY", "rarity": "COMMON", "slots": 4},

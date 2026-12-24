@@ -170,21 +170,22 @@ chances the balance simulator set ([`balance.md`](balance.md)):
 
 | Layer | Places | Boxes, bodies | Artifacts: common, rare, unique | Value of one | Artifacts, beside those lying about |
 |---|---|---|---|---|---|
-| The Edge | 43 | 65, 18 | 3.7, 0.0, 0 | 42 | +9.4% |
-| Forest Depths | 46 | 81, 16 | 3.2, 1.3, 0 | 51 | +6.8% |
+| The Edge | 43 | 65, 18 | 3.7, 0.0, 0 | 41 | +9.4% |
+| Forest Depths | 46 | 81, 16 | 3.2, 1.3, 0 | 52 | +6.8% |
 | Hanging Gardens | 67 | 95, 36 | 5.5, 1.5, 0 | 45 | +3.7% |
-| The Throat | 5 | 5, 2 | 0.2, 0.0, 0 | 39 | +1.0% |
-| Cloud Floor | 118 | 201, 68 | 12.2, 13.2, 3.2 | 93 | +1.3% |
-| The Splinters | 74 | 123, 53 | 13.3, 11.3, 2.5 | 107 | +1.0% |
-| Upside-Down Forest | 48 | 64, 33 | 6.8, 7.8, 1.3 | 121 | +0.7% |
-| Oceania | 188 | 299, 45 | 23.3, 30.0, 6.7 | 126 | +7.0% |
-| The Drain | 5 | 5, 2 | 0.8, 0.7, 0.2 | 144 | +9.3% |
-| The Boiler | 15 | 22, 12 | 2.8, 3.5, 1.8 | 215 | +2.6% |
+| The Throat | 5 | 5, 2 | 0.2, 0.0, 0 | 38 | +1.0% |
+| Cloud Floor | 118 | 201, 68 | 12.2, 13.2, 3.2 | 97 | +1.3% |
+| The Splinters | 74 | 123, 53 | 13.3, 11.3, 2.5 | 112 | +1.0% |
+| Upside-Down Forest | 48 | 64, 33 | 6.8, 7.8, 1.3 | 127 | +0.7% |
+| Oceania | 188 | 299, 45 | 23.3, 30.0, 6.7 | 133 | +7.0% |
+| The Drain | 5 | 5, 2 | 0.8, 0.7, 0.2 | 150 | +9.3% |
+| The Boiler | 15 | 22, 12 | 2.8, 3.5, 1.8 | 223 | +2.6% |
 
-All together some 160 artifacts in a world, beside about 8,800 that lie about. Whoever comes upon a ruin finds an artifact in one of twelve in the Edge, one
-of ten in Forest Depths and the Gardens, one of three or four from the Cloud Floor to the Drain, and in every other one in the Boiler. Coins are 4 to 11 a ruin,
-and none in the Boiler, where nobody came who carried them. Oceania has so many ruins because it is by far the widest; one in eight of them is a house of
-the drowned town, deep under water.
+All together some 160 artifacts in a world, beside about 8,800 that lie about. Whoever comes upon a ruin finds an artifact in about one of sixteen in the Edge, one
+of eleven in Forest Depths, one of eight in the Gardens and the Throat, one of three from the Cloud Floor to the Drain, and in two of three in the Boiler. That is the balance
+simulator's count ([`balance.md`](balance.md#what-ruins-bring)): twelve seeds and many draws of every box, so steadier than the table where a layer has few. Coins are 4 to 11 a
+ruin, and none in the Boiler, where nobody came who carried them. Oceania has so many ruins because it is by far the widest; one in eight of them is a house of the drowned town,
+deep under water.
 
 ## How often
 
@@ -223,5 +224,5 @@ the ledge), Rain House up on its spire, the Hangers in their leaves, the tide ho
   stoves and rain. What moves is worked out in `life/Below`, so the moment of each is there.
 - **Bodies:** old delvers' are apart from what a dead player leaves; the two want to look and open alike.
 - **Loot:** new gear needs a row in `item/Leavings`. Pegs have none yet; rope, lanterns and splints lie in boxes already.
-- **The knowledge book** and the balance simulator know nothing of ruins yet.
+- **The knowledge book** knows nothing of ruins yet.
 - **People** in the nine shelters, and resting, healing and trading there.

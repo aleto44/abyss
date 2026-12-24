@@ -15,7 +15,8 @@ turns up, what each layer is worth, and which goals are met.
 | `./gradlew balance -Psweep=store.markup=2..6` | Every goal at nine values of one number |
 | `./gradlew balance -Ptune` | Looks for the fewest and smallest changes that meet the goals, and prints them |
 | `node balance/run.js --list WORD` | Finds a number by name. The other options work here too, as `--set`, `--sweep` and `--tune` |
-| `./gradlew balanceData -Pmeasure` | Counts again what lies in the abyss (about a minute and a half). Needed after a change to the terrain or to where `Finds` puts things |
+| `./gradlew balanceData -Pmeasure=floor` | Counts again what lies in the abyss (about a minute and a half). Needed after a change to the terrain or to where `Finds` puts things |
+| `./gradlew balanceData -Pmeasure=ruins` | Counts again what is in the ruins (a few minutes). Needed after a change to where they stand (`world/gen/places`) or to what is left in them (`Leavings`). `-Pmeasure` alone does both |
 | `node --test balance/model.test.js` | The simulator's own tests |
 
 `index.html` is one page with a slider for each number, the same model behind it, and a button that tunes. What is changed there stays in the browser: its last
@@ -28,7 +29,8 @@ section gives the changes as text.
 | File | What | Changed by |
 |---|---|---|
 | `balance/game.json` | Prices, chances, shares and artifacts, as the game's code has them (`item/BalanceData`) | Written on every `./gradlew balance` |
-| `balance/measured.json` | Near the shaft, on three seeds: how much floor each layer has, and in how many places a find could lie | `balanceData -Pmeasure` |
+| `balance/measured.json` | Near the shaft, on three seeds: how much floor each layer has, and in how many places a find could lie | `balanceData -Pmeasure=floor` |
+| `balance/ruins.json` | On the twelve seeds of [`shelters.md`](shelters.md#how-often): how many ruins a layer has (`ruins`) and how many of them near the shaft (`near`), how many lie within 45 blocks of one way down through it (`met`), and what one holds on average: artifacts, small finds, coins, and gear at what a trader pays for it, with the room it takes (`slots`). Ten ruins of each layer are looked into on every seed, and each box drawn 60 times over, so that no lucky one weighs much | `balanceData -Pmeasure=ruins` |
 | `balance/settings.json` | Guesses about players, prices the game hasn't got yet, the goals, and `changes` to try for longer than one run | By hand |
 
 ## What a career is
@@ -37,6 +39,9 @@ A player makes one trip after another. Before each they buy gear, and perhaps a 
 enough artifacts for it, or else wherever pays best of what they know. How long they look about, how much floor they see in that time and how many places for finds that floor has give
 what they find; places already searched are empty from then on. Some trips end in death, and some bodies are never fetched. What comes up is kept if they haven't got it, and sold otherwise: at the hall, or at the
 port when the better price is worth more than the time the walk takes. From the Cloud Floor down they set out from a base.
+
+They also come upon ruins: the first time through a layer some of those near one way down (`ruins.seen` of them), on later trips a few more, until there are none left. What one holds is
+what the game puts there, on average, and its artifacts are never rarer than the game allows so deep. The gear in it gets what room is left in the bag.
 
 Three kinds of player (careful, usual, bold) differ in how soon they go deeper, how fast they are, how much they notice and how often they die.
 
@@ -63,7 +68,8 @@ First guesses, to be changed freely in `settings.json` or on the page.
 
 ## The numbers now in the game
 
-Alex took the tuner's numbers on 2026-12-23 as a start, to be refined. They meet nine of the ten goals, and the tenth is at its edge: the Splinters are worth 80% of the Cloud Floor above them.
+Alex took the tuner's numbers on 2026-12-23 as a start, to be refined. They met nine of the ten goals then, and the tenth was at its edge: the Splinters are worth 80% of the Cloud Floor above
+them. The ruins were guesses at the time. Since they are counted the first unique comes too late ([below](#what-ruins-bring)), so it is eight.
 
 | Number | Before | Now | Where |
 |---|---|---|---|
@@ -85,17 +91,42 @@ carry are not really met:
 What the numbers don't cure:
 
 - **The Throat is picked clean within an hour,** and the Drain in about one. Both are narrow, and hold few places at all.
-- **Commons repeat a lot:** each of the five turns up about eleven times in 60 hours, each rare four times. More kinds of common artifacts would help more than any number.
+- **Commons repeat a lot:** each of the five turns up about ten times in 60 hours, each rare not quite four. More kinds of common artifacts would help more than any number.
 - **Uniques are hardly rarer at the top than at the bottom** (3% against 7% of artifacts). Which layers each may lie in would do more for a deep layer than its chance.
+
+## What ruins bring
+
+What earlier delvers left behind ([`shelters.md`](shelters.md)) was a guess here until it was built: 1.4 ruins the first time through a layer, an artifact in every fourth, 20 coins in one near the top and 100 at the
+bottom. Since 2026-12-23 it is counted in the game's own worlds. Coins are what a ruin has least of. Most of its worth is artifacts, in the Edge gear.
+
+| Layer | Near one way down | Artifacts in one | One is worth, guessed | Counted |
+|---|---|---|---|---|
+| The Edge | 2.5 | 0.06 | 85 | 29 |
+| Forest Depths | 2.5 | 0.09 | 94 | 54 |
+| Hanging Gardens | 2.4 | 0.13 | 103 | 61 |
+| The Throat | 2.1 | 0.12 | 118 | 53 |
+| Cloud Floor | 2.0 | 0.29 | 141 | 146 |
+| The Splinters | 1.7 | 0.34 | 160 | 182 |
+| Upside-Down Forest | 1.7 | 0.28 | 168 | 167 |
+| Oceania | 2.2 | 0.37 | 186 | 210 |
+| The Drain | 1.6 | 0.41 | 204 | 238 |
+| The Boiler | 2.5 | 0.64 | 216 | 367 |
+
+A player opens about 50 of them in 60 hours. About one artifact in twelve comes out of a ruin, and a sixth of what an hour brings (hours 30 to 40; as it was guessed, a quarter).
+
+- **The first unique comes after some 20 hours,** two later than wanted; with the guesses it was 17. No ruin above the Cloud Floor has one, and those near the rim have few artifacts at all. The other
+  goals stay as they were.
+- **Two guesses are left, and neither decides a goal:** how many of the ruins near the way somebody notices (`ruins.seen`, 0.6; tried from 0.3 to 1) and how much of the gear in them they carry off
+  (`ruins.gear`, half; tried from none to all).
+- **What would bring the first unique back under 18 hours,** either of them: artifacts in the Edge from 3.3% to 5%, which is what the tuner asks for and what they were before; or uniques at the very top
+  from 3% to 4% of artifacts. Neither is in the game.
 
 ## Open
 
+- The first unique, two hours late: change one of the two numbers above, or the goal, or wait until the simulator knows the leader's prices too and tune once for both.
 - Which goals are right.
 - Which layers each artifact may lie in. Today every one can lie anywhere; the page has a from and a to for each.
 - What the leader pays for the second and third of a kind, and gear at the harbour: the game has prices for them now (`FIRST_OF_ITS_KIND`, `EACH_AGAIN`, `HAD_ENOUGH`) that the simulator doesn't know
   yet. Teach it those, then tune again.
 - What a "?" pays. Both the hall and the smuggler buy them (decided 2026-12-23); 80% of the plain price is a guess.
-- Ruins are built and counted now ([`shelters.md`](shelters.md#how-often)), but the simulator still has its guesses (`ruins` in `settings.json`): 1.4 to a layer, a quarter of them with
-  an artifact, 20 coins in one near the top and 100 at the bottom. It is 1.6 to 2.6 to a layer, from one in thirty with an artifact in the Throat to every other one in the Boiler, and 0 to
-  11 coins. Put those in, then tune again.
 - Shelters, gear, blood relics and other things to buy are guesses too.

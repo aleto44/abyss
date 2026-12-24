@@ -14,6 +14,7 @@ import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Every shelter and every abandoned place of a seed's world: where they are, what they look like, and putting them into the ground.
@@ -643,6 +645,16 @@ public final class Places {
             }
         }
         return out;
+    }
+
+    /**
+     * Some of them by their numbers in {@link #spots}, built side by side; null for a spot where it came to nothing.
+     *
+     * @param generators one for each thread
+     */
+    public List<Place> these(Layer layer, List<Integer> which, Supplier<ProceduralGenerator> generators) {
+        List<Slot> slots = known(layer, generators.get()).slots;
+        return Arrays.asList(which.parallelStream().map(i -> place(slots.get(i), generators.get())).toArray(Place[]::new));
     }
 
     /**
