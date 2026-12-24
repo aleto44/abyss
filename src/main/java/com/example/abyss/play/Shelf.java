@@ -1,6 +1,7 @@
 package com.example.abyss.play;
 
 import com.badlogic.gdx.Input;
+import com.example.abyss.item.Party;
 import com.example.abyss.life.Stage;
 import com.example.abyss.play.ShelfView.Spine;
 import com.example.abyss.render.Atmosphere;
@@ -19,11 +20,12 @@ public final class Shelf {
     /**
      * What a book says of its world.
      *
+     * @param party  how many it was made for
      * @param days   how old it is
      * @param begun  whether anybody has been in it yet
      * @param delver who is down there now, or empty; and how many before them are dead
      */
-    public record Book(String id, String name, long seed, boolean hard, double days, boolean begun, String delver, int dead) {
+    public record Book(String id, String name, long seed, boolean hard, Party party, double days, boolean begun, String delver, int dead) {
     }
 
     /** Who does what is chosen here. */
@@ -36,7 +38,7 @@ public final class Shelf {
 
         void opens(Book b);
 
-        void makes(String name, String seed, boolean hard);
+        void makes(String name, String seed, boolean hard, Party party);
 
         void renames(Book b, String name);
 
@@ -56,6 +58,7 @@ public final class Shelf {
     private String name = "";
     private String seed = "";
     private boolean hard;
+    private Party party = Party.ALONE;
     private String pen;
     private String on;
     private boolean torn;
@@ -91,7 +94,7 @@ public final class Shelf {
             if (keeper.ready(taken.book, seed)) {
                 waits = -1;
                 Book b = taken.book;
-                goes = b != null ? () -> keeper.opens(b) : () -> keeper.makes(name, seed, hard);
+                goes = b != null ? () -> keeper.opens(b) : () -> keeper.makes(name, seed, hard, party);
             }
         }
         if (goes == null) {
@@ -119,7 +122,7 @@ public final class Shelf {
     private ShelfPainter.Page page(Camera camera) {
         double scale = Math.max(0.3, camera.viewportHeight * 0.86 / ShelfPainter.HIGH * 1.1);
         String at = "page".equals(on) ? null : on;
-        return new ShelfPainter.Page(scale, taken.book, name, seed, hard, pen, at, torn, waits < 0 && goes == null ? -1 : (int) (Math.max(0, waits) / 0.6f) % 4);
+        return new ShelfPainter.Page(scale, taken.book, name, seed, hard, party, pen, at, torn, waits < 0 && goes == null ? -1 : (int) (Math.max(0, waits) / 0.6f) % 4);
     }
 
     private void press(Spine pointed) {
@@ -138,6 +141,7 @@ public final class Shelf {
             case "name", "seed" -> pen = on;
             case "carry" -> hard = false;
             case "are" -> hard = true;
+            case "ALONE", "FEW", "MANY" -> party = Party.valueOf(on);
             case "go", "begin" -> go();
             case "back" -> back();
             case "tear" -> torn = true;
@@ -161,6 +165,7 @@ public final class Shelf {
         name = s.book == null ? "" : s.book.name();
         seed = "";
         hard = false;
+        party = Party.ALONE;
         if (s.book == null) {
             pen = "name";
         }
@@ -253,13 +258,14 @@ public final class Shelf {
     }
 
     /** For pictures: takes a book down at once, by its place on the shelf; past the last one it is the empty one. */
-    public void show(int nr, String on, boolean torn, String name, String seed, boolean hard) {
+    public void show(int nr, String on, boolean torn, String name, String seed, boolean hard, Party party) {
         take(nr < view.spines.size() ? view.spines.get(nr) : view.empty());
         this.torn = torn;
         if (taken.book == null) {
             this.name = name;
             this.seed = seed;
             this.hard = hard;
+            this.party = party;
             pen = null;
         }
     }

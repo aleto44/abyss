@@ -1,6 +1,7 @@
 package com.example.abyss.play;
 
 import com.badlogic.gdx.graphics.Pixmap;
+import com.example.abyss.item.Party;
 import com.example.abyss.play.Shelf.Book;
 
 import java.awt.AlphaComposite;
@@ -50,7 +51,7 @@ final class ShelfPainter {
      * @param torn whether they are asked if it is to be torn up
      * @param waits they are on their way into it: so many dots have been made while they wait; else -1
      */
-    record Page(double scale, Book book, String name, String seed, boolean hard, String pen, String on, boolean torn, int waits) {
+    record Page(double scale, Book book, String name, String seed, boolean hard, Party party, String pen, String on, boolean torn, int waits) {
     }
 
     /** The picture, where on it things are, and where what is written goes on: x, y and height, or null. */
@@ -142,7 +143,8 @@ final class ShelfPainter {
         if (!b.delver().isEmpty()) {
             y = says(b.dead() == 0 ? b.delver() + "'s." : b.delver() + "'s now. " + (b.dead() == 1 ? "One" : number(b.dead())) + " before them didn't come back.", x, y, wide, 19, INK) + 10;
         }
-        says(b.hard() ? "Whoever dies there is gone, and somebody else goes on." : "Whoever dies there loses what they carry.", x, y, wide, 19, INK);
+        y = says(b.hard() ? "Whoever dies there is gone, and somebody else goes on." : "Whoever dies there loses what they carry.", x, y, wide, 19, INK) + 10;
+        says("Made for " + b.party().people + ".", x, y, wide, 19, INK);
         x += PAGE;
         if (p.torn) {
             y = says("Tear it up?", x, 104, wide, 30, RED) + 14;
@@ -160,7 +162,7 @@ final class ShelfPainter {
         button("tear", "Tear it up", x + 292, EDGE + PAPER - 66, 16, PALE);
     }
 
-    /** An empty one: its name, which abyss it is, and what dying takes. */
+    /** An empty one: its name, which abyss it is, how many will go down, and what dying takes. */
     private void begins(Page p) {
         double x = EDGE + PAD;
         double wide = PAGE - 2 * PAD + 8;
@@ -169,6 +171,9 @@ final class ShelfPainter {
         says("Which abyss is it?", x, 236, wide, 18, INK);
         line("seed", p, x, 290, wide, 30);
         says("A number, or any word. The same one is the same abyss again. Left empty, it is one nobody has seen.", x, 336, wide, 15, PALE);
+        says("How many of you will go down?", x, 424, wide, 18, INK);
+        parties(p.party, x, 466, wide);
+        says("For " + p.party.people + ". This can't be changed later.", x, 508, wide, 15, PALE);
         x += PAGE;
         says("When you die, what do you lose?", x, 92, wide + 10, 20, INK);
         choice("carry", "What you carry", "You can be made again. What you had on you stays with the body, and what you know and what has grown into you comes back.", x, 158, wide, !p.hard);
@@ -200,6 +205,31 @@ final class ShelfPainter {
             under(x + 10, y + 7, w, key.hashCode());
         }
         boxes.add(new Box(key, x - 8, y - 32, wide + 10, end - y + 34));
+    }
+
+    /** How many a world can be made for, beside each other; the one that is chosen has a ring of ink round it. */
+    private void parties(Party chosen, double x, double y, double wide) {
+        Font f = hand.deriveFont(22f);
+        double all = 0;
+        for (Party p : Party.values()) {
+            all += f.getStringBounds(p.label, CONTEXT).getWidth();
+        }
+        double gap = Math.min(56, (wide - 20 - all) / (Party.values().length - 1));
+        x += 10;
+        for (Party p : Party.values()) {
+            String key = p.name();
+            double w = f.getStringBounds(p.label, CONTEXT).getWidth();
+            ink(key.equals(on) || p == chosen ? INK : 0x5e4c38, 1);
+            g.setFont(f);
+            g.drawString(p.label, (float) x, (float) y);
+            if (p == chosen) {
+                ring(x + w / 2, y - 7, w / 2 + 16, 20, key.hashCode());
+            } else if (key.equals(on)) {
+                under(x, y + 7, w, key.hashCode());
+            }
+            boxes.add(new Box(key, x - gap / 2, y - 28, w + gap, 42));
+            x += w + gap;
+        }
     }
 
     /** Something to do: written large, underlined when the pointer is on it. */

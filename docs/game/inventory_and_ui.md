@@ -18,10 +18,11 @@ the earlier ones about weight. Drawn, with a bag to try, under "The bag" in [`mo
 What the game opens with, since 2026-12-24: a shelf in lamplight with a book for every world, its name on the spine, and an empty one with a quill on it for the next. A delver's helmet and a lantern stand beside
 them. There is no menu.
 
-- **Take a book down** (click it) and it opens in your hands. It says what the world is called, how old it is, who is down there now, how many before them are dead, what death takes there and which abyss it is. On the right: *Go down*, *put it back*, or *tear it up*.
+- **Take a book down** (click it) and it opens in your hands. It says what the world is called, how old it is, who is down there now, how many before them are dead, what death takes there, how many it was made for and which abyss it is. On the right: *Go down*, *put it back*, or *tear it up*.
 - **Another name:** click the name and write.
 - **Tearing it up** asks once and says what goes: all of it, for good.
-- **The empty one** asks what the world is called and which abyss it is. A number is that seed, a word stands for one, and nothing at all leaves it to chance. Then it asks what death takes ([`modes_and_death.md`](modes_and_death.md#the-modes)); the first answer is already ringed.
+- **The empty one** asks what the world is called and which abyss it is. A number is that seed, a word stands for one, and nothing at all leaves it to chance. It asks how many of you will go down: *just me*, *a few* (two to four) or *a bunch* (five to eight), which says how much there is to find
+  ([`artifacts.md`](artifacts.md#built)) and can't be changed later. Then it asks what death takes ([`modes_and_death.md`](modes_and_death.md#the-modes)); the first answer to both is already ringed.
   Nothing has to be written: *Go down* works at once.
 - **Leaving a world:** Esc lets go of the mouse, and Esc again puts the world back on the shelf, saved.
 - **The world from before** there was a shelf stands first, as "The first way down".

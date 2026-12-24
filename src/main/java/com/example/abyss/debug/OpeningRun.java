@@ -378,7 +378,7 @@ public final class OpeningRun extends ApplicationAdapter {
         if (way.equals("first")) {
             start.again(0);
         } else {
-            start.makes("Run " + way, seed, way.equals("hard") || way.equals("wall"));
+            start.makes("Run " + way, seed, way.equals("hard") || way.equals("wall"), com.example.abyss.item.Party.ALONE);
         }
         joins();
         writes();

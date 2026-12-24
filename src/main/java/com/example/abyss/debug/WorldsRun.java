@@ -115,7 +115,7 @@ public final class WorldsRun extends ApplicationAdapter {
         from = System.nanoTime();
         settled = seen = false;
         if (nr < seeds.length) {
-            start.makes("Run " + seeds[nr], seeds[nr], nr % 2 == 1);
+            start.makes("Run " + seeds[nr], seeds[nr], nr % 2 == 1, com.example.abyss.item.Party.ALONE);
         } else {
             start.again(0);
         }

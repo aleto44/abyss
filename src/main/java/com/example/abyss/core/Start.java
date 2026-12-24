@@ -113,7 +113,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
     }
 
     private List<Book> books() {
-        return worlds.all().stream().map(w -> new Book(w.id, w.name(), w.seed(), w.hard(), w.days(), Files.exists(worlds.save(w)), w.delver(), w.dead())).toList();
+        return worlds.all().stream().map(w -> new Book(w.id, w.name(), w.seed(), w.hard(), w.party, w.days(), Files.exists(worlds.save(w)), w.delver(), w.dead())).toList();
     }
 
     private void putAway() {
@@ -170,9 +170,9 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
     }
 
     @Override
-    public void makes(String name, String seed, boolean hard) {
+    public void makes(String name, String seed, boolean hard, Party party) {
         putAway();
-        enter(worlds.make(name, seed.isBlank() ? String.valueOf(next()) : seed, hard, Party.ALONE)); // until the page asks how many they are
+        enter(worlds.make(name, seed.isBlank() ? String.valueOf(next()) : seed, hard, party));
     }
 
     @Override

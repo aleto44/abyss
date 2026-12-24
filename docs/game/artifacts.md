@@ -29,7 +29,7 @@ Since 2026-12-22 every artifact under "kept" below lies somewhere in the abyss, 
 - **How much there is goes by how many a world is made for,** decided with Alex 2026-12-24 (`item/Party`). It is asked once, when the world is made, and can't be changed: nobody who joins later or stops playing makes anything appear
   or vanish. The same ruins stand in all three, with more in them.
 
-  | | Just me | A few people (2 to 4) | A bunch of people (5 to 8) |
+  | | Just me | A few (2 to 4) | A bunch (5 to 8) |
   |---|---|---|---|
   | White, green, purple, blue, and small finds | as before | 2 times | 3.5 times |
   | Places of each legendary kind | 2 | 4 | 8 |

@@ -532,7 +532,7 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   The legendary ones have places of their own, worked out between the cells around the player. Whoever takes one has it, and it is gone.
 - **How many people a world is for** (`item/Party`: `ALONE`, `FEW`, `MANY`) is chosen when the world is made (`Worlds.make`), given to `AbyssGame.expects` by `Start`, saved in the section `party`, and never changes. A world that is saved goes by its save, and one without
   the section is `ALONE`. `Finds` throws for each cell, and `Leavings` for each box and bag, as often as `Party.more` says. The first throw is the same for all, so a world for more has everything the same world for one has, and more.
-  The shelf doesn't ask for it yet: `Start.makes` says `ALONE`. To try another: `./gradlew run --args="--world=NAME --party=few"` with a new name.
+  The empty book on the shelf asks for it (`Shelf`, `ShelfPainter.parties`). Without the shelf: `./gradlew run --args="--world=NAME --party=few"` with a new name.
 - **What lasts goes through `Play`**, with who did it, never straight from a click: later those calls become requests to a host. `PlayView`
   only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `fallen`, `bases`, `dealings`, `book`, `town`, `delver`, `opening`).
 - **The knowledge book.** `item/Journal` is what is in it and nothing about pages: every line is a list of words, each with whose hand it is in and whether it is crossed out, so writing on, striking and putting two

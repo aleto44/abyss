@@ -10,12 +10,14 @@ import java.nio.charset.StandardCharsets;
  * Whoever makes a world hands it to {@code AbyssGame.expects}; from then on it is in the save.
  */
 public enum Party {
-    ALONE("Just me", 1, 1, 2),
-    FEW("A few people", 4, 2, 4),
-    MANY("A bunch of people", 8, 3.5, 8);
+    ALONE("Just me", "one", 1, 1, 2),
+    FEW("A few", "two to four", 4, 2, 4),
+    MANY("A bunch", "five to eight", 8, 3.5, 8);
 
     /** To choose it by. */
     public final String label;
+    /** How many that is, in words. */
+    public final String people;
     /** The most people it is meant for. */
     public final int most;
     /** How many times as many artifacts and small finds there are as for one: fewer than there are people, since they also see more of the abyss. */
@@ -23,8 +25,9 @@ public enum Party {
     /** In how many places of the world each legendary artifact lies: one for each of them. */
     public final int gold;
 
-    Party(String label, int most, double more, int gold) {
+    Party(String label, String people, int most, double more, int gold) {
         this.label = label;
+        this.people = people;
         this.most = most;
         this.more = more;
         this.gold = gold;

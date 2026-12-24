@@ -33,7 +33,7 @@ again. It is saved every minute, on closing and by `/save`: put together on the 
 written on its own, beside the old file and then swapped in. A save that can't be read, or was made
 with another seed, is renamed `.unreadable-…` and a new world started; it is never written over.
 
-**Several worlds (`core/Worlds`, `core/Start`).** `NAME.about` beside each save says in a few lines of text what it is called, its seed, its mode, when it was made, its age, who is there, how many are dead and whether somebody still sits on the bench (`sits`: the page of its book then waits for the town's people): what the shelf
+**Several worlds (`core/Worlds`, `core/Start`).** `NAME.about` beside each save says in a few lines of text what it is called, its seed, its mode, how many it was made for, when it was made, its age, who is there, how many are dead and whether somebody still sits on the bench (`sits`: the page of its book then waits for the town's people): what the shelf
 shows without opening a save. A save without one is taken in as it is and listed first: it is copied to `saves/as-they-were/` and the copy compared byte for byte before anything else happens, and
 the seed is read out of the save. Tearing a world up deletes its save and its `.about`, never what is in `as-they-were`. `Start` is what runs: the shelf, then an `AbyssGame` for the chosen world, then the shelf
 again. A game is made anew each time and keeps nothing; what is worked out per seed (the island, its water, the town, the great trees) is held in `PerSeed` maps, and that of the last world is let go when another one is gone into (`PerSeed.keepOnly`).
