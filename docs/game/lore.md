@@ -119,7 +119,7 @@ shape, size and effect.
 | Common | Ordinary stone, wood and bone near where the core passed long ago. One weak rule: stays warm, a little lighter, a faint glow. Plentiful in the upper layers. |
 | Rare | Things that sat close to the core for a long time. Stronger rules, sometimes several. |
 | Unique | Complex things that were rewritten, such as an Oceania ruin's machine or an old delver's tool. The more complicated the original, the stranger the result. |
-| One of a kind | Pieces of the core itself, broken off when it was torn out and as it fell. Each is different, and they are the most powerful things in the world. |
+| Legendary | Pieces of the core itself, broken off when it was torn out and as it fell. There are very few, and they are the most powerful things in the world. |
 
 How a player tells them apart is in [`artifacts.md`](artifacts.md).
 

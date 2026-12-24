@@ -110,6 +110,7 @@ public final class AbyssGame extends ApplicationAdapter {
     /** Where this world is saved, or null when nothing is (checks, recordings, --pose). */
     private WorldSaver saver;
     private java.nio.file.Path savePath;
+    private com.example.abyss.item.Party party = com.example.abyss.item.Party.ALONE;
     private JobSystem jobs;
     private ChunkStreamer streamer;
     private LodStreamer lodStreamer;
@@ -299,6 +300,15 @@ public final class AbyssGame extends ApplicationAdapter {
         return this;
     }
 
+    /**
+     * How many people the world is for, if it is a new one: what lies in it goes by that, for good. A world that has been saved knows it already, and
+     * that is what counts. Without this it is for one.
+     */
+    public AbyssGame expects(com.example.abyss.item.Party people) {
+        party = people;
+        return this;
+    }
+
     /** Process exit code after the window closes: non-zero when a capture failed. */
     public int exitCode() {
         return capture != null ? capture.exitCode() : distant != null ? distant.exitCode() : 0;
@@ -311,6 +321,9 @@ public final class AbyssGame extends ApplicationAdapter {
         if (savePath != null) {
             saver = new WorldSaver(savePath, capture != null);
             saver.load(SEED);
+            if (!saver.isNew()) {
+                party = com.example.abyss.item.Party.of(saver.sections().get("party"));
+            }
         }
         edits = saver == null ? new WorldEdits() : saver.edits();
         world.keepEdits(edits, air::age);
@@ -353,7 +366,7 @@ public final class AbyssGame extends ApplicationAdapter {
         player.ground = below.ground(life.ground(new com.example.abyss.world.water.RaftGround(new com.example.abyss.world.water.Rafts(SEED), air.wind)));
         player.yaw = 180f;
         player.flying = true; // start in fly mode for exploring; a double tap of Space or F toggles walking
-        hands = new PlayMode(new Play(world, player, air, powers, SEED));
+        hands = new PlayMode(new Play(world, player, air, powers, SEED, party));
         hands.play.below(below);
         renderer.setSheets(hands.view.pages());
         boolean audible = capture == null && swaps == null && distant == null && clip == null;

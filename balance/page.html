@@ -114,7 +114,7 @@ function draw() {
   $('hours').textContent = s.hours;
   const best = s.worthIt.reduce((a, w) => w.hour > a.hour ? w : a), poor = s.worthIt.reduce((a, w) => w.hour < a.hour ? w : a);
   $('head').textContent = `${name(best)} pays best, ${name(poor)} worst`;
-  $('sub').textContent = `${s.careers} careers of ${s.hours} hours, played out by rules of thumb. A trip brings about ${num(m.tripEarly)} coins early on and ${num(m.tripLate)} later. Half of players have found their first unique by hour ${num(m.firstUnique)}, and own every artifact but the one-of-a-kind ones ${isFinite(m.allKinds) ? 'by hour ' + num(m.allKinds) : 'later than that, or never'}.`;
+  $('sub').textContent = `${s.careers} careers of ${s.hours} hours, played out by rules of thumb. A trip brings about ${num(m.tripEarly)} coins early on and ${num(m.tripLate)} later. Half of players have found their first unique by hour ${num(m.firstUnique)}, and own every artifact but the legendary ones ${isFinite(m.allKinds) ? 'by hour ' + num(m.allKinds) : 'later than that, or never'}.`;
   const top = Math.max(...s.worthIt.map(w => w.hour), ...(was ? was.worthIt.map(w => w.hour) : [0]));
   $('layers').innerHTML = s.worthIt.map((w, i) => `<div class="layer" title="${esc(name(w))}: an artifact every ${num(w.artifactEvery)} minutes of searching; picked clean after ${num(w.runs)} hours; ${s.layers[i].ruin.met.toFixed(1)} ruins near one way down, worth ${num(s.layers[i].ruin.worth)} coins each"><i style="background:${FOG[i]}"></i><span>${esc(name(w))}</span><div class="bar"><b style="width:${100 * w.hour / top}%"></b>${was ? `<u style="left:${100 * was.worthIt[i].hour / top}%"></u>` : ''}</div><span>${num(w.hour)}</span></div>`).join('');
   $('goals').innerHTML = Balance.check(m, goals()).map(g => `<div class="goal"><b class="${g.state === 'ok' ? 'ok' : 'off'}">${g.state === 'ok' ? '✓ met' : g.state === 'low' ? '↓ low' : '↑ high'}</b><span>${esc(g.says)}<small>${esc(g.why)}</small></span><span>${unit(g.is, g.unit)}<small>want ${g.low}–${g.high}</small></span></div>`).join('');
@@ -144,19 +144,19 @@ for (const [id] of CURVES) {
 const sizes = new ResizeObserver(() => curves()); sizes.observe($('charts'));
 
 // ---- the numbers to turn
-const PRICES = ['pays.common', 'pays.rare', 'pays.unique', 'pays.legendary', 'pays.small', 'pays.known', 'pays.unknown', 'store.markup', 'smuggler.times', 'contact.times', 'smuggler.trust', 'repeat.times', 'repeat.least', 'cost.kit', 'cost.assay', 'cost.relic'];
+const PRICES = ['pays.common', 'pays.rare', 'pays.unique', 'pays.legendary', 'pays.small', 'pays.known', 'pays.new', 'pays.unknown', 'store.markup', 'smuggler.times', 'contact.times', 'smuggler.trust', 'cost.kit', 'cost.assay', 'cost.relic'];
 const RARE = ['common.top', 'common.bottom', 'unique.top', 'unique.bottom', 'legend.help'];
 const starts = p => Object.keys(base).filter(id => id.startsWith(p) && !id.endsWith('THE_SOURCE'));
 const RUINS = ['ruins.many', 'ruins.artifacts', 'ruins.seen', 'ruins.gear'];
 const PLAYERS = Object.keys(base).filter(id => base[id].from === 'guess' && !PRICES.includes(id) && !RARE.includes(id) && !RUINS.includes(id) && !id.endsWith('THE_SOURCE'));
-const share = id => /^(artifacts|small|common|unique|reach|way|new|deaths\.fetch|keeps|store\.stocks|ruins\.(seen|gear)|repeat|pays\.unknown)/.test(id) && id !== 'new.x';
+const share = id => /^(artifacts|small|common|unique|reach|way|new|deaths\.fetch|keeps|store\.stocks|ruins\.(seen|gear)|pays\.(unknown|new))/.test(id) && id !== 'new.x';
 const SPREAD = 5, toSlider = (id, x) => 50 + 50 * Math.log(x / base[id].value) / Math.log(SPREAD), fromSlider = (id, p) => +(base[id].value * SPREAD ** ((p - 50) / 50)).toPrecision(2);
 const at = id => id in changes ? changes[id] : base[id].value;
 const label = id => base[id].what.replace('Upside Down', 'Upside-Down').replace(/^([^:]+): chance.*$/, '$1');
 const dial = id => { const b = base[id], moved = id in changes; return `<div class="dial${moved ? ' moved' : ''}" data-id="${id}"><label for="n-${id}">${esc(label(id))}<small>${b.from === 'game' ? 'Game now' : 'My guess'}: ${b.value}</small></label><input type="number" id="n-${id}" step="any" min="0" value="${at(id)}">${b.value > 0 ? `<input type="range" aria-label="${esc(label(id))}" min="0" max="100" step="1" value="${toSlider(id, at(id) || b.value / 5)}">` : ''}</div>`; };
 const box = (id, title, note, body, open) => `<details id="${id}"${open ? ' open' : ''}><summary>${title}<em></em></summary><p>${note}</p>${body}</details>`;
 const LAYERS = game.layers.slice(0, 10);
-const artifact = k => `<div class="art"><p><b>${esc(k.name)}</b><span>${k.rarity === 'LEGENDARY' ? 'one of a kind' : k.rarity.toLowerCase()}<span id="f-${k.id}"></span></span></p>${k.rarity === 'LEGENDARY' ? '' : ['from', 'to'].map(w => `<label>${w === 'from' ? 'From' : 'Down to'}<select id="${w}.${k.id}">${LAYERS.map((l, i) => `<option value="${i}"${Math.min(9, at(w + '.' + k.id)) === i ? ' selected' : ''}>${esc(name(l))}</option>`).join('')}</select></label>`).join('') + `<label>How often<input type="number" id="weight.${k.id}" min="0" step="0.1" value="${at('weight.' + k.id)}"></label>`}</div>`;
+const artifact = k => `<div class="art"><p><b>${esc(k.name)}</b><span>${k.rarity.toLowerCase()}<span id="f-${k.id}"></span></span></p>${k.rarity === 'LEGENDARY' ? '' : ['from', 'to'].map(w => `<label>${w === 'from' ? 'From' : 'Down to'}<select id="${w}.${k.id}">${LAYERS.map((l, i) => `<option value="${i}"${Math.min(9, at(w + '.' + k.id)) === i ? ' selected' : ''}>${esc(name(l))}</option>`).join('')}</select></label>`).join('') + `<label>How often<input type="number" id="weight.${k.id}" min="0" step="0.1" value="${at('weight.' + k.id)}"></label>`}</div>`;
 function found() { if (result) result.byKind.forEach((k, i) => { const e = $('f-' + game.kinds[i].id); if (e) e.textContent = ` · found ${k.each.toFixed(1)} times each, by ${Math.round(k.have)}% of players`; }); }
 
 function dials() {

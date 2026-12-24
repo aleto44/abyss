@@ -27,7 +27,7 @@ Drawn under "Tools" in [`mockups/delver.html`](mockups/delver.html).
 
 - **They are the same for everyone:** no rarity, no glow, and no "?" when found.
 - **They are cheap,** so losing them on death costs a walk to the store or a chest at a base, not a treasure.
-- **They stay useful.** An artifact does one thing far better, but it can be lost and there may be only one of it.
+- **They stay useful.** An artifact does one thing far better, but it can be lost, and nobody can buy a legendary one.
 
 ## Built
 

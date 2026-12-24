@@ -275,7 +275,7 @@ final class BookPainter {
     private static final int[] SLIPS = {0xc9a985, 0xb9b98f, 0xcdb482, 0xd6c08d};
 
     private static boolean chosen(Scene s, Pages.Slip p) {
-        return p.id().equals(s.at) || p.id().equals(Pages.ARTIFACTS) && (Pages.UTILITY.equals(s.at) || Pages.AUGMENTS.equals(s.at) || Pages.PAIRS.equals(s.at))
+        return p.id().equals(s.at) || p.id().equals(Pages.ARTIFACTS) && (Pages.UTILITY.equals(s.at) || Pages.AUGMENTS.equals(s.at) || Pages.PAIRS.equals(s.at) || Pages.LIGHTS.equals(s.at))
                 || p.id().equals(Pages.AUGMENTS) && Pages.PAIRS.equals(s.at);
     }
 
@@ -448,23 +448,27 @@ final class BookPainter {
     }
 
     private static double wide(Pages.Row r) {
-        return r.hint() ? 0 : r.creature() != null ? 126 : r.with() != null ? 158 : 92;
+        return r.light() != null ? 74 : r.hint() ? 0 : r.creature() != null ? 126 : r.with() != null ? 158 : 92;
     }
 
     private Flow flow(Pages.Row r, Scene s) {
-        return r.hint() ? Flow.of(r.words(), s, r.key(), fonts.hint, fonts.note, INNER) : Flow.of(r.words(), s, r.key(), fonts.text, fonts.hand, INNER - wide(r));
+        return r.hint() ? Flow.of(r.words(), s, r.key(), fonts.hint, fonts.note, INNER - wide(r)) : Flow.of(r.words(), s, r.key(), fonts.text, fonts.hand, INNER - wide(r));
     }
 
     private double high(Pages.Row r, Scene s) {
         int lines = flow(r, s).lines;
-        return r.hint() ? lines * 23 + 9 : r.creature() != null ? Math.max(92, 34 + lines * 20) : r.with() != null ? Math.max(80, 52 + lines * 19) : Math.max(58, 32 + lines * 19);
+        return r.light() != null ? Math.max(62, lines * 23 + 12) : r.hint() ? lines * 23 + 9 : r.creature() != null ? Math.max(92, 34 + lines * 20) : r.with() != null ? Math.max(80, 52 + lines * 19) : Math.max(58, 32 + lines * 19);
     }
 
     private void row(Graphics2D g, Scene s, Pages.Row r, double x, double y, double high) {
         Flow f = flow(r, s);
         if (r.hint()) {
-            words(g, s, f, r.key(), r.words(), x, y + 17, 23);
-            box(What.LINE, r.key(), 0, x, y, INNER, high);
+            double in = wide(r);
+            if (r.light() != null) {
+                light(g, r.light().rarity, x + 31, y + high / 2 + 7);
+            }
+            words(g, s, f, r.key(), r.words(), x + in, in == 0 ? y + 17 : y + (high - f.lines * 23) / 2 + 17, 23);
+            box(What.LINE, r.key(), 0, x + in, y, INNER - in, high);
             return;
         }
         boolean two = r.with() != null;
@@ -494,6 +498,41 @@ final class BookPainter {
         }
         words(g, s, f, r.key(), r.words(), text, top + 14 + under + step, step);
         box(What.LINE, r.key(), 0, text, y, INNER - wide(r), high);
+    }
+
+    /** Somebody's drawing of a find that could be anything, with its light: rising off it, or, for the blue, sinking in. Null is the blue. */
+    private static void light(Graphics2D g, Rarity rarity, double x, double y) {
+        Color ink = new Color(INK);
+        g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D lump = new Path2D.Double();
+        lump.moveTo(x - 12, y + 8);
+        lump.lineTo(x - 9, y + 1);
+        lump.lineTo(x - 2, y - 1);
+        lump.lineTo(x + 3, y + 2);
+        lump.lineTo(x + 13, y + 3);
+        lump.lineTo(x + 11, y + 9);
+        lump.closePath();
+        g.setColor(alpha(INK, 0.16));
+        g.fill(lump);
+        g.setColor(ink);
+        g.draw(lump);
+        int n = rarity == null ? 6 : 5 + rarity.ordinal();
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * (1.08 + 0.84 * i / (n - 1));
+            double far = 18 + i * 7 % 4 * 3.2;
+            double px = x + Math.cos(a) * far * 1.05;
+            double py = y + 3 + Math.sin(a) * far;
+            // The stroke behind it shows which way it goes.
+            double back = rarity == null ? 8 : -8;
+            g.setColor(alpha(INK, 0.55));
+            g.draw(new Line2D.Double(px, py, px + Math.cos(a) * back, py + Math.sin(a) * back));
+            double d = 5.5 - i % 3 * 0.8;
+            Rectangle2D speck = new Rectangle2D.Double(px - d / 2, py - d / 2, d, d);
+            g.setColor(new Color(rarity == null ? 0x3f8fe6 : ink(rarity)));
+            g.fill(speck);
+            g.setColor(ink);
+            g.draw(speck);
+        }
     }
 
     /** Writes a line's words where they have come to stand, with strokes through those that are crossed out. */

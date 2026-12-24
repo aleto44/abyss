@@ -5,6 +5,7 @@ import com.example.abyss.entity.Player;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
+import com.example.abyss.item.Party;
 import com.example.abyss.play.Play;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
@@ -25,12 +26,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlayModeTest {
 
     private static PlayMode mode() {
+        return mode(Party.ALONE);
+    }
+
+    private static PlayMode mode(Party party) {
         World world = new World();
         Air air = new Air(42);
         WorldEdits edits = new WorldEdits();
         world.keepEdits(edits, air::age);
         Regrowth regrowth = new Regrowth(world, edits, (x, y, z) -> false, (x, y, z) -> { });
-        return new PlayMode(new Play(world, new Player(0, 10, 0), air, new Powers(world, air, regrowth, (x, y, z) -> false, regrowth::changed), 42));
+        return new PlayMode(new Play(world, new Player(0, 10, 0), air, new Powers(world, air, regrowth, (x, y, z) -> false, regrowth::changed), 42, party));
+    }
+
+    /** Who a world was made for is in its save, and a world from before that was asked is for one. */
+    @Test
+    void whoItWasMadeForIsSaved() {
+        for (Party p : Party.values()) {
+            assertEquals(p, Party.of(mode(p).keep().get("party")));
+        }
+        assertEquals(Party.ALONE, Party.of(null));
+        assertEquals(Party.ALONE, Party.of(new byte[]{'?'}));
     }
 
     @Test

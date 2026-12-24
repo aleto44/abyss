@@ -6,6 +6,7 @@ go down for artifacts, survive, and climb back up with what you found.
 ```
 ./gradlew run                          # play
 ./gradlew run --args=--world=test       # play another saved world (default "world", in ~/.abyss/saves)
+./gradlew run --args="--world=friends --party=few"  # a new world with enough to find for 2 to 4 (alone, few, many)
 ./gradlew run --args=--flythrough      # performance run: surface to the bottom layer
 ./gradlew run --args="--pose=0,450,-1100,90,-25"   # start at x,y,z facing yaw,pitch (noclip)
 ./gradlew bench                        # headless engine benchmark

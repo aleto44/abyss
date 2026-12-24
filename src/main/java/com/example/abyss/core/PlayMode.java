@@ -363,6 +363,7 @@ final class PlayMode {
     /** What is to be saved, by name: the world's things, and the player's own apart from them. */
     Map<String, byte[]> keep() {
         Map<String, byte[]> all = new LinkedHashMap<>();
+        all.put("party", play.party.kept());
         all.put("things", bytes(play::writeWorld));
         all.put("player", bytes(play::writePlayer));
         if (play.knowsBelow()) {

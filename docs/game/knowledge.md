@@ -7,7 +7,8 @@ What of it is in the game is under [Built](#built).
 
 - **It is an encyclopedia for the player,** there to make sense of what is going on.
 - **Nothing in the game needs it.** No action, item or place is locked behind an entry. Someone who never opens it can do everything.
-- **It starts empty and only holds what the player has met.** A layer gets its section on the first visit, and that section is empty too: each creature
+- **It starts empty and only holds what the player has met,** or has copied from somebody who did.
+  In the town's ledger there is something to copy from the first day, 2026-12-24 ([below](#what-the-ledger-begins-with)). Nobody has to. A layer gets its section on the first visit, and that section is empty too: each creature
   goes in when it is seen, a hint when it has been witnessed. The book never tells a player what lives somewhere before they have met it.
 - **It is extremely concise.** Shorthand notes, never paragraphs.
 
@@ -69,7 +70,7 @@ There will be far more artifacts, tools and creatures than are designed today, s
 - **A slip appears with its first entry,** the tiny ones too. The big Artifacts slip opens the first of its tiny ones.
 - **Every slip is stuck to the edge of a page,** decided. A tiny one is only shorter and narrower, and never hangs off another slip.
 - **Artifacts that are places,** like the Hut, would get a tiny slip next to Utility.
-- **Artifacts are grouped by rarity** under every tiny slip, decided: common, rare, epic, one of a kind. The heading carries the colour, so the entries
+- **Artifacts are grouped by rarity** under every tiny slip, decided: common, rare, epic, legendary. The heading carries the colour, so the entries
   don't have to. A rarity shows up with its first entry.
 - **Every rarity starts on a page of its own,** decided, and takes as many pages as it needs. A page that carries one on repeats its heading, small.
 - **A small paper flag in the rarity's colour** sticks out of the top edge of the page where that rarity starts, so it can be opened there at once, decided.
@@ -135,9 +136,26 @@ Since 2026-12-23. J takes the book out and puts it away.
   | The layers' other creatures | You copied them from the ledger. It only gives those of layers you have been in |
 
 - **The master ledger** lies open in the delvers' house ([`town.md`](town.md#the-delvers-house)). E at it does both at once: what you know goes in, what you didn't know comes out, and its pages turn. Copying also teaches you what the artifacts in it do.
-- **The creatures of the layers below** don't live in the world yet ([`ecology.md`](ecology.md)). So that they can be looked up, the ledger has them from the start, 22 of them, as delvers before you wrote them down: drawn from the models in the mock-up, with a note each.
+- **The creatures of the layers below** don't live in the world yet ([`ecology.md`](ecology.md)). So that they can be looked up, the ledger has them from the start, all but the goat's and the bonedropper's with their notes, as delvers before you wrote them down: drawn from the models in the mock-up.
   Once they are in the world, seeing one will be another way to get it. The Undecided is left out until the bottom is worked out.
 - **In an older save** the book begins with the artifacts you know and the layers you have been in.
+
+### What the ledger begins with
+
+`item/Ledger`. Copying it once gives a beginner's book this, and nothing asks for it:
+
+| Section | What is in it |
+|---|---|
+| Artifacts, "Their light" | What the light about an artifact means: white common, green rare, purple epic, gold legendary, and the blue that sinks in, which helps and harms. Each with a drawing. Two notes: a blue one doesn't show how rare it is before it is known, and whose hand that is on the sideboard ([`town.md`](town.md#the-delvers-house)) |
+| Tools | Lantern, rope, peg, hammer, splint |
+| The town | Notes only: what the hall pays, the assayer, where the lifts end, that a closed room heals, how to tell a shelter from an abandoned place, what dying costs, and a lost boot |
+| The Edge | Falling, how it grows back, three notes, and its creatures |
+
+- **Every note is signed** by one of four delvers who were there before: Marit, Wendel, Bas and Tam. What the book has a line for anyway is in the book's own hand.
+- **It gives nothing away:** no artifact is named, no layer below the Edge has more than it had (the creatures, for whoever has been there), and nothing is said of the bottom.
+- **What somebody wrote or struck stays.** The notes have the same keys in every world, so copying twice gives nothing twice, whoever copies from whom, and somebody who joins late gets the same. A world from before has them in its ledger the next time it is loaded.
+- **Changing it:** a note's number is its own for good. One with other words needs a new number, or older worlds keep the old words.
+- **Left out for now:** anything about the night, and about light and what it draws, until that is built.
 
 Not built: sharing with friends nearby. The rules for putting two books together are there and tested; the ledger uses them.
 

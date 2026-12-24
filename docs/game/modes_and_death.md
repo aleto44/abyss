@@ -124,7 +124,7 @@ Since 2026-12-23: Normal, for one player.
 - **Being made** takes five seconds: the body grows cube by cube from the heart outwards, inside the relic, and steps out with the helmet, an empty bag, the augments and nothing hurt.
 - **A portable relic** is set down with a right click, given a drop of blood with E, and roots in 20 minutes of play, wherever it stands: in a base or not, watched or not. Its legs sink into the ground as it does. Only then is it a
   drop on the map. Taken up, or if the ground under it goes, it sleeps and has to root again; the blood stays in it. The hall's store has one a day ([`economy.md`](economy.md#built)).
-- **The master book** lies in the delvers' house ([`knowledge.md`](knowledge.md#built)). In Normal nobody loses their own, so it is of use once there are friends, or Hard.
+- **The master book** lies in the delvers' house ([`knowledge.md`](knowledge.md#built)). In Normal nobody loses their own, so it is of use once there are friends, or Hard; and at the start, for what earlier delvers left in it.
 - **The body waits** for good, however many there are. Looked at, it opens like a chest (E), and R takes back all there is room for. Clothes and hooked things go back where they were. Nothing grows over it yet.
 
 ## Open

@@ -23,6 +23,13 @@ final class BookScenes {
         String what = name.substring(name.lastIndexOf('-') + 1);
         String at = null;
         int page = 0;
+        if (name.startsWith("book-copied-")) { // a beginner's, after the ledger
+            b.met(Kind.LAMP);
+            b.met(Kind.KNIFE);
+            b.copy(play.master);
+            play.reads(what.equals("edge") ? "THE_EDGE" : what, 0);
+            return;
+        }
         if (!what.equals("empty")) {
             for (Kind k : List.of(Kind.ROCKSIGHT_LANTERN, Kind.HEARTWOOD, Kind.BREATH_ANCHOR, Kind.JOINT_PICK, Kind.LAMP, Kind.COIL, Kind.PEG, Kind.HAMMER, Kind.DRESSING, Kind.KNIFE)) {
                 b.met(k);

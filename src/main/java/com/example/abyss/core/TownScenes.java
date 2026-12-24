@@ -37,7 +37,7 @@ final class TownScenes implements Scenes {
         List<View> out = new ArrayList<>();
         for (String name : List.of("talk", "shop", "table", "chest", "thief", "hunted", "broken", "mending", "workers", "mended", "feared", "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking",
                 "leader", "eating", "swallows", "store", "smuggler", "wares", "friend",
-                "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "fire", "arch")) {
+                "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch")) {
             out.add(new View("meet-" + name, 0, 200, 0, 0, 0, ViewCapture.Kind.MEET, 700));
         }
         return out;
@@ -92,7 +92,7 @@ final class TownScenes implements Scenes {
             case "table" -> middle(table());
             case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> play.relic();
             case "chest" -> middle(chest());
-            case "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "fire", "arch" -> folk.map().start();
+            case "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch" -> folk.map().start();
             default -> {
                 Building b = house();
                 yield new double[]{b.x() + b.width() + 6, b.y() + 7, b.z() - 6};
@@ -221,6 +221,12 @@ final class TownScenes implements Scenes {
             }
             case "notices-arch" -> {
                 return inHouse(v, 78.5, 61, 78.5, 70, 7);
+            }
+            case "glows" -> {
+                return inHouse(v, 19, 19, 8, 20, 5);
+            }
+            case "glow-blue" -> {
+                return inHouse(v, 14.5, 13.5, 9.5, 12, 4);
             }
             case "fire" -> {
                 return inHouse(v, 40, 26, 14, 44, 3);

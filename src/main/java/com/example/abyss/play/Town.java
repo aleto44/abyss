@@ -544,7 +544,7 @@ public final class Town implements Visitor {
         Bag b = Fill.bag(f);
         for (Item i : Fill.of(seed, f, t == null ? 0 : t.again)) {
             if (t == null || !i.kind().artifact()) {
-                b.put(i); // what was one of a kind doesn't come again
+                b.put(i); // an artifact doesn't come again
             }
         }
         return b;
@@ -808,7 +808,7 @@ public final class Town implements Visitor {
         folk.talk(p, this, true);
         talk = new Talk(p, false);
         int had = play.dealings.eaten(i.kind());
-        says(had <= 1 ? "Oh. Oh, that's new." : had < 4 ? "Mm. Again. Good." : had < 9 ? "Yes, yes. This one." : "Must it be this one again?");
+        says(had <= 1 ? "Oh. Oh, that's new." : had < 4 ? "Mm. Again. Good." : had < 9 ? "Yes, yes. This one." : "I could eat these all day. I do.");
         menu();
     }
 

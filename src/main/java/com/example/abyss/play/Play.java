@@ -17,7 +17,9 @@ import com.example.abyss.item.Item;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Kind;
+import com.example.abyss.item.Ledger;
 import com.example.abyss.item.Pair;
+import com.example.abyss.item.Party;
 import com.example.abyss.item.Loose;
 import com.example.abyss.item.Lying;
 import com.example.abyss.item.Injuries;
@@ -98,6 +100,8 @@ public final class Play {
 
     public final Belongings own = new Belongings();
     /** Their knowledge book, how it is being read, and the one kept in the village, one for the world. */
+    /** How many people the world was made for. */
+    public final Party party;
     public final Journal book = new Journal(ME);
     public final Reading reading = new Reading(book);
     public final Journal master = new Journal("");
@@ -176,14 +180,20 @@ public final class Play {
 
     private Drag drag;
 
+    /** In a world made for one. */
     public Play(World world, Player player, Air air, Powers powers, long seed) {
+        this(world, player, air, powers, seed, Party.ALONE);
+    }
+
+    public Play(World world, Player player, Air air, Powers powers, long seed, Party party) {
+        this.party = party;
         this.world = world;
         this.player = player;
         this.air = air;
         this.powers = powers;
-        finds = new Finds(seed);
+        finds = new Finds(seed, party);
         player.gifts.climbs = this::climbs;
-        drawn();
+        Ledger.begin(master);
         own.bag.put(Item.coins(Numbers.FIRST_COINS));
         own.bag.put(new Item(Kind.LAMP));
         own.bag.put(new Item(Kind.KNIFE));
@@ -2683,14 +2693,7 @@ public final class Play {
     public void readBook(DataInputStream in) throws IOException {
         book.read(in);
         master.read(in);
-        drawn();
-    }
-
-    /** What older delvers drew in the master ledger before there was anybody to play: what lives in the layers they came back from. */
-    private void drawn() {
-        for (Creature c : Creature.values()) {
-            master.saw(c, !c.about());
-        }
+        Ledger.begin(master);
     }
 
     /** In a save from before there was a book: it holds what they know and where they have been. */

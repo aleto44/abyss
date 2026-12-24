@@ -5,8 +5,8 @@ public enum Rarity {
     COMMON("common", 0xe6ece6),
     RARE("rare", 0x68d662),
     UNIQUE("unique", 0xbe5cff),
-    /** There is one of it in the world. */
-    LEGENDARY("the only one there is", 0xffd654);
+    /** In a few places of the world, deep down, as many as there are people it was made for ({@link Party}). */
+    LEGENDARY("legendary", 0xffd654);
 
     public final String says;
     public final int colour;

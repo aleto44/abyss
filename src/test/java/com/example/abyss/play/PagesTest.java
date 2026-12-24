@@ -61,6 +61,21 @@ class PagesTest {
         assertEquals("tools", Pages.leads(j, "tools"));
     }
 
+    /** After the town's ledger a beginner's book has slips for what was in it, and the lights come up under the artifacts though they know none. */
+    @Test
+    void theLedgerOpensSections() {
+        Journal ledger = new Journal("");
+        com.example.abyss.item.Ledger.begin(ledger);
+        Journal j = new Journal("Alex");
+        j.copy(ledger);
+        assertEquals(List.of("artifacts", "lights", "tools", "town", "THE_EDGE"), Pages.slips(j).stream().map(Pages.Slip::id).toList());
+        assertEquals("lights", Pages.leads(j, "artifacts"));
+        assertTrue(Pages.groups(j, "lights").getFirst().rows().stream().allMatch(r -> r.light() != null));
+        assertTrue(Pages.groups(j, "THE_EDGE").getFirst().rows().stream().allMatch(r -> r.light() == null));
+        j.met(Kind.HEARTWOOD);
+        assertEquals("augments", Pages.leads(j, "artifacts"));
+    }
+
     @Test
     void everyRarityBeginsAPageAndNothingIsLost() {
         for (int common : new int[]{1, 5, 6, 7, 8, 12, 126}) {

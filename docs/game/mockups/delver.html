@@ -1816,7 +1816,7 @@ $('gearKept').innerHTML=GEAR.filter(g=>g.kept).map(gcard).join('');$('gearNew').
 for(const g of GEAR)view('g-'+g.id,()=>prep([{map:g.b()}]),{yaw:-g.yaw,pitch:.3,zoom:1.05});
 
 // ---------- the book ----------
-const RAR={common:['Common','#f4f1e8'],rare:['Rare','#58c052'],unique:['Epic','#9a5ad0'],one:['One of a kind','#e0b13a']};
+const RAR={common:['Common','#f4f1e8'],rare:['Rare','#58c052'],unique:['Epic','#9a5ad0'],one:['Legendary','#e0b13a']};
 // kind, then in the order they were found: id, rarity, effect, from which stage on
 const BKK={use:'utility artifacts',own:'augments',two:'pairs',kit:'tools'},BKS=['use','own','two'];
 const BKA={use:[['bucket','common','Poured water falls up. Swim it.',1],['nail','one','Nailed things stay put. Even in mid-air.',2],['thread','rare','Mends one hurt part. Once.',2],['quiet','rare','Open: no sound near it.',2],['door','unique','Two halves. In one, out the other.',2],
@@ -1953,7 +1953,7 @@ const IT={
  lantern:{name:'Rock-sight Lantern',w:1,h:2,hook:1,m:()=>compose([{L:layerOf('lantern'),st:1}]),yaw:-.4,say:'Shines through rock. It works from a hook, too.'},
  pick:{name:'Joint Pick',w:1,h:4,hook:1,m:solo(q=>{q(cap([0,0,0],[0,34,0],1),'wood');q(cap([0,3,0],[0,9,0],1.35),'leather');q(cap([-5,30.6,0],[0,33,0],.6,1.7),'iron');q(cap([0,33,0],[5.4,31,0],1.7,.5),'iron');q(sph([0,33,1.5],.9),'rune')}),yaw:.1,say:'Splits stone along its joints. Awkward to pack, so most people hook it on.'},
  meter:{name:'Depth Meter',w:1,h:1,hook:1,m:()=>compose([{L:layerOf('meter'),st:1}]),yaw:-1.2,say:'Shows how deep you are.'},
- nail:{name:'The Nail',w:1,h:1,m:solo(q=>{q(cap([0,0,0],[0,15,0],.4,1.5),'iron');q(cap([0,15,0],[0,16.2,0],4),'rust')}),yaw:.3,say:'Nail something and it stays exactly there, even in mid-air. There is only one.'},
+ nail:{name:'The Nail',w:1,h:1,m:solo(q=>{q(cap([0,0,0],[0,15,0],.4,1.5),'iron');q(cap([0,15,0],[0,16.2,0],4),'rust')}),yaw:.3,say:'Nail something and it stays exactly there, even in mid-air.'},
  quiet:{name:'Jar of Quiet',w:1,h:2,m:()=>GEAR.find(g=>g.id==='quiet').b(),yaw:.4,say:'Open it, and nothing nearby makes a sound.'},
  bucket:{name:'Upward Bucket',w:2,h:2,m:solo(q=>{q(where(shell(cap([0,4,0],[0,12,0],6,8),.7),(x,y)=>y>0&&y<13),(x,y,z)=>Math.floor((Math.atan2(z,x)+4)*3)%2?'plank':'plank2');q(cyl([0,0],6,0,1),'plank2');for(const y of[3,10])q(where(shell(cap([0,4,0],[0,12,0],6.4,8.4),.7),(x,b)=>Math.abs(b-y)<.8),'iron');q(cyl([0,0],7,9,10.4),'sea1');for(let i=0;i<9;i++)q(cap([Math.cos(i*.393)*8,12.5+Math.sin(i*.393)*7,0],[Math.cos(i*.393+.4)*8,12.5+Math.sin(i*.393+.4)*7,0],.6),'iron',{mode:3})}),yaw:-.5,say:'Pour it and the water falls up.'},
  map:{name:'The Early Map',w:2,h:1,m:()=>GEAR.find(g=>g.id==='map').b(),yaw:0,say:'Shows a place as it will be after the next regrowth.'},

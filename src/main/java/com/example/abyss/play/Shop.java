@@ -207,7 +207,7 @@ final class Shop {
         if (Folk.shady(who)) {
             all.unseen(coins);
         } else if (who.isLeader() || who.role().equals(STORE)) {
-            all.toHall(i);
+            all.toHall(i, Play.ME);
             if (who.isLeader()) {
                 town.play.close(); // that is worth watching
                 town.ate(who, i);
@@ -242,7 +242,8 @@ final class Shop {
         }
         gives *= i.many() ? n : 1;
         play.own.bag.put(Item.coins(gives));
-        play.say("+" + gives + " coins");
+        int more = who.isLeader() || who.role().equals(STORE) ? play.dealings.isNew(i) : 0;
+        play.say("+" + gives + " coins" + (more > 0 ? ", " + more + " of them for something new here" : ""));
         sold(i.times(n), gives);
     }
 

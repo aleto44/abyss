@@ -48,12 +48,10 @@
     "contact.times":     {"value": 1.25, "what": "Times the hall's price from the contact at the ropeway (economy.md)"},
     "smuggler.trust":    {"value": 4000, "what": "Coins' worth sold at the port before the contact is offered"},
     "minutes.port":      {"value": 19,   "what": "Minutes to the port and back: the path is about 4,000 blocks, at a run"},
-    "repeat.times":      {"value": 1,    "what": "Times the price for each one of the same kind already sold: 1 is no difference, 0.9 is a tenth less each time"},
-    "repeat.least":      {"value": 0.4,  "what": "The least that comes down to"},
     "keeps":             {"value": 0.85, "what": "How often somebody keeps an artifact they haven't got"},
     "cost.relic":        {"value": 1500, "what": "Coins for a blood relic to set up below, bought once. Not in the game yet"},
     "cost.other":        {"value": 0.1,  "what": "What goes on materials, clothes and mending before a trip, in hours of what one earns. Nothing in the game sells these for much yet"},
-    "legend.help":       {"value": 1,    "what": "Times likelier to come on something one of a kind than by blind luck: hints, the Passenger, a map"},
+    "legend.help":       {"value": 1,    "what": "Times likelier to come on something legendary than by blind luck: hints, the Passenger, a map"},
     "store.stocks":      {"value": 0.35, "what": "How often the store has a relic one still wants"},
 
     "ruins.seen":        {"value": 0.6,  "what": "Ruins: share of those within 45 blocks of the way that somebody notices. All of them are hidden"},
@@ -69,7 +67,7 @@
     {"metric": "growth",        "low": 1.8, "high": 4,   "unit": "×", "says": "Income an hour, hours 30–40 against 4–12", "why": "Deeper pays, without making coins worthless", "turns": ["pays.rare", "pays.unique"]},
     {"metric": "weakestLayer",  "low": 80,  "high": 400, "unit": "%", "says": "The poorest step down: a layer's worth against the one above", "why": "No layer that is pointless to stop in", "turns": ["artifacts.*"]},
     {"metric": "portShare",     "low": 15,  "high": 45,  "unit": "%", "says": "Sales worth the walk to the smuggler", "why": "For a good haul, not every time", "turns": ["smuggler.times"]},
-    {"metric": "legendaryEver", "low": 15,  "high": 50,  "unit": "%", "says": "Players who ever find something one of a kind", "why": "Rare enough to tell people about, but it does happen", "turns": ["legend.help"]},
+    {"metric": "legendaryEver", "low": 15,  "high": 50,  "unit": "%", "says": "Players who ever find something legendary", "why": "Rare enough to tell people about, but it does happen", "turns": ["legend.help"]},
     {"metric": "idleCoins",     "low": 5,   "high": 40,  "unit": "%", "says": "Coins never spent, of all earned", "why": "Money should have somewhere to go", "turns": ["store.stocks", "cost.other"]}
   ],
 

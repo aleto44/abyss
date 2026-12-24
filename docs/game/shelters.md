@@ -162,7 +162,7 @@ the Upside-Down Forest, one only gets to on a rope or in the air.
   The first: few things, chosen. The older people: no gear, no coins; what they thought worth a stone box.
 - **Time and water take their share:** paper and cloth first, iron and glass last. What thieves went through holds a quarter of what it did.
 - **A body's bag is the likeliest place for an artifact**, a stone box the next: they had it with them.
-- **What there is only one of is never in a box** (the Nail, the Ember Heart).
+- **What is legendary is never in a box** (the Nail, the Ember Heart).
 - No artifact belongs to a layer or a kind of place.
 
 What that comes to, the mean of six seeds. Value is what the hall's counter would reckon it at, for a box, bag or body. What lies about is reckoned with the

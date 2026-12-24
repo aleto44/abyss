@@ -22,10 +22,16 @@ final class Pages {
     record Slip(String id, String label, int size) {
     }
 
-    /** An entry: an artifact or a tool, two that have grown together ({@code with} is the other one), a creature, or something about a layer. */
+    /** An entry: an artifact or a tool, two that have grown together ({@code with} is the other one), a creature, or something about a layer or a light. */
     record Row(String key, Kind kind, Kind with, Creature creature, String name, List<Journal.Word> words) {
         boolean hint() {
             return kind == null && creature == null;
+        }
+
+        /** What it says of the light about an artifact, if it does. */
+        Hint light() {
+            Hint h = hint() && key.startsWith("h-") ? Hint.valueOf(key.substring(2)) : null;
+            return h != null && h.light() ? h : null;
         }
     }
 
@@ -61,7 +67,7 @@ final class Pages {
 
     private static final int UNDER = 3;
     private static final int NOTES = 9;
-    static final String ARTIFACTS = "artifacts", UTILITY = "utility", AUGMENTS = "augments", PAIRS = "pairs", TOOLS = "tools";
+    static final String ARTIFACTS = "artifacts", UTILITY = "utility", AUGMENTS = "augments", PAIRS = "pairs", TOOLS = "tools", LIGHTS = Journal.LIGHTS, TOWN = Journal.TOWN;
 
     private Pages() {
     }
@@ -72,7 +78,8 @@ final class Pages {
     static List<Slip> slips(Journal j) {
         List<Slip> out = new ArrayList<>();
         List<Kind> all = j.artifacts();
-        if (!all.isEmpty() || !j.pairs().isEmpty()) {
+        boolean lights = !j.lights().isEmpty();
+        if (!all.isEmpty() || !j.pairs().isEmpty() || lights) {
             out.add(new Slip(ARTIFACTS, "Artifacts", 0));
         }
         if (all.stream().anyMatch(k -> k.sort == Kind.Sort.UTILITY)) {
@@ -84,8 +91,14 @@ final class Pages {
         if (!j.pairs().isEmpty()) {
             out.add(new Slip(PAIRS, "Pairs", 2));
         }
+        if (lights) {
+            out.add(new Slip(LIGHTS, "Their light", 1));
+        }
         if (!j.tools().isEmpty()) {
             out.add(new Slip(TOOLS, "Tools", 0));
+        }
+        if (!j.notes(TOWN).isEmpty()) {
+            out.add(new Slip(TOWN, "The town", 0));
         }
         for (Layer l : j.layers()) {
             out.add(new Slip(l.name(), l.displayName(), 0));
@@ -118,8 +131,8 @@ final class Pages {
                             case COMMON -> "Common ";
                             case RARE -> "Rare ";
                             case UNIQUE -> "Epic ";
-                            case LEGENDARY -> "One of a kind";
-                        } + (r == Rarity.LEGENDARY ? "" : at.equals(UTILITY) ? "utility artifacts" : "augments"), r, 7, 5, rows));
+                            case LEGENDARY -> "Legendary ";
+                        } + (at.equals(UTILITY) ? "utility artifacts" : "augments"), r, 7, 5, rows));
                     }
                 }
             }
@@ -132,9 +145,11 @@ final class Pages {
                 }
             }
             case TOOLS -> out.add(group(j, TOOLS, "Tools", null, 7, 5, j.tools().stream().map(k -> row(j, k)).toList()));
+            case LIGHTS -> out.add(group(j, LIGHTS, "The light about artifacts", null, 7, 5, hints(j, j.lights())));
+            case TOWN -> out.add(group(j, TOWN, "The town", null, 7, 5, List.of()));
             default -> {
                 Layer l = Layer.valueOf(at);
-                out.add(group(j, at, l.displayName(), null, 10, 7, j.hints(l).stream().map(h -> new Row(Journal.key(h), null, null, null, "", j.line(Journal.key(h)))).toList()));
+                out.add(group(j, at, l.displayName(), null, 10, 7, hints(j, j.hints(l))));
                 List<Row> seen = j.creatures(l).stream().map(c -> new Row(Journal.key(c), null, null, c, c.label, j.line(Journal.key(c)))).toList();
                 if (!seen.isEmpty()) {
                     out.add(group(j, at + "-c", "Creatures", null, 5, 4, seen));
@@ -142,6 +157,10 @@ final class Pages {
             }
         }
         return out;
+    }
+
+    private static List<Row> hints(Journal j, List<Hint> of) {
+        return of.stream().map(h -> new Row(Journal.key(h), null, null, null, "", j.line(Journal.key(h)))).toList();
     }
 
     private static Row row(Journal j, Kind k) {

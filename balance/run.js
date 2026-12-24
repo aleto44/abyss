@@ -67,7 +67,7 @@ for (const k of [...s.byKind].sort((a, b) => b.each - a.each)) say(`  ${k.name.p
 say(); say('Also');
 const m = s.metrics;
 say(`  a trip brings ${show(m.tripEarly)} early and ${show(m.tripLate)} late; the bag is full on ${show(m.fullBags, '%')} of trips; one death in ${show(m.deadHours)} h; no money for gear on ${show(m.brokeTrips, '%')} of trips`);
-say(`  every artifact but the one-of-a-kind ones owned after: ${show(m.allKinds, 'h')}; anything one-of-a-kind ever found by ${show(m.legendaryEver, '%')} of players; the Boiler known after: ${show(m.bottomAt, 'h')}`);
+say(`  every artifact but the legendary ones owned after: ${show(m.allKinds, 'h')}; anything legendary ever found by ${show(m.legendaryEver, '%')} of players; the Boiler known after: ${show(m.bottomAt, 'h')}`);
 say(`  ruins opened: ${show(m.ruinsEach)}; of all artifacts found, ${show(m.ruinsShare, '%')} were in one`);
 for (const t of s.byType) say(`  ${t.name.padEnd(8)} earned ${show(t.earned).padStart(8)}   artifacts ${String(t.kinds).padStart(2)}   layers ${String(t.deep).padStart(2)}   deaths ${t.deaths}`);
 

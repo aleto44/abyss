@@ -123,7 +123,7 @@ public final class PlayView {
         seconds += dt;
         this.third = third;
         world(stage, camera, time);
-        hall.show(stage, book.pages, camera, dt == 0);
+        hall.show(stage, book.pages, camera, time, dt == 0);
         dress();
         if (sinceOpen-- <= 0) {
             sinceOpen = 15;

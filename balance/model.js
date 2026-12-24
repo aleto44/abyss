@@ -57,6 +57,7 @@ function knobs(game, settings) {
   RARITIES.forEach((r, i) => add('pays.' + r.toLowerCase(), game.worth[i], 'game', `What the hall pays for a ${r.toLowerCase()} artifact`));
   add('pays.small', game.small.worth, 'game', 'What the hall pays for a small find');
   add('pays.known', game.known, 'game', 'Times the price once it is known what the artifact is');
+  add('pays.new', game.newToHim, 'game', 'What the hall adds for a kind it never had, of the plain price, to everybody of the party');
   add('store.markup', game.soldOn, 'game', 'Times what the hall pays: the price of a relic in its store');
   for (const l of game.layers) {
     add('artifacts.' + l.id, l.artifacts, 'game', `${l.name}: chance that a place for a find holds an artifact`);
@@ -250,7 +251,7 @@ function career(v, game, ls, type, roll, hours) {
     const gear = haul.gear * Math.min(1, room / Math.max(1, haul.slots));
     // What is kept, and what the rest would bring at each door.
     const sell = [];
-    let hall = 0, port = 0;
+    let hall = 0, port = 0, fresh = 0;
     for (const h of home) {
       const [k, i] = h;
       if (k < 0) {
@@ -269,14 +270,14 @@ function career(v, game, ls, type, roll, hours) {
         if (kinds.every((q, n) => ever[n] || q.rarity === 'LEGENDARY')) out.allFound = at;
       }
       if (!have[k] && roll() < v['keeps']) { have[k] = known[k] = 1; continue; }
-      const again = Math.max(v['repeat.least'], v['repeat.times'] ** sold[k]);
-      const plain = pays[k] * again;
+      const plain = pays[k];
       // A "?" goes for less, or the assayer tells them what it is first, if that pays.
       const named = plain * v['pays.known'] - (known[k] ? 0 : v['cost.assay']);
       const blind = known[k] ? 0 : plain * v['pays.unknown'];
-      hall += Math.max(named, blind); port += Math.max(plain * v['pays.known'] * v['smuggler.times'] - (known[k] ? 0 : v['cost.assay']), blind * v['smuggler.times']);
+      // Something the hall never had brings a little more, but only there.
+      const extra = sold[k] ? 0 : plain * v['pays.new'];
+      hall += Math.max(named, blind); fresh += extra; port += Math.max(plain * v['pays.known'] * v['smuggler.times'] - (known[k] ? 0 : v['cost.assay']), blind * v['smuggler.times']);
       if (named >= blind) known[k] = 1;
-      sold[k]++;
       sell.push(k);
       out.byLayer[i] += Math.max(named, blind);
     }
@@ -288,11 +289,11 @@ function career(v, game, ls, type, roll, hours) {
       const anHour = an || 60 * hall / minutes;
       const contact = trust >= v['smuggler.trust'];
       const mine = contact ? hall * v['contact.times'] : hall;
-      if (port - mine > anHour * v['minutes.port'] / 60) {
+      if (port - mine - (contact ? 0 : fresh) > anHour * v['minutes.port'] / 60) {
         got += port; trust += port; out.port++; t += v['minutes.port'] / 60;
       } else {
         got += mine;
-        if (contact) out.contact++;
+        if (contact) out.contact++; else { got += fresh; for (const k of sell) sold[k]++; }
       }
     }
     coins += got; earned += got;

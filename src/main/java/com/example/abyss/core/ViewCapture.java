@@ -154,6 +154,10 @@ final class ViewCapture {
                 new View("hands-crate", 0, -436, 870, 30, -4, Kind.HANDS),
                 // The knowledge book, as it fills: nothing in it, after a few trips, with all there is; layers, tools, and the pen at work.
                 new View("book-empty", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-copied-lights", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-copied-town", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-copied-edge", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-copied-tools", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-trips", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-many", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-rare", 0, -436, 870, 30, -14, Kind.HANDS),

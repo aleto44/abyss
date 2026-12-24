@@ -264,12 +264,12 @@ final class GameCommands {
         commands.add("die", "/die", "Kills you: you leave your body and all you carry where you stand.",
                 (args, out) -> game.hands().play.kill("You died."));
 
-        commands.add("finds", List.of(), "/finds [go|only]",
-                "Tells where the nearest artifact lies that nobody has taken, or goes to it; only: where the things are that there is one of.",
+        commands.add("finds", List.of(), "/finds [go|gold]",
+                "Tells where the nearest artifact lies that nobody has taken, or goes to it; gold: where the legendary ones lie that nobody has taken.",
                 (args, out) -> {
                     Player p = game.player();
-                    if (!args.isEmpty() && args.getFirst().equalsIgnoreCase("only")) {
-                        for (Finds.Find f : game.hands().play.finds.only()) {
+                    if (!args.isEmpty() && args.getFirst().equalsIgnoreCase("gold")) {
+                        for (Finds.Find f : game.hands().play.finds.gold()) {
                             out.info(String.format(Locale.ROOT, "%s   /tp %.0f %.0f %.0f", f.kind().label, f.x(), f.y() + 1, f.z()));
                         }
                         return;
@@ -283,7 +283,7 @@ final class GameCommands {
                         go(game, new Spot(f.x(), f.y() + 0.1, f.z() + 0.1, p.yaw, -60));
                     }
                     out.info(String.format(Locale.ROOT, "%s, %s   /tp %.0f %.0f %.0f", f.kind().label, f.kind().rarity.says, f.x(), f.y() + 1, f.z()));
-                }, before -> before.isEmpty() ? List.of("go", "only") : List.of());
+                }, before -> before.isEmpty() ? List.of("go", "gold") : List.of());
 
         commands.add("save", "/save", "Saves the world now (it also saves every minute and on closing).",
                 (args, out) -> out.info(game.save() ? "Saving." : "This run keeps no save."));

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,39 @@ class LeavingsTest {
             case UNIQUE -> 250;
             case LEGENDARY -> 1000;
         } : i.kind() == Kind.FIND ? 8 * i.count() : i.kind() == Kind.COINS ? i.count() : 3;
+    }
+
+    /** The same ruins hold more for more people: what was in them for one is still there. */
+    @Test
+    @Tag("slow")
+    void moreForMore() {
+        ProceduralGenerator generator = new ProceduralGenerator(42);
+        int[] sum = new int[Party.values().length];
+        for (Layer layer : List.of(Layer.HANGING_GARDENS, Layer.THE_SPLINTERS, Layer.THE_DRAIN)) {
+            for (Place p : Places.of(42).in(layer, generator, SOME)) {
+                for (int again = 0; again < 20; again++) { // the same ruin as other dice would have filled it
+                    for (Place.Holder o : p.holders) {
+                        Place.Holder h = new Place.Holder(o.what(), o.x(), o.y(), o.z(), o.halfWidth(), o.halfHeight(), o.halfDepth(), o.facing(), o.hash() + again, o.worth());
+                        for (Party party : Party.values()) {
+                            sum[party.ordinal()] += artifacts(Leavings.in(p, h, party));
+                            assertTrue(artifacts(Leavings.in(p, h, party)) >= artifacts(Leavings.in(p, h)));
+                        }
+                    }
+                    for (Place.Dead o : p.dead) {
+                        Place.Dead d = new Place.Dead(o.x(), o.y(), o.z(), o.facing(), o.pose(), o.hash() + again);
+                        for (Party party : Party.values()) {
+                            sum[party.ordinal()] += artifacts(Leavings.on(p, d, party));
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(sum[0] > 100, "too few to tell: " + sum[0]);
+        assertTrue(sum[1] > sum[0] * 1.4 && sum[1] < sum[0] * 2.8 && sum[2] > sum[0] * 2.4 && sum[2] < sum[0] * 5, java.util.Arrays.toString(sum));
+    }
+
+    private static int artifacts(Bag bag) {
+        return (int) bag.items().stream().filter(i -> i.kind().artifact()).count();
     }
 
     @ParameterizedTest

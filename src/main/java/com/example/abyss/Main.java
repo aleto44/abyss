@@ -6,6 +6,7 @@ import com.example.abyss.core.AbyssGame;
 import com.example.abyss.debug.BusyComputer;
 import com.example.abyss.engine.FirstTurn;
 import com.example.abyss.engine.ReadAhead;
+import com.example.abyss.item.Party;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -29,6 +30,7 @@ import java.util.List;
  *       collision (handy for checking a view).</li>
  *   <li>{@code --world=NAME}: which saved world to play, kept in {@code .abyss/saves} in the home
  *       folder (default "world"). {@code --pose} saves nothing unless this is given; {@code --capture} only reads it; the other checks ignore it.</li>
+ *   <li>{@code --party=alone|few|many}: how many people a new world is made for ({@code item/Party}); one that has been saved knows.</li>
  *   <li>{@code --capture=DIR}: headless check. Renders views in a hidden window to
  *       {@code DIR/<name>.png} once their terrain has loaded, writes {@code DIR/report.txt}
  *       and exits. Uses the standard views unless {@code --pose} (one view, "pose") or
@@ -75,6 +77,7 @@ public final class Main {
         List<String> only = null;
         String clip = null;
         String worldName = null;
+        Party party = Party.ALONE;
         Path clipDir = Path.of("build/clips");
         for (String arg : args) {
             if (arg.equals("--flythrough") || arg.startsWith("--flythrough=")) {
@@ -115,6 +118,8 @@ public final class Main {
                 if (!worldName.matches("[A-Za-z0-9_-]+")) {
                     throw new IllegalArgumentException("A world's name is letters, digits, - and _: " + worldName);
                 }
+            } else if (arg.startsWith("--party=")) {
+                party = Party.valueOf(arg.substring("--party=".length()).toUpperCase(java.util.Locale.ROOT));
             } else if (arg.startsWith("--clip=")) {
                 clip = arg.substring("--clip=".length());
             } else if (arg.startsWith("--clips-dir=")) {
@@ -165,7 +170,7 @@ public final class Main {
             return;
         }
         if (captureDir == null) {
-            AbyssGame game = new AbyssGame(pose);
+            AbyssGame game = new AbyssGame(pose).expects(party);
             if (pose == null || worldName != null) {
                 game.savedAt(savePath(worldName == null ? "world" : worldName));
             }
