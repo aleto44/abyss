@@ -27,7 +27,9 @@ import com.example.abyss.light.Lights;
 import com.example.abyss.life.Below;
 import com.example.abyss.item.Remains;
 import com.example.abyss.item.Stuff;
+import com.example.abyss.life.Doors;
 import com.example.abyss.life.Folk;
+import com.example.abyss.life.Gates;
 import com.example.abyss.life.Visitor;
 import com.example.abyss.life.Heap;
 import com.example.abyss.life.Person;
@@ -228,7 +230,7 @@ public final class Play {
 
             @Override
             public boolean inTheWay(double x, double y, double z) {
-                return Math.abs(player.x - x) < Player.HALF_WIDTH + 0.13 && Math.abs(player.z - z) < Player.HALF_WIDTH + 0.13 && y > player.y - 0.12 && y < player.y + Player.HEIGHT + 0.12;
+                return Math.abs(player.x - x) < Player.HALF_WIDTH + 0.13 && Math.abs(player.z - z) < Player.HALF_WIDTH + 0.13 && y > player.y - 0.12 && y < player.y + player.height + 0.12;
             }
 
             @Override
@@ -254,6 +256,7 @@ public final class Play {
     /** The people of the town are there. */
     public void arrive(Folk folk, long seed) {
         town = new Town(this, folk, seed);
+        folk.gates(new Gates(works, overgrowth, (s, x, y, z, loud) -> heard(s, x, y, z, loud, 1)));
     }
 
     public boolean arrived() {
@@ -803,12 +806,12 @@ public final class Play {
         double oz = player.z - z;
         double d = Math.hypot(ox, oz);
         double out = r + Player.HALF_WIDTH - d;
-        if (out <= 0 || player.y > y + 1.9 || player.y + Player.HEIGHT < y || player.flying || player.noclip) {
+        if (out <= 0 || player.y > y + 1.9 || player.y + player.height < y || player.flying || player.noclip) {
             return;
         }
         double nx = player.x + (d < 1e-3 ? 1 : ox / d) * out;
         double nz = player.z + (d < 1e-3 ? 0 : oz / d) * out;
-        if (!Body.overlapsSolid(world, nx - 0.3, player.y + 0.05, nz - 0.3, nx + 0.3, player.y + Player.HEIGHT, nz + 0.3)) {
+        if (!Body.overlapsSolid(world, nx - 0.3, player.y + 0.05, nz - 0.3, nx + 0.3, player.y + player.height, nz + 0.3)) {
             player.x = nx;
             player.z = nz;
         }
@@ -868,6 +871,9 @@ public final class Play {
         }
         BlockRaycast.Hit wall = BlockRaycast.cast(world, x, y, z, dx, dy, dz, REACH + 1);
         double free = wall == null ? REACH : distance(wall, x, y, z, dx, dy, dz) + 0.35;
+        if (town != null) {
+            free = Math.min(free, town.free(x, y, z, dx, dy, dz, free) + 0.05);
+        }
         double best = 0;
         for (Loose l : lying.all()) {
             double s = sees(x, y, z, dx, dy, dz, l.x, l.y + l.height / 2, l.z, Math.max(l.halfWidth, l.height / 2), free);
@@ -991,8 +997,8 @@ public final class Play {
                         return;
                     }
                 }
+                heard(w.open() ? com.example.abyss.sound.Sound.DOOR_SHUTS : com.example.abyss.sound.Sound.DOOR_OPENS, w.ax, w.ay, w.az, 1, 1);
                 works.swing(w);
-                handling.door(w);
             }
             case CHEST -> lay(open(Spread.Of.CHEST, "Chest", w));
             case SHELF -> {
@@ -1126,6 +1132,7 @@ public final class Play {
             case HEAP -> town.take((Heap) aim.of());
             case HOLDER -> town.open((TownMap.Fixture) aim.of());
             case PERSON -> town.meet((Person) aim.of());
+            case DOOR -> ((Doors.Door) aim.of()).push();
             case LEFT -> ruins.open(aim.of());
             case WILD -> prey.takes((Pit.Found) aim.of());
             case FALLEN -> {
@@ -1868,7 +1875,7 @@ public final class Play {
      * @param dt   seconds it has been down since the last call
      */
     public void use(boolean held, boolean just, double x, double y, double z, float dx, float dy, float dz, float dt) {
-        if (down()) {
+        if (down() || player.rolling()) {
             putting = 0;
             return;
         }
@@ -2711,7 +2718,7 @@ public final class Play {
     /** Strikes with what they hold, or their fist. */
     public void strike() {
         opening.up();
-        if (spread != null || down()) {
+        if (spread != null || down() || player.rolling()) {
             return;
         }
         if (swung >= swing) {
@@ -2734,7 +2741,7 @@ public final class Play {
         float dy = (float) Math.sin(pitch);
         float dz = (float) (Math.cos(pitch) * Math.sin(yaw));
         double x = player.x;
-        double y = player.y + Player.EYE_HEIGHT;
+        double y = player.y + player.eyes();
         double z = player.z;
         BlockRaycast.Hit h = BlockRaycast.cast(world, x, y, z, dx, dy, dz, REACH + 0.6f);
         Kind k = own.hand == null ? null : own.hand.kind();

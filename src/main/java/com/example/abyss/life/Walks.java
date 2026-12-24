@@ -25,8 +25,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * stands. Ground is taken in squares of half a block, heights in quarters.
  * <p>
  * One for each thread; those of one world share the {@link Blocks}, which can be let go once every way is found.
+ * {@link KeptWalks} is one that remembers what it said the last time.
  */
-final class Walks {
+class Walks {
 
     /** The world's blocks as generated, a chunk at a time; or as they are now ({@link Now}). */
     static class Blocks {
@@ -102,6 +103,8 @@ final class Walks {
     /** The world as it stands, with all that was dug and built. What isn't loaded counts as rock. Main thread only. */
     static final class Now extends Blocks {
         private final World world;
+        /** The doors that players built: a shut one is no wall to who can open it. */
+        Gates gates;
 
         Now(World world) {
             super(0);
@@ -111,7 +114,7 @@ final class Walks {
         @Override
         int cube(int qx, int qy, int qz) {
             int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
-            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : id;
+            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : gates != null && VoxelType.isSolid(id) && gates.gives(qx, qy, qz, true) ? VoxelType.AIR.ordinal() : id;
         }
 
         @Override
@@ -130,7 +133,9 @@ final class Walks {
     private static final int SHUT = 1500;
     private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
+    /** The world, for whoever wants to know what is somewhere; and the same for itself. */
     final Blocks blocks;
+    private final Blocks rock;
     /** What was found out so far: the floor of a square from a height, and whether a place is shut in, 1 or 0. */
     private final LongTable floors = new LongTable(1, 1 << 14);
     private final LongTable shutIn = new LongTable(1, 1 << 8);
@@ -142,7 +147,13 @@ final class Walks {
     int searched;
 
     Walks(Blocks blocks) {
+        this(blocks, blocks);
+    }
+
+    /** @param rock the same world, for itself: what others ask of {@code blocks} can be told from what it asks */
+    Walks(Blocks blocks, Blocks rock) {
         this.blocks = blocks;
+        this.rock = rock;
     }
 
     /** What was found out about the ground is found out again: for a world that changes. */
@@ -208,7 +219,7 @@ final class Walks {
             if (atPost(x, z)) {
                 return NONE;
             }
-            int c = columns[q] = blocks.column(x, from, z);
+            int c = columns[q] = rock.column(x, from, z);
             int at = 9;
             while (at > 0 && ((c >> at - 1 & 1) == 0 || !roomy(c, at))) {
                 at--;
@@ -257,7 +268,7 @@ final class Walks {
             return false;
         }
         for (int k = 0; k < ROOM; k++) {
-            int c = blocks.cube(x, y + k, z);
+            int c = rock.cube(x, y + k, z);
             if (VoxelType.isSolid(c) || k == 0 && c != VoxelType.AIR.ordinal() && VoxelType.isWater((byte) c)) {
                 return false;
             }
@@ -296,7 +307,7 @@ final class Walks {
         int h = (int) Math.round(y * 4);
         for (int off = 0; off <= 8; off++) {
             int f = h + (off % 2 == 0 ? off / 2 : -(off + 1) / 2);
-            if (VoxelType.isSolid(blocks.cube(qx, f - 1, qz)) && roomy(qx, f, qz)) {
+            if (VoxelType.isSolid(rock.cube(qx, f - 1, qz)) && roomy(qx, f, qz)) {
                 return f / 4.0;
             }
         }
@@ -329,7 +340,7 @@ final class Walks {
                 return 9;
             }
         }
-        int id = blocks.cube(i * 2, h - 1, j * 2);
+        int id = rock.cube(i * 2, h - 1, j * 2);
         VoxelType t = VoxelType.byId(id);
         return switch (t) {
             case GRASS, LEAVES -> 1.9;
@@ -387,7 +398,7 @@ final class Walks {
         int cz = (int) Math.floor(z * 4);
         int top = (int) Math.floor(y * 4) + 4;
         for (int k = top; k > top - 13; k--) {
-            if (VoxelType.isSolid(blocks.cube(cx, k, cz))) {
+            if (VoxelType.isSolid(rock.cube(cx, k, cz))) {
                 return k == top ? Double.NaN : (k + 1) / 4.0;
             }
         }
@@ -800,7 +811,7 @@ final class Walks {
             int qx = (int) Math.floor((x + (toX - x) * t) * 4);
             int qz = (int) Math.floor((z + (toZ - z) * t) * 4);
             float up = y + (toY - y) * t;
-            if (VoxelType.isSolid(blocks.cube(qx, (int) Math.floor((up + 1.1) * 4), qz)) || VoxelType.isSolid(blocks.cube(qx, (int) Math.floor((up + 1.6) * 4), qz))) {
+            if (VoxelType.isSolid(rock.cube(qx, (int) Math.floor((up + 1.1) * 4), qz)) || VoxelType.isSolid(rock.cube(qx, (int) Math.floor((up + 1.6) * 4), qz))) {
                 return false;
             }
         }

@@ -2,6 +2,7 @@ package com.example.abyss.entity;
 
 import com.example.abyss.world.World;
 import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
 
@@ -192,6 +193,126 @@ class PlayerPhysicsTest {
         assertFalse(tap.press(1.3), "a third press starts a new pair");
         assertFalse(tap.press(2.0), "too slow");
         assertTrue(tap.press(2.25));
+    }
+
+    @Test
+    void crouchingGoesUnderWhatIsLowAndStaysDownThere() {
+        World world = flatWorld();
+        byte[] roof = new byte[FineBlocks.CUBES];
+        for (int sub = 0; sub < roof.length; sub++) {
+            roof[sub] = sub >> 4 >= 1 ? VoxelType.STONE.id() : VoxelType.AIR.id(); // five quarters over the floor
+        }
+        for (int x = 3; x <= 8; x++) {
+            for (int z = -5; z <= 5; z++) {
+                world.restore(x, 2, z, VoxelType.FINE, roof);
+            }
+        }
+        Player player = new Player(0.5, 1, 0.5);
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        run(player, world, input, 90);
+        assertTrue(player.x < 3, "too tall: " + player.x);
+        input.descend = true;
+        run(player, world, input, 120);
+        assertTrue(player.x > 4 && player.soft, "under it: " + player.x);
+        assertEquals(Player.LOW_HEIGHT, player.height, 1e-6);
+        assertEquals(Player.LOW_EYES, player.eyes(), 1e-4);
+        input.clear();
+        run(player, world, input, 60);
+        assertTrue(player.height <= 1.25 + 1e-6, "no room to stand up: " + player.height);
+        input.forward = 1;
+        run(player, world, input, 240);
+        assertTrue(player.x > 9, "out: " + player.x);
+        assertEquals(Player.HEIGHT, player.height, 1e-6);
+        assertFalse(player.soft);
+    }
+
+    private static void roll(Player player, World world, PlayerInput input) {
+        input.roll = true;
+        run(player, world, input, 1);
+        input.roll = false;
+    }
+
+    @Test
+    void aRollGoesTheWayTheySteerAndNothingTouchesThemAtFirst() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 1, 0.5);
+        PlayerInput input = new PlayerInput();
+        run(player, world, input, 5);
+        input.strafe = 1; // along +z
+        roll(player, world, input);
+        input.clear();
+        int safe = 0;
+        int ticks = 1;
+        while (player.rolling() && ticks < 200) {
+            safe += player.untouchable() ? 1 : 0;
+            run(player, world, input, 1);
+            ticks++;
+        }
+        assertEquals(Player.ROLL, ticks / 60f, 0.05);
+        assertEquals(Player.SAFE_TO - Player.SAFE_FROM, safe / 60f, 0.04);
+        assertEquals(0.5, player.x, 0.01);
+        assertTrue(player.z > 3.5 && player.z < 5.5, "so far: " + player.z);
+        run(player, world, input, 60);
+        assertEquals(Player.HEIGHT, player.height, 1e-6, "on their feet again");
+    }
+
+    @Test
+    void theFirstTapsHopTurnsIntoTheRollAndTheKeyHeldIsNoOtherJump() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 1, 0.5);
+        PlayerInput input = new PlayerInput();
+        run(player, world, input, 5);
+        input.forward = 1;
+        input.jump = true;
+        run(player, world, input, 10);
+        assertFalse(player.onGround);
+        roll(player, world, input);
+        assertTrue(player.rolling());
+        run(player, world, input, 70);
+        assertFalse(player.rolling());
+        assertTrue(player.onGround, "Space is still down, and they stay on the ground");
+        input.jump = false;
+        run(player, world, input, 2);
+        input.jump = true;
+        run(player, world, input, 2);
+        assertFalse(player.onGround, "pressed again they jump");
+    }
+
+    @Test
+    void theThirdRollInARowIsAStumble() {
+        World world = flatWorld();
+        Player player = new Player(-10, 1, 0.5);
+        PlayerInput input = new PlayerInput();
+        run(player, world, input, 5);
+        for (int i = 1; i <= 3; i++) {
+            roll(player, world, input);
+            assertTrue(player.rolling());
+            assertEquals(i == 3, player.stumbling());
+            boolean safe = false;
+            while (player.rolling()) {
+                run(player, world, input, 1);
+                safe |= player.untouchable();
+            }
+            assertEquals(i != 3, safe);
+            run(player, world, input, 6);
+        }
+        run(player, world, input, 90);
+        roll(player, world, input);
+        assertFalse(player.stumbling(), "rested");
+    }
+
+    @Test
+    void nobodyRollsInTheAirOrFlying() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 14, 0.5);
+        PlayerInput input = new PlayerInput();
+        run(player, world, input, 20);
+        roll(player, world, input);
+        assertFalse(player.rolling());
+        player.flying = true;
+        roll(player, world, input);
+        assertFalse(player.rolling());
     }
 
     @Test

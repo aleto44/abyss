@@ -2,6 +2,7 @@ package com.example.abyss.world.gen.island;
 
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -14,7 +15,7 @@ import java.util.List;
  * A cube is a material, {@link VoxelType#AIR} where the building is hollow (which clears whatever
  * was there), or {@link #NONE} where it leaves the world alone. Read-only once {@link #finish}ed.
  */
-final class Model {
+final class Model implements Serializable {
 
     static final int MARGIN = 8;
     static final int DOWN = 4;
@@ -28,17 +29,19 @@ final class Model {
     }
 
     /** Furniture with something in it or on it: its first cube and its last. */
-    record Stored(Buildings.Store what, int x0, int y0, int z0, int x1, int y1, int z1) {
+    record Stored(Buildings.Store what, int x0, int y0, int z0, int x1, int y1, int z1) implements Serializable {
     }
 
     /** A flame: what sort, the first and last cube of what glows, and where its light comes from, in cubes. */
-    record Burning(Buildings.Flame what, int x0, int y0, int z0, int x1, int y1, int z1, float x, float y, float z) {
+    record Burning(Buildings.Flame what, int x0, int y0, int z0, int x1, int y1, int z1, float x, float y, float z) implements Serializable {
     }
 
     final List<Stored> stored = new ArrayList<>();
     final List<Burning> flames = new ArrayList<>();
     /** The first cube of each bed, with its top: three wide and seven long behind it, and whoever lies in it has their head at the far end. */
     final List<int[]> beds = new ArrayList<>();
+    /** Where a door hangs: the middle of its opening along the wall, and the wall's outer side, in cubes ({@link TownMap.Door}). */
+    final List<int[]> doors = new ArrayList<>();
     /** Where one can sit: the middle of a stool or of a place on a bench, in cubes. */
     final List<float[]> seats = new ArrayList<>();
 

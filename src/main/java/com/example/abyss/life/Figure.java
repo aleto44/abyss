@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Something alive, or a thing it uses, made of tiny cubes: rigid pieces that turn about joints. It has a mesh in three
@@ -28,11 +29,23 @@ public final class Figure {
     private final Mesh[] meshes = new Mesh[LODS];
 
     Figure(Sculpt s, float cube) {
+        this(s, cube, false);
+    }
+
+    /**
+     * @param helped whether other threads may make some of the pieces. Never while a class is being set up, as for a constant: what the figure is made of is
+     *               mostly written in that class, so they would wait for the class, and it for them, for ever.
+     */
+    Figure(Sculpt s, float cube, boolean helped) {
         pivots = s.joints.toArray(new float[0][]);
         Map<Integer, Integer> slots = new HashMap<>();
         List<Integer> palette = new ArrayList<>();
+        int joints = pivots.length;
+        // Each piece in each size by itself.
+        IntStream all = IntStream.range(0, LODS * joints);
+        Piece[] pieces = (helped ? all.parallel() : all).mapToObj(k -> piece(s, k % joints, cube * (1 << k / joints))).toArray(Piece[]::new);
         for (int l = 0; l < LODS; l++) {
-            meshes[l] = build(s, cube * (1 << l), slots, palette);
+            meshes[l] = build(Arrays.copyOfRange(pieces, l * joints, (l + 1) * joints), cube * (1 << l), slots, palette);
         }
         colours = palette.stream().mapToInt(Integer::intValue).toArray();
         if (colours.length > Stage.COLOURS) {
@@ -70,6 +83,10 @@ public final class Figure {
         return meshes[lod];
     }
 
+    /** What turns about one joint, in one size: its cubes, their quads, and its colours in the order they were first used, which both count from 1. */
+    private record Piece(Grid grid, int[] quads, List<Integer> colours) {
+    }
+
     private record Grid(int x0, int y0, int z0, int sizeX, int sizeY, int sizeZ, byte[] cubes) implements Cubes {
         @Override
         public int cube(int x, int y, int z) {
@@ -87,31 +104,33 @@ public final class Figure {
         }
     }
 
-    private static Mesh build(Sculpt s, float c, Map<Integer, Integer> slots, List<Integer> palette) {
+    /** Puts the pieces of one size together, with one set of colours. */
+    private static Mesh build(Piece[] pieces, float c, Map<Integer, Integer> slots, List<Integer> palette) {
         int[] out = new int[0];
         int[] low = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
-        Grid[] grids = new Grid[s.joints.size()];
-        for (int j = 0; j < grids.length; j++) {
-            grids[j] = grid(s, j, c, slots, palette);
-            if (grids[j] != null) {
-                low[0] = Math.min(low[0], grids[j].x0);
-                low[1] = Math.min(low[1], grids[j].y0);
-                low[2] = Math.min(low[2], grids[j].z0);
+        for (Piece p : pieces) {
+            if (p != null) {
+                low[0] = Math.min(low[0], p.grid.x0);
+                low[1] = Math.min(low[1], p.grid.y0);
+                low[2] = Math.min(low[2], p.grid.z0);
             }
         }
-        for (int j = 0; j < grids.length; j++) {
-            Grid g = grids[j];
-            if (g == null) {
+        for (int j = 0; j < pieces.length; j++) {
+            if (pieces[j] == null) {
                 continue;
             }
-            int[] quads = ModelMesher.mesh(g);
+            Grid g = pieces[j].grid;
+            int[] quads = pieces[j].quads;
+            int[] slot = pieces[j].colours.stream().mapToInt(rgb -> slots.computeIfAbsent(rgb, k -> {
+                palette.add(k);
+                return palette.size() - 1;
+            })).toArray();
             int shift = g.x0 - low[0] | g.y0 - low[1] << 8 | g.z0 - low[2] << 16;
             int from = out.length;
             out = Arrays.copyOf(out, from + quads.length);
             for (int i = 0; i < quads.length; i += 2) {
                 out[from + i] = quads[i] + shift;
-                // The grid's cubes count colours from 1.
-                out[from + i + 1] = quads[i + 1] - 1 | j << 16;
+                out[from + i + 1] = quads[i + 1] & ~0xFF | slot[(quads[i + 1] & 0xFF) - 1] | j << 16;
             }
             if (g.x0 - low[0] + g.sizeX > 255 || g.y0 - low[1] + g.sizeY > 255 || g.z0 - low[2] + g.sizeZ > 255) {
                 throw new IllegalStateException("too big: " + g.sizeX + " " + g.sizeY + " " + g.sizeZ);
@@ -120,7 +139,13 @@ public final class Figure {
         return new Mesh(out, low[0] * c, low[1] * c, low[2] * c, c);
     }
 
-    private static Grid grid(Sculpt s, int joint, float c, Map<Integer, Integer> slots, List<Integer> palette) {
+    private static Piece piece(Sculpt s, int joint, float c) {
+        List<Integer> colours = new ArrayList<>();
+        Grid g = grid(s, joint, c, colours);
+        return g == null ? null : new Piece(g, ModelMesher.mesh(g), colours);
+    }
+
+    private static Grid grid(Sculpt s, int joint, float c, List<Integer> colours) {
         float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
         for (Sculpt.Put p : s.puts) {
             if (p.joint() == joint) {
@@ -143,6 +168,8 @@ public final class Figure {
         int sy = (int) Math.ceil(b[4] / c) - y0 + 1;
         int sz = (int) Math.ceil(b[5] / c) - z0 + 1;
         byte[] cubes = new byte[sx * sy * sz];
+        int last = Sculpt.NONE;
+        byte slot = 0;
         for (Sculpt.Put p : s.puts) {
             if (p.joint() != joint) {
                 continue;
@@ -150,9 +177,14 @@ public final class Figure {
             Sculpt.Form f = p.form();
             // Something thinner than a cube still shows as a row of them.
             float slack = Math.max(0, c * 0.25f - 0.18f);
-            for (int y = Math.max(0, (int) Math.floor(f.y0() / c) - y0); y <= Math.min(sy - 1, (int) Math.ceil(f.y1() / c) - y0); y++) {
-                for (int z = Math.max(0, (int) Math.floor(f.z0() / c) - z0); z <= Math.min(sz - 1, (int) Math.ceil(f.z1() / c) - z0); z++) {
-                    for (int x = Math.max(0, (int) Math.floor(f.x0() / c) - x0); x <= Math.min(sx - 1, (int) Math.ceil(f.x1() / c) - x0); x++) {
+            int fromX = Math.max(0, (int) Math.floor(f.x0() / c) - x0);
+            int fromZ = Math.max(0, (int) Math.floor(f.z0() / c) - z0);
+            int toX = Math.min(sx - 1, (int) Math.ceil(f.x1() / c) - x0);
+            int toY = Math.min(sy - 1, (int) Math.ceil(f.y1() / c) - y0);
+            int toZ = Math.min(sz - 1, (int) Math.ceil(f.z1() / c) - z0);
+            for (int y = Math.max(0, (int) Math.floor(f.y0() / c) - y0); y <= toY; y++) {
+                for (int z = fromZ; z <= toZ; z++) {
+                    for (int x = fromX; x <= toX; x++) {
                         int i = (y * sz + z) * sx + x;
                         if (cubes[i] != 0 && p.mode() == Sculpt.Mode.FILL || cubes[i] == 0 && p.mode() == Sculpt.Mode.PAINT) {
                             continue;
@@ -169,10 +201,16 @@ public final class Figure {
                         }
                         int colour = p.paint().at(px, py, pz);
                         if (colour != Sculpt.NONE) {
-                            cubes[i] = (byte) (slots.computeIfAbsent(colour, k -> {
-                                palette.add(k);
-                                return palette.size() - 1;
-                            }) + 1);
+                            if (colour != last) {
+                                int known = colours.indexOf(colour);
+                                if (known < 0) {
+                                    known = colours.size();
+                                    colours.add(colour);
+                                }
+                                last = colour;
+                                slot = (byte) (known + 1);
+                            }
+                            cubes[i] = slot;
                         }
                     }
                 }

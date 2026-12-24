@@ -65,6 +65,29 @@ class PlayerSoundsTest {
     }
 
     @Test
+    void crouchingIsQuieterAndARollIsNot() {
+        World world = floor(VoxelType.STONE);
+        float[] loudest = new float[1];
+        PlayerSounds ears = new PlayerSounds((s, x, y, z, loud, pitch) -> loudest[0] = Math.max(loudest[0], loud));
+        float[] by = new float[3];
+        for (int how = 0; how < 3; how++) {
+            Player p = new Player(-50, 1, 0.5);
+            PlayerInput in = new PlayerInput();
+            in.descend = how == 1;
+            for (int i = 0; i < 200; i++) {
+                in.forward = i < 30 ? 0 : 1;
+                in.roll = how == 2 && i == 60;
+                p.tick(world, in, DT);
+                loudest[0] = i < 30 ? 0 : loudest[0];
+                ears.tick(world, p, DT);
+            }
+            by[how] = loudest[0];
+        }
+        assertTrue(by[1] < by[0] * 0.35f, by[1] + " of " + by[0]);
+        assertTrue(by[2] >= by[0], by[2] + " of " + by[0]);
+    }
+
+    @Test
     void landingsAreToldByTheirSpeed() {
         assertEquals(Sound.LAND_SOFT, landing(1.5));
         assertEquals(Sound.LAND, landing(8));

@@ -6,6 +6,7 @@ import com.example.abyss.entity.Player;
 import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
+import com.example.abyss.life.Doors;
 import com.example.abyss.life.Folk;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Person;
@@ -14,6 +15,7 @@ import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.gen.island.Buildings;
 import com.example.abyss.world.gen.island.Buildings.Store;
+import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownMap.Building;
 import com.example.abyss.world.gen.island.TownMap.Fixture;
 import com.example.abyss.world.gen.island.TownPlan;
@@ -37,7 +39,7 @@ final class TownScenes implements Scenes {
         List<View> out = new ArrayList<>();
         for (String name : List.of("talk", "shop", "table", "chest", "thief", "hunted", "broken", "mending", "workers", "mended", "feared", "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking",
                 "leader", "eating", "swallows", "store", "smuggler", "wares", "friend",
-                "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch")) {
+                "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch", "door", "door-opened", "door-within")) {
             out.add(new View("meet-" + name, 0, 200, 0, 0, 0, ViewCapture.Kind.MEET, 700));
         }
         return out;
@@ -92,6 +94,7 @@ final class TownScenes implements Scenes {
             case "table" -> middle(table());
             case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> play.relic();
             case "chest" -> middle(chest());
+            case "door", "door-opened", "door-within" -> new double[]{door().where().x(), door().where().y(), door().where().z(), 0};
             case "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch" -> folk.map().start();
             default -> {
                 Building b = house();
@@ -103,6 +106,11 @@ final class TownScenes implements Scenes {
 
     private static String what(View v) {
         return v.place().substring("meet-".length());
+    }
+
+    /** The door of somebody's house. */
+    private Doors.Door door() {
+        return folk.doors.all().stream().filter(d -> d.where().in().equals(house())).findFirst().orElseThrow();
     }
 
     private static double[] middle(Fixture f) {
@@ -194,6 +202,22 @@ final class TownScenes implements Scenes {
             }
             case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> {
                 return harmed(v);
+            }
+            case "door", "door-opened", "door-within" -> {
+                // From the path to it, or from inside.
+                Doors.Door door = door();
+                TownMap.Door w = door.where();
+                double out = what(v).equals("door-within") ? -2.6 : 2.6;
+                double x = w.x() + w.alongX() * 0.625;
+                double z = w.z() + w.alongZ() * 0.625;
+                player.teleport(x + w.outX() * out + w.alongX() * 0.7, w.y() + 0.02, z + w.outZ() * out + w.alongZ() * 0.7);
+                pass(0.4);
+                aim(x, w.y() + 1.2, z);
+                if (what(v).equals("door-opened") != door.open()) {
+                    play.interact();
+                    pass(0.8);
+                }
+                return eyes(v, x, w.y() + 1.2, z);
             }
             case "house" -> {
                 return inHouse(v, 55, 13, 60, 46, 4);

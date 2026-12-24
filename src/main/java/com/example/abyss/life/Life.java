@@ -11,10 +11,12 @@ import com.example.abyss.world.MovingGround;
 import com.example.abyss.light.Lights;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Day;
+import com.example.abyss.world.gen.Kept;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.nio.BufferUnderflowException;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -57,7 +59,7 @@ public final class Life {
     private volatile RuntimeException failed;
 
     /** What the thread makes. */
-    private record Made(List<Person> people, Wild wild, List<String> lost, Piles piles, TownMap map, Map<TownMap.Building, List<TownLamps.Up>> up, Map<TownMap.Flame, double[]> rounds) {
+    private record Made(List<Person> people, Wild wild, List<String> lost, Piles piles, TownMap map, Map<TownMap.Building, List<TownLamps.Up>> up, Map<TownMap.Flame, double[]> rounds, Doors doors) {
     }
 
     private Folk folk;
@@ -102,8 +104,12 @@ public final class Life {
                 }
             }
             movers.addAll(all);
+            Doors doors = new Doors(cast.map);
+            doors.all().getFirst().now(0, at);
+            at.model.mesh();
+            movers.addAll(doors.all());
             List<Person> people = List.copyOf(cast.people);
-            made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map, cast.up, cast.rounds);
+            made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map, cast.up, cast.rounds, doors);
         } catch (RuntimeException e) {
             failed = e;
         }
@@ -111,8 +117,31 @@ public final class Life {
 
     /** Everybody of a seed's town and port, and the machines, added to {@code movers}. */
     static Cast cast(long seed, List<Mover> movers, Clock clock) {
+        return cast(seed, movers, clock, Kept.here());
+    }
+
+    /** @param files where the ways they go are kept for the next time */
+    static Cast cast(long seed, List<Mover> movers, Clock clock, Kept files) {
         TownMap map = TownMap.of(seed);
-        Walks walks = new Walks(new Walks.Blocks(seed)).round(map);
+        if (!files.on()) {
+            return cast(map, new Walks(new Walks.Blocks(seed)), seed, movers, clock);
+        }
+        KeptWalks told = KeptWalks.told(seed, files);
+        if (told != null) {
+            try {
+                return cast(map, told, seed, movers, clock);
+            } catch (KeptWalks.Other | BufferUnderflowException e) {
+                movers.clear(); // they have other ways to go than the last time
+            }
+        }
+        KeptWalks walks = new KeptWalks(seed);
+        Cast cast = cast(map, walks, seed, movers, clock);
+        walks.keep(files);
+        return cast;
+    }
+
+    private static Cast cast(TownMap map, Walks walks, long seed, List<Mover> movers, Clock clock) {
+        walks.round(map);
         for (List<TownPlan.Street> streets : List.of(map.townStreets, map.portStreets)) {
             streets.forEach(s -> walks.street(TownMap.along(s, 3)));
         }
@@ -145,7 +174,7 @@ public final class Life {
     /** The people as they answer to what is done to them, in the world they live in; null until everybody is there. Always the same one. */
     public Folk folk(World world) {
         if (folk == null && ready()) {
-            folk = new Folk(world, made.people, made.piles, made.map, seed, clock);
+            folk = new Folk(world, made.people, made.piles, made.map, seed, clock, made.doors);
         }
         return folk;
     }
@@ -214,7 +243,11 @@ public final class Life {
         days = t;
         for (Mover m : movers) {
             pose.tilt = 0;
-            m.now(t, pose);
+            if (m instanceof Doors.Door d) {
+                d.between(alpha, pose);
+            } else {
+                m.now(t, pose);
+            }
             if (pose.gone) {
                 continue;
             }

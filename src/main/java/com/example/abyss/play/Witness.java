@@ -186,7 +186,7 @@ final class Witness {
     private boolean sees(double x, double y, double z, double within) {
         Player p = play.player;
         double ex = p.x;
-        double ey = p.y + Player.EYE_HEIGHT;
+        double ey = p.y + p.eyes();
         double ez = p.z;
         double dx = x - ex;
         double dy = y - ey;

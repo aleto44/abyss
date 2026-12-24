@@ -689,7 +689,7 @@ abstract class Mob {
             return false;
         }
         double most = Math.max(far * com.example.abyss.life.Senses.seen(q.lit(), dark), pit.day < 0.5f ? q.glare() * 0.8 : 0);
-        return d < most && pit.clear(x, y + tall() * 0.8, z, q.x(), q.y() + 1.4, q.z());
+        return d < most && pit.clear(x, y + tall() * 0.8, z, q.x(), q.y() + 0.78 * q.height(), q.z());
     }
 
     /** Whether somebody looks at it: it is before their eyes, and nothing between. */

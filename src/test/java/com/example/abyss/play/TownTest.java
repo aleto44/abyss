@@ -1,5 +1,8 @@
 package com.example.abyss.play;
 
+import com.example.abyss.build.Cubes;
+import com.example.abyss.build.Shapes;
+import com.example.abyss.build.Work;
 import com.example.abyss.entity.Body;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
@@ -7,12 +10,14 @@ import com.example.abyss.item.Bag;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Doors;
 import com.example.abyss.life.Folk;
 import com.example.abyss.life.Heap;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Person;
 import com.example.abyss.life.Standing.Mood;
 import com.example.abyss.sound.Sound;
+import com.example.abyss.world.MovingGround;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.chunk.Chunk;
@@ -24,7 +29,9 @@ import com.example.abyss.world.gen.island.Buildings;
 import com.example.abyss.world.gen.island.Buildings.Store;
 import com.example.abyss.world.gen.island.TownMap.Building;
 import com.example.abyss.world.gen.island.TownMap.Fixture;
+import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownPlan;
+import com.example.abyss.world.voxel.VoxelType;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelData;
 import org.junit.jupiter.api.BeforeAll;
@@ -396,6 +403,205 @@ class TownTest {
         choose("Hand over");
         run(1);
         assertTrue(folk.near().stream().noneMatch(q -> q.guard() >= 0 && q.busy() && !q.yields()), "no guard goes for them");
+        // And then nothing has happened.
+        for (int i = 0; i < 4 && town.standing().mood() == Mood.FINE; i++) {
+            folk.crime(town, Folk.Crime.HOLD_UP, 40, player.x, player.y, player.z, null);
+        }
+        assertEquals("The town is afraid of you", town.status());
+        town.calm();
+        run(1);
+        assertEquals("", town.status());
+        assertEquals(Mood.FINE, town.standing().mood());
+        assertTrue(folk.near().stream().noneMatch(q -> q.dead() || q.yields()), folk.state());
+    }
+
+    /** Nothing that moves besides what the town has. */
+    private static final MovingGround STILL = new MovingGround() {
+        @Override
+        public boolean floor(double x, double z, double halfWidth, double minTop, double maxTop, float seconds, Contact out) {
+            return false;
+        }
+
+        @Override
+        public double top(Object piece, double x, double z, double halfWidth, float seconds) {
+            return Double.NaN;
+        }
+
+        @Override
+        public boolean pushOut(double x, double y, double z, double halfWidth, double height, Object standing, float seconds, double[] out) {
+            return false;
+        }
+    };
+
+    @Test
+    @Order(-7)
+    void aShutDoorStopsThemUntilTheyOpenIt() {
+        player.ground = life.ground(STILL);
+        player.air = air;
+        Doors.Door door = folk.doors.all().stream().filter(d -> !d.where().trade()).findFirst().orElseThrow();
+        TownMap.Door w = door.where();
+        double midX = w.x() + w.alongX() * 0.625;
+        double midZ = w.z() + w.alongZ() * 0.625;
+        go(midX + w.outX() * 1.8, w.y() + 0.02, midZ + w.outZ() * 1.8, midX, midZ);
+        run(1);
+        assertFalse(door.open());
+        input.forward = 1;
+        run(1);
+        input.clear();
+        double out = (player.x - w.x()) * w.outX() + (player.z - w.z()) * w.outZ();
+        assertTrue(out > 0.4 && out < 1, "before it: " + out);
+        float dx = (float) -w.outX();
+        float dz = (float) -w.outZ();
+        play.look(player.x, player.y + 1.6, player.z, dx, 0, dz);
+        assertEquals(Aim.What.DOOR, play.aim.what());
+        assertEquals("open it", play.aim.does());
+        play.interact();
+        run(0.7);
+        assertEquals(1, door.swing());
+        run(3);
+        assertEquals(1, door.swing(), "it stays as they set it");
+        input.forward = 1;
+        run(0.7);
+        input.clear();
+        out = (player.x - w.x()) * w.outX() + (player.z - w.z()) * w.outZ();
+        assertTrue(out < -0.8, "inside: " + out);
+        // Shut behind them, nobody sees in.
+        go(midX - w.outX() * 2.2, w.y() + 0.02, midZ - w.outZ() * 2.2, midX, midZ);
+        run(0.1);
+        play.look(player.x, player.y + 1.6, player.z, -dx, 0, -dz);
+        assertEquals("close it", play.aim.does());
+        play.interact();
+        run(0.8);
+        assertEquals(0, door.swing());
+    }
+
+    @Test
+    @Order(-6)
+    void peopleOpenDoorsAndShutThemBehindThem() {
+        air.day.set(17.9, air.age()); // on their way home
+        Building home = folk.map().all(TownPlan.Kind.HOUSE).getFirst();
+        double[] at = home.door();
+        go(at[0], home.y() + 12, at[1], home.x(), home.z());
+        player.flying = true;
+        Set<Doors.Door> opened = new HashSet<>();
+        int shut = 0;
+        for (int i = 0; i < 240 && shut < 2; i++) {
+            run(0.5);
+            for (Doors.Door d : folk.doors.all()) {
+                if (!d.where().trade() && d.swing() == 1) {
+                    opened.add(d);
+                } else if (d.swing() == 0 && opened.remove(d)) {
+                    shut++;
+                }
+            }
+        }
+        assertTrue(shut >= 2, shut + " shut again, " + opened.size() + " open");
+    }
+
+    /** A hut of rock on level ground near somebody, with a wall of planks and a door in its side to the west; the door. */
+    private Work hut(Person near) {
+        for (int k = 0; k < 400; k++) {
+            int x = (int) Math.floor(near.x() + Math.cos(k * 2.4) * (4 + k * 0.05));
+            int z = (int) Math.floor(near.z() + Math.sin(k * 2.4) * (4 + k * 0.05));
+            int y = (int) Math.round(near.y());
+            boolean level = true;
+            for (int i = -4; i < 6 && level; i++) {
+                for (int j = 0; j < 6 && level; j++) {
+                    level = Body.overlapsSolid(world, x + i + 0.1, y - 0.2, z + j + 0.1, x + i + 0.9, y - 0.05, z + j + 0.9)
+                            && !Body.overlapsSolid(world, x + i + 0.05, y + 0.3, z + j + 0.05, x + i + 0.95, y + 4, z + j + 0.95);
+                }
+            }
+            if (!level) {
+                continue;
+            }
+            for (int i = 0; i < 6; i++) {
+                for (int j = 0; j < 6; j++) {
+                    world.setBlock(x + i, y - 1, z + j, VoxelType.STONE);
+                    for (int h = 0; h < 4; h++) {
+                        boolean rock = h == 3 || i == 0 && (j < 1 || j > 4) || i == 5 || j == 0 || j == 5;
+                        world.setBlock(x + i, y + h, z + j, rock ? VoxelType.STONE : VoxelType.AIR);
+                    }
+                }
+            }
+            play.works.add(Shapes.beam(play.works, x + 0.5, y + 0.25, z + 3, x + 0.5, y + 2.75, z + 3));
+            Shapes.Gap other = Shapes.fill(play.works, Work.Sort.PLANKS, x - 2, y + 1.5, z + 4.2, 1, 0, 0);
+            assertNull(other.not());
+            play.works.add(other.fill());
+            Shapes.Gap gap = Shapes.fill(play.works, Work.Sort.PLANKS, x - 2, y + 1.5, z + 1.8, 1, 0, 0);
+            assertNull(gap.not());
+            Work wall = play.works.add(gap.fill());
+            String[] not = new String[1];
+            Work door = Shapes.cut(play.works, Work.Sort.DOOR, wall, Shapes.cell(wall, x - 2, y + 0.1, z + 1.3, 1, 0, 0), Shapes.cell(wall, x - 2, y + 2.3, z + 2.4, 1, 0, 0), not);
+            assertNull(not[0]);
+            hut = new double[]{x, y, z + 1.9};
+            return Shapes.open(play.works, wall, door);
+        }
+        throw new AssertionError("no level ground");
+    }
+
+    /** The middle of the hut's side with the door. */
+    private double[] hut;
+
+    @Test
+    @Order(9) // the hut stays
+    void guardsOpenADoorThatAPlayerBuilt() {
+        Person guard = find("guard");
+        beside(guard, 4);
+        run(0.3);
+        Work door = hut(guard);
+        // Where its leaf comes to when it opens.
+        play.works.swing(door);
+        play.works.still();
+        double leafX = 0;
+        double leafZ = 0;
+        for (int i = 0; i < door.cubes().size(); i++) {
+            leafX += (Cubes.x(door.cubes().at(i)) + 0.5) / 4 / door.cubes().size();
+            leafZ += (Cubes.z(door.cubes().at(i)) + 0.5) / 4 / door.cubes().size();
+        }
+        play.works.swing(door);
+        play.works.still();
+        assertTrue(leafX > hut[0] + 0.7, "it opens inwards: " + (leafX - hut[0]));
+        go(hut[0] + 4, hut[1] + 0.02, hut[2] + 2, hut[0], hut[2]);
+        run(1);
+        assertFalse(door.open());
+        assertEquals(0, door.ajar());
+        for (int i = 0; i < 4 && town.standing().mood() != Mood.HUNTED; i++) {
+            folk.crime(town, Folk.Crime.KILLING, 0, player.x, player.y, player.z, null);
+        }
+        assertEquals(Mood.HUNTED, town.standing().mood());
+        boolean opened = false;
+        boolean through = false;
+        for (int i = 0; i < 60 * 40 && !through; i++) {
+            run(1 / 60.0);
+            opened |= door.ajar() == 1;
+            boolean in = folk.near().stream().anyMatch(q -> !q.dead() && q.x() > hut[0] + 1 && q.x() < hut[0] + 5 && q.z() > hut[2] - 1 && q.z() < hut[2] + 3 && Math.abs(q.y() - hut[1]) < 1.5);
+            assertTrue(opened || !in, "nobody gets in by a shut door");
+            assertTrue(opened || !town.down() && !play.own.injuries.any(), "nor hits through it");
+            through = in;
+        }
+        assertTrue(through, "somebody came in: " + opened + " " + folk.state());
+        town.calm();
+        play.own.injuries.clear();
+        go(hut[0] - 9, hut[1] + 0.02, hut[2], hut[0], hut[2]);
+        for (int i = 0; i < 30 && door.open(); i++) {
+            run(1);
+        }
+        run(1);
+        assertEquals(0, door.ajar(), "it fell to behind them");
+        // Stood against, it holds for a while.
+        go(leafX + 0.2, hut[1] + 0.02, leafZ + 0.1, hut[0], hut[2]);
+        for (int i = 0; i < 4 && town.standing().mood() != Mood.HUNTED; i++) {
+            folk.crime(town, Folk.Crime.KILLING, 0, player.x, player.y, player.z, null);
+        }
+        assertEquals(Mood.HUNTED, town.standing().mood());
+        for (int i = 0; i < 60 * 40 && !door.open(); i++) {
+            run(1 / 60.0);
+        }
+        assertTrue(door.open(), "somebody tries it: " + folk.state());
+        run(1.5);
+        assertTrue(door.ajar() < 1, "it is held");
+        town.calm();
+        play.own.injuries.clear();
     }
 
     @Test

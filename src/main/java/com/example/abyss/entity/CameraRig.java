@@ -10,7 +10,7 @@ import com.example.abyss.world.World;
  *   <li>The <b>pivot</b> follows the player, {@value #ABOVE_EYES} blocks over their eyes so that their head is under the
  *       middle of the screen and not on it. It trails a little behind when they move, and keeps its height through their
  *       jumps ({@link CameraHeight}). Under a low ceiling it stays as far up as there is room.</li>
- *   <li>The <b>boom</b> ({@link CameraBoom}) goes {@value #LENGTH} blocks back from it, the way the player looks
+ *   <li>The <b>boom</b> ({@link CameraBoom}) goes {@value #LENGTH} blocks back from it, or as far as they have it ({@link #zoom}), the way the player looks
  *       ({@link Player#yaw}, {@link Player#pitch}), or as far as there is no rock.</li>
  *   <li>The <b>camera</b> stands at its end and looks along it.</li>
  * </ol>
@@ -19,8 +19,16 @@ import com.example.abyss.world.World;
  */
 public final class CameraRig {
 
-    /** How far behind the pivot the camera stands, in blocks. */
+    /** How far behind the pivot the camera stands until they change it, and the nearest and furthest they can have it, in blocks. */
     public static final double LENGTH = 6;
+    public static final double NEAREST = 2;
+    public static final double FURTHEST = 12;
+    /** One notch of the wheel takes it this many times as far. */
+    private static final double NOTCH = 1.2;
+    /** How fast it gets there, per second. */
+    private static final double ZOOMS = 12;
+    /** How fast the pivot goes down with somebody who crouches or rolls, per second: slower than they do, so a roll doesn't jolt the view. */
+    private static final double LOWERS = 6;
     /** How far the pivot is over the eyes. */
     static final double ABOVE_EYES = 0.48;
     /** How fast the pivot closes on the player, per second: at a sprint it is 0.4 blocks behind. */
@@ -53,6 +61,11 @@ public final class CameraRig {
     private final CameraBoom boom = new CameraBoom();
     private final CameraHeight height = new CameraHeight();
     private boolean placed;
+    /** How far back it is to be, and how far it is by now. */
+    private double wanted = LENGTH;
+    private double length = LENGTH;
+    /** How far down the pivot has gone with the player. */
+    private double low;
     private double lastX;
     private double lastZ;
     /** From the player to where the pivot is, level. */
@@ -62,6 +75,24 @@ public final class CameraRig {
     /** Starts the next {@link #update} right behind the player, as after switching view. */
     public void reset() {
         placed = false;
+    }
+
+    /**
+     * Has the camera so many notches further back, or nearer for less than 0, within what is allowed.
+     *
+     * @return false if it was as near as it gets and should be nearer still: that is their own eyes
+     */
+    public boolean zoom(int notches) {
+        if (notches < 0 && wanted <= NEAREST) {
+            return false;
+        }
+        wanted = Math.clamp(wanted * Math.pow(NOTCH, notches), NEAREST, FURTHEST);
+        return true;
+    }
+
+    /** Has it as near as it gets: out of their own eyes. */
+    public void near() {
+        wanted = length = NEAREST;
     }
 
     /** Puts the camera where it is this frame, {@code alpha} between the player's last tick and this one, {@code dt} seconds after the last frame. */
@@ -74,11 +105,15 @@ public final class CameraRig {
         if (placed) {
             trail(px - lastX, pz - lastZ, exact, dt);
             fov += (wide - fov) * (1 - (float) Math.exp(-dt * FOV_EASE));
+            length += (wanted - length) * (1 - Math.exp(-dt * ZOOMS));
+            low += (player.low(alpha) - low) * (1 - Math.exp(-dt * LOWERS));
         } else {
             boom.reset();
             height.reset();
             trailX = trailZ = 0;
             fov = wide;
+            length = wanted;
+            low = player.low(alpha);
             placed = true;
         }
         lastX = px;
@@ -87,8 +122,8 @@ public final class CameraRig {
         double feet = height.update(py, airborne, exact, dt);
 
         // From the eyes, where there is never rock, to where the pivot should be, as far as there is none.
-        double eyeY = py + Player.EYE_HEIGHT;
-        double upY = feet + Player.EYE_HEIGHT + ABOVE_EYES - eyeY;
+        double eyeY = py + player.eyes(alpha);
+        double upY = feet + Player.EYE_HEIGHT - low * (Player.EYE_HEIGHT - Player.LOW_EYES) + ABOVE_EYES - eyeY;
         double up = CameraBoom.clear(world, px, eyeY, pz, trailX, upY, trailZ);
         double fromX = px + trailX * up;
         double fromY = eyeY + upY * up;
@@ -97,15 +132,15 @@ public final class CameraRig {
         // The camera's own place hangs from where the pivot should be: a lintel over the player's head doesn't jolt it.
         double yaw = Math.toRadians(player.yaw);
         double pitch = Math.toRadians(player.pitch);
-        double toX = px + trailX - Math.cos(pitch) * Math.cos(yaw) * LENGTH - fromX;
-        double toY = eyeY + upY - Math.sin(pitch) * LENGTH - fromY;
-        double toZ = pz + trailZ - Math.cos(pitch) * Math.sin(yaw) * LENGTH - fromZ;
+        double toX = px + trailX - Math.cos(pitch) * Math.cos(yaw) * length - fromX;
+        double toY = eyeY + upY - Math.sin(pitch) * length - fromY;
+        double toZ = pz + trailZ - Math.cos(pitch) * Math.sin(yaw) * length - fromZ;
         double out = boom.update(world, fromX, fromY, fromZ, toX, toY, toZ, dt);
         x = fromX + toX * out;
         y = fromY + toY * out;
         z = fromZ + toZ * out;
 
-        double off = y - Math.clamp(y, py, py + Player.HEIGHT);
+        double off = y - Math.clamp(y, py, py + player.height);
         double away = Math.sqrt((x - px) * (x - px) + off * off + (z - pz) * (z - pz));
         fade = (float) Math.clamp((FADE_FROM - away) / (FADE_FROM - FADE_FULL), 0.0, 1.0);
     }

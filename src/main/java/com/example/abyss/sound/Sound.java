@@ -213,6 +213,9 @@ public enum Sound {
     TOWN_MURMUR(from(0.35f, 14, 110)),
     TOWN_VOICE(event(0.6, 0.30f, 22)),
     TOWN_STEP(event(0.15, 0.16f, 14), hit(120, 300, 1200, 0.4f, 0.02)),
+    /** A door on its hinges, and falling to. */
+    DOOR_OPENS(event(0.5, 0.26f, 22), all(hit(330, 500, 1700, 0.3f, 0.015), s -> Synth.scaled(turning(7, 240, 1.35, 350, 1100, 0.2f).make(s), 0.45f))),
+    DOOR_SHUTS(event(0.35, 0.34f, 30), all(hit(120, 200, 1100, 0.6f, 0.05), hit(420, 900, 2400, 0.25f, 0.012))),
     TOWN_HAMMER(event(0.35, 0.22f, 80), ring(0.05, 940, 1410)),
     TOWN_SAW(event(0.5, 0.30f, 45), stroke(900, 2600)),
     TOWN_CHOP(event(0.3, 0.50f, 80), hit(170, 400, 1800, 0.6f, 0.04)),

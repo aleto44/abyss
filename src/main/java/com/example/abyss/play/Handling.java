@@ -318,11 +318,6 @@ final class Handling {
         }
     }
 
-    /** A door that was built is opened, or closed. */
-    void door(Work w) {
-        say(Sound.LID, w.ax, w.ay + 1, w.az, 1, w.open() ? 0.75f : 0.82f);
-    }
-
     /** Something was built, or has come down. */
     void built(Work w, boolean fell) {
         if (fell) {

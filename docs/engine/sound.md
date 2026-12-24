@@ -51,6 +51,7 @@ the placeholder plays.
 | `dig-…`, `place-…`, `strike` | a block broken, put down, or struck and held |
 | `town-murmur` (silent) | the more people within 45 blocks, from the middle of them |
 | `town-step`, `town-voice` (silent), `town-hammer`, `town-saw`, `town-chop`, `town-scrape`, `town-dig` | people at their work within 90 blocks, at the moment the arm or foot comes down |
+| `door-opens`, `door-shuts` | a door, the town's or one a player built |
 | `bellows`, `windlass`, `cart`, `ropeway`, `lift`, `capstan`, `ship` | each while it moves, from where it is; `lift-stop` when a car comes to rest |
 | `harbour` | from the quay |
 | `town-bell` | the hall's and the harbour office's, at 6 and at 18: the day's work and the night's |
@@ -67,7 +68,7 @@ the placeholder plays.
 | `rock-lands`, `timber-lands`, `earth-lands`, `rock-plunges`, `patter`, `rock-whirrs` | rubble, by what it is made of: each piece as it hits, harder is louder and lower, nothing under 2.5 blocks a second; into water; chips, several together; the three nearest that go by faster than 13 blocks a second |
 | `take-…`, `drop-…`, one each for `metal`, `wood`, `cloth`, `stone`, `clay`, `paper`, `soft`, `bone` | a thing taken up or into the hand, and one that comes down: at the moment it touches the ground, by how fast it is, or softly when it is laid there. What it is made of is in `Matter`; the bigger, the lower |
 | `heavy-lands`, `plop` | the ground under something heavy; something that falls into water |
-| `bag-opens`, `bag-rustles`, `hook-on`, `wear`, `lid`, `page` | the bag opened, something put in or taken out, hung on a hook, put on or taken off; a chest, a drawer or a door that was built; the book |
+| `bag-opens`, `bag-rustles`, `hook-on`, `wear`, `lid`, `page` | the bag opened, something put in or taken out, hung on a hook, put on or taken off; a chest or a drawer; the book |
 | `coins` | money, however much: one short sound |
 | `rope-runs`, `peg-driven`, `nail-holds`, `bucket-poured`, `water-rises`, `door-through`, `quiet-opens`, `quiet-shuts`, `mist-gathers`, `swarms`, `membrane-fills`, `suckers`, `grows-in` | artifacts and tools at work: ropes, pegs, the Nail, the Upward Bucket and its column, the Half Door, the Jar of Quiet, and what has grown into a body |
 | `goat-bleat`, `sheep-bleats`, `hen-…`, `dog-barks`, `cat-meows`, `cat-hisses`, `gull-cries`, `swallow-twitters`, `bonedropper-calls`, `wings-clap` | (silent) the surface's animals, each now and then in its own time, and never asleep or gone to roost. More than half of those that something frightens cry out, not all at once. A dog barks at whoever comes within 15 blocks, and then knows them until they have been gone 45 seconds. Hares and crabs are silent |

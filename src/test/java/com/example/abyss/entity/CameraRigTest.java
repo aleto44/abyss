@@ -86,6 +86,24 @@ class CameraRigTest {
     }
 
     @Test
+    void theWheelTakesItOutAsFarAsItGoesAndInToTheirEyes() {
+        frames(2);
+        for (int i = 0; i < 30; i++) {
+            assertTrue(rig.zoom(1));
+        }
+        frames(120);
+        assertEquals(CameraRig.FURTHEST, player.x - rig.x, 1e-3);
+        int notches = 0;
+        while (rig.zoom(-1)) {
+            notches++;
+        }
+        assertTrue(notches > 5 && notches < 15, notches + " notches");
+        frames(120);
+        assertEquals(CameraRig.NEAREST, player.x - rig.x, 1e-3);
+        assertEquals(0, rig.fade, "all of them is still seen");
+    }
+
+    @Test
     void trailsTheSameAtAnyFrameRate() {
         double[] behind = new double[2];
         for (int rate = 0; rate < 2; rate++) {

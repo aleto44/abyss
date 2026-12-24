@@ -209,6 +209,11 @@ final class Prey implements Quarry, Keeper {
     }
 
     @Override
+    public double height() {
+        return play.player.height;
+    }
+
+    @Override
     public double yaw() {
         return Math.toRadians(play.player.yaw);
     }
@@ -269,10 +274,10 @@ final class Prey implements Quarry, Keeper {
 
     @Override
     public float struck(float steps, boolean high, double fromX, double fromZ, float push, String words) {
-        if (!there()) {
+        Player p = play.player;
+        if (!there() || p.untouchable()) {
             return 0;
         }
-        Player p = play.player;
         double dx = p.x - fromX;
         double dz = p.z - fromZ;
         double d = Math.max(0.1, Math.hypot(dx, dz));

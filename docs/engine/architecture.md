@@ -69,7 +69,8 @@ com.example.abyss
 │   ├── FirstTurn            puts the thread that draws first in line on a full computer
 │   └── profile/             FrameProfiler (CPU scopes, frame history), GpuTimer; for the benchmark Part (the parts of a
 │                            frame), FrameLog, GpuParts and ThreadClock (processor time, not time gone by)
-├── lib/LongTable            a hash table from longs to a few longs each, without an object for anything
+├── lib/                     LongTable (a hash table from longs to a few longs each, without an object for anything), CodePrint (a print of
+│                            the code some classes run, to notice that it was changed)
 ├── world/
 │   ├── World                chunk map (LongMap) + block get/set + edit listener
 │   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride
@@ -96,6 +97,7 @@ com.example.abyss
 │   │                        hands each layer to its LayerGenerator; island/ (the island and its
 │   │                        waterfalls), gardens/, and one package per lower layer on
 │   │                        GridGenerator; places/ (shelters and abandoned places, put in last);
+│   │                        PerSeed and Kept (what is worked out once for a seed: held in memory, kept in files);
 │   │                        FineShapes (shapes finer than blocks); ShaftLight (where light falls)
 │   └── voxel/               VoxelType (materials, id = ordinal), VoxelData (generation buffer),
 │                            FineBlocks (a chunk's quarter-block cubes), FineGrid (where generators
@@ -219,6 +221,13 @@ com.example.abyss
   the threads for single tasks (the town, its people, sounds) ask for less than normal priority, but `build.gradle` starts the game with that turned into
   normal: Java stops all threads for a moment now and then, waits for every one of them, and on a full computer one that gets no turn held up all of the
   game for up to 5 s. The checks and tools keep the low priorities and so give way to the game.
+- **What a start works out is kept in files** (`world/gen/Kept`), since a seed's water, sites, plan and town and its people's ways come out the same every time: `home/kept/SEED-NAME.kept`,
+  25 to 40 MB a seed, for the five seeds used last. The checks keep theirs in `build/kept`, the tests keep none. They are only a cache, and can be deleted at any time.
+  - **Another version of the code notices by itself.** Each file begins with a print (`lib/CodePrint`) of the compiled classes that work it out, and of every class those name, and so on: a new number in
+    `Buildings` changes the town's. What is only planned by numbers in classes is seen; a resource read from a file would not be, so whoever reads one there has to add it.
+  - A file that is damaged, cut short, of another seed or of another version is as good as none: it is worked out anew and written again, beside the old one and then swapped in, on a thread of its own.
+  - Whatever hangs on `Town`, `TownPlan`, `IslandSites` or `Hydrology` is `Serializable` with all in it, or `transient` and only used while it is made. One that isn't can't be kept: the game says so
+    ("couldn't be written") and starts as slowly as without, and `KeptTownTest` fails.
 - Jobs run on workers and post results to concurrent queues; the main thread drains them.
   A result whose job no longer matches the chunk's entry (it was unloaded or re-requested)
   is dropped.
@@ -431,9 +440,13 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   whoever is too far to be seen costs nothing. A place that can't be reached is dropped and listed in `Cast.lost`.
 - **Ways** (`Walks`): a search over the world's own blocks, generated for it, in steps a person can take, with room for the
   shoulders and head. It looks at millions of squares, so it keeps what it knows of them in tables of plain numbers (`LongTable`), without an object for
-  any. The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
+  any. **What it was asked and answered is kept** for the next start (`KeptWalks`), which is most of the work of making people; the people themselves are made anew each time from their code. That holds as long as the
+  same is asked in the same order. The first other question, such as after a change to somebody's round, has all of it looked for again. Whatever is added to `Walks` for others to ask is overridden there (`KeptWalksTest` says if it isn't).
+  The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
   ways of their own (`Walks.wide`), further from walls and banks, and none over steps. A cart's wheels follow where its puller went,
   and it tips with the ground.
+- **Figures** of the town's people are shaped by several threads at once, joint by joint (`Look.finish(true)`, in `Cast`). So what says where a figure is solid and what colour it is there must keep nothing from one cube to the next. All others are made
+  by the thread that asks: many are constants of a class, and a class being set up must never wait for other threads, which may be waiting for that class.
 - **Day and night** (`Clock`, `Workday`, `Nights`): everybody goes by the town's time, seconds since the first midnight. Work is a round laid down once, from the hour it begins (`Cast.hours`) and for 12 hours; `Nights` then finds the rest of each day:
   the way home, supper, the evening, a bed or straw, and the way back. `Lamplighters` have rounds of their own, and `TownLamps` lights a post when they have been there and a house's lamps while somebody is up in it. A shift for the night takes its looks from
   dice of its own (`cast.others`), so whoever was there before looks as they did.
@@ -448,6 +461,10 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   A person's round is stretched to fit the hour a whole number of times; one longer than an hour is walked by several people, an hour apart. Someone
   who changes what they hold for another reason must do it further off than that.
 - **Sitting** (`Cast.seated`, `Actor`): the seat's height is read from the blocks, and thighs, shins and skirts bend over its edge. On a jetty people sit on its rim (`Cast.edge`).
+- **Doors** (`Doors`): every doorway of the town has one, a `Mover` on a hinge, so it is drawn and solid like a cart. `Buildings.doorway` notes where (`TownMap.doors`). Those of a
+  trade stand open from 7 to 19, the rest are shut. Whoever walks up opens one and it falls to behind them; what a player sets with E stays until somebody goes through. A shut door stops
+  bodies, sight and arrows. How they stand isn't saved, and one whose post is broken is gone.
+  Those that players build (`build/Works`) are cubes of the world; `Gates` lets people through them: to `Walks.Now` a shut one is no wall, and whoever has one on the next 2 blocks of their way opens it and waits before it until it is.
 - **Ground that moves** (`Decks`, `Mover`): cars, decks and the gangplank carry a player like a raft does (`MovingGround`, `Riding`).
 - **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses ([how bodies move](#how-bodies-move-lifepose-gait-moves-motion)).
   `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
@@ -483,7 +500,7 @@ each that reach for their hand or foot, then the feet, which turn about the ankl
 - All of it goes by seconds: the same movement at 40 frames a second and at 240.
 - What they do with their hands goes on top. Tools, loads, carts, blows, limps and held arms are set after the gait, and hands that hold something fixed are pinned to it (`grip`).
 - `MotionTest` holds it to that: no joint jumps between any two ways of moving, planted feet don't slide, hands keep their hold, and limps and broken arms still show. The clips `move-walk`, `move-jump`,
-  `move-climb`, `move-fly`, `move-land` and `move-swim` show it ([`checking.md`](checking.md#clips-of-play-recordclip)).
+  `move-climb`, `move-fly`, `move-land`, `move-swim` and `move-roll` show it ([`checking.md`](checking.md#clips-of-play-recordclip)).
 
 ### When something happens to them (`life/Folk`)
 
@@ -674,13 +691,18 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   of its cubes.
   Unloaded chunks count as solid, and the body freezes while its surrounding chunks are
   missing, so the player never falls out of the world while terrain streams in.
-- Modes: walking (gravity, jump 8.6, about 1.2 blocks; Ctrl goes softly), flying (no gravity; Space up, Ctrl down)
-  and noclip (N, flying through blocks). A double tap of Space (`DoubleTap`, within 0.3 s) switches
-  between flying and walking, and walking turns noclip off, so gravity and collision both apply;
-  F also toggles flying. The game starts flying. The mouse wheel sets the flying speed while flying or in noclip, a
+- Modes: walking (gravity, jump 8.6, about 1.2 blocks; Ctrl crouches), flying (no gravity; Space up, Ctrl down)
+  and noclip (N, flying through blocks). F switches
+  between flying and walking, and walking turns noclip off, so gravity and collision both apply.
+  The game starts flying. Alt and the mouse wheel set the flying speed while flying or in noclip, a
   quarter per notch from 14 blocks/s, between 1 and 3,000 (`/speed n` for an exact one); Shift flies 4.3 times as fast, up to 5,000.
   A colliding player faster than 20 blocks/s looks 0.07 seconds ahead and slows down before chunks that
   aren't loaded (`Body.brakeBeforeUnloaded`), then speeds up again as they arrive.
+- Crouching (`Player.low`, 0 to 1): the body is 1.2 blocks high instead of 1.8 and the eyes 1.04, less than half as fast, and steps are heard from about
+  3 blocks. Under a low roof they stay down when Ctrl is let go. Whatever looks at a player asks how high they are now (`Visitor.height`, `Quarry.height`).
+- Rolling: a double tap of Space (`DoubleTap`, within 0.3 s) rolls the way they are moving, or forward, some 4 blocks in 0.62 s. From 0.03 to 0.36 s
+  nothing that strikes touches them (`Player.untouchable`; `Town.hurt` and `Prey.struck` ask it). The hop of the first tap turns into the roll. It costs breath
+  (`Numbers.ROLL_BREATH`), and the third in a row, or one out of breath, is a stumble of 0.85 s that protects from nothing. In first person the view dips and nods.
 - In water (`Swimming`) the player floats with the head out and swims (Space up, Ctrl down), carried
   by Oceania's current on its moving surface; see [`water.md`](water.md#swimming-entityswimming).
   It stands on Oceania's floating logs and rides them (`Riding`: the log's speed is its speed at
@@ -700,7 +722,7 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
     following only a fall below it or a rise of more than 2.5 blocks, and on the ground, in water or riding a log it eases to the feet
     at 10 a second (steps up glide; the landing dip is first person only). A camera tied to the feet rose and fell with every hop,
     which looking down read as a zoom on each landing. Rock over the head keeps the pivot down.
-  - The **boom** (`CameraBoom`) goes 6 blocks back along the look. A 0.3-block box is swept out along it in 5 cm steps and stops before
+  - The **boom** (`CameraBoom`) goes 6 blocks back along the look, or as far as the mouse wheel has set it, from 2 to 12 (`CameraRig.zoom`). In past the nearest is first person, and out from there third. A 0.3-block box is swept out along it in 5 cm steps and stops before
     it would overlap a solid block, a solid cube of a fine block or an unloaded chunk (`Body.overlapsSolid`), so the view doesn't
     clip into rock beside the line of sight either. Rock coming between pulls the camera in at once; once it clears, the camera eases
     back out. With the eyes in rock (noclip) the boom stays full length.
