@@ -71,6 +71,24 @@ final class Delver {
         Clothes.over(q, l.outfit, () -> d.pack(1.8f));
     }
 
+    /** Only what lasts: the helmet, the pack and the belt. */
+    static void lasting(Sculpt q, Look l) {
+        Delver d = new Delver(q, l.outfit);
+        d.head(l);
+        d.pack(0);
+        d.belt();
+    }
+
+    /** A figure's colours with the lights of its helmet out. */
+    static int[] dark(Figure f, int... others) {
+        int[] pairs = java.util.Arrays.copyOf(others, others.length + 4);
+        pairs[others.length] = HELMGLOW;
+        pairs[others.length + 1] = HELMDARK;
+        pairs[others.length + 2] = GLASS;
+        pairs[others.length + 3] = 0x5d7472;
+        return f.dyed(pairs);
+    }
+
     /** The forearms and what is on them, each on a joint at its elbow: the left, then the right. */
     static Figure arms(Look l) {
         Sculpt q = new Sculpt();
@@ -153,14 +171,18 @@ final class Delver {
             }
             return Math.abs((float) Math.hypot(x / rx, (z - 0.2f) / rz) - 1) * Math.min(rx, rz) - 0.75f;
         }, -11, 11, -9, 11, 30, 9), (x, y, z) -> o.wear > 0.5f && hash((int) Math.floor(Math.atan2(z, x) * 3), (int) Math.floor(y / 4), o.dice) < (o.wear - 0.45f) * 0.35f ? Look.LEATHER2 : coat);
+        belt();
+        q.put(new Form((x, y, z) -> (float) Math.hypot(Math.hypot(x / 1.1f, z - 0.4f) - 2.9f, (y - 45.8f) / 0.9f) - 1.5f, -6, 43, -5, 6, 48.5f, 6), scarf);
+        q.put(rod(1.6f, 45, 3.6f, 2.6f, 37.5f + 2 * o.wear, 5.2f, 1.2f, 1), scarf);
+    }
+
+    private void belt() {
         q.on(WAIST).put(egg(0, 30.5f, 0.2f, 7.3f, 4, 5).where((x, y, z) -> y > 29.6f && y < 31.4f), Look.LEATHER);
         q.put(box(-1, 29.3f, 4.4f, 1, 31.7f, 5.6f), Look.BRASS);
         for (int s = -1; s <= 1; s += 2) {
             q.put(egg(s * 5.4f, 28.2f, 3.5f, 1.7f, 2, 1.4f), Look.LEATHER2);
             q.put(egg(s * 5.4f, 29.4f, 3.7f, 1.9f, 0.8f, 1.6f), Look.LEATHER);
         }
-        q.put(new Form((x, y, z) -> (float) Math.hypot(Math.hypot(x / 1.1f, z - 0.4f) - 2.9f, (y - 45.8f) / 0.9f) - 1.5f, -6, 43, -5, 6, 48.5f, 6), scarf);
-        q.put(rod(1.6f, 45, 3.6f, 2.6f, 37.5f + 2 * o.wear, 5.2f, 1.2f, 1), scarf);
     }
 
     /** The helmet: a dome with a ridge, a grille to breathe through, goggles, a lamp at each ear, and hoses from the flask at the nape that keeps them alive. */

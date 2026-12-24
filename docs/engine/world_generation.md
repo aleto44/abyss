@@ -24,6 +24,7 @@ each generator fills its own rows, both for chunks (`generate`) and for distant 
 | `drain/DrainGenerator` | The Drain |
 | `boiler/BoilerGenerator` | The Boiler |
 | `source/SourceGenerator` | The Source |
+| `places/Places` | what people built below, and what is left of it, put into the ground once every layer is there ([below](#shelters-and-abandoned-places)) |
 
 Every layer is hand-shaped: shapes laid out on purpose (walls, ledges, islands, trees, cracks)
 rather than one noise formula with different numbers. The generators below the gardens extend
@@ -632,6 +633,88 @@ below −12,780 a `LAVA` lake. Walls: an `OBSIDIAN` skin with lava streaks over 
 `LAVA` and `CORE` glow: the shader lights them by themselves instead of by the light around
 them (`VoxelType.isGlowing`).
 
+## Shelters and abandoned places
+
+`world/gen/places`: the nine shelters people keep up, one a layer from Forest Depths to the Boiler, and what others left behind. What they are and the history
+behind them is in [`shelters.md`](../game/shelters.md). They are the last thing put into a chunk: `ProceduralGenerator.generateInto` makes the bare
+ground (`ground`), then `Places.build` puts in what of a place is in that chunk, and `sample` does the same for distant voxels.
+
+**Where.** `Lies` lists a layer's spots from the layer's own shapes, some thousands: along the pit's ledges, on islands, spires, shelves, limbs and boughs,
+in caves and cracks, on Oceania's shorelines and sea bed, on the Drain's ledges and the Boiler's floor. Each `Spot` has its `Lie` (what sort it is), which
+way is open, and a hash that all chance there comes from. `Shelters.wanted` puts a layer's shelter on the best of them that takes it, 24 to 72 tries at most.
+`Rates.share` says how many of the rest have something, none nearer another than 110 blocks or a shelter than 130, and `Rates.choices` what: up to
+three guesses, the next used when the ground won't take the one before. All rates are in `Rates`; a layer's spots are worked out once, the first time
+anything in it is asked for.
+
+**Out of sight.** Nobody stays where the whole shaft can see them ([why](../game/shelters.md#nobody-builds-in-the-open)). So a kind says in `Kind` what it wants
+round it (`Hollow.Want`: how wide, deep and high, and which shapes suit it).
+
+- In a cave that is there already it is built where there is a roof over every corner (`Work.roofed`), and not in the cave's mouth: `Cover.open` counts how many
+  of the ways out from a spot run free for 40 blocks, and more than 30% is too many.
+- Anywhere else `Hollow.near` looks round the spot for a wall or for thick ground, and cuts one out of it before the builder comes: an alcove under a brow with a
+  bank of what fell from it in front, a cavern round a bend from its mouth, a cleft, what waves wear out at a wall's foot, or a sinkhole with a way down over what
+  fell in. The place moves in there. The bend, and the gap at one end of the bank, are always on the side where the middle of the shaft doesn't look in
+  (`Cover.middle`), and a hollow is only cut where none of the room in it would be in view from there (`Hollow.hides`).
+  If there is no rock for any of the shapes that suit it, nothing is built. Only Rain House's hole is open to the sky, or its tank would stay dry. A piece of rock that
+  the cut leaves hanging between it and a cave next door is taken away with it (`Canvas.crumble`; `FloatingRockTest` looks for those round the pit).
+- What has no want hides some other way: a sleeping hole, the Drain's rooms and the Waiting Bell's chamber are cut into a sheer wall, with a lane to one side behind it (`Cells.behind`), a basket hangs amid
+  leaves, the drowned town lies under the sea bed. The shelters look for hidden spots themselves (`Shelters`), and four of them have a want as well.
+- When a place stands, `Cover.shown` looks at up to 80 blocks of it from six heights along the shaft's axis, 60 below it to 120 above. If more than two are in view
+  it isn't built. Only what is further in than the place's `Mouth` counts, so not the rock and the odd pole that lie in the way in, and where people dug for
+  themselves only what they brought. A shelter takes the first of its spots where no more than a sixth of it shows, or else the one where least does
+  (`Places.settle`); only Bracket camp is let off, for its ropes.
+- `PlacesTest.keepsOutOfSight` holds all of it to that, and `./gradlew places` prints how open each layer's lie.
+
+**What.** A place is built when a chunk or a distant voxel near it is asked for, on a `Canvas`: quarter-block cubes over the bare ground around it, which it
+makes for itself, so what comes out is the same whichever chunk asks first. It never sees another place. Then in turn:
+
+1. Its builder (`Kind`, `Shelter`) finds level ground (`Work.level`) and draws it with a `Pen`, which has a frame of its own that can face any way and lean. What
+   it is made of comes from `Stuff` (whose work, how old, which layer), its furniture from `Parts`. It says no if the ground won't do. The floor of a cave is
+   rough and rises: a wall or a deck across it goes by the ground there (`Pen.ground`), or nobody gets under it.
+2. `Damage`: how it ended, from its `Story` (who, how it ended, how old, how much was broken).
+3. `Canvas.settle`: what hangs on nothing falls until it lies on something.
+4. `Reclaim`: what the layer has done to it since. `Pen.way` keeps growth out of doorways.
+5. `Rest`: lays the dead and what lies about on what is under them now, and frees boxes that still stand.
+6. `Rest.enter`: walks out of it and in again, cube by cube, the way a player's body moves (`Ways`), but never by leaping into water or swimming up a fall.
+   What can't be got into and out of, right out by the mouth of its hollow (`Place.mouth`) and not only through some crack below it, isn't built. In a sleeping
+   hole, which one comes to on a rope, somebody has to have room to stand at its mouth and get to the bed from there.
+7. `Canvas.flood`: a ruin isn't tight, so where there was standing water there is water again, and in whatever was dug beside it as high as that stands; where rock
+   over the water hides how high that is, as high as the sea does. Without that a drowned house would have air to breathe in it.
+
+A `Place` is what differs from the bare ground, chunk by chunk, and in voxels of 2, 4, 8 and 16 blocks as far as its kind shows (`Canvas.far`: by how much of
+a voxel it fills, or covers from a side, so that boards stay and a lone pole goes). Up to 300 are kept, those last asked for.
+
+**What isn't blocks** is only listed in the `Place`, each with a hash of its own, for others to look after:
+
+| In a place | Who looks after it |
+|---|---|
+| `holders` (boxes, shelves), `dead`, `loose` (what lies about) | `play/Ruins` opens them, `item/Leavings` says what is in them, `item/Finds` has what lies about |
+| `dead` | `life/Below` draws them (`Bones`) |
+| `moving`: the Wind Door's disc, the tide's hammer, bells, the bell pull | `life/Below`: each a formula of the clock, the breath and the tide, solid through `MovingGround` |
+| `refuges`: where there is air, where it stays cool, where there is a roof | `Nearby.has(Good.AIR, x, y, z)`. Nothing asks yet |
+| `lit`: the lamps of kept places | `Below.lights` lists the nearest as point lights. Nothing draws them yet |
+
+`Nearby` finds what is round the player on a thread of its own, on ground of its own, so nothing in a frame waits for a place to be built; idle, it looks up
+the layers further down. Only what a player opened or took is saved (`PlayMode`'s section `below`), by the thing's own hash.
+
+**Growth** takes ruins like anything else, so a hole in one closes with vines or salt, not boards ([`regrowth.md`](regrowth.md)). In kept shelters nothing
+grows: `Powers.keepOff` asks `Nearby.keeps`.
+
+**A new kind of place:** a builder `static boolean name(Work w)`; a row in `Kind` with the room it may take, what it wants round it and whose work it is; its weight per `Lie` in
+`Rates.fits` and what may become of it in `Rates.ending`. Then `./gradlew places -Ponly=name` draws every one of them on a sheet
+([`checking.md`](checking.md#shelters-and-abandoned-places-places)), and `PlacesTest` checks the rest on several seeds: the same place whatever is built first,
+nothing that hangs on nothing, nothing cut off at a chunk's edge, as thick from afar as near by, a way in and out, out of sight. `OnFootTest` sends the game's own player into
+the first few of every layer.
+
+- Where the edge of some water can be seen, what holds it ends with whole blocks (`Pen.blocks`): water isn't drawn in a block that also has air in it. A shell of
+  small cubes all round it is fine if it is tight (`Pen.seal`), and so is what has only water round it ([`water.md`](water.md#smooth-surfaces-worldmeshgreedymesher)).
+- Where water runs out of a gap, `Pen.spill` lets it fall wherever that gap borders on open air. A box of falling water before it isn't enough: a place seldom
+  stands square to the blocks, and a corner stays bare.
+- Out of deep water nobody gets onto something level with it, only onto what is half a block or more under its surface: a way out of a pool needs a step under
+  the water, as the Waiting Bell has.
+- What holds something is told to the `Work` (`holder`, or a part that does it), and so is the way in (`door`) and what must stay clear (`way`, `passage`).
+- Never ask for the town with a place locked: the town's own chunks may be waiting for it.
+
 ## Distant terrain sampling
 
 Each generator's `sample` takes one point per coarse voxel straight from its rules, without
@@ -666,6 +749,7 @@ get lost, and there are four ways to keep them:
 - When you add or change a layer, update the table above and `Atmosphere`'s moods.
 - Whatever you add must show in distant terrain (above). A structure also adds the places it stands to
   `DistantAudit.placed`, one spot per thing built, so the check looks right at it; a new block type fails the
-  check until some spot shows it or `UNSEEN` says why none needs to.
+  check until some spot shows it or `UNSEEN` says why none needs to. (The shelters and one of each large kind of abandoned place are there;
+  `PlacesTest` measures every one of them against its own blocks.)
 - Check a generation change with `./gradlew slice` before and after (see
   [`checking.md`](checking.md#terrain-slices-slice)); the second run draws what changed.

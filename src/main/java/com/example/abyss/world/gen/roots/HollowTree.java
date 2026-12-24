@@ -411,6 +411,32 @@ public final class HollowTree {
         return out.toArray(new Bracket[0]);
     }
 
+    /**
+     * A shelf of fungus in the hollow, as somebody standing on it sees it: where on the wall it grows from (x, z) at which height, which way out into the
+     * hollow (radians), how far it reaches there, half its width along the wall and how thick it is at the wall.
+     */
+    public record Shelf(float x, float y, float z, float out, float reach, float half, float thick) {
+
+        /** The height of its top some way out from the wall and along it, or NaN past its lip. */
+        public float top(float far, float along) {
+            float o = Math.max(0f, far) / reach;
+            float w = along / half;
+            float t = (float) Math.sqrt(o * o + w * w);
+            return t >= 0.94f ? Float.NaN : y + thick * (0.75f * (1f - t * t) - 0.35f * t);
+        }
+    }
+
+    /** All shelves of fungus, from the top down; those of a cluster follow each other, the biggest first or near it. */
+    public List<Shelf> shelves() {
+        List<Shelf> out = new ArrayList<>();
+        for (Bracket b : s.brackets) {
+            float hr = hollowRadius(b.y());
+            out.add(new Shelf((float) Math.cos(b.a()) * hr + Math.round(wanderX(b.y())), b.y(), (float) Math.sin(b.a()) * hr + Math.round(wanderZ(b.y())),
+                    (float) (b.a() + Math.PI), b.reach(), b.half(), b.thick()));
+        }
+        return out;
+    }
+
     /** Radius of the hollow at height y in direction (dx, dz): fluted where its strands fused, ragged where it rotted. */
     public float inner(int y, float dx, float dz) {
         float a = (float) Math.atan2(dz, dx);

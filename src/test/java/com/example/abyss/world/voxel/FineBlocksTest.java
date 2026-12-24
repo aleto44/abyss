@@ -105,6 +105,126 @@ class FineBlocksTest {
         assertEquals(22, top);
     }
 
+    /** A pool of water, {@code from} to {@code to} each way but only up to {@code top}, with a post a quarter block thick standing in it at x, z = 5. */
+    private static Chunk postInAPool(int from, int to, int top, int postTop, VoxelType water, IntPredicate dry) {
+        byte[] blocks = new byte[Chunk.VOLUME];
+        for (int y = from; y <= top; y++) {
+            for (int z = from; z <= to; z++) {
+                for (int x = from; x <= to; x++) {
+                    blocks[Chunk.index(x, y, z)] = water.id();
+                }
+            }
+        }
+        FineGrid grid = new FineGrid();
+        grid.begin(0, 0, 0);
+        try {
+            for (int y = from; y <= postTop; y++) {
+                int slot = grid.edit(blocks, Chunk.index(5, y, 5));
+                for (int sub = 0; sub < FineBlocks.CUBES; sub++) {
+                    if (sub % (FineBlocks.N * FineBlocks.N) == 5) {
+                        grid.set(slot, sub, VoxelType.WOOD.id());
+                    } else if (dry.test(sub)) {
+                        grid.set(slot, sub, VoxelType.AIR.id());
+                    }
+                }
+            }
+        } finally {
+            FineGrid.end();
+        }
+        return Chunk.fromBlocks(0, 0, 0, blocks, grid.finish(blocks));
+    }
+
+    @Test
+    void waterRunsOnRoundWhatStandsInIt() {
+        for (VoxelType water : new VoxelType[]{VoxelType.WATER, VoxelType.BRINE}) {
+            Chunk chunk = postInAPool(4, 6, 6, 8, water, sub -> false);
+            assertTrue(chunk.fine().anyInWater());
+            assertEquals(water.id(), chunk.fine().water(chunk.fine().find(Chunk.index(5, 5, 5))));
+            assertEquals(VoxelType.AIR.id(), chunk.fine().water(chunk.fine().find(Chunk.index(5, 8, 5))), "the post's top, out of the water");
+            ChunkMeshData mesh = new GreedyMesher().mesh(airAround(chunk));
+            assertEquals(6, mesh.transparentQuads(), water + ": the pool's six sides, and none round the post");
+            assertTrue(mesh.fineQuads() >= 6, "the post itself");
+        }
+        // Nor does water show on the outside of a wall that holds it in: here the pool's side at x = 6, a quarter block thick.
+        byte[] blocks = new byte[Chunk.VOLUME];
+        for (int k = 0; k < 27; k++) {
+            blocks[Chunk.index(4 + k % 3, 4 + k / 9, 4 + k / 3 % 3)] = VoxelType.WATER.id();
+        }
+        FineGrid grid = new FineGrid();
+        grid.begin(0, 0, 0);
+        try {
+            for (int k = 0; k < 9; k++) {
+                int slot = grid.edit(blocks, Chunk.index(6, 4 + k / 3, 4 + k % 3));
+                for (int sub = 3; sub < FineBlocks.CUBES; sub += FineBlocks.N) {
+                    grid.set(slot, sub, VoxelType.OBSIDIAN.id());
+                }
+            }
+        } finally {
+            FineGrid.end();
+        }
+        assertEquals(5, new GreedyMesher().mesh(airAround(Chunk.fromBlocks(0, 0, 0, blocks, grid.finish(blocks)))).transparentQuads(), "a side of glass or stone");
+        // Or where the wall leans, from the outside of one block to the inside of the next: neither shows any.
+        for (int k = 0; k < 9; k++) {
+            blocks[Chunk.index(6, 4 + k / 3, 4 + k % 3)] = VoxelType.WATER.id();
+        }
+        FineGrid leaning = new FineGrid();
+        leaning.begin(0, 0, 0);
+        try {
+            for (int k = 0; k < 9; k++) {
+                int slot = leaning.edit(blocks, Chunk.index(6, 4 + k / 3, 4 + k % 3));
+                int beyond = leaning.fresh(blocks, Chunk.index(7, 4 + k / 3, 4 + k % 3));
+                for (int sub = 0; sub < FineBlocks.CUBES; sub++) {
+                    boolean low = sub / (FineBlocks.N * FineBlocks.N) < 2;
+                    if (low && sub % FineBlocks.N == 0) {
+                        leaning.set(beyond, sub, VoxelType.OBSIDIAN.id());
+                    }
+                    if (!low && sub % FineBlocks.N == 3) {
+                        leaning.set(slot, sub, VoxelType.OBSIDIAN.id());
+                    }
+                }
+            }
+        } finally {
+            FineGrid.end();
+        }
+        assertEquals(5, new GreedyMesher().mesh(airAround(Chunk.fromBlocks(0, 0, 0, blocks, leaning.finish(blocks)))).transparentQuads(), "a leaning side");
+        // A wall with air on one side of it doesn't let the water through.
+        Chunk wall = postInAPool(4, 6, 6, 8, VoxelType.WATER, sub -> (sub & 3) > 1);
+        assertFalse(wall.fine().anyInWater());
+        assertTrue(new GreedyMesher().mesh(airAround(wall)).transparentQuads() > 6);
+    }
+
+    @Test
+    void waterMeetsAPostInTheNextChunkWithoutAFace() {
+        // The pool goes on past the chunk's side at x = 31, and the post stands just over there.
+        byte[] blocks = new byte[Chunk.VOLUME];
+        for (int y = 4; y <= 6; y++) {
+            for (int z = 4; z <= 6; z++) {
+                for (int x = 28; x < Chunk.SIZE; x++) {
+                    blocks[Chunk.index(x, y, z)] = VoxelType.WATER.id();
+                }
+            }
+        }
+        Chunk[] hood = airAround(Chunk.fromBlocks(0, 0, 0, blocks));
+        byte[] next = new byte[Chunk.VOLUME];
+        FineGrid grid = new FineGrid();
+        grid.begin(0, 0, 0);
+        try {
+            for (int y = 4; y <= 6; y++) {
+                for (int z = 4; z <= 6; z++) {
+                    next[Chunk.index(0, y, z)] = VoxelType.WATER.id();
+                }
+                grid.set(grid.edit(next, Chunk.index(0, y, 5)), 5, VoxelType.WOOD.id());
+            }
+        } finally {
+            FineGrid.end();
+        }
+        hood[14] = Chunk.fromBlocks(1, 0, 0, next, grid.finish(next));
+        GreedyMesher mesher = new GreedyMesher();
+        assertEquals(5, mesher.mesh(hood).transparentQuads(), "all sides but the one that goes on");
+        // The mesher forgets it: the same pool with plain air next door has all its sides again.
+        assertEquals(6, mesher.mesh(airAround(hood[13])).transparentQuads());
+    }
+
     @Test
     void thePlayerStandsOnAFineSlab() {
         int[][] slabs = new int[9][];

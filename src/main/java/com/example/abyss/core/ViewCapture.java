@@ -65,6 +65,8 @@ final class ViewCapture {
         WITH,
         /** Free, a few steps from an artifact lying in the abyss: the one nearest to (x, y, z). */
         FIND,
+        /** Free, before or in a shelter or an abandoned place: which comes from the name ({@link PlaceViews}). */
+        PLACE,
         /** As {@link #EYE}, with something in the hands or the bag laid out: which comes from the name ({@link PlayMode#scene}). */
         HANDS,
         /** As {@link #EYE}, but as seen in third person: the game's own camera behind the player ({@code entity/CameraRig}). */
@@ -190,6 +192,7 @@ final class ViewCapture {
                 new View("boiler-crystals", 350, -12050, 0, 0, -4),
                 new View("source-core", 0, -12520, -240, 90, -12)));
         waterViews(views);
+        PlaceViews.add(views);
         views.addAll(townViews());
         views.addAll(TownScenes.views());
         return views;
@@ -713,6 +716,9 @@ final class ViewCapture {
         }
         if (views.get(index).kind() == Kind.FIND) {
             views.set(index, found(views.get(index)));
+        }
+        if (views.get(index).kind() == Kind.PLACE) {
+            views.set(index, new PlaceViews(generator, this::solid).find(views.get(index)));
         }
         View view = views.get(index);
         player.flying = true;

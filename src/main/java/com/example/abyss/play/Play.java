@@ -12,6 +12,7 @@ import com.example.abyss.item.Kind;
 import com.example.abyss.item.Loose;
 import com.example.abyss.item.Lying;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Below;
 import com.example.abyss.life.Folk;
 import com.example.abyss.life.Visitor;
 import com.example.abyss.life.Heap;
@@ -105,6 +106,8 @@ public final class Play {
     private double speed;
     /** Their dealings with the town; null until its people are there. */
     Town town;
+    /** What people left below, and they with it; null until it is known what there is. */
+    Ruins ruins;
     /** Whether what is on the pointer is turned a quarter round, to go into the bag so. */
     boolean turned;
 
@@ -146,6 +149,18 @@ public final class Play {
 
     public boolean arrived() {
         return town != null;
+    }
+
+    /** From now on what is in the shelters and abandoned places below can be opened and taken. */
+    public void below(Below below) {
+        ruins = new Ruins(this, below);
+        finds.also(ruins::lying);
+        powers.keepOff(below.near::keeps);
+    }
+
+    /** Whether it is known what people left below, and with it what of that was opened. */
+    public boolean knowsBelow() {
+        return ruins != null;
     }
 
     /** The people of the town, once they are there. */
@@ -287,9 +302,8 @@ public final class Play {
     /** A find whose floor was dug away falls like anything else. */
     private void undermined() {
         for (Finds.Find f : List.copyOf(near)) {
-            int below = world.getBlock((int) Math.floor(f.x()), (int) Math.floor(f.y() - 0.5), (int) Math.floor(f.z()));
             int at = world.getBlock((int) Math.floor(f.x()), (int) Math.floor(f.y() + 0.1), (int) Math.floor(f.z()));
-            boolean free = below == VoxelType.AIR.id();
+            boolean free = !Body.overlapsSolid(world, f.x() - 0.1, f.y() - 0.4, f.z() - 0.1, f.x() + 0.1, f.y(), f.z() + 0.1); // a floor may be thin
             boolean buried = at > 0 && VoxelType.isSolid(at);
             if ((free || buried) && finds.take(f)) {
                 lying.drop(new Item(f.kind()), f.x(), f.y(), f.z(), f.yaw(), 0, 0, 0, air.age());
@@ -343,6 +357,9 @@ public final class Play {
         }
         if (aim == null && town != null) {
             aim = town.look(x, y, z, dx, dy, dz, free);
+        }
+        if (aim == null && ruins != null) {
+            aim = ruins.look(x, y, z, dx, dy, dz, free);
         }
     }
 
@@ -439,6 +456,7 @@ public final class Play {
             case HEAP -> town.take((Heap) aim.of());
             case HOLDER -> town.open((TownMap.Fixture) aim.of());
             case PERSON -> town.meet((Person) aim.of());
+            case LEFT -> ruins.open(aim.of());
             default -> { // only in what is open, which the mouse is for
             }
         }
@@ -540,11 +558,11 @@ public final class Play {
         if (s.own()) {
             i = own.part(s.item(), n);
         } else {
-            i = town.takes(spread, s.item(), n);
+            i = takes(s.item(), n);
             if (i != null && spread.of == Spread.Of.PERSON) {
                 town.theft(spread, i); // off somebody it is one at once
             } else {
-                owed = i != null && i.stolen();
+                owed = i != null && i.stolen() && !spread.of.free();
             }
         }
         if (i != null) {
@@ -553,6 +571,11 @@ public final class Play {
             turned = s.place() != null && s.place().turned();
         }
         relay();
+    }
+
+    /** Takes so many of something out of what is open, or off somebody. Null if it is gone. */
+    private Item takes(Item i, int n) {
+        return spread.whose instanceof Ruins.Box b ? b.bag().split(i, n) : town.takes(spread, i, n);
     }
 
     /** So many of what is on the pointer leave it. If they stay with the player, or in the world, and weren't theirs, that is a theft now. */
@@ -606,7 +629,7 @@ public final class Play {
         } else {
             return;
         }
-        if (!mine) {
+        if (!mine && !spread.of.free()) {
             town.keeps(spread, bag);
         }
     }
@@ -614,7 +637,7 @@ public final class Play {
     /** What made way for something is on the pointer now. */
     private void up(Item i, boolean mine, boolean lay) {
         own.lifted = i;
-        origin = new Origin(mine, null, null, !mine && i.stolen());
+        origin = new Origin(mine, null, null, !mine && i.stolen() && !spread.of.free());
         turned = lay;
     }
 
@@ -712,6 +735,9 @@ public final class Play {
 
     private boolean returns(Item i, Origin o) {
         if (!o.own) {
+            if (spread != null && spread.whose instanceof Ruins.Box b) {
+                return o.place != null && b.bag().add(i, o.place.x(), o.place.y(), o.place.turned()) || b.bag().add(i);
+            }
             return town.returns(spread, i, o.place);
         }
         if (o.place != null) {
@@ -741,14 +767,16 @@ public final class Play {
         Item i = s.item();
         if (!s.own()) {
             int n = own.space(i);
-            Item got = n == 0 ? null : town.takes(spread, i, n);
+            Item got = n == 0 ? null : takes(i, n);
             if (n == 0) {
                 say("There is no room for it.");
             } else if (got != null) {
                 own.pocket(got);
-                town.theft(spread, got);
+                if (!spread.of.free()) {
+                    town.theft(spread, got);
+                }
             }
-        } else if (spread.of == Spread.Of.HOLDER) {
+        } else if (spread.of == Spread.Of.HOLDER || spread.of.free()) {
             Bag b = spread.panels.stream().filter(p -> !p.own()).findFirst().orElseThrow().bag();
             int n = b.space(i);
             Item gone = n == 0 ? null : own.part(i, n);
@@ -756,7 +784,9 @@ public final class Play {
                 say("There is no room for it in there.");
             } else if (gone != null) {
                 b.fill(gone);
-                town.keeps(spread, b);
+                if (spread.of == Spread.Of.HOLDER) {
+                    town.keeps(spread, b);
+                }
             }
         } else {
             equip(s);
@@ -982,6 +1012,10 @@ public final class Play {
             return;
         }
         spread.clear();
+        if (spread.whose instanceof Ruins.Box b) {
+            beside(b.bag(), b.title());
+            return;
+        }
         if (spread.of != Spread.Of.OWN) {
             town.relay(spread);
             return;
@@ -991,6 +1025,15 @@ public final class Play {
         gear(-9.2, v);
         spread.spot(new Spread.Spot(Spread.Beside.HEAD, 0, true, -5.9, v, 2.6, 2.2), own.clothed(Kind.Part.HEAD));
         spread.spot(new Spread.Spot(Spread.Beside.BODY, 0, true, -5.9, v + 3, 2.6, 2.8), own.clothed(Kind.Part.BODY));
+    }
+
+    /** Lays somebody's bag out to the left, and their own to the right. How far up the grids begin. */
+    private double beside(Bag theirs, String title) {
+        double v = -Math.max(theirs.high, own.bag.high) / 2.0;
+        spread.grid(theirs, false, title, -Spread.BESIDE - theirs.wide, v);
+        mine(Spread.BESIDE, v);
+        gear(Spread.BESIDE + own.bag.wide + 0.8, v);
+        return v;
     }
 
     /** Lays out their own bag, with the purse under it. */
@@ -1508,6 +1551,9 @@ public final class Play {
         if (town != null) {
             town.changed(x, y, z);
         }
+        if (ruins != null) {
+            ruins.changed(x, y, z);
+        }
     }
 
     // ------------------------------------------------------------------ what the meter reads
@@ -1558,6 +1604,15 @@ public final class Play {
 
     public void readTown(DataInput in) throws IOException {
         town.read(in);
+    }
+
+    /** What was opened of all that people left below. */
+    public void writeBelow(DataOutput out) throws IOException {
+        ruins.write(out);
+    }
+
+    public void readBelow(DataInput in) throws IOException {
+        ruins.read(in);
     }
 
     /** What is the player's own. */

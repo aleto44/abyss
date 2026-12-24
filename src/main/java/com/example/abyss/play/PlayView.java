@@ -708,7 +708,7 @@ public final class PlayView {
         }
         return switch (s.of) {
             case OWN -> "left click or drag: move   right click: half a stack, or put it on   G, or drag it out: drop   Esc: close";
-            case HOLDER -> "left click or drag: move   right click: half a stack   Shift and click: straight across   Esc: close";
+            case HOLDER, LEFT -> "left click or drag: move   right click: half a stack   Shift and click: straight across   Esc: close";
             case PERSON -> "left click or drag: take   right click: half a stack   Shift and click: into your bag   Esc: leave it";
             case SHOP -> (((Shop) s.whose).selling ? "left click: sell one   Shift and click: the whole stack   Tab: buy" : "left click: buy   Tab: sell") + "   Esc: done   you have " + play.own.bag.coins() + " coins";
         };

@@ -165,11 +165,7 @@ public final class DomeGenerator extends GridGenerator {
                 c = Math.min(TOP + 1, c + heave[1]);
             }
             colCeiling[col] = c;
-            float rise = smoothstep(SEA_RADIUS - 400f, SEA_RADIUS - 10f, r);
-            float b = BOTTOM + 4 + 22f * (0.5f + 0.5f * bed.GetNoise(x, z)) + 520f * rise * rise;
-            // A lip round the Drain.
-            b += 30f * smoothstep(DRAIN_RADIUS + 120f, DRAIN_RADIUS + 10f, r);
-            colBed[col] = b;
+            colBed[col] = bedAt(x, z, r);
             colSurface[col] = SEA - VORTEX / Math.max(r * r, 1f);
             colBand[col] = SURFACE_BAND + 2.5f * (2f * VORTEX / Math.max(r * r * r, 1f));
             colHalo[col] = HALOCLINE + 2.5f * waves.GetNoise(x, z);
@@ -185,6 +181,14 @@ public final class DomeGenerator extends GridGenerator {
             // Moss and vines hanging from the canopy's underside, over the sea.
             colMoss[col] = Strands.longest(x, z, stride, Math.clamp(stride / 2, 2, 6), this::moss);
         }
+    }
+
+    /** How high the sea's bed is at a column, {@code r} from the axis. */
+    public float bedAt(float x, float z, float r) {
+        float rise = smoothstep(SEA_RADIUS - 400f, SEA_RADIUS - 10f, r);
+        float b = BOTTOM + 4 + 22f * (0.5f + 0.5f * bed.GetNoise(x, z)) + 520f * rise * rise;
+        // A lip round the Drain.
+        return b + 30f * smoothstep(DRAIN_RADIUS + 120f, DRAIN_RADIUS + 10f, r);
     }
 
     private int vine(int x, int z) {
@@ -300,6 +304,18 @@ public final class DomeGenerator extends GridGenerator {
             }
         }
         return null;
+    }
+
+    /** The levels the sea once stood at, and stands at: how high the shelves are that it cut, from the top down. */
+    public static int[] shores() {
+        return SHORES.clone();
+    }
+
+    /** One of those shelves in a direction: how far from the axis the wall behind it is, about, and how far it reaches out from there. */
+    public float[] shore(int level, float angle) {
+        float dx = (float) Math.cos(angle);
+        float dz = (float) Math.sin(angle);
+        return new float[]{wallRadius(level) + 60f * bulge.GetNoise(dx * 3f, level / 400f, dz * 3f), 45f + 25f * bulge.GetNoise(dx * 9f + level, 0f, dz * 9f)};
     }
 
     /** A ruin standing {@code above} blocks over shelf {@code level}, {@code s} out from the wall. */

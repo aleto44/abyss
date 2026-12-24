@@ -409,6 +409,37 @@ public final class IslandShape {
         return stairPhase[i] - k * STAIR_ADVANCE;
     }
 
+    // For whoever looks for a place on one ({@code world.gen.places}).
+
+    /** How many levels of ledges there are. */
+    public static int ledges() {
+        return LEDGES;
+    }
+
+    /** About how high a level of ledges is, before its ramps: {@link #ledge} has it exactly. */
+    public static int ledgeHeight(int k) {
+        return ledgeLevel(k);
+    }
+
+    /** How many staircases wind down the pit. */
+    public static int stairs() {
+        return STAIRS;
+    }
+
+    /** The direction in which staircase {@code i}'s ramp down from level {@code k} has come so far down, 0 at its head to 1 at its foot. */
+    public double rampAt(int i, int k, double down) {
+        return stairCentre(i, k) + (RAMP_FRACTION - 1f - down * RAMP_FRACTION) * stairHalfWidth[i][k];
+    }
+
+    /** The caves at the back of a level's ledges: for each its direction, half its width, its height and its depth. */
+    public float[][] grottosAt(int k) {
+        float[][] out = new float[grottos[k].length / 5][];
+        for (int j = 0; j < out.length; j++) {
+            out[j] = java.util.Arrays.copyOfRange(grottos[k], j * 5, j * 5 + 4);
+        }
+        return out;
+    }
+
     /** {@code a} wrapped into −π..π. */
     static float wrapAngle(float a) {
         float twoPi = (float) (2 * Math.PI);
@@ -500,7 +531,7 @@ public final class IslandShape {
      * How far out from the wall ledge {@code k} reaches at {@code d} blocks below its top
      * (before roughness): full reach near the top, curving back into the wall underneath.
      */
-    static float ledgeProfile(float reach, float d) {
+    public static float ledgeProfile(float reach, float d) {
         float t = d / ledgeThickness(reach);
         if (t < 0f || t > 1f) {
             return -1f;

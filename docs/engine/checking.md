@@ -3,13 +3,14 @@
 ```
 ./gradlew test --tests '*PlayerPhysicsTest'  # only the tests named, slow ones included
 ./gradlew test                         # every test not tagged slow, ~20 s
-./gradlew test -Pall                   # every test, about a minute
+./gradlew test -Pall                   # every test, about two minutes
 ./gradlew bench                        # headless generation / meshing / streaming benchmark, one spot per layer, CPU only
 ./gradlew bench -Players=mycelium,oceania  # ...only those layers' spots
 ./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
 ./gradlew distantViews [-Ponly=word,...]  # the same places drawn in blocks and in distant terrain, side by side in build/distant
-./gradlew distant [-Pseed=N -Ponly=word] # what near blocks show that distant terrain doesn't, CPU only, ~45 s
+./gradlew distant [-Pseed=N -Ponly=word] # what near blocks show that distant terrain doesn't, CPU only, ~70 s
 ./gradlew sites -Pcount=24             # maps of where the town and port go to build/sites, CPU only, ~4 s a seed
+./gradlew places [-Pseeds=42,7 -Ponly=hut,edge -Pmost=10]  # shelters and abandoned places: how many, how many one meets, and sheets of them in build/places
 ./gradlew run --args=--flythrough      # scripted descent, prints frame-time percentiles
 ./gradlew run --args=--flythrough=town # ...round the square, a station on the lip and the port (town-empty: with nobody there)
 ./gradlew captureViews                 # renders the standard views to build/captures (hidden window)
@@ -42,7 +43,8 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
 | the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
 | the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*WayTest' --tests '*LifeTest'` |
-| what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest' --tests '*DistantSeamsTest'` (~40 s) |
+| shelters and abandoned places (`gen/places`), or the shapes of the layers they stand on | `--tests '*.places.*'` (~2.5 min), `--tests '*FloatingRockTest'` if a hollow is cut another way (`Hollow`, ~35 s), and `--tests '*RuinsTest' --tests '*LeavingsTest' --tests '*Below*Test'` (~30 s) for opening them, what is in them, what moves and what is saved |
+| what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest' --tests '*DistantSeamsTest'` (~55 s) |
 
 A change to one value or method usually needs one class out of its row. Then:
 
@@ -73,13 +75,14 @@ once the other is done.
 
 | Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
 |---|---|---|
-| `test` | yes, ~20 s; `-Pall` about a minute | yes, slower |
+| `test` | yes, ~20 s; `-Pall` about two minutes | yes, slower |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
 | `sites` | yes, ~4 s a seed | yes, same pictures |
-| `distant` | yes, ~45 s | yes, same numbers |
+| `places` | yes, ~30 s a seed to count (`-Pmost=0`), ~1 s more for every one drawn | yes, same pictures |
+| `distant` | yes, ~70 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 283, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
+| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 361, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes | no: software-rendered frame times mean nothing |
@@ -97,6 +100,25 @@ a kind of building, or with no ropeway, too little ground to build on or an open
 
 It also draws the slope round the pit with its lakes, streams and falls from above (`seedN-water.png`, 2 blocks a pixel)
 and prints how many there are. `-Ponly=water` does only that.
+
+## Shelters and abandoned places (`places`)
+
+Builds every shelter and abandoned place of some seeds and prints, a layer at a time, how many spots have something, how many of them were built and
+of what kind (`debug/PlaceSheets`). Then it sends delvers down: the pit's four staircases, and below them eight ways from one spot to the next one further down, and
+counts what is within 45 blocks of each: ruins are hidden, and from further off one goes by without knowing. That table is what the rates in
+`world/gen/places/Rates` are set by; twelve seeds settle it to about a tenth, one seed says little.
+
+It also says how open they lie: from spots in and over a place, how many of the ways round and up run free for 56 blocks, the mean of 24 places of the
+layer and the most of any. In a cave it is a few percent, on a bare ledge 40 to 60. And how much of what was built is in view from the middle of the shaft, which
+ought to be about nothing. `PlacesTest.keepsOutOfSight` fails when a layer's mean is over 20% open or one place over 50%, or when more than 14 of 240 blocks of a
+place that nobody keeps are in view from the middle.
+
+It also draws up to `-Pmost=10` of each kind (0 for none) on sheets in `build/places/KIND-N.png`: from outside, from its door, and from above with the roof
+taken off, with whose it is, how it ended, how old and how broken it is, and where. Drawn on the processor, from the blocks as the game makes them.
+A shelter gets a sheet to itself. `-Ponly=` takes words from the names of kinds and layers, or `shelter` for nothing but those. Pieces that seem to hang in the first picture are usually an overhang the camera looks through:
+`PlacesTest` fails for any that do hang.
+
+How they look in the game: `captureViews -Ponly=shelter-,place-`.
 
 ## Terrain slices (`slice`)
 
@@ -156,7 +178,8 @@ whether patches of the view show another shape altogether, and how thick thin th
 less than a third of a patch of the view (nets, vines, poles, shelves from the side), how many times as much it fills
 from afar. Blocks made of quarter cubes count for just what the cubes cover. The first nets drawn in distant terrain,
 a whole voxel a strand, come out 6 times too thick and fail; the limit is 2.2 times in 2-block voxels. The spots are named ones, three picked by
-hash in every layer, and one for each thing `placed` lists; every material has to turn up at one of them.
+hash in every layer, and one for each thing `placed` lists; every material has to turn up at one of them. At the shelters and abandoned
+places only what they change counts: what the bare ground there shows as well is in the printed table ("the ground's own"), not a finding.
 
 `DistantTerrainTest` (tagged `slow`, so with `test -Pall` or by name) runs it on seed 42 and fails on any finding. When it does:
 
@@ -196,7 +219,9 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
 `source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see; `life-with-ROLE`, or `life-with-ROLE-2` for the second of them, from beside whoever that is, wherever they are then) and `inside-*` views find their
-place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `meet-*` are little scenes, played out before the picture is taken
+place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
+(the Wind Door also shut, and down the tide house's shaft), `place-LAYER-KIND` at a spread of abandoned places and `place-LAYER-dead` at a body, each the one nearest the
+middle of its layer, from wherever it can be seen (`PlaceViews`); with `-outside`, at the mouth of the hollow it is in, as somebody who comes by sees it. A view says so when the seed has none of what it is after. `meet-*` are little scenes, played out before the picture is taken
 (`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, and a house broken, half put back, being worked at and whole again. The last four are one story,
 told in order when named together (`-Ponly=meet-broken,meet-mending,meet-workers,meet-mended`); one named alone breaks the house first. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and

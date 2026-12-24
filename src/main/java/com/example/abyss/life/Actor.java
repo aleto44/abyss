@@ -1,5 +1,7 @@
 package com.example.abyss.life;
 
+import com.example.abyss.world.gen.places.Place;
+
 import static com.example.abyss.life.Look.ELBOW_L;
 import static com.example.abyss.life.Look.ELBOW_R;
 import static com.example.abyss.life.Look.HIPS;
@@ -235,6 +237,79 @@ final class Actor {
 
     /** How far over onto their back, while a figure is worked out. */
     private float fallen;
+
+    /**
+     * Works out every joint of somebody who won't get up again. Their pack is on them still if they lie on their side, in their arms or beside them otherwise.
+     *
+     * @param x   the ground under their hips, from the camera
+     * @param yaw which way they looked where they sat, or their feet point
+     * @param a   0 to 1, and {@code b}: how their limbs came to lie
+     */
+    void lie(Look look, float x, float y, float z, float yaw, Place.Pose pose, float a, float b) {
+        rest(look);
+        float u = Look.UNIT * look.tall;
+        float turned = 0;
+        float side = a < 0.5f ? 1 : -1;
+        boolean arms = b < 0.55f;
+        switch (pose) {
+            case BACK -> {
+                set(left, arms ? 3.5f : 12 + 5 * a, arms ? 36 : 29 + 8 * a, arms ? 12 : -1.5f);
+                set(right, arms ? -3 : -11 - 6 * b, arms ? 33 : 27 + 10 * b, arms ? 12 : -1.5f);
+                set(footL, 5 + 2 * a, 3 + (a > 0.6f ? 8 : 0), -1);
+                set(footR, -4.5f - 2 * b, 3 + (a < 0.3f ? 7 : 0), -1);
+                this.look = (a - 0.5f) * 1.5f;
+                nod = arms ? 0.25f : -0.05f;
+                fallen = 1;
+            }
+            case SIDE -> {
+                turned = side * 1.45f;
+                bend = 0.25f + 0.3f * b;
+                set(left, 5, 36 + 6 * a, 13);
+                set(right, -4, 32 + 4 * b, 11);
+                set(footL, 3.5f, 8 + 7 * a, 5 + 5 * b);
+                set(footR, -3.5f, 6 + 9 * b, 2 + 5 * a);
+                nod = 0.35f;
+                fallen = 1;
+            }
+            case SAT -> {
+                drop = 23.4f;
+                bend = -0.16f;
+                lean = (a - 0.5f) * 0.24f;
+                nod = 0.62f;
+                this.look = (b - 0.5f) * 0.9f;
+                set(left, arms ? 4 : 10.5f, arms ? 33 : 25.5f, arms ? 13 : 4);
+                set(right, arms ? -4 : -3.5f, arms ? 31 : 28.5f, arms ? 13 : 8);
+                set(footL, 4 + 3 * a, 2.4f, 23.5f);
+                set(footR, -4.5f - 2 * b, 2.4f, a > 0.45f ? 12 : 23);
+            }
+        }
+        solve(look, x, y + (pose == Place.Pose.SIDE ? 1.8f * u : 0), z, yaw);
+        fallen = 0;
+        if (turned != 0) {
+            roll(look, turned);
+        }
+        Affine pack = at[Look.PACK];
+        if (pose != Place.Pose.SIDE && arms) {
+            // Before their chest, in their arms.
+            pack.set(at[WAIST]).move(0, -4.5f, 6.4f).turn((float) Math.PI).move(0, 0, 1.5f);
+        } else if (pose != Place.Pose.SIDE) {
+            float c = (float) Math.cos(yaw);
+            float s = (float) Math.sin(yaw);
+            float out = side * 13 * u;
+            float back = (pose == Place.Pose.SAT ? -1 : -24) * u;
+            pack.stand(x + c * back + s * out, y - 0.7f * u, z + s * back - c * out, yaw + side * (0.5f + b), u).pitch(-0.12f).move(0, 0, 6);
+        }
+        hold(look, null);
+    }
+
+    /** Turns a figure that lies on its back over onto a side: all its joints about the line from its hips to its head. */
+    private void roll(Look look, float by) {
+        Affine was = new Affine().set(at[HIPS]);
+        Affine now = new Affine().set(was).turn(by);
+        for (Affine a : at) {
+            a.along(was, now, Look.UNIT * look.tall);
+        }
+    }
 
     /** Turns {@code a} to where something in the right hand (or the left) is held: at the grip, its forward along the fist. */
     Affine hand(Look l, Affine a, boolean leftHand) {

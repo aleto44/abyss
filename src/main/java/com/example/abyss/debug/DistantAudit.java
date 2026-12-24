@@ -7,6 +7,8 @@ import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.Town;
 import com.example.abyss.world.gen.island.TownPlan;
+import com.example.abyss.world.gen.places.Place;
+import com.example.abyss.world.gen.places.Places;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelData;
@@ -135,6 +137,11 @@ public final class DistantAudit {
             return String.format(Locale.ROOT, "%-32s (%d, %d, %d) at %2d-block voxels: %s", spot.name, spot.x, spot.y, spot.z,
                     stride, what);
         }
+
+        /** What is wrong, without how much. */
+        String kind() {
+            return stride + " " + what.replaceAll("[0-9.]+", "");
+        }
     }
 
     /** What all the spots showed. */
@@ -155,7 +162,7 @@ public final class DistantAudit {
             new Waiver(VoxelType.SILK, 8, 1f, "a strand is half a block wide or less: well under a pixel from 700 blocks"));
 
     private final long seed;
-    private final ProceduralGenerator generator;
+    private ProceduralGenerator generator;
     private final VoxelData data = new VoxelData();
     private final byte[] near = new byte[BOX * BOX * BOX];
     private final byte[] far = new byte[BOX * BOX * BOX];
@@ -197,9 +204,10 @@ public final class DistantAudit {
         spots.addAll(placed(seed));
         spots.addAll(new DistantAudit(seed).picked());
         spots.removeIf(spot -> !spot.name.contains(only));
+        Set<Spot> below = Set.copyOf(below(seed));
         ThreadLocal<DistantAudit> audits = ThreadLocal.withInitial(() -> new DistantAudit(seed));
         List<Report> each = IntStream.range(0, spots.size()).parallel()
-                .mapToObj(i -> audits.get().look(spots.get(i))).toList();
+                .mapToObj(i -> below.contains(spots.get(i)) ? audits.get().changed(spots.get(i)) : audits.get().look(spots.get(i))).toList();
         List<Finding> findings = new ArrayList<>();
         Set<VoxelType> seen = EnumSet.noneOf(VoxelType.class);
         StringBuilder table = new StringBuilder();
@@ -247,6 +255,20 @@ public final class DistantAudit {
         for (Lift l : Town.lifts(seed).stream().limit(1).toList()) {
             spots.add(new Spot("rim station", (int) l.topX, (int) l.topY, (int) l.topZ));
             spots.add(new Spot("ledge station", (int) l.footX, (int) l.footY, (int) l.footZ));
+        }
+        spots.addAll(below(seed));
+        return spots;
+    }
+
+    /**
+     * The shelters below, and one of every kind of place left there that shows from afar. How much of each one does is counted one by one ({@code PlacesTest}),
+     * for in a view so wide nobody would miss a hut. So here only what they change is asked about ({@link #changed}): they stand all over the lower layers,
+     * and the ground there has spots of its own.
+     */
+    private static List<Spot> below(long seed) {
+        List<Spot> spots = new ArrayList<>();
+        for (Place p : Places.of(seed).some(new ProceduralGenerator(seed), 8)) {
+            spots.add(new Spot(p.name.toLowerCase(Locale.ROOT), (int) p.x, (int) p.y, (int) p.z));
         }
         return spots;
     }
@@ -326,6 +348,22 @@ public final class DistantAudit {
             waived |= w.type == t && stride >= w.fromStride && share <= w.upTo;
         }
         return waived;
+    }
+
+    /** What there is to say about a spot that wouldn't be said of the bare ground there as well. That goes in the table only. */
+    private Report changed(Spot spot) {
+        Report built = look(spot);
+        if (built.findings.isEmpty()) {
+            return built;
+        }
+        ProceduralGenerator all = generator;
+        generator = ProceduralGenerator.bare(seed);
+        Set<String> ground = new HashSet<>();
+        look(spot).findings.forEach(f -> ground.add(f.kind()));
+        generator = all;
+        StringBuilder table = new StringBuilder(built.table);
+        built.findings.stream().filter(f -> ground.contains(f.kind())).forEach(f -> table.append("    the ground's own, without it as well: ").append(f).append('\n'));
+        return new Report(built.findings.stream().filter(f -> !ground.contains(f.kind())).toList(), built.seen, table.toString());
     }
 
     private Report look(Spot spot) {

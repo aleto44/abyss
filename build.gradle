@@ -143,6 +143,19 @@ tasks.register('sites', JavaExec) {
     args = ["--out=${outDir}"] + ['seeds', 'count', 'only'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
 }
 
+// Shelters and abandoned places: ./gradlew places [-Pseeds=42,7] [-Ponly=camp,edge] [-Pmost=10]
+// Says how many there are in each layer of some seeds and how many a delver meets on the way down, and draws up to that many of
+// each sort to build/places (0 for none).
+tasks.register('places', JavaExec) {
+    group = 'verification'
+    description = 'Counts the shelters and abandoned places of some seeds and draws them to build/places (CPU only).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.PlaceSheets'
+    jvmArgs = ['-Xms1g', '-Xmx4g', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def outDir = layout.buildDirectory.dir('places').get().asFile
+    args = ["--out=${outDir}"] + ['seeds', 'only', 'most'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
+}
+
 // What near blocks show that distant terrain doesn't: ./gradlew distant [-Pseed=N] [-Ponly=word in a spot's name]
 // Prints what is seen of each material at each place looked at, near and at each voxel size, and what is missing.
 tasks.register('distant', JavaExec) {

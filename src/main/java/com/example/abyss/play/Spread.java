@@ -15,7 +15,16 @@ import java.util.List;
 public final class Spread {
 
     /** Whose things these are. */
-    public enum Of {OWN, HOLDER, SHOP, PERSON}
+    public enum Of {
+        OWN, HOLDER, SHOP, PERSON,
+        /** What somebody left behind, below. */
+        LEFT;
+
+        /** Whether what is in it is the player's own affair, and not the town's. */
+        boolean free() {
+            return this == LEFT;
+        }
+    }
 
     /** What there is a place for beside a grid. */
     public enum Beside {HEAD, BODY, HOOK, PURSE, HANDS}

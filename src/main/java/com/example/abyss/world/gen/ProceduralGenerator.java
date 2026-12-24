@@ -10,6 +10,7 @@ import com.example.abyss.world.gen.source.SourceGenerator;
 import com.example.abyss.world.gen.splinters.SplintersGenerator;
 import com.example.abyss.world.gen.throat.ThroatGenerator;
 import com.example.abyss.world.gen.island.IslandShape;
+import com.example.abyss.world.gen.places.Places;
 import com.example.abyss.world.mesh.GreedyMesher;
 import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelData;
@@ -23,7 +24,7 @@ import com.example.abyss.world.voxel.VoxelData;
  * generator fills its own rows. The island ({@link IslandProcessor}) owns the Surface, The Edge
  * and Forest Depths, everything above {@link IslandShape#FLOOR_Y}; below that each layer has a
  * generator of its own, except the Upside-Down Forest and Oceania, which share one
- * ({@link DomeGenerator}) since they are one chamber.
+ * ({@link DomeGenerator}) since they are one chamber. What people built below, and what is left of it, is put in last ({@link Places}).
  * <p>
  * Not thread-safe: the streamers keep one per worker thread.
  */
@@ -41,7 +42,22 @@ public class ProceduralGenerator {
     /** Scratch: the generator of each row of the current chunk or sample grid. */
     private final LayerGenerator[] rowOwner = new LayerGenerator[34];
 
+    /** Null for the bare ground. */
+    private final Places places;
+    /** For the ground that a place is built on; made when the first is. */
+    private VoxelData scratch;
+
     public ProceduralGenerator(long seed) {
+        this(seed, Places.of(seed));
+    }
+
+    /** A generator that leaves out what people built below ({@link Places}), near by and from afar: to see what that changes. */
+    public static ProceduralGenerator bare(long seed) {
+        return new ProceduralGenerator(seed, null);
+    }
+
+    private ProceduralGenerator(long seed, Places places) {
+        this.places = places;
         IslandProcessor island = new IslandProcessor(seed);
         DomeGenerator dome = new DomeGenerator(seed);
         for (Layer layer : LAYERS) {
@@ -132,7 +148,7 @@ public class ProceduralGenerator {
             visible += owner.sample(baseX, baseY, baseZ, stride, n, from, to, out);
             from = to;
         }
-        return visible;
+        return places == null ? visible : visible + places.sample(this, baseX, baseY, baseZ, stride, n, out);
     }
 
     /**
@@ -149,21 +165,43 @@ public class ProceduralGenerator {
      * per thread so generation allocates nothing per chunk.
      */
     public void generateInto(VoxelData data, int chunkX, int chunkY, int chunkZ) {
-        int baseX = chunkX * SIZE;
-        int baseY = chunkY * SIZE;
-        int baseZ = chunkZ * SIZE;
-        for (int r = 0; r < SIZE; r++) {
-            rowOwner[r] = ownerAt(baseY + r);
-        }
-        data.fine().begin(baseX, baseY, baseZ);
+        data.fine().begin(chunkX * SIZE, chunkY * SIZE, chunkZ * SIZE);
         try {
-            generateRows(data, baseX, baseY, baseZ);
+            generateRows(data, chunkX * SIZE, chunkY * SIZE, chunkZ * SIZE);
+            if (places != null) {
+                places.build(this, data, chunkX, chunkY, chunkZ);
+            }
         } finally {
             FineGrid.end();
         }
     }
 
+    /**
+     * Generates a chunk without anything that stands in it of {@link Places}: the ground they are built on. May be called while another chunk, in
+     * another buffer, is being generated on this thread, once its own ground is done.
+     */
+    public void ground(VoxelData into, int chunkX, int chunkY, int chunkZ) {
+        FineGrid before = FineGrid.active();
+        into.fine().begin(chunkX * SIZE, chunkY * SIZE, chunkZ * SIZE);
+        try {
+            generateRows(into, chunkX * SIZE, chunkY * SIZE, chunkZ * SIZE);
+        } finally {
+            FineGrid.resume(before);
+        }
+    }
+
+    /** A buffer of its own for {@link #ground}. */
+    public VoxelData scratch() {
+        if (scratch == null) {
+            scratch = new VoxelData();
+        }
+        return scratch;
+    }
+
     private void generateRows(VoxelData data, int baseX, int baseY, int baseZ) {
+        for (int r = 0; r < SIZE; r++) {
+            rowOwner[r] = ownerAt(baseY + r);
+        }
         // A generator that writes the whole chunk goes first; the others then overwrite their rows.
         for (int pass = 0; pass < 2; pass++) {
             for (int from = 0; from < SIZE; ) {

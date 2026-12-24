@@ -330,7 +330,7 @@ public final class Life {
     }
 
     /** How far down to go where the ground under their way was dug off. */
-    private static float settled(World world, double x, double y, double z) {
+    static float settled(World world, double x, double y, double z) {
         int bx = (int) Math.floor(x);
         int by = (int) Math.floor(y - 0.05);
         int bz = (int) Math.floor(z);

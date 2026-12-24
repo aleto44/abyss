@@ -8,6 +8,7 @@ import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.Arrays;
+import java.util.BitSet;
 
 /**
  * Builds a chunk mesh from the chunk and its 26 neighbours. Faces between a visible block
@@ -39,12 +40,15 @@ import java.util.Arrays;
  * blocks) and the block's own darkness. Their faces are gathered over the whole chunk and then
  * merged, so a trunk's side or a strand runs on across blocks in one quad. Their quads count
  * positions in quarter blocks and come last in the mesh. Water and cloud in a fine block aren't drawn (fine quads are
- * drawn with the opaque ones).
+ * drawn with the opaque ones), but one that stands in water all through ({@link FineBlocks#water}) also counts as a block of
+ * that water ({@link #soak}): so a lake runs on round a post or a drowned wall, instead of ending in a hole with sides. Against a
+ * fine block water has a face only where it has open space against it, cube by cube ({@link #isShutIn}).
  * <p>
  * <b>Water surfaces.</b> In near chunks a {@code WATER} block's top is not held to the block
  * grid: each corner sits at the mean surface height of the water columns around it (or just above the highest one's bed) that are
  * within {@value #WATER_STEP} blocks of each other ({@link #waterCorner}), so a stream stepping
- * down a ledge, or the whirlpool's terraces, become one sloping surface. The step faces that
+ * down a ledge, or the whirlpool's terraces, become one sloping surface; but not water across the
+ * corner of a wall, which is other water. The step faces that
  * slope covers are left out. Every corner is worked out from the blocks round it alone, the
  * same way from whichever face or chunk asks, so neighbouring faces meet without cracks. Such a
  * corner is off the block's top by whole quarters of a block, carried in the vertex's last byte
@@ -166,6 +170,7 @@ public final class GreedyMesher {
         // that distant terrain fills in); an all-rock one may need lids.
         boolean faceless = center.isEmpty() || isBuriedSolid(neighbours);
         fillPadded(neighbours);
+        soak(neighbours);
         hood = neighbours;
         openness.reset(neighbours);
         withOpenness = lit(center.pos());
@@ -459,6 +464,88 @@ public final class GreedyMesher {
         }
     }
 
+    /** Fine blocks in {@link #padded} that count as the water they stand in. */
+    private final BitSet soaked = new BitSet(P * P * P);
+    private boolean anySoaked;
+
+    /** Makes the fine blocks that stand in water that water in {@link #padded}; their cubes are found by {@link #soaked}. */
+    private void soak(Chunk[] n) {
+        if (anySoaked) {
+            soaked.clear();
+            anySoaked = false;
+        }
+        for (int c = 0; c < n.length; c++) {
+            if (n[c] == null || !n[c].fine().anyInWater()) {
+                continue;
+            }
+            FineBlocks blocks = n[c].fine();
+            for (int k = 0; k < blocks.count(); k++) {
+                int key = blocks.key(k);
+                int x = (key & Chunk.MASK) + (c % 3 - 1) * S;
+                int z = ((key >> Chunk.SHIFT) & Chunk.MASK) + (c / 3 % 3 - 1) * S;
+                int y = (key >> (2 * Chunk.SHIFT)) + (c / 9 - 1) * S;
+                if (x < -1 || x > S || y < -1 || y > S || z < -1 || z > S) {
+                    continue;
+                }
+                int i = pidx(x, y, z);
+                byte water = blocks.water(k);
+                if (water != VoxelType.AIR.id() && padded[i] == FINE) {
+                    padded[i] = water;
+                    soaked.set(i);
+                    anySoaked = true;
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether the water of block i is shut in on its side towards ni, where one of the two is a fine block: no water in it has open space
+     * against it there, cube by cube. A face there would lie on whatever shuts it in, and show on the outside of a pool's wall.
+     */
+    private boolean isShutIn(int i, int ni) {
+        int water = padded[i] & 0xFF;
+        int by = ni - i;
+        int axis = Math.abs(by) == 1 ? 0 : Math.abs(by) == P ? 2 : 1;
+        int near = by > 0 ? FineBlocks.N - 1 : 0;
+        int far = FineBlocks.N - 1 - near;
+        FineBlocks own = anySoaked && soaked.get(i) ? fineAt(i) : null;
+        int ownSlot = slotThere;
+        FineBlocks next = padded[ni] == FINE ? fineAt(ni) : null;
+        int nextSlot = slotThere;
+        for (int a = 0; a < FineBlocks.N; a++) {
+            for (int b = 0; b < FineBlocks.N; b++) {
+                int there = next == null ? padded[ni] & 0xFF : next.cube(nextSlot, side(axis, far, a, b));
+                // Small cubes are all drawn opaque, glass too.
+                boolean shut = next == null ? VoxelType.isOpaque(there) : VoxelType.isSolid(there);
+                boolean joined = there == water || VoxelType.isWater(there) && VoxelType.isWater(water);
+                if (!shut && !joined && (own == null || !VoxelType.isSolid(own.cube(ownSlot, side(axis, near, a, b))))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The cube at (a, b) of a side of a block, {@code edge} along the axis it faces. */
+    private static int side(int axis, int edge, int a, int b) {
+        return axis == 0 ? FineBlocks.sub(edge, a, b) : axis == 1 ? FineBlocks.sub(a, edge, b) : FineBlocks.sub(a, b, edge);
+    }
+
+    /** Which of those {@link #fineAt} gave the block it was asked for is. */
+    private int slotThere;
+
+    /** The fine blocks among which is the one at padded index p, as number {@link #slotThere}; null if it isn't one. */
+    private FineBlocks fineAt(int p) {
+        int x = p % P - 1;
+        int z = p / P % P - 1;
+        int y = p / (P * P) - 1;
+        Chunk c = hood[(x >> Chunk.SHIFT) + 1 + ((z >> Chunk.SHIFT) + 1) * 3 + ((y >> Chunk.SHIFT) + 1) * 9];
+        // Taken once: the main thread may give the chunk others in between.
+        FineBlocks fine = c == null ? null : c.fine();
+        slotThere = fine == null ? -1 : fine.find(Chunk.index(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK));
+        return slotThere < 0 ? null : fine;
+    }
+
     private void copyRow(Chunk chunk, int ly, int lz, int dest) {
         if (chunk == null) {
             Arrays.fill(padded, dest, dest + S, VoxelType.AIR.id());
@@ -562,6 +649,9 @@ public final class GreedyMesher {
         if (transparentBlock && (neighbour == block || VoxelType.isWater(block) && VoxelType.isWater(neighbour))) {
             return 0;
         }
+        if ((VoxelType.isWater(block) || block == BRINE) && (neighbour == (FINE & 0xFF) || anySoaked && soaked.get(i)) && isShutIn(i, ni)) {
+            return 0;
+        }
         boolean waterTop = false;
         if (block == WATER && !VoxelType.isWater(neighbour)) {
             int up = ni - i;
@@ -592,6 +682,7 @@ public final class GreedyMesher {
     // ------------------------------------------------------------------ water surfaces
 
     private static final int WATER = VoxelType.WATER.id() & 0xFF;
+    private static final int BRINE = VoxelType.BRINE.id() & 0xFF;
 
     /**
      * The key for a water top at padded index i: {@code key} itself when it is level, so it
@@ -616,6 +707,10 @@ public final class GreedyMesher {
             for (int k = 0; k < 4; k++) {
                 int col = (cx[c] + (k & 1)) + (cz[c] + (k >> 1)) * 3;
                 cornerSurfaces[k] = columnSurfaces[col];
+                // Water across the corner of a wall is other water, unless it comes round one side of it.
+                if (col % 2 == 0 && col != 4 && columnSurfaces[2 * cx[c] + 3] == NO_SURFACE && columnSurfaces[1 + 6 * cz[c]] == NO_SURFACE) {
+                    cornerSurfaces[k] = NO_SURFACE;
+                }
             }
             int quarters = waterCorner(cornerSurfaces, top) - 4 * top;
             offsets |= (quarters & 0xFF) << (8 * c);
@@ -769,7 +864,17 @@ public final class GreedyMesher {
             return UNKNOWN;
         }
         Chunk c = hood[(dx + 1) + (dz + 1) * 3 + (dy + 1) * 9];
-        return c == null ? VoxelType.AIR.id() : c.get(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK);
+        if (c == null) {
+            return VoxelType.AIR.id();
+        }
+        int id = c.get(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK);
+        FineBlocks fine = id == FINE ? c.fine() : null; // once, as in fineAt
+        if (fine != null && fine.anyInWater()) { // as soak has it within the buffer
+            int k = fine.find(Chunk.index(x & Chunk.MASK, y & Chunk.MASK, z & Chunk.MASK));
+            int water = k < 0 ? 0 : fine.water(k);
+            return water == 0 ? id : water;
+        }
+        return id;
     }
 
     /** The sloping water tops, one quad a block. */
@@ -1156,10 +1261,11 @@ public final class GreedyMesher {
                     int bx = x + dx;
                     int by = y + dy;
                     int bz = z + dz;
-                    byte id = padded[pidx(bx, by, bz)];
+                    int i = pidx(bx, by, bz);
+                    byte id = padded[i];
                     FineBlocks cubes = null;
                     int slot = -1;
-                    if (id == FINE) {
+                    if (id == FINE || anySoaked && soaked.get(i)) {
                         int cx = bx < 0 ? -1 : bx >= S ? 1 : 0;
                         int cy = by < 0 ? -1 : by >= S ? 1 : 0;
                         int cz = bz < 0 ? -1 : bz >= S ? 1 : 0;

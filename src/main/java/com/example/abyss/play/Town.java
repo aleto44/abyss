@@ -381,7 +381,7 @@ public final class Town implements Visitor {
     }
 
     /** How far along a look a box begins, or far away if it isn't hit. */
-    private static double box(double x, double y, double z, float dx, float dy, float dz, double x0, double y0, double z0, double x1, double y1, double z1) {
+    static double box(double x, double y, double z, float dx, float dy, float dz, double x0, double y0, double z0, double x1, double y1, double z1) {
         double from = 0;
         double to = 99;
         double[] o = {x, y, z};

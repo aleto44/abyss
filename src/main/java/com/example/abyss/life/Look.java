@@ -92,6 +92,8 @@ final class Look {
     Held[] holds = {};
     /** What a delver wears over it all, or null for everybody else. */
     Outfit outfit;
+    /** How much time has left of what a dead delver wore, 1 for all to 0 ({@link Bones}); below 0 for the living. */
+    float left = -1;
     /** How far a delver has come, from 0; -1 for everybody else. */
     int rank = -1;
     /** Which of the town's guards they are, from 0 for the watch; -1 for nobody's. */
@@ -253,6 +255,8 @@ final class Look {
         if (outfit == null) {
             body(w);
             head();
+        } else if (left >= 0) {
+            Bones.dress(q, this);
         } else {
             Delver.dress(q, this);
         }

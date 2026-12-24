@@ -48,6 +48,15 @@ public final class FineGrid {
         ACTIVE.remove();
     }
 
+    /** Goes on with a chunk that was put aside to generate another, or with none if {@code grid} is null. */
+    public static void resume(FineGrid grid) {
+        if (grid == null) {
+            ACTIVE.remove();
+        } else {
+            ACTIVE.set(grid);
+        }
+    }
+
     public void clear() {
         for (int i = 0; i < count; i++) {
             slotOf[keys[i]] = -1;

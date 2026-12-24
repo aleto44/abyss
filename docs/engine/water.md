@@ -42,6 +42,12 @@ the columns that meet there:
   only sees its own bordered buffer and guesses past it (the water goes on level).
 - A corner is never more than three quarters of a block under the highest column joined there: that
   water may be one deep, and any lower its bed would stick out. The lower water rises to meet it.
+- Water across the corner of a wall, with ground on both sides of that corner, is other water and
+  doesn't count: two pools with a wall one block thick between them each stay level.
+- A block of small cubes that stands in water all through, no cube of it air, counts as that water
+  (`FineBlocks.water`), so a pool runs on round a post. Against a block of small cubes water has a
+  face only if, cube by cube, some of it has open space against it, so none shows on the outside of
+  a thin wall that holds it in. The water in a block that also has air in it isn't drawn.
 - A sloped top's normal comes from the surface's own slope in the fragment shader.
 
 ## Seeing into water (`WorldShaders`, `SceneTarget`)

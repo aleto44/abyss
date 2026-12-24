@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * What lies in the abyss for whoever comes by, on any seed. The world is cut into cells; a hash of the cell says whether it
@@ -55,6 +56,9 @@ public final class Finds {
     private volatile List<Find> single = List.of();
     private final Set<Long> taken = new HashSet<>();
     private final List<Find> near = new ArrayList<>();
+    /** What somebody else knows to lie about, and what that was last. */
+    private Supplier<List<Find>> also = List::of;
+    private List<Find> others = List.of();
     private double lastX = Double.NaN;
     private double lastY;
     private double lastZ;
@@ -64,6 +68,16 @@ public final class Finds {
         this.seed = seed;
         Thread t = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
         t.start();
+    }
+
+    /**
+     * From now on there is more than this knows of itself: it is seen, taken and remembered like all the rest. The keys of it have bit 61 set and none above, which
+     * no cell's has.
+     *
+     * @param more what there is of it round about: the same list as long as nothing in it changes
+     */
+    public void also(Supplier<List<Find>> more) {
+        also = more;
     }
 
     /** How likely a cell of a layer has an artifact, and how likely, if not, a small find; roughly one in five cells has a floor at all. */
@@ -258,7 +272,9 @@ public final class Finds {
      * @param speed how fast whoever asks is moving, in blocks a second
      */
     public List<Find> near(double x, double y, double z, double speed) {
-        boolean news = !done.isEmpty();
+        List<Find> more = also.get();
+        boolean news = !done.isEmpty() || more != others;
+        others = more;
         done.entrySet().removeIf(e -> {
             cells.put(e.getKey(), e.getValue());
             order.add(e.getKey());
@@ -305,6 +321,11 @@ public final class Finds {
             }
         }
         for (Find f : single) {
+            if (!taken.contains(f.key) && Math.abs(f.x - x) < w && Math.abs(f.y - y) < w && Math.abs(f.z - z) < w) {
+                near.add(f);
+            }
+        }
+        for (Find f : others) {
             if (!taken.contains(f.key) && Math.abs(f.x - x) < w && Math.abs(f.y - y) < w && Math.abs(f.z - z) < w) {
                 near.add(f);
             }

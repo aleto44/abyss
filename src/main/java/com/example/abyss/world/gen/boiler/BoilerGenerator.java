@@ -65,6 +65,11 @@ public final class BoilerGenerator extends GridGenerator {
         return DrainGenerator.RADIUS + (RADIUS - DrainGenerator.RADIUS) * e;
     }
 
+    /** How high the floor is some way from the axis, give or take the lumps on it. */
+    public static float floorAt(float r) {
+        return FLOOR + 70f * smoothstep(560f, RADIUS, r);
+    }
+
     @Override
     protected void columns(int ox, int oy, int oz, int stride, int n, int fromRow, int toRow) {
         for (int col = 0; col < n * n; col++) {
@@ -81,17 +86,23 @@ public final class BoilerGenerator extends GridGenerator {
         }
     }
 
+    /** How far from the axis the wall is at some height, in the direction (dx, dz) of length one, but for how rough it is. */
+    public float wallAt(int y, float dx, float dz) {
+        float wall = meanRadius(y);
+        if (y >= FLOOR - 20) {
+            float hall = smoothstep(TOP, TOP - FLARE, y);
+            wall += 50f * hall * bulge.GetNoise(dx * 3f, y / 250f, dz * 3f);
+        }
+        return wall;
+    }
+
     @Override
     protected VoxelType block(int col, int x, int y, int z, int stride) {
         float r = colR[col];
         if (y < FLOOR && y + stride > FLOOR && r > PIT_RADIUS + 10f && colFloor[col] >= FLOOR) {
             y = FLOOR; // a distant voxel the floor's surface runs through, though its middle lies under it
         }
-        float wall = meanRadius(y);
-        if (y >= FLOOR - 20) {
-            float hall = smoothstep(TOP, TOP - FLARE, y);
-            wall += 50f * hall * bulge.GetNoise(colDx[col] * 3f, y / 250f, colDz[col] * 3f);
-        }
+        float wall = wallAt(y, colDx[col], colDz[col]);
         if (r > wall + 40f) {
             return VoxelType.BASALT;
         }

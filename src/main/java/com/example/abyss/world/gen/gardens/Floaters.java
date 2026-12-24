@@ -214,6 +214,32 @@ public final class Floaters {
         return q;
     }
 
+    /** A floating island as whoever looks for a place on one sees it: its middle, the height of its top there, and how far out it goes. */
+    public record Island(float x, float top, float z, float radius) {
+    }
+
+    /** All islands with a radius between two, from the top down. */
+    public List<Island> islands(float least, float most) {
+        List<Island> out = new ArrayList<>();
+        for (int size = 0; size < 2; size++) {
+            boolean giant = size == 1;
+            int cell = giant ? CELL_B : CELL_A;
+            int cellY = giant ? CELL_BY : CELL_AY;
+            int wide = (int) Math.ceil(IslandShape.PIT_RADIUS / cell);
+            for (int j = Math.floorDiv(LIFT_START, cellY); j >= Math.floorDiv(GardensShape.BOTTOM, cellY); j--) {
+                for (int k = -wide; k < wide; k++) {
+                    for (int i = -wide; i < wide; i++) {
+                        Isle s = isle(giant, i, j, k);
+                        if (s != null && s.radius >= least && s.radius <= most && column(s, s.x, s.z) >= 0) {
+                            out.add(new Island(s.x, column[0], s.z, s.radius));
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** Whether a floating island's rock is at block (x, y, z). */
     public boolean isSolid(int x, int y, int z) {
         collect(x, y, z, x, y, z);

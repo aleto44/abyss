@@ -110,6 +110,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private LodStreamer lodStreamer;
     /** The people, what they work, and the animals. */
     private com.example.abyss.life.Life life;
+    /** What moves and who lies in the shelters and abandoned places down there. */
+    private com.example.abyss.life.Below below;
     private WorldRenderer renderer;
     private SceneTarget sceneTarget;
     private SkyRenderer sky;
@@ -303,6 +305,7 @@ public final class AbyssGame extends ApplicationAdapter {
         powers.setFar(new FarBlocks(world, edits, jobs, () -> new ProceduralGenerator(SEED)));
         Town.prepare(SEED);
         life = new com.example.abyss.life.Life(SEED);
+        below = new com.example.abyss.life.Below(SEED);
         renderer = new WorldRenderer(world);
         streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(SEED), radiusH, radiusV);
         streamer.setEdits(distantEdits);
@@ -323,10 +326,11 @@ public final class AbyssGame extends ApplicationAdapter {
         Gdx.app.log("Abyss", "Depth: " + (camera.reversedZ ? "reversed float (clip control)" : "standard"));
         player = new Player(SPAWN_X, SPAWN_Y, SPAWN_Z);
         player.air = air;
-        player.ground = life.ground(new com.example.abyss.world.water.RaftGround(new com.example.abyss.world.water.Rafts(SEED), air.wind));
+        player.ground = below.ground(life.ground(new com.example.abyss.world.water.RaftGround(new com.example.abyss.world.water.Rafts(SEED), air.wind)));
         player.yaw = 180f;
         player.flying = true; // start in fly mode for exploring; a double tap of Space or F toggles walking
         hands = new PlayMode(new Play(world, player, air, powers, SEED));
+        hands.play.below(below);
         if (saver != null) {
             hands.restore(saver.sections());
             for (SaveFile.Lying l : saver.restore(air, player, waterFlow, powers)) {
@@ -478,6 +482,8 @@ public final class AbyssGame extends ApplicationAdapter {
         if (capture == null && (flythrough == null || flythrough.peopled)) {
             float a = accumulator / TICK_SECONDS;
             life.frame(world, camera.position, renderer.movingModels(), air.drawTime(), air.age(), dt, player.lerpX(a), player.lerpY(a), player.lerpZ(a), a);
+            below.at(player.x, player.y, player.z, Math.hypot(Math.hypot(player.vx, player.vz), player.vy));
+            below.frame(world, camera.position, life.stage(), renderer.movingModels(), air.drawTime());
         } else if (capture == null) {
             life.stage().clear();
         }
@@ -649,6 +655,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private void captureStep(float dt) {
         boolean loaded = streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready()
                 & hands.play.peek(player.x, player.y, player.z);
+        below.at(player.x, player.y, player.z, 0);
+        loaded &= below.ready();
         ViewCapture.View meets = capture.meets();
         if (meets != null && life.ready() && (!capture.gone() || loaded)) {
             if (scenes == null) {
@@ -679,6 +687,7 @@ public final class AbyssGame extends ApplicationAdapter {
         } else {
             life.frame(world, camera.position, renderer.movingModels(), capture.time(), capture.time(), 0, player.x, player.y, player.z);
         }
+        below.frame(world, camera.position, life.stage(), renderer.movingModels(), capture.time());
         float[] model = capture.model();
         if (model != null) {
             renderer.models().add(new ModelRenderer.Instance(Models.mushroomWalker(), model[0], model[1], model[2], model[3]));

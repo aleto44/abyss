@@ -13,6 +13,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
 | | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, and the shelters people built there (proposals) |
+| | [`shelters.md`](game/shelters.md) | The nine shelters below as they were built, and the abandoned places: who left them, what became of them, what is found, how often |
 | | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
 | | [`knowledge.md`](game/knowledge.md) | The knowledge book: an encyclopedia of artifacts, tools, creatures and layers that nothing in the game requires |

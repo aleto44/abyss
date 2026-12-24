@@ -54,6 +54,7 @@ com.example.abyss
 │   ├── PlayMode             playing with hands: keys to play/, what is drawn of it, what is saved
 │   ├── WorldSaver           loads the world being played and keeps it saved
 │   ├── ViewCapture          renders fixed views to PNG once loaded, compares with a baseline
+│   ├── PlaceViews           where to look at shelters and abandoned places from, for ViewCapture
 │   └── TownScenes           scenes with people in them for ViewCapture, played out before the picture
 ├── engine/
 │   ├── jobs/JobSystem       one worker pool, one priority queue, cancellable jobs
@@ -83,8 +84,8 @@ com.example.abyss
 │   ├── gen/                 world generation (see world_generation.md): ProceduralGenerator
 │   │                        hands each layer to its LayerGenerator; island/ (the island and its
 │   │                        waterfalls), gardens/, and one package per lower layer on
-│   │                        GridGenerator; FineShapes (shapes finer than blocks); ShaftLight
-│   │                        (where light falls)
+│   │                        GridGenerator; places/ (shelters and abandoned places, put in last);
+│   │                        FineShapes (shapes finer than blocks); ShaftLight (where light falls)
 │   └── voxel/               VoxelType (materials, id = ordinal), VoxelData (generation buffer),
 │                            FineBlocks (a chunk's quarter-block cubes), FineGrid (where generators
 │                            write them)
@@ -110,12 +111,12 @@ com.example.abyss
 │   ├── RaftRenderer         Oceania's floating logs as models riding the waves, built from shared pieces
 │   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
 ├── item/                    Kind (every kind of thing), Item, Bag, Belongings (what a player has and is), Numbers (prices,
-│                            strength, how much the town puts up with), Finds (where artifacts lie), Lying and Loose (what
-│                            was dropped), Device (what was set up in the world); see below
-├── play/                    Play (what a player does with things), Town (a player and the town), Shop, Fill (what is in
-│                            chests and on tables), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+│                            strength, how much the town puts up with), Finds (where artifacts lie), Leavings (what people left
+│                            in boxes and bags below), Lying and Loose (what was dropped), Device (what was set up in the world); see below
+├── play/                    Play (what a player does with things), Town (a player and the town), Ruins (a player and what
+│                            was left below), Shop, Fill (what is in chests and on tables), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
-│                            to them (Folk); see below
+│                            to them (Folk); Below (what moves in the shelters, and those who died below); see below
 ├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
 │                            surface over a body), Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
 ├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)
@@ -194,7 +195,8 @@ com.example.abyss
   and merged, so a trunk's side runs on across blocks. Positions count quarter blocks (0..128, so
   the vertex format is the same), and the renderer draws them after the chunk's opaque quads with
   `u_scale` 0.25; they cast shadows. They are drawn opaque, so water and cloud in a fine block are
-  left out. Patterns are the world's, so a cube shows 4 × 4 texels.
+  left out, but water runs on through a fine block that stands in it ([`water.md`](water.md#smooth-surfaces-worldmeshgreedymesher)).
+  Patterns are the world's, so a cube shows 4 × 4 texels.
 - **Models** (`ModelRenderer`, `model/`): a `FineModel` is a grid of quarter-block cubes outside
   the world, meshed once like fine blocks (merged across the whole model, with its own ambient
   occlusion) and drawn per instance with the terrain's shader. An instance (`ModelRenderer.Instance`)
@@ -420,8 +422,10 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   there (`Spread.down`). `AbyssGame.pointer` lets go of the mouse while anything is open, `Hang.point` says which slot it is on and `Play.mouse` does the rest. The things in the slots are the same models as anywhere. `PlayView.plates`
   draws the slots after the scene. They cast no shadows. What lies in them is lit at least a little of its own (`Stage.light`), or nothing could be told apart deep down.
 - **What the pointer carries** is `Belongings.lifted`, apart from the hands, with where it came from (`Play.Origin`). Closing puts it back there, or wherever there is room, or on the ground. A save puts it in the bag.
-- **What was never touched isn't kept.** Where artifacts lie (`Finds`), what is in a chest and on a table (`Fill`) and in somebody's pockets
-  (`Pockets`) comes from the seed and the place. Saved is only what was opened, taken or sold.
+- **What was never touched isn't kept.** Where artifacts lie (`Finds`), what is in a chest and on a table (`Fill`), in somebody's pockets
+  (`Pockets`) and in what was left below (`Leavings`) comes from the seed and the place. Saved is only what was opened, taken or sold.
+- **What people left below** goes through `Ruins`: boxes and the bags of the dead open in `Spread` like a chest (`Of.LEFT`), what lies about is among the
+  `Finds` (`Finds.also`). A box that is broken drops what is in it. Where it all is: [`world_generation.md`](world_generation.md#shelters-and-abandoned-places).
 - **Finds** go by cells of 96 × 64 × 96 blocks. A hash says whether a cell has one and which; the first floor found in it says where. They are worked out on a
   thread of their own for cells near the player, and not while passing faster than 90 blocks a second.
 - **What lasts goes through `Play`**, with who did it, never straight from a click: later those calls become requests to a host. `PlayView`

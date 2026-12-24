@@ -160,7 +160,7 @@ public final class Town {
      * Whether a box could hold any of the town, the port or the ways between: worth asking before waiting for them, since where
      * they are is known well before what they look like.
      */
-    static boolean possible(long seed, int x, int y0, int z, int size, int y1) {
+    public static boolean possible(long seed, int x, int y0, int z, int size, int y1) {
         double nearest = Math.hypot(x + size / 2.0, z + size / 2.0) - size * 0.71;
         double furthest = Math.hypot(x + size / 2.0, z + size / 2.0) + size * 0.71;
         if (y1 < LOWEST || y0 > 800 || furthest < IslandShape.PIT_RADIUS * 0.4 || nearest > 4200 || y1 < -40 && nearest > IslandShape.PIT_RADIUS * 1.1) {

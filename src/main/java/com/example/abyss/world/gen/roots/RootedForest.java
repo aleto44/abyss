@@ -686,6 +686,17 @@ public final class RootedForest {
         mat = VoxelType.BARK.id();
     }
 
+    /** The middle stretch of a living limb that grew across from one tree to the next, from one end of it to the other, and its radius. */
+    public record Span(float x0, float y0, float z0, float x1, float y1, float z1, float radius) {
+    }
+
+    private final List<Span> spans = new ArrayList<>();
+
+    /** The living limbs between trees: what somebody could hang something from. */
+    public List<Span> spans() {
+        return Collections.unmodifiableList(spans);
+    }
+
     /** A limb from trunk a grown across to trunk b and grafted onto it, sagging in the middle. */
     private void bridge(SplittableRandom rnd, Trunk a, Trunk b, float d, boolean dead) {
         float sa = 0.12f + 0.5f * (float) rnd.nextDouble();
@@ -728,6 +739,9 @@ public final class RootedForest {
             // Thinner towards the middle, thickening again where it grafted on.
             float r = r0 * (1.3f - 0.55f * bow);
             seg(qx, qy, qz, qr, x, y, z, r, BARK, false, rnd.nextInt());
+            if (k == 3 && !dead) {
+                spans.add(new Span(qx, qy, qz, x, y, z, Math.min(qr, r)));
+            }
             qx = x;
             qy = y;
             qz = z;
@@ -1256,6 +1270,50 @@ public final class RootedForest {
     /** The Hollow's great roots along the ceiling and its limbs, as paths: x, y, z, radius per point. */
     private final List<float[][]> motherRoots = new ArrayList<>();
     private final List<float[][]> motherLimbs = new ArrayList<>();
+    /** The boughs of its crown, over the sea. */
+    private final List<float[][]> motherBoughs = new ArrayList<>();
+
+    /**
+     * A spot on the Hollow's great dead wood where somebody could stand: on top of a limb or a bough, or inside a root that rotted out.
+     *
+     * @param y       the height one stands at
+     * @param radius  the radius of the wood there, of the way through it if one stands inside
+     * @param heading which way it runs, outwards, in radians
+     */
+    public record Foothold(float x, float y, float z, float radius, float heading, boolean inside) {
+    }
+
+    /** Such spots, some way along each piece that isn't steep. */
+    public List<Foothold> footholds() {
+        List<Foothold> out = new ArrayList<>();
+        footholds(motherRoots, true, out);
+        footholds(motherLimbs, false, out);
+        footholds(motherBoughs, false, out);
+        return out;
+    }
+
+    private static void footholds(List<float[][]> wood, boolean inside, List<Foothold> out) {
+        for (float[][] p : wood) {
+            for (int k = 1; k < p[0].length; k++) {
+                float dx = p[0][k] - p[0][k - 1];
+                float dy = p[1][k] - p[1][k - 1];
+                float dz = p[2][k] - p[2][k - 1];
+                float level = (float) Math.hypot(dx, dz);
+                if (level < 20f || Math.abs(dy) > 0.42f * level) {
+                    continue;
+                }
+                for (float u = 0.25f; u < 1f; u += 0.5f) {
+                    float r = p[3][k - 1] + (p[3][k] - p[3][k - 1]) * u;
+                    // Square to the wood, not straight up: a slope's top is a little higher.
+                    float up = (inside ? -0.65f : 1f) * r * (float) Math.hypot(1, dy / level);
+                    if (r >= 14f) {
+                        out.add(new Foothold(p[0][k - 1] + dx * u, p[1][k - 1] + dy * u + up, p[2][k - 1] + dz * u, inside ? 0.65f * r : r, (float) Math.atan2(dz, dx),
+                                inside));
+                    }
+                }
+            }
+        }
+    }
     private final List<float[]> tunnelTops = new ArrayList<>();
     /** Points along them (x, z, radius) that other trees keep clear of. */
     private final List<float[]> motherSpots = new ArrayList<>();
@@ -1560,6 +1618,7 @@ public final class RootedForest {
             float[][] p = bough(rnd, (float) Math.cos(a) * d, HollowTree.BOTTOM + 40f + 90f * (float) rnd.nextDouble(),
                     (float) Math.sin(a) * d, r0, snapped ? 1f - 0.7f * pieces / 6f : 0.3f, a, elev, 0.05f,
                     len * pieces / 6f, pieces, floor, DECAY_RADIUS);
+            motherBoughs.add(p);
             for (int k = 2; k < pieces; k++) {
                 int forks = 1 + rnd.nextInt(2);
                 for (int f = 0; f < forks; f++) {

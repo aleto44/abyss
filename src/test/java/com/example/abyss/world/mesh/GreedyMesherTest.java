@@ -297,6 +297,40 @@ class GreedyMesherTest {
     }
 
     @Test
+    void poolsOnBothSidesOfAWallStayLevel() {
+        // Two pools one block apart in height that touch at a corner only, where the wall between them is.
+        Chunk chunk = Chunk.uniform(0, 0, 0, VoxelType.AIR);
+        for (int x = 4; x < 12; x++) {
+            for (int z = 4; z < 12; z++) {
+                boolean low = x < 8 && z < 8;
+                boolean high = x >= 8 && z >= 8;
+                for (int y = 0; y < 8; y++) {
+                    chunk.set(x, y, z, (low && y >= 5 || high && y >= 6 ? y < (low ? 6 : 7) ? VoxelType.WATER : VoxelType.AIR : VoxelType.STONE).id());
+                }
+            }
+        }
+        ChunkMeshData mesh = new GreedyMesher().mesh(airAround(chunk));
+        assertEquals(0, lifted(mesh), "with a wall on both sides of the corner");
+        // Take the wall away on one side of it, and they are one water that steps down.
+        for (int y = 5; y < 8; y++) {
+            chunk.set(8, y, 7, VoxelType.AIR.id());
+        }
+        chunk.set(8, 5, 7, VoxelType.WATER.id());
+        assertTrue(lifted(new GreedyMesher().mesh(airAround(chunk))) > 0, "round one side");
+    }
+
+    /** How many corners of water tops are off their block's top. */
+    private static int lifted(ChunkMeshData mesh) {
+        int[] v = mesh.vertices();
+        int start = mesh.allOpaqueQuads() * ChunkMeshData.INTS_PER_QUAD;
+        int n = 0;
+        for (int q = start; q < start + mesh.transparentQuads() * ChunkMeshData.INTS_PER_QUAD; q += 2) {
+            n += v[q] >>> 24 == 2 && v[q + 1] >>> 24 != 0 ? 1 : 0;
+        }
+        return n;
+    }
+
+    @Test
     void aStreamSteppingDownSlopesWithoutItsStepFace() {
         // Water one deep on two levels of ground, stepping down by one at x = 10.
         Chunk chunk = Chunk.uniform(0, 0, 0, VoxelType.AIR);

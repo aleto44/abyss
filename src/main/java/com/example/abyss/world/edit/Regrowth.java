@@ -111,9 +111,10 @@ public final class Regrowth {
         this.listener = listener;
     }
 
-    /** Nothing grows from now on where somebody sees to it that it doesn't. */
+    /** Nothing grows from now on where somebody sees to it that it doesn't: there either. */
     public void keepOff(Occupied where) {
-        kept = where;
+        Occupied before = kept;
+        kept = (x, y, z) -> before.at(x, y, z) || where.at(x, y, z);
     }
 
     /** A chunk arrived: what was changed in it, or right beside it, may have growing to do. */

@@ -100,6 +100,28 @@ public final class ThroatGenerator extends GridGenerator {
         return java.util.List.of(caves);
     }
 
+    /** The hollows in the wall, from the top down: for each its direction, the height of its floor, half its width, and how deep it goes. */
+    public java.util.List<float[]> hollows() {
+        java.util.List<float[]> out = new java.util.ArrayList<>();
+        float cellAngle = (float) (2 * Math.PI) / HOLLOW_AROUND;
+        for (int j = Math.floorDiv(TOP - 60, HOLLOW_CELL_Y); j > Math.floorDiv(BOTTOM + 60, HOLLOW_CELL_Y); j--) {
+            for (int i = 0; i < HOLLOW_AROUND; i++) {
+                int h = mix(seed, i, j);
+                if (unit(h, 0) < 0.33f) {
+                    float w = 2f + 2.5f * unit(mix(h, 1), 0);
+                    out.add(new float[]{(float) (-Math.PI + (i + 0.2f + 0.6f * unit(h, 10)) * cellAngle), (j + 0.3f + 0.4f * unit(h, 20)) * HOLLOW_CELL_Y - 0.45f * 0.8f * w, w,
+                            2f + 2f * unit(mix(h, 1), 10)});
+                }
+            }
+        }
+        return out;
+    }
+
+    /** How far from the axis the wall is in a direction at some height, about. */
+    public static float wallAt(int y, float angle) {
+        return RADIUS * (1f + FLAT * shaping(y) * (float) Math.cos(2f * (angle - flatAngle(y))));
+    }
+
     private static float flatAngle(int y) {
         return y / 380f + 0.8f * (float) Math.sin(y / 910f);
     }

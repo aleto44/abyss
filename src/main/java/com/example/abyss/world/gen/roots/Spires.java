@@ -161,6 +161,11 @@ public final class Spires {
         }
     }
 
+    /** Every spire: where its middle is (x and z), half its length and width, how high it stands, and 1 for a tilted slab. */
+    public List<float[]> all() {
+        return shards.stream().map(s -> new float[]{s[CX], s[CZ], s[A], s[B], s[H], s[SLAB]}).toList();
+    }
+
     /** How many spires there are. */
     public int count() {
         return shards.size();

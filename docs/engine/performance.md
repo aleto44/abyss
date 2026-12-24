@@ -482,6 +482,56 @@ Not in the table: the helmets, clothes and the bag's slots, which came after it.
 the middle one of five was 5.9 / 6.1 / 6.3 ms before (square, station, port) and 6.9 / 7.6 / 5.8 after, but single runs of either lay anywhere from
 4.8 to 11.2 ms. So nothing is settled by it; worth repeating on a quiet one.
 
+### Shelters and abandoned places (2026-12-23)
+
+Against the version before (`4e0926f`).
+
+A chunk near a place builds the whole of it the first time, on its worker: 15 to 130 ms of processor time on average, by layer, and a third of a second at most.
+More than half of that is bare ground, up to 23 chunks of it, in which a hollow is looked for that shows nothing to the middle of the shaft. The place is kept,
+and after that such a chunk costs what it did. What a layer's spots are, and its shelter, is found once, when anything there is first asked for: 0.1 to 1 s, in
+Forest Depths up to 2. `Nearby` does that in the background from the start of the game, 4 to 5 s of one thread for all layers.
+
+In processor time, 125 chunks at each of the benchmark's spots below the pit, five worlds. Other programs were running, so it is the differences that count:
+
+| Generating a chunk, ms | Bare ground | With places, the first time | Again |
+|---|---|---|---|
+| The Edge | 5.78 | 7.18 | 5.95 |
+| Forest Depths | 5.55 | 6.93 | 5.68 |
+| Hanging Gardens | 0.74 | 2.80 | 0.58 |
+| The Throat | 2.19 | 2.45 | 2.10 |
+| Cloud Floor | 5.44 | 5.68 | 5.43 |
+| The Splinters | 12.14 | 12.63 | 11.78 |
+| Upside-Down Forest | 1.99 | 1.85 | 1.78 |
+| Oceania | 1.31 | 1.25 | 1.30 |
+| The Drain | 0.39 | 0.78 | 0.45 |
+| The Boiler | 5.51 | 5.73 | 5.50 |
+
+What follows was measured earlier the same day, two runs each in turns on a quiet machine, when the places still stood in the open. Since they moved into caves
+only one flight each was possible, with other programs running: avg 2.75 before and 2.39 ms after, which says no more than that nothing got much slower.
+
+Loading round a spot from empty takes as long as before everywhere (the Cloud Floor 9.99 / 9.98 before, 10.03 / 9.97 s after), and so does meshing, though water
+is now looked at cube by cube where it meets small cubes. The descent: avg 1.51 / 1.54 before, 1.53 / 1.53 ms after, p99 3.41 / 3.59 and 3.59 / 3.60, no frame
+over 16.7 ms in any.
+
+The descent doesn't stop at a shelter, so eight places were measured by themselves: standing still and looking at each once everything was loaded, 1600 x 900,
+no vsync, the graphics card's part included, two runs each.
+
+| Average frame, ms | Before | After | Worst after |
+|---|---|---|---|
+| The Low Lamp, outside | 2.67 / 2.85 | 2.72 / 2.77 | 3.8 |
+| The Low Lamp, inside | 3.51 / 3.53 | 3.81 / 3.82 | 4.9 |
+| The tethered house | 5.06 / 3.98 | 4.02 / 4.02 | 5.8 |
+| A way station in the Hanging Gardens | 3.70 / 3.61 | 3.66 / 3.85 | 5.4 |
+| Bracket camp | 4.52 / 4.22 | 4.62 / 4.43 | 7.7 |
+| Oceania's drowned town | 3.44 / 2.44 | 2.56 / 2.54 | 3.7 |
+| The Waiting Bell | 2.74 / 2.29 | 2.72 / 2.57 | 5.1 |
+| The Last House | 2.05 / 2.09 | 2.62 / 2.21 | 4.4 |
+
+About 0.3 ms more inside the Low Lamp and at the Last House; elsewhere no more than two runs of the same version differ.
+
+In memory the 404 places of seed 42 outside Oceania take 6.4 MB of blocks and 5.9 MB of distant voxels, and no more than 300 are kept; where all the spots are
+takes another 6 MB.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay

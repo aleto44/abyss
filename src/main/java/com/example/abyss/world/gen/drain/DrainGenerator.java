@@ -39,6 +39,16 @@ public final class DrainGenerator extends GridGenerator {
         return RADIUS;
     }
 
+    /** The height of a winding ledge's rock in a direction: one of the two arms, some whole turns down from the top. The stream on it is 3 deep. */
+    public static float ledge(int arm, int turn, float angle) {
+        return (float) (Math.floor(TOP / PITCH) - (angle + Math.PI) / (2 * Math.PI) - turn - arm * 0.5) * PITCH;
+    }
+
+    /** How often a ledge winds round between top and bottom. */
+    public static int turns() {
+        return (int) ((TOP - BOTTOM) / PITCH);
+    }
+
     @Override
     protected VoxelType block(int col, int x, int y, int z, int stride) {
         float r = colR[col];

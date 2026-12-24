@@ -225,6 +225,9 @@ final class PlayMode {
         Map<String, byte[]> all = new LinkedHashMap<>();
         all.put("things", bytes(play::writeWorld));
         all.put("player", bytes(play::writePlayer));
+        if (play.knowsBelow()) {
+            all.put("below", bytes(play::writeBelow));
+        }
         if (play.arrived()) {
             all.put("town", bytes(play::writeTown));
         } else if (town != null) {
@@ -248,6 +251,9 @@ final class PlayMode {
         try {
             if (saved.containsKey("things")) {
                 play.readWorld(new DataInputStream(new ByteArrayInputStream(saved.get("things"))));
+            }
+            if (saved.containsKey("below")) {
+                play.readBelow(new DataInputStream(new ByteArrayInputStream(saved.get("below"))));
             }
             town = saved.get("town");
             if (saved.containsKey("player")) {

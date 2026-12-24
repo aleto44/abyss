@@ -88,6 +88,40 @@ public final class FineBlocks {
         return solid >= minCubes ? best : VoxelType.AIR.ordinal();
     }
 
+    /**
+     * The water the i-th fine block stands in: its id, if all of the block's cubes that aren't solid are water (or brine), else
+     * air's. So a post on a lake's bed stands in water, and a wall with water on one side and air on the other doesn't.
+     */
+    public byte water(int i) {
+        byte water = VoxelType.AIR.id();
+        for (int k = i * CUBES; k < (i + 1) * CUBES; k++) {
+            byte m = cubes[k];
+            if (VoxelType.isSolid(m & 0xFF)) {
+                continue;
+            }
+            if (!VoxelType.isWater(m & 0xFF) && m != VoxelType.BRINE.id()) {
+                return VoxelType.AIR.id();
+            }
+            water = m;
+        }
+        return water;
+    }
+
+    /** Whether any of these blocks stands in water ({@link #water}). */
+    public boolean anyInWater() {
+        if (inWater == 0) {
+            byte found = 1;
+            for (int i = 0; i < keys.length && found == 1; i++) {
+                found = (byte) (water(i) == VoxelType.AIR.id() ? 1 : 2);
+            }
+            inWater = found;
+        }
+        return inWater == 2;
+    }
+
+    /** {@link #anyInWater}: 0 while nobody has asked, 1 for no, 2 for yes. Two threads asking at once find the same. */
+    private byte inWater;
+
     /** These fine blocks without the one at {@code index}. */
     public FineBlocks without(int index) {
         int i = find(index);

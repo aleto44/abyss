@@ -136,6 +136,35 @@ public final class Affine {
         return this;
     }
 
+    /** Goes along with something it is fixed to, which was one way and now is another; its units were and are {@code scale} long. */
+    Affine along(Affine was, Affine now, float scale) {
+        float n = 1 / (scale * scale);
+        float[] p = turned(was, now, x - was.x, y - was.y, z - was.z, n);
+        float[] a = turned(was, now, ax, ay, az, n);
+        float[] b = turned(was, now, bx, by, bz, n);
+        float[] c = turned(was, now, cx, cy, cz, n);
+        x = now.x + p[0];
+        y = now.y + p[1];
+        z = now.z + p[2];
+        ax = a[0];
+        ay = a[1];
+        az = a[2];
+        bx = b[0];
+        by = b[1];
+        bz = b[2];
+        cx = c[0];
+        cy = c[1];
+        cz = c[2];
+        return this;
+    }
+
+    private static float[] turned(Affine was, Affine now, float vx, float vy, float vz, float n) {
+        float a = (was.ax * vx + was.ay * vy + was.az * vz) * n;
+        float b = (was.bx * vx + was.by * vy + was.bz * vz) * n;
+        float c = (was.cx * vx + was.cy * vy + was.cz * vz) * n;
+        return new float[]{now.ax * a + now.bx * b + now.cx * c, now.ay * a + now.by * b + now.cy * c, now.az * a + now.bz * b + now.cz * c};
+    }
+
     /** Makes everything it maps vanish to a point. */
     public Affine hide() {
         return scale(0);

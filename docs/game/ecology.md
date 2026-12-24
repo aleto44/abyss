@@ -58,7 +58,7 @@ One shelter a layer, each shaped by what the layer does to it.
 | Forest Depths | The Low Lamp | An inn on posts (floods) under an overhang (falling things), as deep as a mule can go |
 | Hanging Gardens | A tethered house | Poles and canvas, since nothing weighs much, held down by rope and iron |
 | The Throat | The Wind Door | A stone disc hung off centre: the in-breath shuts it, the out-breath opens it. Built by the people who followed the core |
-| Cloud Floor | Rain House | A spire ledge above the floods, with a steep roof and a tank. Its bell, rung from far off, draws the listeners away |
+| Cloud Floor | Rain House | In a spire above the floods, with a steep roof and a tank. Its bell, rung from far off, draws the listeners away |
 | The Splinters | Bracket camp | Three fungus shelves linked by ropes, because a shelf gives way all at once |
 | Upside-Down Forest | The Hangers | Baskets under a limb, with the windows and door in the floor, where the light is |
 | Oceania | The tide house | A bell over a shaft open to the sea, rung by the tide. Built by the people who followed the core |
@@ -67,22 +67,23 @@ One shelter a layer, each shaped by what the layer does to it.
 
 ### Placing them on any seed
 
-Proposed, not built or tested. Each shelter asks for a landform its layer's generator already makes, so it is
-found, not given coordinates. Among the places that fit, take one a player coming down could notice.
+Built on 2026-12-23 ([`shelters.md`](shelters.md)). Each shelter asks for a landform its layer's generator already makes, so it is
+found, not given coordinates. None stands in the open where the whole shaft can see it: whoever keeps a house down there has it in a
+cave, under an overhang or among leaves.
 
 | Shelter | Looks for |
 |---|---|
-| The Low Lamp | A covered terrace where a staircase ramp passes over the next level, near water |
-| A tethered house | A mid-sized floating island with others in reach |
+| The Low Lamp | A covered terrace where a staircase ramp passes over the next level |
+| A tethered house | A mid-sized floating island with others in reach, and a hole where its top fell in |
 | The Wind Door | One of the Throat's five caves, which already bend out of the wind |
-| Rain House | A ledge on a lone spire, well above the ground |
-| Bracket camp | A cluster of three or more big brackets inside the Hollow |
-| The Hangers | A thick living limb or bridge between trees, with a clear drop under it |
-| The tide house | One of the old shorelines in Oceania's wall, near the ruins |
-| The Waiting Bell | The Drain's wall, over one of its two winding ledges |
-| The Last House | Obsidian floor near the pit, clear of lava channels and vents |
+| Rain House | A broad spire, well above the ground, with a hole in its top and another ledge in reach for the bell |
+| Bracket camp | A cluster of three or two big brackets inside the Hollow, with others over them |
+| The Hangers | A thick living limb, in the thick of its leaves |
+| The tide house | A cave the waves have cut into the foot of Oceania's wall, at the sea's level |
+| The Waiting Bell | A chamber behind the Drain's wall, over one of its two winding ledges |
+| The Last House | Obsidian floor near the pit, clear of lava channels and vents, and a hole where it fell in |
 
-If nothing fits on a seed, relax the wish (near water, in view) before the need (a roof, a floor). Never drop
+If nothing fits on a seed, relax the wish (near water, hidden) before the need (a roof, a floor). Never drop
 a shelter somewhere it makes no sense: leave it out instead.
 
 ## Open
