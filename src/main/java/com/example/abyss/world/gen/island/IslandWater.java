@@ -2,6 +2,7 @@ package com.example.abyss.world.gen.island;
 
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.LongMap;
+import com.example.abyss.world.gen.Kept;
 import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.gen.gardens.GardensShape;
@@ -80,7 +81,7 @@ final class IslandWater {
     static final float SPRING = STREAM_MIN;
     static final int SPRING_ONE_IN = 4;
     /** One waterfall's sheet. */
-    static final class Fall {
+    static final class Fall implements java.io.Serializable {
         /** Where the water leaves the edge: the middle of the lip, at height {@code top}. */
         float ox;
         float oz;
@@ -187,7 +188,7 @@ final class IslandWater {
     private static final int RAPID = 5;
 
     /** All of one island's water. */
-    static final class Hydrology {
+    static final class Hydrology implements java.io.Serializable {
         final List<Fall> falls;
         /** Where water goes down a step of three to six blocks: only their line, width and height count. */
         final List<Fall> rapids;
@@ -205,7 +206,7 @@ final class IslandWater {
         private final int[] lakeTop;
         private final int surfaceCells;
         /** Per distant-terrain level (stride 1 &lt;&lt; level), the streams' surface heights in each voxel column. */
-        private final List<LongMap<IntArray>> distant;
+        private transient List<LongMap<IntArray>> distant;
         final int lakes;
         final int springs;
         final int streamBlocks;
@@ -228,6 +229,32 @@ final class IslandWater {
             this.lakes = lakes;
             this.springs = springs;
             this.streamBlocks = streamBlocks;
+        }
+
+        // For a file (Kept): the tables are libGDX's, which don't know how to be written.
+
+        private void writeObject(java.io.ObjectOutputStream out) throws java.io.IOException {
+            out.defaultWriteObject();
+            out.writeInt(distant.size());
+            for (LongMap<IntArray> level : distant) {
+                long[] at = level.keys().toArray().toArray();
+                out.writeObject(at);
+                out.writeObject(Arrays.stream(at).mapToObj(k -> level.get(k).toArray()).toArray(int[][]::new));
+            }
+        }
+
+        private void readObject(java.io.ObjectInputStream in) throws java.io.IOException, ClassNotFoundException {
+            in.defaultReadObject();
+            distant = new ArrayList<>();
+            for (int n = in.readInt(); n > 0; n--) {
+                long[] at = (long[]) in.readObject();
+                int[][] heights = (int[][]) in.readObject();
+                LongMap<IntArray> level = new LongMap<>(at.length);
+                for (int i = 0; i < at.length; i++) {
+                    level.put(at[i], new IntArray(heights[i]));
+                }
+                distant.add(level);
+            }
         }
 
         @Override
@@ -318,7 +345,7 @@ final class IslandWater {
 
     /** The water of the island with this seed, worked out on first use. */
     static Hydrology forSeed(long seed) {
-        return BY_SEED.computeIfAbsent(seed, s -> new Builder(s).build());
+        return BY_SEED.computeIfAbsent(seed, s -> Kept.of("water", s, Hydrology.class, () -> new Builder(s).build(), IslandWater.class));
     }
 
     /** The waterfalls of the island with this seed, the biggest first. */

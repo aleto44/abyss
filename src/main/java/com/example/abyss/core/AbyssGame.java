@@ -84,6 +84,9 @@ public final class AbyssGame extends ApplicationAdapter {
     private static final int MAX_TICKS_PER_FRAME = 5;
     private static final float REACH = 7f;
     private static final float MOUSE_SENSITIVITY = 0.12f;
+    /** Through one's own eyes a roll takes the view so far down, in blocks, and has it nod so far, in degrees. */
+    private static final float ROLL_DIPS = 0.4f;
+    private static final float ROLL_NODS = 24;
     private static final double SPAWN_X = 1250.5;
     private static final double SPAWN_Y = 160;
     private static final double SPAWN_Z = 0.5;
@@ -104,6 +107,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private DistantCapture distant;
     /** Set when recording a scripted clip ({@link #forClip}). */
     private ClipRecorder clip;
+    /** Where its sound goes, or null for a silent one. */
+    private com.example.abyss.sound.SoundFilm film;
 
     private World world;
     /** Water let loose where the player opens a way for it. */
@@ -138,8 +143,10 @@ public final class AbyssGame extends ApplicationAdapter {
     private final Atmosphere atmosphere = new Atmosphere();
     private Player player;
     private final PlayerInput input = new PlayerInput();
-    /** Double tap of Space: switches between flying and walking. */
+    /** Double tap of Space: a roll. */
     private final DoubleTap spaceTap = new DoubleTap();
+    /** They want to roll, at the next tick. */
+    private boolean rolls;
     /** F5: the camera stands behind the player, who is drawn as a figure. */
     private boolean thirdPerson;
     /** Whether the view is outside the player whether they like it or not: they are dead. */
@@ -491,18 +498,26 @@ public final class AbyssGame extends ApplicationAdapter {
         hands = new PlayMode(new Play(world, player, air, powers, seed, party));
         hands.play.below(below);
         renderer.setSheets(hands.view.pages());
-        boolean audible = capture == null && swaps == null && distant == null && clip == null;
-        sound = new Soundscape(seed, audible, flythrough != null ? null : home, line -> Gdx.app.log("Abyss", line));
+        if (clip != null) {
+            film = com.example.abyss.sound.SoundFilm.open(clip.folder());
+        }
+        boolean audible = capture == null && swaps == null && distant == null && (clip == null || film != null);
+        sound = new Soundscape(seed, audible, flythrough != null || clip != null ? null : home, line -> Gdx.app.log("Abyss", line), film);
         if (flythrough != null) {
             sound.silence(); // it is played, so that it is measured, but nobody has to listen
         }
         com.example.abyss.mob.Pit.shapes();
         hands.play.meets(new com.example.abyss.mob.Pit(seed, sound.noises()));
         powers.setHeard(sound::struck, sound::dug);
+        powers.setCrash((what, type, x, y, z, big) -> {
+            if (what != com.example.abyss.world.power.Crash.What.BLAST || !hands.play.swallows(x, y, z)) {
+                sound.crash().heard(what, type, x, y, z, big);
+            }
+        });
         // What lives near by hears it too: whatever is louder than a step makes it run, from a third of as far as we would hear it.
         sound.tell((x, y, z, carries) -> {
             if (carries > 20) {
-                life.startles(x, y, z, carries * 0.35);
+                life.startles(x, y, z, Math.min(160, carries * 0.35)); // powder rolls for miles, but they only run from what is near
             }
         });
         hands.play.hears((cue, x, y, z) -> sound.made(switch (cue) {
@@ -559,11 +574,17 @@ public final class AbyssGame extends ApplicationAdapter {
                     hands.play.reading.leaf(step);
                     return true;
                 }
-                if (player.flying || player.noclip) {
-                    if (amountY != 0) {
-                        player.stepFlySpeed(-step); // wheel up: faster
-                        flySpeedShownAt = System.nanoTime();
-                    }
+                if (amountY == 0) {
+                    return true;
+                }
+                boolean other = Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT);
+                if (!other && !hands.play.builds()) {
+                    zoom(step);
+                    return true;
+                }
+                if (other && (player.flying || player.noclip)) {
+                    player.stepFlySpeed(-step); // wheel up: faster
+                    flySpeedShownAt = System.nanoTime();
                     return true;
                 }
                 if (!hands.blocks) {
@@ -626,6 +647,10 @@ public final class AbyssGame extends ApplicationAdapter {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
             clip.beforeFrame(player, air, player.ground,
                     streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready(), world, hands.play);
+            clip.acts(world, air, player, hands.play, powers, life);
+            if (film != null) {
+                film.keeps(clip.recording());
+            }
         }
         if (distant != null) {
             distantStep(dt);
@@ -662,7 +687,9 @@ public final class AbyssGame extends ApplicationAdapter {
                 driver.accept(input, player);
             } else {
                 readMovementInput();
+                input.roll = rolls;
             }
+            rolls = false;
             if (hands.play.opening.seated()) {
                 if (input.forward != 0 || input.strafe != 0 || input.jump) {
                     hands.play.opening.up();
@@ -733,6 +760,9 @@ public final class AbyssGame extends ApplicationAdapter {
         Part.SOUND.begins();
         hands.play.burning((flare, which, x, y, z) -> sound.burns(flare ? com.example.abyss.sound.Sound.FLARE : com.example.abyss.sound.Sound.TORCH, which, x, y, z));
         sound.deafen(hands.play.dulled());
+        hands.play.goesOn(sound::burns);
+        sound.still(hands.play.still(), player.x, player.y, player.z);
+        sound.passes(powers.debris());
         sound.hush(hands.play.pit().dread(camera.position.x, camera.position.y, camera.position.z));
         sound.frame(air, camera.direction.x, camera.direction.y, camera.direction.z, camera.up.x, camera.up.y, camera.up.z, cameraInSea(), dt);
         Part.EDITS.begins();
@@ -741,7 +771,7 @@ public final class AbyssGame extends ApplicationAdapter {
             waterFlow.update(dt);
             regrowth.update(air.age());
             // A boulder in the air is in no block: the save waits until it is put down.
-            if (saver != null && saver.isDue(dt) && powers.carried().isEmpty()) {
+            if (saver != null && saver.isDue(dt, edits) && powers.carried().isEmpty()) {
                 save();
             }
         }
@@ -1099,7 +1129,7 @@ public final class AbyssGame extends ApplicationAdapter {
      */
     private void updateCamera(float alpha, float dt) {
         eye.set((float) player.lerpX(alpha),
-                (float) (player.lerpY(alpha) + Player.EYE_HEIGHT
+                (float) (player.lerpY(alpha) + player.eyes(alpha)
                         + MathUtils.lerp(player.prevStepOffset, player.stepOffset, alpha)),
                 (float) player.lerpZ(alpha));
         com.example.abyss.play.Opening opening = hands.play.opening;
@@ -1154,6 +1184,13 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if (!behind) {
             camera.pitchDegrees -= opening.jolt();
+            float rolled = capture == null && clip == null ? player.rolled(alpha) : -1;
+            if (rolled >= 0) {
+                // Head down and over: as much of it as an eye can take.
+                float over = MathUtils.sin(MathUtils.PI * Math.min(1, rolled));
+                camera.position.y -= ROLL_DIPS * over;
+                camera.pitchDegrees -= (headBob ? ROLL_NODS : 0) * over;
+            }
         }
         float sways = capture == null && !behind ? hands.play.sways() : 0;
         if (sways > 0) {
@@ -1217,7 +1254,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if ((Gdx.input.isCursorCatched() || pointing) && Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
                 && spaceTap.press(System.nanoTime() * 1e-9)) {
-            player.toggleFlying();
+            rolls = true;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {
             player.noclip = !player.noclip;
@@ -1329,6 +1366,18 @@ public final class AbyssGame extends ApplicationAdapter {
 
     boolean isThirdPerson() {
         return thirdPerson;
+    }
+
+    /** The mouse wheel: further back from the player, out of their own eyes first, or nearer and into them. */
+    private void zoom(int notches) {
+        if (thirdPerson) {
+            if (!rig.zoom(notches)) {
+                setThirdPerson(false);
+            }
+        } else if (notches > 0 && !reads) {
+            setThirdPerson(true);
+            rig.near();
+        }
     }
 
     void setThirdPerson(boolean on) {
@@ -1605,7 +1654,7 @@ public final class AbyssGame extends ApplicationAdapter {
 
         batch.setProjectionMatrix(screenMatrix);
         batch.begin();
-        String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + (player.flying || player.noclip ? "   (1-9)" : "   (1-9 / wheel)")
+        String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + (player.flying || player.noclip ? "   (1-9)" : "   (1-9 / Alt+wheel)")
                 + (power == null ? "" : "   left click " + (powers.carried().isEmpty() ? power.does : "puts it down"));
         if (hands.blocks) {
             font.draw(batch, hand + "   (H: hands)", width / 2f - 80, 40);
@@ -1703,8 +1752,8 @@ public final class AbyssGame extends ApplicationAdapter {
         if (target != null) {
             lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
         }
-        lines.add("WASD move  Space jump/up  Ctrl softly/down  Shift sprint  Space x2 or F fly  Wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
-        lines.add("E take  Tab bag  Wheel in hand  LMB strike  RMB use  G drop  T cover light  Z sleep  X look closely  R gifts  H hands or blocks (then LMB mine, RMB place)");
+        lines.add("WASD move  Space jump/up  Ctrl crouch/down  Shift sprint  Space x2 roll  F fly  Wheel camera distance  Alt+wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
+        lines.add("E take  Tab bag  Alt+wheel in hand  LMB strike  RMB use  G drop  T cover light  Z sleep  X look closely  R gifts  H hands or blocks (then LMB mine, RMB place)");
         lines.add("L distant terrain  C cave culling  K shadows  B bloom  P plants  M model  V vsync  F3 overlay  Enter or / console  Esc release mouse");
         return lines;
     }

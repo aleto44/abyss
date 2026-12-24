@@ -328,11 +328,11 @@ public final class Buildings {
         m.box(x, y, z, x + w, y + 3, z + d, GLASS);
     }
 
-    /** An opening with its frame, a door standing open inwards, a step and a lamp. */
+    /** An opening with its frame, a step and a lamp. The door in it is no part of the house: it moves ({@code life/Doors}). */
     private void doorway(int x, int z) {
         m.box(x - 3, 0, z, x + 3, 10, z + 1, TIMBER);
         m.box(x - 2, 0, z - 2, x + 2, 9, z + 2, AIR);
-        m.box(x + 3, 0, z + 2, x + 3, 9, z + 6, (a, y, c) -> y == 1 || y == 8 ? IRON : TIMBER);
+        m.doors.add(new int[]{x, z});
         m.box(x - 3, -1, z - 1, x + 3, -1, z + 1, COBBLE);
         m.box(x - 5, 9, z - 1, x - 5, 9, z - 1, IRON);
         m.box(x - 5, 7, z - 1, x - 5, 8, z - 1, LAMP);

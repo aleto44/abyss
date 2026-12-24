@@ -283,11 +283,7 @@ public final class Regrowth {
             changed(x, y, z, time);
             listener.grown(x, y, z);
         } else {
-            WorldEdits.Edit edit = edits.get(x, y, z);
-            if (edit != null) { // already that block: only what it counts as changes
-                edit.stage = (byte) stage;
-                edit.time = time;
-            }
+            edits.restamp(x, y, z, stage, time); // already that block: only what it counts as changes
         }
     }
 

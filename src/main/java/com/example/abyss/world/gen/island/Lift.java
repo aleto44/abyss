@@ -23,7 +23,7 @@ import java.util.List;
  * <p>
  * Where a car is, is worked out from the time alone ({@link #along}). Read-only once made.
  */
-public final class Lift {
+public final class Lift implements java.io.Serializable {
 
     /** From a station's floor up to the rope, and from the middle of the line to each side of it. */
     public static final float HANG = 5.5f;

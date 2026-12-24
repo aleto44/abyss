@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.island;
 import com.example.abyss.lib.MinQueue;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -22,7 +23,7 @@ import java.util.Set;
  * <p>
  * Its ground is a {@link TownGround} for every tile of {@value #TILE} blocks it touches. Read-only once made.
  */
-final class Road {
+final class Road implements Serializable {
 
     static final int WIDTH = 3;
     static final int TILE = 128;
@@ -67,10 +68,11 @@ final class Road {
 
     private final Map<Long, TownGround> tiles = new HashMap<>();
 
-    private final Streets streets;
+    /** Only for the making: not there in one that comes out of a file ({@link com.example.abyss.world.gen.Kept}). */
+    private final transient Streets streets;
+    private final transient IslandShape shape;
+    private final transient IslandWater.Hydrology water;
     private final int lip;
-    private final IslandShape shape;
-    private final IslandWater.Hydrology water;
 
     /**
      * @param rough   the way in big steps, starting and ending where the streets do

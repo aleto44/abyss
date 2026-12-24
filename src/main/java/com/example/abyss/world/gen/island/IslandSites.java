@@ -1,7 +1,9 @@
 package com.example.abyss.world.gen.island;
 
 import com.example.abyss.lib.MinQueue;
+import com.example.abyss.world.gen.Kept;
 import com.example.abyss.world.gen.PerSeed;
+import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -32,14 +34,14 @@ import java.util.stream.IntStream;
 public final class IslandSites {
 
     /** A block position; y is the ground's height there. */
-    public record Spot(int x, int y, int z) {
+    public record Spot(int x, int y, int z) implements Serializable {
         double distance(Spot o) {
             return Math.hypot(x - o.x, z - o.z);
         }
     }
 
     /** A ropeway tower: where it stands, and how far above the ground it holds the rope. */
-    public record Tower(Spot foot, int height) {
+    public record Tower(Spot foot, int height) implements Serializable {
         int top() {
             return foot.y + height;
         }
@@ -58,7 +60,7 @@ public final class IslandSites {
      * @param ropeway   from the yard over the pass to the quay
      */
     public record Settlement(Spot gate, Spot yard, Spot hoist, Spot quay, Spot mooring, Spot pass,
-                             float buildable, float shelter, List<Spot> road, List<Tower> ropeway) {
+                             float buildable, float shelter, List<Spot> road, List<Tower> ropeway) implements Serializable {
     }
 
     /** The town's plot, in blocks along the lip and back from it. */
@@ -119,7 +121,7 @@ public final class IslandSites {
 
     /** The settlement on the island with this seed, worked out on first use. */
     public static Settlement forSeed(long seed) {
-        return BY_SEED.computeIfAbsent(seed, IslandSites::find);
+        return BY_SEED.computeIfAbsent(seed, s -> Kept.of("site", s, Settlement.class, () -> find(s), IslandSites.class));
     }
 
     /** Whether a stream or a lake stands within a few blocks of height y at a column: for maps. */

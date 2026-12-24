@@ -36,6 +36,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 
 | Changed | Run (`./gradlew test` with) |
 |---|---|
+| what is kept in files between starts (`Kept`, `CodePrint`, `KeptWalks`), or a new field in what a town is made of | `--tests '*Kept*Test' --tests '*CodePrintTest'` (~1 min) |
 | `console`, `core` | `--tests '*.console.*'`, and `--tests '*.play.*'` for what a player does with their hands |
 | worlds and what is saved (`Worlds`, `Start`, `WorldSaver`, `PlayMode`) | `--tests '*WorldsTest' --tests '*PlayModeTest' --tests '*BelowSavedTest'` (~5 s), and `worldsRun` |
 | the first minutes, dying for good (`Opening`, `Fitter`, `Fate`) | `--tests '*FateTest' --tests '*OpeningTest'` (~20 s), and `openingRun` with the ways it touches |
@@ -44,7 +45,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest'` (~1 s), and `--tests '*LifeTest'` for whoever sits, pushes or works |
 | `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
 | `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s) |
-| `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town |
+| `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town, `--tests '*CallsTest'` of its animals, `--tests '*HandlingTest'` of a player's things, `--tests '*PowersTest'` of rubble |
 | `item`, `play` | `--tests '*.item.*' --tests '*.play.*'` (~30 s, most of it `TownTest`) |
 | `build` | `--tests '*.build.*' --tests '*PlayTest'`, and `captureViews -Ponly=base-` for how it stands on real rock |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
@@ -287,7 +288,7 @@ trunk in the forest), `hollow-inside` (down the hollow, past its shelves of fung
 place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person; `hands-dark` and `hands-lamp`: a cave without a lantern and with one; `hands-rope`: a rope tied to a peg, over an edge). `cold-*` are somebody cold on a ledge in the Cloud Floor's deck, and wet (`-before`: face to face), and `mend-*` what mends and how it looks at work. `book-*` are the knowledge book (`BookScenes`): empty, a beginner's after the town's ledger (`book-copied-*`), after a few trips, with everything in it, creatures of an upper and a deep layer, with the pen at work, crossed out, and somebody reading, from behind. `base-*` build a base in a hollow of the Forest Depths with real clicks, step by step (named alone, one builds what comes before it first; the log says when a click built nothing). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
 (the Wind Door also shut, and down the tide house's shaft), `place-LAYER-KIND` at a spread of abandoned places and `place-LAYER-dead` at a body, each the one nearest the
 middle of its layer, from wherever it can be seen (`PlaceViews`); with `-outside`, at the mouth of the hollow it is in, as somebody who comes by sees it. A view says so when the seed has none of what it is after. `meet-*` are little scenes, played out before the picture is taken
-(`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, hurt (`meet-hurt`, `-limping`, `-cracked`, `-heat`), dead and made again (`meet-relic`, `-falling`, `-body`, `-waking`, `-made`, `-taking`), before the leader (`meet-leader`, `-eating`, `-swallows`), at the hall's store, with the smuggler (`meet-smuggler`, `-wares`) and their contact (`meet-friend`), in the delvers' house (`meet-begin` is where a new game starts, `-house`, `-ledger`, `-writing`, `-notices-*`, `-glows`, `-glow-blue`, `-fire`, `-arch`), and a house broken, half put back, being worked at and whole again. The last four are one story,
+(`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, hurt (`meet-hurt`, `-limping`, `-cracked`, `-heat`), dead and made again (`meet-relic`, `-falling`, `-body`, `-waking`, `-made`, `-taking`), before the leader (`meet-leader`, `-eating`, `-swallows`), at the hall's store, with the smuggler (`meet-smuggler`, `-wares`) and their contact (`meet-friend`), in the delvers' house (`meet-begin` is where a new game starts, `-house`, `-ledger`, `-writing`, `-notices-*`, `-glows`, `-glow-blue`, `-fire`, `-arch`), at the door of a house (`meet-door`, `-door-opened`, `-door-within`), and a house broken, half put back, being worked at and whole again. The last four are one story,
 told in order when named together (`-Ponly=meet-broken,meet-mending,meet-workers,meet-mended`); one named alone breaks the house first. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
 `player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's figure
@@ -325,8 +326,10 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 in a hidden window at a fixed 30 frames a second of game time, however slowly each frame is
 drawn, so a clip comes out the same every run. The player's keys come from the script, and a
 film camera circles the player in third person (or, for a clip at a fixed place, films through their eyes; `third-person` with the game's own camera behind them). It waits for the terrain to load before the
-first frame.
+first frame. It has the game's sound, worked out frame by frame like the picture; `build/clips/NAME/sounds.txt` says when each began, `playing.txt` what plays all along.
 
+- `sound-powder` (a keg is lit in a meadow, 14 s), `sound-farm` (a farm by day, 20 s; its animals are silent until they are recorded), `sound-things` (six things taken up and let fall, coins, the bag, 19 s), `sound-trade`
+  (bought and sold at the smith's, 13 s): to listen to (`core/SoundClips`).
 - `raft-ride`: standing on one of Oceania's floating logs as it rides the swell (14 s).
 - `raft-walk`: walking, jumping, turning, running back and stepping towards the edge on a log
   (18 s).
@@ -339,7 +342,7 @@ first frame.
 - `cold-run` (the same way run warm, then freezing) and `mending` (Mending Thread, seven times as fast as it is, then Mending Hands), each also through their own eyes with `-eyes`: `core/ColdClips`.
 - `night-torch` (a torch carried through the Forest Depths without a moon, thrown, and picked up again), `night-town` (over the square with a lantern at 22), `nightfall` (18:12 to 22:42 over the town in fourteen seconds):
   light that moves, from `core/NightClips`.
-- `move-walk`, `move-jump`, `move-climb`, `move-fly`, `move-land`, `move-swim`: how the player's body moves, from beside them (`core/MoveClips`): walking, running, stopping and turning;
+- `move-walk`, `move-jump`, `move-climb`, `move-fly`, `move-land`, `move-swim`, `move-roll` (crouching, a roll, and three in a row, the third a stumble): how the player's body moves, from beside them (`core/MoveClips`): walking, running, stopping and turning;
   jumps and landings from different heights; a rope and a wall; hovering, flying, banking, diving and stopping; coming down out of flight onto their feet; and swimming (9 to 23 s). Look at the frames in sequence, not only at the film.
 - `wild-goats`, `wild-terns`, `wild-snuffer`, `wild-pack`, `wild-ox`, `wild-cat`, `wild-stump`, `wild-follower`, `wild-fight`: meeting each of them, from behind the player (`core/WildClips`): how it moves, how it hunts, a lamp covered and uncovered before the stump, a follower stopped with meat, and a fight with one (10 to 23 s).
 - `book`: the knowledge book taken out, leafed through, written in and put away, by the mouse on what is on the page (15 s).

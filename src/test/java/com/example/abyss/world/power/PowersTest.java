@@ -8,6 +8,9 @@ import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -57,6 +60,60 @@ class PowersTest {
             }
         }
         return n;
+    }
+
+    /** The bang first and once, where it is; then each piece as it hits, on the ground and not in the air, and no more than ears can follow. */
+    @Test
+    void aBlastAndItsRubbleAreHeardWhereAndWhenTheyHappen() {
+        make(-10, VoxelType.STONE);
+        List<Crash.What> told = new ArrayList<>();
+        List<Integer> lands = new ArrayList<>();
+        int[] tick = new int[1];
+        powers.setCrash((what, type, x, y, z, big) -> {
+            told.add(what);
+            assertTrue(big > 0 && big <= 1, what + " " + big);
+            if (what == Crash.What.BLAST) {
+                assertTrue(Math.hypot(x - 0.5, z - 0.5) < 2 && Math.abs(y - floor) < 3);
+            } else if (what == Crash.What.LANDS) {
+                lands.add(tick[0]);
+                assertTrue(y < floor + 3, "it lands in the air, " + (y - floor) + " up");
+            }
+        });
+        assertTrue(down(Powers.Power.BLAST));
+        assertEquals(List.of(Crash.What.BLAST), told);
+        for (; tick[0] < 60 * 20; tick[0]++) {
+            powers.tick(1 / 60f);
+        }
+        assertEquals(1, told.stream().filter(w -> w == Crash.What.BLAST).count());
+        assertTrue(lands.size() > 10 && told.contains(Crash.What.PATTERS), told::toString);
+        assertTrue(lands.getFirst() > 3, "nothing comes down as it goes up");
+        for (int i = 25; i < lands.size(); i++) {
+            assertTrue(lands.get(i) - lands.get(i - 25) >= 55, "over 25 a second");
+        }
+        int over = lands.getLast();
+        assertTrue(over < 60 * 15, "still coming down after " + over / 60 + " s");
+    }
+
+    @Test
+    void theOtherPowersAreHeardToo() {
+        make(-10, VoxelType.STONE);
+        List<Crash.What> told = new ArrayList<>();
+        powers.setCrash((what, type, x, y, z, big) -> told.add(what));
+        assertTrue(down(Powers.Power.CUT));
+        assertEquals(Crash.What.SPLITS, told.getFirst());
+        make(-10, VoxelType.STONE);
+        powers.setCrash((what, type, x, y, z, big) -> told.add(what));
+        told.clear();
+        assertTrue(down(Powers.Power.DISSOLVE));
+        assertEquals(Crash.What.CRUMBLES, told.getFirst());
+        make(-10, VoxelType.STONE);
+        powers.setCrash((what, type, x, y, z, big) -> told.add(what));
+        told.clear();
+        assertTrue(down(Powers.Power.LIFT));
+        assertEquals(Crash.What.TEARS, told.getFirst());
+        powers.hold(8.5f, floor + 3, 0.5f, 0, 0, 1);
+        assertTrue(powers.use(Powers.Power.LIFT, 8.5f, floor + 3, 0.5f, 0, 0, 1, floor));
+        assertTrue(told.contains(Crash.What.SET_DOWN), told::toString);
     }
 
     @Test

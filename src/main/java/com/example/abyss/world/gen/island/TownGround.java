@@ -8,6 +8,7 @@ import com.example.abyss.world.gen.island.TownPlan.Plot;
 import com.example.abyss.world.gen.island.TownPlan.Street;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -21,7 +22,7 @@ import java.util.List;
  * <p>
  * Read-only once made.
  */
-final class TownGround {
+final class TownGround implements Serializable {
 
     static final short NONE = Short.MIN_VALUE;
 
@@ -56,7 +57,7 @@ final class TownGround {
     private static final int CLEAR = 4;
 
     /** A building as it stands: its floor is the block its door opens at, a little off the plan's where the street is. */
-    record Site(Plot plot, int floor, int rise, Model model, boolean mirrored) {
+    record Site(Plot plot, int floor, int rise, Model model, boolean mirrored) implements Serializable {
     }
 
     final int x0;
@@ -92,8 +93,9 @@ final class TownGround {
     /** What stands under those that are {@link #RAISED}, each as a site of its own. */
     final List<Site> legs = new ArrayList<>();
 
-    private final IslandShape shape;
-    private final IslandWater.Hydrology water;
+    /** Only for the making: not there in one that comes out of a file ({@link com.example.abyss.world.gen.Kept}). */
+    private final transient IslandShape shape;
+    private final transient IslandWater.Hydrology water;
     private final int salt;
     private float[] height;
     /** The highest the ground may be where the crates of the ropeway come out of the station; null without one. */

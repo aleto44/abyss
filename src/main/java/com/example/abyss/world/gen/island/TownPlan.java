@@ -1,10 +1,12 @@
 package com.example.abyss.world.gen.island;
 
+import com.example.abyss.world.gen.Kept;
 import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.island.IslandSites.Settlement;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 import com.example.abyss.world.gen.island.IslandSites.Tower;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,7 +66,10 @@ public final class TownPlan {
     }
 
     /** A street's middle line, a few blocks between points; y is the ground there. */
-    public record Street(String name, int width, List<Spot> path) {
+    public record Street(String name, int width, List<Spot> path) implements Serializable {
+        public Street {
+            path = List.copyOf(path); // a view of another list can't be kept in a file
+        }
     }
 
     /**
@@ -75,7 +80,7 @@ public final class TownPlan {
      * @param faceX with faceZ, the direction the door looks in
      */
     public record Plot(Kind kind, Age age, int x, int z, int width, int depth, int floor, int low, int high,
-                       int faceX, int faceZ) {
+                       int faceX, int faceZ) implements Serializable {
         double middleX() {
             return x + width / 2.0;
         }
@@ -98,10 +103,10 @@ public final class TownPlan {
      * @param rope what holds the ropeway up from here to the pass: the end of the station's roof first, the tower on
      *             the pass last (as high as the higher of the two sides needs it); empty if there is none
      */
-    public record Place(List<Street> streets, List<Plot> plots, List<Tower> rope) {
+    public record Place(List<Street> streets, List<Plot> plots, List<Tower> rope) implements Serializable {
     }
 
-    public record Plan(Settlement site, Place town, Place port) {
+    public record Plan(Settlement site, Place town, Place port) implements Serializable {
     }
 
     /** Between lanes, along High Street. */
@@ -124,7 +129,7 @@ public final class TownPlan {
 
     /** The plan for the island with this seed, worked out on first use. */
     public static Plan forSeed(long seed) {
-        return BY_SEED.computeIfAbsent(seed, s -> plan(s, IslandSites.forSeed(s)));
+        return BY_SEED.computeIfAbsent(seed, s -> Kept.of("plan", s, Plan.class, () -> plan(s, IslandSites.forSeed(s)), TownPlan.class));
     }
 
     /** Works a plan out afresh. */
@@ -135,7 +140,7 @@ public final class TownPlan {
     }
 
     private static Place done(Layout l, List<Tower> rope) {
-        return new Place(List.copyOf(l.streets), List.copyOf(l.plots), rope);
+        return new Place(List.copyOf(l.streets), List.copyOf(l.plots), List.copyOf(rope));
     }
 
     /** How high the rope runs through a station, over its floor, and how high the tower on the pass may hold it. */

@@ -14,6 +14,9 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Measures every placeholder: nobody listens to them here, but how loud they are, whether they click and how alike they are can be told. */
 class PlaceholdersTest {
 
+    /** All but those that are silent until there is a file. */
+    private static final List<Sound> MADE = java.util.Arrays.stream(Sound.values()).filter(s -> s.recipe != null).toList();
+
     private static List<Pcm> all;
 
     // Not where it is declared: threads that make them would wait for this class, and it for them.
@@ -29,7 +32,7 @@ class PlaceholdersTest {
     @Test
     void noneGoesOverTheTopAndAllAreAboutAsLoud() {
         List<String> wrong = new ArrayList<>();
-        for (Sound s : Sound.values()) {
+        for (Sound s : MADE) {
             int peak = 0;
             for (short v : of(s).samples()) {
                 peak = Math.max(peak, Math.abs(v));
@@ -47,7 +50,7 @@ class PlaceholdersTest {
     @Test
     void loopsHaveNoSeam() {
         List<String> wrong = new ArrayList<>();
-        for (Sound s : Sound.values()) {
+        for (Sound s : MADE) {
             if (!s.loops) {
                 continue;
             }
@@ -67,7 +70,7 @@ class PlaceholdersTest {
 
     @Test
     void whatHappensOnceStartsAndEndsInSilence() {
-        for (Sound s : Sound.values()) {
+        for (Sound s : MADE) {
             if (!s.loops) {
                 short[] x = of(s).samples();
                 assertTrue(Math.abs(x[0]) < 1600, s.file() + " starts at " + x[0]);
@@ -80,7 +83,7 @@ class PlaceholdersTest {
     @Test
     void noneIsHarsh() {
         List<String> wrong = new ArrayList<>();
-        for (Sound s : Sound.values()) {
+        for (Sound s : MADE) {
             float[] bands = bands(of(s));
             float high = bands[bands.length - 1];
             if (high > 0.35f) {
@@ -94,10 +97,10 @@ class PlaceholdersTest {
     @Test
     void theyDifferFromEachOther() {
         List<String> alike = new ArrayList<>();
-        List<float[]> pitches = all.parallelStream().map(PlaceholdersTest::bands).toList();
-        List<float[]> shapes = all.parallelStream().map(PlaceholdersTest::shape).toList();
-        for (Sound a : Sound.values()) {
-            for (Sound b : Sound.values()) {
+        List<float[]> pitches = all.parallelStream().map(p -> p == null ? null : bands(p)).toList();
+        List<float[]> shapes = all.parallelStream().map(p -> p == null ? null : shape(p)).toList();
+        for (Sound a : MADE) {
+            for (Sound b : MADE) {
                 if (a.ordinal() < b.ordinal() && a.loops == b.loops && a.secs == b.secs) {
                     double d = distance(pitches.get(a.ordinal()), pitches.get(b.ordinal())) + distance(shapes.get(a.ordinal()), shapes.get(b.ordinal()));
                     if (d < 0.06) {

@@ -4,8 +4,10 @@ import com.example.abyss.sound.Placeholders.Recipe;
 
 import java.util.Locale;
 
+import static com.example.abyss.sound.Placeholders.after;
 import static com.example.abyss.sound.Placeholders.air;
 import static com.example.abyss.sound.Placeholders.all;
+import static com.example.abyss.sound.Placeholders.breath;
 import static com.example.abyss.sound.Placeholders.bursts;
 import static com.example.abyss.sound.Placeholders.hit;
 import static com.example.abyss.sound.Placeholders.hum;
@@ -15,7 +17,7 @@ import static com.example.abyss.sound.Placeholders.stroke;
 import static com.example.abyss.sound.Placeholders.turning;
 
 /**
- * Every sound in the game. All of them are placeholders so far.
+ * Every sound in the game. All of them are placeholders so far, or silent until there is a file: voices, of people and of the surface's animals.
  * <p>
  * <b>To replace one</b>, name a file after it ({@link #file}: {@code BED_THROAT} is {@code bed-throat}), {@code .wav} or
  * {@code .ogg}, and put it in {@code src/main/resources/sounds}, or, to try it out without building, in {@code .abyss/sounds} in the
@@ -25,7 +27,7 @@ import static com.example.abyss.sound.Placeholders.turning;
 public enum Sound {
 
     // ---- The background of each layer: heard everywhere in it, from nowhere in particular.
-    BED_SURFACE(bed(0.30f), all(air(300, 1200, 0.5f, 0.17), notes(9, 2000, 2900, 1.25, 0.12, 0.35f))),
+    BED_SURFACE(bed(0.13f), all(air(300, 1200, 0.5f, 0.17), air(150, 500, 0.3f, 0.08))),
     BED_EDGE(bed(0.30f), all(air(150, 700, 0.6f, 0.17), hum(0.25f, 110), notes(4, 700, 950, 0.8, 0.5, 0.3f))),
     BED_FOREST(bed(0.32f), all(air(400, 2400, 0.35f, 0.25), hum(0.25f, 147), notes(14, 300, 500, 0.9, 0.08, 0.5f))),
     BED_GARDENS(bed(0.28f), all(air(700, 2400, 0.15f, 0.17), hum(0.5f, 196, 294), notes(10, 1100, 1700, 0.9, 0.35, 0.25f))),
@@ -48,7 +50,7 @@ public enum Sound {
     BED_NIGHT_BELOW(bed(0.22f), all(air(70, 240, 0.35f, 0.08), notes(4, 240, 330, 0.7, 0.9, 0.5f))),
 
     // ---- The air.
-    WIND(bed(0.42f), all(air(220, 900, 0.8f, 0.25), air(700, 1500, 0.15f, 0.42))),
+    WIND(bed(0.15f), all(air(160, 600, 0.9f, 0.08), air(250, 800, 0.4f, 0.25))),
     BREATH_OUT(bed(0.60f), all(air(110, 480, 0.9f, 0.17), hum(0.2f, 87))),
     BREATH_IN(bed(0.55f), all(air(250, 1000, 0.7f, 0.17), hum(0.3f, 156))),
     BREATH_WARNING(bed(0.45f), turning(1.5, 62, 0.9, 60, 180, 0.25f)),
@@ -105,6 +107,73 @@ public enum Sound {
     /** A blow on a block that holds. */
     STRIKE(event(0.2, 0.45f, 32), hit(240, 900, 3200, 0.5f, 0.025)),
 
+    // ---- What powers and powder do to the world, and the rubble of it.
+    /** Near by the crack and the pieces; what is heard a long way off is only the roll of it. */
+    BLAST(event(1.8, 0.80f, 240), all(hit(52, 40, 1400, 1, 0.13), breath(700, 4200, 0.001, 0.04, 0.8f), after(0.15, 0.25f, bursts(26, 500, 2600, 0.03, 0.6f)))),
+    BLAST_ROLLS(event(5, 0.75f, 1200), all(breath(32, 200, 0.05, 0.55, 1), after(0.7, 0.55f, breath(40, 260, 0.2, 0.5, 1)), after(1.8, 0.3f, breath(35, 170, 0.35, 0.7, 1)))),
+    FUSE(from(0.26f, 2, 20), all(air(1700, 3000, 0.25f, 13), bursts(48, 700, 2000, 0.02, 1))),
+    ROCK_SPLITS(event(1.2, 0.75f, 130), all(hit(170, 500, 3200, 1, 0.03), after(0.06, 0.45f, breath(180, 1500, 0.2, 0.2, 1)), bursts(14, 400, 2400, 0.03, 0.4f))),
+    ROCK_CRUMBLES(event(2.6, 0.35f, 28), all(breath(500, 2800, 0.5, 0.6, 0.7f), bursts(70, 900, 3000, 0.014, 0.5f))),
+    ROCK_TEARS(event(1.3, 0.70f, 70), all(hit(62, 80, 700, 0.8f, 0.14), turning(9, 95, 0.8, 150, 1000, 0.6f))),
+    ROCK_SET_DOWN(event(0.9, 0.70f, 64), all(hit(48, 60, 500, 0.8f, 0.12), breath(300, 1600, 0.02, 0.1, 0.5f))),
+    GROWTH_HURRIES(event(2.4, 0.38f, 32), all(turning(4, 170, 1.3, 200, 900, 0.3f), bursts(34, 700, 2600, 0.04, 0.5f))),
+    ROCK_LANDS(event(0.6, 0.70f, 90), all(hit(90, 250, 2200, 0.9f, 0.055), bursts(5, 700, 2400, 0.03, 0.4f))),
+    EARTH_LANDS(event(0.4, 0.45f, 40), hit(60, 90, 520, 0.9f, 0.06)),
+    TIMBER_LANDS(event(0.55, 0.55f, 64), all(hit(180, 300, 1500, 0.4f, 0.045), after(0.13, 0.5f, hit(290, 400, 1700, 0.3f, 0.03)))),
+    ROCK_PLUNGES(event(1.4, 0.70f, 76), all(hit(55, 60, 500, 0.7f, 0.1), breath(300, 2200, 0.03, 0.2, 0.8f), notes(10, 160, 420, 1.5, 0.09, 0.5f))),
+    /** Chips that rattle down. */
+    PATTER(event(0.5, 0.26f, 22), bursts(16, 1000, 3000, 0.03, 0.8f)),
+    /** A piece as big as a chair goes by in the air. */
+    ROCK_WHIRRS(from(0.40f, 3, 34), s -> s.swell(s.noise(220, 1100), 7, 0.7f)),
+
+    // ---- What is handled, by what it is made of: taken up, and dropped or laid down ({@link Matter}).
+    TAKE_METAL(take(), all(ring(0.028, 1350, 2240), hit(500, 900, 3000, 0.4f, 0.01))),
+    TAKE_WOOD(take(), hit(330, 400, 1500, 0.4f, 0.02)),
+    TAKE_CLOTH(take(), breath(500, 2600, 0.06, 0.05, 1)),
+    TAKE_STONE(take(), all(hit(215, 700, 2400, 0.8f, 0.012), after(0.05, 0.6f, breath(900, 2600, 0.03, 0.04, 1)))),
+    TAKE_CLAY(take(), ring(0.03, 1050, 1720)),
+    TAKE_PAPER(take(), bursts(6, 1100, 2700, 0.035, 0.8f)),
+    TAKE_SOFT(take(), hit(120, 150, 700, 0.6f, 0.03)),
+    TAKE_BONE(take(), all(hit(640, 700, 2400, 0.3f, 0.013), after(0.07, 0.5f, hit(820, 800, 2400, 0.3f, 0.01)))),
+    DROP_METAL(drop(), all(ring(0.055, 860, 1390, 2310), after(0.14, 0.45f, ring(0.04, 980, 1580)), after(0.23, 0.2f, ring(0.03, 1120, 1720)))),
+    DROP_WOOD(drop(), all(hit(230, 300, 1300, 0.4f, 0.035), after(0.11, 0.4f, hit(300, 400, 1500, 0.3f, 0.025)))),
+    DROP_CLOTH(drop(), all(hit(85, 110, 520, 0.9f, 0.04), breath(400, 1700, 0.02, 0.05, 0.4f))),
+    DROP_STONE(drop(), all(hit(165, 600, 2600, 0.8f, 0.028), after(0.12, 0.4f, hit(210, 700, 2600, 0.8f, 0.02)))),
+    DROP_CLAY(drop(), all(ring(0.045, 740, 1210), hit(210, 400, 1600, 0.4f, 0.02), after(0.12, 0.35f, ring(0.03, 820, 1340)))),
+    DROP_PAPER(drop(), all(hit(150, 300, 1300, 0.8f, 0.02), bursts(7, 1400, 3800, 0.03, 0.4f))),
+    DROP_SOFT(drop(), hit(68, 100, 620, 1, 0.045)),
+    DROP_BONE(drop(), all(hit(520, 600, 2200, 0.3f, 0.018), after(0.1, 0.6f, hit(640, 700, 2200, 0.3f, 0.014)), after(0.17, 0.35f, hit(700, 700, 2200, 0.3f, 0.012)))),
+    /** What two people carry, on top of what it is made of. */
+    HEAVY_LANDS(event(0.6, 0.65f, 60), hit(47, 60, 380, 0.7f, 0.09)),
+    PLOP(event(0.45, 0.35f, 20), all(notes(3, 260, 520, 1.7, 0.09, 0.8f), breath(500, 2200, 0.01, 0.05, 0.5f))),
+    BAG_OPENS(event(0.7, 0.24f, 8), all(ring(0.02, 1650, 2500), after(0.08, 0.8f, breath(250, 1500, 0.12, 0.12, 1)))),
+    BAG_RUSTLES(event(0.4, 0.20f, 6), all(breath(300, 1700, 0.09, 0.07, 0.8f), bursts(5, 900, 2800, 0.03, 0.4f))),
+    HOOK_ON(event(0.16, 0.22f, 9), all(ring(0.016, 2350, 3240), after(0.05, 0.5f, ring(0.012, 2600, 3500)))),
+    WEAR(event(0.9, 0.24f, 8), all(breath(260, 1500, 0.2, 0.12, 1), after(0.35, 0.7f, breath(350, 1900, 0.12, 0.1, 1)))),
+    LID(event(0.8, 0.34f, 18), all(turning(9, 310, 1.15, 400, 1300, 0.25f), after(0.55, 1.4f, hit(150, 250, 1100, 0.5f, 0.04)))),
+    PAGE(event(0.45, 0.20f, 6), all(breath(800, 2500, 0.2, 0.04, 0.9f), after(0.24, 0.5f, hit(260, 500, 1800, 0.9f, 0.015)))),
+
+    // ---- Artifacts at work.
+    ROPE_RUNS(event(1.6, 0.34f, 24), all(breath(400, 2000, 0.1, 0.45, 0.8f), bursts(16, 200, 1100, 0.04, 0.6f))),
+    PEG_DRIVEN(event(0.45, 0.60f, 64), all(ring(0.06, 1850, 2790), hit(240, 700, 2600, 0.5f, 0.02))),
+    NAIL_HOLDS(event(1.8, 0.50f, 44), all(ring(0.35, 220, 331, 523), hit(70, 90, 600, 0.6f, 0.08))),
+    DOOR_THROUGH(event(0.8, 0.36f, 14), all(breath(90, 700, 0.22, 0.07, 1), after(0.24, 0.8f, hit(74, 80, 400, 0.4f, 0.06)))),
+    /** All there is to hear is drawn in, and is gone. */
+    QUIET_OPENS(event(1, 0.30f, 10), all(breath(200, 2000, 0.5, 0.05, 1), s -> Synth.scaled(s.fade(s.tone(620), 0.5, 0.05), 0.25f))),
+    QUIET_SHUTS(event(0.2, 0.28f, 10), hit(410, 300, 1200, 0.3f, 0.02)),
+    BUCKET_POURED(event(1.4, 0.42f, 26), all(breath(400, 2000, 0.1, 0.3, 0.7f), notes(14, 260, 700, 1.7, 0.09, 0.6f))),
+    /** Water that falls up. */
+    WATER_RISES(from(0.32f, 2.5f, 32), all(air(500, 1900, 0.2f, 0.5), notes(70, 240, 620, 1.9, 0.1, 0.5f))),
+    SWARMS(event(1, 0.42f, 24), all(s -> Synth.scaled(s.fade(shaken(s, 172, 43, 0.8f), 0.12, 0.35), 0.5f), breath(900, 3200, 0.12, 0.35, 0.5f))),
+    MIST_GATHERS(event(1.5, 0.22f, 10), breath(250, 1100, 0.6, 0.3, 1)),
+    MEMBRANE_FILLS(event(0.45, 0.36f, 20), all(hit(125, 180, 1300, 0.9f, 0.04), after(0.08, 0.4f, bursts(6, 200, 1000, 0.04, 0.8f)))),
+    SUCKERS(event(0.18, 0.20f, 8), notes(2, 300, 460, 1.8, 0.05, 1)),
+    /** Something settles in, for good: two beats, and what is soft moving. */
+    GROWS_IN(event(1.6, 0.34f, 8), all(hit(54, 60, 240, 0.4f, 0.07), after(0.22, 0.7f, hit(48, 60, 220, 0.4f, 0.07)), after(0.85, 0.8f, hit(54, 60, 240, 0.4f, 0.07)), after(1.07, 0.55f, hit(48, 60, 220, 0.4f, 0.07)), breath(150, 700, 0.4, 0.3, 0.3f))),
+
+    // ---- Money, however much: put down once. It is heard often, so it is short and says nothing more.
+    COINS(event(0.22, 0.20f, 10), all(hit(210, 250, 900, 0.3f, 0.025), s -> Synth.scaled(ring(0.022, 1480, 2310).make(s), 0.4f))),
+
     // ---- Light, and what gives it.
     FIRE(from(0.30f, 2, 18), all(air(140, 600, 0.25f, 0.6), bursts(46, 900, 3200, 0.018, 0.8f))),
     TORCH(from(0.16f, 1.5f, 14), all(air(180, 700, 0.5f, 2.4), bursts(14, 1200, 3000, 0.015, 0.5f))),
@@ -142,10 +211,14 @@ public enum Sound {
         return out;
     })),
     TOWN_SNORE(event(1.3, 0.13f, 9), s -> s.fade(s.noise(90, 340), 0.5, 0.35)),
-    TOWN_MURMUR(from(0.35f, 14, 110), all(air(250, 800, 0.35f, 0.42), notes(44, 170, 330, 0.9, 0.24, 0.5f))),
-    TOWN_VOICE(event(0.6, 0.30f, 22), notes(4, 180, 300, 0.85, 0.13, 1)),
+    // People are silent until they are recorded: made of tones, nobody knew them for people.
+    TOWN_MURMUR(from(0.35f, 14, 110)),
+    TOWN_VOICE(event(0.6, 0.30f, 22)),
     TOWN_STEP(event(0.15, 0.16f, 14), hit(120, 300, 1200, 0.4f, 0.02)),
-    TOWN_HAMMER(event(0.35, 0.50f, 80), ring(0.05, 940, 1410)),
+    /** A door on its hinges, and falling to. */
+    DOOR_OPENS(event(0.5, 0.26f, 22), all(hit(330, 500, 1700, 0.3f, 0.015), s -> Synth.scaled(turning(7, 240, 1.35, 350, 1100, 0.2f).make(s), 0.45f))),
+    DOOR_SHUTS(event(0.35, 0.34f, 30), all(hit(120, 200, 1100, 0.6f, 0.05), hit(420, 900, 2400, 0.25f, 0.012))),
+    TOWN_HAMMER(event(0.35, 0.22f, 80), ring(0.05, 940, 1410)),
     TOWN_SAW(event(0.5, 0.30f, 45), stroke(900, 2600)),
     TOWN_CHOP(event(0.3, 0.50f, 80), hit(170, 400, 1800, 0.6f, 0.04)),
     TOWN_SCRAPE(event(0.45, 0.20f, 24), stroke(1100, 2200)),
@@ -202,6 +275,19 @@ public enum Sound {
     /** Far off, and only when it has found where somebody walked. */
     FOLLOWER_CALL(event(3, 0.60f, 240), all(s -> s.fade(shaken(s, 233, 3.1, 0.25f), 0.9, 0.9), s -> Synth.scaled(s.fade(shaken(s, 247, 2.7, 0.25f), 1.1, 0.8), 0.6f))),
     FOLLOWER_EATS(event(0.8, 0.45f, 26), all(bursts(8, 200, 1400, 0.05, 0.9f), notes(4, 120, 240, 1.3, 0.08, 0.6f))),
+    // The animals of the surface, which nothing below minds either. They are silent until they are recorded: made of tones,
+    // nobody knew what they were, and they got on the nerves.
+    SHEEP_BLEATS(event(0.9, 0.40f, 60)),
+    HEN_CLUCKS(event(0.7, 0.20f, 24)),
+    HEN_SQUAWKS(event(0.8, 0.36f, 44)),
+    DOG_BARKS(event(0.3, 0.45f, 120)),
+    CAT_MEOWS(event(0.8, 0.26f, 30)),
+    CAT_HISSES(event(0.6, 0.30f, 14)),
+    GULL_CRIES(event(1.6, 0.36f, 150)),
+    SWALLOW_TWITTERS(event(0.7, 0.18f, 46)),
+    BONEDROPPER_CALLS(event(1.7, 0.36f, 260)),
+    /** Off the ground in a hurry. */
+    WINGS_CLAP(event(0.8, 0.28f, 26)),
     GLIM_SHUTS(event(0.12, 0.25f, 14), hit(1900, 2200, 4200, 0.3f, 0.01)),
     HURT_SMALL(event(0.4, 0.45f, 30), s -> s.fade(shaken(s, 640, 24, 0.5f), 0.02, 0.1)),
     THUD(event(0.6, 0.70f, 60), hit(52, 70, 700, 0.8f, 0.12));
@@ -219,7 +305,13 @@ public enum Sound {
     final float fade;
     /** Seconds its placeholder lasts, and how that is made. */
     final double secs;
+    /** How its placeholder is made, or null: then it is silent until there is a file. */
     final Recipe recipe;
+
+    /** Silent until there is a file: for what can't be made so that anyone knows it. */
+    Sound(Shape as) {
+        this(as, null);
+    }
 
     Sound(Shape as, Recipe recipe) {
         loops = as.loops;
@@ -267,6 +359,16 @@ public enum Sound {
         return event(0.22, 0.26f, 14);
     }
 
+    /** Something small in a hand, heard about as far as a soft step. */
+    private static Shape take() {
+        return event(0.25, 0.22f, 7);
+    }
+
+    /** As it is let fall from as high as a hand; laid down it is a quarter as loud. */
+    private static Shape drop() {
+        return event(0.45, 0.50f, 40);
+    }
+
     private static Shape dig() {
         return event(0.4, 0.60f, 40);
     }
@@ -288,6 +390,11 @@ public enum Sound {
             }
         }
         return null;
+    }
+
+    /** How far off it can still be heard when it is so loud, in blocks. */
+    public float carries(float loud) {
+        return far * Math.min(1, loud);
     }
 
     /** How much of it is left at a distance, 1 to 0. */

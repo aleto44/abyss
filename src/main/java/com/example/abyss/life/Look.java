@@ -235,6 +235,11 @@ final class Look {
     private Sculpt q;
 
     Figure finish() {
+        return finish(false);
+    }
+
+    /** @param helped whether other threads may help, see {@link Figure} */
+    Figure finish(boolean helped) {
         if (throned) {
             return Leader.figure();
         }
@@ -284,7 +289,7 @@ final class Look {
             q.joint(p[0], p[1], p[2]);
             held(h);
         }
-        return q.finish(CUBE);
+        return new Figure(q, CUBE, helped);
     }
 
     /** One thing by itself, as somebody of the usual build would have it, turning about a point. */

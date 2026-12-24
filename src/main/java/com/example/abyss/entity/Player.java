@@ -17,6 +17,10 @@ import com.example.abyss.world.air.Air;
  * ({@link #ground}): it stands on them and rides them ({@link Riding}), and is pushed out of
  * their sides.
  * <p>
+ * Ctrl on the ground crouches ({@link #low}): lower, slower and hardly heard, and it stays down for as long as there is no room
+ * to stand up in. {@link PlayerInput#roll} throws it into a roll the way it goes ({@link #rolling}): nothing that is swung,
+ * thrown or snapped at it touches it for the first part of that ({@link #untouchable}).
+ * <p>
  * Walking, the body also keeps a stride ({@link #stridePhase}) that advances with the ground it
  * covers: the camera bobs with it ({@link #bobUp}, {@link #bobSide}) and a third-person figure
  * swings its limbs with it. A hard landing dips the eyes and lets them spring back.
@@ -26,6 +30,29 @@ public final class Player extends Body {
     public static final double HALF_WIDTH = 0.3;
     public static final double HEIGHT = 1.8;
     public static final double EYE_HEIGHT = 1.62;
+    /** The same, crouched or rolled up: it goes under what is five quarter blocks up. */
+    public static final double LOW_HEIGHT = 1.2;
+    static final double LOW_EYES = 1.04;
+    /** How fast they go down and get up again, per second. */
+    private static final float LOWERS = 15f;
+    /** Further down than this they go softly, whether they want to or not: under a low roof. */
+    private static final float STOOPS = 0.4f;
+
+    /** How long a roll takes, and from when to when in it nothing touches them, in seconds. */
+    static final float ROLL = 0.62f;
+    static final float SAFE_FROM = 0.03f;
+    static final float SAFE_TO = 0.36f;
+    /** How fast it carries them until it is half over, and what is left of that at its end. */
+    private static final float ROLL_SPEED = 8.4f;
+    private static final float ROLL_ENDS = 0.4f;
+    /** Another begun sooner than this after the last is one more in a row. The third of those is a stumble, slower and shorter, that keeps nothing off. */
+    static final float ROLL_REST = 0.9f;
+    static final int ROLLS = 3;
+    static final float STUMBLE = 0.85f;
+    private static final float STUMBLES = 0.5f;
+    /** The first of the two taps is a hop: so long after it they can still turn it into a roll, and come down at least this fast. */
+    private static final float HOP = 0.4f;
+    private static final float HOP_ENDS = 3f;
 
     private static final float JUMP_VELOCITY = 8.6f;
     static final float WALK_SPEED = 4.6f;
@@ -87,6 +114,24 @@ public final class Player extends Body {
     /** Whether they really ran, and whether they go softly. */
     public boolean running;
     public boolean soft;
+    /** How far down they are, 0 standing to 1 crouched. */
+    private float low;
+    private float prevLow;
+    /** Whether they are in a roll, how many seconds, which way, and whether it is only a stumble. */
+    private boolean rolling;
+    private boolean stumbles;
+    private float rolled;
+    private float prevRolled;
+    private float rollX;
+    private float rollZ;
+    /** Whether they threw themselves into one this tick: it takes breath, and is heard. */
+    public boolean tumbled;
+    /** How many in a row, and how long since the last ended, and since they jumped. */
+    private int rolls;
+    private float sinceRoll = 99;
+    private float sinceJump = 99;
+    /** Space is still down from the tap that made them roll: it is no jump. */
+    private boolean spent;
     /** The world's clock and wind, for the sea's waves and currents; null without them. */
     public Air air;
     /** Ground that moves on its own (Oceania's floating logs), to stand on and ride; null for none. */
@@ -131,9 +176,16 @@ public final class Player extends Body {
         landed = 0;
         climbing = false;
         running = false;
+        soft = false;
+        tumbled = false;
+        prevLow = low;
+        prevRolled = rolled;
         if (!beginTick(world, collides)) {
             return;
         }
+        spent &= input.jump;
+        sinceRoll += dt;
+        sinceJump += dt;
         gifts.way = Gifts.Way.FOOT;
         if (gifts.streaming) {
             // As a swarm: through whatever is in the way.
@@ -161,14 +213,24 @@ public final class Player extends Body {
         boolean feelsWater = collides && !flying;
         boolean wet = feelsWater && Swimming.find(world, air, x, y, z, HEIGHT, water);
         submerged = wet ? Swimming.submersion(water.surface, y, HEIGHT) : 0f;
-        if (submerged > 0.25f) {
+        boolean swims = submerged > 0.25f;
+        if (swims || flying || noclip) {
+            rolling = false;
+        } else if (input.roll) {
+            roll(input);
+        }
+        if (swims) {
             swim(input, dt);
+        } else if (rolling) {
+            tumble(dt);
         } else {
             applyInput(input, dt);
             if (!flying && !noclip) {
                 takeHold(world, input, dt);
             }
         }
+        // Anywhere but on their feet Ctrl is down, and not crouching.
+        crouch(world, rolling || input.descend && !swims && !flying && !noclip && gifts.way == Gifts.Way.FOOT, collides, dt);
         if (feelsWater && water.falling) {
             vy = Math.min(vy, -FALL_PUSH);
         }
@@ -193,6 +255,104 @@ public final class Player extends Body {
         face(input, dt);
     }
 
+    /** Goes down, or gets up again as far as there is room. */
+    private void crouch(World world, boolean down, boolean collides, float dt) {
+        float to = down ? 1 : 0;
+        float next = low + (to - low) * (1f - (float) Math.exp(-dt * LOWERS));
+        if (Math.abs(to - next) < 0.01f) {
+            next = to;
+        }
+        double tall = HEIGHT - next * (HEIGHT - LOW_HEIGHT);
+        if (next < low && collides && overlapsSolid(world, x - halfWidth, y + height, z - halfWidth, x + halfWidth, y + tall, z + halfWidth)) {
+            return;
+        }
+        low = next;
+        height = tall;
+    }
+
+    /** Throws them into a roll the way they are steering, or facing if they aren't: off the ground, or out of the hop they have just made. */
+    private void roll(PlayerInput input) {
+        if (rolling || gifts.leap <= 0 || !onGround && sinceJump > HOP) {
+            return;
+        }
+        rolls = sinceRoll < ROLL_REST ? rolls + 1 : 1;
+        stumbles = rolls >= ROLLS || gifts.breathless;
+        if (stumbles) {
+            rolls = 0;
+        }
+        rolling = true;
+        tumbled = true;
+        spent = true;
+        rolled = prevRolled = 0;
+        double way = Math.toRadians(facing(1));
+        if (input.forward != 0 || input.strafe != 0) {
+            way = Math.toRadians(yaw) + Math.atan2(input.strafe, input.forward);
+        }
+        rollX = (float) Math.cos(way);
+        rollZ = (float) Math.sin(way);
+        if (!onGround) {
+            vy = Math.min(vy, -HOP_ENDS);
+        }
+    }
+
+    /** One tick of a roll: they go where it takes them, and over an edge too. */
+    private void tumble(float dt) {
+        steers = false;
+        rolled += dt;
+        float through = rolled / rollLasts();
+        float speed = ROLL_SPEED * MathUtils.lerp(1, ROLL_ENDS, MathUtils.clamp(through * 2 - 1, 0, 1)) * (stumbles ? STUMBLES : 1) * gifts.pace;
+        float blend = 1f - (float) Math.exp(-dt * 25);
+        vx += (rollX * speed - vx) * blend;
+        vz += (rollZ * speed - vz) * blend;
+        fall(dt);
+        if (through >= 1) {
+            rolling = false;
+            sinceRoll = 0;
+        }
+    }
+
+    private float rollLasts() {
+        return stumbles ? STUMBLE : ROLL;
+    }
+
+    /** Whether they are in a roll, and so can do nothing else. */
+    public boolean rolling() {
+        return rolling;
+    }
+
+    /** Whether the roll they are in is one too many. */
+    public boolean stumbling() {
+        return rolling && stumbles;
+    }
+
+    /** How far through a roll they are between the last tick and this one, 0 to 1; -1 when they aren't in one. */
+    public float rolled(float alpha) {
+        return rolling ? MathUtils.lerp(prevRolled, rolled, alpha) / rollLasts() : -1;
+    }
+
+    /**
+     * Whether whatever is swung, thrown or snapped at them misses: they are in the first part of a roll. It is no help against heat, a
+     * blast, falling rock or a fall.
+     */
+    public boolean untouchable() {
+        return rolling && !stumbles && rolled >= SAFE_FROM && rolled <= SAFE_TO;
+    }
+
+    /** How far down they are between the last tick and this one, 0 standing to 1 crouched or rolled up. */
+    public float low(float alpha) {
+        return MathUtils.lerp(prevLow, low, alpha);
+    }
+
+    /** How high their eyes are over their feet between the last tick and this one. */
+    public double eyes(float alpha) {
+        return EYE_HEIGHT - low(alpha) * (EYE_HEIGHT - LOW_EYES);
+    }
+
+    /** How high their eyes are over their feet now. */
+    public double eyes() {
+        return eyes(1);
+    }
+
     /** Turns the body to the way it goes. Standing still it stays as it is, even with its face to the camera. */
     private void face(PlayerInput input, float dt) {
         if (!turnsWithMoves) {
@@ -200,6 +360,11 @@ public final class Player extends Body {
         }
         facesAim = Math.max(0, facesAim - dt);
         float to;
+        if (rolling) {
+            to = MathUtils.atan2(rollZ, rollX) * MathUtils.radiansToDegrees;
+            facing += shortWay(to - facing) * (1f - (float) Math.exp(-dt * TURN * 2));
+            return;
+        }
         if (facesAim > 0) {
             to = aimYaw();
         } else if (gifts.way == Gifts.Way.STREAM) {
@@ -286,6 +451,7 @@ public final class Player extends Body {
         super.teleport(nx, ny, nz);
         if (riding != null) { // null while the constructor runs
             riding.clear();
+            rolling = false;
         }
     }
 
@@ -295,7 +461,7 @@ public final class Player extends Body {
         prevStrideAmount = strideAmount;
         airborne = onGround ? 0 : airborne + dt;
         boolean steps = onGround || airborne < STEPS_DOWN && vy < 2 && gifts.way == Gifts.Way.FOOT;
-        boolean walking = steps && !flying && !noclip && submerged < 0.5f;
+        boolean walking = steps && !flying && !noclip && !rolling && submerged < 0.5f;
         // What carries it takes no steps.
         double dx = x - carriedX;
         double dz = z - carriedZ;
@@ -354,7 +520,7 @@ public final class Player extends Body {
     }
 
     /**
-     * Switches between flying and walking (a double tap of Space). Walking means gravity and
+     * Switches between flying and walking ({@code /fly}). Walking means gravity and
      * collision both apply, so it turns noclip off too.
      */
     public void toggleFlying() {
@@ -397,15 +563,16 @@ public final class Player extends Body {
         float blend = 1f - (float) Math.exp(-dt * 4f);
         vx += (moveX * speed + water.cx * submerged - vx) * blend;
         vz += (moveZ * speed + water.cz * submerged - vz) * blend;
-        if (input.jump != input.descend) {
+        boolean up = input.jump && !spent;
+        if (up != input.descend) {
             // A stroke up or down beats floating.
-            float target = input.jump ? SWIM_UP_SPEED : -SWIM_UP_SPEED;
+            float target = up ? SWIM_UP_SPEED : -SWIM_UP_SPEED;
             vy += (target - vy) * blend;
         } else {
             vy = Swimming.vertical(vy, submerged, dt);
         }
         // Out of the water at the edge: a kick up onto the bank.
-        if (input.jump && onGround && submerged < 0.6f) {
+        if (up && onGround && submerged < 0.6f) {
             vy = riding.groundVy() + JUMP_VELOCITY * 0.8f;
             onGround = false;
         }
@@ -433,7 +600,7 @@ public final class Player extends Body {
             return;
         }
         steers = false;
-        soft = input.descend && onGround;
+        soft = onGround && (input.descend || low > STOOPS);
         running = input.sprint && gifts.runs && length > 0 && !soft;
         float speed = (running ? SPRINT_SPEED : soft ? WALK_SPEED * SOFT : WALK_SPEED) * gifts.pace;
         float responsiveness = !onGround ? 3f : length > 0 ? 20f / (1 + gifts.stiff) : 20f;
@@ -441,9 +608,10 @@ public final class Player extends Body {
         vx += (moveX * speed - vx) * blend;
         vz += (moveZ * speed - vz) * blend;
         fall(dt);
-        if (input.jump && onGround && gifts.leap > 0) {
+        if (input.jump && !spent && onGround && gifts.leap > 0) {
             vy = riding.groundVy() + JUMP_VELOCITY * gifts.leap; // off a rising log, higher
             onGround = false;
+            sinceJump = 0;
         }
     }
 
@@ -455,7 +623,7 @@ public final class Player extends Body {
         if (gifts.climbs != null && gifts.climbs.at(x, y + HEIGHT * 0.5, z, gifts.rope)) {
             double[] rope = gifts.rope;
             // With no arm to climb with, one can still hang on and slide down.
-            boolean up = input.jump && gifts.climb > 0 && !gifts.breathless;
+            boolean up = input.jump && !spent && gifts.climb > 0 && !gifts.breathless;
             boolean moves = up || input.descend || rope[4] > 0;
             if (moves || !onGround) {
                 gifts.way = Gifts.Way.CLIMB;
@@ -472,7 +640,7 @@ public final class Player extends Body {
                 return;
             }
         }
-        if (onGround || !input.jump) {
+        if (onGround || !input.jump || spent) {
             floating(dt);
             return;
         }

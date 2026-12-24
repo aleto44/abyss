@@ -36,6 +36,14 @@ public final class Senses {
         return Math.min(1, sky + (lights == null ? 0 : lights.at(x, y + 1.1, z, into).level));
     }
 
+    /** How far somebody is heard who crouches, of what they would be going as fast upright. */
+    private static final float CROUCHED = 0.6f;
+
+    /** How far somebody is heard who goes so fast, crouched or not. */
+    public static float steps(double speed, boolean crouched) {
+        return steps(speed) * (crouched ? CROUCHED : 1);
+    }
+
     /** How far somebody is heard who goes so fast, in blocks: standing still not at all. */
     public static float steps(double speed) {
         return speed < 0.3 ? 0 : speed < 2.6 ? 3 : speed < 5 ? 6 : 13;

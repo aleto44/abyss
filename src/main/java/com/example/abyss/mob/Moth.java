@@ -179,7 +179,7 @@ final class Moth extends Mob {
             double d = away(q);
             if (q.there() && q.glare() > 0 && d < Math.min(27, q.glare())) {
                 double s = q.glare() / (d + 3);
-                if (s > best && pit.clear(x + outX * 0.2, y, z + outZ * 0.2, q.x(), q.y() + 1.4, q.z())) {
+                if (s > best && pit.clear(x + outX * 0.2, y, z + outZ * 0.2, q.x(), q.y() + 0.78 * q.height(), q.z())) {
                     best = s;
                     at = q;
                 }

@@ -198,7 +198,7 @@ public final class Building {
             double x = Cubes.x(c.at.get(i)) / 4.0;
             double y = Cubes.y(c.at.get(i)) / 4.0;
             double z = Cubes.z(c.at.get(i)) / 4.0;
-            if (x < p.x + 0.28 && x + 0.25 > p.x - 0.28 && z < p.z + 0.28 && z + 0.25 > p.z - 0.28 && y < p.y + Player.HEIGHT - 0.05 && y + 0.25 > p.y + 0.05) {
+            if (x < p.x + 0.28 && x + 0.25 > p.x - 0.28 && z < p.z + 0.28 && z + 0.25 > p.z - 0.28 && y < p.y + p.height - 0.05 && y + 0.25 > p.y + 0.05) {
                 return true;
             }
         }

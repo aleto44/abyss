@@ -84,6 +84,7 @@ public final class Works {
     /** Whose ties have to be looked at again. */
     private final Set<Work> loose = new HashSet<>();
     private final List<Work> swinging = new ArrayList<>();
+    private final List<Work> doors = new ArrayList<>();
     private final LongArray late = new LongArray();
     private final LongMap<Long> barred = new LongMap<>();
     private int next = 1;
@@ -145,11 +146,15 @@ public final class Works {
         return barred.get(block, 0L);
     }
 
-    /** Works out again which openings have bars in them: a block may have nothing else in it. */
+    /** Works out again which doors there are, and which openings have bars in them: a block may have nothing else in it. */
     private void bars() {
         changes++;
         barred.clear();
+        doors.clear();
         for (Work w : all.values()) {
+            if (w.sort == Work.Sort.DOOR) {
+                doors.add(w);
+            }
             for (int i = 0; w.sort == Work.Sort.WINDOW && i < w.hole.size(); i++) {
                 long c = w.hole.at.get(i);
                 long b = Cubes.block(c);
@@ -206,6 +211,21 @@ public final class Works {
             t = next[by];
             next[by] += each[by];
             c[by] += step[by];
+        }
+        return null;
+    }
+
+    /** All the doors, hatches and shutters. */
+    public List<Work> doors() {
+        return doors;
+    }
+
+    /** The door to walk through whose opening a point is in, however it stands; null for none. */
+    public Work doorway(double x, double y, double z) {
+        for (Work w : doors) {
+            if (Math.abs(w.ax - x) < 16 && Math.abs(w.az - z) < 16 && w.upright() && w.hole.has(Cubes.key((int) Math.floor(x * 4), (int) Math.floor(y * 4), (int) Math.floor(z * 4)))) {
+                return w;
+            }
         }
         return null;
     }

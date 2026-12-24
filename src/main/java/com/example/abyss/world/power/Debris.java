@@ -68,6 +68,17 @@ public final class Debris {
         private double fromZ;
         /** Outside the loaded world: the world's age it has got to. It waits for its blocks to be made. */
         private double time;
+        private boolean wet;
+
+        /** Whether it is a whole piece of rubble that flies or falls, and not one that turns into its block. */
+        public boolean falls() {
+            return kind == Kind.RUBBLE && settling < 0;
+        }
+
+        /** In blocks a second. */
+        public float speed() {
+            return (float) Math.sqrt(vx * vx + vy * vy + vz * vz);
+        }
     }
 
     /** Puts a block where rubble came to rest; false if it can't be there. */
@@ -82,6 +93,16 @@ public final class Debris {
     private static final float SETTLES = 0.35f;
     /** How fast floating rubble drifts back, at most. */
     private static final float RETURNS = 5f;
+    /** Rubble that comes down slower than this isn't heard, in blocks a second; at the second it is as loud as it gets. */
+    private static final float HEARD = 2.5f;
+    private static final float LOUDEST = 22;
+    /** So long after it broke off a piece only knocks against what it came out of. */
+    private static final float LEAVES = 0.15f;
+    /** Only the hardest blow of so many seconds is told of, and chips are told of together. */
+    private static final float BLOWS = 0.04f;
+    private static final float PATTERS = 0.18f;
+    /** So many chips at once are as many as can be told apart. */
+    private static final float MANY = 12;
     /** Every way a cube can lie square, as quaternions. */
     private static final float[][] SQUARE = square();
 
@@ -100,8 +121,19 @@ public final class Debris {
     private final Random random = new Random(7);
     private final float[] wind = new float[3];
     private float open = 1f;
+    private final Crash crash;
+    /** The hardest blow since one was told of, how hard it was, and whether it was into water. */
+    private Piece hardest;
+    private float hard;
+    private boolean plunged;
+    private float since;
+    /** The chips that came down since they were told of, and the last of them. */
+    private int chips;
+    private Piece chip;
+    private float sinceChips;
 
-    Debris(World world, Air air, Settler settler) {
+    Debris(World world, Air air, Settler settler, Crash crash) {
+        this.crash = crash;
         this.world = world;
         this.air = air;
         this.settler = settler;
@@ -259,11 +291,48 @@ public final class Debris {
                 }
             }
         }
+        tells(dt);
         if (far != null) {
             far.tick();
             out = true;
             moveBeyond(dt);
             out = false;
+        }
+    }
+
+    /** A piece meets something at a speed. */
+    private void hits(Piece p, float speed, boolean water) {
+        if (out || p.kind == Kind.DUST || speed < HEARD || p.age < LEAVES) {
+            return;
+        }
+        if (p.kind == Kind.CHIP) {
+            chips++;
+            chip = p;
+            return;
+        }
+        float how = Math.min(1, speed / LOUDEST) * (0.55f + 0.45f * p.texels / 14f);
+        if (how > hard) {
+            hard = how;
+            hardest = p;
+            plunged = water;
+        }
+    }
+
+    /** Tells what came down lately. */
+    private void tells(float dt) {
+        since += dt;
+        sinceChips += dt;
+        if (hardest != null && since >= BLOWS) {
+            crash.heard(plunged ? Crash.What.PLUNGES : Crash.What.LANDS, hardest.type, hardest.x, hardest.y, hardest.z, hard);
+            since = 0;
+            hard = 0;
+            hardest = null;
+        }
+        if (chips > 0 && sinceChips >= PATTERS) {
+            crash.heard(Crash.What.PATTERS, chip.type, chip.x, chip.y, chip.z, (float) Math.sqrt(Math.min(1, chips / MANY)));
+            sinceChips = 0;
+            chips = 0;
+            chip = null;
         }
     }
 
@@ -373,18 +442,21 @@ public final class Debris {
             boolean landed = false;
             double nx = p.x + p.vx * step;
             if (stops(nx, p.y, p.z)) {
+                hits(p, Math.abs(p.vx), false);
                 p.vx *= -0.3f;
             } else {
                 p.x = nx;
             }
             double nz = p.z + p.vz * step;
             if (stops(p.x, p.y, nz)) {
+                hits(p, Math.abs(p.vz), false);
                 p.vz *= -0.3f;
             } else {
                 p.z = nz;
             }
             double ny = p.y + p.vy * step;
             if (stops(p.x, p.vy > 0 ? ny : ny - p.half, p.z)) {
+                hits(p, Math.abs(p.vy), false);
                 // A bounce or two, then it lies still.
                 landed = p.vy <= 0 && p.vy > -5f;
                 p.vy = p.vy > -2f ? 0f : p.vy * -0.3f;
@@ -400,8 +472,16 @@ public final class Debris {
             int bx = (int) Math.floor(p.x);
             int by = (int) Math.floor(p.y);
             int bz = (int) Math.floor(p.z);
-            if (block(bx, by, bz) == World.UNLOADED) {
+            int in = block(bx, by, bz);
+            if (in == World.UNLOADED) {
                 return false;
+            }
+            if (p.kind == Kind.RUBBLE) {
+                boolean water = VoxelType.isWater(in) || in == VoxelType.BRINE.id();
+                if (water && !p.wet && p.age > 0.1f) {
+                    hits(p, p.speed(), true);
+                }
+                p.wet = water;
             }
             if (p.kind == Kind.RUBBLE && landed && !floats && roll(p, bx, by, bz)) {
                 return true;

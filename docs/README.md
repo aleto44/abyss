@@ -13,6 +13,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and the ideas so far |
 | | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
+| | [`mockups/sound.html`](game/mockups/sound.html) | Sound design, a page to listen to: every sound in the game and what Alex thinks of it, what still needs one, and what is decided about sound |
 | | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, hunting and fighting, and the shelters people built there (the first two layers built, the rest proposals; more in a temporary [workshop page](game/mockups/mobs.html)) |
 | | [`shelters.md`](game/shelters.md) | The nine shelters below as they were built, and the abandoned places: who left them, what became of them, what is found, how often |
 | | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |

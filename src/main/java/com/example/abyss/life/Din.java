@@ -15,6 +15,9 @@ public final class Din {
         /** A lamp is lit, and somebody asleep breathes. */
         KINDLE, SNORE}
 
+    /** What an animal of the island's top calls ({@link Calls}), and wings that clap as one gets away. */
+    public enum Call {GOAT, SHEEP, HEN, HEN_SCARED, DOG, CAT, CAT_SCARED, GULL, SWALLOW, BONEDROPPER, WINGS}
+
     /** What goes on for as long as it moves. */
     public enum Engine {LIFT, ROPEWAY, CAPSTAN, WINDLASS, SAW_PIT, BELLOWS, CART, SHIP}
 
@@ -31,6 +34,10 @@ public final class Din {
 
         /** A bell is rung, for the day's work or for the night's. */
         default void bell(double x, double y, double z) {
+        }
+
+        /** An animal calls, once; {@code size} is how big it is, 1 being usual for its kind. */
+        default void calls(Call call, double x, double y, double z, float size) {
         }
 
         /** Someone is there, every frame they are near. */
@@ -100,6 +107,12 @@ public final class Din {
 
     void bell(double x, double y, double z) {
         ear.bell(x, y, z);
+    }
+
+    void calls(Call call, double x, double y, double z, float size) {
+        if (call != null && ear != null) {
+            ear.calls(call, x, y, z, size);
+        }
     }
 
     private void beat(Person p, Actor.Doing doing, float since, float step, float pace, double x, double y, double z) {

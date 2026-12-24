@@ -75,7 +75,7 @@ Since 2026-12-23, for one player. All the numbers are first guesses.
 - **Beams** go from rock, wood, a wall or another beam to another such place, half a block thick, up to 12 blocks long, at any angle; nearly level or upright ones snap to it. What nothing holds any more falls and is lost.
 - **Fills** of planks, woven branches or stones close the gap looked at, up to about 160 square blocks. Beams on real rock are seldom in one plane, so a fill ends at a beam up to a block and a quarter off its own and steps across to it.
   A gap that is open somewhere is shown in red as far as it runs.
-- **Doors and windows** are drawn corner to corner on a fill, up to 4 × 4 blocks. A door swings to the side with more room.
+- **Doors and windows** are drawn corner to corner on a fill, up to 4 × 4 blocks. A door swings to the side with more room; E opens and closes it. People open them as they do their own, on their way or after you, and shut behind them what was shut. Stand where the leaf has to go and it holds for a while, but they strike at you through the gap; one held by growth doesn't open to them at all. Nobody walks through a hatch or a shutter.
 - **Closed** means that nothing half a block wide could get out by air. Chinks of a quarter don't count, bars in a window do, an open door is open. In a closed room that something built has a part in, one rests and heals
   ([`injuries.md`](injuries.md)). The number of beams or what is in it doesn't matter.
 - **You can see that it is ready.** The moment a room is closed, a wave of green runs along its walls. From then on, while you are in it, tiny green cubes rise slowly and the light has a breath of green, a little more while something of you is being mended.

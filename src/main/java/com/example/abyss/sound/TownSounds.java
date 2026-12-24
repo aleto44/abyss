@@ -79,6 +79,27 @@ final class TownSounds implements Din.Ear {
     }
 
     @Override
+    public void calls(Din.Call call, double px, double py, double pz, float size) {
+        Sound s = switch (call) {
+            case GOAT -> Sound.GOAT_BLEAT;
+            case SHEEP -> Sound.SHEEP_BLEATS;
+            case HEN -> Sound.HEN_CLUCKS;
+            case HEN_SCARED -> Sound.HEN_SQUAWKS;
+            case DOG -> Sound.DOG_BARKS;
+            case CAT -> Sound.CAT_MEOWS;
+            case CAT_SCARED -> Sound.CAT_HISSES;
+            case GULL -> Sound.GULL_CRIES;
+            case SWALLOW -> Sound.SWALLOW_TWITTERS;
+            case BONEDROPPER -> Sound.BONEDROPPER_CALLS;
+            case WINGS -> Sound.WINGS_CLAP;
+        };
+        if ((px - x) * (px - x) + (py - y) * (py - y) + (pz - z) * (pz - z) < s.far * s.far) {
+            // The bigger it is, the lower.
+            heard.once(s, px, py, pz, 0.7f + 0.3f * random.nextFloat(), Math.clamp(2 - size, 0.8f, 1.2f) * (0.93f + 0.14f * random.nextFloat()));
+        }
+    }
+
+    @Override
     public void did(Din.Work work, double px, double py, double pz) {
         Sound s = switch (work) {
             case STEP -> Sound.TOWN_STEP;

@@ -74,6 +74,17 @@ tasks.register('captureViews', JavaExec) {
     args = ["--capture=${outDir}"] + (baseline ? ["--baseline=${file(baseline)}"] : []) + (only ? ["--only=${only}"] : [])
 }
 
+// The sounds of the design page docs/game/mockups/sound.html: ./gradlew soundSheet
+// Run it after a sound was added, changed or replaced. Needs ffmpeg.
+tasks.register('soundSheet', JavaExec) {
+    group = 'documentation'
+    description = 'Writes every sound of the game into docs/game/mockups/sound.js, for the page beside it to play.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.sound.SoundSheet'
+    jvmArgs = ['-Xmx1g', '--enable-native-access=ALL-UNNAMED']
+    args = [file('docs/game/mockups/sound.js')]
+}
+
 // Pictures of the shelf of worlds the game begins with: ./gradlew shelfViews [-Ponly=open,new]
 // Draws it with made-up books, shut and open, to build/shelf (hidden window; touches no saved world).
 tasks.register('shelfViews', JavaExec) {
@@ -127,11 +138,13 @@ tasks.register('recordClip', JavaExec) {
     args = ["--clip=${name}", "--clips-dir=${outDir}", "--size=${size}"]
     doLast {
         try {
+            def sound = new File(outDir, "${name}/sound.wav")
             providers.exec {
-                commandLine 'ffmpeg', '-y', '-loglevel', 'error', '-framerate', '30',
-                        '-i', new File(outDir, "${name}/%05d.png").path,
-                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
-                        new File(outDir, "${name}.mp4").path
+                commandLine(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '30',
+                        '-i', new File(outDir, "${name}/%05d.png").path]
+                        + (sound.exists() ? ['-i', sound.path, '-c:a', 'aac', '-b:a', '192k'] : [])
+                        + ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
+                        new File(outDir, "${name}.mp4").path])
             }.result.get()
             println "Clip: ${new File(outDir, "${name}.mp4")}"
         } catch (Exception e) {

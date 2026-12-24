@@ -115,7 +115,7 @@ final class Ambience {
     private void breathing(Mixer mixer, Noises noises, Air air, float t, double x, double y, double z, float open) {
         air.wind.at((float) x, (float) y, (float) z, t, wind);
         float level = Math.min(1, (float) Math.hypot(wind[0], wind[2]) / FULL_WIND);
-        mixer.hold(Sound.WIND, level * level * open, 0.8f + 0.4f * level);
+        mixer.hold(Sound.WIND, level * level * open, 1); // never higher as it grows: that is what an engine does
         float up = Math.clamp(wind[1] / FULL_BREATH, -1, 1);
         mixer.hold(Sound.BREATH_OUT, Math.max(0, up) * open, 0.85f + 0.3f * Math.abs(up));
         mixer.hold(Sound.BREATH_IN, Math.max(0, -up) * open, 0.85f + 0.3f * Math.abs(up));

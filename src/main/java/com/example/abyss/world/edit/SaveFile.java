@@ -1,20 +1,23 @@
 package com.example.abyss.world.edit;
 
-import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,19 +56,25 @@ public final class SaveFile {
                           float age, float hangs, double time) {
     }
 
+    /** A save as it was at one moment, in the pieces it is written from one after the other. Nothing writes to them any more, so any thread can have it. */
+    public record Encoded(List<byte[]> pieces) {
+    }
+
     private SaveFile() {
     }
 
-    /** The save's bytes, before compression. Main thread: it reads the live edits. */
-    public static byte[] encode(State s, WorldEdits edits, LongMap<Integer> water, List<Lying> lying,
+    /** The save as of now, before compression. Main thread: it reads the live edits. */
+    public static Encoded encode(State s, WorldEdits edits, LongMap<Integer> water, List<Lying> lying,
                                 List<Falling> falling) {
         return encode(s, edits, water, lying, falling, Map.of());
     }
 
     /** With {@code sections}, by name: what they hold is the business of whoever wrote them. */
-    public static byte[] encode(State s, WorldEdits edits, LongMap<Integer> water, List<Lying> lying,
-                                List<Falling> falling, Map<String, byte[]> sections) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream(64 + edits.size() * 12);
+    public static Encoded encode(State s, WorldEdits edits, LongMap<Integer> water, List<Lying> lying,
+                                 List<Falling> falling, Map<String, byte[]> sections) {
+        List<byte[]> pieces = new ArrayList<>();
+        List<byte[]> chunks = edits.packed();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(1 << 12);
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeInt(MAGIC);
             out.writeInt(VERSION);
@@ -83,21 +92,11 @@ public final class SaveFile {
                 out.writeLong(e.key);
                 out.writeByte(e.value);
             }
-            out.writeInt(edits.chunks().size);
-            for (LongMap.Entry<IntMap<WorldEdits.Edit>> chunk : new LongMap.Entries<IntMap<WorldEdits.Edit>>(edits.chunks())) {
-                out.writeLong(chunk.key);
-                out.writeInt(chunk.value.size);
-                for (IntMap.Entry<WorldEdits.Edit> e : new IntMap.Entries<WorldEdits.Edit>(chunk.value)) {
-                    out.writeShort(e.key);
-                    out.writeByte(e.value.was);
-                    out.writeByte(e.value.now);
-                    out.writeDouble(e.value.time);
-                    out.writeByte(e.value.stage);
-                    if (e.value.now == VoxelType.FINE.id()) {
-                        out.write(e.value.cubes);
-                    }
-                }
-            }
+            // A chunk: where, how many, and for each its index, what was and is there, since when, its stage, and the cubes of a fine one.
+            out.writeInt(chunks.size());
+            pieces.add(bytes.toByteArray());
+            pieces.addAll(chunks);
+            bytes.reset();
             out.writeInt(lying.size());
             for (Lying l : lying) {
                 out.writeDouble(l.x);
@@ -134,15 +133,22 @@ public final class SaveFile {
         } catch (IOException e) {
             throw new UncheckedIOException(e); // memory doesn't fail
         }
-        return bytes.toByteArray();
+        pieces.add(bytes.toByteArray());
+        return new Encoded(pieces);
     }
 
-    /** Writes a save beside the old one and then swaps it in, so a crash never leaves half a file. */
-    public static void write(Path file, byte[] encoded) throws IOException {
+    /** Writes a save beside the old one and then swaps it in, so a crash never leaves half a file, nor does the power going out. */
+    public static void write(Path file, Encoded save) throws IOException {
         Files.createDirectories(file.toAbsolutePath().getParent());
         Path next = file.resolveSibling(file.getFileName() + ".new");
-        try (GZIPOutputStream out = new GZIPOutputStream(Files.newOutputStream(next))) {
-            out.write(encoded);
+        try (FileChannel to = FileChannel.open(next, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            GZIPOutputStream out = new GZIPOutputStream(new BufferedOutputStream(Channels.newOutputStream(to), 1 << 16), 1 << 13);
+            for (byte[] piece : save.pieces) {
+                out.write(piece);
+            }
+            out.finish();
+            out.flush();
+            to.force(true); // before the old one goes
         }
         try {
             Files.move(next, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

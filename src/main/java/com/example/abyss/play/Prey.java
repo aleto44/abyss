@@ -150,9 +150,14 @@ final class Prey implements Quarry, Keeper {
     /** Something went off: it may be swallowed. */
     void blast(double x, double y, double z, double radius) {
         pit.blast(x, y, z, (float) radius);
-        if (away(x, y, z) < Numbers.THUNDER_HEARS) {
+        if (swallows(x, y, z)) {
             swallows();
         }
+    }
+
+    /** Whether what goes off somewhere is swallowed. */
+    boolean swallows(double x, double y, double z) {
+        return !thunder && away(x, y, z) < Numbers.THUNDER_HEARS && play.glow.has(Kind.SWALLOWED_THUNDER) && !play.down();
     }
 
     /** It is loud enough where they are to fill the jar, if they have it out. */
@@ -201,6 +206,11 @@ final class Prey implements Quarry, Keeper {
     @Override
     public double z() {
         return play.player.z;
+    }
+
+    @Override
+    public double height() {
+        return play.player.height;
     }
 
     @Override
@@ -264,10 +274,10 @@ final class Prey implements Quarry, Keeper {
 
     @Override
     public float struck(float steps, boolean high, double fromX, double fromZ, float push, String words) {
-        if (!there()) {
+        Player p = play.player;
+        if (!there() || p.untouchable()) {
             return 0;
         }
-        Player p = play.player;
         double dx = p.x - fromX;
         double dz = p.z - fromZ;
         double d = Math.max(0.1, Math.hypot(dx, dz));

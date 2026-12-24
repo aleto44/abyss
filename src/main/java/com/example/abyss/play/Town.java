@@ -7,6 +7,7 @@ import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Loose;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Doors;
 import com.example.abyss.life.Folk;
 import com.example.abyss.life.Folk.Crime;
 import com.example.abyss.life.Heap;
@@ -114,6 +115,7 @@ public final class Town implements Visitor {
             cells.computeIfAbsent(cell(f.x(), f.z()), k -> new ArrayList<>()).add(f);
         }
         folk.welcome(this);
+        folk.doors.ear = (s, x, y, z, loud) -> play.heard(s, x, y, z, loud, 0.94f + 0.12f * (float) Math.random());
         play.powers.keepOff(folk::keeps);
         folk.mending(new Folk.Mending() {
             @Override
@@ -230,7 +232,17 @@ public final class Town implements Visitor {
 
     @Override
     public float steps() {
-        return quiet() ? 0 : Senses.steps(Math.hypot(play.player.vx, play.player.vz));
+        return quiet() ? 0 : Senses.steps(Math.hypot(play.player.vx, play.player.vz), play.player.soft);
+    }
+
+    @Override
+    public double height() {
+        return play.player.height;
+    }
+
+    @Override
+    public boolean untouchable() {
+        return play.player.untouchable();
     }
 
     @Override
@@ -291,6 +303,12 @@ public final class Town implements Visitor {
             play.player.flying = false;
             play.player.noclip = false;
         }
+    }
+
+    /** The town has nothing against them and isn't afraid of them ({@code /calm}). How many came for those who are dead. */
+    public int calm() {
+        leave();
+        return folk.peace(this);
     }
 
     /** They give the town's relic a drop of blood: from now on it makes them again. */
@@ -483,6 +501,11 @@ public final class Town implements Visitor {
                 best = new Aim(Aim.What.HOLDER, f, Fill.name(f) + " (" + Fill.owner(f.in()) + ")", "look inside");
             }
         }
+        Doors.Door door = folk.doors.seen(x, y, z, dx, dy, dz, least, false);
+        if (door != null) {
+            least = door.meets(x, y, z, dx, dy, dz);
+            best = aim(door);
+        }
         if (!play.fate.hard() && !play.fate.linked()) {
             Condition.Place r = relic();
             double t = box(x - r.x(), y - r.y(), z - r.z(), dx, dy, dz, -0.55, 0, -0.55, 0.55, 1.9, 0.55);
@@ -521,7 +544,22 @@ public final class Town implements Visitor {
                 best = new Aim(Aim.What.HEAP, h, h.name(), "take one (the town's)");
             }
         }
+        if (best == null) {
+            // Through an open one, at nothing else.
+            door = folk.doors.seen(x, y, z, dx, dy, dz, least, true);
+            best = door == null ? null : aim(door);
+        }
         return best;
+    }
+
+    private static Aim aim(Doors.Door d) {
+        return new Aim(Aim.What.DOOR, d, "Door", d.open() ? "close it" : "open it");
+    }
+
+    /** How far along a look a door is that is in the way, or {@code free} if none is nearer. */
+    double free(double x, double y, double z, double dx, double dy, double dz, double free) {
+        Doors.Door d = folk.doors.seen(x, y, z, dx, dy, dz, free, false);
+        return d == null ? free : d.meets(x, y, z, dx, dy, dz);
     }
 
     /** How far along a look a box begins, or far away if it isn't hit. */
@@ -578,7 +616,7 @@ public final class Town implements Visitor {
     /** A blow falls on whoever stands there. */
     boolean strike(double x, double y, double z, float dx, float dy, float dz, double free, Kind with) {
         Person hit = null;
-        double least = Math.min(free, with == Kind.SPEAR ? 3.6 : 2.7);
+        double least = Math.min(free(x, y, z, dx, dy, dz, free), with == Kind.SPEAR ? 3.6 : 2.7);
         for (Person p : folk.near()) {
             if (p.dead()) {
                 continue;
@@ -1024,7 +1062,7 @@ public final class Town implements Visitor {
 
     @Override
     public void hurt(float much, double fromX, double fromZ, Person by) {
-        if (down()) {
+        if (down() || untouchable()) {
             return;
         }
         double n = Math.max(0.1, Math.hypot(x() - fromX, z() - fromZ));

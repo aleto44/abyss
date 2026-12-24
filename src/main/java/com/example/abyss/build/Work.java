@@ -131,6 +131,21 @@ public final class Work {
         return wants > 0;
     }
 
+    /** How far open it is, 0 to 1. */
+    public float ajar() {
+        return (float) swing / Works.OPEN;
+    }
+
+    /** What was cut out of the wall for it. */
+    public Cubes hole() {
+        return hole;
+    }
+
+    /** Whether a door is one to walk through: in a wall, and as high as a person. */
+    public boolean upright() {
+        return !plane.floor() && c1 - c0 >= 7;
+    }
+
     /** What to call it. */
     public String name() {
         return sort != Sort.DOOR ? sort.label : plane.floor() ? "Hatch" : (c1 - c0) >= 7 ? "Door" : "Shutter";

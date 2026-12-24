@@ -6,6 +6,8 @@ import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.Waterfalls;
+import com.example.abyss.world.power.Crash;
+import com.example.abyss.world.power.Debris;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.io.IOException;
@@ -32,6 +34,7 @@ public final class Soundscape {
     private final Mixer mixer = new Mixer();
     private final Library library;
     private final SoundOut out;
+    private final SoundFilm film;
     private final Noises noises = new Noises();
     private final Enclosure enclosure = new Enclosure();
     private final Waters waters = new Waters();
@@ -42,11 +45,15 @@ public final class Soundscape {
     }
 
     private Startles startles = (x, y, z, carries) -> { };
-    private final PlayerSounds player = new PlayerSounds((s, x, y, z, loud, pitch) -> {
-        noise(s, x, y, z, loud, pitch);
-        startles.heard(x, y, z, s.far * Math.min(1, loud));
-    });
+    private final PlayerSounds player = new PlayerSounds(this::told);
     private final TownSounds town = new TownSounds(mixer, (s, x, y, z, loud, pitch) -> noise(s, x, y, z, loud, pitch));
+    private final CrashSounds crash = new CrashSounds(this::told);
+    /** Within so many blocks, along all three ways, nothing is heard while somebody has the quiet out of its jar ({@code mob/Pit} goes by the same). */
+    private static final double STILL = 9;
+    private boolean still;
+    private double stillX;
+    private double stillY;
+    private double stillZ;
     private boolean mapped;
     private double now;
     private double earX;
@@ -55,7 +62,7 @@ public final class Soundscape {
     private float volume = 0.8f;
     private boolean muted;
     /** The window is away. */
-    private boolean hushed;
+    private boolean away;
     /** One that was asked for by name, and how long it is still held. */
     private Sound asked;
     private float askedFor;
@@ -65,6 +72,12 @@ public final class Soundscape {
      * @param folder  the game's own folder, or null when nothing is to be kept
      */
     public Soundscape(long seed, boolean audible, Path folder, Consumer<String> log) {
+        this(seed, audible, folder, log, null);
+    }
+
+    /** The same, played into a film; {@code film} null for the speakers. */
+    public Soundscape(long seed, boolean audible, Path folder, Consumer<String> log, SoundFilm film) {
+        this.film = film;
         this.seed = seed;
         this.folder = folder;
         this.log = log;
@@ -74,6 +87,10 @@ public final class Soundscape {
         if (out != null) {
             readSettings();
             library.load();
+            if (film != null) {
+                ((SpeakerOut) out).film = film;
+                ((SpeakerOut) out).loads();
+            }
             log.accept("Sound: " + Sound.values().length + " sounds" + (((SpeakerOut) out).effects() ? "" : ", no echoes on this device"));
         } else if (audible) {
             log.accept("No sound: there is no device to play it on.");
@@ -128,11 +145,15 @@ public final class Soundscape {
             askedFor -= dt;
             asked = askedFor > 0 ? asked : null;
         }
-        mixer.volume = muted || hushed ? 0 : volume;
+        mixer.volume = muted || away ? 0 : volume;
         mixer.dull = 1 - (1 - (underWater ? 0.9f : 0.35f * closed)) * (1 - deaf);
         mixer.echo = underWater ? 0 : closed;
         out.face(fx, fy, fz, ux, uy, uz);
         mixer.frame(dt, earX, earY, earZ, out);
+        if (film != null) {
+            film.plays(mixer.playing());
+            film.frame(dt);
+        }
     }
 
     /** Plays everything as ever, but so that nothing comes out: to measure what it costs. */
@@ -152,8 +173,40 @@ public final class Soundscape {
     /** Something was heard to happen somewhere: it is played, and remembered. */
     private void noise(Sound s, double x, double y, double z, float loud, float pitch) {
         noises.add(s, x, y, z, loud, now);
-        if (out != null) {
+        if (out != null && !hushed(x, y, z)) {
             mixer.once(s, x, y, z, loud, pitch);
+        }
+    }
+
+    /** The same, and whatever lives near by is frightened by it. */
+    private void told(Sound s, double x, double y, double z, float loud, float pitch) {
+        noise(s, x, y, z, loud, pitch);
+        if (!hushed(x, y, z)) {
+            startles.heard(x, y, z, s.far * Math.min(1, loud));
+        }
+    }
+
+    private boolean hushed(double x, double y, double z) {
+        return still && Math.abs(x - stillX) + Math.abs(y - stillY) + Math.abs(z - stillZ) < STILL;
+    }
+
+    /** Somebody has the quiet out of its jar there, or hasn't: every frame. */
+    public void still(boolean on, double x, double y, double z) {
+        still = on;
+        stillX = x;
+        stillY = y;
+        stillZ = z;
+    }
+
+    /** What powers and powder do to the world, for whoever they tell. */
+    public Crash crash() {
+        return crash;
+    }
+
+    /** Rubble in the air: every frame, before {@link #frame}. */
+    public void passes(Debris debris) {
+        if (out != null) {
+            CrashSounds.passes(mixer, debris, earX, earY, earZ);
         }
     }
 
@@ -190,8 +243,7 @@ public final class Soundscape {
     private void block(int id, int x, int y, int z, float loud, int how) {
         Ground g = id <= 0 ? null : id == VoxelType.FINE.ordinal() ? Ground.WOOD : Ground.of(VoxelType.byId(id));
         if (g != null) {
-            noise(how == 0 ? g.dig : g.place, x + 0.5, y + 0.5, z + 0.5, loud, 0.95f + 0.1f * (float) Math.random());
-            startles.heard(x + 0.5, y + 0.5, z + 0.5, (how == 0 ? g.dig : g.place).far * loud);
+            told(how == 0 ? g.dig : g.place, x + 0.5, y + 0.5, z + 0.5, loud, 0.95f + 0.1f * (float) Math.random());
         }
     }
 
@@ -201,13 +253,12 @@ public final class Soundscape {
 
     /** The player did something that is heard, where they are or somewhere. */
     public void made(Sound s, double x, double y, double z) {
-        noise(s, x, y, z, 1, 0.95f + 0.1f * (float) Math.random());
-        startles.heard(x, y, z, s.far);
+        told(s, x, y, z, 1, 0.95f + 0.1f * (float) Math.random());
     }
 
-    /** Something of theirs burns there: every frame, before {@link #frame}. */
+    /** Something of theirs burns there, or goes on: every frame, before {@link #frame}. */
     public void burns(Sound s, int which, double x, double y, double z) {
-        if (out != null) {
+        if (out != null && !hushed(x, y, z)) {
             mixer.hold(s, which, x, y, z, 1, 1);
         }
     }
@@ -247,6 +298,11 @@ public final class Soundscape {
         return mixer.playing();
     }
 
+    /** Whether there is nothing of it to be heard until somebody records it. */
+    public boolean silent(Sound s) {
+        return s.recipe == null && from(s) == null;
+    }
+
     /** The file one comes from, or null for its placeholder. */
     public String from(Sound s) {
         return library.from(s);
@@ -279,7 +335,7 @@ public final class Soundscape {
 
     /** The window is away, or back. Nothing calls {@link #frame} meanwhile, so it is done at once. */
     public void hush(boolean on) {
-        hushed = on;
+        away = on;
         if (on && out != null) {
             mixer.clear(out);
         }
@@ -320,6 +376,9 @@ public final class Soundscape {
         if (out != null) {
             mixer.clear(out);
             out.dispose();
+        }
+        if (film != null) {
+            film.close();
         }
     }
 }

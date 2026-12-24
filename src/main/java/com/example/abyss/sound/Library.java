@@ -31,7 +31,10 @@ final class Library {
     static final String FOLDER = "/sounds/";
     private static final String[] ENDINGS = {".wav", ".ogg"};
 
-    /** @param from the file it came from, or null for its placeholder */
+    /**
+     * @param pcm  null if there is neither a file nor a placeholder
+     * @param from the file it came from, or null for its placeholder
+     */
     record Made(Sound sound, Pcm pcm, String from) {
     }
 

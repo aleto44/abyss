@@ -177,8 +177,8 @@ final class Condition {
             gasping = false;
             return;
         }
-        if (p.running || p.climbing) {
-            breath -= dt / lasts;
+        if (p.running || p.climbing || p.tumbled) {
+            breath -= (p.tumbled ? Numbers.ROLL_BREATH : dt) / lasts;
             if (breath <= 0) {
                 breath = 0;
                 if (!gasping) {
