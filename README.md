@@ -5,7 +5,9 @@ go down for artifacts, survive, and climb back up with what you found.
 
 ```
 ./gradlew run                          # play
-./gradlew run --args=--world=test       # play another saved world (default "world", in ~/.abyss/saves)
+./gradlew run --args=--world=test      # straight into the world saved as "test" (in ~/.abyss/saves), past the shelf of worlds
+./gradlew run --args="--world=friends --party=few"   # a new world with enough to find for 2 to 4 (alone, few, many)
+./gradlew run --args=--home=DIR        # with worlds and settings in another folder than ~/.abyss
 ./gradlew run --args=--flythrough      # performance run: surface to the bottom layer
 ./gradlew run --args="--pose=0,450,-1100,90,-25"   # start at x,y,z facing yaw,pitch (noclip)
 ./gradlew bench                        # headless engine benchmark
@@ -17,9 +19,11 @@ go down for artifacts, survive, and climb back up with what you found.
 Needs JDK 27 (Gradle's toolchain finds it; Gradle itself runs on 17 or newer). On a Linux
 machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa installed.
 
+The game opens with a shelf of books, one for each world: click one to open it, or the empty one to begin a new one. In a world, Esc lets go of the mouse and Esc again puts the world back on the shelf.
+
 Controls: WASD move · Space jump / fly up / swim up · Ctrl fly down / dive · Shift sprint · Space twice or F fly / walk · wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
 Home back to the delvers' house · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
-Enter or / console · Esc release mouse
+Enter or / console · Esc release mouse, and again: leave the world
 
 Your hands: E take, talk, open · LMB strike, take, buy · RMB use what you hold or set it down (hold it to put an augment into your body) ·
 G drop · wheel (while walking) next thing in hand · 1–9 answer in a talk · hold X look closely ·

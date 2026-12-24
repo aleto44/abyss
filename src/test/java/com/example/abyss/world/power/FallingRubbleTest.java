@@ -110,9 +110,9 @@ class FallingRubbleTest {
     }
 
     /** Counts the blocks put down below the Throat, and checks that each lies on something. */
-    private int landedOnTheCloudFloor() {
+    private int landedBelow() {
         int landed = 0;
-        for (int cy = Layer.CLOUD_FLOOR.getYEnd() >> 5; cy <= Layer.CLOUD_FLOOR.getYStart() >> 5; cy++) {
+        for (int cy = Layer.BOTTOM >> 5; cy <= Layer.CLOUD_FLOOR.getYStart() >> 5; cy++) {
             for (int cx = -40; cx <= 40; cx++) {
                 for (int cz = -40; cz <= 40; cz++) {
                     IntMap<WorldEdits.Edit> in = edits.in(ChunkPos.pack(cx, cy, cz));
@@ -135,13 +135,14 @@ class FallingRubbleTest {
     }
 
     @Test
-    void itComesToRestOnTheCloudFloor() throws Exception {
+    void itComesToRestFarBelow() throws Exception {
         powers.blast(wall, HEIGHT, 0, Powers.BLAST_RADIUS);
         run(6);
         int falling = powers.debris().beyond().size();
         assertTrue(falling > 10, "falling " + falling);
         finish();
-        int landed = landedOnTheCloudFloor();
+        // On the Cloud Floor, on what grows in the Hollow, or through it on the bed of the sea.
+        int landed = landedBelow();
         assertTrue(landed > 10, "landed " + landed);
     }
 
@@ -161,7 +162,7 @@ class FallingRubbleTest {
         powers.restore(back.falling());
         finish();
         assertEquals(before + falling.size(), edits.size(), "every piece is a block somewhere");
-        assertTrue(landedOnTheCloudFloor() > 10);
+        assertTrue(landedBelow() > 10);
     }
 
     @Test

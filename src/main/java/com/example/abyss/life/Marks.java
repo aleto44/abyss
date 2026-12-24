@@ -70,6 +70,15 @@ public final class Marks {
         }
     }
 
+    /** The light by itself, about something that has it and nothing else to it: a rarity's, or for null the blue. */
+    public void alone(Stage stage, Rarity rarity, double time, int salt, float x, float y, float z, float tall, float open) {
+        int colour = rarity == null ? BLUE : rarity.ordinal();
+        drift(stage, colour, rarity == null, time, salt, x, y, z, tall, open, 1);
+        if (rarity == Rarity.LEGENDARY) {
+            drift(stage, colour, false, time + 1.3, salt + 1, x, y, z, tall, open, 1);
+        }
+    }
+
     /** A cloud of pale cubes, so tall, thick enough to hide in. */
     public void cloud(Stage stage, double time, int salt, float x, float y, float z, float tall, float open) {
         for (int i = 0; i < CUBES; i++) {
@@ -104,7 +113,7 @@ public final class Marks {
 
     private void drift(Stage stage, int colour, boolean in, double time, int salt, float x, float y, float z, float tall, float open, float size) {
         double life = in ? 2.4 : 2.8;
-        // The commonest has few, the only one many.
+        // The commonest has few, a legendary one many.
         int shown = colour == BLUE ? CUBES : Math.min(CUBES, 11 + colour * 4);
         float u = Look.UNIT * size;
         float h = Math.max(tall, 0.2f * size) / u;

@@ -53,6 +53,8 @@ the placeholder plays.
 | `torch`, `flare`, `flare-catches` | what burns in your hand or lies about; a flare as it catches is heard 60 blocks |
 | `shutter`, `hiss` | a light covered or uncovered; a torch goes out |
 | `noon-opens`, `dark-falls`, `lie-down` | Bottled Noon, the Dark Lantern, lying down to sleep |
+| `helmet-on`, `helmet-ring`, `helmet-tap` | in the first minutes: the helmet comes down over the ears, is let go of, and is tapped to see if it sits |
+| `drop`, `chisel` | a drop of blood on the relic; a name being cut, in the dark after somebody has died for good |
 
 ## How it works
 

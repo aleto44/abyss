@@ -130,6 +130,11 @@ public final class Folk {
         return visitors;
     }
 
+    void close() {
+        ways.close();
+        repairs.close();
+    }
+
     public void welcome(Visitor v) {
         visitors.add(v);
     }
@@ -312,8 +317,36 @@ public final class Folk {
     }
 
     void say(Person p, String what) {
+        say(p, what, 3.2);
+    }
+
+    void say(Person p, String what, double seconds) {
         said.removeIf(s -> s.who == p);
-        said.add(new Said(p, what, age + 3.2));
+        said.add(new Said(p, what, age + seconds));
+    }
+
+    double age() {
+        return age;
+    }
+
+    /** Somebody calls something out, or says it over their work. */
+    public void calls(Person p, String what) {
+        say(p, what, 1.6 + what.length() * 0.05);
+    }
+
+    /** The ground somebody could step on to there from a height, or NaN. */
+    public double ground(double x, double y, double z) {
+        return foot(x, y, z);
+    }
+
+    /** The first of a trade, or null if there is none, or they are dead. */
+    Person who(String role) {
+        for (Person p : people) {
+            if (p.role.equals(role)) {
+                return p.dead() ? null : p;
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ time
@@ -823,6 +856,19 @@ public final class Folk {
         }
     }
 
+    /** Somebody is dead for good, and who comes in their place is a stranger: nobody has anything against them, or for them. */
+    public void forget(Visitor v) {
+        settled(v);
+        standings.remove(v.id());
+        for (Person p : people) {
+            if (p.told == v) {
+                p.told = null;
+                p.anger = 0;
+                p.fine = 0;
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ blows
 
     /**
@@ -902,6 +948,7 @@ public final class Folk {
         s.stance.head = 0;
         s.stance.nod = 0;
         s.stance.bent = 0;
+        s.stance.reach = 0;
         if (s.stance.blow >= 0) {
             s.stance.blow += dt / 0.55f;
             if (s.stance.blow > 1) {

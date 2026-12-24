@@ -77,7 +77,7 @@ final class Ruins {
             List<Finds.Find> all = new ArrayList<>();
             for (Place p : now) {
                 for (Place.Loose l : p.loose) {
-                    Kind k = Leavings.lies(p, l);
+                    Kind k = Leavings.lies(p, l, play.party);
                     if (k != null) {
                         all.add(new Finds.Find(l.hash() & OURS - 1 | OURS, k, l.x(), l.y(), l.z(), l.yaw()));
                     }
@@ -183,7 +183,7 @@ final class Ruins {
 
     /** What is in something. It is remembered from now on. */
     private Bag in(Left l) {
-        return opened.computeIfAbsent(l.hash(), k -> l.box != null ? Leavings.in(l.place, l.box) : Leavings.on(l.place, l.dead));
+        return opened.computeIfAbsent(l.hash(), k -> l.box != null ? Leavings.in(l.place, l.box, play.party) : Leavings.on(l.place, l.dead, play.party));
     }
 
     /** Something may have been broken at a block: what was in it falls out. */

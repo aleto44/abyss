@@ -43,9 +43,22 @@ public final class Belongings {
     /** Their material for building. */
     public final Pouch pouch = new Pouch();
 
+    /** They have no bag: they left it where it was given to them. Then there is nothing to put things into, or to hang them on. */
+    private boolean bagless;
+
     /** Hollow through the chest, a bag has more rows. */
     private void refit() {
-        bag.high = wears(Kind.HOLLOW_CHEST) ? Numbers.BAG_HOLLOW : Numbers.BAG_HIGH;
+        bag.high = bagless ? 0 : wears(Kind.HOLLOW_CHEST) ? Numbers.BAG_HOLLOW : Numbers.BAG_HIGH;
+    }
+
+    public boolean bagless() {
+        return bagless;
+    }
+
+    /** They have a bag from now on, or none. */
+    public void bagless(boolean none) {
+        bagless = none;
+        refit();
     }
 
     // ------------------------------------------------------------------ carrying
@@ -81,7 +94,7 @@ public final class Belongings {
 
     /** Whether there is a hook free that it hangs on. */
     private boolean hooks(Item item) {
-        return hangs(item.kind()) && hooks.size() < Numbers.HOOKS;
+        return !bagless && hangs(item.kind()) && hooks.size() < Numbers.HOOKS;
     }
 
     /** Puts something away: into the bag, or if it doesn't fit there and hangs, on a hook. */
@@ -296,6 +309,22 @@ public final class Belongings {
         refit();
     }
 
+    /** Somebody else has the bag now, who knows nothing and to whom nothing has happened. What was carried in it is gone before, or goes now. */
+    public void anew() {
+        shed();
+        bag.empty();
+        hooks.clear();
+        clothes.clear();
+        hand = lifted = null;
+        hooked = false;
+        home = null;
+        pouch.into(new Pouch());
+        known.clear();
+        layers.clear();
+        deepest = 0;
+        injuries.clear();
+    }
+
     public boolean wears(Kind k) {
         return grown.containsKey(k);
     }
@@ -319,6 +348,11 @@ public final class Belongings {
 
     public boolean knows(Kind k) {
         return !k.artifact() || known.contains(k);
+    }
+
+    /** Every artifact they know. */
+    public Set<Kind> known() {
+        return java.util.Collections.unmodifiableSet(known);
     }
 
     /** From now on they know what it does. True if that is news. */
@@ -381,6 +415,10 @@ public final class Belongings {
             }
         });
         more(out, "pouch", pouch::write);
+        if (bagless) {
+            more(out, "bagless", o -> {
+            });
+        }
         out.writeUTF("");
     }
 
@@ -410,6 +448,8 @@ public final class Belongings {
                 }
             } else if (name.equals("pouch")) {
                 pouch.read(in);
+            } else if (name.equals("bagless")) {
+                bagless(true);
             }
         }
     }

@@ -47,7 +47,7 @@ Three kinds of player (careful, usual, bold) differ in how soon they go deeper, 
 
 **What it can't tell:** whether any of it is fun, and anything that depends on where exactly things lie. The guesses about players matter most. The biggest is `search.floor`, how much floor somebody
 looks over in a minute: with twice as much, a purchase takes less than half as many trips. Three findings about the numbers before
-2026-12-23 held from half to twice that guess: the poor layers, the coins left over and how rarely anything one of a kind turned up. Once people have played, their trips should replace the guesses.
+2026-12-23 held from half to twice that guess: the poor layers, the coins left over and how rarely anything legendary turned up. Once people have played, their trips should replace the guesses.
 
 ## The goals (proposed)
 
@@ -63,7 +63,7 @@ First guesses, to be changed freely in `settings.json` or on the page.
 | Income an hour, hours 30–40 against 4–12 | 1.8 to 4 times |
 | A layer's worth against the one above | At least 80% |
 | Sales worth the walk to the smuggler | 15 to 45% |
-| Players who ever find something one of a kind | 15 to 50% |
+| Players who ever find something legendary | 15 to 50% |
 | Coins never spent | 5 to 40% |
 
 ## The numbers now in the game
@@ -85,7 +85,9 @@ them. The ruins were guesses at the time. Since they are counted the first uniqu
 Two of the tuner's changes are no numbers of the game's, but things it still has to give. Until it does, they stand under `changes` in `settings.json` and the goals they
 carry are not really met:
 
-- **Hints to the two artifacts that are one of a kind** (`legend.help`), so that somebody comes on them 2.8 times as often as by blind luck. Without, about 6% of players ever find one.
+- **Hints to the two legendary artifacts** (`legend.help`), so that somebody comes on them 2.8 times as often as by blind luck. Without, about 6% of players ever find one.
+  That was reckoned with one place in the world for each. In a world for one there are two since 2026-12-24 (`Party.gold`), which the simulator doesn't know yet and nothing was tuned for: at the next tuning, count the places and see what of `legend.help` is still needed.
+  All the numbers here are for a world made for one (`Party.ALONE`). What 2 and 3.5 times as much to find does to a party of four or eight is a guess that nothing has checked.
 - **More to spend on** (`cost.other`): materials, clothes and mending for a tenth to a sixth of an hour's income before each trip.
 
 What the numbers don't cure:
@@ -114,7 +116,7 @@ bottom. Since 2026-12-23 it is counted in the game's own worlds. Coins are what 
 
 A player opens about 50 of them in 60 hours. About one artifact in twelve comes out of a ruin, and a sixth of what an hour brings (hours 30 to 40; as it was guessed, a quarter).
 
-- **The first unique comes after some 20 hours,** two later than wanted; with the guesses it was 17. No ruin above the Cloud Floor has one, and those near the rim have few artifacts at all. The other
+- **The first unique comes after some 19 hours,** one later than wanted (20 before the hall's prices were made the same for everyone, 2026-12-24); with the guesses it was 17. No ruin above the Cloud Floor has one, and those near the rim have few artifacts at all. The other
   goals stay as they were.
 - **Two guesses are left, and neither decides a goal:** how many of the ruins near the way somebody notices (`ruins.seen`, 0.6; tried from 0.3 to 1) and how much of the gear in them they carry off
   (`ruins.gear`, half; tried from none to all).
@@ -123,10 +125,9 @@ A player opens about 50 of them in 60 hours. About one artifact in twelve comes 
 
 ## Open
 
-- The first unique, two hours late: change one of the two numbers above, or the goal, or wait until the simulator knows the leader's prices too and tune once for both.
+- The first unique, an hour late: change one of the two numbers above, or the goal. The simulator knows the hall's prices now (flat, and a fifth more for what is new, `pays.new`): with them nothing else moved out of its goal, so none of the prices needs another number.
 - Which goals are right.
 - Which layers each artifact may lie in. Today every one can lie anywhere; the page has a from and a to for each.
-- What the leader pays for the second and third of a kind, and gear at the harbour: the game has prices for them now (`FIRST_OF_ITS_KIND`, `EACH_AGAIN`, `HAD_ENOUGH`) that the simulator doesn't know
-  yet. Teach it those, then tune again.
+- Gear at the harbour: the game has prices for it now that the simulator doesn't know. What the leader pays for the second and third of a kind is settled: the same as for the first (2026-12-24, [`economy.md`](economy.md#decided)).
 - What a "?" pays. Both the hall and the smuggler buy them (decided 2026-12-23); 80% of the plain price is a guess.
 - Shelters, gear, blood relics and other things to buy are guesses too.

@@ -83,7 +83,8 @@ our own designs. Drawn under "Worn over the augments" in the mockups, each both 
 
 A dome with goggles for eyes and a grille over the mouth, a hose from the jaw to a flask at the nape, and a thin line of light where the relic
 in it works. It feeds its wearer and gives them water ([`lore.md`](lore.md#what-every-delver-is-given)). Everyone's is the same underneath;
-what is worn over it, and what grows through it, tells delvers apart.
+what is worn over it, and what grows through it, tells delvers apart. From inside one sees the room through its two round glasses, with the brass round them at the edge of sight; that is only drawn while
+one sits and has it put on ([`first_minutes.md`](first_minutes.md)), and never once they are up.
 
 ## Synergies
 

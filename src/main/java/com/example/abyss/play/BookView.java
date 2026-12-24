@@ -449,6 +449,15 @@ final class BookView {
         return (q[0] - p[0]) * (eo - p[1]) - (q[1] - p[1]) * (er - p[0]) > 0;
     }
 
+    void dispose() {
+        thread.shutdownNow();
+        for (Texture t : new Texture[]{picture, before, corner, cornerBack, white}) {
+            if (t != null) {
+                t.dispose();
+            }
+        }
+    }
+
     private void ask(Scene s, boolean wait) {
         if (coming != null && (coming.isDone() || wait)) {
             take();

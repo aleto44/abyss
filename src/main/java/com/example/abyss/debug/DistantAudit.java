@@ -113,6 +113,7 @@ public final class DistantAudit {
             new Spot("oceania shelf", 0, -8900, -5250),
             new Spot("oceania brine", 1500, -9880, 900),
             new Spot("oceania bed", 1500, -10180, 900),
+            new Spot("oceania bed by the shore", 2768, -9842, 4784),
             new Spot("drain", 0, -10800, 0),
             new Spot("boiler floor", 200, -12150, -300),
             new Spot("source", 0, -12600, -150));

@@ -25,8 +25,11 @@ import java.util.function.Supplier;
  * has a find and which, and the first floor found in it says where, on the terrain as it was made. So the same seed
  * always has the same finds, nothing is worked out for places nobody goes near, and what is kept is only what was taken.
  * <p>
- * How often there is one and how rare it is goes by depth. No kind belongs to a layer. What there is only one of
- * ({@link Rarity#LEGENDARY}) isn't left to the cells: each has one place in the world.
+ * How often there is one and how rare it is goes by depth. No kind belongs to a layer. The legendary ones
+ * ({@link Rarity#LEGENDARY}) aren't left to the cells: each kind has a few places in the world.
+ * <p>
+ * How much there is goes by how many people the world was made for ({@link Party}), and by nothing that happens later. More of it means that a cell is thrown
+ * for more than once, so what lies in a world for one lies in the same world for many too, and other things besides.
  */
 public final class Finds {
 
@@ -37,23 +40,26 @@ public final class Finds {
     /** A cell's size, in chunks. */
     static final int WIDE = 3;
     static final int TALL = 2;
-    /** Chunks tried in a cell before it has none, and for what there is only one of. */
+    /** Chunks tried in a cell before it has none, and for the places of a legendary one. */
     private static final int TRIES = 5;
     private static final int MANY_TRIES = 1200;
     static final int CHUNK = 32;
-    private static final Find NONE = new Find(0, null, 0, 0, 0, 0);
+    /** How far the places of a legendary kind are from each other at least, in blocks. */
+    static final double APART = 600;
     /** Faster than this, in blocks a second, nobody sees what lies about. */
     private static final double FAST = 90;
     private static final int KEPT = 6000;
 
     private final long seed;
-    private final Map<Long, Find> cells = new HashMap<>();
+    private final Party party;
+    private final Thread thread;
+    private final Map<Long, List<Find>> cells = new HashMap<>();
     private final ArrayDeque<Long> order = new ArrayDeque<>();
     private final Set<Long> asked = new HashSet<>();
-    private final Map<Long, Find> done = new ConcurrentHashMap<>();
+    private final Map<Long, List<Find>> done = new ConcurrentHashMap<>();
     private final LinkedBlockingDeque<long[]> wanted = new LinkedBlockingDeque<>();
-    /** What there is one of each of; empty until it is worked out. */
-    private volatile List<Find> single = List.of();
+    /** Where the legendary ones lie; empty until it is worked out. */
+    private volatile List<Find> gold = List.of();
     private final Set<Long> taken = new HashSet<>();
     private final List<Find> near = new ArrayList<>();
     /** What somebody else knows to lie about, and what that was last. */
@@ -65,9 +71,19 @@ public final class Finds {
     private int lastSize = -1;
 
     public Finds(long seed) {
+        this(seed, Party.ALONE);
+    }
+
+    public Finds(long seed, Party party) {
         this.seed = seed;
-        Thread t = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
-        t.start();
+        this.party = party;
+        thread = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
+        thread.start();
+    }
+
+    /** Nobody looks for anything any more. */
+    public void close() {
+        thread.interrupt();
     }
 
     /**
@@ -81,7 +97,7 @@ public final class Finds {
     }
 
     /**
-     * How likely a cell of a layer has an artifact, and how likely, if not, a small find; roughly one in five cells has a floor at all. The numbers
+     * How likely a cell of a layer has an artifact when one is alone, and how likely, if not, a small find; roughly one in five cells has a floor at all. The numbers
      * come from the balance simulator ({@code docs/game/balance.md}).
      */
     static double artifacts(Layer l) {
@@ -106,30 +122,29 @@ public final class Finds {
     private void work() {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         VoxelData data = new VoxelData();
-        List<Find> one = new ArrayList<>();
+        List<Find> all = new ArrayList<>();
         for (Kind k : Kind.values()) {
-            if (k.rarity == Rarity.LEGENDARY) {
-                Find f = only(k, generator, data);
-                if (f != null) {
-                    one.add(f);
-                }
+            if (k.rarity == Rarity.LEGENDARY && !Thread.currentThread().isInterrupted()) {
+                all.addAll(places(k, generator, data));
             }
         }
-        single = List.copyOf(one);
+        gold = List.copyOf(all);
         try {
             while (true) {
-                long[] cell = wanted.takeLast(); // the newest first: where the player is now
-                Find f = search((int) cell[0], (int) cell[1], (int) cell[2], generator, data);
-                done.put(key((int) cell[0], (int) cell[1], (int) cell[2]), f == null ? NONE : f);
+                look(wanted.takeLast(), generator, data); // the newest first: where the player is now
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
     }
 
-    /** Whether what there is only one of has its places yet. */
+    private void look(long[] cell, ProceduralGenerator generator, VoxelData data) {
+        done.put(key((int) cell[0], (int) cell[1], (int) cell[2]), search((int) cell[0], (int) cell[1], (int) cell[2], generator, data));
+    }
+
+    /** Whether the legendary ones have their places yet. */
     public boolean ready() {
-        return !single.isEmpty();
+        return !gold.isEmpty();
     }
 
     private static long key(int x, int y, int z) {
@@ -146,15 +161,27 @@ public final class Finds {
         return (h >>> 11) * 0x1.0p-53;
     }
 
-    /** What a cell has, on the terrain as it was made: null for nothing. */
-    Find search(int cx, int cy, int cz, ProceduralGenerator generator, VoxelData data) {
-        long key = key(cx, cy, cz);
+    /** What a cell has, on the terrain as it was made: often nothing. */
+    List<Find> search(int cx, int cy, int cz, ProceduralGenerator generator, VoxelData data) {
+        List<Find> out = new ArrayList<>(1);
+        for (int nr = 0; nr < party.throwsFor(); nr++) {
+            Find f = search(cx, cy, cz, nr, generator, data);
+            if (f != null) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    private Find search(int cx, int cy, int cz, int nr, ProceduralGenerator generator, VoxelData data) {
+        // No cell lies so high or deep that it needs these bits; the first has the key a cell's only one always had.
+        long key = key(cx, cy, cz) ^ (long) nr << 18;
         long h = mix(seed * 31 + key);
         int middle = (cy * TALL + TALL / 2) * CHUNK;
         Layer layer = Layer.forY(middle);
         double dice = unit(h);
-        double rich = artifacts(layer);
-        if (middle > 0 || middle < Layer.BOTTOM || dice > rich + small(layer)) {
+        double rich = artifacts(layer) * party.share(nr);
+        if (middle > 0 || middle < Layer.BOTTOM || dice > rich + small(layer) * party.share(nr)) {
             return null;
         }
         Kind kind = dice > rich ? (layer == Layer.THE_SPLINTERS || layer == Layer.HANGING_GARDENS) && unit(mix(h + 3)) < 0.3 ? Kind.GLOWCAP : Kind.FIND : artifact(mix(h + 1), -middle / (double) -Layer.BOTTOM);
@@ -191,14 +218,15 @@ public final class Finds {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {
                     for (int dx = -r; dx <= r; dx++) {
-                        if (Math.max(Math.abs(dy), Math.max(Math.abs(dx), Math.abs(dz))) != r || taken.contains(key(cx + dx, cy + dy, cz + dz))) {
+                        if (Math.max(Math.abs(dy), Math.max(Math.abs(dx), Math.abs(dz))) != r) {
                             continue;
                         }
-                        Find f = search(cx + dx, cy + dy, cz + dz, generator, data);
-                        double away = f == null ? 0 : Math.abs(f.x - x) + Math.abs(f.y - y) + Math.abs(f.z - z);
-                        if (f != null && away < d && will.test(f)) {
-                            best = f;
-                            d = away;
+                        for (Find f : search(cx + dx, cy + dy, cz + dz, generator, data)) {
+                            double away = Math.abs(f.x - x) + Math.abs(f.y - y) + Math.abs(f.z - z);
+                            if (away < d && !taken.contains(f.key) && will.test(f)) {
+                                best = f;
+                                d = away;
+                            }
                         }
                     }
                 }
@@ -233,21 +261,29 @@ public final class Finds {
         return all.get((int) Math.floorMod(mix(h + 7), (long) all.size()));
     }
 
-    /** The one place of what there is only one of: somewhere below the first three layers. */
-    private Find only(Kind kind, ProceduralGenerator generator, VoxelData data) {
+    /** The places of a legendary kind: somewhere below the first three layers, far from each other. */
+    private List<Find> places(Kind kind, ProceduralGenerator generator, VoxelData data) {
         long h = mix(seed * 131 + kind.name().hashCode());
         int top = Layer.THE_THROAT.getYStart();
-        for (int k = 0; k < MANY_TRIES; k++) {
+        List<Find> out = new ArrayList<>();
+        for (int k = 0; k < MANY_TRIES && out.size() < party.gold && !Thread.currentThread().isInterrupted(); k++) {
+            // What is round the player doesn't wait for this.
+            for (long[] cell = wanted.pollLast(); cell != null; cell = wanted.pollLast()) {
+                look(cell, generator, data);
+            }
+
             long c = mix(h + k);
             int y = top - (int) (unit(c) * (top - Layer.BOTTOM - 100));
             double r = 1400 * Math.sqrt(unit(mix(c + 1)));
             double a = 2 * Math.PI * unit(mix(c + 2));
             double[] p = floor((int) Math.floor(Math.cos(a) * r / CHUNK), Math.floorDiv(y, CHUNK), (int) Math.floor(Math.sin(a) * r / CHUNK), c, generator, data);
-            if (p != null) {
-                return new Find(-1 - kind.name().hashCode() & Long.MAX_VALUE | 1L << 62, kind, p[0], p[1], p[2], (float) a);
+            if (p != null && out.stream().allMatch(f -> Math.hypot(Math.hypot(f.x - p[0], f.y - p[1]), f.z - p[2]) >= APART)) {
+                // The first one's key is what it was when there was no other: worlds have it in their saves.
+                long key = (-1 - kind.name().hashCode() & Long.MAX_VALUE | 1L << 62) ^ (long) out.size() << 40;
+                out.add(new Find(key, kind, p[0], p[1], p[2], (float) a));
             }
         }
-        return null;
+        return out;
     }
 
     /** A place on a floor in a chunk with room over it, or null. */
@@ -303,13 +339,13 @@ public final class Finds {
             cells.remove(order.poll());
         }
         boolean moved = !(Math.abs(x - lastX) + Math.abs(y - lastY) + Math.abs(z - lastZ) < 2);
-        if (!moved && !news && lastSize == taken.size() + single.size()) {
+        if (!moved && !news && lastSize == taken.size() + gold.size()) {
             return near;
         }
         lastX = x;
         lastY = y;
         lastZ = z;
-        lastSize = taken.size() + single.size();
+        lastSize = taken.size() + gold.size();
         near.clear();
         int w = WIDE * CHUNK;
         int t = TALL * CHUNK;
@@ -320,13 +356,17 @@ public final class Finds {
             for (int dz = -1; dz <= 1; dz++) {
                 for (int dx = -1; dx <= 1; dx++) {
                     long key = key(cx + dx, cy + dy, cz + dz);
-                    Find f = cells.get(key);
-                    if (f == null) {
+                    List<Find> all = cells.get(key);
+                    if (all == null) {
                         if (speed < FAST && asked.add(key)) {
                             wanted.addLast(new long[]{cx + dx, cy + dy, cz + dz});
                         }
-                    } else if (f != NONE && !taken.contains(key)) {
-                        near.add(f);
+                    } else {
+                        for (Find f : all) {
+                            if (!taken.contains(f.key)) {
+                                near.add(f);
+                            }
+                        }
                     }
                 }
             }
@@ -338,7 +378,7 @@ public final class Finds {
                 asked.remove(key((int) old[0], (int) old[1], (int) old[2]));
             }
         }
-        for (Find f : single) {
+        for (Find f : gold) {
             if (!taken.contains(f.key) && Math.abs(f.x - x) < w && Math.abs(f.y - y) < w && Math.abs(f.z - z) < w) {
                 near.add(f);
             }
@@ -356,9 +396,9 @@ public final class Finds {
         return asked.isEmpty() && done.isEmpty();
     }
 
-    /** What there is one of each of, that nobody has taken. */
-    public List<Find> only() {
-        return single.stream().filter(f -> !taken.contains(f.key)).toList();
+    /** The legendary ones that nobody has taken. */
+    public List<Find> gold() {
+        return gold.stream().filter(f -> !taken.contains(f.key)).toList();
     }
 
     /** Takes one for good. False if somebody has it already. */

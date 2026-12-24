@@ -744,7 +744,7 @@ $('fsteps').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if
 
 $('worthT').innerHTML=[['It has something of yours','A Packwearer in your old pack','A few pinches'],['It is made of something good','Knocker\'s knuckle for a pick, Follower\'s skin for boots, Glass crab\'s shell for a blade','Injuries that only a base heals'],['It won\'t stop','A Follower on your trail, a Borer in your wall','Noise, which others hear'],['It is in the way','A Seamsnake in the only crack, a Kettleback on the only bridge','Often there is another way round'],['Someone pays','The town puts up a reward when something starts climbing out of the pit','You have to bring proof, and it takes bag space']].map(r=>`<tr>${r.map((c,i)=>i?`<td>${c}</td>`:`<th scope="row">${c}</th>`).join('')}</tr>`).join('');
 
-const RAR={c:['Common','#e8e6de'],r:['Rare','#5fbf72'],e:['Epic','#a274d8'],o:['One of a kind','#e8b93e']};
+const RAR={c:['Common','#e8e6de'],r:['Rare','#5fbf72'],e:['Epic','#a274d8'],o:['Legendary','#e8b93e']};
 const WP=[
  ['Quickthorn','c','Throw it. Where it lands, a thicket as big as a cart bursts out in about a second and holds whatever is inside.','Shut a tunnel behind you, or catch a charge. It burns, and it breaks a fall, painfully.','Quiet',quickthorn],
  ['Skipping Stone','c','Throw it flat. Every time it bounces off something it goes faster, and it hits harder.','Five bounces round a cave and it goes through a shell. It doesn\'t know whose side it is on, so duck.','Loud, and in many places at once',skipstone],

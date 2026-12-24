@@ -24,6 +24,7 @@ import com.example.abyss.life.Affine;
 import com.example.abyss.life.Fittings;
 import com.example.abyss.life.Flames;
 import com.example.abyss.life.Folk;
+import com.example.abyss.life.Helmet;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Marks;
 import com.example.abyss.life.Outfit;
@@ -39,8 +40,10 @@ import com.example.abyss.life.Water;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Shows what a player holds, wears, sees lying about and has laid out before them ({@link Play}). Only reads; main thread only. */
@@ -75,6 +78,8 @@ public final class PlayView {
     private final BookView book;
     private final WellView well;
     private final HallView hall;
+    private final NamesView names;
+    private final OpeningView opening;
     /** What is in their hands while they read. */
     private static final Item READ = new Item(Kind.BOOK);
     private final BuildingView building;
@@ -101,6 +106,8 @@ public final class PlayView {
         book = new BookView(play);
         well = new WellView(play);
         hall = new HallView(play);
+        names = new NamesView(play);
+        opening = new OpeningView(play);
     }
 
     /** What they are about to build, if they do. */
@@ -124,7 +131,10 @@ public final class PlayView {
         seconds += dt;
         this.third = third;
         world(stage, camera, time);
-        hall.show(stage, book.pages, camera, dt == 0);
+        hall.show(stage, book.pages, camera, time, dt == 0);
+        names.show(book.pages, camera);
+        opening.show(stage, from, eye, alpha, third);
+        play.drop.show(stage, camera);
         dress();
         if (sinceOpen-- <= 0) {
             sinceOpen = 15;
@@ -194,7 +204,13 @@ public final class PlayView {
             float y = (float) (p.y() - camera.y);
             float z = (float) (p.z() - camera.z);
             float away = (float) Math.sqrt(x * x + y * y + z * z);
-            if (away < 2 * DOT) {
+            if (play.fate.hard()) {
+                // There is none. What lies there among the candles is the oldest helmet anybody knows of.
+                if (away < SEEN) {
+                    one[0].stand(x, y, z, p.yaw(), Puppet.UNIT * 1.12f);
+                    stage.add(Helmet.figure(), Helmet.figure().colours(), lod(away), one, open(p.x(), p.y(), p.z()), x, y + 0.2f, z, 0.5f);
+                }
+            } else if (away < 2 * DOT) {
                 one[0].stand(x, y, z, p.yaw(), Puppet.UNIT);
                 stage.add(Relic.big(), Relic.big().colours(), lod(away * 0.6f), one, open(p.x(), p.y(), p.z()), x, y + 1, z, 1.6f);
             }
@@ -300,7 +316,7 @@ public final class PlayView {
         return Life.open(play.world, x, y, z);
     }
 
-    private static int lod(float away) {
+    static int lod(float away) {
         return away < 8 ? 0 : away < 24 ? 1 : 2;
     }
 
@@ -336,7 +352,7 @@ public final class PlayView {
     }
 
     private Outfit looks(Map<Kind, Float> grown) {
-        return Outfit.player(grown, Math.clamp(play.own.bag.full(), 0.15f, 1), play.own.clothed(Kind.Part.HEAD), play.own.clothed(Kind.Part.BODY));
+        return Outfit.player(grown, play.own.bagless() ? -1 : Math.clamp(play.own.bag.full(), 0.15f, 1), play.own.clothed(Kind.Part.HEAD), play.own.clothed(Kind.Part.BODY));
     }
 
     /** Them as they are to be seen now: with their injuries, while they go through their own bag. */
@@ -404,6 +420,8 @@ public final class PlayView {
         stance.rightHeld = hurt.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN && play.own.hand == null && stance.blow < 0;
         stance.bent = 0.5f * hurt.of(Injuries.Part.BODY).ordinal();
         stance.fallen = play.sleep.lies();
+        stance.seat = play.opening.seat();
+        play.drop.hands(stance);
         float made = play.body.made();
         if (made < 1) {
             stage.made(made);
@@ -460,6 +478,13 @@ public final class PlayView {
         stage.light(READABLE);
         laid(stage, s, time, third);
         stage.light(0);
+    }
+
+    public void dispose() {
+        wakes.dispose();
+        book.dispose();
+        hall.dispose();
+        names.dispose();
     }
 
     /** All paper that is to be read: the notices in the delvers' house, and the knowledge book for as long as it is out. */
@@ -805,7 +830,7 @@ public final class PlayView {
     /** Bars and boxes: before the text. */
     public void bars(ShapeRenderer shapes, int width, int height) {
         feels(shapes, width, height);
-        float dark = Math.max(play.body.dark(), Math.max(play.sleep.dark(), play.town == null ? 0 : play.town.dark()));
+        float dark = Math.max(Math.max(play.opening.dark(), play.sleep.dark()), Math.max(play.body.dark(), play.town == null ? 0 : play.town.dark()));
         if (dark > 0) {
             shapes.setColor(0.02f, 0.01f, 0.02f, dark);
             shapes.rect(0, 0, width, height);
@@ -909,15 +934,63 @@ public final class PlayView {
             Person p = s.who();
             at.set((float) (p.x() - camera.position.x), (float) (p.y() + 2.15 - camera.position.y), (float) (p.z() - camera.position.z));
             float away = at.len();
-            if (away > 45 || at.dot(camera.direction) < 0.2f) {
+            boolean near = away < HEARD;
+            if (away > 45 || at.dot(camera.direction) < 0.2f && !near) {
                 continue;
             }
+            // Whoever is near is heard, wherever one looks: what they say keeps to that side of the picture.
+            boolean behind = at.dot(camera.direction) < 0.2f;
+            float side = Math.signum(at.x * camera.direction.z * -1 + at.z * camera.direction.x);
             at.prj(camera.viewProjection);
-            layout.setText(font, s.what());
-            font.setColor(1, 0.93f, 0.78f, Math.clamp(1.4f - away / 40, 0.3f, 1));
-            font.draw(batch, s.what(), (at.x + 1) / 2 * width - layout.width / 2, (at.y + 1) / 2 * height);
+            float x = behind ? side : at.x;
+            float y = behind ? -0.3f : at.y;
+            List<String> lines = near ? lines(s.what()) : List.of(s.what());
+            float wide = 0;
+            for (String l : lines) {
+                layout.setText(font, l);
+                wide = Math.max(wide, layout.width);
+            }
+            float middle = (x + 1) / 2 * width;
+            float top = (y + 1) / 2 * height;
+            if (near) {
+                middle = Math.clamp(middle, wide / 2 + 18, Math.max(wide / 2 + 18, width - wide / 2 - 18));
+                top = Math.clamp(top, height * 0.2f, height * 0.88f);
+            }
+            for (int i = 0; i < lines.size(); i++) {
+                font.setColor(1, 0.93f, 0.78f, Math.clamp(1.4f - away / 40, 0.3f, 1));
+                if (near) {
+                    shaded(batch, font, lines.get(i), Math.round(middle * 2), top - i * 20);
+                } else {
+                    layout.setText(font, lines.get(i));
+                    font.draw(batch, lines.get(i), middle - layout.width / 2, top);
+                }
+            }
         }
         font.setColor(1, 1, 1, 1);
+    }
+
+    /** So near somebody is heard whom one doesn't look at, in blocks; and how long a line of what they say is, in letters. */
+    private static final float HEARD = 9;
+    private static final int LINE = 52;
+
+    /** What somebody says in lines of about the same length. */
+    private static List<String> lines(String s) {
+        int n = (s.length() + LINE - 1) / LINE;
+        if (n < 2) {
+            return List.of(s);
+        }
+        List<String> out = new ArrayList<>();
+        String left = s;
+        for (int i = n; i > 1; i--) {
+            int at = left.lastIndexOf(' ', left.length() / i + 5);
+            if (at <= 0) {
+                break;
+            }
+            out.add(left.substring(0, at));
+            left = left.substring(at + 1);
+        }
+        out.add(left);
+        return out;
     }
 
     /** What is being said, and what one can say to it. */
@@ -958,7 +1031,7 @@ public final class PlayView {
         if (play.body.stage == Condition.Stage.DYING && play.body.left != null) {
             middle(batch, font, play.body.left.how, width, height * 0.6f);
         }
-        if (play.down()) {
+        if (play.down() || play.opening.dark() >= 1) {
             return; // they see and do nothing until they wake
         }
         Item hand = play.own.hand;
@@ -974,13 +1047,15 @@ public final class PlayView {
         } else if (play.building.on) {
             building.text(batch, font, width, height);
         } else {
-            middle(batch, font, hand == null ? "Empty hands" : play.title(hand), width, 48);
-            font.setColor(1, 1, 1, 0.6f);
-            middle(batch, font, hand == null ? "E take   wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width, 26);
-            font.setColor(1, 1, 1, 1);
+            if (!play.opening.seated()) { // whoever sits there has nothing to be told about their hands
+                middle(batch, font, hand == null ? "Empty hands" : play.title(hand), width, 48);
+                font.setColor(1, 1, 1, 0.6f);
+                middle(batch, font, hand == null ? "E take   wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width, 26);
+                font.setColor(1, 1, 1, 1);
+            }
             if (play.town != null && play.town.talk != null) {
                 talk(batch, font, play.town.talk, width, height);
-            } else if (a != null) {
+            } else if (a != null && play.opening.fitted()) {
                 middle(batch, font, a.name(), width, height / 2f - 24);
                 font.setColor(1, 1, 1, 0.85f);
                 middle(batch, font, a.does() == null ? "" : "E: " + a.does(), width, height / 2f - 44);
@@ -1039,6 +1114,9 @@ public final class PlayView {
 
     private String about(Item i) {
         Kind k = i.kind();
+        if (play.theirs(i)) {
+            return "Everything they found out, in their own hand. Take it, and it goes into your book.";
+        }
         if (!play.own.knows(k)) {
             return k.sort == Kind.Sort.AUGMENT ? "It is warm, and it moves when you hold it to you." : "You don't know what it does.";
         }

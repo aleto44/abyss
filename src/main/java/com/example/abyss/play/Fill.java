@@ -187,7 +187,7 @@ final class Fill {
         }
     }
 
-    /** One of the abyss's own, the likelier a rare one the higher {@code grand}; never one there is only one of, those are {@code Finds}'. */
+    /** One of the abyss's own, the likelier a rare one the higher {@code grand}; never a legendary one, those are {@code Finds}'. */
     static Kind artifact(Random r, int grand) {
         int rarity = 0;
         while (rarity < Math.min(Rarity.UNIQUE.ordinal(), grand) && r.nextInt(10) < 2 + grand) {

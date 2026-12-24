@@ -25,10 +25,23 @@ so far, from the 2026-12-21 workshop. What artifacts are is in
 Since 2026-12-22 every artifact under "kept" below lies somewhere in the abyss, with the marking and the "?" as decided.
 
 - **Where.** On floors anywhere from the Edge down, never on the surface. How many there are and how rare goes by depth; no kind belongs to a layer.
-  Each legendary one has a single place in the world. The same seed always has the same finds.
+  The same seed always has the same finds.
+- **How much there is goes by how many a world is made for,** decided with Alex 2026-12-24 (`item/Party`). It is asked once, when the world is made, and can't be changed: nobody who joins later or stops playing makes anything appear
+  or vanish. The same ruins stand in all three, with more in them.
+
+  | | Just me | A few (2 to 4) | A bunch (5 to 8) |
+  |---|---|---|---|
+  | White, green, purple, blue, and small finds | as before | 2 times | 3.5 times |
+  | Places of each legendary kind | 2 | 4 | 8 |
+
+  Less than so many times as many people, since a party looks in more places than one does. What lies there is whoever's takes it. What the town has in its chests and shops is the same for all.
+  A world from before this is for one.
+- **Legendary ones** lie below the first three layers, at least 600 blocks from the next of their kind, as many of each as the world is made for (two for one alone, so that a missed one isn't the end of it). Nobody needs to go without. Nothing in the
+  game says so: the hall and the ledger only call gold legendary.
 - **Small finds** are what the first ranks bring up: a light with bone grown round it. They do nothing, and the hall pays for them.
 - **An augment** is put on by holding the right button for 2.6 seconds, and letting go stops it. It then grows in over three
   game days (an hour of play), and shows on the body as it does.
+- **What the lights mean** is shown in the delvers' house, on the sideboard by the door ([`town.md`](town.md#the-delvers-house)), and stands in the town's ledger ([`knowledge.md`](knowledge.md#what-the-ledger-begins-with)).
 - **Known** by using it, or from the assayer in town, who looks at one for 25 coins.
 - **The leader** buys them, himself or through his clerks, as a "?" too, though he gives a quarter more for one that is known ([`economy.md`](economy.md#built)).
 - **Not working yet:** the Early Map. It can be found, carried and sold.
@@ -54,13 +67,13 @@ What keeps the descent interesting is that the world grows back over shortcuts
 Drawn under "Found" in [`mockups/delver.html`](mockups/delver.html), on five unknown artifacts.
 
 - **What counts as a con:** something it does to you that you would rather it didn't. A plain limit
-  (there is only one Nail, the Jar of Quiet silences you as well) is not a con and isn't marked.
+  (a Nail holds one thing at a time, the Jar of Quiet silences you as well) is not a con and isn't marked.
 - **Blue moves differently too:** its voxels sink back into the artifact, where rarity's voxels
   drift up and away. Colour alone would fail colour-blind players, and the tutorial has one more
   thing to point at.
 - **A blue artifact shows no rarity** until it is known.
-- **Colours** use the lore's rarities: common white, rare green, unique purple, one of a kind (the
-  legendary ones) gold and brighter. No rarity uses blue or anything near it.
+- **Colours** use the lore's rarities: common white, rare green, unique purple, legendary gold
+  and brighter. No rarity uses blue or anything near it.
 - **An augment is never put on by accident.** Because it is for life, it takes a slow, deliberate
   hold, and letting go stops it.
 
@@ -81,7 +94,7 @@ Names are placeholders. "Blue" means pros and cons.
 | Utility artifact | How it plays |
 |---|---|
 | Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick | From the first mockups ([`character_design.md`](character_design.md#the-first-augments)) |
-| The Nail | Nail an object and it stays exactly there, even in mid-air. Pull the nail to free it. There is only one |
+| The Nail | Nail an object and it stays exactly there, even in mid-air. Pull the nail to free it |
 | Half a Door | Stand one half somewhere, haul the other down, and walk between them |
 | Jar of Quiet | Open it and nothing nearby makes a sound: walk past what hunts by hearing |
 | The Early Map | Draws places as they will be after the next regrowth or tide |

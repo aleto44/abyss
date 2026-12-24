@@ -103,7 +103,7 @@ final class TownLamps {
             case FORGE -> new float[]{1.2f, 0.46f, 0.14f, 14};
             case FIRE -> new float[]{1, 0.5f, 0.2f, 13};
             case BEACON -> new float[]{2.4f, 1.9f, 1.2f, 40};
-            case KEPT -> f.x1() - f.x0() > 3 ? new float[]{0.95f, 0.36f, 0.2f, 8} : f.x1() - f.x0() > 0.5 ? new float[]{1, 0.74f, 0.44f, 15} : new float[]{0.42f, 0.26f, 0.12f, 5};
+            case KEPT -> f.x1() - f.x0() > 3 ? new float[]{0.95f, 0.36f, 0.2f, 8} : f.x1() - f.x0() > 0.5 ? new float[]{1.5f, 1.08f, 0.62f, 23} : new float[]{0.42f, 0.26f, 0.12f, 5};
         };
     }
 

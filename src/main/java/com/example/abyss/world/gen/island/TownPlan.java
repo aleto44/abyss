@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen.island;
 
+import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.island.IslandSites.Settlement;
 import com.example.abyss.world.gen.island.IslandSites.Spot;
 import com.example.abyss.world.gen.island.IslandSites.Tower;
@@ -8,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The streets and building plots of the town and the port that {@link IslandSites} found places for,
@@ -108,7 +108,7 @@ public final class TownPlan {
     private static final int LANE_EVERY = 44;
     private static final int LANE_LENGTH = 125;
 
-    private static final Map<Long, Plan> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, Plan> BY_SEED = PerSeed.map();
 
     private final int seed;
     private final IslandShape shape;

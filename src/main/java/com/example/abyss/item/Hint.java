@@ -3,10 +3,15 @@ package com.example.abyss.item;
 import com.example.abyss.world.gen.Layer;
 
 /**
- * What a layer is like, as the knowledge book puts it once somebody has seen it happen there ({@code docs/game/knowledge.md}). In the order they
+ * What the light about an artifact means, which anybody in the town can tell; and what a layer is like, as the knowledge book puts it once somebody has seen it happen there ({@code docs/game/knowledge.md}). In the order they
  * stand on the page; how it grows back comes last. Kept by name.
  */
 public enum Hint {
+    LIGHT_WHITE(Rarity.COMMON, "White: common."),
+    LIGHT_GREEN(Rarity.RARE, "Green: rare."),
+    LIGHT_PURPLE(Rarity.UNIQUE, "Purple: epic."),
+    LIGHT_GOLD(Rarity.LEGENDARY, "Gold: legendary."),
+    LIGHT_BLUE((Rarity) null, "Blue, sinking in: it helps and it harms. Think first."),
     EDGE_FALLS(Layer.THE_EDGE, "Falling kills most."),
     EDGE_GROWS(Layer.THE_EDGE, "Vines grow to the light. Dark doorways stay clear.", true),
     DEPTHS_GROWS(Layer.FOREST_DEPTHS, "Overgrows fast, from the light side.", true),
@@ -28,19 +33,36 @@ public enum Hint {
     SOURCE_IS(Layer.THE_SOURCE, "Nothing here is finished."),
     SOURCE_GROWS(Layer.THE_SOURCE, "What stays here changes.", true);
 
+    /** Where it is so; the ground above for what isn't about a layer: the lights. */
     public final Layer layer;
     public final String text;
     /** Whether it is how the layer grows back. */
     public final boolean grows;
+    /** Whose light it is about; null for the blue, and for whatever isn't about a light. */
+    public final Rarity rarity;
 
     Hint(Layer layer, String text) {
         this(layer, text, false);
     }
 
+    Hint(Rarity rarity, String text) {
+        this(Layer.SURFACE, text, false, rarity);
+    }
+
     Hint(Layer layer, String text, boolean grows) {
+        this(layer, text, grows, null);
+    }
+
+    Hint(Layer layer, String text, boolean grows, Rarity rarity) {
+        this.rarity = rarity;
         this.layer = layer;
         this.text = text;
         this.grows = grows;
+    }
+
+    /** Whether it is about the light of an artifact, and not about a layer. */
+    public boolean light() {
+        return layer == Layer.SURFACE;
     }
 
     /** How a layer grows back; null for the ground above, which has no page. */

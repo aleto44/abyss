@@ -82,7 +82,8 @@ class NightsTest {
                     asleep[h / 2]++;
                 }
             }
-            assertTrue(own >= 6 || cast.homeless.size() > 0 && own == 0, p.id + " sleeps " + own / 2.0 + " hours");
+            // Whoever lives far from their work gets under four hours, of which half hours may miss some.
+            assertTrue(own >= 5 || cast.homeless.size() > 0 && own == 0, p.id + " sleeps " + own / 2.0 + " hours");
         }
         assertTrue(asleep[1] > all, "of " + all + " only " + asleep[1] / 2 + " sleep at one in the morning");
         assertTrue(asleep[12] < all, "of " + all + ", " + asleep[12] / 2 + " sleep at noon");

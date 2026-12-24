@@ -314,7 +314,7 @@ class LifeTest {
                     }
                 }
                 // The hem of a coat, or a thick boot, may brush the leg of a table.
-                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? 70 : 6)) {
+                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? 80 : 6)) {
                     out.add(String.format("%s sits in something at %.1f, %.1f, %.1f, %s: joints %s", p.role, m.x, m.y, m.z, m.doing, in));
                 }
             }

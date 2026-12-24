@@ -166,6 +166,15 @@ public final class Person {
         return !off() && (doing == Doing.SLEEP || doing == Doing.DOZE);
     }
 
+    /** How many had their place before them, one after the other. */
+    public int before() {
+        return before;
+    }
+
+    public boolean talking() {
+        return talk != null;
+    }
+
     /** Whether they have their hands up. */
     public boolean yields() {
         return soul != null && soul.mode == Soul.Mode.YIELD;

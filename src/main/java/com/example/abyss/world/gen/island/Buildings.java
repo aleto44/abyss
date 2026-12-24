@@ -1424,7 +1424,9 @@ public final class Buildings {
     public record Board(int side, int u, int v, int y, int wide, int high) {
     }
 
-    public static final List<Board> BOARDS = List.of(new Board(0, 15, 9, 2, 27, 11), new Board(0, 70, 9, 2, 27, 11), new Board(2, 105, 18, 2, 20, 11), new Board(3, 70, 70, 2, 16, 11));
+    public static final List<Board> BOARDS = List.of(new Board(0, 15, 9, 2, 27, 11), new Board(0, 70, 9, 2, 27, 11), new Board(2, 105, 18, 2, 20, 11), new Board(3, 70, 70, 2, 16, 11), new Board(1, 6, 10, 6, 20, 5));
+    /** The top of the sideboard under the last of them, where things stand: from the left wall, and how high. */
+    public static final float[] GLOWS = {9.8f, 3};
 
     /**
      * One high room under one roof, with everything delvers own in common: a hearth and a long table, bunks for those who have no bed in town,
@@ -1556,6 +1558,7 @@ public final class Buildings {
         for (Board b : BOARDS) {
             pinboard(b);
         }
+        sideboard(BOARDS.getLast());
         // Outside: a bench on either side of the door, and what goes down with the next lift.
         bench(x0 + 8, 3, x0 + 22);
         bench(x1 - 22, 3, x1 - 8);
@@ -1705,6 +1708,18 @@ public final class Buildings {
             int x = cx + side * 11;
             m.box(x - 1, 8, z1 - 2, x + 1, 22, z1 - 2, (a, y, z) -> y == 22 ? TIMBER : y < 10 && a != x ? null : CLOTH);
         }
+    }
+
+    /** Long and low, along the wall under a board, for what is written there to be seen as well. */
+    private void sideboard(Board b) {
+        int x = x(b);
+        int end = b.v + b.wide;
+        m.box(x, 0, b.v, x + 2, 1, end, (a, y, z) -> a == x + 2 && (z - b.v) % 5 == 0 || z == b.v || z == end ? TIMBER : y == 0 && a == x + 2 ? null : PLANK);
+        m.box(x, 2, b.v, x + 3, 2, end, (a, y, z) -> a == x + 3 || z == b.v || z == end ? TIMBER : PLANK);
+    }
+
+    private static int x(Board b) {
+        return b.u + 1;
     }
 
     private void pinboard(Board b) {

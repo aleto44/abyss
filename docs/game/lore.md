@@ -49,7 +49,7 @@ Four things run through the whole abyss and tie the layers into one system:
 What lives on each layer: [`ecology.md`](ecology.md).
 
 Each layer is its own adventure. Arriving in one, you can't see the next: something in the world
-hides it (a canopy, a cloud, a bend, a fungus shelf), never a wall of fog. Going on down should
+hides it (a canopy, a cloud, a bend, the dark at the end of the Hollow), never a wall of fog. Going on down should
 stay easy once you choose to: you drop through, you don't have to search for a way.
 
 ## The layers
@@ -119,7 +119,7 @@ shape, size and effect.
 | Common | Ordinary stone, wood and bone near where the core passed long ago. One weak rule: stays warm, a little lighter, a faint glow. Plentiful in the upper layers. |
 | Rare | Things that sat close to the core for a long time. Stronger rules, sometimes several. |
 | Unique | Complex things that were rewritten, such as an Oceania ruin's machine or an old delver's tool. The more complicated the original, the stranger the result. |
-| One of a kind | Pieces of the core itself, broken off when it was torn out and as it fell. Each is different, and they are the most powerful things in the world. |
+| Legendary | Pieces of the core itself, broken off when it was torn out and as it fell. There are very few, and they are the most powerful things in the world. |
 
 How a player tells them apart is in [`artifacts.md`](artifacts.md).
 
@@ -149,7 +149,7 @@ way back up is hard only because it is a long climb.
 ### What every delver is given
 
 Before the first trip down, every delver gets three things from the town. The helmet and the bag are relics. They are the only artifacts that are common, and without them nobody would last a week down there.
-The start of the game explains them.
+Somebody in the delvers' house puts the helmet on you and says what it does ([`first_minutes.md`](first_minutes.md)).
 
 - **The helmet** supplies the body with food and water. Nobody eats or drinks below, and delvers rarely take it off above. It doesn't give
   air under water, or keep out heat.
@@ -160,7 +160,8 @@ The start of the game explains them.
 and set up at a camp. What that means for a player is in [`modes_and_death.md`](modes_and_death.md#the-blood-relic). A Hard world has
 none at all.
 
-Where the helmets, bags and blood relics come from, and why there are enough helmets for everyone, is open.
+Nobody in the town makes helmets or bags. They come up out of the pit, and the oldest helmet there is, is like the newest: that much people know and say.
+Where the helmets, bags and blood relics come from before that, and why there are enough helmets for everyone, is open.
 
 ## The village
 

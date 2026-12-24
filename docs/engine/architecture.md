@@ -49,10 +49,12 @@ listens (`FrameLog`, [`checking.md`](checking.md#frame-times-the-flythrough)). A
 ```
 com.example.abyss
 ├── Main                     window setup; --flythrough runs the benchmark, --pose=x,y,z,yaw,pitch sets the start,
-│                            --capture=DIR renders views headless (see ViewCapture)
+│                            --capture=DIR renders views headless (see ViewCapture), --home=DIR is where worlds and settings are
 ├── WorldConstants           chunk size, render distance defaults, worker count
 ├── core/
-│   ├── AbyssGame            owns everything below and runs the frame
+│   ├── Start                what is run when it is played: the shelf of worlds, the game of the one chosen, the shelf again
+│   ├── Worlds               the worlds there are: a save each, and a few lines beside it that say what it is
+│   ├── AbyssGame            one world being played: owns everything below and runs the frame
 │   ├── FlythroughBenchmark  plays through scenes and prints how long their frames take and what they go on
 │   ├── BenchmarkScenes      the scenes: the descent, the town, on foot, flying, layers, a base, powers, a book
 │   ├── GameCommands         the console's commands and /tp's arrival spot per layer
@@ -128,13 +130,14 @@ com.example.abyss
 │                            strength, how much the town puts up with), Finds (where artifacts lie), Leavings (what people left
 │                            in boxes and bags below), Lying and Loose (what
 │                            was dropped), Device (what was set up in the world), Injuries, Remains (a body left behind),
-│                            Stuff and Pouch (building material), Journal (the knowledge book), Hint and Creature (what it says
+│                            Stuff and Pouch (building material), Journal (the knowledge book), Ledger (what the town's holds from the start), Hint and Creature (what it says
 │                            of layers and what lives there), BalanceData (the numbers written out for the simulator in
 │                            balance/, docs/game/balance.md); see below
 ├── play/                    Play (what a player does with things), Condition (hurt, hot, out of air, dead, made again), WakeView
 │                            (the map to choose where), Town (a player and the town), Ruins (a player and what was left below), Shop, Fill (what is in
 │                            chests and on tables), Building and BuildingView (the pouch in the hands), Homes (closed rooms, where one
-│                            rests and wakes), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices and HallView (the notices and the ledger in the delvers' house), WellView (the green in a closed room), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+│                            rests and wakes), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices, HallView and GlowTable (the notices, the ledger and the lights in the delvers' house), Fate (who is there now, who is dead
+│                            for good, what dying takes), Opening and OpeningView (the first minutes), FitterWords (all that is said in them), Drop (of blood), NamesView (the Wall of Names), Shelf, ShelfView and ShelfPainter (the books one chooses a world from), WellView (the green in a closed room), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
 ├── build/                   what players build: Work (one beam, fill, door...), Works (all of them, in the world's blocks), Shapes
 │                            (beams, fills, doors), Furnish (ladders, lifts, chests, lamps), Overgrowth, Closed (is a room shut in),
 │                            Cubes, Plane; see below
@@ -166,7 +169,7 @@ com.example.abyss
   block's cubes are itself). Mining one removes the whole block. Generators write them through
   `FineGrid` (see [`world_generation.md`](world_generation.md#fine-shapes)); a fine block whose
   cubes all came out the same is stored as that block. In distant terrain only the Throat's
-  nets and the Hollow's shelf fungi are fine: their cubes are a quarter of a voxel, meshed per octant after the chunk's other quads
+  nets and the Hollow's fungus are fine: their cubes are a quarter of a voxel, meshed per octant after the chunk's other quads
   (`GreedyMesher.meshDistantCubes`, `SectionedMeshData.fineStart`).
 - **Mesh vertex**: 8 bytes. `x, y, z, face` then `material, ao, dark, 0`, all unsigned bytes. Colour
   comes from the material table uniform in the shader, and the face's pattern from its world
@@ -520,8 +523,8 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **A bag is a grid** (`Bag`): each thing is a `Place`, its upper left slot and whether it lies turned. Its size in slots is the kind's (`Kind.wide`, `high`), and `stack` says how many
   small ones lie in the same slots as one `Item` with a count. What is put in by the game rather than by hand (an old save, what somebody gives) and finds no room goes in a row under the last, from where it can
   only come out, so nothing is ever lost. Money is a number in the purse. A save from before there were slots is packed anew (`Belongings.read`).
-- **Trade.** `Shop` is one counter, whoever stands behind it; `Dealers` is what the leader, his clerks, the smuggler and the contact say; `item/Dealings` is what they remember of the party: how many of each kind
-  the hall has had, what the smuggler has paid out, and savings. It is saved as a section of its own (`dealings`), and a save without one starts with none.
+- **Trade.** `Shop` is one counter, whoever stands behind it; `Dealers` is what the leader, his clerks, the smuggler and the contact say; `item/Dealings` is what they remember of the party: which kinds
+  the hall has had, what it owes each member of the party for something new another sold (`joins`, `collects`), what the smuggler has paid out, and savings. It is saved as a section of its own (`dealings`), and a save without one starts with none.
 - **What is open hangs round the player.** `Spread` lays it out flat, in slots from the player's middle, and knows nothing of places. `Hang` puts that into the world: a wing to either side, turned in by 16°,
   upright until one looks up or down by more than 24°. It is drawn as if it were where they stand, but as much smaller right before the camera, where no wall can be. A slot is a 30th of the screen's height
   there (`Spread.down`). `AbyssGame.pointer` lets go of the mouse while anything is open, `Hang.point` says which slot it is on and `Play.mouse` does the rest. The things in the slots are the same models as anywhere. `PlayView.plates`
@@ -533,21 +536,33 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   `Finds` (`Finds.also`). A box that is broken drops what is in it. Where it all is: [`world_generation.md`](world_generation.md#shelters-and-abandoned-places).
 - **Finds** go by cells of 96 × 64 × 96 blocks. A hash says whether a cell has one and which; the first floor found in it says where. They are worked out on a
   thread of their own for cells near the player, and not while passing faster than 90 blocks a second.
+  The legendary ones have places of their own, worked out between the cells around the player. Whoever takes one has it, and it is gone.
+- **How many people a world is for** (`item/Party`: `ALONE`, `FEW`, `MANY`) is chosen when the world is made (`Worlds.make`), given to `AbyssGame.expects` by `Start`, saved in the section `party`, and never changes. A world that is saved goes by its save, and one without
+  the section is `ALONE`. `Finds` throws for each cell, and `Leavings` for each box and bag, as often as `Party.more` says. The first throw is the same for all, so a world for more has everything the same world for one has, and more.
+  The empty book on the shelf asks for it (`Shelf`, `ShelfPainter.parties`). Without the shelf: `./gradlew run --args="--world=NAME --party=few"` with a new name.
 - **What lasts goes through `Play`**, with who did it, never straight from a click: later those calls become requests to a host. `PlayView`
-  only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `fallen`, `bases`, `dealings`, `book`, `town`).
+  only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `fallen`, `bases`, `dealings`, `book`, `town`, `delver`, `opening`).
 - **The knowledge book.** `item/Journal` is what is in it and nothing about pages: every line is a list of words, each with whose hand it is in and whether it is crossed out, so writing on, striking and putting two
-  books together (`copy`) are the same for the book's own lines and for notes. Notes hang on a page's key (`utility-COMMON`, `tools`, a layer), not on a page number, so they survive new entries. `Pages` lays it over double pages, pure and made
+  books together (`copy`) are the same for the book's own lines and for notes. Notes hang on a page's key (`utility-COMMON`, `tools`, `town`, `lights`, a layer), not on a page number, so they survive new entries. `Pages` lays it over double pages, pure and made
   for hundreds of entries. `Reading` is which page is open and what mouse and pen do. `BookPainter` paints a double page with Java's own 2D drawing (fonts: Georgia and Segoe Print, or whatever serif the system has) and says where on it
   everything is; `BookView` has it do so on a thread of its own, shows the last picture until the next is there, and turns pages. The covers and leaves are a `Figure` held in the puppet's hands. The painted paper lies on it as `render/Sheets`: textured
   triangles put there anew each frame, bent like the pages, and drawn last by `SheetRenderer` in the light of the place, but never darker or brighter than each sheet allows. All that is held is drawn small and close to the eye (`Stage.nearer`), so no wall cuts through it. `life/Sketch` draws a figure's mesh in ink, on the CPU. While the pen writes, `PlayMode.Pen`
   takes the keys before the console and the game do. A painted picture becomes a texture in `Sheets.texture`, which sets room aside for the smaller sizes before they are made: without that, making them
   holds up a frame for 8 ms.
+- **The town's ledger** is a `Journal` like any other (`Play.master`). `item/Ledger.begin` puts in what earlier delvers knew, in a new world and whenever one is loaded; it only adds what isn't there. Its notes have fixed keys (`n-Marit-1`), so they come together with everybody else's by the same rules.
 - **The delvers' house.** `Buildings.headquarters` draws it and names the places in it (`LEDGER`, `SHRINE`, `BUNK`, `BOARDS`, `LIGHTS`); `TownMap.start` and `relic` turn two of them into world coordinates. `Notices` holds what is on the boards and paints it once, on a pool thread, when somebody
-  first comes within 90 blocks; `HallView` hangs it up as `Sheets` and lays the ledger on its stand, with the book's own figure. A new world starts there (`AbyssGame.toSpawn`); a save, a picture, a benchmark or a given pose doesn't.
+  first comes within 90 blocks; `HallView` hangs it up as `Sheets` and lays the ledger on its stand, with the book's own figure. `GlowTable` puts the five chips on the sideboard under the last of the `BOARDS`, each under its note, with `Marks.alone` for the light. A new world starts there (`AbyssGame.toSpawn`); a save, a picture, a benchmark or a given pose doesn't.
+- **The first minutes** ([`first_minutes.md`](../game/first_minutes.md)). `Opening` says where the player sits, how far the helmet is on, what is being told and how it was taken; it only runs once the town's people are there, and until then it stays dark. It holds no keys: while they sit,
+  any of the walking keys calls `up()`. The one who fits the helmets is an ordinary person of `Folk` (role `Fitter.ROLE`), taken out of their day by `life/Fitter` as long as they talk, and put back by `release()`; blows, guards and witnesses see no difference.
+  `OpeningView` draws the helmet in their hands and round the eyes (`Delver.within`), the bag, and the cloth they rub with.
+- **Who dies for good.** `Fate` belongs to `Play`. `Condition` asks it whether the town's relic makes them again; if not and no rooted portable one does, it goes to `GONE` in place of `CHOOSING`, and `Play.another` puts somebody else there. What a delver is to relics and books is an id (`Fate.me`), not a name,
+  so a book in the hand of somebody dead stays in their hand.
+- **The shelf** knows nothing of files: `Shelf` says what was chosen to a `Keeper`, which is `Start`. It is drawn with the figures and paper of the game on a stage of its own (`render/Tableau`), without a world behind it. While somebody looks at a book, `Start` works its island and town out on other threads, so
+  that most of the wait is over when they go in.
 - **Creatures that aren't in the world yet** are drawn from `resources/creatures/*.vox` (`life/Drawn`): cube grids taken from the mock-up, only ever sketched for the book.
 - **What goes into the book** is noticed by `play/Witness`, six times a second, from what is there anyway: the air, the heat, `Regrowth`'s listener, the animals of `Life.beasts`. Nothing in the game asks the book anything.
 - **Being hurt.** `Injuries` is what is hurt and what that does, with no clock. `Condition` ticks what hurts: falls (from `Player.landed`), `Debris.strikes`, heat, air, rest, and the way from dying to standing up again
-  (`ALIVE`, `DYING`, `CHOOSING`, `MAKING`, `STEPPING`). Speeds, jumps and climbing are read from `Injuries` by `Gifts`. While dead the camera is third person whatever the player chose (`Play.outside`).
+  (`ALIVE`, `DYING`, `CHOOSING`, `MAKING`, `STEPPING`; `GONE` for whoever nothing makes again). Speeds, jumps and climbing are read from `Injuries` by `Gifts`. While dead the camera is third person whatever the player chose (`Play.outside`).
 - **A body left behind** (`Remains`) is a `Body` with a bag. It falls like anything else, sleeps, and nothing grows where it lies. The body growing in the relic is one figure whose fragments are left out by how far each is from the heart
   (`Stage.made`, `LifeRenderer`).
 - **Ropes and pegs** are `Device`s. A coil keeps how far behind it its tie is, not which peg: `Play.on` finds that by place, so there is nothing to go stale. Ten times a second `loosened` lets go what nothing holds.

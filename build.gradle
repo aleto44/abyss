@@ -74,6 +74,44 @@ tasks.register('captureViews', JavaExec) {
     args = ["--capture=${outDir}"] + (baseline ? ["--baseline=${file(baseline)}"] : []) + (only ? ["--only=${only}"] : [])
 }
 
+// Pictures of the shelf of worlds the game begins with: ./gradlew shelfViews [-Ponly=open,new]
+// Draws it with made-up books, shut and open, to build/shelf (hidden window; touches no saved world).
+tasks.register('shelfViews', JavaExec) {
+    group = 'verification'
+    description = 'Renders the shelf the game begins with to build/shelf.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.ShelfPictures'
+    jvmArgs = ['-Xmx2g', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    args = [layout.buildDirectory.dir('shelf').get().asFile] + (project.hasProperty('only') ? [project.property('only')] : [])
+}
+
+// In and out of several worlds in one run: ./gradlew worldsRun [-Pseeds=42,7,fog] [-Pstays=8]
+// Makes a world for each seed in build/worlds, stays in each for some seconds (hidden window), goes back into the first, and
+// prints how long the page waited, how long it stayed dark and the memory held; a picture of each beside them.
+tasks.register('worldsRun', JavaExec) {
+    group = 'verification'
+    description = 'Goes in and out of worlds of several seeds in one run, in build/worlds.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.WorldsRun'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    def outDir = layout.buildDirectory.dir('worlds').get().asFile
+    args = [outDir, project.findProperty('seeds') ?: '42,7,fog', project.findProperty('stays') ?: '8']
+    doFirst {
+        delete new File(outDir, 'home')
+    }
+}
+
+// The first minutes of a new world, played one way after the other: ./gradlew openingRun [-Pways=sits,angry] [-Pseed=42] [-Pfilms=30] [-Phour=23]
+// Pictures and what is said go to build/opening (hidden window, a folder of saves of its own). With -Pfilms every other tick is saved as a film's frame.
+tasks.register('openingRun', JavaExec) {
+    group = 'verification'
+    description = 'Plays the first minutes of a new world in several ways, in build/opening.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.debug.OpeningRun'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    args = [layout.buildDirectory.dir('opening').get().asFile, project.findProperty('seed') ?: '42', project.findProperty('ways') ?: 'all', project.findProperty('films') ?: '0', project.findProperty('hour') ?: 'NaN']
+}
+
 // Scripted clips of play: ./gradlew recordClip -Pclip=raft-walk [-Psize=1280x720]
 // Plays the clip at a fixed 30 frames a second in a hidden window, saving each frame to
 // build/clips/NAME/, then makes build/clips/NAME.mp4 with ffmpeg (if it is on the PATH).

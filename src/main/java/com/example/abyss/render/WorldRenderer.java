@@ -278,7 +278,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         return lod.isCoveredByFiner(level, pos);
     }
 
-    private static int createQuadIndexBuffer() {
+    static int createQuadIndexBuffer() {
         IntBuffer indices = BufferUtils.createIntBuffer(MAX_QUADS_PER_CHUNK * 6);
         for (int q = 0; q < MAX_QUADS_PER_CHUNK; q++) {
             int v = q * 4;
@@ -487,6 +487,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** Whether any near or distant mesh is still waiting to go to the GPU, as of now. */
     public boolean hasPendingUploads() {
         return pendingUploads.size > 0 || lod.pendingCount() > 0 || shadows.waits();
+    }
+
+    /** Whether a near chunk's mesh is on its way to the graphics card. */
+    public boolean uploads(long pos) {
+        return pendingUploads.containsKey(pos);
     }
 
     // ------------------------------------------------------------------

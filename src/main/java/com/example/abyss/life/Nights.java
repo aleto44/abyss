@@ -129,7 +129,11 @@ final class Nights {
             }
         }
         for (TownMap.Seat s : map.seats) {
-            seats.add(new Place(s.in(), s.x(), s.y(), s.z(), s.yaw(), false));
+            // The end of the bench in the delvers' house is for whoever gets their helmet there.
+            double[] kept = s.in().kind() == Kind.HEADQUARTERS ? s.in().at(Fitter.SEAT, Fitter.ALONG) : null;
+            if (kept == null || Math.hypot(s.x() - kept[0], s.z() - kept[1]) > 1.1) {
+                seats.add(new Place(s.in(), s.x(), s.y(), s.z(), s.yaw(), false));
+            }
         }
         for (Building b : map.buildings) {
             straw(b, switch (b.kind()) {

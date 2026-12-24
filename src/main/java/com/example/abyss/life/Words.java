@@ -53,7 +53,7 @@ final class Words {
     // ------------------------------------------------------------------ who fights
 
     private static final Set<String> STURDY = Set.of("smith", "lumberjack", "quarryman", "hunter", "butcher", "docker", "stone cutter", "log carrier", "sailor", "lift hand", "ledge hand", "capstan hand", "rope hand",
-            "timber master", "sawyer", "strong-room man", "bearer", "guest", "delver");
+            "timber master", "sawyer", "strong-room man", "bearer", "guest", "delver", "fitter");
 
     /** Whether they hit back when they are hit. */
     static boolean sturdy(String role) {
@@ -193,7 +193,8 @@ final class Words {
                 "servant", "...",
                 "packer", "Two trays to a case, straw between. Then down to the port.",
                 "map keeper", "Everyone who comes back tells me how far they got. I draw it. Some of it agrees.",
-                "ledger keeper", "They come up, they tell me, and I make them write it down themselves. Then somebody else doesn't fall in the same hole.",
+                "ledger keeper", "They come up, they tell me, and I make them write it down themselves. Then somebody else doesn't fall in the same hole. The five lights on the sideboard, that's where you begin. Mind the blue one.",
+                "fitter", "Helmets. I give them out, I see that they sit, I clean the ones nobody has come for yet.",
                 "outfitter", "Leather, rope, lamps. If you come back you can complain about it.",
                 "hoist keeper", "I wind it up, I look down, I let it down again.",
                 "well keeper", "I wind up the pail and pour it out. They come with two and go with two.",

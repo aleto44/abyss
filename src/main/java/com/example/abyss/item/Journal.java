@@ -25,6 +25,8 @@ public final class Journal {
 
     /** The book's own hand. */
     public static final String PRINT = "";
+    /** The pages of what isn't about a layer: the town, and the lights about artifacts. */
+    public static final String TOWN = "town", LIGHTS = "lights";
     /** So long is a note at most, in letters: eight words or so. */
     public static final int NOTE = 80;
 
@@ -42,7 +44,7 @@ public final class Journal {
         }
     }
 
-    /** Something written on a page and not after a line of it. The page is a rarity's, the tools', or a layer's. */
+    /** Something written on a page and not after a line of it. The page is a rarity's, the tools', a layer's, {@link #TOWN} or {@link #LIGHTS}. */
     private record Note(String page, String key) {
     }
 
@@ -83,7 +85,7 @@ public final class Journal {
     }
 
     public boolean witnessed(Hint h) {
-        return changed(layers.add(h.layer) | hints.add(h));
+        return changed((!h.light() && layers.add(h.layer)) | hints.add(h));
     }
 
     /** @param noted whether they saw it do what its note is about */
@@ -101,7 +103,13 @@ public final class Journal {
         return changed(true);
     }
 
-    /** Makes it an empty book again: for pictures. */
+    /** What one of them wrote is somebody else's hand from now on. */
+    public void by(String was, String now) {
+        lines.values().forEach(l -> l.replaceAll(w -> w.who.equals(was) ? new Word(w.text, now, w.id, w.cut) : w));
+        changes++;
+    }
+
+    /** Makes it an empty book again: for whoever begins one, and for pictures. */
     public void clear() {
         artifacts.clear();
         pairs.clear();
@@ -126,7 +134,7 @@ public final class Journal {
     // ------------------------------------------------------------------ what is there
 
     public boolean empty() {
-        return artifacts.isEmpty() && pairs.isEmpty() && tools.isEmpty() && layers.isEmpty();
+        return artifacts.isEmpty() && pairs.isEmpty() && tools.isEmpty() && layers.isEmpty() && hints.isEmpty() && notes.isEmpty();
     }
 
     public List<Kind> artifacts() {
@@ -147,6 +155,11 @@ public final class Journal {
 
     public List<Hint> hints(Layer l) {
         return hints.stream().filter(h -> h.layer == l).toList();
+    }
+
+    /** What it says of the lights about artifacts. */
+    public List<Hint> lights() {
+        return hints.stream().filter(Hint::light).toList();
     }
 
     public List<Creature> creatures(Layer l) {
@@ -229,6 +242,16 @@ public final class Journal {
             String key = "n-" + owner + "-" + id;
             notes.add(new Note(page, key));
             lines.put(key, l);
+            changes++;
+        }
+    }
+
+    /** A note by somebody who isn't there, their {@code nr}th. Does nothing if it is there already, whatever has been written on it since. */
+    void signed(String page, String who, int nr, String text) {
+        String key = "n-" + who + "-" + nr;
+        if (notes.stream().noneMatch(n -> n.key.equals(key))) {
+            notes.add(new Note(page, key));
+            lines.put(key, words(cap(text), who, nr));
             changes++;
         }
     }

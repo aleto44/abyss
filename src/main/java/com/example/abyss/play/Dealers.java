@@ -43,14 +43,19 @@ final class Dealers {
     String greets(Person p, int dice) {
         Standing s = town.standing();
         if (p.isLeader()) {
+            String due = s.killed() > 0 || s.mood().ordinal() > 1 ? null : due();
             return s.killed() > 0 ? one(dice, "You have been killing my people. I had plans for them.", "Ah. The one who breaks things.")
                     : s.mood().ordinal() > 1 ? "The guards are looking for you, and here you are, looking at me. How nice."
+                    : due != null ? due
                     : deals.eaten() == 0 ? one(dice, "Come closer. I don't get up.", "A new face. Mine used to be new.")
                     : one(dice, "You again. Good. What did you bring?", "Is that for me?", "I can smell the bag from here.", "Sit, if you find somewhere. I have the chair.");
         }
         if (p.role().equals(Folk.CONTACT)) {
             return deals.trust() == Trust.TOLD ? one(dice, "Lid's up. Be quick.", byName() + ", isn't it? Stand so they can't see your hands.", "Next crate goes down in a minute. It's nice and empty.")
                     : one(dice, "Mind the crates.", "Full ones up, empty ones down.", "Busy.");
+        }
+        if (p.role().equals("scribe") && s.mood().ordinal() < 2 && s.killed() == 0) {
+            return due();
         }
         if (!p.role().equals(Folk.SMUGGLER)) {
             return null;
@@ -121,7 +126,18 @@ final class Dealers {
     /** He never says no to anything, but there is always something he hasn't had. */
     private String wants() {
         return deals.eaten() == 0 ? "Something. Anything. I haven't tasted it yet, so I can't say."
-                : one(town.dice(), "Something new. The first one always tastes best.", "Not the same again. I know what that one does to me by now.", "Tell me what it is before you hand it over. I like to know what I'm about to be.");
+                : one(town.dice(), "Something new. I always give a little more for the first taste.", "The same again is fine. I never get enough of any of them.", "Tell me what it is before you hand it over. I like to know what I'm about to be.");
+    }
+
+    /** Hands over what the hall has for them because somebody else of the party brought him something new. Null if there is nothing. */
+    private String due() {
+        int coins = deals.collects(Play.ME);
+        if (coins == 0) {
+            return null;
+        }
+        play.own.bag.put(Item.coins(coins));
+        play.say("+" + coins + " coins");
+        return "One of yours brought something nobody here had seen before. That's paid to all of you. Here is your part.";
     }
 
     // ------------------------------------------------------------------ what the hall keeps for them

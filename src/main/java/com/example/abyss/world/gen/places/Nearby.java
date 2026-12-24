@@ -27,6 +27,7 @@ public final class Nearby {
     private volatile double[] known;
     private volatile double[] wanted;
     private volatile Throwable failed;
+    private volatile boolean closed;
 
     public Nearby(long seed) {
         this.seed = seed;
@@ -44,7 +45,7 @@ public final class Nearby {
         ProceduralGenerator ground = new ProceduralGenerator(seed);
         Places places = Places.of(seed);
         int ahead = 0;
-        while (true) {
+        while (!closed) {
             double[] at = wanted;
             if (at != known) {
                 found = List.copyOf(places.near(ground, at[0], at[1], at[2], WITHIN));
@@ -55,6 +56,12 @@ public final class Nearby {
                 LockSupport.park(this);
             }
         }
+    }
+
+    /** Nobody goes about any more. */
+    public void close() {
+        closed = true;
+        LockSupport.unpark(thread);
     }
 
     /**

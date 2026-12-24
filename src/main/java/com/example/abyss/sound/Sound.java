@@ -116,6 +116,12 @@ public enum Sound {
     NOON_OPENS(event(1.4, 0.45f, 24), all(hit(300, 300, 1200, 0.3f, 0.02), s -> s.fade(s.tone(784), 0.5, 0.5), s -> s.fade(s.tone(1175), 0.7, 0.4))),
     DARK_FALLS(event(1.2, 0.45f, 18), all(s -> s.fade(s.noise(60, 260), 0.35, 0.4), s -> s.fade(s.tone(58), 0.3, 0.5))),
     LIE_DOWN(event(0.7, 0.30f, 10), s -> s.fade(s.noise(300, 1500), 0.14, 0.2)),
+    // ---- The delvers' house: a helmet put on, seen to and let go of; a drop of blood; a name cut into stone.
+    HELMET_ON(event(0.9, 0.55f, 14), all(s -> s.fade(s.noise(140, 900), 0.16, 0.12), hit(130, 260, 1500, 0.5f, 0.06))),
+    HELMET_RING(event(0.35, 0.40f, 14), all(ring(0.045, 610, 930), hit(260, 700, 2600, 0.3f, 0.015))),
+    HELMET_TAP(event(0.3, 0.45f, 16), ring(0.06, 410, 655)),
+    DROP(event(0.5, 0.40f, 14), all(notes(2, 420, 760, 1.5, 0.09, 0.6f), hit(180, 300, 1200, 0.3f, 0.03))),
+    CHISEL(event(0.3, 0.45f, 40), all(ring(0.03, 1180, 1790), bursts(5, 1400, 3400, 0.02, 0.4f))),
 
     // ---- The town.
     TOWN_BELL(event(5, 0.60f, 420), all(ring(1.1, 392, 588, 941), s -> {

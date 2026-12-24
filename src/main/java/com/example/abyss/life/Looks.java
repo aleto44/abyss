@@ -63,6 +63,11 @@ final class Looks {
                 .holds(Held.HAMMER, Held.TONGS, Held.BARS);
     }
 
+    /** Whoever fits the helmets: sleeves up, an apron with the marks of the work on it, spectacles pushed up for the rivets. */
+    static Look fitter() {
+        return Look.of(0x7f8a80, TROUSER).size(1.02f, 1.02f).skin(SKIN_TAN).hair(HAIR_GREY, "short").shortSleeves().apron(LEATHER2, 15).goggles().belt(LEATHER);
+    }
+
     static Look apprentice() {
         return Look.of(OCHRE, TROUSER).size(0.9f, 0.9f).hair(HAIR_RED, "short").shortSleeves().apron(LEATHER2, 15).holds(Held.BARS);
     }

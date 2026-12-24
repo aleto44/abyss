@@ -375,6 +375,7 @@ final class PlayMode {
     /** What is to be saved, by name: the world's things, and the player's own apart from them. */
     Map<String, byte[]> keep() {
         Map<String, byte[]> all = new LinkedHashMap<>();
+        all.put("party", play.party.kept());
         all.put("things", bytes(play::writeWorld));
         all.put("player", bytes(play::writePlayer));
         if (play.knowsBelow()) {
@@ -383,6 +384,8 @@ final class PlayMode {
         all.put("fallen", bytes(play::writeFallen));
         all.put("bases", bytes(play::writeWorks));
         all.put("dealings", bytes(play.dealings::write));
+        all.put("delver", bytes(play::writeDelver));
+        all.put("opening", bytes(play::writeOpening));
         all.put("book", bytes(play::writeBook));
         if (play.arrived()) {
             all.put("town", bytes(play::writeTown));
@@ -403,7 +406,7 @@ final class PlayMode {
     }
 
     /** Takes up what was saved. A save from before there were things has none. */
-    void restore(Map<String, byte[]> saved) {
+    void restore(Map<String, byte[]> saved, long seed) {
         try {
             if (saved.containsKey("things")) {
                 play.readWorld(new DataInputStream(new ByteArrayInputStream(saved.get("things"))));
@@ -419,6 +422,12 @@ final class PlayMode {
             }
             if (saved.containsKey("dealings")) { // a save from before there was a smuggler has none
                 play.dealings.read(new DataInputStream(new ByteArrayInputStream(saved.get("dealings"))));
+            }
+            if (saved.containsKey("delver")) { // one from before there were worlds to choose from is a Normal one, and they gave blood long ago
+                play.readDelver(new DataInputStream(new ByteArrayInputStream(saved.get("delver"))));
+            }
+            if (saved.containsKey("opening")) {
+                play.readOpening(new DataInputStream(new ByteArrayInputStream(saved.get("opening"))), com.example.abyss.world.gen.island.TownMap.of(seed));
             }
             town = saved.get("town");
             if (saved.containsKey("player")) {

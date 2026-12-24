@@ -15,11 +15,12 @@ public final class Numbers {
     private static final double KNOWN = 1.25;
     /** What he wants for one when he sells it on, which is when another delver brought more than he can eat. */
     private static final double SOLD_ON = 5.6;
-    /** The first of its kind he pays more for: he wants what he hasn't tasted. Each one after is worth so much less to him, but never less than this. */
-    public static final double FIRST_OF_ITS_KIND = 1.3;
-    public static final double EACH_AGAIN = 0.07;
-    public static final double HAD_ENOUGH = 0.35;
-    /** What the smuggler at the port gives, of what the hall would at its best; and their contact at the ropeway, who takes a share. */
+    /**
+     * What he adds for a kind he has never tasted, of its plain price: to everybody of the party, whoever brings it. After that a kind always fetches the
+     * same, so it never matters who sells first. Less than what the contact pays over the hall, or the hall would be the better buyer.
+     */
+    public static final double NEW_TO_HIM = 0.2;
+    /** What the smuggler at the port gives, of what the hall does; and their contact at the ropeway, who takes a share. */
     public static final double SMUGGLER = 1.5;
     public static final double CONTACT = 1.25;
     /** And the smuggler for what any trader has: a sword, powder. */
@@ -107,6 +108,11 @@ public final class Numbers {
             case BREAD, APPLE, CANDLE, QUILL, LETTER, ARROW -> 1;
             default -> 5;
         };
+    }
+
+    /** What the leader adds for something he has never had. The same whether it is known or not, since it goes to everybody. */
+    public static int newToHim(Item i) {
+        return i.kind().artifact() ? (int) Math.round(worth(i.kind()) * NEW_TO_HIM) : 0;
     }
 
     /** What the leader gives for something from the abyss. */

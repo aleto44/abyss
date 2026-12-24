@@ -117,11 +117,12 @@ public final class BalanceData {
                   "worth": [%s],
                   "small": {"worth": %d, "stack": %d},
                   "known": %s,
+                  "newToHim": %s,
                   "soldOn": %s,
                   "firstCoins": %d,
                   "bag": %d
                 }
-                """.formatted(layers, kinds, worth, Numbers.worth(Kind.FIND), Kind.FIND.stack, num(Numbers.leaderPays(dear, true) / whole),
+                """.formatted(layers, kinds, worth, Numbers.worth(Kind.FIND), Kind.FIND.stack, num(Numbers.leaderPays(dear, true) / whole), num(Numbers.newToHim(dear) / whole),
                 num(Numbers.leaderWants(dear) / whole), Numbers.FIRST_COINS, Numbers.BAG_WIDE * Numbers.BAG_HIGH);
     }
 

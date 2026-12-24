@@ -194,6 +194,7 @@ host's. `/tp`, `/fly`, `/noclip`, `/block` and `/power` are cheats: the host all
 | Blocks are loaded around one player | Loaded around every player. The host needs only the blocks for the others, not the meshes | `ChunkStreamer` |
 | Digging, placing and powers change the world straight from the mouse click | A click makes a request, and one place carries requests out | `AbyssGame.handleBlockInteraction`, `Powers.use` |
 | Rubble, chips and dust share one simulation | Rubble apart from what is only drawn | `Debris` |
+| How many people a world is for is said when it is made (`Party`), and only the start of the game knows it | The host's save says it; a guest is told on joining, since what lies where is worked out from it | `AbyssGame.expects`, `Play.party` |
 | Only one boulder can be carried, held by the powers themselves | One per player | `Powers` |
 | Flowing water advances with the frame rate, after the ticks | In the fixed ticks, so a host without a window runs it | `AbyssGame.render`, `WaterFlow.update` |
 | Flowing water stops for good at the edge of the loaded blocks and after loading a save | Remembered, and woken when the blocks load | `WaterFlow`, `WorldSaver` |

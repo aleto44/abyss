@@ -15,7 +15,7 @@ import java.util.concurrent.ExecutionException;
 
 /**
  * What in the delvers' house isn't built of blocks: the great ledger, open on its stand, whose pages turn for whoever writes in it, and the
- * {@link Notices} on the boards. Only reads; main thread only.
+ * {@link Notices} on the boards, and what is on the sideboard ({@link GlowTable}). Only reads; main thread only.
  */
 final class HallView {
 
@@ -28,6 +28,7 @@ final class HallView {
     private static final int LEAVES = 4;
 
     private final Play play;
+    private final GlowTable glows = new GlowTable();
     private CompletableFuture<Pixmap[]> painting;
     /** The boards' paper, and last the ledger's pages; and how many of them the graphics card has. */
     private final Texture[] papers = new Texture[Buildings.BOARDS.size() + 1];
@@ -43,7 +44,7 @@ final class HallView {
     }
 
     /** @param wait whether to stand still until all is painted: for pictures */
-    void show(Stage stage, Sheets sheets, Vector3 camera, boolean wait) {
+    void show(Stage stage, Sheets sheets, Vector3 camera, double time, boolean wait) {
         Building b = play.town == null ? null : play.town.home();
         if (b == null) {
             return;
@@ -59,6 +60,15 @@ final class HallView {
             board(sheets, b, Buildings.BOARDS.get(i), papers[i], camera);
         }
         ledger(stage, sheets, b, middle, camera, open);
+        glows.show(stage, b, camera, time, open);
+    }
+
+    void dispose() {
+        for (Texture t : papers) {
+            if (t != null) {
+                t.dispose();
+            }
+        }
     }
 
     private boolean painted(boolean wait) {
@@ -66,10 +76,11 @@ final class HallView {
             return true;
         }
         if (painting == null) {
+            boolean hard = play.fate.hard();
             painting = CompletableFuture.supplyAsync(() -> {
                 Pixmap[] all = new Pixmap[papers.length];
                 for (int i = 0; i < all.length; i++) {
-                    all[i] = i == all.length - 1 ? Notices.ledger() : Notices.board(i);
+                    all[i] = i == all.length - 1 ? Notices.ledger() : Notices.board(i, hard);
                 }
                 return all;
             });

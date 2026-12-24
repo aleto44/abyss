@@ -70,10 +70,11 @@ Lights that move are those of the frame before, so anybody may ask at any time.
 - **On a block that is built:** a `Buildings.Flame` in the town (it then has hours, `life/TownLamps`), or an entry in the ruins' or bases' lamps.
 - **On something that moves:** call `lights.moving` each frame with its place, colour, reach and whose it is. Its flame is `life/Flames`, tiny cubes that rise and are gone.
 - **An item:** a reach and a colour in `item/Numbers` (`lights`, `shines`); hand, hook, head and ground follow by themselves (`play/Glow`).
+- **With no world round it** (`render/Tableau`, the shelf of books): it has `Lights` of its own in `air.lamps`, with nothing in their way; whoever sets the stage lights them each frame.
 
 ## Checking it
 
-- `--tests '*.light.*' --tests '*DayTest' --tests '*GlowTest' --tests '*NatureTest'`.
+- `--tests '*.light.*' --tests '*DayTest' --tests '*GlowTest' --tests '*NatureTest' --tests '*NightsTest'`.
 - **Any view at any hour:** `captureViews -Ponly=square@22` is that view at ten in the evening with a full moon, `@22n` with none. `light-*` are the player's lights, `eyes-*` animals
   that look into a lantern, `life-with-lamplighter@19.6` somebody at work at dusk.
 - What it costs: [`performance.md`](performance.md).

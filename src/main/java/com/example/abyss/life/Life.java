@@ -46,7 +46,7 @@ public final class Life {
     private final List<Mover> movers = new CopyOnWriteArrayList<>();
     private final Clock clock = new Clock();
     private final Decks decks = new Decks(movers, clock);
-    private final Day day;
+    private Day day;
     private TownLamps lamps;
     private final Map<Mover, Map<FineModel, ModelRenderer.Instance>> drawn = new IdentityHashMap<>();
     private final Mover.Pose pose = new Mover.Pose();
@@ -62,12 +62,22 @@ public final class Life {
 
     private Folk folk;
 
+    /** Of a world that isn't there yet: {@link #livesBy} tells what day it goes by. */
+    public Life(long seed) {
+        this(seed, new Day());
+    }
+
     /** @param day what hour it is, for all who go by that */
     public Life(long seed, Day day) {
         this.seed = seed;
         this.day = day;
         Thread t = Thread.ofPlatform().name("life").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::make);
         t.start();
+    }
+
+    /** Those who were made before there was a world to live in go by its day from now on. */
+    public void livesBy(Day day) {
+        this.day = day;
     }
 
     private void make() {
@@ -81,6 +91,7 @@ public final class Life {
             Fittings.all(Furnish.RGB);
             Leader.all();
             Relic.all();
+            Helmet.all();
             Mover.Pose at = new Mover.Pose();
             for (Mover m : all) {
                 for (int t = 0; t < Clock.DAY; t += 6) {
@@ -114,6 +125,13 @@ public final class Life {
         Nights.give(cast);
         cast.settle(movers);
         return cast;
+    }
+
+    /** The world is put away: whoever works for it on a thread of their own stops. */
+    public void close() {
+        if (folk != null) {
+            folk.close();
+        }
     }
 
     /** Whether everybody is there who will be. Throws what went wrong in the making, if anything did. */

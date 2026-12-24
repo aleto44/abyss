@@ -38,6 +38,12 @@ public final class Stance {
     /** How far something is held to the chest, 0 to 1; and before the eyes. */
     public float chest;
     public float close;
+    /** How far they sit, 0 to 1, on something as high as every bench is. */
+    public float seat;
+    /** How far their hands are on something, 0 to 1, and where that is as their feet see it: to the left, up and ahead, in units. */
+    public float reach;
+    public final float[] toLeft = new float[3];
+    public final float[] toRight = new float[3];
     /** What they do while they stand, or null. */
     Actor.Doing doing;
     /** How far fallen over, from 0 to 1. */

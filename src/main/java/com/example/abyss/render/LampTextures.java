@@ -196,11 +196,18 @@ public final class LampTextures implements Lights.Sink {
     private final IntBuffer bits = BufferUtils.createIntBuffer(32 * 32);
     private final float[] boxes = new float[3 * Lights.LEVELS];
     private int moving;
+    private final boolean lamps;
 
     public LampTextures(Lights lights) {
+        this(lights, true);
+    }
+
+    /** @param lamps whether there are any that stay where they are; else only what moves shines, and most of the memory isn't needed */
+    LampTextures(Lights lights, boolean lamps) {
         this.lights = lights;
-        box(colour, GL_RGBA8, GL_UNSIGNED_BYTE);
-        box(way, GL_RGBA8_SNORM, GL_BYTE);
+        this.lamps = lamps;
+        box(colour, GL_RGBA8, GL_UNSIGNED_BYTE, lamps);
+        box(way, GL_RGBA8_SNORM, GL_BYTE, lamps);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_3D, solid);
         glTexImage3D(GL_TEXTURE_3D, 0, GL_R32UI, Lights.SOLID_CHUNKS, SOLID, SOLID, 0, GL_RED_INTEGER, GL_UNSIGNED_INT, BufferUtils.createIntBuffer(Lights.SOLID_CHUNKS * SOLID * SOLID));
@@ -209,11 +216,18 @@ public final class LampTextures implements Lights.Sink {
         glBindTexture(GL_TEXTURE_3D, 0);
     }
 
-    private static void box(int texture, int format, int type) {
+    /** What shines here. */
+    public Lights lights() {
+        return lights;
+    }
+
+    private static void box(int texture, int format, int type, boolean whole) {
+        int wide = whole ? Lights.WIDE : 1;
+        int high = whole ? Lights.HIGH : 1;
+        int deep = whole ? DEEP * Lights.LEVELS : 1;
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_3D, texture);
-        glTexImage3D(GL_TEXTURE_3D, 0, format, Lights.WIDE, Lights.HIGH, DEEP * Lights.LEVELS, 0, GL_RGBA, type,
-                BufferUtils.createByteBuffer(Lights.WIDE * Lights.HIGH * DEEP * Lights.LEVELS * 4));
+        glTexImage3D(GL_TEXTURE_3D, 0, format, wide, high, deep, 0, GL_RGBA, type, BufferUtils.createByteBuffer(wide * high * deep * 4));
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -242,6 +256,9 @@ public final class LampTextures implements Lights.Sink {
 
     @Override
     public void brick(int level, int x, int y, int z, byte[] colours, byte[] ways) {
+        if (!lamps) {
+            return;
+        }
         send(colour, GL_UNSIGNED_BYTE, level, x, y, z, colours);
         send(way, GL_BYTE, level, x, y, z, ways);
     }

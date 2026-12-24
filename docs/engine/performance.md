@@ -840,6 +840,29 @@ It left 670 bytes of garbage a frame and leaves none now. In play fewer are pose
 
 Worth repeating on a quiet machine.
 
+### Several worlds, and the first minutes (2026-12-24)
+
+`--flythrough=town,foot` on the desktop, two runs of `f4982e7` and two of this in turns, on a quiet machine. Average / p99, ms:
+
+| Scene | Before | After |
+|---|---|---|
+| Square | 1.51 / 3.47, 1.60 / 3.51 | 1.83 / 4.26, 1.60 / 3.57 |
+| Station on the lip | 1.23 / 2.34, 1.56 / 2.95 | 1.32 / 2.27, 1.20 / 2.53 |
+| Port | 1.56 / 2.69, 1.48 / 2.26 | 1.34 / 1.88, 1.53 / 2.89 |
+| Standing in the square | 1.32 / 2.07, 1.20 / 1.70 | 1.20 / 1.78, 1.31 / 2.04 |
+| Walking through the streets | 1.31 / 2.12, 1.51 / 2.93 | 1.32 / 2.30 |
+
+No difference beyond that between two runs of one version. The first run after found the helmets on the table being shaped in the frame that first showed them (28 ms); they, the bag and the helmet's inside (277 ms) are made on
+the life thread now (`Helmet.all`). **Not explained:** one frame of 11 to 20 ms under "hud" at the port, in each of the three runs after that came there from the square and the station, and in neither run before. It is neither the text nor
+the crosshair, which were timed, so it is the F3 overlay or the measurement's own; a world that is played has the overlay off.
+
+Planning the town and making its people takes as long as before (22.2 and 23.3 s together, 22.7 and 27.3 before; processor of the desktop, each by itself). What changed is when: `Start` begins with it while a book is open on the shelf, or at once if there is only one.
+A new world waits on the page of its book until its people are there, since one of them has to put the helmet on (15 to 23 s from the moment `Start` begins with it, and about 5 s more since they have evenings and beds: 27 s against 22 for seed 7), and so does one that was left while somebody sat on the bench or lay dead (`sits` in its `.about`);
+any other waits only for its town, about 7 s from a cold start. After the page a new one stays dark until the chunks round the bench are drawn (`AbyssGame.built`: 2 to each side, 1 up and down; 8 s at most, for a machine that is slower or busy), so that nobody sees the house put itself together: 2.8 to 3.9 s
+in `worldsRun`, 4.3 to 5.8 s with 3 to each side.
+
+Going in and out of worlds (`worldsRun`, seeds 42 and 7, then 42 again) held 0.6 GB of heap in the first world and 0.9 to 1.0 in the others, and nothing once all were left.
+
 ## Open work
 
 - **The start**: planning the town (16–19 s of processor time) and making its people (20 s) are done anew each time, with the

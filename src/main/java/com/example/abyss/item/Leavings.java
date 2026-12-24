@@ -18,7 +18,7 @@ import static com.example.abyss.item.Kind.*;
  * what became of the place, how long ago, how deep it is and the number of the thing it is in, so nothing is kept of what nobody has opened.
  * <p>
  * All of it is in the lists here: whatever is new in the game and might have been carried down gets a row. How deep it is says how good the best of it can be
- * ({@link #best}), not how good it is. What there is only one of in the world ({@link Rarity#LEGENDARY}) is never among it: those have places of their own
+ * ({@link #best}), not how good it is. A legendary one ({@link Rarity#LEGENDARY}) is never among it: those have places of their own
  * ({@link Finds}).
  */
 public final class Leavings {
@@ -158,8 +158,22 @@ public final class Leavings {
         };
     }
 
-    /** What is in a box, a pot, on a shelf. */
+    /** The artifacts in something, thrown for as often as the {@link Party} wants: the first time as for one alone. */
+    private static void artifacts(Bag bag, Dice d, double chance, double depth, Party party) {
+        for (int nr = 0; nr < party.throwsFor(); nr++) {
+            Dice own = nr == 0 ? d : d.fork(100 + nr);
+            if (own.chance(chance * party.share(nr))) {
+                bag.put(new Item(artifact(own.fork(2), depth)));
+            }
+        }
+    }
+
     public static Bag in(Place p, Place.Holder h) {
+        return in(p, h, Party.ALONE);
+    }
+
+    /** What is in a box, a pot, on a shelf. */
+    public static Bag in(Place p, Place.Holder h, Party party) {
         Dice d = new Dice(h.hash());
         Bag bag = bag(h.what());
         Maker by = p.story.maker();
@@ -170,9 +184,7 @@ public final class Leavings {
             return bag;
         }
         boolean lid = h.what() == What.CHEST || h.what() == What.STONE_BOX;
-        if (d.chance(artifacts(h.what(), by, depth) * h.worth())) {
-            bag.put(new Item(artifact(d.fork(2), depth)));
-        }
+        artifacts(bag, d, artifacts(h.what(), by, depth) * h.worth(), depth, party);
         if (by != Maker.ELDER) {
             Row[] of = switch (by) {
                 case TOWN -> lid ? TOWN_CHEST : TOWN_STORE;
@@ -191,7 +203,7 @@ public final class Leavings {
         if (lid && d.chance(h.worth())) {
             // What they had together already when they stopped: there is more to be had further down.
             double full = by == Maker.COMPANY ? 1 : by == Maker.ELDER ? 0.8 : 0.6;
-            finds(bag, d.fork(3), full * (0.8 + 4 * depth));
+            finds(bag, d.fork(3), full * (0.8 + 4 * depth) * party.more);
             if (by == Maker.COMPANY && d.chance(0.6)) {
                 bag.put(Item.coins(12 + d.below(50))); // pay
             } else if (by == Maker.TOWN && d.chance(0.5)) {
@@ -203,17 +215,19 @@ public final class Leavings {
         return bag;
     }
 
-    /** What somebody who died there has in their bag. */
     public static Bag on(Place p, Place.Dead who) {
+        return on(p, who, Party.ALONE);
+    }
+
+    /** What somebody who died there has in their bag. */
+    public static Bag on(Place p, Place.Dead who, Party party) {
         Dice d = new Dice(who.hash());
         Bag bag = new Bag(Numbers.BAG_WIDE, Numbers.BAG_HIGH, false);
         Maker by = p.story.maker();
         double depth = depth(p);
         // Who came by before did not leave them much.
         double left = p.story.ending() == Ending.ROBBED ? 0.35 : 1;
-        if (d.chance(carried(depth) * left)) {
-            bag.put(new Item(artifact(d.fork(2), depth)));
-        }
+        artifacts(bag, d, carried(depth) * left, depth, party);
         if (by != Maker.ELDER) {
             Row[] of = by == Maker.TOWN ? TOWN_BAG : by == Maker.COMPANY ? COMPANY_BAG : FIRST_BAG;
             some(bag, d.fork(1), of, p, by == Maker.FIRST ? 1 + d.below(2) : 2 + d.below(3), left, true, Item.NOBODY);
@@ -222,13 +236,17 @@ public final class Leavings {
             }
         }
         if (d.chance(0.75 * left)) {
-            finds(bag, d.fork(3), 0.7 + 2.5 * depth);
+            finds(bag, d.fork(3), (0.7 + 2.5 * depth) * party.more);
         }
         return bag;
     }
 
-    /** What it is that lies about somewhere; null if there is nothing left of it. */
     public static Kind lies(Place p, Place.Loose l) {
+        return lies(p, l, Party.ALONE);
+    }
+
+    /** What it is that lies about somewhere; null if there is nothing left of it. */
+    public static Kind lies(Place p, Place.Loose l, Party party) {
         if (p.kept()) {
             return null;
         }
@@ -245,7 +263,7 @@ public final class Leavings {
             Kind k = pick(d, there(of, p.layer)).kind();
             return lasted(d, k, p.story, false) ? k : null;
         }
-        return l.role() == Place.Role.PRIZE && d.chance(prize(depth)) ? artifact(d.fork(2), depth) : l.role() == Place.Role.TOOL && by == Maker.ELDER ? null : FIND;
+        return l.role() == Place.Role.PRIZE && d.chance(prize(depth) * party.more) ? artifact(d.fork(2), depth) : l.role() == Place.Role.TOOL && by == Maker.ELDER ? null : FIND;
     }
 
     /** Whose the things in a house below are, as people say it. */

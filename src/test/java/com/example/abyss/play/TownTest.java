@@ -447,6 +447,8 @@ class TownTest {
         };
         write.run();
         assertTrue(play.book.artifacts().isEmpty(), "nobody has written in it yet");
+        assertEquals(5, play.book.lights().size(), "but what everybody knows is in it");
+        assertFalse(play.book.notes(com.example.abyss.item.Journal.TOWN).isEmpty());
         play.book.met(Kind.HEARTWOOD);
         play.book.note("tools", "buy rope");
         write.run();
@@ -477,7 +479,13 @@ class TownTest {
         assertEquals(coins + first, play.own.bag.coins());
         assertEquals(1, play.dealings.eaten(Kind.BREATH_ANCHOR));
         assertTrue(play.spread == null && town.talk != null, "they watch him");
-        assertTrue(play.dealings.hall(relic, false) < first);
+        assertEquals(Numbers.leaderPays(relic, false), play.dealings.hall(relic, false), "from now on they all fetch the same");
+        play.dealings.joins("Bo");
+        play.dealings.toHall(new Item(Kind.DEPTH_METER), "Bo");
+        coins = play.own.bag.coins();
+        town.leave();
+        town.meet(p);
+        assertEquals(coins + Numbers.newToHim(new Item(Kind.DEPTH_METER)), play.own.bag.coins(), "what a friend sold was new to him, and that is paid to all of them");
         run(3);
         assertTrue(folk.strike(town, p, 500, 1, 0));
         assertFalse(p.dead());
@@ -583,7 +591,7 @@ class TownTest {
         List<Fixture> all = folk.map().fixtures;
         assertTrue(all.stream().anyMatch(f -> f.what() == Store.TABLE && !Fill.on(SEED, f, 0).isEmpty()));
         assertTrue(all.stream().filter(f -> f.what() == Store.HOARD).anyMatch(f -> Fill.of(SEED, f, 0).stream().anyMatch(i -> i.kind().artifact())));
-        assertTrue(all.stream().allMatch(f -> java.util.stream.IntStream.range(0, 8).allMatch(n -> Fill.of(SEED, f, n).stream().noneMatch(i -> i.kind().rarity == com.example.abyss.item.Rarity.LEGENDARY))), "there is only one of those, and it lies in the abyss");
+        assertTrue(all.stream().allMatch(f -> java.util.stream.IntStream.range(0, 8).allMatch(n -> Fill.of(SEED, f, n).stream().noneMatch(i -> i.kind().rarity == com.example.abyss.item.Rarity.LEGENDARY))), "those lie in the abyss");
         assertEquals(all.size(), all.stream().map(Fixture::key).distinct().count());
     }
 }

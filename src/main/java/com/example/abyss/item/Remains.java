@@ -44,7 +44,7 @@ public final class Remains extends Body {
 
     /** Leaves everything somebody has with their body; what has grown into them and what they know is theirs still. */
     public static Remains of(Belongings own, double x, double y, double z, float yaw, double age, String how) {
-        Remains r = new Remains(x, y, z, yaw, age, how, own.bag.high);
+        Remains r = new Remains(x, y, z, yaw, age, how, Math.max(own.bag.high, Numbers.BAG_HIGH));
         if (own.lifted != null) {
             own.bag.put(own.lifted);
             own.lifted = null;

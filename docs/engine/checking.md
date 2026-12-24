@@ -18,6 +18,10 @@
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
 ./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
 ./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
+./gradlew shelfViews [-Ponly=open,new] # the shelf of worlds the game opens with, to build/shelf, ~20 s
+./gradlew worldsRun [-Pseeds=42,7,fog -Pstays=8]  # in and out of several worlds in one run: how long the page waits and it stays dark, memory held, a picture of each
+./gradlew openingRun [-Pways=sits,angry -Pseed=42 -Pfilms=30 -Phour=23]  # the first minutes played in several ways, to build/opening
+./gradlew run --args=--home=DIR        # play with worlds and settings in another folder than ~/.abyss
 ./gradlew swaps                        # pop-in from level-of-detail swaps along fixed paths (hidden window)
 ./gradlew swaps -Pfades=off            # ...the same with swaps not fading, to compare
 ./gradlew swaps -Ponly=cloud          # ...only the paths with a word in their name
@@ -33,6 +37,8 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | Changed | Run (`./gradlew test` with) |
 |---|---|
 | `console`, `core` | `--tests '*.console.*'`, and `--tests '*.play.*'` for what a player does with their hands |
+| worlds and what is saved (`Worlds`, `Start`, `WorldSaver`, `PlayMode`) | `--tests '*WorldsTest' --tests '*PlayModeTest' --tests '*BelowSavedTest'` (~5 s), and `worldsRun` |
+| the first minutes, dying for good (`Opening`, `Fitter`, `Fate`) | `--tests '*FateTest' --tests '*OpeningTest'` (~20 s), and `openingRun` with the ways it touches |
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
 | `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
 | how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest'` (~1 s), and `--tests '*LifeTest'` for whoever sits, pushes or works |
@@ -88,6 +94,8 @@ once the other is done.
 | `distant` | yes, ~70 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
 | `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 442, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
+| `shelfViews`, `worldsRun` | yes, ~20 s and ~1 min | under `xvfb-run -a`, slow (not tried) |
+| `openingRun` | yes, 30 s to 2 min a way, in real time | under `xvfb-run -a` (not tried; it needs about 60 frames a second to look right) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes, ~30 s to load the town, then 12 to 30 s a scene | no: software-rendered frame times mean nothing |
@@ -241,7 +249,7 @@ places only what they change counts: what the bare ground there shows as well is
 - Something new is missing: draw it in the distant path
   ([how](world_generation.md#distant-terrain-sampling)).
 - Something is too thick: make its distant voxels `FINE` and give their cubes in `fineCube`, as the nets and the Hollow's
-  shelf fungi do.
+  fungus do.
 - It really can't be seen from that far: add a `Waiver` with the reason. There are few; keep it so.
 
 It allows a good deal: small things (2% of a view near by, 6% in 16-block voxels) aren't asked for, and a
@@ -269,15 +277,15 @@ shaft, looking up, and for each layer below Forest Depths one view across its sh
 its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-dome`) and its foot
 (`gardens-foot`), and two or more views per layer below: `throat-shaft`/`-wall`/`-cave` (a cave's mouth from the shaft)/`-cave-room` (inside it), `cloud-above`/`-below`/`-banks` (across the banks of cloud under the deck),
 `cloud-gorge` (down into a gorge), `cloud-spires`/`-spires-low` (the spires among the banks, from above and from the land), `splinters-mountain` (the Hollow's mountain from out on the land)/`-stump` (down onto the stump on the summit)/`-stump-foot` (up at the stump from beside it)/`-roots` (over the root land)/`-ground`
-(among the roots)/`-tubes` (the dead tubes down the mountain)/`-root-inside` (down the behemoth root onto bracket clusters), `splinters-pillars` (the jointed pillars from the land), `splinters-tunnel` (a tunnel's broken stump on the land), `forest-tunnel` (up at a tunnel's mouth under the ceiling), `forest-dome`, `forest-giant`,
+(among the roots)/`-tubes` (the dead tubes down the mountain)/`-root-inside` (down the behemoth root, past its fungus), `splinters-pillars` (the jointed pillars from the land), `splinters-tunnel` (a tunnel's broken stump on the land), `forest-tunnel` (up at a tunnel's mouth under the ceiling), `forest-dome`, `forest-giant`,
 `forest-ceiling` (roots along the ceiling), `forest-roots` (across the ceiling from just under it: the mother tree's roots), `forest-bridges` (limbs and arching roots between trees), `forest-canopy` (on top of it), `hollow-trunk` (the dead tree's
-trunk in the forest), `hollow-inside` (down the hollow onto a fungus shelf),
+trunk in the forest), `hollow-inside` (down the hollow, past its shelves of fungus),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
 `source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see; `life-with-ROLE`, or `life-with-ROLE-2` for the second of them, from beside whoever that is, wherever they are then) and `inside-*` views, and `hq-*` (the delvers' house from outside and in, without what `Play` puts there), find their
-place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person; `hands-dark` and `hands-lamp`: a cave without a lantern and with one; `hands-rope`: a rope tied to a peg, over an edge). `book-*` are the knowledge book (`BookScenes`): empty, after a few trips, with everything in it, the pairs, creatures of an upper and a deep layer, with the pen at work, crossed out, and somebody reading, from behind. `base-*` build a base in a hollow of the Forest Depths with real clicks, step by step (named alone, one builds what comes before it first; the log says when a click built nothing). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
+place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person; `hands-dark` and `hands-lamp`: a cave without a lantern and with one; `hands-rope`: a rope tied to a peg, over an edge). `book-*` are the knowledge book (`BookScenes`): empty, a beginner's after the town's ledger (`book-copied-*`), after a few trips, with everything in it, the pairs, creatures of an upper and a deep layer, with the pen at work, crossed out, and somebody reading, from behind. `base-*` build a base in a hollow of the Forest Depths with real clicks, step by step (named alone, one builds what comes before it first; the log says when a click built nothing). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
 (the Wind Door also shut, and down the tide house's shaft), `place-LAYER-KIND` at a spread of abandoned places and `place-LAYER-dead` at a body, each the one nearest the
 middle of its layer, from wherever it can be seen (`PlaceViews`); with `-outside`, at the mouth of the hollow it is in, as somebody who comes by sees it. A view says so when the seed has none of what it is after. `meet-*` are little scenes, played out before the picture is taken
-(`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, hurt (`meet-hurt`, `-limping`, `-cracked`, `-heat`), dead and made again (`meet-relic`, `-falling`, `-body`, `-waking`, `-made`, `-taking`), before the leader (`meet-leader`, `-eating`, `-swallows`), at the hall's store, with the smuggler (`meet-smuggler`, `-wares`) and their contact (`meet-friend`), in the delvers' house (`meet-begin` is where a new game starts, `-house`, `-ledger`, `-writing`, `-notices-*`, `-fire`, `-arch`), and a house broken, half put back, being worked at and whole again. The last four are one story,
+(`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, hurt (`meet-hurt`, `-limping`, `-cracked`, `-heat`), dead and made again (`meet-relic`, `-falling`, `-body`, `-waking`, `-made`, `-taking`), before the leader (`meet-leader`, `-eating`, `-swallows`), at the hall's store, with the smuggler (`meet-smuggler`, `-wares`) and their contact (`meet-friend`), in the delvers' house (`meet-begin` is where a new game starts, `-house`, `-ledger`, `-writing`, `-notices-*`, `-glows`, `-glow-blue`, `-fire`, `-arch`), and a house broken, half put back, being worked at and whole again. The last four are one story,
 told in order when named together (`-Ponly=meet-broken,meet-mending,meet-workers,meet-mended`); one named alone breaks the house first. Six more stand a player on the Cloud Floor, for the size of things:
 `player-eye-spires` and `player-eye-blocks` at a player's eye height (1.62) on the ground, and
 `player-third-spires`/`-pile`/`-open`/`-blocks` behind the player's figure
@@ -336,6 +344,23 @@ first frame.
 The raft clips pick the thickest log near the `oceania-rafts` view that has a stretch free of mushrooms
 long enough for their path. New clips are a name, a start time, a script of held keys and a
 camera or a place (`Clip.at`), in `ClipRecorder.CLIPS`.
+
+## The first minutes (`openingRun`)
+
+Makes a new world in a folder of its own and plays its beginning in real time, in a hidden window, saving pictures and printing what is said, when, and how things stand (`debug/OpeningRun`). Each way
+is a delver who does something else:
+
+| Way | What they do |
+|---|---|
+| `sits`, `hears` | Sit still and look round; hear all of it and take the bag |
+| `angry`, `annoyed`, `defeated`, `amused`, `worried` | Up in the first second, out of the door, look back, and come in again, with whoever fits the helmets taking it that way |
+| `hits` | Hit them in the middle of a sentence |
+| `blood`, `never` | Give their blood before being told; never do, and die |
+| `quits` | Put the world away with the helmet half on, and again in the middle of the talk |
+| `hard`, `wall` | The same in a Hard world, up to the arch; die three times and go to the Wall of Names |
+| `clip` | Look about, get up, walk out: for filming |
+
+`-Pfilms=SECONDS` saves every other tick as a picture in `build/opening/film-WAY`, for ffmpeg at 30 frames a second.
 
 ## Pop-in (`swaps`)
 

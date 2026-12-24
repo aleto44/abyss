@@ -2,6 +2,7 @@ package com.example.abyss.world.gen.island;
 
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.LongMap;
+import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.gen.gardens.GardensShape;
 import com.example.abyss.world.voxel.VoxelType;
@@ -11,7 +12,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
 
@@ -311,7 +311,7 @@ final class IslandWater {
         }
     }
 
-    private static final Map<Long, Hydrology> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, Hydrology> BY_SEED = PerSeed.map();
 
     private IslandWater() {
     }
