@@ -12,6 +12,29 @@ updated in the same change as the code.
   (`/srv/dev/abyss`). Pull before starting, and check for new commits before pushing. Pushing deploys nothing.
 - Commit or push only when Alex asks.
 
+## Working on something big
+
+There are two ways, and Alex's message says which. If it doesn't, work step by step.
+
+**Step by step** (the usual way, while Alex is around):
+
+- Show something small first, within about an hour: one or two finished examples with pictures (for the shelters, one shelter and two ruins).
+  Build the rest once Alex says it's right.
+- After about two hours, stop and show where it stands, even if it isn't done.
+
+**All the way** (Alex says to build the whole thing, or is going to sleep or away):
+
+- Don't stop to show or ask. Finish it, and decide open questions by Alex's known taste and the design docs.
+- Get one example right first, against what Alex asked for, before making many like it. What would be costly to redo (where things stand, how
+  they look) comes first.
+- Ask anything that could sink the work before Alex leaves, in one message.
+- At the end, show pictures first, then the choices made without Alex, the ones most likely to be wrong at the top.
+
+**Either way:**
+
+- Check lightly while building: one seed, a few views, the tests the change can break. The full check comes once, at the end.
+- A big feature starts in a fresh session with a short brief, not in a copy of a long conversation.
+
 ## Checking a change
 
 Which checks are possible depends on the machine:
