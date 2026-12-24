@@ -18,6 +18,10 @@
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
 ./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
 ./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
+./gradlew shelfViews [-Ponly=open,new] # the shelf of worlds the game opens with, to build/shelf, ~20 s
+./gradlew worldsRun [-Pseeds=42,7,fog -Pstays=8]  # in and out of several worlds in one run: how long the page waits and it stays dark, memory held, a picture of each
+./gradlew openingRun [-Pways=sits,angry -Pseed=42 -Pfilms=30]  # the first minutes played in several ways, to build/opening
+./gradlew run --args=--home=DIR        # play with worlds and settings in another folder than ~/.abyss
 ./gradlew swaps                        # pop-in from level-of-detail swaps along fixed paths (hidden window)
 ./gradlew swaps -Pfades=off            # ...the same with swaps not fading, to compare
 ./gradlew swaps -Ponly=cloud          # ...only the paths with a word in their name
@@ -33,6 +37,8 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | Changed | Run (`./gradlew test` with) |
 |---|---|
 | `console`, `core` | `--tests '*.console.*'`, and `--tests '*.play.*'` for what a player does with their hands |
+| worlds and what is saved (`Worlds`, `Start`, `WorldSaver`, `PlayMode`) | `--tests '*WorldsTest' --tests '*PlayModeTest' --tests '*BelowSavedTest'` (~5 s), and `worldsRun` |
+| the first minutes, dying for good (`Opening`, `Fitter`, `Fate`) | `--tests '*FateTest' --tests '*OpeningTest'` (~20 s), and `openingRun` with the ways it touches |
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
 | `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
 | how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest'` (~1 s), and `--tests '*LifeTest'` for whoever sits, pushes or works |
@@ -87,6 +93,8 @@ once the other is done.
 | `distant` | yes, ~70 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
 | `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 442, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
+| `shelfViews`, `worldsRun` | yes, ~20 s and ~1 min | under `xvfb-run -a`, slow (not tried) |
+| `openingRun` | yes, 30 s to 2 min a way, in real time | under `xvfb-run -a` (not tried; it needs about 60 frames a second to look right) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
 | flythrough | yes, ~30 s to load the town, then 12 to 30 s a scene | no: software-rendered frame times mean nothing |
@@ -331,6 +339,23 @@ first frame.
 The raft clips pick the thickest log near the `oceania-rafts` view that has a stretch free of mushrooms
 long enough for their path. New clips are a name, a start time, a script of held keys and a
 camera or a place (`Clip.at`), in `ClipRecorder.CLIPS`.
+
+## The first minutes (`openingRun`)
+
+Makes a new world in a folder of its own and plays its beginning in real time, in a hidden window, saving pictures and printing what is said, when, and how things stand (`debug/OpeningRun`). Each way
+is a delver who does something else:
+
+| Way | What they do |
+|---|---|
+| `sits`, `hears` | Sit still and look round; hear all of it and take the bag |
+| `angry`, `annoyed`, `defeated`, `amused`, `worried` | Up in the first second, out of the door, look back, and come in again, with whoever fits the helmets taking it that way |
+| `hits` | Hit them in the middle of a sentence |
+| `blood`, `never` | Give their blood before being told; never do, and die |
+| `quits` | Put the world away with the helmet half on, and again in the middle of the talk |
+| `hard`, `wall` | The same in a Hard world, up to the arch; die three times and go to the Wall of Names |
+| `clip` | Look about, get up, walk out: for filming |
+
+`-Pfilms=SECONDS` saves every other tick as a picture in `build/opening/film-WAY`, for ffmpeg at 30 frames a second.
 
 ## Pop-in (`swaps`)
 

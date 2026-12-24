@@ -4,13 +4,13 @@ import com.example.abyss.lib.FastNoiseLite;
 import com.example.abyss.world.gen.FineShapes;
 import com.example.abyss.world.gen.GridGenerator;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The Hollow: the first and greatest tree of the forest, which grew right under the core, on the
@@ -99,7 +99,7 @@ public final class HollowTree {
     record Bracket(float y, float a, float reach, float half, float thick, int clump, int hash) {
     }
 
-    private static final Map<Long, Strands> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, Strands> BY_SEED = PerSeed.map();
 
     private final Strands s;
     private final FastNoiseLite inner;

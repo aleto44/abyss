@@ -52,6 +52,12 @@ final class Ways {
         return f.join();
     }
 
+    void close() {
+        if (thread != null) {
+            thread.shutdownNow();
+        }
+    }
+
     private Route search(double[] from, double[] to) {
         if (walks == null || walks.blocks.chunks() > MANY) {
             walks = new Walks(new Walks.Blocks(seed)).round(map);

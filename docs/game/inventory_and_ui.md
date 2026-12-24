@@ -13,13 +13,26 @@ the earlier ones about weight. Drawn, with a bag to try, under "The bag" in [`mo
 - **Perspective**: the player model must be visible (third person, or mirrors and reflections).
 - Optional accessibility settings (colour-blind modes, scaling) stay out of the way.
 
+## The shelf of worlds
+
+What the game opens with, since 2026-12-24: a shelf in lamplight with a book for every world, its name on the spine, and an empty one with a quill on it for the next. A delver's helmet and a lantern stand beside
+them. There is no menu.
+
+- **Take a book down** (click it) and it opens in your hands. It says what the world is called, how old it is, who is down there now, how many before them are dead, what death takes there and which abyss it is. On the right: *Go down*, *put it back*, or *tear it up*.
+- **Another name:** click the name and write.
+- **Tearing it up** asks once and says what goes: all of it, for good.
+- **The empty one** asks what the world is called and which abyss it is. A number is that seed, a word stands for one, and nothing at all leaves it to chance. Then it asks what death takes ([`modes_and_death.md`](modes_and_death.md#the-modes)); the first answer is already ringed.
+  Nothing has to be written: *Go down* works at once.
+- **Leaving a world:** Esc lets go of the mouse, and Esc again puts the world back on the shelf, saved.
+- **The world from before** there was a shelf stands first, as "The first way down".
+
 ## The bag: decided
 
 - **Room is the only limit.** The bag is a grid of slots, as in DayZ. Every item takes up a block of slots of its own size, and
   bigger things take more. If it fits, it goes in.
 - **Nothing has a weight you have to think about.** No carrying limit, no slowing down, no tiredness from a load.
 - **The story's reason:** it is a delver's relic bag, and every delver is given one at the start. What is inside weighs nothing
-  ([`lore.md`](lore.md#what-every-delver-is-given)).
+  ([`lore.md`](lore.md#what-every-delver-is-given)). Until they take it they have none ([`first_minutes.md`](first_minutes.md#the-bag-and-the-blood)).
 - **Building material has a pouch of its own** and takes no slots ([`bases.md`](bases.md#the-material-pouch)).
 - **NPC delvers have the same bag,** with the same slots and real things in it.
 

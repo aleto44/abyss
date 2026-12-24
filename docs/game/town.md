@@ -135,13 +135,14 @@ walk along him, and the eyes in him open and follow whoever does. His roots come
 
 Every town has one, Alex's wish of 2026-12-23. It stands at the edge of the town by the pit: 28 × 26 blocks, stone below and timber and plaster above, a slate roof, and a lantern over the door that can be seen from the lip.
 
-- **Everybody begins here.** A new game starts on foot beside a bunk, with the ledger in the middle of the room before you. Home and `/spawn` lead back there.
+- **Everybody begins here,** on the bench at the long table, being given a helmet by whoever fits them ([`first_minutes.md`](first_minutes.md)). Home and `/spawn` lead back to the house, beside a bunk.
+- **The one who fits the helmets** is at the long table, has a face and a work apron, and remembers for good how you treated them.
 - **The master ledger** lies open on a stand under a lamp, in the middle of the hall ([`knowledge.md`](knowledge.md#built)).
 - **What a beginner should know hangs on the walls:** four boards of notes that delvers pinned up for each other, each in somebody's own hand, with a drawing and a few words. They say how rope and pegs work, how far one can fall, what a closed room does,
   what the hall pays and what waking costs. The keys are pencilled in at the bottom. Nobody has to read them, and one is about a lost boot.
 - **It is lived in.** A fire with benches and clothes drying over it, a long table, bunks, packs and rope on the floor, picks and helmets on the wall. About seven delvers sit, read the boards or look into the fire, and an old one keeps the ledger.
 - **The blood relic has a room of its own,** behind an arch at the back: a round chamber of dark stone under a dome that is open to the sky, three steps up to it, ribs along the walls like its own, candles all round, and names cut into the stone.
-  Boots nobody came back for stand beside the arch. Delvers stop before it and don't go in: waking there means having died.
+  Boots nobody came back for stand beside the arch. Delvers stop before it and don't go in: waking there means having died. In a Hard world the oldest helmet lies on the stone instead ([`modes_and_death.md`](modes_and_death.md#built)).
 
 **The ropeway** is one endless rope round a flat wheel in each station, over timber towers 12 to 60 blocks tall. People
 walk the bars under the wheel round to turn it. Crates hang on it about every 46 blocks, spaced so that when one hangs in the
@@ -270,4 +271,4 @@ of a house takes six people about a quarter of an hour. It goes on when you aren
 - Names of the town, the port and the leader.
 - Whether a player can ride the ropeway to the port. (The stations' cars: yes.)
 - What a ride costs, in coins ([`economy.md`](economy.md)); nothing, so far.
-- Whether the Wall of Names shows real players' dead characters.
+- Built: the Wall of Names shows the names of a world's own dead. Left: with friends, everybody's.

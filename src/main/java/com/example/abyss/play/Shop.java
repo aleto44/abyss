@@ -105,6 +105,9 @@ final class Shop {
         long day = town.day();
         Kind[] shelf = shelf(who, day);
         for (int i = 0; i < shelf.length; i++) {
+            if (shelf[i] == BLOOD_RELIC && town.play.fate.hard()) {
+                continue; // in such a world nobody has ever seen one
+            }
             if (!town.sold(shelves(), i)) {
                 Item item = new Item(shelf[i]);
                 item = item.times(Math.max(item.count(), Numbers.several(shelf[i])));

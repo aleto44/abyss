@@ -112,6 +112,13 @@ public final class Play {
     public final List<Remains> fallen = new ArrayList<>();
     /** How their body fares. */
     final Condition body = new Condition(this);
+    /** Who they are, who was before them, and what dying takes. */
+    public final Fate fate;
+    /** How they began, and what whoever gave them their helmet makes of them. */
+    public final Opening opening;
+    final Drop drop = new Drop(this);
+    /** What can be heard of what they do besides what the world makes heard. */
+    public Heard ears = (s, x, y, z, loud, pitch) -> { };
     /** Everything that was built. */
     public final Works works;
     /** They, building. */
@@ -182,6 +189,8 @@ public final class Play {
         this.air = air;
         this.powers = powers;
         finds = new Finds(seed);
+        fate = new Fate(seed);
+        opening = new Opening(this);
         player.gifts.climbs = this::climbs;
         drawn();
         own.bag.put(Item.coins(Numbers.FIRST_COINS));
@@ -213,6 +222,15 @@ public final class Play {
         });
         homes = new Homes(world, works);
         overgrowth = new Overgrowth(works, c -> homes.at(Cubes.x(c), Cubes.y(c), Cubes.z(c)));
+    }
+
+    /** Something is heard somewhere. */
+    public interface Heard {
+        void at(com.example.abyss.sound.Sound s, double x, double y, double z, float loud, float pitch);
+    }
+
+    void heard(com.example.abyss.sound.Sound s, double x, double y, double z, float loud, float pitch) {
+        ears.at(s, x, y, z, loud, pitch);
     }
 
     /** The people of the town are there. */
@@ -316,12 +334,29 @@ public final class Play {
         return spread != null && spread.of == Spread.Of.FALLEN;
     }
 
+    /** Whoever was there before them wrote a book: it is no thing to carry, what is in it goes into theirs. Whether it was one. */
+    private boolean reads(Remains r, Item i) {
+        Fate.Gone g = fate.writer(r, i);
+        if (g == null) {
+            return false;
+        }
+        r.takes(i, 1);
+        fate.reads(this, g);
+        say("You put what " + g.name + " wrote into your own book.");
+        return true;
+    }
+
     /** Takes back everything on the body that is open: into the hands, onto the hooks and on as it was where they have nothing there, the rest into the bag as far as there is room. */
     public void takeAll() {
         if (!overBody() || own.lifted != null) {
             return;
         }
         Remains r = (Remains) spread.whose;
+        Fate.Gone whose = fate.whose(r);
+        boolean read = false;
+        for (Item i : r.all()) {
+            read |= reads(r, i);
+        }
         int broken = own.injuries.arms(Injuries.State.BROKEN);
         if (own.hand == null && r.hand != null && holds(r.hand.kind(), broken)) {
             own.hand = r.hand;
@@ -348,7 +383,7 @@ public final class Play {
             }
             all &= n == i.count();
         }
-        say(all ? "You have it all again." : "There is no room for the rest.");
+        say(!all ? "There is no room for the rest." : whose == null ? "You have it all again." : read ? "You have all of it, and what " + whose.name + " knew." : "You have all that " + whose.name + " had.");
         r.pouch.into(own.pouch);
         relay();
     }
@@ -422,11 +457,14 @@ public final class Play {
     /** Where they can wake. */
     List<Condition.Place> places() {
         List<Condition.Place> all = new ArrayList<>();
-        if (town != null) {
+        if (fate.hard()) {
+            return all;
+        }
+        if (town != null && fate.linked()) {
             all.add(town.relic());
         }
         for (Device d : devices) {
-            if (d.kind() == Kind.BLOOD_RELIC && d.item.knows(ME) && rooted(d) >= 1) {
+            if (d.kind() == Kind.BLOOD_RELIC && d.item.knows(fate.me()) && rooted(d) >= 1) {
                 double[] at = before(d);
                 if (at != null) {
                     all.add(new Condition.Place(Layer.forY((int) Math.floor(d.y)).displayName() + ", " + Math.max(0, Math.round(-d.y)) + " down", at[0], at[1], at[2], (float) at[3]));
@@ -537,7 +575,9 @@ public final class Play {
         }
         if (town != null && !body.away()) {
             Condition.Place p = town.relic();
-            aside(p.x(), p.y(), p.z(), RELIC);
+            if (!fate.hard()) {
+                aside(p.x(), p.y(), p.z(), RELIC);
+            }
             for (Device d : devices) {
                 if (d.kind() == Kind.BLOOD_RELIC) {
                     aside(d.x, d.y, d.z, SMALL_RELIC);
@@ -582,6 +622,8 @@ public final class Play {
         if (town != null) {
             town.tick(dt);
         }
+        opening.tick(dt);
+        drop.tick(dt);
         if (spread != null && spread.of != Spread.Of.OWN && (Math.hypot(player.x - spread.x, player.z - spread.z) > LEAVES || Math.abs(player.y - spread.y) > LEAVES)) {
             close();
         }
@@ -683,7 +725,8 @@ public final class Play {
                 double s = sees(x, y, z, dx, dy, dz, r.x - Math.cos(r.yaw) * k, r.y + 0.2, r.z - Math.sin(r.yaw) * k, 0.3, free);
                 if (s > best) {
                     best = s;
-                    aim = new Aim(Aim.What.FALLEN, r, "Your body", r.all().isEmpty() ? null : "take back what you had");
+                    Fate.Gone g = fate.whose(r);
+                    aim = new Aim(Aim.What.FALLEN, r, g == null ? "Your body" : "What is left of " + g.name, r.all().isEmpty() ? null : g == null ? "take back what you had" : "see what they had");
                 }
             }
         }
@@ -699,7 +742,7 @@ public final class Play {
             if (s > best && d.kind() != Kind.UPWARD_BUCKET && !(d.kind() == Kind.POWDER)) {
                 best = s;
                 aim = new Aim(Aim.What.DEVICE, d, d.kind() == Kind.BLOOD_RELIC ? relicTitle(d) : d.kind().name(own.knows(d.kind())), switch (d.kind()) {
-                    case BLOOD_RELIC -> d.item.knows(ME) ? "take it up (it has to root again)" : "give it a drop of your blood";
+                    case BLOOD_RELIC -> d.item.knows(fate.me()) ? "take it up (it has to root again)" : "give it a drop of your blood";
                     case ENDLESS_ROPE -> "pull it in";
                     case COIL -> "untie it";
                     case PEG -> on(d) != null ? "untie the rope" : "pull it out";
@@ -843,8 +886,14 @@ public final class Play {
         }, null);
     }
 
+    /** Whether something on the body that is open is the book of whoever that was. */
+    boolean theirs(Item i) {
+        return spread != null && spread.whose instanceof Remains r && fate.writer(r, i) != null;
+    }
+
     String title(Item i) {
-        return i.name(own.knows(i.kind()));
+        Fate.Gone g = spread != null && spread.whose instanceof Remains r ? fate.writer(r, i) : null;
+        return g != null ? g.name + "'s book" : i.name(own.knows(i.kind()));
     }
 
     private static double distance(BlockRaycast.Hit h, double x, double y, double z, float dx, float dy, float dz) {
@@ -909,7 +958,12 @@ public final class Play {
             case HOLDER -> town.open((TownMap.Fixture) aim.of());
             case PERSON -> town.meet((Person) aim.of());
             case LEFT -> ruins.open(aim.of());
-            case FALLEN -> lay(open(Spread.Of.FALLEN, "What you carried", aim.of()));
+            case FALLEN -> {
+                Fate.Gone g = fate.whose((Remains) aim.of());
+                lay(open(Spread.Of.FALLEN, g == null ? "What you carried" : "What " + g.name + " carried", aim.of()));
+            }
+            case RELIC -> town.bleeds();
+            case BAG -> opening.takes();
             case WORK -> work((Work) aim.of());
             case LEDGER -> town.writes();
             default -> { // only in what is open, which the mouse is for
@@ -1012,6 +1066,8 @@ public final class Play {
         Item i;
         if (s.own()) {
             i = own.part(s.item(), n);
+        } else if (spread.whose instanceof Remains r && reads(r, s.item())) {
+            i = null;
         } else {
             i = takes(s.item(), n);
             if (i != null && spread.of == Spread.Of.PERSON) {
@@ -1078,6 +1134,9 @@ public final class Play {
             bag.add(off(n, mine), c.x(), c.y(), c.turned());
         } else if (n == held.count()) {
             Item out = c.under().item();
+            if (spread.whose instanceof Remains r && !mine && reads(r, out)) {
+                return;
+            }
             bag.remove(out);
             bag.add(off(n, mine), c.x(), c.y(), c.turned());
             up(out, mine, c.under().place().turned());
@@ -1237,6 +1296,10 @@ public final class Play {
     /** Straight to the other side, as much of it as there is room for: out of a chest into wherever they have room, out of their bag into the chest. */
     private void across(Spread.Slot s) {
         Item i = s.item();
+        if (!s.own() && spread.whose instanceof Remains r && reads(r, i)) {
+            relay();
+            return;
+        }
         if (!s.own()) {
             int n = own.space(i);
             Item got = n == 0 ? null : takes(i, n);
@@ -1345,8 +1408,9 @@ public final class Play {
         if (d.kind() == Kind.PEG && on(d) != null) {
             d = on(d);
         }
-        if (d.kind() == Kind.BLOOD_RELIC && !d.item.knows(ME)) {
-            d.item = d.item.given(ME);
+        if (d.kind() == Kind.BLOOD_RELIC && !d.item.knows(fate.me())) {
+            d.item = d.item.given(fate.me());
+            heard(com.example.abyss.sound.Sound.DROP, d.x, d.y + 0.4, d.z, 1, 1);
             say(rooted(d) >= 1 ? "It has your blood. You can wake here." : "It has your blood. Once it is rooted, you can wake here.");
             return;
         }
@@ -1536,7 +1600,8 @@ public final class Play {
             return;
         }
         if (spread.whose instanceof Remains r) {
-            double v = beside(r.bag, "Your old bag");
+            Fate.Gone g = fate.whose(r);
+            double v = beside(r.bag, g == null ? "Your old bag" : g.name + "'s bag");
             double u = -Spread.BESIDE - r.bag.wide - 3.2;
             spread.spot(new Spread.Spot(Spread.Beside.HANDS, 0, false, u, v, 2.6, 3.4), r.hand);
             for (int k = 0; k < r.hooks.size(); k++) {
@@ -1558,7 +1623,7 @@ public final class Play {
             town.relay(spread);
             return;
         }
-        double v = -own.bag.high / 2.0 - 0.4;
+        double v = -Math.max(Numbers.BAG_HIGH, own.bag.high) / 2.0 - 0.4;
         mine(Spread.BESIDE, v);
         gear(-9.2, v);
         spread.spot(new Spread.Spot(Spread.Beside.HEAD, 0, true, -5.9, v, 2.6, 2.2), own.clothed(Kind.Part.HEAD));
@@ -1577,7 +1642,7 @@ public final class Play {
 
     /** Lays somebody's bag out to the left, and their own to the right. How far up the grids begin. */
     private double beside(Bag theirs, String title) {
-        double v = -Math.max(theirs.high, own.bag.high) / 2.0;
+        double v = -Math.max(theirs.high, Math.max(Numbers.BAG_HIGH, own.bag.high)) / 2.0;
         spread.grid(theirs, false, title, -Spread.BESIDE - theirs.wide, v);
         mine(Spread.BESIDE, v);
         gear(Spread.BESIDE + own.bag.wide + 0.8, v);
@@ -1586,6 +1651,9 @@ public final class Play {
 
     /** Lays out their own bag, with the purse under it. */
     void mine(double u, double v) {
+        if (own.bagless()) {
+            return;
+        }
         spread.grid(own.bag, true, "Your bag", u, v);
         spread.spot(new Spread.Spot(Spread.Beside.PURSE, 0, true, u, v + own.bag.rows() + 0.35, 2.4, 0.9), own.bag.purse());
     }
@@ -2474,6 +2542,7 @@ public final class Play {
 
     /** Strikes with what they hold, or their fist. */
     public void strike() {
+        opening.up();
         if (spread != null || down()) {
             return;
         }
@@ -2705,6 +2774,60 @@ public final class Play {
                 book.met(k);
             }
         }
+    }
+
+    /** A world begins, and somebody in it. */
+    public void begins(boolean hard, TownMap map) {
+        fate.begins(hard);
+        opening.begins(map, null);
+    }
+
+    /** Whoever was there is dead for good. Somebody else has come to the delvers' house. */
+    void another(Remains body) {
+        close();
+        if (body == null) { // the game was left while they lay there: it is the last of those that are nobody else's
+            body = fallen.stream().filter(b -> fate.gone().stream().noneMatch(g -> g.since >= b.since)).max(java.util.Comparator.comparingDouble(b -> b.since)).orElse(null);
+        }
+        fate.another(this, body);
+        this.body.begins();
+        if (town != null) {
+            town.another();
+            opening.begins(town.map, fate.gone().getLast().name);
+        }
+    }
+
+    /** For checks: whom it is about, the town they are in, and what would else take a fall, or steps up to the stone. */
+    public Player player() {
+        return player;
+    }
+
+    public Town town() {
+        return town;
+    }
+
+    public void dies(String how) {
+        body.die(how);
+    }
+
+    public void bleeds() {
+        town.bleeds();
+    }
+
+    public void writeOpening(DataOutputStream out) throws IOException {
+        opening.write(out);
+    }
+
+    public void readOpening(DataInputStream in, TownMap map) throws IOException {
+        opening.read(in, map);
+    }
+
+    /** Who they are, and who was before them. */
+    public void writeDelver(DataOutputStream out) throws IOException {
+        fate.write(out);
+    }
+
+    public void readDelver(DataInputStream in) throws IOException {
+        fate.read(in);
     }
 
     /** The bodies they left, and how they are themselves. */

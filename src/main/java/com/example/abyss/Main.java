@@ -3,6 +3,7 @@ package com.example.abyss;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.example.abyss.core.AbyssGame;
+import com.example.abyss.core.Start;
 import com.example.abyss.debug.BusyComputer;
 import com.example.abyss.engine.FirstTurn;
 import com.example.abyss.engine.ReadAhead;
@@ -27,8 +28,9 @@ import java.util.List;
  *       {@code DIR/<place>.png} with {@code DIR/report.txt}, and exits 1 if one differs too much.</li>
  *   <li>{@code --pose=x,y,z,yaw,pitch}: start there instead of at spawn, flying without
  *       collision (handy for checking a view).</li>
- *   <li>{@code --world=NAME}: which saved world to play, kept in {@code .abyss/saves} in the home
- *       folder (default "world"). {@code --pose} saves nothing unless this is given; {@code --capture} only reads it; the other checks ignore it.</li>
+ *   <li>{@code --world=NAME}: go straight into the world saved as that in {@code saves}, without the shelf to choose one from. {@code --pose} saves nothing
+ *       unless this is given; {@code --capture} only reads it; the other checks ignore it.</li>
+ *   <li>{@code --home=DIR}: the game's folder, with its worlds and settings, instead of {@code .abyss} in the home folder.</li>
  *   <li>{@code --capture=DIR}: headless check. Renders views in a hidden window to
  *       {@code DIR/<name>.png} once their terrain has loaded, writes {@code DIR/report.txt}
  *       and exits. Uses the standard views unless {@code --pose} (one view, "pose") or
@@ -75,6 +77,7 @@ public final class Main {
         List<String> only = null;
         String clip = null;
         String worldName = null;
+        Path home = Path.of(System.getProperty("user.home"), ".abyss");
         Path clipDir = Path.of("build/clips");
         for (String arg : args) {
             if (arg.equals("--flythrough") || arg.startsWith("--flythrough=")) {
@@ -115,6 +118,8 @@ public final class Main {
                 if (!worldName.matches("[A-Za-z0-9_-]+")) {
                     throw new IllegalArgumentException("A world's name is letters, digits, - and _: " + worldName);
                 }
+            } else if (arg.startsWith("--home=")) {
+                home = Path.of(arg.substring("--home=".length()));
             } else if (arg.startsWith("--clip=")) {
                 clip = arg.substring("--clip=".length());
             } else if (arg.startsWith("--clips-dir=")) {
@@ -165,12 +170,8 @@ public final class Main {
             return;
         }
         if (captureDir == null) {
-            AbyssGame game = new AbyssGame(pose);
-            if (pose == null || worldName != null) {
-                game.savedAt(savePath(worldName == null ? "world" : worldName));
-            }
             FirstTurn.forThisThread();
-            new Lwjgl3Application(game, config);
+            new Lwjgl3Application(pose != null && worldName == null ? new AbyssGame(pose).at(home) : new Start(home, worldName, pose), config);
             return;
         }
         if (views == null && poseText != null) {
@@ -182,7 +183,7 @@ public final class Main {
         config.setResizable(false);
         AbyssGame game = AbyssGame.forCapture(views, only, captureDir, baselineDir);
         if (worldName != null) {
-            game.savedAt(savePath(worldName)); // only read
+            game.savedAt(home.resolve("saves").resolve(worldName + ".abyss")); // only read
         }
         new Lwjgl3Application(game, config);
         System.exit(game.exitCode());
@@ -194,10 +195,6 @@ public final class Main {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-    }
-
-    private static Path savePath(String worldName) {
-        return Path.of(System.getProperty("user.home"), ".abyss", "saves", worldName + ".abyss");
     }
 
     private static String[] parseView(String name, String pose) {

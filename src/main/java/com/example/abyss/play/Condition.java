@@ -28,8 +28,8 @@ import java.util.List;
  */
 final class Condition {
 
-    /** What they are at besides living: falling over, looking where to wake, being made again, stepping out. */
-    enum Stage {ALIVE, DYING, CHOOSING, MAKING, STEPPING}
+    /** What they are at besides living: falling over, looking where to wake, being made again, stepping out; or gone, with nowhere to wake. */
+    enum Stage {ALIVE, DYING, CHOOSING, MAKING, STEPPING, GONE}
 
     /**
      * A blood relic they can wake at.
@@ -45,6 +45,9 @@ final class Condition {
     /** Seconds a body takes to be made again, and to step out of the relic. */
     static final float MADE = 5.2f;
     private static final float STEPS_OUT = 0.75f;
+    /** Seconds it is dark for whoever wakes nowhere, before somebody else sits there; and when in it a chisel is heard, cutting their name into the wall. */
+    private static final double STAYS_DARK = 5.4;
+    private static final double[] CHISELS = {1.3, 1.95, 2.45, 3.3, 3.85};
     /** How far round somebody lava is felt, in blocks. */
     private static final int NEAR = 3;
     /** Seconds with nothing new wrong before rest does any good. */
@@ -100,7 +103,7 @@ final class Condition {
 
     /** Whether they stand there as themselves, whole or half made. */
     boolean shown() {
-        return stage != Stage.DYING && stage != Stage.CHOOSING;
+        return stage != Stage.DYING && stage != Stage.CHOOSING && stage != Stage.GONE;
     }
 
     /** How much of them is there, from 0 to 1. */
@@ -115,7 +118,7 @@ final class Condition {
         ticks++;
         Player p = play.player;
         if (away()) {
-            passes(p);
+            passes(p, dt);
             return;
         }
         boolean ghost = p.flying || p.noclip;
@@ -444,15 +447,25 @@ final class Condition {
     }
 
     /** What happens by itself while they aren't there. */
-    private void passes(Player p) {
+    private void passes(Player p, float dt) {
         p.vx = 0;
         p.vz = 0;
         double t = clock - since;
         switch (stage) {
             case DYING -> {
-                if (t > DIES && !play.places().isEmpty()) {
-                    stage = Stage.CHOOSING;
+                if (t > DIES && play.arrived()) {
+                    stage = play.places().isEmpty() ? Stage.GONE : Stage.CHOOSING;
                     since = clock;
+                }
+            }
+            case GONE -> {
+                for (int i = 0; i < CHISELS.length; i++) {
+                    if (t >= CHISELS[i] && t - dt < CHISELS[i]) {
+                        play.heard(com.example.abyss.sound.Sound.CHISEL, p.x, p.y + 1.5, p.z, 0.5f + 0.1f * (i % 2), 0.94f + 0.04f * (i * 2 % 3));
+                    }
+                }
+                if (t > STAYS_DARK) {
+                    play.another(left);
                 }
             }
             case MAKING -> {
@@ -510,12 +523,26 @@ final class Condition {
         since = clock;
     }
 
+    /** Somebody else is there, with nothing wrong with them. */
+    void begins() {
+        stage = Stage.ALIVE;
+        since = clock;
+        left = null;
+        heat = drowning = 0;
+        breath = 1;
+        gasping = false;
+        blackUntil = 0;
+        blackNext = -1;
+        unhurt = 99;
+        limits(play.player.gifts);
+    }
+
     /** How dark it is before their eyes, from 0 to 1. */
     float dark() {
         double t = clock - since;
         return switch (stage) {
             case DYING -> (float) Math.clamp((t - 0.9) / (DARKENS - 0.9), 0, 1);
-            case CHOOSING -> 1;
+            case CHOOSING, GONE -> 1;
             case MAKING -> play.player.waitingForChunks ? 1 : (float) Math.clamp(1 - t / 1.1, 0, 1);
             default -> {
                 double left = blackUntil - clock;
@@ -551,7 +578,7 @@ final class Condition {
     void write(DataOutput out) throws IOException {
         out.writeFloat(heat);
         out.writeFloat(drowning);
-        out.writeBoolean(stage == Stage.DYING || stage == Stage.CHOOSING);
+        out.writeBoolean(stage == Stage.DYING || stage == Stage.CHOOSING || stage == Stage.GONE);
     }
 
     void read(DataInput in) throws IOException {

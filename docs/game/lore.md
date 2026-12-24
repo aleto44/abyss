@@ -149,7 +149,7 @@ way back up is hard only because it is a long climb.
 ### What every delver is given
 
 Before the first trip down, every delver gets three things from the town. The helmet and the bag are relics. They are the only artifacts that are common, and without them nobody would last a week down there.
-The start of the game explains them.
+Somebody in the delvers' house puts the helmet on you and says what it does ([`first_minutes.md`](first_minutes.md)).
 
 - **The helmet** supplies the body with food and water. Nobody eats or drinks below, and delvers rarely take it off above. It doesn't give
   air under water, or keep out heat.
@@ -160,7 +160,8 @@ The start of the game explains them.
 and set up at a camp. What that means for a player is in [`modes_and_death.md`](modes_and_death.md#the-blood-relic). A Hard world has
 none at all.
 
-Where the helmets, bags and blood relics come from, and why there are enough helmets for everyone, is open.
+Nobody in the town makes helmets or bags. They come up out of the pit, and the oldest helmet there is, is like the newest: that much people know and say.
+Where the helmets, bags and blood relics come from before that, and why there are enough helmets for everyone, is open.
 
 ## The village
 

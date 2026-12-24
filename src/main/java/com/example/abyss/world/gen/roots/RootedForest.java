@@ -2,6 +2,7 @@ package com.example.abyss.world.gen.roots;
 
 import com.example.abyss.world.gen.GridGenerator;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.dome.DomeGenerator;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.FineGrid;
@@ -13,7 +14,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The Upside-Down Forest's trees, whole: trunks, limbs and crowns hanging in the chamber, and
@@ -94,7 +94,7 @@ public final class RootedForest {
                        float domeRadius, float domeHeight) {
     }
 
-    private static final Map<Long, RootedForest> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, RootedForest> BY_SEED = PerSeed.map();
 
     /** Giants: at most this many, this far apart, in a ring this far from the axis. */
     private static final int GIANTS = 24;

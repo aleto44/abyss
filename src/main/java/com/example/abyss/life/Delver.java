@@ -116,6 +116,79 @@ final class Delver {
         return q.finish(Look.CUBE);
     }
 
+    /** The helmet by itself, new, on one joint under its middle. */
+    static Figure helmet(float cube) {
+        Outfit o = new Outfit();
+        o.wear = 0;
+        Sculpt whole = new Sculpt();
+        for (int j = 0; j < JOINTS; j++) {
+            whole.joint(0, 0, 0);
+        }
+        new Delver(whole, o).head(null);
+        for (int s = -1; s <= 1; s += 2) { // in fine cubes the rims come out round, and past the glass
+            whole.paint(rod(s * 1.45f, 52.4f, 5, s * 1.45f, 52.4f, 7, 1.15f), GLASS);
+        }
+        Sculpt q = new Sculpt();
+        q.joint(0, 46, 0);
+        for (Sculpt.Put p : whole.puts) {
+            q.puts.add(new Sculpt.Put(0, p.form(), p.paint(), p.mode()));
+        }
+        return q.finish(cube);
+    }
+
+    /** The lining, and the brass round what one looks out through. */
+    private static final int LINING = 0x3a2c22, LININGDARK = 0x2a2019;
+
+    /**
+     * The same from within, with nothing in it and two round holes to look out through, on the same joint. Its cubes have to be fine: it is seen from
+     * a hand's breadth off.
+     */
+    static Figure within(float cube) {
+        Sculpt q = new Sculpt();
+        q.joint(0, 46, 0);
+        // Wider outwards: what is before the glasses stands in nobody's sight.
+        Where out = (x, y, z) -> z < 2 || Math.hypot(Math.abs(x) - 1.5f, y - 52.2f) > 2.3f + Math.max(0, z - 3.3f) * 0.95f;
+        q.put(egg(0, 52.3f, 0.1f, 5.1f, 5.8f, 5.3f).shell(0.8f).where((x, y, z) -> y > 47.4f && out.at(x, y, z)),
+                (x, y, z) -> Math.abs(x) < 0.3f && z < 1 || Math.abs(y - 53.4f) < 0.22f && z < 2 ? HELMSEAM : hashed(x, y, z) ? LININGDARK : LINING);
+        // The rim that comes down past one's eyes.
+        q.put(field(-6, 46, -6, 6, 48.2f, 6, (x, y, z) -> {
+            double d = Math.hypot(x, z - 0.1);
+            return y < 48 && d > 3.9 && d < 4.9;
+        }), (x, y, z) -> y < 46.7f || y > 47.5f ? HELMTRIM : HELMDARK);
+        // Brass round the glasses, and a nose between them.
+        q.put(field(-5, 48, 3.2f, 5, 56, 4.7f, (x, y, z) -> {
+            double d = Math.hypot(Math.abs(x) - 1.5f, y - 52.2f);
+            return z > 3.3f && z < 3.65f && d > 2.3f && d < 2.62f;
+        }), (x, y, z) -> hashed(x * 2, y * 2, z) ? 0x6e5a34 : 0x8a7040);
+        return q.finish(cube);
+    }
+
+    private static boolean hashed(float x, float y, float z) {
+        return ((int) Math.floor(x * 1.4f) * 73 ^ (int) Math.floor(y * 1.4f) * 151 ^ (int) Math.floor(z * 1.4f) * 283) % 5 == 0;
+    }
+
+    /** The bag by itself, standing on the ground, on one joint where it stands; its back is what looks along +z. */
+    static Figure bag(float cube) {
+        Outfit o = new Outfit();
+        o.wear = 0.1f;
+        o.pack = 0.35f;
+        Sculpt whole = new Sculpt();
+        for (int j = 0; j < 32; j++) {
+            whole.joint(0, 0, 0);
+        }
+        new Delver(whole, o).pack(0.01f);
+        for (int s = -1; s <= 1; s += 2) { // its straps hang loose
+            whole.put(rod(s * 2.6f, 44, -1.6f, s * 3.4f, 39, 0.2f, 0.6f), Look.LEATHER);
+            whole.put(rod(s * 3.4f, 39, 0.2f, s * 2.8f, 32.6f, -1.8f, 0.6f), Look.LEATHER);
+        }
+        Sculpt q = new Sculpt();
+        q.joint(0, 31, -5);
+        for (Sculpt.Put p : whole.puts) {
+            q.puts.add(new Sculpt.Put(0, p.form(), p.paint(), p.mode()));
+        }
+        return q.finish(cube);
+    }
+
     static int fade(int c, float how) {
         int r = 0;
         for (int k = 0; k <= 16; k += 8) {
@@ -217,6 +290,9 @@ final class Delver {
 
     /** @param back how much further out than on their own coat */
     private void pack(float back) {
+        if (o.pack < 0) {
+            return; // they left it behind
+        }
         q.on(PACK);
         float big = 0.72f + 0.55f * o.pack;
         float at = -back;

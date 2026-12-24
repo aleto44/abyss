@@ -141,6 +141,11 @@ public final class Soundscape {
         }
     }
 
+    /** Something a player does is heard. */
+    public void heard(Sound s, double x, double y, double z, float loud, float pitch) {
+        noise(s, x, y, z, loud, pitch);
+    }
+
     /** A block was dug out. */
     public void dug(int block, int x, int y, int z) {
         block(block, x, y, z, 1, 0);

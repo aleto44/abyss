@@ -17,7 +17,7 @@ public final class Outfit {
     int scarf = 0x93432c;
     /** From new, 0, to in rags, 1: the colours fade, the hem frays, patches come on. */
     float wear = 0.2f;
-    /** How full the pack is, from 0 to 1; and whether a bedroll lies on top of it. Every delver has one, as every one has the helmet. */
+    /** How full the pack is, from 0 to 1, or below 0 for none; and whether a bedroll lies on top of it. Every delver has one, as every one has the helmet. */
     float pack = 0.6f;
     boolean bedroll = true;
     /** What is worn over the helmet, and over the body and what has grown out of it; null for nothing. */

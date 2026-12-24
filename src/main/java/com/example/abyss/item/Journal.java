@@ -101,7 +101,13 @@ public final class Journal {
         return changed(true);
     }
 
-    /** Makes it an empty book again: for pictures. */
+    /** What one of them wrote is somebody else's hand from now on. */
+    public void by(String was, String now) {
+        lines.values().forEach(l -> l.replaceAll(w -> w.who.equals(was) ? new Word(w.text, now, w.id, w.cut) : w));
+        changes++;
+    }
+
+    /** Makes it an empty book again: for whoever begins one, and for pictures. */
     public void clear() {
         artifacts.clear();
         pairs.clear();

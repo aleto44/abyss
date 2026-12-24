@@ -72,10 +72,19 @@ final class Notices {
                     new Notice(432, 146, 156, 200, -2.6, 1, 0, "Broken?", "Splint it. It still hurts. Only rest mends it.", "right click", Kind.DRESSING)),
             // Beside the arch.
             List.of(new Notice(108, 138, 178, 206, 1.2, 3, 1, "The ledger", "What one of us knows, all of us know. Write yours in, copy the rest.", "E there, J for your own", Kind.BOOK),
-                    new Notice(312, 146, 188, 226, -1.6, 2, 0, "In there", "Die, and you wake on that stone. What you carried stays where you fell. Nobody gets used to it.", null, Doodle.ARROW)));
+                    new Notice(312, 146, 188, 226, -1.6, 2, 0, "In there", "Bleed on it, once. Then die, and you wake on that stone. What you carried stays where you fell.", null, Doodle.ARROW)));
+
+    /** In a world where nobody is made again, what hangs beside the arch instead. */
+    private static final Notice GONE = new Notice(312, 146, 188, 226, -1.6, 2, 0, "In there", "The oldest helmet we have. Whoever wore it isn't on the wall. Look, and leave it lie.", null, Doodle.ARROW);
 
     static {
         System.setProperty("java.awt.headless", "true");
+    }
+
+    /** What hangs on a board, in a world where the dead are made again or in one where they are not. */
+    private static List<Notice> on(int nr, boolean hard) {
+        return !hard ? ALL.get(nr) : ALL.get(nr).stream().map(n -> "In there".equals(n.head) ? GONE
+                : new Notice(n.x, n.y, n.wide, n.high, n.turn, n.hand, n.paper, n.head, n.text.replace("see the arch", "see the wall"), n.key, n.drawn)).toList();
     }
 
     private Notices() {
@@ -99,12 +108,12 @@ final class Notices {
     }
 
     /** A whole board's paper, with nothing where the board is to be seen. */
-    static Pixmap board(int nr) {
+    static Pixmap board(int nr, boolean hard) {
         Buildings.Board b = Buildings.BOARDS.get(nr);
         double wide = (b.wide() + 1) * BLOCK / 4;
         double high = (b.high() + 1) * BLOCK / 4;
         BufferedImage im = image(wide, high);
-        List<Notice> all = ALL.get(nr);
+        List<Notice> all = on(nr, hard);
         // The paper in squares, as all paper here is, and then what is on it.
         int square = 4;
         BufferedImage rough = new BufferedImage(im.getWidth() / square + 1, im.getHeight() / square + 1, BufferedImage.TYPE_INT_ARGB);

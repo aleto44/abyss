@@ -1,6 +1,7 @@
 package com.example.abyss.world.gen.island;
 
 import com.example.abyss.lib.MinQueue;
+import com.example.abyss.world.gen.PerSeed;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -8,7 +9,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
 /**
@@ -94,7 +94,7 @@ public final class IslandSites {
     /** Passes tried for each ropeway. */
     private static final int PASSES = 40;
 
-    private static final Map<Long, Settlement> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, Settlement> BY_SEED = PerSeed.map();
 
     private final IslandShape shape;
     /** Null while only the ground is judged. */

@@ -238,6 +238,12 @@ final class Repairs {
 
     // ------------------------------------------------------------------ the plan
 
+    void close() {
+        if (thread != null) {
+            thread.shutdownNow();
+        }
+    }
+
     /** What belongs at a block: its cubes, or null for a whole one; {@code what[0]} is its type. False while that isn't known yet. */
     private boolean plan(int x, int y, int z, VoxelType[] what, byte[][] cubes) {
         long pos = ChunkPos.pack(x >> 5, y >> 5, z >> 5);

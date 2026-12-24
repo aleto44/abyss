@@ -81,7 +81,7 @@ public final class Town implements Visitor {
 
     final Play play;
     public final Folk folk;
-    private final TownMap map;
+    final TownMap map;
     private final long seed;
     private final Dealers dealers;
     private final Map<Long, List<Fixture>> cells = new HashMap<>();
@@ -242,6 +242,45 @@ public final class Town implements Visitor {
             relic = new Condition.Place("The town", at[0], at[1], at[2], (float) at[3]);
         }
         return relic;
+    }
+
+    /** For checks: how high the ground is that somebody could stand on there; the island; who fits the helmets; and what is being called out. */
+    public double ground(double x, double y, double z) {
+        return folk.ground(x, y, z);
+    }
+
+    public TownMap map() {
+        return map;
+    }
+
+    public Person fitter() {
+        return com.example.abyss.life.Fitter.who(folk);
+    }
+
+    public List<String> spoken() {
+        return folk.said().stream().map(s -> s.who().role() + ": " + s.what()).toList();
+    }
+
+    /** Somebody else is there now, whom nobody knows. They come to in the delvers' house. */
+    void another() {
+        leave();
+        folk.forget(this);
+        down = 0;
+        beaten = 0;
+        double[] at = map.start();
+        if (at != null) {
+            play.player.teleport(at[0], at[1] + 0.05, at[2]);
+            play.player.yaw = (float) Math.toDegrees(at[3]);
+            play.player.pitch = -4;
+            play.player.flying = false;
+            play.player.noclip = false;
+        }
+    }
+
+    /** They give the town's relic a drop of blood: from now on it makes them again. */
+    void bleeds() {
+        play.fate.bleeds();
+        play.drop.falls();
     }
 
     /** Whether they are among the houses of the town or the port, and nobody there is after them. */
@@ -418,6 +457,19 @@ public final class Town implements Visitor {
                 best = new Aim(Aim.What.HOLDER, f, Fill.name(f) + " (" + Fill.owner(f.in()) + ")", "look inside");
             }
         }
+        if (!play.fate.hard() && !play.fate.linked()) {
+            Condition.Place r = relic();
+            double t = box(x - r.x(), y - r.y(), z - r.z(), dx, dy, dz, -0.55, 0, -0.55, 0.55, 1.9, 0.55);
+            if (t < least) {
+                least = t;
+                best = new Aim(Aim.What.RELIC, r, "The blood relic", "give it a drop of your blood");
+            }
+        }
+        double bag = play.opening.looks(x, y, z, dx, dy, dz);
+        if (bag < least) {
+            least = bag;
+            best = new Aim(Aim.What.BAG, play.opening, "Your bag", "take it");
+        }
         Building home = home();
         if (home != null) {
             double[] at = home.at(Buildings.LEDGER[0], Buildings.LEDGER[1]);
@@ -524,6 +576,7 @@ public final class Town implements Visitor {
         if (talk != null && talk.who == hit) {
             leave();
         }
+        play.opening.hits(hit);
         return folk.strike(this, hit, Numbers.harm(with) * (1 + Numbers.STRONGER * grown), dx / n, dz / n);
     }
 
@@ -708,6 +761,9 @@ public final class Town implements Visitor {
         t.since = play.air.age();
         talk = t;
         String own = dealers.greets(p, turn);
+        if (own == null) {
+            own = play.opening.greets(p);
+        }
         says(own != null ? own : folk.greets(p, this, turn++));
         menu();
     }
@@ -731,7 +787,7 @@ public final class Town implements Visitor {
             t.choices.add(new Choice("Go and play.", this::leave));
             return;
         }
-        if (dealers.menu(t)) {
+        if (dealers.menu(t) || play.opening.menu(t)) {
             return;
         }
         if (Shop.trades(p)) {

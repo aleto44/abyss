@@ -45,22 +45,23 @@ final class WorldSaver {
         this.file = file;
     }
 
-    /** Reads the save if there is one. One that can't be read is set aside, never written over. */
-    void load(long seed) {
+    /**
+     * Reads the save if there is one, and says which seed the world is of: the save's own, else the one given. One that can't be read
+     * is set aside, never written over.
+     */
+    long load(long seed) {
         if (readOnly && !Files.exists(file)) {
             throw new IllegalArgumentException("No saved world " + file);
         }
         if (!Files.exists(file)) {
-            return;
+            return seed;
         }
         try {
             SaveFile.Loaded read = SaveFile.read(file);
-            if (read.state().seed() != seed) {
-                throw new IOException("Made with seed " + read.state().seed() + ", this game's is " + seed);
-            }
             loaded = read;
             sections.putAll(read.sections());
             Gdx.app.log("Abyss", "Loaded " + file + ": " + read.edits().size() + " blocks changed");
+            return read.state().seed();
         } catch (IOException | RuntimeException e) {
             if (readOnly) {
                 throw new IllegalStateException("Can't read the saved world " + file, e);
@@ -72,6 +73,7 @@ final class WorldSaver {
                 throw new UncheckedIOException("Can't read or set aside the save " + file, moving);
             }
             Gdx.app.error("Abyss", "Couldn't read the save, so this is a new world. The old file is " + aside, e);
+            return seed;
         }
     }
 

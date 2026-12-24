@@ -137,6 +137,7 @@ Since 2026-12-23. J takes the book out and puts it away.
 - **The master ledger** lies open in the delvers' house ([`town.md`](town.md#the-delvers-house)). E at it does both at once: what you know goes in, what you didn't know comes out, and its pages turn. Copying also teaches you what the artifacts in it do.
 - **The creatures of the layers below** don't live in the world yet ([`ecology.md`](ecology.md)). So that they can be looked up, the ledger has them from the start, 22 of them, as delvers before you wrote them down: drawn from the models in the mock-up, with a note each.
   Once they are in the world, seeing one will be another way to get it. The Undecided is left out until the bottom is worked out.
+- **The book of somebody who is dead for good** lies with their body. Reading it (E) puts all of it into yours, their notes in their hand ([`modes_and_death.md`](modes_and_death.md#built)).
 - **In an older save** the book begins with the artifacts you know and the layers you have been in.
 
 Not built: sharing with friends nearby. The rules for putting two books together are there and tested; the ledger uses them.

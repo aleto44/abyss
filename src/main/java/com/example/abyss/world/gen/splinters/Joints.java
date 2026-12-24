@@ -2,13 +2,13 @@ package com.example.abyss.world.gen.splinters;
 
 import com.example.abyss.lib.FastNoiseLite;
 import com.example.abyss.world.gen.GridGenerator;
+import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.roots.RootedForest;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The top of the stone broken along its joints, and the blocks over the great roots heaved up.
@@ -34,7 +34,7 @@ public final class Joints {
     private static final int F = 26;
     private static final int SPAN = 42;
     private static final int GRID = 2 * SPAN + 1;
-    private static final Map<Long, Joints> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, Joints> BY_SEED = PerSeed.map();
 
     public static Joints forSeed(long seed) {
         return BY_SEED.computeIfAbsent(seed, Joints::new);

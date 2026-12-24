@@ -173,7 +173,7 @@ final class Actor extends Pose {
 
     /** As {@link #pose}, for somebody who moves by themselves. */
     void free(Look look, float x, float y, float z, Stance s) {
-        settles = s.way == Stance.Way.COWER;
+        settles = s.way == Stance.Way.COWER || s.seat > 0.35f;
         rest(look);
         if (s.doing != null) {
             // Their hands are at it; what the rest of them does goes by what is under their feet.
@@ -243,6 +243,20 @@ final class Actor extends Pose {
         if (s.bent > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
             bend += 0.24f * s.bent;
             nod += 0.1f * s.bent;
+        }
+        if (s.seat > 0 && way == Stance.Way.FOOT) {
+            drop += (seated - drop) * s.seat;
+            toward(footL, 4, 3, 11.5f, s.seat);
+            toward(footR, -4, 3, 11.5f, s.seat);
+            toward(left, 5, 29, 9, s.seat);
+            toward(right, -5, 29, 9, s.seat);
+            // Up off a bench one goes over one's feet first.
+            bend += 1.3f * s.seat * (1 - s.seat);
+        }
+        if (s.reach > 0) {
+            toward(left, s.toLeft[0], s.toLeft[1], s.toLeft[2], s.reach);
+            toward(right, s.toRight[0], s.toRight[1], s.toRight[2], s.reach);
+            this.grip = Math.max(this.grip, s.reach);
         }
         if (load == null && s.leftHeld) {
             set(left, 1.6f, 36, 6.6f);

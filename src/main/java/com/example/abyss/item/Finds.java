@@ -47,6 +47,7 @@ public final class Finds {
     private static final int KEPT = 6000;
 
     private final long seed;
+    private final Thread thread;
     private final Map<Long, Find> cells = new HashMap<>();
     private final ArrayDeque<Long> order = new ArrayDeque<>();
     private final Set<Long> asked = new HashSet<>();
@@ -66,8 +67,13 @@ public final class Finds {
 
     public Finds(long seed) {
         this.seed = seed;
-        Thread t = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
-        t.start();
+        thread = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
+        thread.start();
+    }
+
+    /** Nobody looks for anything any more. */
+    public void close() {
+        thread.interrupt();
     }
 
     /**
@@ -108,7 +114,7 @@ public final class Finds {
         VoxelData data = new VoxelData();
         List<Find> one = new ArrayList<>();
         for (Kind k : Kind.values()) {
-            if (k.rarity == Rarity.LEGENDARY) {
+            if (k.rarity == Rarity.LEGENDARY && !Thread.currentThread().isInterrupted()) {
                 Find f = only(k, generator, data);
                 if (f != null) {
                     one.add(f);

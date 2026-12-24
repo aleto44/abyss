@@ -2,6 +2,7 @@ package com.example.abyss.world.gen.places;
 
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.dome.DomeGenerator;
 import com.example.abyss.world.gen.island.Lift;
@@ -21,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -36,7 +36,7 @@ import java.util.function.Supplier;
  */
 public final class Places {
 
-    private static final Map<Long, Places> BY_SEED = new ConcurrentHashMap<>();
+    private static final Map<Long, Places> BY_SEED = PerSeed.map();
     /** How many places are kept once they are built, those last asked for. */
     private static final int KEPT = 300;
     /** Spots are looked up in cells so wide, in blocks. */
