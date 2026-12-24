@@ -19,6 +19,7 @@ engine rebuild are in [`performance.md`](performance.md).
 3. **Hands** (`core/PlayMode`, `play/`): what is looked at, and what the keys and buttons do with it. With H they are for
    blocks instead: raycast for the targeted block, then mine (LMB) or place (RMB). Water let loose by an edit
    flows a step every 0.2 s (`world/water/WaterFlow`) and sleeps once it settles.
+   What is heard is worked out from the same moment (`sound/Soundscape`, see [`sound.md`](sound.md)).
    What is due grows back (`world/edit/Regrowth`, see [`regrowth.md`](regrowth.md)), what a
    power threw into the air moves on (`world/power/Powers`), and the world is saved every minute.
 4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
@@ -97,6 +98,7 @@ com.example.abyss
 │   ├── SceneTarget          offscreen target: float colour, float depth buffer (reversed-Z)
 │   ├── PostProcess          bloom, tone curve and grade, into the window
 │   ├── ShadowMap            cascaded shadow map of the key light
+│   ├── IslandShadeTexture   the shade of the Hanging Gardens' floating islands, near and far
 │   ├── PlantRenderer        grass tufts, flowers and moss: instanced models of sixteenth-block cubes
 │   ├── LifeRenderer         people and animals: jointed figures of tiny cubes, drawn instanced
 │   ├── ModelRenderer        models placed in the world, turned about their feet
@@ -112,11 +114,22 @@ com.example.abyss
 │   └── GlShader, WorldShaders (terrain GLSL; light and air shared with plants), WorldUniforms
 ├── item/                    Kind (every kind of thing), Item, Bag, Belongings (what a player has and is), Numbers (prices,
 │                            strength, how much the town puts up with), Finds (where artifacts lie), Leavings (what people left
-│                            in boxes and bags below), Lying and Loose (what was dropped), Device (what was set up in the world); see below
-├── play/                    Play (what a player does with things), Town (a player and the town), Ruins (a player and what
-│                            was left below), Shop, Fill (what is in chests and on tables), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+│                            in boxes and bags below), Lying and Loose (what
+│                            was dropped), Device (what was set up in the world), Injuries, Remains (a body left behind),
+│                            Stuff and Pouch (building material), Journal (the knowledge book), Hint and Creature (what it says
+│                            of layers and what lives there), BalanceData (the numbers written out for the simulator in
+│                            balance/, docs/game/balance.md); see below
+├── play/                    Play (what a player does with things), Condition (hurt, hot, out of air, dead, made again), WakeView
+│                            (the map to choose where), Town (a player and the town), Ruins (a player and what was left below), Shop, Fill (what is in
+│                            chests and on tables), Building and BuildingView (the pouch in the hands), Homes (closed rooms, where one
+│                            rests and wakes), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices and HallView (the notices and the ledger in the delvers' house), WellView (the green in a closed room), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+├── build/                   what players build: Work (one beam, fill, door...), Works (all of them, in the world's blocks), Shapes
+│                            (beams, fills, doors), Furnish (ladders, lifts, chests, lamps), Overgrowth, Closed (is a room shut in),
+│                            Cubes, Plane; see below
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
 │                            to them (Folk); Below (what moves in the shelters, and those who died below); see below
+├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
+│                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds; see sound.md
 ├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
 │                            surface over a body), Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
 ├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)
@@ -284,13 +297,23 @@ com.example.abyss
   a circle of sunlight followed the camera.
   The shaft's and the deck's light don't shine from far away, and slanted shadows from the pit's
   walls darkened every ledge the force field is meant to light, so theirs fall from nearly
-  straight above, only from within 24 blocks (overhangs, floating islands, roots), and only in
-  the two near cascades (out to 96 blocks); the outer cascades' texels are bigger than a block.
+  straight above, only from what is up to 120 blocks over the camera (overhangs, floating islands, roots), and only in
+  the two near cascades (out to 96 blocks); the outer cascades' texels are bigger than a block, and there a wall would
+  shade the one-block ledge beside it. Both look equally far up, as the sun's do: the nearer one once looked 48 blocks up and
+  left a disc of light round whoever stood under an island.
   Near chunks cast into every cascade in use, distant terrain (octants not covered by finer
   terrain) into all of the sun's; transparent blocks and plants cast none. The shader takes the first cascade that
   holds a point, pushes it off its face by a texel and a half, and averages four filtered taps
   for a soft edge; the last cascade fades out towards its edge. The pass runs before the scene
   target is bound, with OpenGL's default depth range. K turns shadows off.
+- **The floating islands' shade** (`world/gen/gardens/IslandShade`, `IslandShadeTexture`, `islesLight` in `WorldShaders`): past
+  96 blocks, and from islands further overhead than 120, the shadow map has nothing, and an island under three others was as bright as
+  the top one. Their shapes are known from the seed alone, so how much light they leave is worked out once, in the background: a grid
+  of 160 × 160 × 188 cells of 8 blocks round the axis from −1,056 to −2,560 (4.8 MB), read with one lookup a pixel wherever the
+  shaft's light falls. It is the same for near and distant terrain and doesn't wait for either to load. Right under an island 8% of the key light is
+  left; further down more gets in round it, half of it at four times the island's radius, and the edge of the shade gets softer. The shaft's cool
+  fill is not touched. The lesser of this and the shadow map counts. It knows the islands as they were made: one that a
+  player digs away or builds keeps, or lacks, its far shade.
 - **Openness**: the sun's and the shaft's light are also scaled by how much open space each
   corner of a near face can see, so light gets into caves logically: a cave mouth facing the
   shaft is lit, the light fades as the cave goes in, and a closed pocket is nearly black (3%)
@@ -369,13 +392,38 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   who changes what they hold for another reason must do it further off than that.
 - **Sitting** (`Cast.seated`, `Actor`): the seat's height is read from the blocks, and thighs, shins and skirts bend over its edge. On a jetty people sit on its rim (`Cast.edge`).
 - **Ground that moves** (`Decks`, `Mover`): cars, decks and the gangplank carry a player like a raft does (`MovingGround`, `Riding`).
-- **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses.
+- **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses ([how bodies move](#how-bodies-move-lifepose-gait-moves-motion)).
   `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
+- **The leader** (`Leader`) is a figure too, of fourteen joints and 137,000 faces, so `LifeRenderer` draws whatever has more faces than the shared index buffer covers in parts. What is behind
+  the curtain is blocks (`Buildings.himself`: `FLESH`, `BRUISE`), and only the eyes in it (`TownMap.eyes`, from `Store.EYE`) are figures.
+- **The smuggler and the contact** (`Smugglers`) are placed after everybody else, by a score over spots along the outer walls: far from a street, a wall behind, room before, nobody else's place, and a way there and back.
 - **Animals** (`Wild`): by cells of 96 blocks round the player, the same ones each time. Those that walk step on the blocks that are
   there now; birds fly loops or perch.
 - `LifeTest` follows everybody through an hour on three seeds: ground under their feet, nothing in their heads, a seat under whoever sits, every pile on something and in nothing, brought to and taken from, everybody of the supply chains there, the ships afloat and clear of the
   jetty, the ropeway's crates and the carts through nothing solid, whoever hammers, cuts, scrubs or turns with something there to do it to,
   carters between their shafts in the fourth hour as in the first, and a player who rides each car down.
+
+### How bodies move (`life/Pose`, `Gait`, `Moves`, `Motion`)
+
+Everybody, the player too, holds themselves in one `Pose`: 41 numbers for where hands and feet are, how hips and back are turned, how far the
+whole body is tipped and banked, and how far the coat and pack swing. `Actor.solve` makes joints of it: hips first, the back on them, then arms and legs of two bones
+each that reach for their hand or foot, then the feet, which turn about the ankle. It allocates nothing.
+
+- **`Gait`** walks, runs and stands. It is a function of where in the stride they are (`step`), how fast they go and how long their stride is, so a foot that is
+  down goes back under the body exactly as fast as the body goes on, and stays put on the ground. Between 1.9 and 3.6 blocks/s a walk becomes a run. How long a stride is at a
+  speed is `Stride.length` for everybody. `Gait.Style` is what differs from one to the next (bounce, swing of the arms, stoop, how long a stride, how late), drawn by lot from who they are.
+- **`Moves`** is everything off the ground: in the air, flying, gliding, swimming, on a rope, on a wall, along a branch. On a rope and a wall the hand that holds
+  stays where it is while the body goes by.
+- **Whoever goes by the clock** has nothing but those two. `Timeline.Moment` carries the speed, the stride's length and their style besides the step, so how they walk stays a function of time.
+- **Whoever moves by themselves** (the player, people off their day) has a `Motion`, kept in their `Stance`. It remembers what a function of the present can't know:
+  how fast they just went, for leaning into a start, a stop and a turn; a spring for a landing in the knees; where their feet stand, which they step after once the body has turned or drifted off
+  them; and how far they are tipped over. It is only for the eye, and nothing in the world may read it.
+- **From one way of moving to another** (`Motion.blend`): at the change, the difference between what was shown and what is wanted now is taken along, with its speed, and dies away in a few tenths of a second.
+  Hands are blended as arms, by how they swing about the shoulder, so none goes through the chest on its way up.
+- All of it goes by seconds: the same movement at 40 frames a second and at 240.
+- What they do with their hands goes on top. Tools, loads, carts, blows, limps and held arms are set after the gait, and hands that hold something fixed are pinned to it (`grip`).
+- `MotionTest` holds it to that: no joint jumps between any two ways of moving, planted feet don't slide, hands keep their hold, and limps and broken arms still show. The clips `move-walk`, `move-jump`,
+  `move-climb`, `move-fly`, `move-land` and `move-swim` show it ([`checking.md`](checking.md#clips-of-play-recordclip)).
 
 ### When something happens to them (`life/Folk`)
 
@@ -417,6 +465,8 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **A bag is a grid** (`Bag`): each thing is a `Place`, its upper left slot and whether it lies turned. Its size in slots is the kind's (`Kind.wide`, `high`), and `stack` says how many
   small ones lie in the same slots as one `Item` with a count. What is put in by the game rather than by hand (an old save, what somebody gives) and finds no room goes in a row under the last, from where it can
   only come out, so nothing is ever lost. Money is a number in the purse. A save from before there were slots is packed anew (`Belongings.read`).
+- **Trade.** `Shop` is one counter, whoever stands behind it; `Dealers` is what the leader, his clerks, the smuggler and the contact say; `item/Dealings` is what they remember of the party: how many of each kind
+  the hall has had, what the smuggler has paid out, and savings. It is saved as a section of its own (`dealings`), and a save without one starts with none.
 - **What is open hangs round the player.** `Spread` lays it out flat, in slots from the player's middle, and knows nothing of places. `Hang` puts that into the world: a wing to either side, turned in by 16°,
   upright until one looks up or down by more than 24°. It is drawn as if it were where they stand, but as much smaller right before the camera, where no wall can be. A slot is a 30th of the screen's height
   there (`Spread.down`). `AbyssGame.pointer` lets go of the mouse while anything is open, `Hang.point` says which slot it is on and `Play.mouse` does the rest. The things in the slots are the same models as anywhere. `PlayView.plates`
@@ -429,7 +479,31 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **Finds** go by cells of 96 × 64 × 96 blocks. A hash says whether a cell has one and which; the first floor found in it says where. They are worked out on a
   thread of their own for cells near the player, and not while passing faster than 90 blocks a second.
 - **What lasts goes through `Play`**, with who did it, never straight from a click: later those calls become requests to a host. `PlayView`
-  only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `town`).
+  only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `fallen`, `bases`, `dealings`, `book`, `town`).
+- **The knowledge book.** `item/Journal` is what is in it and nothing about pages: every line is a list of words, each with whose hand it is in and whether it is crossed out, so writing on, striking and putting two
+  books together (`copy`) are the same for the book's own lines and for notes. Notes hang on a page's key (`utility-COMMON`, `tools`, a layer), not on a page number, so they survive new entries. `Pages` lays it over double pages, pure and made
+  for hundreds of entries. `Reading` is which page is open and what mouse and pen do. `BookPainter` paints a double page with Java's own 2D drawing (fonts: Georgia and Segoe Print, or whatever serif the system has) and says where on it
+  everything is; `BookView` has it do so on a thread of its own, shows the last picture until the next is there, and turns pages. The covers and leaves are a `Figure` held in the puppet's hands. The painted paper lies on it as `render/Sheets`: textured
+  triangles put there anew each frame, bent like the pages, and drawn last by `SheetRenderer` in the light of the place, but never darker or brighter than each sheet allows. All that is held is drawn small and close to the eye (`Stage.nearer`), so no wall cuts through it. `life/Sketch` draws a figure's mesh in ink, on the CPU. While the pen writes, `PlayMode.Pen`
+  takes the keys before the console and the game do.
+- **The delvers' house.** `Buildings.headquarters` draws it and names the places in it (`LEDGER`, `SHRINE`, `BUNK`, `BOARDS`, `LIGHTS`); `TownMap.start` and `relic` turn two of them into world coordinates. `Notices` holds what is on the boards and paints it once, on a pool thread, when somebody
+  first comes within 90 blocks; `HallView` hangs it up as `Sheets` and lays the ledger on its stand, with the book's own figure. A new world starts there (`AbyssGame.toSpawn`); a save, a picture, a benchmark or a given pose doesn't.
+- **Creatures that aren't in the world yet** are drawn from `resources/creatures/*.vox` (`life/Drawn`): cube grids taken from the mock-up, only ever sketched for the book.
+- **What goes into the book** is noticed by `play/Witness`, six times a second, from what is there anyway: the air, the heat, `Regrowth`'s listener, the animals of `Life.beasts`. Nothing in the game asks the book anything.
+- **Being hurt.** `Injuries` is what is hurt and what that does, with no clock. `Condition` ticks what hurts: falls (from `Player.landed`), `Debris.strikes`, heat, air, rest, and the way from dying to standing up again
+  (`ALIVE`, `DYING`, `CHOOSING`, `MAKING`, `STEPPING`). Speeds, jumps and climbing are read from `Injuries` by `Gifts`. While dead the camera is third person whatever the player chose (`Play.outside`).
+- **A body left behind** (`Remains`) is a `Body` with a bag. It falls like anything else, sleeps, and nothing grows where it lies. The body growing in the relic is one figure whose fragments are left out by how far each is from the heart
+  (`Stage.made`, `LifeRenderer`).
+- **Ropes and pegs** are `Device`s. A coil keeps how far behind it its tie is, not which peg: `Play.on` finds that by place, so there is nothing to go stale. Ten times a second `loosened` lets go what nothing holds.
+- **Lanterns** (`Play.lights`): up to 8 within 160 blocks, given to `Atmosphere.lamps` each frame and added in `WorldShaders.lampLight`, so terrain, plants and people are all lit by them. No shadows. With none lit the shader skips it.
+- **What is built** (`build/`) is `Work`s: each a set of quarter cubes with a number, a sort and what it takes to be held. `Works` writes them into the world as `FINE` blocks (`WorldEdits`, by hand), over what was in the block before
+  (`Under`), so collision, meshing, light and distant terrain need nothing new, and takes them out again when one goes. A block that several works share is composed anew. `settle` lets go whatever no chain of touching works ties to rock or
+  a tree; it runs when something changes, not each tick.
+- **A fill** (`Shapes.fill`) floods the cells of a `Plane` (one cube to a cell, along the axis it is steepest to, so nothing gets through) from where the look meets it. It tries planes through each two of the nearest eight beams, and through one, and takes the smallest that closes.
+  It ends at beams and fills up to `PASSES` cubes off the plane and steps across to them.
+- **Closed rooms** (`Closed.air`): a half-block body of air is flooded through the cubes, 64 to a long. `Homes` keeps the rooms and looks again when a block in or beside one changes.
+- **Growth on a base** (`Overgrowth`) is a function of the time since a work was built or cut back, worked out when somebody is near and at most a step an hour, so an hour away costs what a minute does. It is a `Work` of its own, tied to its host.
+- **Coloured lamps** use the lanterns' slots, with a colour each (`u_lampColours`). Lamps, banners and cranks are drawn by `life/Fittings` like figures.
 - **Loose things** (`Loose`) are bodies that sleep once they lie still and are woken by a change of the blocks near them.
 - **How people and things look** (`Things`, `Outfit`, `Delver`, `Puppet`). The delver of the workshop in 1/48 blocks: helmet, coat and pack over the
   body of a `Look`, then each augment as far as it has grown in, 16 steps, then what is worn over all that (`Clothes`), which leaves out what would stick through it. A body is made anew on a thread of its own when a step
@@ -536,9 +610,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   rest, it settles onto the log's top after moving, and it is pushed out of their sides;
   [`water.md`](water.md#standing-on-a-log)), and the eruption's blast carries it
   up the steam columns ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
-- Walking, the player keeps a stride (`stridePhase`, one cycle per two steps of 0.85 blocks,
-  advanced by the ground actually covered, and `strideAmount`, 0 standing, 1 walking, up to 1.5
-  sprinting, easing in and out). The first-person camera bobs with it: down up to 6 cm between
+- Walking, the player keeps a stride (`stridePhase`, one cycle per two steps,
+  advanced by the ground they cover themselves, not by what carries them, and `strideAmount`, 0 standing, 1 walking, up to 1.5
+  sprinting, easing in and out). A step is longer the faster they go (`Stride.length`: about 1.3 blocks at a walk, 1.8 at a sprint),
+  and footsteps are heard by it. Going down a step doesn't break it. The first-person camera bobs with it: down up to 6 cm between
   steps and 3.5 cm to each side (`bobUp`, `bobSide`; `/bob off` turns it off). A landing faster
   than 5 blocks/s dips the eyes through `stepOffset` (up to 0.35) and they spring back.
 - Third person (F5 or `/third`) is seen with `CameraRig`, three parts that hang from one another:

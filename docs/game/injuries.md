@@ -1,6 +1,6 @@
 # Getting hurt and healing
 
-What can hurt a player, how they know, and how they get well. Design intent from the workshop with Alex on 2026-12-22: none of it is built.
+What can hurt a player, how they know, and how they get well. Design intent from the workshop with Alex on 2026-12-22; what stands in the game is under [Built](#built).
 Drawn, with injuries to try, under "Getting hurt" in [`mockups/delver.html`](mockups/delver.html).
 
 ## Decided
@@ -65,10 +65,28 @@ A blast or falling rock hurts by the same rule whoever caused it, so a player's 
 - **None of them replaces a base:** the thread runs out, and the hands take minutes in a place where standing still for minutes is a risk.
 - **Waking at a relic** gives a new body with nothing wrong with it.
 
+## Built
+
+Since 2026-12-23, for one player. The numbers are first guesses, all in `item/Numbers`.
+
+- **Six parts, three states,** with the effects in the table above. The delver on the bag screen shows them, with words beside each; the health bar is gone. Outside it there is the limp, the arm held close,
+  the cracked glass, breath that runs out, a view that sways, and moments of black. A broken arm still lets you hang on a rope and slide down it.
+- **Falls,** by how far you fell: nothing up to 5.6 blocks, a leg hurt from there, more from 9.6, broken from 15.6, legs and body from 24.6, and nobody lives through 36.6. Landing in water does nothing.
+- **Falling rock** hurts whoever it lands on, and a blast whoever is near it.
+- **The town's guards** have a count of their own, which isn't shown: small knocks fade in seconds, and every 24 of them hurt a part. Who has too many is knocked out, not killed.
+- **Heat** builds up near lava, in steam, in the brine, in the lower Drain, the Boiler and the Source, and fades in 25 seconds out of it. Red squares close in from the edges of the view. Ember Heart bears all of it but the lava itself
+  once it has grown in, and Small Weather cools.
+- **Air** lasts 45 seconds under water and is back in 6. Brine Gills breathe there. Dark blue squares close in the same way.
+- **Rest** in town mends everything by one step a minute, as long as you aren't running or being chased. A closed room of your own does the same, decided 2026-12-23, and shows it by a faint green ([`bases.md`](bases.md#built)). Heartwood mends by one step in five minutes, only in the shaft's light.
+- **Splint and bandage** (the outfitter sells them) bring what is broken back to hurt, and show on the body.
+
+`/hurt PART [break]`, `/mend` and `/die` are for trying it out.
+
+Not built: dull sounds for a hurt head, others' injuries, being helped by a friend, Mending Thread and Mending Hands, splints out of building materials.
+
 ## Open
 
-- How long rest takes, and whether it can be cut short.
-- How far a fall has to be for each state. Landing speed is already recorded.
+- Whether rest can be cut short.
 - Whether plates and thick coats protect the part they cover, and whether an augmented arm or leg breaks like any other.
 - Whether a friend's damage can be turned off when a world is made.
 - Whether creatures and people have the same six parts. It would let a trap or a blow to the leg slow a guard down.

@@ -111,6 +111,24 @@ final class Looks {
         return Look.of(CREAM, CREAM).size(0.92f, 1).robe(CREAM, 0.12f).belt(GOLD).hat("hood", CREAM).veiled().holds(Held.TRAY);
     }
 
+    /** He, who is none of the people. */
+    static Look leader() {
+        Look l = new Look();
+        l.throned = true;
+        return l;
+    }
+
+    /** Whoever buys what the hall shouldn't hear of, at the back of the port: a hat to be under, and a coat with things in it. */
+    static Look smuggler() {
+        return Look.of(NAVY, 0x2a2723).skin(SKIN_TAN).hair(0x1f1712, "long").beard(0x1f1712, 3).coat(0x3d4a55, 6).boots(BOOT, true).hat("wide", 0x2b343d).scarf(MAROON).gloves(LEATHER).belt(LEATHER2)
+                .holds(Held.WARES);
+    }
+
+    /** Their friend at the ropeway, who looks like anybody there. */
+    static Look crateKeeper() {
+        return Look.of(OCHRE, TROUSER).size(1.08f, 1).skin(SKIN_LIGHT).hair(HAIR, "bob").shortSleeves().apron(LEATHER, 14).hat("flat", GREY).scarf(GREEN).belt(LEATHER2).holds(Held.LIDDED);
+    }
+
     /** Whoever walks the path to the port with a stick, and sees that nothing lies on it. */
     static Look warden() {
         return Look.of(MAROON, 0x35312d).size(1.1f, 1.05f).coat(MAROON, 15).belt(GOLD).boots(BOOT, true).hat("tri", BLACK).holds(Held.STAFF);

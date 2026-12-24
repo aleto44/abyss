@@ -146,7 +146,7 @@ final class Bones {
         // The boots are thick, and go last but for the helmet.
         Where whole = (x, y, z) -> noise(x * 0.55f + s * 9 + dice, y * 0.55f, z * 0.55f) < 0.42f + left * 0.55f;
         q.put(rod(s * 3.5f, 9.4f, 0.1f, s * 3.5f, 2.2f, 0.2f, 2.3f, 2.4f).shell(0.45f).where((x, y, z) -> y < 9.6f && whole.at(x, y, z)), BOOT);
-        q.put(egg(s * 3.5f, 1.8f, 1.7f, 2.3f, 1.8f, 3.6f), BOOT);
+        q.on(s > 0 ? FOOT_L : FOOT_R).put(egg(s * 3.5f, 1.8f, 1.7f, 2.3f, 1.8f, 3.6f), BOOT);
     }
 
     private static void arm(Sculpt q, int s, Paint bone) {
@@ -216,7 +216,7 @@ final class Bones {
 
     /** What has grown on them, in clumps, on whatever is there. */
     private static void over(Sculpt q, int dice) {
-        int[] joints = {WAIST, NECK, HIPS, SHOULDER_L, SHOULDER_R, KNEE_L, KNEE_R, HIP_L, HIP_R, PACK};
+        int[] joints = {WAIST, NECK, HIPS, SHOULDER_L, SHOULDER_R, KNEE_L, KNEE_R, HIP_L, HIP_R, FOOT_L, FOOT_R, PACK};
         for (int j : joints) {
             q.on(j).paint(Sculpt.field(-13, 0, -14, 13, 60, 9, (x, y, z) -> noise(x * 0.19f + dice, y * 0.19f, z * 0.19f + 7) > 0.63f && noise(x * 0.8f, y * 0.8f, z * 0.8f + dice) > 0.34f),
                     (x, y, z) -> noise(x * 0.7f, y * 0.7f + 3, z * 0.7f) > 0.55f ? GROWN2 : GROWN);

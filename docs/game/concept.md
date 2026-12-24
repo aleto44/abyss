@@ -22,9 +22,10 @@ easier because you made it so. **That is the goal: a way of your own to the bott
 
 ## The pillars
 
-- **Survival and adventure, not monster fighting.** The main threat is the abyss itself: falls,
-  heat, drowning, getting lost or stuck. Creatures are part of an ecology,
-  mostly to be understood, avoided or used; a fight is a costly last resort. People can be fought, robbed and killed too: nothing
+- **Adventure first, and you can fight back.** The main threat is the abyss itself: falls,
+  heat, drowning, getting lost or stuck. Creatures are part of an ecology, mostly to be understood, avoided or used. Some
+  actively hunt you, by sound, by your light or by your trail. You can fight those, with tools, artifacts and the place you stand in,
+  and killing one is sometimes worth it (decided 2026-12-22, [`ecology.md`](ecology.md#hunting-sound-light-and-fighting)). People can be fought, robbed and killed too: nothing
   stops you, but the town answers ([`town.md`](town.md#crossing-the-town)), and it is where you sell, buy and hear things.
 - **Progression comes from the world, not from stats.** No XP, no levels. Places out of reach and
   conditions you can't survive hold you back; artifacts brought back up open them. A good find

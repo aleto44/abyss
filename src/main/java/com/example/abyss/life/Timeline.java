@@ -1,5 +1,6 @@
 package com.example.abyss.life;
 
+import com.example.abyss.entity.Stride;
 import com.example.abyss.life.Actor.Doing;
 import com.example.abyss.life.Look.Held;
 import com.example.abyss.life.Walks.Route;
@@ -35,15 +36,20 @@ final class Timeline {
         float beforeStep;
         float beforePace;
         float into = 1;
+        /** How fast they walk, in blocks a second, and how far a whole stride takes them. */
+        float speed = 1.4f;
+        double cycle = Stride.length(1.4f);
+        /** Whose moment it is: how tall they are, and how they move. Set before it is asked for. */
+        float tall = 1;
+        Gait.Style style = Gait.Style.PLAIN;
     }
 
     /** One thing after another: a way, or a place where {@code route} is null. The hands may change {@code when} seconds in. */
     private record Part(Route route, float speed, double x, double y, double z, double yaw, Doing doing, Held held, Held later, float when, double secs) {
     }
 
-    /** Seconds to turn from one thing to the next, and blocks a whole stride takes: two steps. */
+    /** Seconds to turn from one thing to the next. */
     private static final double TURNING = 0.45;
-    static final double STRIDE = 1.36;
 
     private final Part[] parts;
     private final double[] from;
@@ -72,7 +78,18 @@ final class Timeline {
         out.into = 1;
         if (u < TURNING && parts.length > 1) {
             Part b = parts[i == 0 ? parts.length - 1 : i - 1];
+            last.tall = out.tall;
+            last.style = out.style;
+            float speed = out.speed;
+            double cycle = out.cycle;
             pose(b, b.secs, last);
+            if (parts[i].route == null) {
+                // How they came is still to be seen while they stop.
+                speed = last.speed;
+                cycle = last.cycle;
+            }
+            out.speed = speed;
+            out.cycle = cycle;
             double k = u / TURNING;
             k = k * k * (3 - 2 * k);
             // A walk starts where the last thing was, a place is stepped onto: both by sliding over from there.
@@ -112,8 +129,15 @@ final class Timeline {
         out.y = spot[1];
         out.z = spot[2];
         out.yaw = spot[3];
-        out.step = (float) (s / STRIDE * 2 * Math.PI % (2 * Math.PI));
+        out.speed = p.speed;
+        out.cycle = stride(p.speed, out.tall, out.style);
+        out.step = (float) ((s / out.cycle * 2 * Math.PI + out.style.late()) % (2 * Math.PI));
         out.pace = Math.clamp(p.speed / 1.4f, 0.6f, 1.25f);
+    }
+
+    /** Blocks a whole stride takes somebody, two steps: whoever is small takes small ones. */
+    static double stride(double speed, float tall, Gait.Style style) {
+        return tall * Stride.length((float) speed / tall) * style.length();
     }
 
     /** The first time from the start on at which the hands change from one thing to another in some part, or NaN. */

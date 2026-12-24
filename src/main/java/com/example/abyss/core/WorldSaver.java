@@ -80,6 +80,11 @@ final class WorldSaver {
         return loaded == null ? new WorldEdits() : loaded.edits();
     }
 
+    /** Whether nothing was loaded, or it has been put back already. */
+    boolean isNew() {
+        return loaded == null;
+    }
+
     /** What was kept in named sections; empty in a new world. */
     Map<String, byte[]> sections() {
         return sections;

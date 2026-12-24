@@ -44,7 +44,8 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** Size of a fine block's cube: what fine quads' positions are counted in. */
     static final float FINE_SCALE = 0.25f;
     /** Worst case: a 3D checkerboard exposes 6 faces on half the blocks of a chunk. */
-    private static final int MAX_QUADS_PER_CHUNK = Chunk.VOLUME / 2 * 6;
+    /** How many the index buffer has indices for: whatever has more is drawn in parts. */
+    static final int MAX_QUADS_PER_CHUNK = Chunk.VOLUME / 2 * 6;
     private static final long UPLOAD_BUDGET_NANOS = 2_000_000L;
     /** How long a swap between levels of detail takes. */
     static final float FADE_SECONDS = 0.6f;
@@ -108,6 +109,8 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** People, animals and what they carry; null until {@link #setStage}. */
     private com.example.abyss.life.Stage stage;
     private LifeRenderer life;
+    private Sheets sheets;
+    private SheetRenderer paper;
     private float windX;
     private float windZ;
     private final int uScale;
@@ -410,7 +413,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
 
     /** Whether any near or distant mesh is still waiting to go to the GPU, as of now. */
     public boolean hasPendingUploads() {
-        return pendingUploads.size > 0 || lod.pendingCount() > 0;
+        return pendingUploads.size > 0 || lod.pendingCount() > 0 || shadows.waits();
     }
 
     // ------------------------------------------------------------------
@@ -624,6 +627,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         steam = new SteamRenderer(seed);
     }
 
+    /** The shade of the floating islands of the world with this seed ({@link IslandShadeTexture}). */
+    public void setIsles(long seed) {
+        shadows.setIsles(seed);
+    }
+
     /** Oceania's floating rafts for the world with this seed, riding the waves ({@link RaftRenderer}). */
     public void setRafts(long seed) {
         if (rafts != null) {
@@ -639,6 +647,14 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             life = new LifeRenderer(indexBuffer);
         }
         life.most = gradually ? 3 : Integer.MAX_VALUE;
+    }
+
+    /** Draws what is on these sheets each frame, over all else. */
+    public void setSheets(Sheets sheets) {
+        this.sheets = sheets;
+        if (paper == null) {
+            paper = new SheetRenderer();
+        }
     }
 
     /** Figures drawn last frame, and their quads. */
@@ -801,6 +817,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         if (steam != null && air != null) {
             steam.draw(camera, atmosphere, air, sceneDepthCopy, shadows, shadowsDrawn);
+        }
+        if (sheets != null) {
+            paper.draw(sheets, camera, atmosphere, time, shadows, shadowsDrawn);
         }
         int drawCalls = frameDrawCalls;
         long quads = frameQuads;
@@ -1167,6 +1186,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         if (life != null) {
             life.dispose();
+        }
+        if (paper != null) {
+            paper.dispose();
         }
         models.dispose();
         glDeleteBuffers(indexBuffer);

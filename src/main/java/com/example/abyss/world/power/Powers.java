@@ -364,20 +364,47 @@ public final class Powers {
         carried.clear();
     }
 
+    /** Told of a block that is struck or broken by a blow, and what it was. */
+    public interface Heard {
+        void at(int block, int x, int y, int z);
+    }
+
+    private Heard struck = (block, x, y, z) -> {
+    };
+    private Heard broken = struck;
+
+    /** Who hears a tool strike a block that holds, and break one. */
+    public void setHeard(Heard struck, Heard broken) {
+        this.struck = struck;
+        this.broken = broken;
+    }
+
     /** Breaks off one block, with chips and dust flying: what a blow with a good tool does. False if there is nothing to break. */
     public boolean chip(int x, int y, int z) {
         if (!isMatter(world.getBlock(x, y, z)) || world.getBlock(x, y, z) == VoxelType.CORE.id()) {
             return false;
         }
+        broken.at(world.getBlock(x, y, z), x, y, z);
         debris.openness(openAt(x, y, z));
         breakAt(x, y, z, 8);
         return true;
+    }
+
+    /** Something built comes down: its quarter cubes fly, as many as there is room for. */
+    public void crumble(com.example.abyss.build.Cubes c) {
+        int every = 1 + c.size() / 260;
+        for (int i = random.nextInt(every); i < c.size(); i += every) {
+            long k = c.at.get(i);
+            debris.piece(VoxelType.byId(c.what.get(i) & 0xFF), (com.example.abyss.build.Cubes.x(k) + 0.5) / 4, (com.example.abyss.build.Cubes.y(k) + 0.5) / 4,
+                    (com.example.abyss.build.Cubes.z(k) + 0.5) / 4, spread() * 0.12f, 0.6f * random.nextFloat(), spread() * 0.12f);
+        }
     }
 
     /** A few chips off a block that holds. */
     public void spark(int x, int y, int z, double px, double py, double pz) {
         VoxelType type = typeAt(x, y, z);
         if (isMatter(type.id())) {
+            struck.at(type.id(), x, y, z);
             for (int i = 0; i < 4; i++) {
                 debris.add(i == 0 ? Debris.Kind.CHIP : Debris.Kind.DUST, type, px, py, pz, spread() * 0.4f, 1.5f * random.nextFloat(), spread() * 0.4f);
             }

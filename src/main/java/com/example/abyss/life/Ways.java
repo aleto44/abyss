@@ -54,7 +54,7 @@ final class Ways {
 
     private Route search(double[] from, double[] to) {
         if (walks == null || walks.blocks.chunks() > MANY) {
-            walks = new Walks(new Walks.Blocks(seed));
+            walks = new Walks(new Walks.Blocks(seed)).round(map);
             for (var streets : List.of(map.townStreets, map.portStreets)) {
                 streets.forEach(s -> walks.street(TownMap.along(s, 3)));
             }

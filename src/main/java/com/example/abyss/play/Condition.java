@@ -1,0 +1,565 @@
+package com.example.abyss.play;
+
+import com.example.abyss.entity.Gifts;
+import com.example.abyss.entity.Player;
+import com.example.abyss.entity.Swimming;
+import com.example.abyss.item.Injuries;
+import com.example.abyss.item.Injuries.Part;
+import com.example.abyss.item.Injuries.State;
+import com.example.abyss.item.Kind;
+import com.example.abyss.item.Pair;
+import com.example.abyss.item.Numbers;
+import com.example.abyss.item.Remains;
+import com.example.abyss.world.World;
+import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.ShaftLight;
+import com.example.abyss.world.voxel.VoxelType;
+
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * How the player's body fares: what hurts it, what that keeps it from doing, what makes it well, and what happens when it
+ * dies ({@code docs/game/injuries.md}, {@code docs/game/modes_and_death.md}). What is wrong with it is in {@link Injuries}, how long and how
+ * hard everything is in {@link Numbers}. Nothing touches somebody who flies or goes through blocks: that is for building and testing.
+ */
+final class Condition {
+
+    /** What they are at besides living: falling over, looking where to wake, being made again, stepping out. */
+    enum Stage {ALIVE, DYING, CHOOSING, MAKING, STEPPING}
+
+    /**
+     * A blood relic they can wake at.
+     *
+     * @param yaw which way they step out of it, radians
+     */
+    record Place(String name, double x, double y, double z, float yaw) {
+    }
+
+    /** Seconds until it is dark round somebody who dies, and until they can choose where to wake. */
+    private static final double DARKENS = 2.2;
+    private static final double DIES = 3.4;
+    /** Seconds a body takes to be made again, and to step out of the relic. */
+    static final float MADE = 5.2f;
+    private static final float STEPS_OUT = 0.75f;
+    /** How far round somebody lava is felt, in blocks. */
+    private static final int NEAR = 3;
+    /** Seconds with nothing new wrong before rest does any good. */
+    private static final float CALM = 10;
+
+    private final Play play;
+    private final Swimming.Water water = new Swimming.Water();
+    private final float[] blast = new float[4];
+    /** How much heat has built up, and how long they have been without air: 0 to 1, where it kills. */
+    float heat;
+    float drowning;
+    /** The breath they have for running and climbing, 0 to 1; and whether they have to get it back first. */
+    float breath = 1;
+    boolean gasping;
+    private float unhurt = 99;
+    private double clock;
+    private int ticks;
+    private float lava;
+    private boolean inLava;
+    private boolean rests;
+    private boolean told;
+    private int blows;
+    private double struck = -9;
+    /** Until when they see nothing, and when that comes next, with a broken head. */
+    private double blackUntil;
+    private double blackNext = -1;
+    Stage stage = Stage.ALIVE;
+    /** Since when, by {@link #clock}. */
+    private double since;
+    /** The body they just left; null after the game was started again. */
+    Remains left;
+    /** Which of the places they mean to wake at. */
+    int chosen;
+    Place at;
+
+    Condition(Play play) {
+        this.play = play;
+    }
+
+    private Injuries body() {
+        return play.own.injuries;
+    }
+
+    /** Whether they do nothing but wait: dead, or not yet out of the relic. */
+    boolean away() {
+        return stage != Stage.ALIVE;
+    }
+
+    /** Whether they are seen from outside, whichever way the player likes it: there is nobody to look out of. */
+    boolean outside() {
+        return away();
+    }
+
+    /** Whether they stand there as themselves, whole or half made. */
+    boolean shown() {
+        return stage != Stage.DYING && stage != Stage.CHOOSING;
+    }
+
+    /** How much of them is there, from 0 to 1. */
+    float made() {
+        return stage == Stage.MAKING ? (float) Math.clamp((clock - since) / MADE, 0, 0.999) : 1;
+    }
+
+    // ------------------------------------------------------------------ time
+
+    void tick(float dt) {
+        clock += dt;
+        ticks++;
+        Player p = play.player;
+        if (away()) {
+            passes(p);
+            return;
+        }
+        boolean ghost = p.flying || p.noclip;
+        unhurt += dt;
+        body().forget(dt / Numbers.KNOCK);
+        if (ghost) {
+            heat = drowning = 0;
+        } else {
+            if (p.landed > 0) {
+                fell(p.landed);
+            }
+            rubble(p);
+            heats(p, dt);
+            drowns(p, dt);
+        }
+        if (away()) {
+            return;
+        }
+        heals(p, dt);
+        breathes(p, dt);
+        if (body().of(Part.HEAD) == State.BROKEN && !ghost) {
+            if (blackNext < 0) {
+                blackNext = clock + 9;
+            } else if (clock > blackNext) {
+                blackUntil = clock + 1.6;
+                blackNext = clock + 16 + 17 * Math.abs(Math.sin(clock));
+            }
+        } else {
+            blackNext = -1;
+        }
+        limits(p.gifts);
+        if (ticks % 30 == 0 && play.own.been(p.y)) {
+            play.entered(Layer.forY((int) Math.floor(p.y)));
+        }
+    }
+
+    /** What their body still lets them do. */
+    private void limits(Gifts g) {
+        Injuries b = body();
+        g.pace = b.pace();
+        g.leap = b.leap();
+        g.climb = b.climb();
+        g.runs = b.legs(State.BROKEN) == 0 && !gasping;
+        g.breathless = gasping;
+    }
+
+    private void breathes(Player p, float dt) {
+        float lasts = body().breath();
+        if (Float.isInfinite(lasts)) {
+            breath = 1;
+            gasping = false;
+            return;
+        }
+        if (p.running || p.climbing) {
+            breath -= dt / lasts;
+            if (breath <= 0) {
+                breath = 0;
+                if (!gasping) {
+                    play.say("You have to get your breath back.");
+                }
+                gasping = true;
+            }
+        } else {
+            breath = Math.min(1, breath + dt / Numbers.BREATH_BACK);
+            if (breath > 0.7f) {
+                gasping = false;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ what hurts
+
+    private void fell(float speed) {
+        boolean left = (((long) Math.floor(play.player.x * 7) ^ (long) Math.floor(play.player.z * 7)) & 1) == 0;
+        String before = state();
+        boolean dead = body().fall(speed, left);
+        if (dead || !state().equals(before)) {
+            play.witness.fell();
+        }
+        if (dead) {
+            die("You fell.");
+        } else {
+            hurts(before);
+        }
+    }
+
+    /** Something fell on them, or they stand where something does. */
+    private void rubble(Player p) {
+        if (clock - struck < 0.4) {
+            return;
+        }
+        float speed = play.powers.debris().strikes(p);
+        if (speed > Numbers.RUBBLE_FROM) {
+            struck = clock;
+            String before = state();
+            boolean arm = (blows++ & 1) == 0;
+            if (body().harm(Part.HEAD, speed / Numbers.RUBBLE_STEP) | body().harm(arm ? Part.LEFT_ARM : Part.RIGHT_ARM, speed / Numbers.RUBBLE_STEP * 0.6f)) {
+                die("Rock fell on you.");
+            } else {
+                hurts(before);
+            }
+        }
+    }
+
+    /** They stand so near the middle of a blast: 1 in it, 0 where it does nothing any more. */
+    void blown(float near) {
+        if (near <= 0 || away() || play.player.flying || play.player.noclip) {
+            return;
+        }
+        String before = state();
+        float steps = near * near * Numbers.BLAST;
+        boolean dead = body().harm(Part.BODY, steps);
+        Part[] limbs = {Part.LEFT_LEG, Part.RIGHT_ARM, Part.RIGHT_LEG, Part.LEFT_ARM};
+        body().harm(limbs[blows & 3], steps * 0.8f);
+        body().harm(limbs[blows + 1 & 3], steps * 0.4f);
+        blows++;
+        dead |= body().harm(Part.HEAD, steps * 0.3f);
+        if (dead) {
+            die("The blast killed you.");
+        } else {
+            hurts(before);
+        }
+    }
+
+    /** Somebody hits them with a club, meaning to bring them down and not to kill: nothing breaks that would. */
+    void blow(float much) {
+        if (away()) {
+            return;
+        }
+        String before = state();
+        Part[] where = {Part.LEFT_ARM, Part.BODY, Part.RIGHT_LEG, Part.HEAD, Part.LEFT_ARM, Part.LEFT_LEG, Part.BODY, Part.RIGHT_ARM};
+        Part p = where[blows++ % where.length];
+        if (!p.vital() || body().of(p) == State.FINE) {
+            body().harm(p, much / Numbers.STEP);
+        }
+        hurts(before);
+    }
+
+    private String state() {
+        StringBuilder s = new StringBuilder();
+        for (Part p : Part.values()) {
+            s.append(body().of(p).ordinal());
+        }
+        return s.toString();
+    }
+
+    /** Tells them what is wrong now that wasn't before, the worst of it; and whatever can't be held any more is let go. */
+    private void hurts(String before) {
+        unhurt = 0;
+        Part worst = null;
+        for (Part p : Part.values()) {
+            int now = body().of(p).ordinal();
+            if (now > before.charAt(p.ordinal()) - '0' && (worst == null || now > body().of(worst).ordinal())) {
+                worst = p;
+            }
+        }
+        if (worst != null) {
+            play.say(body().says(worst));
+        }
+        play.grips();
+    }
+
+    private void heats(Player p, float dt) {
+        if (ticks % 10 == 0) {
+            feelsLava(p);
+        }
+        float bears = play.own.growth(Kind.EMBER_HEART, play.air.age());
+        float hot = ambient(p) + lava;
+        hot *= 1 - bears;
+        hot *= 1 - (1 - Numbers.BARK_THROUGH) * play.own.growth(Pair.SMOULDERING_BARK, play.air.age());
+        if (Layer.forY((int) p.y) == Layer.THE_SOURCE) {
+            hot = Math.max(hot, 1 / Numbers.SOURCE_KILLS * (1 - 0.8f * bears)); // out of reach, but for those who bear the most
+        }
+        if (play.mist.on) {
+            hot *= 0.4f; // it rains on them
+        }
+        if (inLava) {
+            hot = Math.max(hot, 1 / Numbers.LAVA_KILLS * (1 - 0.6f * bears));
+        }
+        if (hot > 0) {
+            heat += hot * dt;
+            unhurt = 0;
+        } else {
+            heat = Math.max(0, heat - dt / Numbers.HEAT_FADES);
+        }
+        if (heat >= 1) {
+            die("The heat killed you.");
+        }
+    }
+
+    /** What the place they are at adds in a second, of what kills. */
+    private float ambient(Player p) {
+        if (play.ruins != null && play.ruins.has(com.example.abyss.world.gen.places.Place.Good.COOL)) {
+            return 0;
+        }
+        Layer l = Layer.forY((int) p.y);
+        float deep = (float) (l.getYStart() - p.y) / (l.getYStart() - l.getYEnd());
+        float hot = switch (l) {
+            case THE_DRAIN -> deep < 0.5f ? 0 : (deep - 0.5f) * 2 / Numbers.DRAIN_KILLS;
+            case THE_BOILER -> (0.6f + 0.4f * deep) / Numbers.BOILER_KILLS;
+            default -> 0;
+        };
+        float steam = 1 - (1 - Numbers.STEAM_THROUGH) * play.own.growth(Pair.STEAM_GILLS, play.air.age());
+        if (l.ordinal() >= Layer.THE_DRAIN.ordinal() && play.air.push((float) p.x, (float) p.y + 0.9f, (float) p.z, blast)) {
+            hot += blast[3] / Numbers.STEAM_KILLS * steam;
+        }
+        if (block(p, 0.4) == VoxelType.BRINE.id()) {
+            hot += 1 / Numbers.BRINE_KILLS * steam;
+        }
+        return hot;
+    }
+
+    private int block(Player p, double up) {
+        return play.world.getBlock((int) Math.floor(p.x), (int) Math.floor(p.y + up), (int) Math.floor(p.z));
+    }
+
+    /** How near the nearest lava is, and so how hot. */
+    private void feelsLava(Player p) {
+        inLava = block(p, 0.1) == VoxelType.LAVA.id() || block(p, 0.9) == VoxelType.LAVA.id();
+        lava = 0;
+        int bx = (int) Math.floor(p.x);
+        int by = (int) Math.floor(p.y + 0.9);
+        int bz = (int) Math.floor(p.z);
+        World w = play.world;
+        for (int dy = -NEAR; dy <= NEAR; dy++) {
+            for (int dx = -NEAR; dx <= NEAR; dx++) {
+                for (int dz = -NEAR; dz <= NEAR; dz++) {
+                    int id = w.getBlock(bx + dx, by + dy, bz + dz);
+                    if (id == VoxelType.LAVA.id() || id == VoxelType.CORE.id()) {
+                        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        lava = Math.max(lava, (float) (1 - d / (NEAR + 1.5)) / Numbers.LAVA_NEAR_KILLS);
+                    }
+                }
+            }
+        }
+    }
+
+    private void drowns(Player p, float dt) {
+        double mouth = p.y + Player.EYE_HEIGHT - 0.12;
+        boolean under = p.submerged > 0.6f && Swimming.find(play.world, play.air, p.x, p.y, p.z, Player.HEIGHT, water) && !water.falling && mouth < water.surface;
+        if (!under) {
+            drowning = Math.max(0, drowning - dt / Numbers.AIR_BACK);
+            return;
+        }
+        unhurt = 0;
+        float gills = play.own.growth(Kind.BRINE_GILLS, play.air.age());
+        boolean brine = block(p, Player.EYE_HEIGHT) == VoxelType.BRINE.id();
+        // In plain water the first of them are enough; in the brine only when they have grown in.
+        float need = brine ? gills >= 1 ? 0 : 1 : Math.max(0, 1 - gills * 3);
+        if (need == 0) {
+            drowning = Math.max(0, drowning - dt / Numbers.AIR_BACK);
+            return;
+        }
+        drowning += need * dt / Numbers.AIR;
+        if (drowning >= 1) {
+            die("You drowned.");
+        }
+    }
+
+    // ------------------------------------------------------------------ what heals
+
+    private void heals(Player p, float dt) {
+        if (ticks % 30 == 0) {
+            rests = play.restful();
+        }
+        boolean hurt = body().any();
+        if (resting()) {
+            body().heal(dt / Numbers.REST);
+            if (hurt && !told) {
+                told = true;
+                play.say("You can rest here. What is hurt gets well.");
+            }
+            if (hurt && !body().any()) {
+                play.say("You are whole again.");
+            }
+        } else if (!rests) {
+            told = false;
+        }
+        float wood = play.own.growth(Kind.HEARTWOOD, play.air.age());
+        if (wood > 0 && hurt && lit(p)) {
+            body().heal(dt * wood / Numbers.HEARTWOOD_HEALS);
+        }
+    }
+
+    /** They have been told that they can rest here. */
+    void rested() {
+        told = true;
+        rests = true;
+    }
+
+    /** Whether they are getting well where they are. */
+    boolean resting() {
+        return rests && unhurt > CALM;
+    }
+
+    /** Whether the light that comes down the shaft falls on them. */
+    private boolean lit(Player p) {
+        double r = Math.hypot(p.x, p.z);
+        float edge = ShaftLight.radius((float) p.y);
+        if (p.y < ShaftLight.SUN_GONE_Y && r > edge + 0.5f * ShaftLight.fadeWidth(edge)) {
+            return false;
+        }
+        return com.example.abyss.life.Life.open(play.world, p.x, p.y, p.z) > 0.3f;
+    }
+
+    // ------------------------------------------------------------------ dying, and after
+
+    /** They die: the body stays where it is, with all they had. */
+    void die(String how) {
+        if (away()) {
+            return;
+        }
+        play.leaves();
+        Player p = play.player;
+        left = Remains.of(play.own, p.x, p.y, p.z, (float) Math.toRadians(p.facing(1)), play.air.age(), how);
+        left.vx = p.vx * 0.4f;
+        left.vz = p.vz * 0.4f;
+        play.fallen.add(left);
+        stage = Stage.DYING;
+        since = clock;
+        heat = drowning = 0;
+        breath = 1;
+        gasping = false;
+        chosen = 0;
+        limits(p.gifts);
+    }
+
+    /** What happens by itself while they aren't there. */
+    private void passes(Player p) {
+        p.vx = 0;
+        p.vz = 0;
+        double t = clock - since;
+        switch (stage) {
+            case DYING -> {
+                if (t > DIES && !play.places().isEmpty()) {
+                    stage = Stage.CHOOSING;
+                    since = clock;
+                }
+            }
+            case MAKING -> {
+                if (p.waitingForChunks) {
+                    since = clock; // nothing is there yet to be made in
+                    p.teleport(at.x, at.y + 0.05, at.z);
+                } else if (t > MADE) {
+                    stage = Stage.STEPPING;
+                    since = clock;
+                }
+            }
+            case STEPPING -> {
+                p.vx = 3.4f * (float) Math.cos(at.yaw);
+                p.vz = 3.4f * (float) Math.sin(at.yaw);
+                if (t > STEPS_OUT) {
+                    stage = Stage.ALIVE;
+                    play.say("You are made again. What you carried lies with your body.");
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** They look at another of the places they can wake at. */
+    void choose(int step) {
+        if (stage == Stage.CHOOSING) {
+            chosen = Math.floorMod(chosen + step, play.places().size());
+        }
+    }
+
+    void pick(int nr) {
+        if (stage == Stage.CHOOSING && nr < play.places().size()) {
+            chosen = nr;
+        }
+    }
+
+    /** They wake at the place they chose. */
+    void wake() {
+        if (stage != Stage.CHOOSING) {
+            return;
+        }
+        List<Place> all = play.places();
+        at = all.get(Math.min(chosen, all.size() - 1));
+        body().clear();
+        Player p = play.player;
+        p.teleport(at.x, at.y + 0.05, at.z);
+        p.flying = false;
+        p.noclip = false;
+        p.yaw = (float) Math.toDegrees(at.yaw);
+        p.pitch = -8;
+        blackUntil = 0;
+        unhurt = 99;
+        stage = Stage.MAKING;
+        since = clock;
+    }
+
+    /** How dark it is before their eyes, from 0 to 1. */
+    float dark() {
+        double t = clock - since;
+        return switch (stage) {
+            case DYING -> (float) Math.clamp((t - 0.9) / (DARKENS - 0.9), 0, 1);
+            case CHOOSING -> 1;
+            case MAKING -> play.player.waitingForChunks ? 1 : (float) Math.clamp(1 - t / 1.1, 0, 1);
+            default -> {
+                double left = blackUntil - clock;
+                yield left <= 0 ? 0 : (float) Math.clamp(Math.min(left / 0.4, (1.6 - left) / 0.3), 0, 1);
+            }
+        };
+    }
+
+    /** Seconds since they died, or since whatever comes after. */
+    double sinceThen() {
+        return clock - since;
+    }
+
+    /** How much the view sways, 0 to 1. */
+    float sways() {
+        return away() ? 0 : body().of(Part.HEAD) == State.BROKEN ? 1 : 0;
+    }
+
+    /** What they feel that no part of them shows, in words. */
+    List<String> feels() {
+        List<String> out = new ArrayList<>();
+        if (heat > 0.08f) {
+            out.add(heat > 0.6f ? "You are burning up. Get out of the heat." : "It is too hot here.");
+        }
+        if (drowning > 0.08f) {
+            out.add(drowning > 0.6f ? "You are drowning." : "You are out of air.");
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ keeping
+
+    void write(DataOutput out) throws IOException {
+        out.writeFloat(heat);
+        out.writeFloat(drowning);
+        out.writeBoolean(stage == Stage.DYING || stage == Stage.CHOOSING);
+    }
+
+    void read(DataInput in) throws IOException {
+        heat = in.readFloat();
+        drowning = in.readFloat();
+        if (in.readBoolean()) {
+            stage = Stage.DYING; // and on to where they choose
+            since = clock - DARKENS;
+        }
+    }
+}

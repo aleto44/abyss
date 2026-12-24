@@ -1,8 +1,8 @@
 package com.example.abyss.item;
 
 /**
- * What things cost and how hard they hit, all in one place. A proposal, to be tuned: what money is worth hasn't been decided
- * ({@code docs/game/town.md}). A day's work in the town is about 20 coins, a loaf is 1.
+ * What things cost and how hard they hit, all in one place. What artifacts cost comes from the balance simulator
+ * ({@code docs/game/balance.md}), to be refined; the rest is a proposal. A day's work in the town is about 20 coins, a loaf is 1.
  */
 public final class Numbers {
 
@@ -10,11 +10,30 @@ public final class Numbers {
     }
 
     /** What the leader pays for an artifact of a rarity. */
-    private static final int[] ARTIFACT = {120, 450, 1600, 9000};
+    private static final int[] ARTIFACT = {98, 550, 1600, 9000};
     /** Known, he pays more: he likes to be told what he is about to eat. */
     private static final double KNOWN = 1.25;
-    /** What he wants for it when he sells one on. */
-    private static final double SOLD_ON = 2.5;
+    /** What he wants for one when he sells it on, which is when another delver brought more than he can eat. */
+    private static final double SOLD_ON = 5.6;
+    /** The first of its kind he pays more for: he wants what he hasn't tasted. Each one after is worth so much less to him, but never less than this. */
+    public static final double FIRST_OF_ITS_KIND = 1.3;
+    public static final double EACH_AGAIN = 0.07;
+    public static final double HAD_ENOUGH = 0.35;
+    /** What the smuggler at the port gives, of what the hall would at its best; and their contact at the ropeway, who takes a share. */
+    public static final double SMUGGLER = 1.5;
+    public static final double CONTACT = 1.25;
+    /** And the smuggler for what any trader has: a sword, powder. */
+    public static final double SMUGGLER_ORDINARY = 0.5;
+    /** What is left of that for something with somebody's mark on it. */
+    public static final double HOT = 0.4;
+    /** What the smuggler has to have paid out before they ask where things come from, before they have a name for whoever brings them, and before they tell of the contact. */
+    public static final long[] TRUST = {800, 2000, 3500};
+    /** What a captain gives for anything, of what it costs: they don't ask where it is from, but pay like it. */
+    public static final double CAPTAIN = 0.25;
+    /** What goods cost at the harbour, of what they cost in town. */
+    public static final double PORT_PRICE = 0.8;
+    /** What the assayer asks for a look at something. */
+    public static final int LOOK = 25;
     /** What a trader gives for something, of what it costs. */
     private static final double BUYS = 0.5;
 
@@ -63,6 +82,7 @@ public final class Numbers {
             case KNIFE -> 8;
             case DRESSING, PAIL -> 6;
             case PICK, AXE, BOW -> 22;
+            case PEG -> 2;
             case HAMMER, TONGS, CLEAVER, SICKLE, NET -> 14;
             case SAW -> 26;
             case STAFF, HOE, FLAIL, ROD, PADDLE, PAILS, YOKE -> 9;
@@ -77,6 +97,7 @@ public final class Numbers {
             case BROOM, SPOON -> 3;
             case LEDGER -> 10;
             case BOOK -> 200;
+            case BLOOD_RELIC -> 2500;
             case BOTTLE -> 8;
             case FISH, BOWL, MUG -> 2;
             case BREAD, APPLE, CANDLE, QUILL, LETTER, ARROW -> 1;
@@ -89,15 +110,48 @@ public final class Numbers {
         return (int) Math.round(worth(i.kind()) * i.count() * (known && i.kind().artifact() ? KNOWN : 1));
     }
 
-    /** And what he wants for it. */
+    /** And what his store wants for something: a relic costs several times what he gives for one, all else what it costs anywhere. */
     public static int leaderWants(Item i) {
-        return (int) Math.round(worth(i.kind()) * i.count() * SOLD_ON);
+        return (int) Math.max(1, Math.round(worth(i.kind()) * i.count() * (i.kind().artifact() ? SOLD_ON : 1)));
     }
 
     /** What a trader gives for something. */
     public static int traderPays(Item i) {
         return Math.max(i.kind() == Kind.LETTER ? 0 : 1, (int) (worth(i.kind()) * i.count() * BUYS));
     }
+
+    /** How many a seller hands over at a time of what is of little use by itself. */
+    public static int several(Kind k) {
+        return k == Kind.PEG ? 5 : 1;
+    }
+
+    // ------------------------------------------------------------------ tools
+
+    /** How long a coil of rope is, and how far from where it is tied it may run to an edge, in blocks. */
+    public static final int ROPE_LONG = 40;
+    public static final double ROPE_RUNS = 4;
+
+    /** How far a thing lights up what is round it, in blocks; 0 for what gives no light. */
+    public static float lights(Kind k) {
+        return switch (k) {
+            case LAMP -> 22;
+            case ROCKSIGHT_LANTERN -> 16;
+            case CANDLE -> 8;
+            default -> 0;
+        };
+    }
+
+    // ------------------------------------------------------------------ building
+
+    /** What a block taken apart by hand gives, of its stuff; a block of quarter cubes gives its share. A beam a block long, or a square block of planks, takes 1. */
+    public static final int PER_BLOCK = 4;
+    /** What is in the pouch a delver is given: wood, stone, fibre and metal. */
+    public static final int[] FIRST_STUFF = {24, 0, 12, 4};
+
+    /** How far a lamp in a base lights, in blocks. */
+    public static final float BASE_LAMP = 18;
+    /** Seconds of play a blood relic that was set down takes until it is rooted: a day of the abyss. */
+    public static final double ROOTS = 1200;
 
     // ------------------------------------------------------------------ what the town puts up with
 
@@ -115,12 +169,63 @@ public final class Numbers {
     public static final float MIGHT_UTILITY = 4;
     /** And for each guard they are known to have killed. */
     public static final float MIGHT_GUARD = 9;
-    /** What a blow of the watch, a guard, and one of the hall's own takes off somebody. */
+    /** What a blow of the watch, a guard, and one of the hall's own takes off somebody: at {@link #HEALTH} they are knocked out. */
     public static final float[] GUARD_HARM = {9, 14, 24};
+
+    // ------------------------------------------------------------------ getting hurt, and well again
+
+    /**
+     * How far a fall has to be, in blocks, to hurt a leg; to break one and hurt the other; to break both and hurt the body; to break that
+     * too; and to kill. A block more than it reads: nobody is hurt by a fall that looks like exactly so many.
+     */
+    public static final float[] FALLS = {5.6f, 9.6f, 15.6f, 24.6f, 36.6f};
+    /** What a blow that would take so much off somebody of the town is to a part of the player's body: this much is a step from fine to hurt. */
+    public static final float STEP = 24;
+    /** Steps that the middle of a blast is to somebody standing in it. */
+    public static final float BLAST = 4;
+    /** How fast falling rock has to be to hurt, in blocks per second, and how fast it is a step. */
+    public static final float RUBBLE_FROM = 6;
+    public static final float RUBBLE_STEP = 17;
+    /** Seconds that kill: without air; in the deep Drain; in the Boiler, at its bottom; in the Source; in the breath's steam; in brine; right beside lava; and in it. */
+    public static final float AIR = 45;
+    public static final float DRAIN_KILLS = 150;
+    public static final float BOILER_KILLS = 40;
+    public static final float SOURCE_KILLS = 12;
+    public static final float STEAM_KILLS = 14;
+    public static final float BRINE_KILLS = 110;
+    public static final float LAVA_NEAR_KILLS = 14;
+    public static final float LAVA_KILLS = 1.4f;
+    /** Seconds until they have cooled down all the way, and until they have all their air back. */
+    public static final float HEAT_FADES = 25;
+    public static final float AIR_BACK = 6;
+    /** Seconds until a knock is forgotten that hurt nothing. */
+    public static final float KNOCK = 90;
+    /** Seconds they can run or climb with a hurt body, and with a broken one; and until they have their breath back. */
+    public static final float BREATH_HURT = 14;
+    public static final float BREATH_BROKEN = 5;
+    public static final float BREATH_BACK = 7;
+    /** Seconds of rest that take every part from broken to hurt, or from hurt to fine. */
+    public static final float REST = 60;
+    /** How strong the green in a closed room is: of a lamp. */
+    public static final float HOME_GLOWS = 0.27f;
+    /** Seconds the same takes Heartwood, grown in all the way, in the shaft's light. */
+    public static final float HEARTWOOD_HEALS = 300;
+
+    // ------------------------------------------------------------------ two augments grown together, all the way
+
+    /** How much of a rising wind Gas Sails catch, of what a membrane alone does. */
+    public static final float SAILS_LIFT = 2.6f;
+    /** How much faster Steam Gills swim. */
+    public static final float JETS = 0.6f;
+    /** How much of the heat still gets through Steam Gills, in steam and brine, and through Smouldering Bark, anywhere. */
+    public static final float STEAM_THROUGH = 0;
+    public static final float BARK_THROUGH = 0.4f;
+    /** How far Smouldering Bark lights: of a base's lamp. */
+    public static final float BARK_GLOWS = 0.45f;
 
     // ------------------------------------------------------------------ fighting
 
-    /** Everybody's health. */
+    /** What people of the town can take. A player has no health, but {@link Injuries}. */
     public static final float HEALTH = 100;
     /** How much harder somebody hits for each augment that has grown in, and how hard with nothing at all in their hands. */
     public static final float STRONGER = 0.15f;

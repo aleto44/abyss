@@ -24,7 +24,7 @@ final class Pockets {
         int coins = switch (role) {
             case "child" -> r.nextInt(3);
             case "merchant", "scribe", "assayer", "timber master", "captain", "harbour clerk", "innkeeper" -> 20 + r.nextInt(45);
-            case "stallholder", "smith", "outfitter", "miller", "butcher", "master builder", "map keeper", "lift keeper" -> 10 + r.nextInt(25);
+            case "stallholder", "smith", "outfitter", "miller", "butcher", "master builder", "map keeper", "ledger keeper", "lift keeper" -> 10 + r.nextInt(25);
             default -> guard >= 0 ? 8 + guard * 14 + r.nextInt(14) : delver >= 0 ? 4 + delver * delver * 12 + r.nextInt(12 + delver * 14) : 2 + r.nextInt(12);
         };
         put(b, coins == 0 ? null : new Item(Kind.COINS, coins, role));

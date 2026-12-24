@@ -1,6 +1,7 @@
 package com.example.abyss.life;
 
 import com.example.abyss.item.Kind;
+import com.example.abyss.item.Pair;
 import com.example.abyss.life.Sculpt.Form;
 import com.example.abyss.life.Sculpt.Paint;
 import com.example.abyss.life.Sculpt.Where;
@@ -9,6 +10,8 @@ import static com.example.abyss.life.Look.CALF_L;
 import static com.example.abyss.life.Look.CALF_R;
 import static com.example.abyss.life.Look.ELBOW_L;
 import static com.example.abyss.life.Look.ELBOW_R;
+import static com.example.abyss.life.Look.FOOT_L;
+import static com.example.abyss.life.Look.FOOT_R;
 import static com.example.abyss.life.Look.HIPS;
 import static com.example.abyss.life.Look.HIP_L;
 import static com.example.abyss.life.Look.HIP_R;
@@ -43,7 +46,7 @@ final class Delver {
             MEMBRANE = 0xf0b39a, MEMBVEIN = 0xc8806a, FIN = 0x2f7480, VOID = 0x1d1836, STAR = glow(0xe6e0ff, 0.9f), OLDHOOD = 0x7a6470, MIST = 0xcdd8de, RAIN = 0x7fb6d8, EYEGLOW = glow(0xffe9a8, 1),
             HELM = 0x7d7a68, HELMSEAM = 0x5a594d, HELMTRIM = 0xa98b4c, HELMDARK = 0x25241f, HOSE = 0x2e2a27, HELMGLOW = glow(0xc9f5cf, 0.7f);
 
-    private static final int[] ALL = {HIPS, WAIST, NECK, SHOULDER_L, ELBOW_L, SHOULDER_R, ELBOW_R, HIP_L, KNEE_L, HIP_R, KNEE_R, SKIRT, PACK, CALF_L, CALF_R};
+    private static final int[] ALL = {HIPS, WAIST, NECK, SHOULDER_L, ELBOW_L, SHOULDER_R, ELBOW_R, HIP_L, KNEE_L, HIP_R, KNEE_R, SKIRT, PACK, CALF_L, CALF_R, FOOT_L, FOOT_R};
 
     private final Sculpt q;
     private final Outfit o;
@@ -69,6 +72,7 @@ final class Delver {
         d.pack(0);
         d.grown();
         Clothes.over(q, l.outfit, () -> d.pack(1.8f));
+        Wounds.over(q, l.outfit.wounds, l.outfit.bound, l.outfit.felt);
     }
 
     /** Only what lasts: the helmet, the pack and the belt. */
@@ -101,6 +105,7 @@ final class Delver {
         d.arm(-1);
         d.grown();
         Clothes.arms(whole, l.outfit);
+        Wounds.over(whole, l.outfit.wounds, l.outfit.bound, false);
         q.joint(8.6f, 34, 0.4f);
         q.joint(-8.6f, 34, 0.4f);
         for (Sculpt.Put p : whole.puts) {
@@ -127,8 +132,8 @@ final class Delver {
         q.on(s > 0 ? KNEE_L : KNEE_R);
         q.put(rod(s * 3.4f, 15, 0.8f, s * 3.5f, 5, 0, 2.3f, 1.8f), Look.TROUSER);
         q.put(rod(s * 3.5f, 10, 0.1f, s * 3.5f, 2.2f, 0.2f, 2.3f, 2.4f), Look.BOOT);
-        q.put(egg(s * 3.5f, 1.8f, 1.7f, 2.3f, 1.8f, 3.6f), Look.BOOT);
         q.put(rod(s * 3.5f, 10.4f, 0.1f, s * 3.5f, 9.2f, 0.1f, 2.7f), Look.LEATHER);
+        q.on(s > 0 ? FOOT_L : FOOT_R).put(egg(s * 3.5f, 1.8f, 1.7f, 2.3f, 1.8f, 3.6f), Look.BOOT);
         q.paint(box(s * 3.5f - 2.6f, 0, -2.6f, s * 3.5f + 2.6f, 0.4f, 6), SOLE);
         if (o.wear > 0.6f) {
             // A patch on the knee.
@@ -291,20 +296,20 @@ final class Delver {
             sacs(sacs);
         }
         if (gills > 0) {
-            gills(gills, ember > 0.35f && gills > 0.35f);
+            gills(gills, Pair.joined(ember, gills) > 0);
         }
         if (ember > 0) {
             ember(ember);
         }
         // What grows where two meet.
-        if (sacs > 0.35f && glide > 0.35f) {
-            sails(Math.min(sacs, glide));
+        if (Pair.joined(sacs, glide) > 0) {
+            sails(Pair.joined(sacs, glide));
         }
-        if (ember > 0.35f && wood > 0.35f) {
-            smoulder(Math.min(ember, wood));
+        if (Pair.joined(ember, wood) > 0) {
+            smoulder(Pair.joined(ember, wood));
         }
-        if (grip > 0.35f && wood > 0.35f) {
-            rootGrip(Math.min(grip, wood));
+        if (Pair.joined(grip, wood) > 0) {
+            rootGrip(Pair.joined(grip, wood));
         }
         if (o.grown(Kind.HOLLOW_CHEST) > 0) {
             hollow(o.grown(Kind.HOLLOW_CHEST));

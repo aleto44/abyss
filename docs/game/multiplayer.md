@@ -148,7 +148,7 @@ would fall and stop between messages.
   received. On a log or in the swell the height is worked out differently ([above](#water-worked-through)).
 - **What to send:** place, yaw, pitch, which way the body faces (`Player.facing`: in third person not the yaw), and whether they are on the ground, swimming, flying or on a log.
 - **Don't send the stride.** Each game can work it out from the ground a friend covers, as `Player.stride`
-  does. It has to come out of `Player.tick` first.
+  does. It has to come out of `Player.tick` first. How they hold themselves needs nothing sent either: `life/Motion` works it out from place, speed and `Stance.Way`.
 - **Mark a teleport.** Otherwise `/tp` or a respawn glides the friend across the world with their legs
   whirling.
 - **Yaw never wraps.** It keeps growing as someone turns round and round. Going from one received angle to

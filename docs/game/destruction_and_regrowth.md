@@ -76,7 +76,7 @@ time.
 | The Drain and the Boiler | Crystal and vent chimneys grow over anything in mineral water | Seal against the vents. Obsidian holds |
 | The Source | Rewriting: what is left there long enough becomes an artifact | No shelter. Perhaps, very late, a way to make artifacts |
 
-**Other delvers' failed shelters teach it:** overgrown camps, huts tipped over by roots on the
+**Other delvers' failed shelters teach it** ([`shelters.md`](shelters.md)): overgrown camps, huts tipped over by roots on the
 Cloud Floor, all from people who got it wrong. You learn by looking at them, and the knowledge book
 keeps a short note of it ([`knowledge.md`](knowledge.md)).
 
@@ -103,7 +103,7 @@ How it works, its first-guess speeds and the full list of what is missing:
   and cost nothing, and hand tools still dig anything.
 - The Throat's few real caves.
 
-Not built: creatures' reactions and noise, other delvers' failed shelters, the tide's part in Oceania,
+Not built: creatures' reactions and noise, notes on failed shelters in the knowledge book, the tide's part in Oceania,
 and artifacts from the Source. Co-op: [`multiplayer.md`](multiplayer.md).
 
 ## Open

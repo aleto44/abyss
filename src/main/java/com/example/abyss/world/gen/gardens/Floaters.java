@@ -203,8 +203,7 @@ public final class Floaters {
         }
         float inv = 1f / s.radius;
         float off = (s.hash >>> 4 & 1023) * 0.37f;
-        float e = edge.GetNoise(dx * inv * 1.6f + off, dz * inv * 1.6f - off);
-        float q = d / (s.radius * (1f + 0.25f * e));
+        float q = d / rim(s, dx, dz);
         if (q >= 1f) {
             return -1f;
         }
@@ -232,6 +231,43 @@ public final class Floaters {
                         Isle s = isle(giant, i, j, k);
                         if (s != null && s.radius >= least && s.radius <= most && column(s, s.x, s.z) >= 0) {
                             out.add(new Island(s.x, column[0], s.z, s.radius));
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** How far out its rim is in the direction of (dx, dz) from its centre. */
+    private float rim(Isle s, float dx, float dz) {
+        float inv = 1f / s.radius;
+        float off = (s.hash >>> 4 & 1023) * 0.37f;
+        return s.radius * (1f + 0.25f * edge.GetNoise(dx * inv * 1.6f + off, dz * inv * 1.6f - off));
+    }
+
+    /** How far inside its rim a column (dx, dz) from its centre is, in blocks; less than 0 outside. */
+    float inside(Isle s, float dx, float dz) {
+        return rim(s, dx, dz) - (float) Math.sqrt(dx * dx + dz * dz);
+    }
+
+    /** How far its underside is below its centre so far inside its rim, but for its lumps. */
+    float thick(Isle s, float inside) {
+        return s.depth * (float) Math.pow(Math.clamp(inside / s.radius, 0f, 1f), 1.35);
+    }
+
+    /** All of them whose centres are within the box from {@code from} to {@code to} along x and z, and between two heights. */
+    List<Isle> all(int from, int bottom, int to, int top) {
+        List<Isle> out = new ArrayList<>();
+        for (boolean giant : new boolean[]{false, true}) {
+            int cell = giant ? CELL_B : CELL_A;
+            int cellY = giant ? CELL_BY : CELL_AY;
+            for (int j = Math.floorDiv(bottom, cellY); j <= Math.floorDiv(top, cellY); j++) {
+                for (int k = Math.floorDiv(from, cell); k <= Math.floorDiv(to, cell); k++) {
+                    for (int i = Math.floorDiv(from, cell); i <= Math.floorDiv(to, cell); i++) {
+                        Isle s = isle(giant, i, j, k);
+                        if (s != null) {
+                            out.add(s);
                         }
                     }
                 }

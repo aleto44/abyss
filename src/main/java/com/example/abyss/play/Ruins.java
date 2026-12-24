@@ -59,6 +59,11 @@ final class Ruins {
         this.below = below;
     }
 
+    /** Whether the player stands where a place does them this good. */
+    boolean has(Place.Good good) {
+        return below.near.has(good, play.player.x, play.player.y + 0.5, play.player.z);
+    }
+
     /** What lies about in the places near by, taken or not: the same list until there are others near. */
     List<Finds.Find> lying() {
         List<Place> now = below.near.all();

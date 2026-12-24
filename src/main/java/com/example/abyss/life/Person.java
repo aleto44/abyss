@@ -2,6 +2,7 @@ package com.example.abyss.life;
 
 import com.example.abyss.item.Bag;
 import com.example.abyss.item.Item;
+import com.example.abyss.item.Kind;
 import com.example.abyss.life.Actor.Doing;
 import com.example.abyss.life.Look.Held;
 
@@ -31,11 +32,16 @@ public final class Person {
     final boolean waits;
     /** Seconds they have been held up so far. */
     double late;
-    /** Seconds they have waited where they are now, and how much of standing they are in. */
+    /** Seconds they have waited where they are now, and how much of standing they are in, 0 to 1. */
     float held;
+    float stopped;
+    /** How they move, as nobody else does. */
+    Gait.Style style = Gait.Style.PLAIN;
     float head;
     float open = 1;
     int seen;
+    /** What was last heard of them, and how many times ({@link Din}). */
+    long beat;
     /** The last bit of their way back into their day: how far off they still are, from 1 down. */
     float strayed;
     double strayX;
@@ -53,6 +59,9 @@ public final class Person {
     /** Who they are talking with, standing where they are in their day. */
     Visitor talk;
     double speaks;
+    /** What they were last given to eat, and when, by the world's age: only the leader eats what he buys. */
+    Kind fed;
+    double fedAt;
     /** What somebody did to them that nobody else has seen: the town hears of it once they are safe. */
     Visitor told;
     float anger;
@@ -83,6 +92,12 @@ public final class Person {
         this.waits = waits;
         hooks = new ArrayList<>(look.hooks);
         health = tough();
+    }
+
+    /** Has them move in a way of their own, which goes by what they are called and how they are built. */
+    void moves() {
+        boolean old = List.of(look.holds).contains(Held.STAFF) && look.rank < 0 && look.guard < 0;
+        style = Gait.Style.of(id.hashCode(), old, look.belly || look.wide > 1.09f, look.tall < 0.8f);
     }
 
     /** How much they stand before they fall. */
@@ -141,6 +156,20 @@ public final class Person {
         return off() && soul.mode == Soul.Mode.WORK && soul.stance.doing == Doing.HAMMER;
     }
 
+    /** Whether they are the town's leader, who never stirs from his seat: nothing takes him out of his day, and nothing hurts him that anybody has. */
+    public boolean isLeader() {
+        return look.throned;
+    }
+
+    /** How much room they take up for whoever looks at them: how far to each side of their middle, and how high, in blocks. */
+    public double wide() {
+        return look.throned ? 1.4 : 0.36;
+    }
+
+    public double tall() {
+        return look.throned ? 3.2 : isChild() ? 1.3 : 1.9;
+    }
+
     public boolean isChild() {
         return role.equals("child");
     }
@@ -157,7 +186,7 @@ public final class Person {
 
     /** What is in their hands, or null. */
     public Item holds() {
-        return holding == null || holding == lacks ? null : new Item(Things.kind(holding), 1, role);
+        return holding == null || holding == lacks || holding.shown() ? null : new Item(Things.kind(holding), 1, role);
     }
 
     public List<Item> hooks() {
@@ -174,7 +203,15 @@ public final class Person {
 
     /** What they are called. Whoever takes a dead one's place has a name of their own. */
     public String name() {
+        if (look.throned) {
+            return "The leader";
+        }
         return NAMES[Math.floorMod(id.hashCode() * 31 + before * 17, NAMES.length)];
+    }
+
+    /** Name and trade, as whoever looks at them is told. */
+    public String called() {
+        return look.throned ? name() : name() + ", " + role;
     }
 
     /** One of those who walk round a post pushing its bars: along with it while it turns, at rest while it stands. */
@@ -194,7 +231,9 @@ public final class Person {
             out.doing = moving ? Doing.PUSH : Doing.STAND;
             out.held = null;
             out.since = (float) (t % 600 + bar * 3.7);
-            out.step = (float) (Math.abs(turning.at(t)) * radius / 1.1 * 2 * Math.PI % (2 * Math.PI) + bar);
+            out.cycle = 1.1;
+            out.speed = (float) Math.max(0.2, Math.abs(speed) * radius);
+            out.step = (float) (Math.abs(turning.at(t)) * radius / out.cycle * 2 * Math.PI % (2 * Math.PI) + bar);
             out.pace = (float) Math.clamp(Math.abs(speed) * radius, 0, 0.8);
             out.into = 1;
         };

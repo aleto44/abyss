@@ -16,6 +16,7 @@ import com.example.abyss.life.Standing;
 import com.example.abyss.life.Things;
 import com.example.abyss.life.Visitor;
 import com.example.abyss.world.edit.Habit;
+import com.example.abyss.world.gen.island.Buildings;
 import com.example.abyss.world.gen.island.Buildings.Store;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownMap.Building;
@@ -82,6 +83,7 @@ public final class Town implements Visitor {
     public final Folk folk;
     private final TownMap map;
     private final long seed;
+    private final Dealers dealers;
     private final Map<Long, List<Fixture>> cells = new HashMap<>();
     private final Map<Long, Touched> touched = new HashMap<>();
     /** What of their shelves people have sold today: by who, the day and one bit each. */
@@ -94,10 +96,9 @@ public final class Town implements Visitor {
     private int turn;
     private int ticks = 6; // the first look round comes a little after the people
     private float down;
-    private boolean byTown;
-    /** When somebody of the town last hit them. */
-    private double hit = -99;
     private float unhurt = 99;
+    /** How far they are from being knocked out: at {@link Numbers#HEALTH}. */
+    private float beaten;
     /** When the guard who has them asked. */
     private double asked;
 
@@ -105,6 +106,7 @@ public final class Town implements Visitor {
         this.play = play;
         this.folk = folk;
         this.seed = seed;
+        dealers = new Dealers(this);
         map = folk.map();
         heaps = folk.heaps();
         for (Fixture f : map.fixtures) {
@@ -134,19 +136,28 @@ public final class Town implements Visitor {
         return heaps;
     }
 
+    long seed() {
+        return seed;
+    }
+
+    /** For what somebody says next. */
+    int dice() {
+        return turn++;
+    }
+
     long day() {
         return (long) (play.air.age() / Habit.DAY);
     }
 
-    boolean sold(Person p, int nr) {
-        long[] s = sold.get(p.id());
+    boolean sold(String whose, int nr) {
+        long[] s = sold.get(whose);
         return s != null && s[0] == day() && (s[1] >> nr & 1) != 0;
     }
 
-    void sells(Person p, int nr) {
-        long[] s = sold.get(p.id());
+    void sells(String whose, int nr) {
+        long[] s = sold.get(whose);
         if (s == null || s[0] != day()) {
-            sold.put(p.id(), s = new long[]{day(), 0});
+            sold.put(whose, s = new long[]{day(), 0});
         }
         s[1] |= 1L << nr;
     }
@@ -214,7 +225,52 @@ public final class Town implements Visitor {
 
     @Override
     public boolean down() {
+        return down > 0 || play.body.away();
+    }
+
+    /** Whether they lie knocked out. */
+    boolean knockedOut() {
         return down > 0;
+    }
+
+    private Condition.Place relic;
+
+    /** The town's blood relic. */
+    Condition.Place relic() {
+        if (relic == null) {
+            double[] at = map.relic();
+            relic = new Condition.Place("The town", at[0], at[1], at[2], (float) at[3]);
+        }
+        return relic;
+    }
+
+    /** Whether they are among the houses of the town or the port, and nobody there is after them. */
+    boolean restful() {
+        if (standing().mood().ordinal() > Standing.Mood.OWES.ordinal()) {
+            return false;
+        }
+        for (Building b : map.buildings) {
+            if (!b.kind().rough() && x() > b.x() - 9 && x() < b.x() + b.width() + 9 && z() > b.z() - 9 && z() < b.z() + b.depth() + 9 && Math.abs(y() - b.y()) < 26) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether something is between the houses, or near them: only the town builds there. */
+    boolean kept(com.example.abyss.build.Work w) {
+        var c = w.cubes();
+        for (int i = 0; i < c.size(); i += 7) {
+            double x = com.example.abyss.build.Cubes.x(c.at.get(i)) / 4.0;
+            double y = com.example.abyss.build.Cubes.y(c.at.get(i)) / 4.0;
+            double z = com.example.abyss.build.Cubes.z(c.at.get(i)) / 4.0;
+            for (Building b : map.buildings) {
+                if (x > b.x() - 9 && x < b.x() + b.width() + 9 && z > b.z() - 9 && z < b.z() + b.depth() + 9 && Math.abs(y - b.y()) < 26) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public Standing standing() {
@@ -246,8 +302,8 @@ public final class Town implements Visitor {
             }
         }
         unhurt += dt;
-        if (unhurt > 10 && play.own.health < Numbers.HEALTH) {
-            play.own.health = Math.min(Numbers.HEALTH, play.own.health + dt * 0.4f);
+        if (unhurt > 10) {
+            beaten = Math.max(0, beaten - dt * 0.4f);
         }
         if (down > 0) {
             down -= dt;
@@ -344,11 +400,11 @@ public final class Town implements Visitor {
                 continue;
             }
             boolean dead = p.dead();
-            double r = dead ? 0.75 : 0.36;
-            double t = box(x - p.x(), y - p.y(), z - p.z(), dx, dy, dz, -r, 0, -r, r, dead ? 0.6 : p.isChild() ? 1.3 : 1.9, r);
+            double r = dead ? 0.75 : p.wide();
+            double t = box(x - p.x(), y - p.y(), z - p.z(), dx, dy, dz, -r, 0, -r, r, dead ? 0.6 : p.tall(), r);
             if (t < least) {
                 least = t;
-                best = new Aim(Aim.What.PERSON, p, dead ? "What is left of " + p.name() + ", " + p.role() : p.name() + ", " + p.role(),
+                best = new Aim(Aim.What.PERSON, p, dead ? "What is left of " + p.called() : p.called(),
                         dead ? "search them" : p.yields() ? "go through their pockets" : p.busy() ? null : "talk");
             }
         }
@@ -360,6 +416,16 @@ public final class Town implements Visitor {
             if (t < least && stands(f)) {
                 least = t;
                 best = new Aim(Aim.What.HOLDER, f, Fill.name(f) + " (" + Fill.owner(f.in()) + ")", "look inside");
+            }
+        }
+        Building home = home();
+        if (home != null) {
+            double[] at = home.at(Buildings.LEDGER[0], Buildings.LEDGER[1]);
+            double y0 = home.y() + Buildings.LEDGER[2] / 4;
+            double t = box(x, y, z, dx, dy, dz, at[0] - 0.7, y0 - 0.1, at[1] - 0.7, at[0] + 0.7, y0 + 0.35, at[1] + 0.7);
+            if (t < least) {
+                least = t;
+                best = new Aim(Aim.What.LEDGER, home, "The delvers' ledger", "write in it, and copy from it");
             }
         }
         for (Heap h : heaps) {
@@ -439,7 +505,8 @@ public final class Town implements Visitor {
             if (p.dead()) {
                 continue;
             }
-            double t = box(x - p.x(), y - p.y(), z - p.z(), dx, dy, dz, -0.45, 0, -0.45, 0.45, 1.95, 0.45);
+            double r = p.wide() + 0.09;
+            double t = box(x - p.x(), y - p.y(), z - p.z(), dx, dy, dz, -r, 0, -r, r, Math.max(1.95, p.tall()), r);
             if (t < least) {
                 least = t;
                 hit = p;
@@ -640,16 +707,17 @@ public final class Town implements Visitor {
         Talk t = new Talk(p, false);
         t.since = play.air.age();
         talk = t;
-        says(folk.greets(p, this, turn++));
+        String own = dealers.greets(p, turn);
+        says(own != null ? own : folk.greets(p, this, turn++));
         menu();
     }
 
-    private void says(String what) {
+    void says(String what) {
         talk.says = what;
         folk.speaks(talk.who, Math.min(6, 1.2f + what.length() * 0.045f));
     }
 
-    private void menu() {
+    void menu() {
         Talk t = talk;
         Person p = t.who;
         t.choices.clear();
@@ -663,16 +731,23 @@ public final class Town implements Visitor {
             t.choices.add(new Choice("Go and play.", this::leave));
             return;
         }
+        if (dealers.menu(t)) {
+            return;
+        }
         if (Shop.trades(p)) {
             if (!free() && s.mood().ordinal() > 1 || s.killed() > 0 && !free()) {
                 t.choices.add(new Choice("What have you got?", () -> says("Not for you.")));
             } else {
-                t.choices.add(new Choice(p.role().equals("scribe") ? "I've something from below. What does he pay?" : "What have you got?", () -> shop(p, p.role().equals("scribe"))));
+                boolean hall = p.role().equals("scribe");
+                if (hall) {
+                    t.choices.addFirst(new Choice("I've something from below. What does he pay?", () -> shop(p, true)));
+                }
+                t.choices.add(hall ? 1 : t.choices.size(), new Choice(hall ? "What's in the store?" : "What have you got?", () -> shop(p, false)));
             }
         }
         Item hand = play.own.hand;
         if (p.role().equals("assayer") && hand != null && !play.own.knows(hand.kind())) {
-            t.choices.add(new Choice("What is this? (" + Shop.LOOK + " coins)", () -> assay(hand)));
+            t.choices.add(new Choice("What is this? (" + Numbers.LOOK + " coins)", () -> assay(hand)));
         }
         t.choices.add(new Choice(p.delver() >= 0 ? "What's it like, further down?" : "What do you do here?", () -> says(p.delver() >= 0 ? folk.tells(p, turn++) : folk.works(p))));
         t.choices.add(new Choice("What's new in town?", () -> says(folk.news(p, this, turn++))));
@@ -721,15 +796,47 @@ public final class Town implements Visitor {
         }
     }
 
-    private void shop(Person p, boolean selling) {
+    void shop(Person p, boolean selling) {
         Shop s = new Shop(p, this);
         s.selling = selling;
         play.lay(play.open(Spread.Of.SHOP, s.title(), s));
     }
 
+    /** The leader has been given something, and eats it before their eyes. */
+    void ate(Person p, Item i) {
+        folk.feeds(p, i.kind());
+        folk.talk(p, this, true);
+        talk = new Talk(p, false);
+        int had = play.dealings.eaten(i.kind());
+        says(had <= 1 ? "Oh. Oh, that's new." : had < 4 ? "Mm. Again. Good." : had < 9 ? "Yes, yes. This one." : "Must it be this one again?");
+        menu();
+    }
+
+    /** The delvers' house; null where a town has none. */
+    Building home() {
+        return map.headquarters();
+    }
+
+    private double written = -1e9;
+
+    /** Seconds since somebody last wrote in the ledger. */
+    double sinceWritten() {
+        return folk.time() - written;
+    }
+
+    /** They write what they know in the ledger, copy out of it what they didn't, and know that now. */
+    void writes() {
+        boolean gave = play.master.copy(play.book);
+        boolean got = play.book.copy(play.master);
+        play.book.artifacts().forEach(play.own::learn);
+        written = folk.time();
+        play.say(gave && got ? "You wrote down what you know, and copied what you didn't." : gave ? "You wrote down what you know. There was nothing new for you." : got ? "You copied what you didn't know."
+                : "You both know the same.");
+    }
+
     private void assay(Item i) {
-        if (!play.own.bag.pay(Shop.LOOK)) {
-            says("It's " + Shop.LOOK + " coins. I have to eat too.");
+        if (!play.own.bag.pay(Numbers.LOOK)) {
+            says("It's " + Numbers.LOOK + " coins. I have to eat too.");
             return;
         }
         play.own.learn(i.kind());
@@ -836,16 +943,11 @@ public final class Town implements Visitor {
         double n = Math.max(0.1, Math.hypot(x() - fromX, z() - fromZ));
         play.player.vx += (float) ((x() - fromX) / n * 3.2);
         play.player.vz += (float) ((z() - fromZ) / n * 3.2);
-        hit = play.air.age();
-        play.hurt(much);
-    }
-
-    /** They were hurt, by whatever it was; at nothing left they fall. */
-    void hurt() {
         unhurt = 0;
-        if (play.own.health <= 0 && down <= 0) {
+        beaten += much;
+        play.body.blow(much);
+        if (beaten >= Numbers.HEALTH) {
             down = DOWN;
-            byTown = play.air.age() - hit < 20;
             leave();
             play.close();
             if (play.own.hand != null) {
@@ -862,15 +964,10 @@ public final class Town implements Visitor {
 
     private void wake() {
         down = 0;
-        play.own.health = 40;
-        if (byTown) {
-            strip();
-            folk.settled(this);
-            play.say("You wake at the edge of town. They have taken what you owed.");
-        } else {
-            play.say("Somebody found you and carried you up to the town.");
-        }
-        byTown = false;
+        beaten = 0;
+        strip();
+        folk.settled(this);
+        play.say("You wake at the edge of town. They have taken what you owed.");
         out();
     }
 

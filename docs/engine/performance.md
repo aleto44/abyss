@@ -532,6 +532,68 @@ About 0.3 ms more inside the Low Lamp and at the Last House; elsewhere no more t
 In memory the 404 places of seed 42 outside Oceania take 6.4 MB of blocks and 5.9 MB of distant voxels, and no more than 300 are kept; where all the spots are
 takes another 6 MB.
 
+### Danger, bases, the leader and the knowledge book (2026-12-23)
+
+`--flythrough=town`, four runs of the version before (`4e0926f`) and five of this, in turns. Other sessions' Java programs came and went meanwhile, and single runs show it; every run is given:
+
+| Average, ms | Before | After |
+|---|---|---|
+| Square | 5.52, 5.59, 6.26, 7.23 | 5.02, 5.04, 5.11, 8.52, 9.00 |
+| Station on the lip | 4.98, 5.11, 5.22, 5.33 | 4.68, 4.93, 5.10, 7.87, 8.29 |
+| Port | 4.40, 4.42, 4.71, 4.86 | 4.31, 4.79, 4.92, 5.89, 6.58 |
+
+The three undisturbed runs after are no slower than the ones before (p99 in the square 7.2 to 7.8 ms, 8.9 to 11.3 before). The two slow ones after look like the machine's doing, since the same version ran at full
+speed between and after them, but how busy it was during them wasn't recorded. Worth repeating on a quiet one. The descent, one run each: 1.83 ms before, 2.00 after with the processor at 80% when it began, so that settles nothing.
+
+The first frame that showed the town's blood relic took 39 ms or more, because its shape was worked out there. It is made on the life thread now (`Relic.all`), and the worst frame in the square is 25 ms.
+
+The delvers' house came after that table. It was only measured on a very busy machine (an Android emulator took 12 of 16 cores, other Java programs most of the rest),
+`4e0926f` and this in turns, p50 because the averages jump about. How busy it was during each run wasn't recorded:
+
+| p50, ms | Before | With the house |
+|---|---|---|
+| Square | 8.68 | 8.98, 9.31, 9.96, 10.02 |
+| Station on the lip | 9.12 | 9.04, 11.84, 8.69, 8.61 |
+| Port | 10.82 | 7.45, 10.17, 9.99 |
+
+One run before (a second was cut off) against three and a half after settles nothing about the town's square: worth repeating on a quiet machine. What it did find: the notices' five sheets all
+went to the graphics card in the frame after they were painted, 30 ms of work. They go one a frame now, 4 to 10 ms each.
+
+Not measured: a big base with many lamps, and several lanterns at once. The book's pages are painted on a thread of their own.
+
+### Sound, and the floating islands' shade (2026-12-23)
+
+Frame times against the commit before (`4e0926f`), on the desktop. Another clone was running the game most of the time, so each run watched for that,
+and only those that ran undisturbed count. Milliseconds a frame:
+
+| Flythrough | Before | After |
+|---|---|---|
+| Descent, first pair (average / p99 / worst) | 1.60 / 3.64 / 12.8 | 1.60 / 3.76 / 11.0 |
+| Descent, second pair | 1.59 / 3.68 / 10.4 | 1.66 / 3.91 / 10.2 |
+| Town: square, station, port (averages) | 5.22, 4.71, 5.07 | 5.29, 4.88, 6.02 and 5.28, 5.75, 4.40 |
+
+At most 0.1 ms on the descent, with no frame over 16.7 ms in any of these four. In the town the difference is smaller than that between two runs of the same version.
+Two undisturbed runs of the commit before are left out because something else held them up: a descent at 2.06 with frames up to 85 ms, and a town run at 9.76, 7.96, 7.15.
+The descent passes the gardens in about ten seconds, too fast for their near chunks to load, so standing among the islands was not timed.
+
+By itself, sound takes 0.013 to 0.050 ms a frame (`Soundscape.frame`, at seven places, played into memory). Its placeholders are made in 1.6 s when the game
+starts, on a thread that gives way to all others. The islands' shade is 4.8 MB of GPU memory.
+
+### How bodies move (2026-12-23)
+
+Working out where all 316 of the town's people are and how they hold themselves, on one thread, by itself (processor time, three runs of each version side by side, medians): 0.29 to 0.34 ms a frame before (`a91a913`), 0.42 to 0.45 after.
+It left 670 bytes of garbage a frame and leaves none now. In play fewer are posed, only those near enough to be drawn. Most of what it takes is sines, so `Pose.sin` is a short polynomial: with `Math.sin` it took 0.62 ms in one run and 0.34 in another.
+
+`--flythrough=town`, in the order before, after, after, before. **The processor was at 100% throughout, with another session's work, so this settles nothing** beyond there being no large difference:
+
+| Average (p50), ms | Before | After |
+|---|---|---|
+| Square | 12.52 (11.06), 10.76 (10.04) | 12.97 (11.97), 10.65 (10.20) |
+| Station on the lip | 11.89 (10.43), 9.60 (9.43) | 16.35 (11.33), 9.91 (9.74) |
+| Port | 15.12 (13.77), 8.23 (7.66) | 11.79 (11.46), 12.00 (10.59) |
+
+Worth repeating on a quiet machine.
+
 ## Open work
 
 - **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay
@@ -541,10 +603,7 @@ takes another 6 MB.
   jitter where it doesn't show, or stop AO from blocking merges.
 - **Hidden faces in near chunks**: vine and crystal faces against solid rock are still drawn;
   hide them, or stop generating buried vines.
-- **Lighting** (roadmap Phase 1): shadows in the shaft's light (light
-  comes from no direction in particular: openness darkens caves and closed pockets, but the
-  underside of a wide overhang is lit like its top). Openness costs ~1.7 ms a chunk to mesh in
-  the shaft; it could be computed on a coarser grid.
+- **Openness** costs ~1.7 ms a chunk to mesh in the shaft; it could be computed on a coarser grid.
 - **Caves in distant terrain**: coarse levels drop them, so from −3,800 to −4,400 a slab around
   the axis is 5% open from afar versus 37% up close. The shaft stays open at every level.
 - **Vegetation**: when plants get their own models, draw them instanced, separate from chunk

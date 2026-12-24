@@ -43,6 +43,8 @@ final class Soul {
     double wasZ;
     double wasYaw;
     final Stance stance = new Stance();
+    /** Whether they have only just left their day, and are still to be seen as they were in it. */
+    boolean fresh;
     /** What they had in their arms when they left their day, or took up since. */
     Held carried;
     /** What they hold to fight with. */

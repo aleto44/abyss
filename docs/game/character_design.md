@@ -93,6 +93,15 @@ does alone. The game never lists the pairs. A player finds one by growing it, or
 someone else, and the knowledge book then keeps it
 ([`knowledge.md`](knowledge.md)).
 
+Four are in the game, and do this once both have grown in all the way (the numbers are first guesses, in `item/Numbers`):
+
+| Pair | Of | Does |
+|---|---|---|
+| Root Grip | Limpet Grip, Heartwood | You hold any wall for a whole breath: the wind doesn't push you off, and clinging doesn't tire you |
+| Gas Sails | Floater Sacs, Glider Membrane | Rising air lifts you 2.6 times as strongly, enough to climb on the out-breath |
+| Steam Gills | Ember Heart, Brine Gills | Steam and brine don't heat you, and you swim 60% faster |
+| Smouldering Bark | Ember Heart, Heartwood | Heat of any kind gets to you only 40%, and you glow like a small lamp |
+
 ## Tools and utility artifacts
 
 Both hang on the delver's hooks ([`inventory_and_ui.md`](inventory_and_ui.md)), swing, and work
@@ -135,9 +144,12 @@ with growth values, and rules only for the pairs that do something special. Most
 - **You see it** in third person (F5) and down your own arms.
 - **How far somebody has been shows on them.** The young ones on the ledges have clean, plain coats and a lamp. Older ones are patched and faded, carry utility
   artifacts on their hooks, and have something grown in, the more the longer they have been at it. About half of the most experienced have covered it with a greatcoat, a robe, a mantle or a cape, and the others let it show.
+- **They move with weight.** Hips bob and sway against the shoulders, a planted foot stays put, landings go into the knees by how fast they came down, and nobody walks quite like the next one.
+  Flying they hang upright and at ease, tip over the faster they go until they lie stretched out along their way with an arm ahead, bank into turns, and rear up to stop. The parts are still stiff blocks that turn at the joints.
+  How: [`architecture.md`](../engine/architecture.md#how-bodies-move-lifepose-gait-moves-motion).
 - **Things** (`life/Things`) are drawn at the same size, and the same one lies on the ground, hangs on a hook, sits in a hand and is laid out from the bag.
 
-Left: parts that swing on springs, faces of older delvers' gear beyond the outfit, and what the synergies do rather than how they look.
+Left: parts that swing on springs (the coat's hem and the pack lag a little; what hangs from hooks doesn't), faces of older delvers' gear beyond the outfit, and what the synergies do rather than how they look.
 
 ## Open
 

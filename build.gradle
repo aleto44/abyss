@@ -202,3 +202,26 @@ tasks.named('test') {
     // Half the processor's threads, as for the tests themselves: the game (Main) keeps to 4, but here nobody is waiting for a frame.
     systemProperty 'java.util.concurrent.ForkJoinPool.common.parallelism', Math.max(2, Runtime.runtime.availableProcessors().intdiv(2))
 }
+
+// The numbers the balance simulator works from (docs/game/balance.md): ./gradlew balanceData [-Pmeasure]
+// Writes balance/game.json out of the game's own code; with -Pmeasure also counts what lies in the abyss on
+// three seeds into balance/measured.json, which is only needed when Finds or the terrain has changed.
+tasks.register('balanceData', JavaExec) {
+    group = 'balance'
+    description = 'Writes the game\'s numbers to balance/game.json, and with -Pmeasure what lies in the abyss to balance/measured.json.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.item.BalanceData'
+    jvmArgs = ['-Xmx4g', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    args = [file('balance').path] + (project.hasProperty('measure') ? ['measure'] : [])
+}
+
+// Plays out many players' careers by rules of thumb and says which goals the game's numbers meet: ./gradlew balance
+//   [-Ptune] [-Pset=pays.common=150,store.markup=3] [-Psweep=store.markup=2..6]; docs/game/balance.md. Needs node.
+tasks.register('balance', Exec) {
+    group = 'balance'
+    description = 'Simulates careers with the game\'s numbers and writes build/balance/report.txt and index.html.'
+    dependsOn 'balanceData'
+    commandLine(['node', file('balance/run.js').path]
+            + (project.hasProperty('tune') ? ['--tune'] : [])
+            + ['set', 'sweep'].findAll { project.hasProperty(it) }.collectMany { ["--${it}", project.property(it)] })
+}

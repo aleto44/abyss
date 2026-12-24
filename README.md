@@ -18,7 +18,7 @@ Needs JDK 27 (Gradle's toolchain finds it; Gradle itself runs on 17 or newer). O
 machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa installed.
 
 Controls: WASD move · Space jump / fly up / swim up · Ctrl fly down / dive · Shift sprint · Space twice or F fly / walk · wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
-Home spawn · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
+Home back to the delvers' house · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
 Enter or / console · Esc release mouse
 
 Your hands: E take, talk, open · LMB strike, take, buy · RMB use what you hold or set it down (hold it to put an augment into your body) ·
@@ -29,13 +29,18 @@ The bag: Tab opens and closes it (in a shop: buy or sell). It hangs in the air r
 mouse looks round again · LMB take a whole stack, lay it down, or drag it · RMB take half a stack, or lay down one; on a single thing of yours, put it on, hang it up or take it in hand · Shift+click straight
 across, wherever it fits · R turn it round · G, or let go of it outside: drop it
 
+Building: Q takes the pouch out and puts it away · wheel or 1–9 what to build · RMB build · LMB take down · R colour of a lamp or banner
+
+The knowledge book: J opens and closes it · LMB a slip, a flag or a corner to leaf (or wheel, or left/right arrow); a line or blank paper to write there; drag across words to cross them out, and back ·
+Enter puts the pen down · Esc drops what you were writing, or closes the book
+
 H turns the hands to blocks and back, for building and testing: LMB mine · RMB place · 1–9 or wheel pick block
 
 Console: Enter opens it, Esc closes it, Tab completes, Up/Down recall. `/tp <layer>` (a name, part of
 one, or its number: `/tp gardens`, `/tp 7`) or `/tp x y z [yaw pitch]` (`~` = where you are), `/layers`,
 `/where` (prints a `/tp` back to here), `/up`/`/down [n]`, `/spawn`, `/fly`, `/speed [n]` (fly speed), `/noclip`, `/rd [n]`,
 `/block [name]`, `/grow [days]` (age the world, so digging grows over),
-`/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/item [name]`, `/wear [augment|all|none] [0-100]` (an augment into your body, grown so far),
+`/power [cut|blast|dissolve|lift|grow|off]` (a destructive power on the left mouse button), `/sound [name]` (plays a sound, or shows what is playing; also `list`, `volume 0-100`, `mute`, `reload`), `/item [name]`, `/wear [augment|all|none] [0-100]` (an augment into your body, grown so far),
 `/finds [go|only]` (the nearest artifact nobody has taken), `/save`, `/breath [stage]` (the breath and wind here, or jump to `eruption`, `out`, `lull`, `in`,
 `warning`), `/clear`, `/help`.
 

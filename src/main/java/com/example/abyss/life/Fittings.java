@@ -1,0 +1,140 @@
+package com.example.abyss.life;
+
+import com.example.abyss.life.Sculpt.Form;
+
+import static com.example.abyss.life.Sculpt.box;
+import static com.example.abyss.life.Sculpt.egg;
+import static com.example.abyss.life.Sculpt.glow;
+import static com.example.abyss.life.Sculpt.noise;
+import static com.example.abyss.life.Sculpt.rod;
+
+/** What hangs in a base and isn't made of the world's quarter cubes: lamps with coloured glass, banners that move in the draught, and a lift's crank. */
+public final class Fittings {
+
+    /** How much bigger than what a delver carries. */
+    private static final float LAMP = Look.UNIT * 1.45f;
+    /** A banner's strips, each hanging from the one before. */
+    private static final int STRIPS = 7;
+    private static final float STRIP = 9;
+    private static final float HALF = 19;
+
+    private static final Figure[] LAMPS = new Figure[32];
+    private static final Figure[] BANNERS = new Figure[32];
+    private static Figure crank;
+    private static final Affine[] ONE = {new Affine()};
+    private static final Affine[] CLOTH = new Affine[STRIPS];
+
+    static {
+        for (int i = 0; i < STRIPS; i++) {
+            CLOTH[i] = new Affine();
+        }
+    }
+
+    private Fittings() {
+    }
+
+    private static int shade(int rgb, float by) {
+        int r = (int) Math.min(255, (rgb >> 16 & 255) * by);
+        int g = (int) Math.min(255, (rgb >> 8 & 255) * by);
+        int b = (int) Math.min(255, (rgb & 255) * by);
+        return r << 16 | g << 8 | b;
+    }
+
+    private static Figure lampOf(int nr, int rgb) {
+        if (LAMPS[nr] == null) {
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            s.put(egg(0, 4.8f, 0, 1.6f, 2.8f, 1.6f), glow(rgb, 1));
+            s.put(new Form((x, y, z) -> Math.abs((float) Math.hypot(x, z) - 3.1f) - 0.35f, -3.6f, 1.6f, -3.6f, 3.6f, 8, 3.6f)
+                    .where((x, y, z) -> noise(x, y, z) > 0.34f), glow(shade(rgb, 0.8f), 0.55f));
+            for (int k = 0; k < 4; k++) {
+                float x = (k & 1) == 0 ? -2.5f : 2.5f;
+                float z = k < 2 ? -2.5f : 2.5f;
+                s.put(rod(x, 1, z, x, 8.4f, z, 0.6f), Look.IRON);
+            }
+            s.put(egg(0, 9, 0, 3.6f, 1.4f, 3.6f), Look.IRON);
+            s.put(egg(0, 0.9f, 0, 3.5f, 1, 3.5f), Look.IRON);
+            s.put(rod(0, 9.6f, 0, 0, 12.8f, 0, 0.6f), Look.IRON);
+            LAMPS[nr] = s.finish(Look.CUBE);
+        }
+        return LAMPS[nr];
+    }
+
+    /** A lamp with its foot at a place. However far off, its light is seen. */
+    public static void lamp(Stage stage, int nr, int rgb, float x, float y, float z, float yaw, float open) {
+        float away = (float) Math.sqrt(x * x + y * y + z * z);
+        if (away > 900) {
+            return;
+        }
+        // Far off it is still a point of light: never much smaller than a pixel or two.
+        float scale = LAMP * Math.max(1, away / 130);
+        ONE[0].stand(x, y, z, yaw, scale);
+        Figure f = lampOf(nr, rgb);
+        stage.add(f, f.colours(), away < 10 ? 0 : away < 30 ? 1 : 2, ONE, open, x, y + 0.3f, z, scale * 14);
+    }
+
+    private static Figure bannerOf(int nr, int rgb) {
+        if (BANNERS[nr] == null) {
+            Sculpt s = new Sculpt();
+            int dark = shade(rgb, 0.52f);
+            int cloth = shade(rgb, 0.8f);
+            for (int i = 0; i < STRIPS; i++) {
+                float top = -i * STRIP;
+                s.joint(0, top, 0);
+                boolean last = i == STRIPS - 1;
+                Form strip = box(-HALF, top - STRIP, -0.55f, HALF, top, 0.55f);
+                if (last) { // cut to two points
+                    strip = strip.where((x, y, z) -> y > top - STRIP * Math.abs(x) / HALF);
+                }
+                s.put(strip, (x, y, z) -> {
+                    float edge = HALF - Math.abs(x);
+                    // A ring with a way down through it: the abyss, as delvers draw it.
+                    double ring = Math.hypot(x, y + STRIP * 2.7f);
+                    boolean sign = Math.abs(ring - 10) < 1.7 || Math.abs(x) < 1.5f && y < -STRIP * 1.2f && y > -STRIP * 5.2f;
+                    return sign ? Look.CREAM : edge < 2.4f ? dark : noise(x * 0.3f, y * 0.3f, 3) > 0.62f ? shade(rgb, 0.72f) : cloth;
+                });
+            }
+            BANNERS[nr] = s.finish(Look.CUBE);
+        }
+        return BANNERS[nr];
+    }
+
+    /** A banner that hangs from a place, its face towards {@code yaw}. */
+    public static void banner(Stage stage, int nr, int rgb, float x, float y, float z, float yaw, double time, float open) {
+        float away = (float) Math.sqrt(x * x + y * y + z * z);
+        if (away > 420) {
+            return;
+        }
+        float px = x;
+        float py = y;
+        float pz = z;
+        float angle = 0;
+        for (int i = 0; i < STRIPS; i++) {
+            // Out and back in the draught, more the lower; never into the wall behind.
+            float t = (float) (time * 1.3 - i * 0.55 + x * 0);
+            angle = -0.02f - i * 0.012f * (1 + (float) Math.sin(t)) - 0.02f * (float) Math.sin(t * 2.3f);
+            CLOTH[i].stand(px, py, pz, yaw, Look.UNIT).pitch(angle);
+            Affine a = CLOTH[i];
+            px -= a.bx * STRIP;
+            py -= a.by * STRIP;
+            pz -= a.bz * STRIP;
+        }
+        Figure f = bannerOf(nr, rgb);
+        stage.add(f, f.colours(), away < 14 ? 0 : away < 40 ? 1 : 2, CLOTH, open, x, y - 1, z, 1.4f);
+    }
+
+    /** A lift's crank, turned so far. */
+    public static void crank(Stage stage, float x, float y, float z, float turned, float open) {
+        if (crank == null) {
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            s.put(rod(-5, 0, 0, 5, 0, 0, 1.2f), Look.IRON);
+            s.put(rod(5, 0, 0, 5, 7, 0, 0.9f), Look.IRON);
+            s.put(rod(5, 7, 0, 10, 7, 0, 1.2f), Look.WOOD);
+            s.put(rod(-5, 0, 0, -3, 0, 0, 3), Look.TIMBER);
+            crank = s.finish(Look.CUBE);
+        }
+        ONE[0].stand(x, y, z, 0, Look.UNIT).pitch(turned);
+        stage.add(crank, crank.colours(), x * x + y * y + z * z < 100 ? 0 : 1, ONE, open, x, y, z, 0.6f);
+    }
+}

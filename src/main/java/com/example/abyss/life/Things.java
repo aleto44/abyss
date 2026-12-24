@@ -171,7 +171,7 @@ public final class Things {
 
     static Look.Held held(Kind k) {
         for (Look.Held h : Look.Held.values()) {
-            if (h.name().equals(k.name())) {
+            if (!h.shown() && h.name().equals(k.name())) {
                 return h;
             }
         }
@@ -245,6 +245,13 @@ public final class Things {
                 s.put(disc(0, 0, 3.4f, 15, 17), (x, y, z) -> noise(x * 0.5f, 3, z * 0.5f) > 0.52f ? RUST : 0x565b61);
                 s.put(ball(0, 0.9f, 0, 0.7f), STAR);
                 yield done(s, Grip.HAFT, true);
+            }
+            case PEG -> {
+                s.joint(0, 6, 0);
+                s.put(rod(0, 0.3f, 0, 0, 9, 0, 0.3f, 0.8f), (x, y, z) -> noise(x * 0.6f, y * 0.5f, z * 0.6f) > 0.62f ? RUST : Look.IRON);
+                s.put(new Form((x, y, z) -> (float) Math.hypot(Math.hypot(x, y - 9.6f) - 1.5f, z) - 0.55f, -3, 7, -1, 3, 12, 1), Look.IRON);
+                s.put(disc(0, 0, 1.3f, 8.2f, 9.2f), 0x565b61);
+                yield done(s, Grip.PALM, true);
             }
             case HALF_DOOR -> {
                 s.joint(4, 24, 0);
@@ -450,6 +457,11 @@ public final class Things {
                 s.put(rod(0, 10, 0, 1, 13, 0.6f, 0.4f), Look.ROPE);
                 s.put(ball(1.1f, 13.4f, 0.7f, 0.6f), glow(0xffb75a, 1));
                 yield done(s, Grip.PALM, false);
+            }
+            case BLOOD_RELIC -> {
+                s.joint(0, 11, 0);
+                Relic.small(s, 0);
+                yield done(s, Grip.ARMS, false);
             }
             case DRESSING -> {
                 s.joint(0, 0, 0);

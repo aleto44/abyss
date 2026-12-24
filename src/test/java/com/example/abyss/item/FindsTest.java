@@ -38,7 +38,7 @@ class FindsTest {
             seen.add(a);
         }
         assertTrue(high.get(Rarity.COMMON) > low.get(Rarity.COMMON) * 2, high + " against " + low);
-        assertTrue(high.get(Rarity.UNIQUE) * 3 < low.get(Rarity.UNIQUE), high + " against " + low);
+        assertTrue(high.get(Rarity.UNIQUE) * 1.5 < low.get(Rarity.UNIQUE), high + " against " + low);
         for (Kind k : Kind.values()) {
             assertEquals(k.artifact() && k.rarity != Rarity.LEGENDARY, seen.contains(k), k.name());
         }

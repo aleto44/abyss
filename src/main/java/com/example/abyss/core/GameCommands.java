@@ -6,9 +6,12 @@ import com.example.abyss.console.Console;
 import com.example.abyss.entity.Player;
 import com.example.abyss.item.Belongings;
 import com.example.abyss.item.Finds;
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.sound.Sound;
+import com.example.abyss.sound.Soundscape;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.gen.Layer;
@@ -127,6 +130,11 @@ final class GameCommands {
                     out.info("Noclip " + (p.noclip ? "on." : "off."));
                 }, before -> before.isEmpty() ? List.of("on", "off") : List.of());
 
+        commands.add("sound", List.of("sounds"), "/sound [NAME [seconds] | list [word] | stop | volume [0-100] | mute [on|off] | reload]",
+                "Plays a sound by its name (Tab lists them), or sets how loud the game is. Alone, shows what is playing now. "
+                        + "reload looks again for files that replace placeholders in .abyss/sounds in the home folder.",
+                (args, out) -> sound(game.sound(), args, out), GameCommands::soundWords);
+
         commands.add("rd", List.of("renderdistance"), "/rd [chunks]",
                 "Shows or sets how many chunks out near terrain is drawn ([ and ]).",
                 (args, out) -> {
@@ -229,6 +237,32 @@ final class GameCommands {
                     out.info(own.worn().isEmpty() ? "Nothing has grown into you." : "Grown into you: "
                             + String.join(", ", own.worn().stream().map(k -> String.format(Locale.ROOT, "%s %.0f%%", k.label, 100 * own.growth(k, game.air().age()))).toList()) + ".");
                 }, before -> before.isEmpty() ? java.util.stream.Stream.concat(java.util.stream.Stream.of("all", "none"), kinds(k -> k.sort == Kind.Sort.AUGMENT).stream()).toList() : List.of());
+
+        commands.add("hurt", List.of(), "/hurt [head|body|left_arm|right_arm|left_leg|right_leg] [break]",
+                "Hurts a part of you, or breaks it; alone, says how you are.",
+                (args, out) -> {
+                    var play = game.hands().play;
+                    if (!args.isEmpty()) {
+                        Injuries.Part part;
+                        try {
+                            part = Injuries.Part.valueOf(args.getFirst().toUpperCase(Locale.ROOT));
+                        } catch (IllegalArgumentException e) {
+                            throw new UsageException("No part " + args.getFirst() + ".");
+                        }
+                        if (play.own.injuries.harm(part, args.size() > 1 ? 2 : 1)) {
+                            play.kill("You were hurt too badly.");
+                        }
+                    }
+                    out.info(java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.label + ": " + play.own.injuries.of(p).name().toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.joining(", ")) + ".");
+                }, before -> before.isEmpty() ? java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.name().toLowerCase(Locale.ROOT)).toList() : List.of("break"));
+
+        commands.add("mend", "/mend", "Heals all your injuries.", (args, out) -> {
+            game.hands().play.own.injuries.clear();
+            out.info("Nothing hurts.");
+        });
+
+        commands.add("die", "/die", "Kills you: you leave your body and all you carry where you stand.",
+                (args, out) -> game.hands().play.kill("You died."));
 
         commands.add("finds", List.of(), "/finds [go|only]",
                 "Tells where the nearest artifact lies that nobody has taken, or goes to it; only: where the things are that there is one of.",
@@ -409,6 +443,75 @@ final class GameCommands {
             }
         }
         throw new UsageException("No block called \"" + name + "\". Tab lists them.");
+    }
+
+    private static void sound(Soundscape sound, List<String> args, Commands.Output out) {
+        if (!sound.audible()) {
+            out.info("There is no device to play sound on.");
+            return;
+        }
+        String first = args.isEmpty() ? "" : args.getFirst().toLowerCase(Locale.ROOT);
+        List<String> rest = args.isEmpty() ? args : args.subList(1, args.size());
+        switch (first) {
+            case "" -> {
+                List<String> now = sound.playing();
+                out.info(String.format(Locale.ROOT, "Volume %.0f%s. %s", sound.volume() * 100, sound.muted() ? ", muted" : "",
+                        now.isEmpty() ? "Nothing plays." : "Playing, the loudest first:"));
+                for (int i = 0; i < now.size(); i += 5) {
+                    out.info("  " + String.join(", ", now.subList(i, Math.min(now.size(), i + 5))));
+                }
+            }
+            case "list" -> {
+                List<String> names = new ArrayList<>();
+                for (Sound s : Sound.values()) {
+                    if (rest.isEmpty() || s.file().contains(rest.getFirst().toLowerCase(Locale.ROOT))) {
+                        names.add(s.file() + (sound.from(s) == null ? "" : " (a file)"));
+                    }
+                }
+                out.info(names.size() + " sounds, placeholders but for those marked as a file:");
+                for (int i = 0; i < names.size(); i += 6) {
+                    out.info("  " + String.join(", ", names.subList(i, Math.min(names.size(), i + 6))));
+                }
+            }
+            case "stop" -> {
+                sound.stop();
+                out.info("Stopped.");
+            }
+            case "volume" -> {
+                if (!rest.isEmpty()) {
+                    sound.setVolume(parseInt(rest.getFirst()) / 100f);
+                }
+                out.info(String.format(Locale.ROOT, "Volume %.0f.", sound.volume() * 100));
+            }
+            case "mute" -> {
+                sound.setMuted(onOff(rest, sound.muted()));
+                out.info(sound.muted() ? "Muted." : "Not muted.");
+            }
+            case "reload" -> {
+                sound.reload();
+                out.info("Reading the sounds again.");
+            }
+            default -> {
+                Sound s = Sound.find(first);
+                if (s == null) {
+                    throw new UsageException("No sound called \"" + first + "\". /sound list shows them.");
+                }
+                int seconds = rest.isEmpty() ? 8 : parseInt(rest.getFirst());
+                sound.play(s, seconds);
+                out.info("Playing " + s.file() + (Soundscape.goesOn(s) ? " for " + seconds + " s, over what is heard here." : "."));
+            }
+        }
+    }
+
+    private static List<String> soundWords(List<String> before) {
+        if (before.isEmpty()) {
+            List<String> out = new ArrayList<>(List.of("list", "stop", "volume", "mute", "reload"));
+            for (Sound s : Sound.values()) {
+                out.add(s.file());
+            }
+            return out;
+        }
+        return before.size() == 1 && before.getFirst().equals("mute") ? List.of("on", "off") : List.of();
     }
 
     private static boolean placeable(VoxelType type) {

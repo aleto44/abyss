@@ -1,0 +1,207 @@
+package com.example.abyss.sound;
+
+import com.example.abyss.sound.Placeholders.Recipe;
+
+import java.util.Locale;
+
+import static com.example.abyss.sound.Placeholders.air;
+import static com.example.abyss.sound.Placeholders.all;
+import static com.example.abyss.sound.Placeholders.bursts;
+import static com.example.abyss.sound.Placeholders.hit;
+import static com.example.abyss.sound.Placeholders.hum;
+import static com.example.abyss.sound.Placeholders.notes;
+import static com.example.abyss.sound.Placeholders.ring;
+import static com.example.abyss.sound.Placeholders.stroke;
+import static com.example.abyss.sound.Placeholders.turning;
+
+/**
+ * Every sound in the game. All of them are placeholders so far.
+ * <p>
+ * <b>To replace one</b>, name a file after it ({@link #file}: {@code BED_THROAT} is {@code bed-throat}), {@code .wav} or
+ * {@code .ogg}, and put it in {@code src/main/resources/sounds}, or, to try it out without building, in {@code .abyss/sounds} in the
+ * home folder and say {@code /sound reload}. Nothing else changes: the recipe here is then no longer used. How loud it is in the
+ * game and how far it carries stay the numbers here.
+ */
+public enum Sound {
+
+    // ---- The background of each layer: heard everywhere in it, from nowhere in particular.
+    BED_SURFACE(bed(0.30f), all(air(300, 1200, 0.5f, 0.17), notes(9, 2000, 2900, 1.25, 0.12, 0.35f))),
+    BED_EDGE(bed(0.30f), all(air(150, 700, 0.6f, 0.17), hum(0.25f, 110), notes(4, 700, 950, 0.8, 0.5, 0.3f))),
+    BED_FOREST(bed(0.32f), all(air(400, 2400, 0.35f, 0.25), hum(0.25f, 147), notes(14, 300, 500, 0.9, 0.08, 0.5f))),
+    BED_GARDENS(bed(0.28f), all(air(700, 2400, 0.15f, 0.17), hum(0.5f, 196, 294), notes(10, 1100, 1700, 0.9, 0.35, 0.25f))),
+    BED_THROAT(bed(0.38f), all(air(90, 320, 0.9f, 0.08), hum(0.35f, 65, 98))),
+    BED_ABOVE_CLOUD(bed(0.26f), all(air(200, 600, 0.35f, 0.08), hum(0.5f, 262, 392))),
+    BED_UNDER_CLOUD(bed(0.36f), all(air(800, 2000, 0.45f, 0.08), bursts(110, 900, 2200, 0.03, 0.7f))),
+    BED_SPLINTERS(bed(0.30f), all(air(100, 400, 0.4f, 0.17), hum(0.3f, 82), notes(7, 110, 190, 1.35, 0.7, 0.6f))),
+    BED_HANGING_FOREST(bed(0.30f), all(air(300, 900, 0.35f, 0.17), hum(0.35f, 123, 185), notes(7, 560, 700, 1.0, 0.35, 0.3f))),
+    BED_OCEANIA(bed(0.30f), all(air(120, 500, 0.7f, 0.17), hum(0.3f, 73, 110))),
+    BED_DRAIN(bed(0.38f), all(air(200, 1500, 0.7f, 0.5), hum(0.3f, 55, 58))),
+    BED_BOILER(bed(0.36f), all(air(60, 260, 0.7f, 0.25), air(2500, 5000, 0.08f, 0.33), notes(26, 130, 260, 1.6, 0.1, 0.6f))),
+    BED_SOURCE(bed(0.34f), hum(1, 49, 73, 98)),
+    /** On top of the layer's own, wherever it is closed in: a cave, a room. */
+    BED_CAVE(bed(0.26f), all(air(80, 220, 0.5f, 0.08), notes(5, 700, 1500, 0.85, 0.18, 0.5f))),
+    /** With the ears under water; everything else is dulled. */
+    BED_UNDER_WATER(bed(0.40f), all(air(50, 220, 0.8f, 0.17), notes(9, 200, 420, 1.7, 0.12, 0.3f))),
+
+    // ---- The air.
+    WIND(bed(0.42f), all(air(220, 900, 0.8f, 0.25), air(700, 1500, 0.15f, 0.42))),
+    BREATH_OUT(bed(0.60f), all(air(110, 480, 0.9f, 0.17), hum(0.2f, 87))),
+    BREATH_IN(bed(0.55f), all(air(250, 1000, 0.7f, 0.17), hum(0.3f, 156))),
+    BREATH_WARNING(bed(0.45f), turning(1.5, 62, 0.9, 60, 180, 0.25f)),
+    ERUPTION(bed(0.80f), all(air(45, 260, 0.9f, 0.5), bursts(60, 150, 1200, 0.09, 0.6f))),
+    ERUPTION_BURST(event(4, 1, 12_000), all(hit(48, 40, 300, 0.7f, 0.9))),
+
+    // ---- Water, and what else runs. Each comes from where it is.
+    STREAM(from(0.40f, 3, 48), all(air(700, 2400, 0.25f, 0.5), notes(90, 450, 1200, 1.5, 0.06, 0.5f))),
+    WATERFALL(from(0.75f, 10, 420), all(air(250, 3200, 0.8f, 0.5), air(80, 250, 0.4f, 0.25))),
+    LAPPING(from(0.22f, 2, 24), all(air(200, 700, 0.08f, 0.33), notes(12, 220, 420, 1.5, 0.16, 0.5f))),
+    SEA(from(0.55f, 10, 80), s -> s.swell(s.noise(150, 1100), 1 / 6.0, 0.8f)),
+    WHIRLPOOL(from(0.90f, 60, 1400), all(air(80, 600, 0.9f, 0.5), hum(0.3f, 52))),
+    LAVA(from(0.40f, 3, 40), all(air(50, 200, 0.4f, 0.25), notes(18, 70, 140, 1.7, 0.22, 0.9f))),
+
+    // ---- The player.
+    FALLING(bed(0.70f), all(air(300, 1500, 0.9f, 0.58), air(90, 300, 0.4f, 0.33))),
+    LAND_SOFT(event(0.25, 0.35f, 12), hit(110, 200, 900, 0.5f, 0.05)),
+    LAND(event(0.4, 0.60f, 24), hit(85, 150, 900, 0.6f, 0.08)),
+    LAND_HARD(event(0.7, 1.00f, 60), hit(58, 80, 1200, 0.8f, 0.14)),
+    SWIM(event(0.7, 0.35f, 16), all(stroke(300, 1400), notes(5, 300, 600, 1.6, 0.08, 0.5f))),
+    SPLASH(event(0.9, 0.70f, 40), all(s -> s.fade(s.noise(400, 2600), 0.01, 0.13), notes(9, 350, 900, 1.6, 0.07, 0.4f))),
+    SURFACING(event(0.6, 0.40f, 16), all(s -> s.fade(s.noise(600, 2600), 0.12, 0.1), notes(7, 500, 1100, 1.4, 0.05, 0.4f))),
+
+    STEP_STONE(step(), hit(190, 900, 2600, 0.55f, 0.022)),
+    STEP_RUBBLE(step(), all(hit(150, 700, 3000, 0.5f, 0.03), bursts(6, 1200, 3200, 0.02, 0.8f))),
+    STEP_EARTH(step(), hit(95, 150, 700, 0.6f, 0.035)),
+    STEP_SAND(step(), s -> s.fade(s.noise(900, 3500), 0.03, 0.05)),
+    STEP_WOOD(step(), hit(260, 300, 1100, 0.25f, 0.035)),
+    STEP_LEAVES(step(), bursts(9, 900, 2200, 0.03, 0.8f)),
+    STEP_SOFT(step(), hit(70, 90, 320, 0.5f, 0.05)),
+    STEP_GLASS(step(), ring(0.04, 1250, 1870)),
+    STEP_METAL(step(), ring(0.05, 520, 830, 1290)),
+    STEP_WATER(step(), all(s -> s.fade(s.noise(400, 1800), 0.02, 0.06), notes(4, 400, 800, 1.7, 0.05, 0.6f))),
+
+    DIG_STONE(dig(), all(hit(150, 600, 2800, 0.8f, 0.05), bursts(8, 900, 2800, 0.03, 0.4f))),
+    DIG_RUBBLE(dig(), all(hit(120, 500, 3000, 0.7f, 0.05), bursts(14, 800, 3200, 0.03, 0.6f))),
+    DIG_EARTH(dig(), hit(80, 120, 900, 0.9f, 0.07)),
+    DIG_SAND(dig(), s -> s.fade(s.noise(700, 3200), 0.05, 0.09)),
+    DIG_WOOD(dig(), all(hit(210, 300, 1400, 0.5f, 0.06), bursts(4, 600, 2000, 0.03, 0.5f))),
+    DIG_LEAVES(dig(), bursts(18, 800, 2000, 0.04, 0.8f)),
+    DIG_SOFT(dig(), hit(62, 80, 420, 0.8f, 0.08)),
+    DIG_GLASS(dig(), all(ring(0.07, 1400, 2090, 2650), bursts(7, 2000, 4500, 0.02, 0.4f))),
+    DIG_METAL(dig(), ring(0.12, 430, 710, 1120)),
+
+    PLACE_STONE(place(), hit(130, 500, 1600, 0.35f, 0.04)),
+    PLACE_RUBBLE(place(), all(hit(115, 500, 2000, 0.4f, 0.04), bursts(5, 900, 2600, 0.02, 0.5f))),
+    PLACE_EARTH(place(), hit(75, 100, 500, 0.4f, 0.05)),
+    PLACE_SAND(place(), s -> s.fade(s.noise(600, 2200), 0.01, 0.05)),
+    PLACE_WOOD(place(), hit(180, 250, 900, 0.2f, 0.05)),
+    PLACE_LEAVES(place(), bursts(7, 1200, 3200, 0.04, 0.8f)),
+    PLACE_SOFT(place(), hit(58, 80, 260, 0.3f, 0.06)),
+    PLACE_GLASS(place(), ring(0.05, 1050, 1570)),
+    PLACE_METAL(place(), ring(0.09, 360, 590)),
+    /** A blow on a block that holds. */
+    STRIKE(event(0.2, 0.45f, 32), hit(240, 900, 3200, 0.5f, 0.025)),
+
+    // ---- The town.
+    TOWN_MURMUR(from(0.35f, 14, 110), all(air(250, 800, 0.35f, 0.42), notes(44, 170, 330, 0.9, 0.24, 0.5f))),
+    TOWN_VOICE(event(0.6, 0.30f, 22), notes(4, 180, 300, 0.85, 0.13, 1)),
+    TOWN_STEP(event(0.15, 0.16f, 14), hit(120, 300, 1200, 0.4f, 0.02)),
+    TOWN_HAMMER(event(0.35, 0.50f, 80), ring(0.05, 940, 1410)),
+    TOWN_SAW(event(0.5, 0.30f, 45), stroke(900, 2600)),
+    TOWN_CHOP(event(0.3, 0.50f, 80), hit(170, 400, 1800, 0.6f, 0.04)),
+    TOWN_SCRAPE(event(0.45, 0.20f, 24), stroke(1100, 2200)),
+    TOWN_DIG(event(0.3, 0.35f, 45), hit(95, 200, 1500, 0.8f, 0.05)),
+    BELLOWS(from(0.35f, 3, 36), all(turning(0.38, 60, 1, 200, 900, 1), bursts(24, 1200, 3000, 0.03, 0.2f))),
+    WINDLASS(from(0.30f, 3, 36), turning(2, 420, 1.2, 500, 1400, 0.15f)),
+    CART(from(0.35f, 3, 45), all(turning(1.5, 230, 1.15, 150, 700, 0.5f), bursts(20, 150, 700, 0.05, 0.4f))),
+    // ---- The port.
+    HARBOUR(from(0.45f, 20, 160), all(s -> Synth.scaled(s.swell(s.noise(180, 900), 0.25, 0.7f), 0.5f), notes(7, 210, 330, 1.2, 0.3, 0.3f), notes(5, 1300, 1700, 0.75, 0.3, 0.2f))),
+    SHIP(from(0.40f, 10, 90), all(air(120, 400, 0.15f, 0.17), notes(8, 95, 170, 1.4, 0.8, 0.7f))),
+    // ---- The ropeway and the lifts.
+    ROPEWAY(from(0.35f, 4, 70), all(air(400, 1300, 0.15f, 0.5), turning(3, 330, 1.05, 400, 1200, 0.2f))),
+    LIFT(from(0.45f, 4, 80), all(air(150, 600, 0.2f, 0.5), turning(1.25, 150, 1.2, 200, 900, 0.3f))),
+    LIFT_STOP(event(0.6, 0.55f, 70), all(hit(75, 120, 700, 0.6f, 0.09), notes(2, 300, 340, 1.1, 0.2, 0.3f))),
+    CAPSTAN(from(0.45f, 4, 60), all(turning(4, 520, 0.8, 600, 1600, 0.3f), hum(0.12f, 92)));
+
+    /** Whether it goes on for ever once it is started, until nothing keeps it. */
+    final boolean loops;
+    /** Whether it comes from somewhere. The background and what the player hears of themselves don't. */
+    final boolean placed;
+    /** How loud it is at the most, 0 to 1. */
+    final float level;
+    /** Up to where it is as loud as that, and where it can no longer be heard, in blocks. */
+    final float near;
+    final float far;
+    /** Seconds it takes to come and to go. */
+    final float fade;
+    /** Seconds its placeholder lasts, and how that is made. */
+    final double secs;
+    final Recipe recipe;
+
+    Sound(Shape as, Recipe recipe) {
+        loops = as.loops;
+        placed = as.far > 0;
+        level = as.level;
+        near = as.near;
+        far = as.far;
+        fade = as.loops ? as.far > 0 ? 0.7f : 1.6f : 0;
+        secs = as.secs;
+        this.recipe = recipe;
+    }
+
+    private record Shape(boolean loops, double secs, float level, float near, float far) {
+    }
+
+    /** Goes on and on, all round. */
+    private static Shape bed(float level) {
+        return new Shape(true, 12, level, 0, 0);
+    }
+
+    /** Goes on and on where it is. */
+    private static Shape from(float level, float near, float far) {
+        return new Shape(true, 8, level, near, far);
+    }
+
+    /** Happens once. */
+    private static Shape event(double secs, float level, float far) {
+        return new Shape(false, secs, level, Math.max(1.5f, far / 12), far);
+    }
+
+    private static Shape step() {
+        return event(0.22, 0.26f, 14);
+    }
+
+    private static Shape dig() {
+        return event(0.4, 0.60f, 40);
+    }
+
+    private static Shape place() {
+        return event(0.3, 0.45f, 24);
+    }
+
+    /** What it is called: in the console, and what a file that replaces it is named. */
+    public String file() {
+        return name().toLowerCase(Locale.ROOT).replace('_', '-');
+    }
+
+    /** The one called that, or null. */
+    public static Sound find(String name) {
+        for (Sound s : values()) {
+            if (s.file().equals(name.toLowerCase(Locale.ROOT).replace('_', '-'))) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** How much of it is left at a distance, 1 to 0. */
+    float left(double away) {
+        if (!placed) {
+            return 1;
+        }
+        if (away >= far) {
+            return 0;
+        }
+        double edge = 1 - away / far * (away / far);
+        return (float) (Math.min(1, near / Math.max(away, 1e-6)) * edge * edge);
+    }
+}

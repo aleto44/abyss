@@ -61,6 +61,7 @@ The generator works all of this out (`IslandSites` for steps 1 to 5, `TownPlan` 
    or the wood would be felled for them.
 9. **Homes** fill both sides of what is left, about 150 buildings in all. Stone stands round the farms, plaster
    near the hall and the yard, planks beyond, and tents at the edge on the hoist's side.
+   The delvers' house chooses before all of these, right after the square and the hall: on Lip Row, as near the gate and the pit as there is room. Every seed has one.
 10. **The port** is laid the same way: a jetty to deep water, Quay Street along the shore, the ropeway station
     and four warehouses nearest the quay, then the harbour office, tavern and chandler, with boats and fish
     off to the side and a lighthouse out along the shore.
@@ -125,8 +126,22 @@ Every kind of building has its own design (`Buildings`), in quarter-block cubes,
 beds, tables, shelves, stairs to the upper floors. Homes and shops come in four variants, mirrored or not.
 Every floor can be walked to, up to the map house's tower, with room over one's head (`BuildingsTest`), and the smallest home has
 space to move round the table.
-Doors stand open. Not as in the pictures yet: the roots round the town hall, the leader and the curtain, the
-smithy's water wheel, and cranes on the quay.
+Doors stand open. Not as in the pictures yet: the smithy's water wheel, and cranes on the quay.
+
+**The town hall** has the leader on his throne (`life/Leader`). Behind the curtain, up the steps beside it, is the rest of him: he fills the back rooms, one can
+walk along him, and the eyes in him open and follow whoever does. His roots come out through the hall's walls beside the windows.
+
+### The delvers' house
+
+Every town has one, Alex's wish of 2026-12-23. It stands at the edge of the town by the pit: 28 × 26 blocks, stone below and timber and plaster above, a slate roof, and a lantern over the door that can be seen from the lip.
+
+- **Everybody begins here.** A new game starts on foot beside a bunk, with the ledger in the middle of the room before you. Home and `/spawn` lead back there.
+- **The master ledger** lies open on a stand under a lamp, in the middle of the hall ([`knowledge.md`](knowledge.md#built)).
+- **What a beginner should know hangs on the walls:** four boards of notes that delvers pinned up for each other, each in somebody's own hand, with a drawing and a few words. They say how rope and pegs work, how far one can fall, what a closed room does,
+  what the hall pays and what waking costs. The keys are pencilled in at the bottom. Nobody has to read them, and one is about a lost boot.
+- **It is lived in.** A fire with benches and clothes drying over it, a long table, bunks, packs and rope on the floor, picks and helmets on the wall. About seven delvers sit, read the boards or look into the fire, and an old one keeps the ledger.
+- **The blood relic has a room of its own,** behind an arch at the back: a round chamber of dark stone under a dome that is open to the sky, three steps up to it, ribs along the walls like its own, candles all round, and names cut into the stone.
+  Boots nobody came back for stand beside the arch. Delvers stop before it and don't go in: waking there means having died.
 
 **The ropeway** is one endless rope round a flat wheel in each station, over timber towers 12 to 60 blocks tall. People
 walk the bars under the wheel round to turn it. Crates hang on it about every 46 blocks, spaced so that when one hangs in the
@@ -203,8 +218,8 @@ fishermen, who were there first, keep the beach. The harbour light stands on the
 ## People
 
 Everyone in town shows a face, so they are never mistaken for a delver, and each holds one thing that says
-what they do: the assayer, the leader's veiled servants, the hoist keeper, the map keeper (who holds the
-master book), the outfitter, the cook at the Last Lamp, the goatherd, a fisher, an old delver with a
+what they do: the assayer, the leader's veiled servants, the hoist keeper, the map keeper, the ledger
+keeper in the delvers' house, the outfitter, the cook at the Last Lamp, the goatherd, a fisher, an old delver with a
 grown-in arm of bark under a hide mantle, a ship's master, a child in a delver's hood, and the dock worker. Delvers all wear the helmet they are given, so nobody sees theirs, and it feeds them: they sit in the inn, but eat and drink nothing.
 
 **How they live now.** About 290 people on seed 42, each with a round of their own that takes minutes: the smith heats, hammers and
@@ -223,9 +238,8 @@ Those on the ground graze, look up, and run if you come too near.
 - **Who trades:** the market's merchants, the stalls, the outfitter, smith, inns, baker, butcher, miller, hunter, quarry, timber yard, the harbour
   clerk at the port, and a ship's captain while the ship is in. Their goods come out of the piles the carriers fill, so what hasn't been brought, or was stolen,
   can't be bought. What you sell them is gone: it doesn't come back into their goods. Each has a few things of their own besides, new every day.
-- **The hall's scribe** buys and sells artifacts for the leader, who isn't there yet. The assayer says what a "?" is.
-- **Money and prices (a proposal, nothing is decided).** Coins. A loaf is 1, a day's work about 20, a new delver has 30. The leader gives 120, 450, 1,600 or 9,000 for an artifact by its
-  rarity, a quarter more if you know what it is, and sells at two and a half times that. Traders give half of what a thing costs. All of it is in `item/Numbers`.
+- **The leader and his clerks,** the store, savings, the smuggler and their contact: [`economy.md`](economy.md#built). The assayer says what a "?" is.
+- **Money and prices (a proposal, nothing is decided).** Coins. A loaf is 1, a day's work about 20, a new delver has 30. Traders give half of what a thing costs. All of it is in `item/Numbers`; what artifacts bring comes from [`balance.md`](balance.md).
 
 ## Crossing the town
 
@@ -233,7 +247,7 @@ You can take what isn't yours, threaten, hit and kill, and break the buildings. 
 you are.
 
 - **Whoever sees it tells.** With nobody in sight or hearing, nothing comes of it. One who got away tells later. The goods are
-  marked: nobody in town buys what was stolen here, only the captain, for a quarter.
+  marked: nobody in town buys what was stolen here, only the captain, for a quarter, and the smuggler, for 40%.
 - **Guards.** About 20: watchmen on their rounds in the streets and at the port, one at the market, and four of the hall's own by the seat, who are much better.
 - **A little:** a fine. The nearest guard comes and asks for it, or for the thing back. **More:** you are wanted, and they take you in: what isn't yours goes back, what you owe is taken out of your
   purse and then your bag, and you are put out of town. **Killing, or hitting a guard:** you are hunted. They don't talk any more, and the stronger you are the more and the better ones come.
@@ -256,5 +270,4 @@ of a house takes six people about a quarter of an hour. It goes on when you aren
 - Names of the town, the port and the leader.
 - Whether a player can ride the ropeway to the port. (The stations' cars: yes.)
 - What a ride costs, in coins ([`economy.md`](economy.md)); nothing, so far.
-- Where the smuggler stands in the port, and their contact at the ropeway yard: found on any seed, like everything else.
 - Whether the Wall of Names shows real players' dead characters.

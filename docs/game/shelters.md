@@ -7,7 +7,7 @@ the history behind them is **proposed** and waits for Alex. How it works: [`../e
 ## A light means somebody keeps it
 
 Every shelter that is kept has a lamp burning. An abandoned place never has. So a light far off is worth going to, and a dark
-doorway is a question. Nobody lives in the shelters yet; resting, healing and trading there come with bases and the people below.
+doorway is a question. Nobody lives in the shelters yet; resting, healing and trading there come with the people below.
 What is on their shelves belongs to the house ("the Low Lamp"), so taking it is taking from somebody: the town's traders know the
 mark and won't buy it, and its guards take it back with whatever else isn't yours.
 
@@ -221,8 +221,7 @@ the ledge), Rain House up on its spire, the Hangers in their leaves, the tide ho
 
 - **Sound:** the Wind Door grinding and its thud, the tide bell, Rain House's bell, water in the Waiting Bell's pool and its chain, ropes and canvas,
   stoves and rain. What moves is worked out in `life/Below`, so the moment of each is there.
-- **Light:** kept lamps glow but light nothing round them until lantern light is in.
 - **Bodies:** old delvers' are apart from what a dead player leaves; the two want to look and open alike.
-- **Loot:** new gear (rope, pegs, splints and the like) needs a row in `item/Leavings`.
-- **Air and heat:** the Waiting Bell already says it has air and the Last House that it stays cool, for whatever drowns or burns a player.
+- **Loot:** new gear needs a row in `item/Leavings`. Pegs have none yet; rope, lanterns and splints lie in boxes already.
+- **The knowledge book** and the balance simulator know nothing of ruins yet.
 - **People** in the nine shelters, and resting, healing and trading there.

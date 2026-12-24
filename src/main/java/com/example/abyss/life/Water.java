@@ -10,7 +10,11 @@ public final class Water {
     public static final float LENGTH = 2;
     private static final float TALL = LENGTH / Look.UNIT;
 
+    /** How long a piece of a rope that lies on the ground is. */
+    private static final float SHORT = 0.25f;
+
     private static Figure rope;
+    private static Figure strand;
     private static Figure column;
     private static final Affine[] ONE = {new Affine()};
 
@@ -26,6 +30,17 @@ public final class Water {
             rope = s.finish(Look.CUBE);
         }
         return rope;
+    }
+
+    private static Figure strand() {
+        if (strand == null) {
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            s.put(field(-1, 0, -1, 1, SHORT / Look.UNIT, 1, (x, y, z) -> x * x + z * z < 0.9f),
+                    (x, y, z) -> Math.floorMod((int) Math.floor(y * 0.9f + Math.atan2(z, x) * 1.2f), 3) == 0 ? 0x8f7647 : Look.ROPE);
+            strand = s.finish(Look.CUBE);
+        }
+        return strand;
     }
 
     private static Figure column() {
@@ -49,6 +64,24 @@ public final class Water {
     /** A rope from {@code top} down to {@code bottom}, both from the camera; only what is near is drawn. */
     public static void rope(Stage stage, float x, float top, float bottom, float z, float open) {
         lengths(stage, rope(), x, top, bottom, z, 0, open, 0.2f, 60);
+    }
+
+    /** A rope lying from one place to another that is as high: from what it is tied to, to the edge it goes over. */
+    public static void run(Stage stage, float x, float y, float z, float toX, float toZ, float open) {
+        float far = (float) Math.hypot(toX - x, toZ - z);
+        float yaw = (float) Math.atan2(toZ - z, toX - x);
+        if (far < 0.05f || x * x + y * y + z * z > 60 * 60) {
+            return;
+        }
+        // Its lengths are laid so that the last ends at the edge; the first starts where it is tied.
+        int n = (int) Math.ceil(far / SHORT);
+        for (int i = 0; i < n; i++) {
+            float at = i * (far - SHORT) / Math.max(1, n - 1);
+            float ax = x + (float) Math.cos(yaw) * at;
+            float az = z + (float) Math.sin(yaw) * at;
+            ONE[0].stand(ax, y + 0.05f, az, yaw, Look.UNIT).pitch((float) Math.PI / 2);
+            stage.add(strand(), strand().colours(), 0, ONE, open, ax, y, az, 0.6f);
+        }
     }
 
     /** Water falling up between two heights. */

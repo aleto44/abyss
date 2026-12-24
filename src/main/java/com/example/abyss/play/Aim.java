@@ -10,5 +10,5 @@ package com.example.abyss.play;
 public record Aim(What what, Object of, String name, String does) {
 
     /** What there is to look at. */
-    public enum What {LOOSE, FIND, DEVICE, SLOT, CELL, SPOT, LAID, HOLDER, HEAP, PERSON, LEFT}
+    public enum What {LOOSE, FIND, DEVICE, SLOT, CELL, SPOT, LAID, HOLDER, HEAP, PERSON, FALLEN, WORK, LEDGER, LEFT}
 }

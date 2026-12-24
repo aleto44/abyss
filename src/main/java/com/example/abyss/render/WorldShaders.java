@@ -1,6 +1,7 @@
 package com.example.abyss.render;
 
 import com.example.abyss.world.gen.ShaftLight;
+import com.example.abyss.world.gen.gardens.IslandShade;
 import com.example.abyss.world.voxel.VoxelType;
 
 /**
@@ -85,11 +86,11 @@ final class WorldShaders {
             case GRASS -> P_GRASS;
             case DIRT -> P_DIRT;
             case SAND, SALT, PLASTER, CANVAS, CLOTH, MARBLE -> P_SAND;
-            case WOOD, BARK, DEADWOOD, ROTWOOD, PLANK, TIMBER, THATCH -> P_WOOD;
+            case WOOD, BARK, DEADWOOD, ROTWOOD, PLANK, TIMBER, THATCH, WICKER, LASHING -> P_WOOD;
             case LEAVES, VINE, MOSS, CROP -> P_LEAVES;
             case SANDSTONE, OCHRE, WINDSTONE, SHALE, SHELL, TILE, SLATE -> P_STRATA;
             case RUBBLE, COBBLE -> P_COBBLE;
-            case MUSHROOM, FUNGUS, CORAL, STEM, CAP, GOLD, IRON -> P_SOFT;
+            case MUSHROOM, FUNGUS, CORAL, STEM, CAP, GOLD, IRON, FLESH, BRUISE -> P_SOFT;
             case CRYSTAL -> P_CRYSTAL;
             default -> P_PLAIN;
         };
@@ -116,6 +117,8 @@ final class WorldShaders {
 
     /** Size of the material colour table ({@code u_materials}): room for every {@code VoxelType}. */
     static final int MATERIALS = 64;
+    /** Most lanterns that light the world at once. */
+    static final int LAMPS = 8;
 
     static {
         if (VoxelType.count() > MATERIALS) {
@@ -231,6 +234,10 @@ final class WorldShaders {
             uniform float u_fadeStart;
             uniform float u_fadeEnd;
             uniform float u_light;
+            // Lanterns near the camera: where in the world, and how far each reaches.
+            uniform vec4 u_lamps[8];
+            uniform vec3 u_lampColours[8];
+            uniform int u_lampCount;
             uniform vec3 u_sunDir;
             uniform vec3 u_sunColor;
             uniform vec3 u_skyAmbient;
@@ -247,6 +254,12 @@ final class WorldShaders {
             uniform vec3 u_shadowKind;
             // Cascades in use: all for the sun, the near ones for the shaft's and the deck's light.
             uniform int u_shadowCascades;
+            // The floating islands' shade (IslandShade), and where the camera is.
+            uniform sampler3D u_islesLight;
+            uniform vec3 u_islesEye;
+            uniform int u_islesOn;
+            const vec3 ISLES_FROM = vec3(%d.0, %d.0, %d.0);
+            const vec3 ISLES_SIZE = vec3(%d.0, %d.0, %d.0);
 
             """ + WATER_HAZE + """
             float hash2(vec2 p) {
@@ -318,6 +331,22 @@ final class WorldShaders {
                         * smoothstep(260.0, 320.0, length(world.xz));
             }
 
+            // What lanterns add: each its colour, from where they are, gone at their reach. Walls don't stop it: it is
+            // near, and nothing deep is.
+            vec3 lampLight(vec3 world, vec3 n, float ao) {
+                vec3 sum = vec3(0.0);
+                for (int i = 0; i < u_lampCount; i++) {
+                    vec3 to = u_lamps[i].xyz - world;
+                    float d2 = dot(to, to);
+                    float left = 1.0 - d2 / (u_lamps[i].w * u_lamps[i].w);
+                    if (left > 0.0) {
+                        float facing = dot(n, to) / max(0.3, sqrt(d2));
+                        sum += u_lampColours[i] * left * left * (0.22 + 0.78 * max(facing, 0.0)) / (0.85 + 0.035 * d2);
+                    }
+                }
+                return 1.25 * sum * mix(0.5, 1.0, ao);
+            }
+
             // The light on a point: the sun near the surface, the shaft's light below, the deck's
             // under the Cloud Floor. shadow holds how much of each one's key light gets there
             // (x sun, y shaft, z deck).
@@ -335,7 +364,8 @@ final class WorldShaders {
                 if (deck > 0.0) {
                     light = mix(light, deckLight(world, n, ao, open, shadow.z), deck);
                 }
-                return light * u_light;
+                light *= u_light;
+                return u_lampCount == 0 ? light : light + lampLight(world, n, ao) * (1.0 - 0.8 * min(1.0, light.g));
             }
 
             // How much of the key light reaches a point (rel from the camera, face normal n): the
@@ -361,12 +391,23 @@ final class WorldShaders {
                 return 1.0;
             }
 
-            // shadowAt for the light the map is made for, 1 for the others (as lightAt takes it).
-            vec3 shadowsAt(vec3 rel, vec3 n, float dist) {
-                if (dot(u_shadowKind, vec3(1.0)) == 0.0) {
-                    return vec3(1.0);
+            // How much of the shaft's light the islands overhead leave, as far off as they can be seen.
+            float islesLight(vec3 rel, vec3 n) {
+                vec3 p = (u_islesEye + rel + n * 2.0 - ISLES_FROM) / ISLES_SIZE;
+                if (u_islesOn == 0 || any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) {
+                    return 1.0;
                 }
-                return mix(vec3(1.0), vec3(shadowAt(rel, n, dist)), u_shadowKind);
+                return texture(u_islesLight, p.xzy).r;
+            }
+
+            // shadowAt for the light the map is made for, 1 for the others (as lightAt takes it), and the islands' shade.
+            vec3 shadowsAt(vec3 rel, vec3 n, float dist) {
+                vec3 lit = vec3(1.0);
+                if (dot(u_shadowKind, vec3(1.0)) > 0.0) {
+                    lit = mix(lit, vec3(shadowAt(rel, n, dist)), u_shadowKind);
+                }
+                lit.y = min(lit.y, islesLight(rel, n));
+                return lit;
             }
 
             // Blocks of the view ray from cam to cam + rel that pass through the shaft below y = 0.
@@ -411,7 +452,10 @@ final class WorldShaders {
                     VoxelType.WATER.ordinal(), VoxelType.FALLING_WATER.ordinal(),
                     VoxelType.LAMP.ordinal(), VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
                     VoxelType.CLOUD.ordinal(), TEXELS,
-                    ShadowMap.CASCADES, ShadowMap.SIZE, vec(ShadowMap.BREAK_DIR));
+                    ShadowMap.CASCADES, ShadowMap.SIZE,
+                    IslandShade.FROM, IslandShade.BOTTOM, IslandShade.FROM,
+                    IslandShade.WIDE * IslandShade.CELL, IslandShade.HIGH * IslandShade.CELL, IslandShade.WIDE * IslandShade.CELL,
+                    vec(ShadowMap.BREAK_DIR));
 
     /**
      * The surface patterns. A texel is addressed by integer coordinates in world texels on the

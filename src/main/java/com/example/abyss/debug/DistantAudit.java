@@ -121,14 +121,18 @@ public final class DistantAudit {
      * Materials no spot needs to show, and why not. Everything else must turn up somewhere, or
      * nothing would notice it missing from distant terrain.
      */
-    static final Map<VoxelType, String> UNSEEN = Map.of(
-            VoxelType.AIR, "nothing to see",
-            VoxelType.SEA, "no faces: the sea is drawn as one plane",
-            VoxelType.WATERFALL, "no faces: falls are drawn whole at any distance (WaterfallRenderer)",
-            VoxelType.FINE, "stands for its cubes' materials",
-            VoxelType.CORAL, "only in models",
-            VoxelType.SHELL, "only in models",
-            VoxelType.LAMP, "a flame a quarter block wide");
+    static final Map<VoxelType, String> UNSEEN = Map.ofEntries(
+            Map.entry(VoxelType.AIR, "nothing to see"),
+            Map.entry(VoxelType.SEA, "no faces: the sea is drawn as one plane"),
+            Map.entry(VoxelType.WATERFALL, "no faces: falls are drawn whole at any distance (WaterfallRenderer)"),
+            Map.entry(VoxelType.FINE, "stands for its cubes' materials"),
+            Map.entry(VoxelType.CORAL, "only in models"),
+            Map.entry(VoxelType.SHELL, "only in models, and indoors with FLESH"),
+            Map.entry(VoxelType.LAMP, "a flame a quarter block wide"),
+            Map.entry(VoxelType.FLESH, "only indoors, behind the curtain in the town hall"),
+            Map.entry(VoxelType.BRUISE, "only indoors, behind the curtain in the town hall"),
+            Map.entry(VoxelType.WICKER, "only in what players build, thinner than a block"),
+            Map.entry(VoxelType.LASHING, "only in what players build, thinner than a block"));
 
     /** Something missing or wrong at a spot. */
     public record Finding(Spot spot, int stride, String what) {
@@ -228,7 +232,7 @@ public final class DistantAudit {
         List<Spot> spots = new ArrayList<>();
         for (TownPlan.Kind kind : List.of(TownPlan.Kind.TOWN_HALL, TownPlan.Kind.YARD, TownPlan.Kind.FARM, TownPlan.Kind.FIELD,
                 TownPlan.Kind.TENT, TownPlan.Kind.WAREHOUSE, TownPlan.Kind.LIGHTHOUSE, TownPlan.Kind.SAWMILL, TownPlan.Kind.MARKET, TownPlan.Kind.WELL,
-                TownPlan.Kind.MILL, TownPlan.Kind.LODGE, TownPlan.Kind.BUILDING_SITE, TownPlan.Kind.QUARRY)) {
+                TownPlan.Kind.MILL, TownPlan.Kind.LODGE, TownPlan.Kind.BUILDING_SITE, TownPlan.Kind.QUARRY, TownPlan.Kind.HEADQUARTERS)) {
             Town.places(seed, kind).stream().limit(1).forEach(p ->
                     spots.add(new Spot(kind.name().toLowerCase(Locale.ROOT).replace('_', ' '), p[0], p[1], p[2])));
         }

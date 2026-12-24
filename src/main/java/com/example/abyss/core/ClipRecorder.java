@@ -7,7 +7,9 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
+import com.example.abyss.play.Play;
 import com.example.abyss.world.MovingGround;
+import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.TownMap;
@@ -49,7 +51,11 @@ final class ClipRecorder {
      * and the power they use as it begins, or null.
      */
     record Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn, float tilt,
-                Powers.Power use) {
+                Powers.Power use, boolean descend, Boolean fly) {
+
+        Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn, float tilt, Powers.Power use) {
+            this(seconds, forward, strafe, jump, sprint, turn, tilt, use, false, null);
+        }
 
         Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn) {
             this(seconds, forward, strafe, jump, sprint, turn, 0, null);
@@ -78,6 +84,23 @@ final class ClipRecorder {
         static Step walkingHop() {
             return new Step(0.1f, 1, 0, true, false, 0);
         }
+
+        /** The same with the key held that takes them up, or down; turning so many degrees a second; and beginning or ending to fly. */
+        Step up() {
+            return new Step(seconds, forward, strafe, true, sprint, turn, tilt, use, false, fly);
+        }
+
+        Step down() {
+            return new Step(seconds, forward, strafe, false, sprint, turn, tilt, use, true, fly);
+        }
+
+        Step turns(float by) {
+            return new Step(seconds, forward, strafe, jump, sprint, by, tilt, use, descend, fly);
+        }
+
+        Step flies(boolean on) {
+            return new Step(seconds, forward, strafe, jump, sprint, turn, tilt, use, descend, on);
+        }
     }
 
     /**
@@ -85,10 +108,22 @@ final class ClipRecorder {
      * ahead of where the player starts, along the log; which way the player faces (degrees from
      * along it); the script; and the film camera: its bearing from the log's direction, height
      * (pitch, down is negative), distance, and how fast it circles (degrees a second). Or a {@code site}
-     * ({@link #at}) in place of the log and the camera; {@code behind}: seen with the game's own third-person camera there.
+     * ({@link #at}) in place of the log and the camera; {@code behind}: seen with the game's own third-person camera there;
+     * {@code filmed}: with the film camera there, its bearing counted from the way they face at the start.
      */
     record Clip(String name, float startTime, float clearBehind, float clearAhead, float face, List<Step> script,
-                float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin, float[] site, boolean behind) {
+                float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin, float[] site, boolean behind, boolean filmed) {
+
+        Clip(String name, float startTime, float clearBehind, float clearAhead, float face, List<Step> script,
+             float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin, float[] site, boolean behind) {
+            this(name, startTime, clearBehind, clearAhead, face, script, cameraBearing, cameraPitch, cameraDistance,
+                    cameraSpin, site, behind, false);
+        }
+
+        /** The same clip seen with the film camera. */
+        Clip filmed(float bearing, float pitch, float distance, float spin) {
+            return new Clip(name, startTime, clearBehind, clearAhead, face, script, bearing, pitch, distance, spin, site, false, true);
+        }
 
         Clip(String name, float startTime, float clearBehind, float clearAhead, float face, List<Step> script,
              float cameraBearing, float cameraPitch, float cameraDistance, float cameraSpin) {
@@ -159,6 +194,8 @@ final class ClipRecorder {
                     Step.look(0.8f, 40f, -68f),
                     Step.use(Powers.Power.DISSOLVE, 3f)),
                     921, -378, -3, 0, -10),
+            // The knowledge book is taken out, read and written in (BookScenes.film).
+            Clip.at("book", List.of(Step.stand(15f)), 0, -433, 870, 30, -14, 1),
             // On, to the right, back towards the camera; the view round them; a run and a jump; and the view up from the ground.
             Clip.at("third-person", List.of(
                     Step.stand(1f),
@@ -202,6 +239,7 @@ final class ClipRecorder {
     private float startAlong;
     private int settled;
     private boolean recording;
+    private boolean prepared;
     private int frame;
     private float tickTime;
     private Step current;
@@ -251,8 +289,9 @@ final class ClipRecorder {
     ClipRecorder(String name, Path outDir) {
         this.clip = CLIPS.stream().filter(c -> c.name.equals(name)).findFirst()
                 .or(() -> town(name))
+                .or(() -> MoveClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -307,19 +346,24 @@ final class ClipRecorder {
      * once it has loaded for {@link #SETTLE_FRAMES}, sets the clock and stands the player on the
      * log to begin.
      */
-    void beforeFrame(Player player, Air air, MovingGround ground, boolean loaded) {
+    void beforeFrame(Player player, Air air, MovingGround ground, boolean loaded, World world, Play play) {
         if (recording) {
             return;
         }
         if (clip.site != null) {
+            if (clip.filmed && loaded && !prepared) {
+                MoveClips.prepare(clip, world, play);
+                prepared = true;
+                return; // what was built loads first
+            }
             player.flying = true;
             player.teleport(clip.site[0], clip.site[1], clip.site[2]);
             player.yaw = clip.site[3];
             player.pitch = clip.site[4];
             settled = loaded ? settled + 1 : 0;
-            recording = settled >= SETTLE_FRAMES;
+            recording = settled >= SETTLE_FRAMES && (prepared || !clip.filmed);
             player.flying = !recording || clip.site.length < 6;
-            player.setTurnsWithMoves(recording && clip.behind); // facing the way they look until it begins
+            player.setTurnsWithMoves(recording && (clip.behind || clip.filmed)); // facing the way they look until it begins
             air.setTime(clip.startTime);
             return;
         }
@@ -365,6 +409,10 @@ final class ClipRecorder {
                 input.strafe = step.strafe;
                 input.jump = step.jump;
                 input.sprint = step.sprint;
+                input.descend = step.descend;
+                if (step.fly != null) {
+                    player.flying = step.fly;
+                }
                 player.yaw += step.turn * dt;
                 player.pitch += step.tilt * dt;
                 return;
@@ -380,9 +428,18 @@ final class ClipRecorder {
         return now;
     }
 
+    /** Whether the clip is about the knowledge book. */
+    boolean reads() {
+        return clip.name.equals("book");
+    }
+
+    int frame() {
+        return frame;
+    }
+
     /** Whether the clip is seen through the player's eyes, so they aren't drawn. */
     boolean firstPerson() {
-        return clip.site != null && !clip.behind;
+        return clip.site != null && !clip.behind && !clip.filmed;
     }
 
     /** Whether the clip is seen with the game's own third-person camera. */
@@ -392,12 +449,12 @@ final class ClipRecorder {
 
     /** The film camera for this frame: circling the player's eyes, looking at them. */
     void placeCamera(Vector3 eye, com.example.abyss.render.Camera camera) {
-        if (clip.site != null) {
+        if (clip.site != null && !clip.filmed) {
             camera.position.set(eye);
             return;
         }
         float t = frame * FRAME;
-        float yaw = (float) Math.toDegrees(log.angle()) + clip.cameraBearing + clip.cameraSpin * t;
+        float yaw = (clip.filmed ? clip.site[3] : (float) Math.toDegrees(log.angle())) + clip.cameraBearing + clip.cameraSpin * t;
         float yr = yaw * MathUtils.degreesToRadians;
         float pr = clip.cameraPitch * MathUtils.degreesToRadians;
         float dx = MathUtils.cos(pr) * MathUtils.cos(yr);

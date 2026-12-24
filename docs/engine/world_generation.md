@@ -334,7 +334,7 @@ The Upside-Down Forest's trees and their roots are one model, `RootedForest`, bu
 seed and shared read-only; three generators draw from it, each only its own rows: the forest
 (trunks, limbs, crowns, the roots along the ceiling), the Splinters (the roots in the stone)
 and the Cloud Floor (the roots sprawling over the top of the stone). Why it is shaped this way is in
-[the lore](../game/lore.md): the trees grow down towards the core's light, and their roots go up
+[the lore](../game/lore.md): the trees grew down towards the core's light, and their roots go up
 through the stone to the rain on top of it.
 
 - The mother tree (`planMother`, planned first so everything else keeps clear of it): the
@@ -691,8 +691,8 @@ a voxel it fills, or covers from a side, so that boards stay and a lone pole goe
 | `holders` (boxes, shelves), `dead`, `loose` (what lies about) | `play/Ruins` opens them, `item/Leavings` says what is in them, `item/Finds` has what lies about |
 | `dead` | `life/Below` draws them (`Bones`) |
 | `moving`: the Wind Door's disc, the tide's hammer, bells, the bell pull | `life/Below`: each a formula of the clock, the breath and the tide, solid through `MovingGround` |
-| `refuges`: where there is air, where it stays cool, where there is a roof | `Nearby.has(Good.AIR, x, y, z)`. Nothing asks yet |
-| `lit`: the lamps of kept places | `Below.lights` lists the nearest as point lights. Nothing draws them yet |
+| `refuges`: where there is air, where it stays cool, where there is a roof | `Nearby.has(Good.COOL, x, y, z)`: `play/Condition` lets nobody get hot in the Last House. The Waiting Bell needs no help, its air is real |
+| `lit`: the lamps of kept places | `Below.lights` puts the nearest among the lamps that light what is round them, after the player's own (`AbyssGame`) |
 
 `Nearby` finds what is round the player on a thread of its own, on ground of its own, so nothing in a frame waits for a place to be built; idle, it looks up
 the layers further down. Only what a player opened or took is saved (`PlayMode`'s section `below`), by the thing's own hash.

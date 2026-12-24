@@ -92,6 +92,8 @@ public final class Folk {
     private final List<Person> near = new ArrayList<>();
     /** Everybody who is off their day, the dead too. */
     private final Set<Person> off = new LinkedHashSet<>();
+    /** Seconds from one {@link #tick} to the next. */
+    static final float TICK = 1 / 60f;
     private final List<Said> said = new ArrayList<>();
     final List<Arrow> arrows = new ArrayList<>();
     /** Waits for what is worked out in the background: for who runs time faster than it goes, and wants it to come out the same. */
@@ -111,7 +113,7 @@ public final class Folk {
         this.people = people;
         this.piles = piles;
         this.map = map;
-        now = new Walks(new Walks.Now(world));
+        now = new Walks(new Walks.Now(world)).round(map);
         ways = new Ways(seed, map);
         repairs = new Repairs(this, world, map, seed);
     }
@@ -288,7 +290,7 @@ public final class Folk {
         double up = Double.isNaN(at) ? s.y + (y - s.y) * step / d * 2 : at;
         s.y += Math.clamp(up - s.y, -dt * 6, dt * 3);
         s.turn(Math.atan2(z - s.z, x - s.x), dt * 7);
-        s.stance.way = Stance.Way.CLIMB;
+        s.stance.way = Stance.Way.CLING; // on all fours
         return false;
     }
 
@@ -393,10 +395,11 @@ public final class Folk {
         if (s.mode == Mode.PLAN) {
             place(p);
             s.put(p.x, p.y, p.z, p.yaw);
-            s.carried = p.holding == p.lacks ? null : p.holding;
+            s.carried = p.holding == p.lacks || p.holding != null && p.holding.shown() ? null : p.holding;
             s.weapon = null;
             s.stance.fallen = 0;
             s.stance.blow = -1;
+            s.fresh = true;
             piles.upset(t);
             off.add(p);
         }
@@ -466,6 +469,10 @@ public final class Folk {
         if (p.yields() || p.off() && p.soul.mode != Mode.BACK && p.soul.mode != Mode.WORK) {
             return;
         }
+        if (p.isLeader()) {
+            p.talk = v;
+            return;
+        }
         if (p.off() || ashore(p) && !held(p.doing)) {
             if (p.off() && p.soul.mode == Mode.WORK) {
                 p.talk = v;
@@ -479,7 +486,7 @@ public final class Folk {
     /** What nobody turns round from to talk: they do it over their shoulder, and stay as they are. */
     private static boolean held(Doing d) {
         return switch (d) {
-            case PUSH, CRANK, SIT, SIT_EAT, SIT_FISH, PRAY, SAW_UNDER, WIND, UNWIND, PUMP, HAUL_IN -> true;
+            case SHOW, PUSH, CRANK, SIT, SIT_EAT, SIT_FISH, PRAY, SAW_UNDER, WIND, UNWIND, PUMP, HAUL_IN -> true;
             default -> false;
         };
     }
@@ -494,6 +501,12 @@ public final class Folk {
     /** They say something to whoever talks with them. */
     public void speaks(Person p, float seconds) {
         p.speaks = age + seconds;
+    }
+
+    /** The leader is given something he bought. What the hall buys at the desk goes the same way, only nobody sees it. */
+    public void feeds(Person p, Kind k) {
+        p.fed = k;
+        p.fedAt = age;
     }
 
     /** What is in somebody's pockets and on their hooks, worked out the first time anybody looks. */
@@ -612,6 +625,15 @@ public final class Folk {
         return true;
     }
 
+    /** Whether somebody buys finds behind the hall's back. The guards don't care, and they don't care about anybody's standing with the town. */
+    public static boolean shady(Person p) {
+        return p.role.equals(SMUGGLER) || p.role.equals(CONTACT);
+    }
+
+    /** What the town takes the smuggler at the port for, and their contact at the ropeway. */
+    public static final String SMUGGLER = "pedlar";
+    public static final String CONTACT = "crate keeper";
+
     /** Whether they are too strong for the town to stand up to: the fewer guards are left, the less that takes. */
     public boolean yielding(Visitor v) {
         return v.might() > Numbers.YIELD * (0.3f + 0.7f * guardsLeft());
@@ -632,8 +654,8 @@ public final class Folk {
 
     /** What somebody does who sees such a thing, or has it done to them. */
     private void startle(Person p, Visitor v, Crime c, boolean victim) {
-        if (p.dead() || p.guard() >= 0) {
-            return; // the guards are told what to do together
+        if (p.dead() || p.guard() >= 0 || p.isLeader()) {
+            return; // the guards are told what to do together, and he has them for that
         }
         if (victim && c == Crime.HOLD_UP) {
             return; // see holdUp
@@ -717,7 +739,7 @@ public final class Folk {
                 }
                 if (p.guard() >= 0) {
                     seen = true;
-                } else if (s.mood() == Standing.Mood.HUNTED && ashore(p) && p.talk == null) {
+                } else if (s.mood() == Standing.Mood.HUNTED && !p.isLeader() && !shady(p) && ashore(p) && p.talk == null) {
                     leave(p, feared && !p.isChild() ? Mode.YIELD : Mode.FLEE, v, 12);
                 }
             }
@@ -735,6 +757,11 @@ public final class Folk {
     public boolean holdUp(Visitor v, Person p) {
         if (p.dead() || p.isChild()) {
             return p.dead();
+        }
+        if (p.isLeader()) {
+            say(p, "How brave. No.");
+            crime(v, Crime.GUARD_BLOW, 0, p.x, p.y, p.z, null);
+            return false;
         }
         boolean brave = !yielding(v) && (p.guard() >= 0 || p.delver() * 22 > v.might() || !v.armed() || Words.sturdy(p.role) && v.might() < 12 && (p.id.hashCode() & 3) == 0);
         crime(v, p.guard() >= 0 ? Crime.GUARD_BLOW : Crime.HOLD_UP, 0, p.x, p.y, p.z, p);
@@ -785,6 +812,11 @@ public final class Folk {
         if (p.isChild()) {
             crime(v, Crime.BLOW, 0, p.x, p.y, p.z, p);
             return false;
+        }
+        if (p.isLeader()) {
+            say(p, Words.struck(ticks)); // there is far too much of him
+            crime(v, Crime.GUARD_BLOW, 0, p.x, p.y, p.z, null);
+            return true;
         }
         p.health -= harm;
         if (p.health <= 0) {
@@ -844,6 +876,7 @@ public final class Folk {
         s.stance.doing = null;
         s.stance.head = 0;
         s.stance.nod = 0;
+        s.stance.bent = 0;
         if (s.stance.blow >= 0) {
             s.stance.blow += dt / 0.55f;
             if (s.stance.blow > 1) {
@@ -862,6 +895,7 @@ public final class Folk {
             s.reels -= dt;
             s.stance.pace = 0;
             s.stance.nod = 0.5f;
+            s.stance.bent = 1;
             p.x = s.x;
             p.y = s.y;
             p.z = s.z;
@@ -924,7 +958,8 @@ public final class Folk {
             double moved = Math.hypot(s.x - dx, s.z - dz);
             float pace = (float) Math.min(1.25, moved / dt / 1.9);
             s.stance.pace += (pace - s.stance.pace) * Math.min(1, dt * 9);
-            s.stance.step += (float) (moved / Timeline.STRIDE * 2 * Math.PI / Math.max(1, Math.min(1.9, moved / dt / 2.2)));
+            s.stance.cycle = (float) Timeline.stride(s.stance.pace * 1.9, p.look.tall, p.style);
+            s.stance.step += (float) (moved / s.stance.cycle * 2 * Math.PI);
             if (Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt)) {
                 die(p, 1, 0); // over the edge
             }

@@ -17,9 +17,11 @@ import static org.lwjgl.opengl.GL33.*;
  * Which light casts them depends on where the camera is ({@link #lightFor}): the sun near the
  * surface, the light breaking through the Cloud Floor's deck under it, and the shaft's light
  * everywhere else. The sun's shadows come from up to {@value #SUN_REACH} blocks away along its direction, in
- * every cascade; the other two fall from nearly straight above, from within {@value #NEAR_REACH} blocks, and only in
- * the {@value #NEAR_CASCADES} near cascades (out to 96 blocks). Terrain shaded by another light gets no shadows from this one
+ * every cascade; the other two fall from nearly straight above, from what is up to {@value #NEAR_REACH} blocks over the camera, and
+ * only in the {@value #NEAR_CASCADES} near cascades (out to 96 blocks). Terrain shaded by another light gets no shadows from this one
  * ({@code u_shadowKind} in {@link WorldShaders}).
+ * <p>
+ * What the floating islands shade further off and further down is not in here: {@link IslandShadeTexture}.
  * <p>
  * Each cascade's square is snapped to whole texels in world space, so shadow edges hold still
  * while the camera moves. Matrices are camera-relative, like everything else drawn: they take a
@@ -39,12 +41,13 @@ final class ShadowMap {
      */
     private static final float SUN_REACH = 2536f;
     /**
-     * The same for the shaft's light and the deck's. Those don't shine from far away (the force
+     * The same for the shaft's light and the deck's, and for the same reason: a nearer cascade that looked less far up left a
+     * circle of light round whoever stood under an island. Those lights don't shine from far away (the force
      * field carries the shaft's down, the cloud spreads the deck's), so their shadows fall from
      * nearly straight above ({@link #OVERHEAD}) and only what is near casts them: overhangs,
      * floating islands, roots, not the pit's walls above every ledge.
      */
-    private static final float NEAR_REACH = 24f;
+    private static final float NEAR_REACH = 120f;
     /**
      * Cascades the shaft's and the deck's shadows use: the outer ones' texels are bigger than a
      * block, and with light from above a wall would shadow the one-block ledge beside it.
@@ -102,6 +105,9 @@ final class ShadowMap {
     private final float[] camX = new float[CASCADES];
     private final float[] camY = new float[CASCADES];
     private int light = SUN;
+    /** Null until there is a world with islands. */
+    private IslandShadeTexture isles;
+    private final float[] eye = new float[3];
 
     ShadowMap() {
         for (int i = 0; i < CASCADES; i++) {
@@ -142,6 +148,9 @@ final class ShadowMap {
     /** Places the cascades round the camera and picks the light. */
     void update(Camera camera) {
         float px = camera.position.x, py = camera.position.y, pz = camera.position.z;
+        eye[0] = px;
+        eye[1] = py;
+        eye[2] = pz;
         light = lightFor(px, py, pz);
         dir = light == SUN ? Atmosphere.SUN_DIR : OVERHEAD;
         // x = up × d, y = d × x.
@@ -163,7 +172,7 @@ final class ShadowMap {
             // The square's centre, snapped to whole texels in world space; the camera's offset from it.
             camX[i] = (float) (camAlongX - Math.floor(camAlongX / texel) * texel);
             camY[i] = (float) (camAlongY - Math.floor(camAlongY / texel) * texel);
-            reach[i] = light == SUN ? SUN_REACH - r : NEAR_REACH;
+            reach[i] = (light == SUN ? SUN_REACH : NEAR_REACH) - r;
             float hd = r + reach[i];
             float[] m = matrices[i].val;
             java.util.Arrays.fill(m, 0f);
@@ -250,6 +259,33 @@ final class ShadowMap {
         glActiveTexture(GL_TEXTURE0);
     }
 
+    /** The islands' shade for the world with this seed. */
+    void setIsles(long seed) {
+        if (isles != null) {
+            isles.dispose();
+        }
+        isles = new IslandShadeTexture(seed);
+    }
+
+    /** Whether the islands' shade is still being worked out. */
+    boolean waits() {
+        return isles != null && !isles.ready();
+    }
+
+    /** Binds it, and says whether it is there. */
+    boolean bindIsles(int unit) {
+        if (isles == null || !isles.ready()) {
+            return false;
+        }
+        isles.bind(unit);
+        return true;
+    }
+
+    /** Where the camera was at the last {@link #update}. */
+    float[] eye() {
+        return eye;
+    }
+
     /** A cascade's, for a program of someone else's. */
     float[] matrix(int i) {
         return matrices[i].val;
@@ -260,6 +296,9 @@ final class ShadowMap {
     }
 
     void dispose() {
+        if (isles != null) {
+            isles.dispose();
+        }
         glDeleteFramebuffers(framebuffer);
         glDeleteTextures(texture);
         shader.dispose();

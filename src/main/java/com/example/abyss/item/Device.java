@@ -5,20 +5,20 @@ import java.io.DataOutput;
 import java.io.IOException;
 
 /**
- * Something set up in the world that does its work there: a rope hanging down, half a door standing, a boulder nailed in the
+ * Something set up in the world that does its work there: a rope hanging down, a peg in the rock, half a door standing, a boulder nailed in the
  * air, a jar open, a keg with its fuse burning. It is there for everybody and saved with the world.
  */
 public final class Device {
 
-    public final Item item;
+    public Item item;
     public final double x;
     public final double y;
     public final double z;
     /** Radians. */
     public final float yaw;
-    /** The world's age when it was set up. */
+    /** The world's age when it was set up; for a coil of rope, how far behind it is what it is tied to. */
     public final double since;
-    /** What is particular to its kind: how far down a rope has got, how high a column of water stands, whether a keg has gone off. */
+    /** What is particular to its kind: how far down a rope has got, how high a column of water stands, whether a keg has gone off, whether a peg is in a wall (0), the ground (1) or overhead (-1). */
     public double extent;
 
     public Device(Item item, double x, double y, double z, float yaw, double since, double extent) {

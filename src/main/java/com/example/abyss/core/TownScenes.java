@@ -3,6 +3,7 @@ package com.example.abyss.core;
 import com.example.abyss.core.ViewCapture.View;
 import com.example.abyss.entity.Body;
 import com.example.abyss.entity.Player;
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.life.Folk;
@@ -11,6 +12,7 @@ import com.example.abyss.life.Person;
 import com.example.abyss.play.Play;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
+import com.example.abyss.world.gen.island.Buildings;
 import com.example.abyss.world.gen.island.Buildings.Store;
 import com.example.abyss.world.gen.island.TownMap.Building;
 import com.example.abyss.world.gen.island.TownMap.Fixture;
@@ -26,14 +28,16 @@ import java.util.Locale;
  * Sets up something that happens between the player and the town for a picture of it (views called meet-something): goes where it is
  * to be, does what a player would do, and lets the town go on until it has come to that. Each begins with a clean slate.
  */
-final class TownScenes {
+final class TownScenes implements Scenes {
 
     private static final float TICK = 1 / 60f;
 
     /** What there is, and when, in seconds of the first day. */
     static List<View> views() {
         List<View> out = new ArrayList<>();
-        for (String name : List.of("talk", "shop", "table", "chest", "thief", "hunted", "broken", "mending", "workers", "mended", "feared")) {
+        for (String name : List.of("talk", "shop", "table", "chest", "thief", "hunted", "broken", "mending", "workers", "mended", "feared", "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking",
+                "leader", "eating", "swallows", "store", "smuggler", "wares", "friend",
+                "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "fire", "arch")) {
             out.add(new View("meet-" + name, 0, 200, 0, 0, 0, ViewCapture.Kind.MEET, 700));
         }
         return out;
@@ -48,6 +52,7 @@ final class TownScenes {
     private Folk folk;
     /** The house that is broken, once it is. */
     private Building broken;
+    private boolean behind;
 
     TownScenes(World world, Air air, Player player, Play play, Powers powers, Life life) {
         this.world = world;
@@ -58,10 +63,19 @@ final class TownScenes {
         this.life = life;
     }
 
-    /** Where to look from while the place loads. */
-    View approach(View v) {
+    @Override
+    public boolean behind() {
+        return behind;
+    }
+
+    @Override
+    public View approach(View v) {
         folk = play.folk();
         folk.patient = true;
+        behind = switch (what(v)) {
+            case "limping", "falling", "made" -> true;
+            default -> false;
+        };
         if (broken == null) { // the broken house stays as it is from picture to picture
             air.setTime(v.time());
             air.setAge(v.time());
@@ -71,8 +85,14 @@ final class TownScenes {
             case "shop" -> life.whereIs("smith", 0, folk.time());
             case "thief", "hunted" -> life.whereIs("stallholder", 0, folk.time());
             case "feared" -> life.whereIs("merchant", 0, folk.time());
+            case "leader", "eating", "swallows" -> life.whereIs("leader", 0, folk.time());
+            case "store" -> life.whereIs("scribe", 0, folk.time());
+            case "smuggler", "wares" -> life.whereIs(Folk.SMUGGLER, 0, folk.time());
+            case "friend" -> life.whereIs(Folk.CONTACT, 0, folk.time());
             case "table" -> middle(table());
+            case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> play.relic();
             case "chest" -> middle(chest());
+            case "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "fire", "arch" -> folk.map().start();
             default -> {
                 Building b = house();
                 yield new double[]{b.x() + b.width() + 6, b.y() + 7, b.z() - 6};
@@ -114,10 +134,12 @@ final class TownScenes {
     }
 
     /** Once the place is there: what happens. Returns where to look at it from. */
-    View play(View v) {
+    @Override
+    public View play(View v) {
         play.close();
         play.own.hand = null;
-        play.own.health = 100;
+        play.own.injuries.clear();
+        play.alive();
         play.clean();
         pass(4.4); // whoever had to do with them goes back
         switch (what(v)) {
@@ -134,6 +156,77 @@ final class TownScenes {
                 play.choose(0);
                 pass(0.8);
                 return eyes(v, p.x(), p.y() + 1.35, p.z());
+            }
+            case "leader", "eating", "swallows" -> {
+                Person p = folk.near().stream().filter(Person::isLeader).findFirst().orElseThrow();
+                double c = Math.cos(p.yaw());
+                double s = Math.sin(p.yaw());
+                player.teleport(p.x() + c * 2.9 - s * 0.5, p.y() - 1, p.z() + s * 2.9 + c * 0.5);
+                pass(0.5);
+                aim(p.x(), p.y() + 1.6, p.z());
+                play.interact();
+                pass(0.8);
+                if (!what(v).equals("leader")) {
+                    Item relic = new Item(Kind.EMBER_HEART);
+                    play.own.bag.put(relic);
+                    play.sells(p, relic);
+                    pass(what(v).equals("eating") ? 2.1 : 5.2);
+                }
+                return eyes(v, p.x(), p.y() + 1.7, p.z());
+            }
+            case "store" -> {
+                Person p = by("scribe", 1.8);
+                play.interact();
+                play.own.bag.put(Item.coins(3000));
+                play.choose(1);
+                pass(0.8);
+                return eyes(v, p.x(), p.y() + 1.35, p.z());
+            }
+            case "smuggler", "wares", "friend" -> {
+                Person p = by(what(v).equals("friend") ? Folk.CONTACT : Folk.SMUGGLER, 2.1);
+                play.interact();
+                if (what(v).equals("wares")) {
+                    play.own.bag.put(new Item(Kind.BREATH_ANCHOR));
+                    play.choose(0);
+                }
+                pass(0.8);
+                return eyes(v, p.x(), p.y() + 1.2, p.z());
+            }
+            case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> {
+                return harmed(v);
+            }
+            case "house" -> {
+                return inHouse(v, 55, 13, 60, 46, 4);
+            }
+            case "begin" -> {
+                return inHouse(v, Buildings.BUNK[0], Buildings.BUNK[1], Buildings.LEDGER[0], Buildings.LEDGER[1], 5);
+            }
+            case "ledger" -> {
+                return inHouse(v, 56, 34.5, 55.5, 41, 5);
+            }
+            case "writing" -> {
+                inHouse(v, 56, 34.5, 55.5, 41, 5);
+                play.interact();
+                pass(0.62);
+                return inHouse(v, 56, 34.5, 55.5, 41, 5);
+            }
+            case "notices-town" -> {
+                return inHouse(v, 29, 20.5, 29, 10, 7);
+            }
+            case "notices-down" -> {
+                return inHouse(v, 84, 20.5, 84, 10, 7);
+            }
+            case "notices-gear" -> {
+                return inHouse(v, 94, 28.5, 104, 28.5, 7);
+            }
+            case "notices-arch" -> {
+                return inHouse(v, 78.5, 61, 78.5, 70, 7);
+            }
+            case "fire" -> {
+                return inHouse(v, 40, 26, 14, 44, 3);
+            }
+            case "arch" -> {
+                return inHouse(v, 55.5, 62, 55.5, 86, 7);
             }
             case "table" -> {
                 Fixture f = table();
@@ -222,6 +315,88 @@ final class TownScenes {
             }
             default -> throw new IllegalArgumentException("No scene called " + v.name());
         }
+    }
+
+    /** From one spot in the delvers' house to another: quarter blocks along its front, back, and up. */
+    private View inHouse(View v, double u, double z, double tu, double tz, double tup) {
+        Building b = folk.map().headquarters();
+        double[] at = b.at(u, z);
+        double[] to = b.at(tu, tz);
+        player.teleport(at[0], b.y() + 0.02, at[1]);
+        pass(0.4);
+        return eyes(v, to[0], b.y() + tup / 4, to[1]);
+    }
+
+    /** What can happen to their body, before the relic. */
+    private View harmed(View v) {
+        double[] r = play.relic();
+        double fx = Math.cos(r[3]);
+        double fz = Math.sin(r[3]);
+        player.teleport(r[0] + fx * 3.4, r[1] + 0.02, r[2] + fz * 3.4); // at the foot of its steps
+        pass(0.4);
+        Injuries own = play.own.injuries;
+        switch (what(v)) {
+            case "hurt" -> {
+                own.harm(Injuries.Part.HEAD, 1);
+                own.harm(Injuries.Part.LEFT_ARM, 2);
+                own.harm(Injuries.Part.RIGHT_LEG, 2);
+                own.bind(Injuries.Part.RIGHT_LEG);
+                own.harm(Injuries.Part.LEFT_LEG, 1);
+                play.own.bag.put(new Item(Kind.DRESSING));
+                play.layOut();
+                pass(0.2);
+            }
+            case "limping" -> {
+                own.harm(Injuries.Part.LEFT_ARM, 2);
+                own.harm(Injuries.Part.RIGHT_LEG, 2);
+                own.bind(Injuries.Part.RIGHT_LEG);
+                own.harm(Injuries.Part.BODY, 2);
+            }
+            case "heat" -> play.feels(0.75f, 0);
+            case "cracked" -> own.harm(Injuries.Part.HEAD, 2);
+            case "relic" -> {
+            }
+            case "body", "taking" -> {
+                dies();
+                pass(4);
+                play.wake();
+                pass(7);
+                double[] b = play.fallen(0);
+                stand(b[0], b[1], b[2], 2.6, 0.5);
+                pass(0.4);
+                View w = eyes(v, b[0], b[1] + 0.2, b[2]);
+                if (what(v).equals("taking")) {
+                    play.interact();
+                    pass(0.4);
+                }
+                return w;
+            }
+            case "falling" -> {
+                dies();
+                pass(0.45);
+            }
+            case "waking", "made" -> {
+                dies();
+                for (int y : new int[]{-300, -1100, -2300, -3100, -4700}) {
+                    play.own.been(y);
+                }
+                play.lies(420, -4650, 1300);
+                pass(4.6);
+                if (what(v).equals("made")) {
+                    play.wake();
+                    pass(2.9);
+                    return new View(v.name(), (float) player.x, (float) player.y, (float) player.z, (float) Math.toDegrees(r[3]) + 150, -6, v.kind(), v.time());
+                }
+            }
+            default -> throw new IllegalArgumentException(v.name());
+        }
+        return eyes(v, r[0], r[1] + 1.3, r[2]);
+    }
+
+    private void dies() {
+        play.own.bag.put(new Item(Kind.LAMP));
+        play.own.hand = new Item(Kind.JOINT_PICK);
+        play.dies();
     }
 
     private void pass(double seconds) {
