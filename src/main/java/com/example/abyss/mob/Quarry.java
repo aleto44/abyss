@@ -12,6 +12,11 @@ public interface Quarry {
 
     double z();
 
+    /** How tall they are now, in blocks: less when they crouch. */
+    default double height() {
+        return 1.8;
+    }
+
     /** Which way their eyes go: radians, 0 along +x, and up. */
     double yaw();
 

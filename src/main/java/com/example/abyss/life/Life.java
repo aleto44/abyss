@@ -57,7 +57,7 @@ public final class Life {
     private volatile RuntimeException failed;
 
     /** What the thread makes. */
-    private record Made(List<Person> people, Wild wild, List<String> lost, Piles piles, TownMap map, Map<TownMap.Building, List<TownLamps.Up>> up, Map<TownMap.Flame, double[]> rounds) {
+    private record Made(List<Person> people, Wild wild, List<String> lost, Piles piles, TownMap map, Map<TownMap.Building, List<TownLamps.Up>> up, Map<TownMap.Flame, double[]> rounds, Doors doors) {
     }
 
     private Folk folk;
@@ -102,8 +102,12 @@ public final class Life {
                 }
             }
             movers.addAll(all);
+            Doors doors = new Doors(cast.map);
+            doors.all().getFirst().now(0, at);
+            at.model.mesh();
+            movers.addAll(doors.all());
             List<Person> people = List.copyOf(cast.people);
-            made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map, cast.up, cast.rounds);
+            made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map, cast.up, cast.rounds, doors);
         } catch (RuntimeException e) {
             failed = e;
         }
@@ -145,7 +149,7 @@ public final class Life {
     /** The people as they answer to what is done to them, in the world they live in; null until everybody is there. Always the same one. */
     public Folk folk(World world) {
         if (folk == null && ready()) {
-            folk = new Folk(world, made.people, made.piles, made.map, seed, clock);
+            folk = new Folk(world, made.people, made.piles, made.map, seed, clock, made.doors);
         }
         return folk;
     }
@@ -214,7 +218,11 @@ public final class Life {
         days = t;
         for (Mover m : movers) {
             pose.tilt = 0;
-            m.now(t, pose);
+            if (m instanceof Doors.Door d) {
+                d.between(alpha, pose);
+            } else {
+                m.now(t, pose);
+            }
             if (pose.gone) {
                 continue;
             }

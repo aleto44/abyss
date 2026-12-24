@@ -10,6 +10,7 @@ import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.play.Town;
 import com.example.abyss.sound.Sound;
 import com.example.abyss.sound.Soundscape;
 import com.example.abyss.world.air.Air;
@@ -65,6 +66,17 @@ final class GameCommands {
                 (args, out) -> teleport(game, args, out),
                 before -> before.isEmpty() ? layerWords() : List.of());
 
+        commands.add("calm", List.of("forgive"), "/calm", "The town forgets all you did: nobody is afraid of you or after you, and somebody comes for each who died.",
+                (args, out) -> {
+                    Town town = game.hands().play.town();
+                    if (town == null) {
+                        throw new UsageException("The town isn't there yet.");
+                    }
+                    int came = town.calm();
+                    out.info("The town has forgotten what you did." + (came == 0 ? "" : came == 1 ? " Somebody has come for the one who died." : " Others have come for the " + came + " who died."));
+                },
+                before -> List.of());
+
         commands.add("layers", "/layers", "Lists the layers, their depths, and which one you are in.",
                 (args, out) -> {
                     Layer here = Layer.forY((int) Math.floor(game.player().y));
@@ -102,7 +114,7 @@ final class GameCommands {
                 }, before -> before.isEmpty() ? List.of("on", "off") : List.of());
 
         commands.add("speed", List.of("flyspeed"), "/speed [blocks per second]",
-                "Shows or sets how fast you fly (mouse wheel while flying); Shift goes about four times as fast, up to 5,000.",
+                "Shows or sets how fast you fly (Alt and the mouse wheel while flying); Shift goes about four times as fast, up to 5,000.",
                 (args, out) -> {
                     Player p = game.player();
                     if (!args.isEmpty()) {

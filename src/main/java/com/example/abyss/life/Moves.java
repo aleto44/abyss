@@ -228,6 +228,43 @@ final class Moves {
         p.pack = 0.5f;
     }
 
+    /**
+     * Over the shoulder and up again, tucked in. Only how they hold themselves: {@link Actor} turns them over.
+     *
+     * @param through  0 to 1
+     * @param stumbles down onto their hands instead, and up from there
+     */
+    static void roll(Pose p, float through, boolean stumbles) {
+        float down = Pose.ramp(through, 0, 0.16f) * (1 - Pose.ramp(through, 0.72f, 1));
+        if (stumbles) {
+            float reel = Pose.sin(through * 9) * down;
+            p.drop = 15 * down;
+            p.bend = 0.95f * down;
+            p.nod = -0.35f * down;
+            p.lean = 0.16f * reel;
+            p.swayZ = 3 * down;
+            Pose.set(p.left, 8, 38 - 5 * down, 4 + 15 * down);
+            Pose.set(p.right, -8, 38 - 7 * down, 4 + 13 * down);
+            Pose.set(p.footL, 3.6f, 3, 2 + 5 * reel);
+            Pose.set(p.footR, -3.6f, 3, -5 * down - 5 * reel);
+            return;
+        }
+        p.drop = 14 * down;
+        p.bend = 1.35f * down;
+        p.nod = 0.75f * down;
+        p.lean = 0.12f * down;
+        // The hands go to the ground before them, then round their shins.
+        Pose.set(p.left, 6 + 2 * down, 32, 6 + 9 * down);
+        Pose.set(p.right, -6 - 2 * down, 32, 6 + 9 * down);
+        Pose.set(p.footL, 3, 3 + 4 * down, 5 * down);
+        Pose.set(p.footR, -3, 3 + 4 * down, 3 * down);
+        p.freeL = p.freeR = down;
+        p.toeL = p.toeR = 0.4f * down;
+        p.kneeL = p.kneeR = 0.25f * down;
+        p.hem = 0.3f * down;
+        p.pack = -0.5f * down;
+    }
+
     /** How far apart the holds are that a hand takes on a rope, and on a wall, in blocks; and how much of the time it has hold of one. */
     static final float ROPE = 1.65f;
     static final float WALL = 1f;

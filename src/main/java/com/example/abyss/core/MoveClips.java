@@ -19,7 +19,7 @@ import java.util.Optional;
  */
 final class MoveClips {
 
-    static final List<String> NAMES = List.of("move-walk", "move-jump", "move-climb", "move-fly", "move-land", "move-swim");
+    static final List<String> NAMES = List.of("move-walk", "move-jump", "move-climb", "move-fly", "move-land", "move-swim", "move-roll");
 
     /** Round here, on the meadow by the shaft's lip, the levellest way for so many blocks is looked for. */
     private static final int X = -440;
@@ -77,6 +77,11 @@ final class MoveClips {
                     Step.stand(0.4f).up(), walk(0.5, 0), walk(0.7, 0).down(), Step.stand(1),
                     Step.stand(0.4f).up(), walk(0.5, 0), new Step(0.05f, 1, 0, false, false, 0).flies(false), walk(1.6, 0), Step.stand(1)),
                     X, Y, Z, 0, 0, 1).filmed(75, -6, 4.6f, 0);
+            case "move-roll" -> Clip.at(name, List.of(
+                    // Crouching and going on like that; a roll from standing, one out of a hop and a run; and three in a row, the last a stumble.
+                    Step.stand(0.6f), Step.stand(1).down(), walk(1.6, 0).down(), Step.stand(0.8f), go(1.2, 0, 0).rolls(), Step.stand(0.6f),
+                    walk(0.6, 0), jump(0.1, 1, false), walk(0.1, 0), walk(1.6, 0).rolls(), run(0.7, 0), run(0.7, 0).rolls(), run(0.7, 0).rolls(), run(1.3, 0).rolls(), Step.stand(1)),
+                    X, Y, Z, 30, 0, 1).filmed(80, -8, 4.2f, 0);
             case "move-swim" -> {
                 TownMap map = TownMap.of(AbyssGame.SEED);
                 double dx = map.site.mooring().x() - map.site.quay().x();

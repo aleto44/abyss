@@ -51,10 +51,10 @@ final class ClipRecorder {
      * and the power they use as it begins, or null.
      */
     record Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn, float tilt,
-                Powers.Power use, boolean descend, Boolean fly) {
+                Powers.Power use, boolean descend, Boolean fly, boolean roll) {
 
         Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn, float tilt, Powers.Power use) {
-            this(seconds, forward, strafe, jump, sprint, turn, tilt, use, false, null);
+            this(seconds, forward, strafe, jump, sprint, turn, tilt, use, false, null, false);
         }
 
         Step(float seconds, float forward, float strafe, boolean jump, boolean sprint, float turn) {
@@ -87,19 +87,24 @@ final class ClipRecorder {
 
         /** The same with the key held that takes them up, or down; turning so many degrees a second; and beginning or ending to fly. */
         Step up() {
-            return new Step(seconds, forward, strafe, true, sprint, turn, tilt, use, false, fly);
+            return new Step(seconds, forward, strafe, true, sprint, turn, tilt, use, false, fly, roll);
         }
 
         Step down() {
-            return new Step(seconds, forward, strafe, false, sprint, turn, tilt, use, true, fly);
+            return new Step(seconds, forward, strafe, false, sprint, turn, tilt, use, true, fly, roll);
+        }
+
+        /** The same, beginning with a roll. */
+        Step rolls() {
+            return new Step(seconds, forward, strafe, jump, sprint, turn, tilt, use, descend, fly, true);
         }
 
         Step turns(float by) {
-            return new Step(seconds, forward, strafe, jump, sprint, by, tilt, use, descend, fly);
+            return new Step(seconds, forward, strafe, jump, sprint, by, tilt, use, descend, fly, roll);
         }
 
         Step flies(boolean on) {
-            return new Step(seconds, forward, strafe, jump, sprint, turn, tilt, use, descend, on);
+            return new Step(seconds, forward, strafe, jump, sprint, turn, tilt, use, descend, on, roll);
         }
     }
 
@@ -408,6 +413,7 @@ final class ClipRecorder {
         for (Step step : clip.script) {
             if (t < step.seconds) {
                 use = step != current ? step.use : use;
+                input.roll = step.roll && step != current;
                 current = step;
                 input.forward = step.forward;
                 input.strafe = step.strafe;

@@ -140,6 +140,26 @@ public final class TownMap {
         }
     }
 
+    /** How wide and how high a door is, in quarter blocks. */
+    public static final int DOOR_WIDE = 5;
+    public static final int DOOR_HIGH = 10;
+
+    /**
+     * A door: where it is hinged, at the inner edge of the wall and level with the floor; the way from there along the wall to its other edge, and
+     * the way out of the house, each of length 1; and whether people come there to buy or to work, not to live.
+     */
+    public record Door(Building in, double x, double y, double z, double alongX, double alongZ, double outX, double outZ, boolean trade) {
+    }
+
+    private static Door door(Building b, int[] at) {
+        double[] hinge = b.at(at[0] + 3, at[1] + 2);
+        double[] edge = b.at(at[0] - 2, at[1] + 2);
+        double[] outside = b.at(at[0] + 3, at[1] - 2);
+        double wide = DOOR_WIDE / 4.0;
+        return new Door(b, hinge[0], b.y, hinge[1], (edge[0] - hinge[0]) / wide, (edge[1] - hinge[1]) / wide, outside[0] - hinge[0], outside[1] - hinge[1],
+                !b.kind.home() && b.kind != Kind.HEADQUARTERS && b.kind != Kind.LODGE && b.kind != Kind.LIGHTHOUSE);
+    }
+
     /** A bed: the middle of it, at the top of what one lies on, and which way the head is from the feet. */
     public record Bed(Building in, double x, double y, double z, double yaw) {
     }
@@ -277,6 +297,7 @@ public final class TownMap {
     public final List<Fixture> fixtures;
     /** All that burns in the town, the port and between, or could. */
     public final List<Flame> flames;
+    public final List<Door> doors;
     public final List<Bed> beds;
     public final List<Seat> seats;
     /** Where eyes have opened in the leader's body behind the hall: x, y and z of each. */
@@ -299,6 +320,7 @@ public final class TownMap {
         List<double[]> opened = new ArrayList<>();
         List<Flame> burning = new ArrayList<>();
         List<Bed> lie = new ArrayList<>();
+        List<Door> hung = new ArrayList<>();
         List<Seat> sit = new ArrayList<>();
         for (int k = 0; k < 2; k++) {
             for (Site s : t.grounds().get(k).sites) {
@@ -306,6 +328,7 @@ public final class TownMap {
                 Building b = new Building(p.kind(), p.age(), p.x(), s.floor() + 1, p.z(), p.width(), p.depth(), p.faceX(), p.faceZ(), s.mirrored(), k == 1);
                 all.add(b);
                 s.model().flames.forEach(f -> burning.add(flame(b, f)));
+                s.model().doors.forEach(d -> hung.add(door(b, d)));
                 furnish(lie, sit, b, s.model());
                 for (Model.Stored m : s.model().stored) {
                     double[] a = b.at(m.x0(), m.z0());
@@ -341,6 +364,7 @@ public final class TownMap {
         }
         flames = List.copyOf(burning);
         beds = List.copyOf(lie);
+        doors = List.copyOf(hung);
         seats = List.copyOf(sit);
         liftPaths = lifts.stream().map(l -> way(l.road)).toList();
         rope = t.ropeway().line == null ? null : new Rope(t.ropeway().line);

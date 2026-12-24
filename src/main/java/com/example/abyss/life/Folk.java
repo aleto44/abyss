@@ -84,6 +84,7 @@ public final class Folk {
     final List<Person> people;
     final Piles piles;
     final TownMap map;
+    private final Walks.Now stands;
     private final Walks now;
     private final Ways ways;
     private final Repairs repairs;
@@ -106,6 +107,10 @@ public final class Folk {
     private int ticks;
     private int searches;
     private final Clock clock;
+    public final Doors doors;
+    /** The doors that players built, once there are players. */
+    private Gates gates;
+    private final Timeline.Moment soon = new Timeline.Moment();
 
     /** The time everybody's day goes by, at the simulation's last tick. */
     public double days(com.example.abyss.world.air.Air air) {
@@ -115,15 +120,23 @@ public final class Folk {
     /** How far between the last tick and this one things are drawn. */
     float alpha = 1;
 
-    Folk(World world, List<Person> people, Piles piles, TownMap map, long seed, Clock clock) {
+    Folk(World world, List<Person> people, Piles piles, TownMap map, long seed, Clock clock, Doors doors) {
         this.clock = clock;
+        this.doors = doors;
         this.world = world;
         this.people = people;
         this.piles = piles;
         this.map = map;
-        now = new Walks(new Walks.Now(world)).round(map);
+        stands = new Walks.Now(world);
+        now = new Walks(stands).round(map);
         ways = new Ways(seed, map);
         repairs = new Repairs(this, world, map, seed);
+    }
+
+    /** Whoever walks opens these too. */
+    public void gates(Gates g) {
+        gates = g;
+        stands.gates = g;
     }
 
     List<Visitor> visitors() {
@@ -376,6 +389,12 @@ public final class Folk {
             Person p = near.get(i);
             if (!p.off()) {
                 place(p);
+                if (p.walking && gates != null && gates.near(p.x, p.z)) {
+                    for (double on = 0.1; on < Gates.REACH / 1.5; on += 0.1) {
+                        p.doings.at(t - p.late + on, soon);
+                        gates.ahead(p.x, p.y, p.z, soon.x, soon.y, soon.z, 1);
+                    }
+                }
             }
             if (p.talk != null && (p.dead() || away(p, p.talk) > 4.5 || p.talk.down())) {
                 hush(p);
@@ -385,6 +404,10 @@ public final class Folk {
             for (Person p : List.copyOf(off)) {
                 step(p, dt);
             }
+        }
+        doors.tick(world, near, visitors, clock.hour(t), dt);
+        if (gates != null) {
+            gates.tick(near, visitors, dt);
         }
         if (ticks % 20 == 0) {
             watch();
@@ -609,7 +632,7 @@ public final class Folk {
         if (d > 2.5 && Math.abs(Math.IEEEremainder(Math.atan2(dz, dx) - yaw, 2 * Math.PI)) > 1.75) {
             return false;
         }
-        return clear(w.x, w.y + 1.6, w.z, v.x(), v.y() + 1.1, v.z());
+        return clear(w.x, w.y + 1.6, w.z, v.x(), v.y() + 0.61 * v.height(), v.z());
     }
 
     /** Whether nothing one can't see through is between two points. */
@@ -623,10 +646,14 @@ public final class Folk {
                 return false;
             }
         }
-        return true;
+        return !doors.between(x, y, z, toX, toY, toZ);
     }
 
     private int cube(double x, double y, double z) {
+        return cube(world, x, y, z);
+    }
+
+    static int cube(World world, double x, double y, double z) {
         int qx = (int) Math.floor(x * 4);
         int qy = (int) Math.floor(y * 4);
         int qz = (int) Math.floor(z * 4);
@@ -869,6 +896,23 @@ public final class Folk {
         }
     }
 
+    /**
+     * Nothing has happened: nobody has anything against somebody any more or remembers it, and there is somebody in the place of everyone who died.
+     *
+     * @return how many of those there were
+     */
+    public int peace(Visitor v) {
+        forget(v);
+        int n = 0;
+        for (Person p : people) {
+            if (p.dead()) {
+                newcomer(p);
+                n++;
+            }
+        }
+        return n;
+    }
+
     // ------------------------------------------------------------------ blows
 
     /**
@@ -1069,7 +1113,7 @@ public final class Folk {
 
     private boolean solid(int qx, int qy, int qz) {
         int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
-        return id == World.UNLOADED || VoxelType.isSolid(id);
+        return id == World.UNLOADED || VoxelType.isSolid(id) && (gates == null || !gates.gives(qx, qy, qz, false));
     }
 
     /** Falls where nothing holds them up. False once it is too far to be anybody's any more. */
@@ -1104,6 +1148,12 @@ public final class Folk {
         if (d < 0.05) {
             return true;
         }
+        for (double on = 0.1; on < Math.min(d, Gates.REACH) && gates != null && gates.near(s.x, s.z); on += 0.1) {
+            if (gates.ahead(s.x, s.y, s.z, s.x + dx / d * on, s.y, s.z + dz / d * on, on)) {
+                s.turn(Math.atan2(dz, dx), dt * 10);
+                return true; // until it is open
+            }
+        }
         double go = Math.min(d, speed * dt);
         double ux = dx / d;
         double uz = dz / d;
@@ -1125,6 +1175,13 @@ public final class Folk {
             return true;
         }
         double[] a = new double[4];
+        for (double on = 0.1; on < Gates.REACH && gates != null && gates.near(s.x, s.z); on += 0.1) {
+            s.way.point(s.along + on, a);
+            if (gates.ahead(s.x, s.y, s.z, a[0], a[1], a[2], on)) {
+                s.turn(a[3], dt * 9);
+                return false;
+            }
+        }
         s.along += speed * dt;
         s.way.point(s.along, a);
         double y = foot(a[0], a[1], a[2]);
@@ -1310,7 +1367,8 @@ public final class Folk {
         }
         double fast = !guard ? 4.8 : new double[]{5.3, 5.9, 7.6}[p.guard()];
         boolean level = Math.abs(v.y() - s.y) < 1.7;
-        if (d < REACH && level && t - s.seen < 1) {
+        boolean open = d < REACH + 0.5 && clear(s.x, s.y + 1.1, s.z, v.x(), v.y() + 0.6 * v.height(), v.z()); // nobody is caught or hit through a door
+        if (d < REACH && level && open && t - s.seen < 1) {
             face(s, v, dt);
             s.way = null;
             if (s.mode == Mode.CATCH) {
@@ -1339,7 +1397,7 @@ public final class Folk {
         }
         if (!s.landed && s.stance.blow > 0.42f) {
             s.landed = true;
-            if (d < REACH + 0.5 && level) {
+            if (d < REACH + 0.5 && level && open) {
                 v.hurt(guard ? Numbers.GUARD_HARM[p.guard()] : Numbers.harm(s.weapon) * 0.5f, s.x, s.z, p);
             }
         }
@@ -1386,12 +1444,12 @@ public final class Folk {
                 a.y += a.vy * q;
                 a.z += a.vz * q;
                 for (Visitor v : visitors) {
-                    if (Math.hypot(a.x - v.x(), a.z - v.z()) < 0.42 && a.y > v.y() && a.y < v.y() + 1.85) {
+                    if (Math.hypot(a.x - v.x(), a.z - v.z()) < 0.42 && a.y > v.y() && a.y < v.y() + v.height() + 0.05 && !v.untouchable()) {
                         v.hurt(a.harm, a.x - a.vx, a.z - a.vz, a.by);
                         over = true;
                     }
                 }
-                int id = cube(a.x, a.y, a.z);
+                int id = doors.between(a.x - a.vx * q, a.y - a.vy * q, a.z - a.vz * q, a.x, a.y, a.z) ? VoxelType.TIMBER.id() : cube(a.x, a.y, a.z);
                 if (!over && id != World.UNLOADED && VoxelType.isSolid(id)) {
                     litter.drop(new Item(Kind.ARROW), a.x - a.vx * q * 2, a.y - a.vy * q * 2, a.z - a.vz * q * 2);
                     over = true;

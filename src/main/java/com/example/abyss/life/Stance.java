@@ -6,8 +6,8 @@ import com.example.abyss.item.Kind;
 /** What somebody is at who follows no timetable: the player, or a townsman who has been startled out of theirs. */
 public final class Stance {
 
-    /** On foot, or how else they hold on or hold themselves: hanging from something overhead, and flying, last. */
-    public enum Way {FOOT, AIR, CLIMB, CLING, GLIDE, SWIM, YIELD, COWER, HANG, FLY}
+    /** On foot, or how else they hold on or hold themselves: hanging from something overhead, and flying, last but for rolling on the ground. */
+    public enum Way {FOOT, AIR, CLIMB, CLING, GLIDE, SWIM, YIELD, COWER, HANG, FLY, ROLL}
 
     public Way way = Way.FOOT;
     /** Radians, 0 along +x. */
@@ -46,6 +46,11 @@ public final class Stance {
     public final float[] toRight = new float[3];
     /** What they do while they stand, or null. */
     Actor.Doing doing;
+    /** How far crouched, from 0 to 1. */
+    public float low;
+    /** How far through a roll, 0 to 1; -1 for none. And whether it is a stumble: they go down on all fours and don't get over. */
+    public float rolled = -1;
+    public boolean stumbles;
     /** How far fallen over, from 0 to 1. */
     public float fallen;
     /** How much they limp on the left leg, and on the right; 0 to 1. */

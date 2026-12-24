@@ -45,6 +45,7 @@ the placeholder plays.
 | `dig-…`, `place-…`, `strike` | a block broken, put down, or struck and held |
 | `town-murmur` | the more people within 45 blocks, from the middle of them |
 | `town-step`, `town-voice`, `town-hammer`, `town-saw`, `town-chop`, `town-scrape`, `town-dig` | people at their work within 90 blocks, at the moment the arm or foot comes down |
+| `door-opens`, `door-shuts` | a door, the town's or one a player built |
 | `bellows`, `windlass`, `cart`, `ropeway`, `lift`, `capstan`, `ship` | each while it moves, from where it is; `lift-stop` when a car comes to rest |
 | `harbour` | from the quay |
 | `town-bell` | the hall's and the harbour office's, at 6 and at 18: the day's work and the night's |
