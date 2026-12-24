@@ -277,6 +277,41 @@ public final class Numbers {
     /** Seconds until they have cooled down all the way, and until they have all their air back. */
     public static final float HEAT_FADES = 25;
     public static final float AIR_BACK = 6;
+    // Cold: how cold a place is goes from 0 to 1, and that is how cold a body gets there. It never kills.
+    /** How cold it is in the thick of the Cloud Floor's deck; in the Throat at night while the in-breath blows hardest; and what wind, in blocks a second, chills somebody soaked as much as can be. */
+    public static final float DECK_COLD = 0.85f;
+    public static final float THROAT_COLD = 0.8f;
+    public static final float WIND_CHILLS = 6.5f;
+    /** Seconds until a body is as cold as the coldest place, and until it is warm again in still air; by a fire a third of that. */
+    public static final float COLD_COMES = 80;
+    public static final float COLD_GOES = 60;
+    /** What keeps the cold off, of all there can be: a fire they stand by, a torch in the hand, a closed room of their own, and the sun. */
+    public static final float FIRE_WARMS = 1.1f;
+    public static final float TORCH_WARMS = 0.2f;
+    public static final float HOME_WARMS = 0.8f;
+    public static final float SUN_WARMS = 0.35f;
+    /** How wet the deck's fog makes somebody at most, and in how many seconds; and how long somebody soaked takes to dry in still air. */
+    public static final float FOG_WETS = 0.4f;
+    public static final float FOG_SOAKS = 240;
+    public static final float DRIES = 260;
+    /** From how cold on hands tremble, and teeth chatter; and how much slower everything goes at the coldest. */
+    public static final float SHAKES = 0.3f;
+    public static final float CHATTERS = 0.55f;
+    public static final float COLD_SLOWS = 0.35f;
+    /** How many times as long, on top of the usual, the coldest legs take to get going and to turn. */
+    public static final float COLD_STIFFENS = 3;
+
+    /**
+     * How much of the cold something that is worn keeps off, 0 to 1, dry; and what of that is left when it is soaked, below 0 for what is colder
+     * wet than nothing. Whatever else warms belongs here (a quilted coat, {@code docs/game/fighting.md}).
+     */
+    public static float warms(Kind worn, float wet) {
+        return switch (worn) {
+            case GREATCOAT -> 0.75f - 0.55f * wet * wet; // wool: fog hardly matters to it, and soaked it still does a little
+            default -> 0;
+        };
+    }
+
     /** Seconds until a knock is forgotten that hurt nothing. */
     public static final float KNOCK = 90;
     /** Seconds they can run or climb with a hurt body, and with a broken one; and until they have their breath back. */
@@ -285,6 +320,13 @@ public final class Numbers {
     public static final float BREATH_BACK = 7;
     /** Seconds of rest that take every part from broken to hurt, or from hurt to fine. */
     public static final float REST = 60;
+    /** Seconds until a part that Mending Thread is wound round is whole, whatever was wrong with it. */
+    public static final float THREAD_SEWS = 50;
+    /** Seconds Mending Hands take to make somebody else's part from broken hurt, or from hurt fine; and how many times as long on their own body. */
+    public static final float HANDS_HEAL = 90;
+    public static final float HANDS_OWN = 2;
+    /** What a splint takes out of the pouch: wood, stone, fibre and metal. Two sticks, and what holds them. */
+    public static final int[] SPLINT = {6, 0, 4, 0};
     /** How strong the green in a closed room is: of a lamp. */
     public static final float HOME_GLOWS = 0.27f;
     /** Seconds the same takes Heartwood, grown in all the way, in the shaft's light. */

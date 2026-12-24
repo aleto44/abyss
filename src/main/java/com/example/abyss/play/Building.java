@@ -62,8 +62,19 @@ public final class Building {
         this.play = play;
     }
 
+    /** What the wheel is at, or null for a splint, which isn't built but made ({@link #splints}). */
     Work.Sort sort() {
-        return SORTS[nr];
+        return splints() ? null : SORTS[nr];
+    }
+
+    /** Whether the wheel is at the splint, after all that is built. */
+    boolean splints() {
+        return nr == SORTS.length;
+    }
+
+    static String label(int nr) {
+        int n = Math.floorMod(nr, SORTS.length + 1);
+        return n == SORTS.length ? "Splint" : SORTS[n].label;
     }
 
     Pouch pouch() {
@@ -91,7 +102,7 @@ public final class Building {
     }
 
     void cycle(int step) {
-        nr = Math.floorMod(nr + step, SORTS.length);
+        nr = Math.floorMod(nr + step, SORTS.length + 1);
         cancel();
     }
 
@@ -143,6 +154,13 @@ public final class Building {
         ghost = null;
         open = null;
         not = "";
+        if (splints()) {
+            seen = null;
+            falls = List.of();
+            Stuff lacks = pouch().lacks(com.example.abyss.item.Numbers.SPLINT);
+            not = lacks == null ? "" : "You need more " + lacks.label + ".";
+            return;
+        }
         switch (sort()) {
             case BEAM -> beam(l, x, y, z, dx, dy, dz);
             case PLANKS, WOVEN, STONES -> {
@@ -318,6 +336,10 @@ public final class Building {
 
     /** The right button: begins something where they look, or builds what is shown. */
     void build() {
+        if (splints()) {
+            play.makesSplint();
+            return;
+        }
         if (from == null && (sort() == Work.Sort.BEAM || sort().opens() || sort().climbs())) {
             if (at == null) {
                 play.say(not);

@@ -358,6 +358,8 @@ public final class Journal {
             case SKIPSTONE -> "Seven skips. Each hits harder.";
             case BONE_OF_CONTENTION -> "They fight over it. Each falls for it once.";
             case SWALLOWED_THUNDER -> "Swallows a blast. Gives it back. Everything hears.";
+            case MENDING_THREAD -> "Mends one hurt part. Once.";
+            case MENDING_HANDS -> "Hold a hurt part. Keep still.";
             case QUILLS -> "What hits you gets them. Rattle when you run.";
             case CURTAIN_PELT -> "Sells.";
             case STUMP_FEATHER -> "Under the boots: no steps to hear.";

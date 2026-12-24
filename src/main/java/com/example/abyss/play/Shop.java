@@ -82,6 +82,8 @@ final class Shop {
         List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, TORCH, TORCH, TORCH, FLARE, COIL, COIL, COIL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
         all.add(FINERY[(int) Math.floorMod(day + 1, FINERY.length)]);
         all.add(BLOOD_RELIC);
+        all.add(MENDING_THREAD); // they buy every spool that comes up, and sell them on
+        all.add(MENDING_THREAD);
         for (int found = 0; found < 3; ) {
             Kind k = Fill.artifact(r, found);
             if (!all.contains(k)) {

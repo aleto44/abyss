@@ -84,8 +84,12 @@ public final class Place {
         }
     }
 
-    /** A flame that burns there, in a place that is kept: how far it lights, in blocks. */
-    public record Lit(double x, double y, double z, double far) {
+    /**
+     * A flame that burns there, in a place that is kept: how far it lights, in blocks.
+     *
+     * @param fire whether one gets warm by it, and it isn't only a lamp
+     */
+    public record Lit(double x, double y, double z, double far, boolean fire) {
     }
 
     /**

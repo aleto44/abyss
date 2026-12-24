@@ -150,9 +150,18 @@ final class Work {
 
     /** A flame at a spot of a frame lights so many blocks round it, if anybody is there to feed it. */
     void lit(Pen p, double x, double y, double z, double far) {
+        lit(p, x, y, z, far, false);
+    }
+
+    /** The same, of a fire one gets warm by. */
+    void fire(Pen p, double x, double y, double z, double far) {
+        lit(p, x, y, z, far, true);
+    }
+
+    private void lit(Pen p, double x, double y, double z, double far, boolean fire) {
         if (story.kept()) {
             double[] m = p.world(x, y, z);
-            lit.add(new Lit(m[0], m[1], m[2], far));
+            lit.add(new Lit(m[0], m[1], m[2], far, fire));
         }
     }
 

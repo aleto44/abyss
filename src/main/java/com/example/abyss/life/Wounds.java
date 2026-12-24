@@ -117,6 +117,38 @@ final class Wounds {
         }
     }
 
+    /** Mending Thread wound round a part, pale with a strand of gold in it; it sinks in as it sews, until there is none. */
+    static void thread(Sculpt q, int[] left) {
+        for (Part p : Part.values()) {
+            int n = left[p.ordinal()];
+            if (n == 0) {
+                continue;
+            }
+            float s = p == Part.LEFT_ARM || p == Part.LEFT_LEG ? 1 : -1;
+            switch (p) {
+                case HEAD -> q.on(NECK).put(Sculpt.egg(0, 52.3f, 0.1f, 5.3f, 6.1f, 5.6f).shell(0.55f).where(wound(0, 0.1f, n)), STRANDS);
+                case BODY -> q.on(WAIST).put(Sculpt.egg(0, 37, 0.2f, 7.6f, 9.2f, 5.4f).shell(0.55f).where((x, y, z) -> y > 32 && y < 41 && wound(0, 0.2f, n).at(x, y, z)), STRANDS);
+                case LEFT_ARM, RIGHT_ARM -> q.on(s > 0 ? ELBOW_L : ELBOW_R).put(rod(s * 8.65f, 33.4f, 0.5f, s * 9.1f, 27, 1.4f, 2.7f, 2.4f).where(wound(s * 8.9f, 1, n)), STRANDS);
+                case LEFT_LEG, RIGHT_LEG -> q.on(s > 0 ? KNEE_L : KNEE_R).put(rod(s * 3.45f, 14.4f, 0.8f, s * 3.5f, 6.4f, 0.3f, 3.2f, 3).where(wound(s * 3.5f, 0.5f, n)), STRANDS);
+            }
+        }
+    }
+
+    /** Turn upon turn about an axis upright through a point, a gap between each and the next; the fewer quarters are left the more of it is gone. */
+    private static Sculpt.Where wound(float cx, float cz, int quarters) {
+        return (x, y, z) -> {
+            float turn = (float) (Math.atan2(z - cz, x - cx) / (2 * Math.PI));
+            float along = y * 0.52f + turn + noise(x * 0.4f, y * 0.4f, z * 0.4f) * 0.35f;
+            return along - Math.floor(along) < 0.56f && noise(x * 0.33f + 9, y * 0.33f, z * 0.33f) < 0.32f + 0.17f * quarters;
+        };
+    }
+
+    private static final int THREAD = 0xefe3bd, THREAD2 = 0xcdb988, MEND = glow(0xe8b45c, 0.2f);
+    private static final Paint STRANDS = (x, y, z) -> {
+        int row = Math.floorMod((int) Math.floor(y * 0.52f + Math.atan2(z, x) / (2 * Math.PI)), 4);
+        return row == 0 ? MEND : row == 2 ? THREAD2 : THREAD;
+    };
+
     /** How bad each part is, for {@link #over}. */
     static int[] levels(Injuries i) {
         int[] out = new int[Part.values().length];

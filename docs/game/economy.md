@@ -53,7 +53,7 @@ Since 2026-12-23. Every number is in `item/Numbers`, and none of them is decided
 - **Something new to him:** the first artifact of a kind the party sells to the hall brings a fifth of its plain price on top, and that is paid to **every** member of the party, not only to who sold it. It is the same whether the artifact was known. Somebody who
   wasn't there gets theirs from the leader or the scribe the next time they talk to either. Who joins later gets it for what is new from then on. What is worth selling where doesn't change by it: the contact and the smuggler still
   always pay more. Alone, one simply gets a fifth more for a first find.
-- **The store** is the clerks': rope, lanterns, hammer, pick, pegs, splints, bars, boards, cloth, clothes, a few common, rare and epic relics other delvers brought up, at 5.6 times what the hall pays, and one blood relic at 2,500 coins.
+- **The store** is the clerks': rope, lanterns, hammer, pick, pegs, splints, bars, boards, cloth, clothes, two spools of Mending Thread and a few other common, rare and epic relics delvers brought up, at 5.6 times what the hall pays, and one blood relic at 2,500 coins.
   All of the clerks sell off the same shelf, and it is filled again at sunrise. One of them is there all night.
 - **Savings.** A clerk keeps coins ("About my coins."). They are safe from dying, and can only be had back there.
 - **The smuggler** ("Name, pedlar", which is what the town takes them for) stands behind the port's houses, wherever on that seed is furthest from its streets, with a coat full of finds. They pay 1.5 times what the hall does. Something stolen

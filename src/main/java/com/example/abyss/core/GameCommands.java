@@ -290,6 +290,16 @@ final class GameCommands {
                     out.info(java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.label + ": " + play.own.injuries.of(p).name().toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.joining(", ")) + ".");
                 }, before -> before.isEmpty() ? java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.name().toLowerCase(Locale.ROOT)).toList() : List.of("break"));
 
+        commands.add("cold", List.of(), "/cold [how cold, 0 to 100] [how wet, 0 to 100]",
+                "Makes you so cold, and so wet; alone, says how cold and wet you are. It goes on from there by where you are; nobody who flies gets cold.",
+                (args, out) -> {
+                    var play = game.hands().play;
+                    if (!args.isEmpty()) {
+                        play.chills(Math.clamp(parseInt(args.getFirst()), 0, 100) / 100f, args.size() > 1 ? Math.clamp(parseInt(args.get(1)), 0, 100) / 100f : play.wet());
+                    }
+                    out.info(String.format(Locale.ROOT, "Cold %.0f%%, wet %.0f%%.", 100 * play.cold(), 100 * play.wet()));
+                }, before -> List.of());
+
         commands.add("mend", "/mend", "Heals all your injuries.", (args, out) -> {
             game.hands().play.own.injuries.clear();
             out.info("Nothing hurts.");

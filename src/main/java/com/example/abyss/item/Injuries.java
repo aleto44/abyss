@@ -45,6 +45,8 @@ public final class Injuries {
     private final float[] knocks = new float[PARTS.length];
     private final float[] mended = new float[PARTS.length];
     private final boolean[] bound = new boolean[PARTS.length];
+    /** Seconds until Mending Thread has sewn a part together, or 0 for none in it. */
+    private final float[] thread = new float[PARTS.length];
 
     public State of(Part p) {
         return State.values()[level[p.ordinal()]];
@@ -53,6 +55,11 @@ public final class Injuries {
     /** Whether it is splinted or bandaged. */
     public boolean bound(Part p) {
         return bound[p.ordinal()];
+    }
+
+    /** How much of the Mending Thread wound round it is still to be seen, from 1 to 0. */
+    public float thread(Part p) {
+        return thread[p.ordinal()] / Numbers.THREAD_SEWS;
     }
 
     /** How far the next step of healing has come, from 0 to 1. */
@@ -169,7 +176,48 @@ public final class Injuries {
         if (level[i] == 0) {
             mended[i] = 0;
             bound[i] = false;
+            thread[i] = 0;
         }
+    }
+
+    /** Winds Mending Thread round a part. False if nothing is wrong with it, or there is some in it already. */
+    public boolean wind(Part p) {
+        int i = p.ordinal();
+        if (level[i] == 0 || thread[i] > 0) {
+            return false;
+        }
+        thread[i] = Numbers.THREAD_SEWS;
+        return true;
+    }
+
+    /** Thread sews for so many seconds: however bad a part is, it is whole when the time is up. The last that became whole, or null. */
+    public Part sews(float seconds) {
+        Part whole = null;
+        for (Part p : PARTS) {
+            int i = p.ordinal();
+            if (thread[i] > 0) {
+                float left = thread[i];
+                thread[i] = Math.max(0, left - seconds);
+                heal(p, thread[i] == 0 ? 3 : (level[i] - mended[i]) * seconds / left);
+                whole = level[i] == 0 ? p : whole;
+            }
+        }
+        return whole;
+    }
+
+    /** What is worst to go on with of all that is hurt, the broken first, and hasn't got thread in it; or null. */
+    public Part needs(boolean broken) {
+        Part p = broken ? first(State.BROKEN) : null;
+        return p != null ? p : first(State.HURT);
+    }
+
+    private Part first(State s) {
+        for (Part p : FIRST) {
+            if (of(p) == s && thread[p.ordinal()] == 0) {
+                return p;
+            }
+        }
+        return null;
     }
 
     /** Knocks that did nothing are forgotten, wherever one is. */
@@ -208,6 +256,7 @@ public final class Injuries {
         Arrays.fill(knocks, 0);
         Arrays.fill(mended, 0);
         Arrays.fill(bound, false);
+        Arrays.fill(thread, 0);
     }
 
     // ------------------------------------------------------------------ what it does to them
@@ -219,8 +268,8 @@ public final class Injuries {
             return "";
         }
         boolean broken = s == State.BROKEN;
-        return p.label + (broken ? ": broken. " : bound(p) ? ": bound up, still hurt. " : ": hurt. ") + switch (p) {
-            case HEAD -> broken ? "Everything sways, and you black out for moments." : "Your glass is cracked, and your ears ring.";
+        return p.label + (broken ? ": broken. " : bound(p) ? ": bound up, still hurt. " : ": hurt. ") + (thread(p) > 0 ? "Thread is sewing it together. " : "") + switch (p) {
+            case HEAD -> broken ? "Everything sways, and you black out for moments." : "Your glass is cracked, and everything sounds dull.";
             case BODY -> broken ? "You can't run or climb for long." : "You are out of breath sooner.";
             case LEFT_ARM, RIGHT_ARM -> broken ? "You can't climb with it, or hold anything big." : "A weaker grip, and slower work.";
             case LEFT_LEG, RIGHT_LEG -> broken ? "You can't run or jump." : "You are slower, and don't jump as high.";
@@ -245,6 +294,15 @@ public final class Injuries {
     /** How well their hands work, of what they could. */
     public float work() {
         return factor(Part.LEFT_ARM, 0.85f, 0.6f) * factor(Part.RIGHT_ARM, 0.75f, 0.5f);
+    }
+
+    /** How dull everything sounds to them, 0 to 1. */
+    public float dulls() {
+        return switch (of(Part.HEAD)) {
+            case FINE -> 0;
+            case HURT -> 0.4f;
+            case BROKEN -> 0.7f;
+        };
     }
 
     /** How many seconds they can run or climb before they have to get their breath back. */
@@ -289,6 +347,23 @@ public final class Injuries {
                 knocks[i] = k;
                 mended[i] = m;
                 bound[i] = b;
+            }
+        }
+    }
+
+    /** The thread there is in each part: kept apart, since a save from before there was any has none. */
+    public void writeThread(DataOutput out) throws IOException {
+        out.writeInt(PARTS.length);
+        for (float t : thread) {
+            out.writeFloat(t);
+        }
+    }
+
+    public void readThread(DataInput in) throws IOException {
+        for (int n = in.readInt(), i = 0; i < n; i++) {
+            float t = in.readFloat();
+            if (i < PARTS.length) {
+                thread[i] = level[i] == 0 ? 0 : Math.clamp(t, 0, Numbers.THREAD_SEWS);
             }
         }
     }

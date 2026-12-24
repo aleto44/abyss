@@ -77,6 +77,8 @@ public final class PlayView {
     private final WakeView wakes = new WakeView();
     private final BookView book;
     private final WellView well;
+    private final ChillView chill;
+    private final MendView mend;
     private final HallView hall;
     private final NamesView names;
     private final OpeningView opening;
@@ -105,6 +107,8 @@ public final class PlayView {
         building = new BuildingView(play);
         book = new BookView(play);
         well = new WellView(play);
+        chill = new ChillView(play);
+        mend = new MendView(play);
         hall = new HallView(play);
         names = new NamesView(play);
         opening = new OpeningView(play);
@@ -152,6 +156,11 @@ public final class PlayView {
             stance.forget();
             inside(stage, alpha, eye);
         }
+        // Seen from outside, it comes out where their head is turned to.
+        chill.show(stage, marks, camera, eye, third ? stance.yaw - stance.head : (float) Math.toRadians(play.player.yaw), third ? -stance.nod : (float) Math.toRadians(play.player.pitch),
+                (float) (eye.y - feetY), third, time, open);
+        mend.show(stage, marks, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), (float) Math.toRadians(third ? play.player.facing(alpha) : play.player.yaw), third,
+                eye.x - camera.x, eye.y - camera.y, eye.z - camera.z, time, open);
         book.show(stage, puppet, from, third, alpha, dt, open);
         spread(stage, from, time, third, dt, (float) (feetY + Player.HEIGHT / 2 - camera.y), (float) (feetX - camera.x), (float) (feetZ - camera.z));
         Player p = play.player;
@@ -418,6 +427,9 @@ public final class PlayView {
         stance.limpRight = 0.5f * hurt.of(Injuries.Part.RIGHT_LEG).ordinal();
         stance.leftHeld = hurt.of(Injuries.Part.LEFT_ARM) == Injuries.State.BROKEN;
         stance.rightHeld = hurt.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN && play.own.hand == null && stance.blow < 0;
+        stance.shiver = play.body.chill.shakes();
+        stance.tends = play.mender.there();
+        stance.tended = play.mender.at();
         stance.bent = 0.5f * hurt.of(Injuries.Part.BODY).ordinal();
         stance.fallen = play.sleep.lies();
         stance.seat = play.opening.seat();
@@ -439,8 +451,14 @@ public final class PlayView {
         if (book.out()) {
             return; // both are at the book
         }
+        Injuries.Part at = play.mender.at();
+        if (at != null && blow() < 0) {
+            mend.path = puppet.tends(stage, at, play.own.injuries.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch),
+                    play.mender.there(), (float) seconds, open);
+            return;
+        }
         puppet.arms(stage, play.own.hand, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), p.bobSide(alpha) * 0.5f, -p.bobUp(alpha) * 0.4f,
-                blow(), Math.min(1, play.putting * 1.6f), close, (float) seconds * 0.7f, open);
+                blow(), Math.min(1, play.putting * 1.6f), close, (float) seconds * 0.7f, play.body.chill.shakes(), (float) seconds, open);
     }
 
     /** A drift of pale cubes all round somebody. */
@@ -735,7 +753,7 @@ public final class PlayView {
                 for (Injuries.Part p : Injuries.Part.values()) {
                     if (play.own.injuries.of(p) == state) {
                         boolean broken = state == Injuries.State.BROKEN;
-                        label(batch, font, width, height, p.label + (broken ? ": broken" : play.own.injuries.bound(p) ? ": bound up" : ": hurt"), 0, v, broken ? 1 : 0.75f);
+                        label(batch, font, width, height, p.label + (broken ? ": broken" : play.own.injuries.bound(p) ? ": bound up" : ": hurt") + (play.own.injuries.thread(p) > 0 ? ", mending" : ""), 0, v, broken ? 1 : 0.75f);
                         v -= 0.62;
                     }
                 }
@@ -875,6 +893,7 @@ public final class PlayView {
                 }
             }
         }
+        chill.rime(shapes, width, height, cell, (float) seconds);
         int head = play.own.injuries.of(Injuries.Part.HEAD).ordinal();
         if (head > 0 && !third) {
             // Cracks from a corner of the glass, and from another when it is broken.
@@ -1138,6 +1157,7 @@ public final class PlayView {
                 case BOTTLED_NOON -> "right click: uncork it, or put the cork back";
                 case DARK_LANTERN -> "right click: light it, or put it out";
                 case QUICKTHORN, SKIPSTONE, BONE_OF_CONTENTION -> "right click: throw it";
+                case MENDING_THREAD -> "right click: wind it round what is hurt worst, or lay it on a part in your bag";
                 case SWALLOWED_THUNDER -> play.prey.thunder ? "right click: let it out" : "it wants something loud";
                 case ROCKSIGHT_LANTERN -> "in your hand it works   T: cover it";
                 default -> "in your hand it works";

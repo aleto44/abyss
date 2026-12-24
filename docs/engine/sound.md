@@ -33,7 +33,7 @@ the placeholder plays.
 |---|---|
 | `bed-…` one for each layer, two for the Cloud Floor (over and under its deck) | everywhere in the layer, giving way to the next over 96 blocks to each side of where they meet, as the haze does. In a cave a third of it is left |
 | `bed-cave` | the more closed in it is round the ears (`Enclosure`: 32 ways looked along, two a tick, up to 28 blocks). Everything placed is then a little dull and echoes |
-| `bed-under-water` | with the ears in water; everything else is dull |
+| `bed-under-water` | with the ears in water; everything else is dull. A hurt head dulls too, on top of cave and water (`Soundscape.deafen`) |
 | `bed-night`, `bed-night-below` | at night: crickets and a far call from the surface to the Hanging Gardens, something lower from the Throat to the Upside-Down Forest. The layer's own is then half as loud and a little lower |
 | `wind`, `breath-out`, `breath-in` | as fast as the air moves where the ears are ([`air.md`](air.md)): across, up and down. A tenth of it in a cave |
 | `breath-warning`, `eruption`, `eruption-burst` | the breath's warning from Oceania down, the eruption from the Cloud Floor's end down, and one blow from the vents as it starts |
@@ -56,6 +56,7 @@ the placeholder plays.
 | `helmet-on`, `helmet-ring`, `helmet-tap` | in the first minutes: the helmet comes down over the ears, is let go of, and is tapped to see if it sits |
 | `goat-…`, `tern-…`, `snuffer-…`, `rattle`, `crab-…`, `glim-…`, `ox-…`, `moth-wings`, `cat-…`, `stump-…`, `follower-…`, `thud` | what lives below ([`creatures.md`](creatures.md)): its call, its steps, its warning and its attack, each from where it is. A hunter has a sound of its own that comes before it does. While one is on somebody's track near by, the birds and crickets of the layer's background go quiet (`Soundscape.hush`) |
 | `thorns-…`, `skip`, `thunder-in`, `thunder-out`, `quills` | the artifacts for a fight |
+| `teeth` | the player's, when they are very cold. What hunts by ear hears it |
 | `drop`, `chisel` | a drop of blood on the relic; a name being cut, in the dark after somebody has died for good |
 
 ## How it works

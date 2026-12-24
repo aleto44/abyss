@@ -38,7 +38,12 @@ public final class Buildings {
         /** The lighthouse's. */
         BEACON,
         /** What nobody lets go out: for the dead, for the relic, over the ledger. */
-        KEPT
+        KEPT;
+
+        /** Whether one gets warm by it, and not only sees by it. */
+        public boolean warms() {
+            return this == HEARTH || this == OVEN || this == FORGE || this == FIRE || this == BEACON;
+        }
     }
 
     /** Cubes from one floor to the next: three and a half blocks and the boards, so that nobody meets a ceiling on the stairs. */

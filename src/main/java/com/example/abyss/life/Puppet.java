@@ -1,5 +1,6 @@
 package com.example.abyss.life;
 
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 
@@ -137,8 +138,9 @@ public final class Puppet {
      * @param blow  how far through a blow, 0 to 1, or -1
      * @param chest how far something is held to the chest
      * @param close how far it is held up to look at, turned by {@code turned}
+     * @param shiver how much what they hold trembles with cold, 0 to 1, and {@code seconds} the time
      */
-    public void arms(Stage stage, Item hand, float yaw, float pitch, float side, float up, float blow, float chest, float close, float turned, float open) {
+    public void arms(Stage stage, Item hand, float yaw, float pitch, float side, float up, float blow, float chest, float close, float turned, float shiver, float seconds, float open) {
         if (body == null) {
             return;
         }
@@ -167,14 +169,18 @@ public final class Puppet {
         pz += (0.4f - pz) * chest;
         Affine right = TWO[1];
         Affine left = TWO[0];
+        float sx = 0.004f * shiver * Stance.tremble(seconds, 5);
+        float sy = 0.005f * shiver * Stance.tremble(seconds, 6);
+        px += sx;
+        py += sy;
         reach(right, yaw, pitch, -0.36f, -0.6f, 0.1f, px, py, pz, -1);
         if (arms || chest > 0) {
-            reach(left, yaw, pitch, 0.36f, -0.6f, 0.1f, arms ? 0.2f : px + 0.1f, arms ? -0.36f : py, pz, 1);
+            reach(left, yaw, pitch, 0.36f, -0.6f, 0.1f, arms ? 0.2f + sx : px + 0.1f, arms ? -0.36f - sy : py, pz, 1);
         } else {
             left.stand(0, -5, 0, 0, 0);
         }
         if (arms) {
-            reach(right, yaw, pitch, -0.36f, -0.6f, 0.1f, -0.2f, -0.36f, pz, -1);
+            reach(right, yaw, pitch, -0.36f, -0.6f, 0.1f, -0.2f + sx, -0.36f + sy, pz, -1);
         }
         if (close < 0.5f) {
             stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
@@ -208,6 +214,41 @@ public final class Puppet {
         }
         stage.add(t.figure(), t.figure().colours(), 0, ONE, open, 0, 0, 0, 1.5f + t.reach());
         Flames.of(stage, hand.kind(), a, t, 11);
+    }
+
+    /**
+     * Shows how they see to a part of themselves: a forearm laid across before them with the other hand on it, or a hand that reaches to where the
+     * part is, out of their sight.
+     *
+     * @param up how far the hands are there, 0 to 1
+     * @return from where to where thread goes, from the eyes: along the forearm, or from the hand towards the part; null if there is nothing to see
+     */
+    public float[] tends(Stage stage, Injuries.Part part, boolean byLeft, float yaw, float pitch, float up, float seconds, float open) {
+        if (body == null) {
+            return null;
+        }
+        float low = 0.34f * (1 - ease(up)) - (part.arm() ? 0.03f : 0);
+        float rubs = (float) Math.sin(seconds * 1.6f);
+        float[] a;
+        float[] b;
+        if (part.arm()) {
+            int s = part == Injuries.Part.LEFT_ARM ? 1 : -1;
+            reach(TWO[s > 0 ? 0 : 1], yaw, pitch, s * 0.3f, -0.29f - low, 0.46f, s * -0.08f, -0.19f - low, 0.52f, s);
+            reach(TWO[s > 0 ? 1 : 0], yaw, pitch, s * -0.36f, -0.52f - low, 0.26f, s * (0.05f + 0.025f * rubs), -0.17f - low, 0.46f, -s);
+            a = at(yaw, pitch, s * 0.25f, -0.275f - low, 0.47f);
+            b = at(yaw, pitch, s * 0.0f, -0.21f - low, 0.51f);
+        } else {
+            int s = byLeft ? 1 : -1;
+            boolean head = part == Injuries.Part.HEAD;
+            float hx = s * (head ? 0.2f : 0.1f);
+            float hy = (head ? -0.06f : -0.1f + 0.01f * rubs) - low;
+            reach(TWO[s > 0 ? 0 : 1], yaw, pitch, s * 0.36f, head ? -0.5f : -0.32f - low, 0.2f, hx, hy, head ? 0.44f : 0.52f, s);
+            TWO[s > 0 ? 1 : 0].stand(0, -5, 0, 0, 0);
+            a = at(yaw, pitch, hx, hy + (head ? 0.05f : -0.03f), head ? 0.47f : 0.55f);
+            b = at(yaw, pitch, s * (head ? 0.1f : -0.02f), head ? 0.5f : -0.6f, head ? 0.4f : 0.5f);
+        }
+        stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+        return new float[]{a[0], a[1], a[2], b[0], b[1], b[2]};
     }
 
     /**

@@ -122,6 +122,8 @@ public enum Sound {
     THUNDER(event(2.6, 1, 260), all(hit(44, 50, 900, 1, 0.5), s -> s.fade(s.noise(40, 260), 0.02, 0.9), s -> Synth.scaled(s.fade(s.noise(1200, 5200), 0.005, 0.09), 0.7f))),
     /** Quills, on somebody who runs. */
     RATTLE(event(0.34, 0.30f, 26), all(bursts(12, 1100, 2900, 0.016, 0.6f), s -> Synth.scaled(s.fade(s.noise(900, 2400), 0.05, 0.1), 0.6f))),
+    /** Teeth, of somebody who is cold. */
+    TEETH(event(0.9, 0.34f, 22), all(bursts(15, 1100, 2300, 0.030, 0.9f), bursts(13, 600, 1100, 0.034, 0.7f))),
     LIE_DOWN(event(0.7, 0.30f, 10), s -> s.fade(s.noise(300, 1500), 0.14, 0.2)),
     // ---- The delvers' house: a helmet put on, seen to and let go of; a drop of blood; a name cut into stone.
     HELMET_ON(event(0.9, 0.55f, 14), all(s -> s.fade(s.noise(140, 900), 0.16, 0.12), hit(130, 260, 1500, 0.5f, 0.06))),

@@ -145,7 +145,7 @@ final class Wonders {
             double hole = Math.hypot(x, z + 0.3);
             return q > (y < 0.25 ? 0.8 : 1.15) ? null : y >= 0.5 && hole < 0.7 ? null : y >= 0.25 && hole < 0.6 ? LAMP : stone.at(x, y, z);
         });
-        w.lit(p, 0, 1, -0.3, 20);
+        w.fire(p, 0, 1, -0.3, 20);
         // Squat pillars up to the roof.
         int n = 6;
         for (int k = 0; k < n; k++) {

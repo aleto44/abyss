@@ -487,6 +487,244 @@ class PlayTest {
         assertEquals("You drowned.", play.fallen.getFirst().how);
     }
 
+    /** Somebody wet and out in the wind, with walls about them or without. */
+    private void inTheWind(boolean walls) {
+        for (int x = -8; x <= 0 && walls; x++) {
+            for (int z = -4; z <= 4; z++) {
+                for (int y = TOP; y < TOP + 5; y++) {
+                    if (x == -8 || x == 0 || z == -4 || z == 4 || y == TOP + 4) {
+                        world.setBlock(x, y, z, VoxelType.STONE);
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < 6; i++) { // they stay wet for as long as this takes
+            play.chills(play.cold(), 1);
+            run(10);
+        }
+    }
+
+    @Test
+    void whoIsWetGetsColdInTheWindAndSlowerButNeverDies() {
+        air.day.hold(0, false); // no sun to dry in
+        inTheWind(false);
+        float cold = play.cold();
+        assertTrue(cold > 0.03f, "wet in the wind: " + cold);
+        assertFalse(play.own.injuries.any());
+        play.chills(1, 1);
+        run(1);
+        assertTrue(player.gifts.pace < 0.75f, "slower: " + player.gifts.pace);
+        assertTrue(player.gifts.climb < 0.75f);
+        for (int i = 0; i < 20; i++) {
+            play.chills(1, 1);
+            run(5);
+        }
+        assertFalse(play.down(), "cold alone kills nobody");
+        assertFalse(play.own.injuries.any());
+    }
+
+    /** Somebody on a ledge of rock deep below, in air or in cloud. */
+    private void ledge(int y, VoxelType about) {
+        int at = Math.floorDiv(y, 32);
+        for (int cx = -2; cx <= 1; cx++) {
+            for (int cz = -2; cz <= 1; cz++) {
+                for (int cy = at - 1; cy <= at + 1; cy++) {
+                    world.putChunk(Chunk.uniform(cx, cy, cz, cy < at ? VoxelType.STONE : about));
+                }
+            }
+        }
+        player.teleport(-4.5, at * 32, 0.5);
+    }
+
+    @Test
+    void theCloudFloorIsColdInsideItsDeckAndTheThroatOnlyAtNightAsItBreathesIn() {
+        ledge(-4362, VoxelType.CLOUD);
+        run(Numbers.COLD_COMES * 1.5);
+        assertTrue(play.cold() > 0.7f, "in the deck: " + play.cold());
+        assertTrue(play.body.feels().stream().anyMatch(w -> w.contains("freezing")), play.body.feels().toString());
+        assertTrue(play.wet() > 0, "fog leaves one damp");
+        ledge(-4362, VoxelType.AIR);
+        run(Numbers.COLD_GOES * 1.5);
+        assertTrue(play.cold() < 0.2f, "it isn't the depth, but the cloud: " + play.cold());
+
+        ledge(-3200, VoxelType.AIR);
+        play.chills(0, 0);
+        float in = 0;
+        for (float t = 0; t < 600; t++) {
+            in = com.example.abyss.world.air.Breath.flow(t) < com.example.abyss.world.air.Breath.flow(in) ? t : in;
+        }
+        for (double hour : new double[]{0, 13}) {
+            air.day.hold(hour, false);
+            air.setTime(in);
+            play.chills(0, 0);
+            run(2);
+            assertEquals(hour == 0, play.cold() > 0, "cold at " + air.hour());
+        }
+        ledge(-11000, VoxelType.CLOUD);
+        play.chills(0, 1);
+        run(5);
+        assertEquals(0, play.cold(), "never from the Drain down");
+    }
+
+    @Test
+    void wallsKeepTheWindOffAndDryOnesDontFreeze() {
+        air.day.hold(0, false);
+        run(60);
+        assertEquals(0, play.cold(), "dry, the wind does nothing");
+        inTheWind(true);
+        assertEquals(0, play.cold(), "no wind gets in there");
+    }
+
+    @Test
+    void aFireATorchAndAnEmberHeartWarmAndWarmthDries() {
+        air.day.hold(0, false);
+        play.chills(1, 1);
+        run(15);
+        float cold = play.cold();
+        float wet = play.wet();
+        assertTrue(cold < 1 && wet < 1, "out of the cold it goes by itself");
+        play.chills(1, 1);
+        play.give(new Item(Kind.TORCH));
+        run(15);
+        assertTrue(play.wet() < wet, "a torch dries a little");
+        assertTrue(play.cold() < cold, "and warms: " + play.cold() + " against " + cold);
+        play.own.hand = null;
+        play.own.putOn(Kind.EMBER_HEART, -1e6);
+        play.chills(1, 1);
+        run(15);
+        assertTrue(play.cold() < cold);
+        inTheWind(false);
+        play.chills(0, 1);
+        run(20);
+        assertEquals(0, play.cold(), "whoever carries an ember isn't cold");
+    }
+
+    @Test
+    void aGreatcoatKeepsMostOfTheColdOffAndLessOfItWhenItIsSoaked() {
+        ledge(-4362, VoxelType.CLOUD);
+        play.give(new Item(Kind.GREATCOAT));
+        assertTrue(play.own.dress(play.own.hand));
+        run(Numbers.COLD_COMES * 1.5);
+        float dry = play.cold();
+        assertTrue(dry < 0.45f, "in a coat in the deck: " + dry);
+        for (int i = 0; i < 12; i++) {
+            play.chills(play.cold(), 1);
+            run(10);
+        }
+        assertTrue(play.cold() > dry + 0.1f, "soaked: " + play.cold());
+    }
+
+    @Test
+    void coldLegsAreSlowToGetGoingButStopAsEver() {
+        float[] gone = new float[2];
+        for (int i = 0; i < 2; i++) {
+            player.teleport(-30.5, TOP, 0.5);
+            run(0.5);
+            play.chills(i, 0);
+            run(0.1);
+            input.forward = 1;
+            run(0.1);
+            gone[i] = player.vx / player.gifts.pace;
+            run(1);
+            input.forward = 0;
+            run(0.25);
+            assertTrue(Math.abs(player.vx) < 0.2f, "they don't slide on: " + player.vx);
+        }
+        assertTrue(gone[1] < 0.6f * gone[0], gone[1] + " against " + gone[0]);
+    }
+
+    @Test
+    void waterWetsAndTeethThatChatterAreHeard() {
+        assertEquals(0, play.wet());
+        world.setBlock(-5, TOP, 0, VoxelType.WATER);
+        world.setBlock(-5, TOP + 1, 0, VoxelType.WATER);
+        run(4);
+        assertTrue(play.wet() > 0.9f, "wet through: " + play.wet());
+        List<com.example.abyss.sound.Sound> heard = new ArrayList<>();
+        play.ears = (s, x, y, z, loud, pitch) -> heard.add(s);
+        for (int i = 0; i < 20; i++) {
+            play.chills(1, 0);
+            run(1);
+        }
+        assertTrue(heard.contains(com.example.abyss.sound.Sound.TEETH), heard.toString());
+    }
+
+    @Test
+    void mendingThreadMakesTheWorstPartWholeWithinAMinuteAndIsGone() {
+        play.give(new Item(Kind.MENDING_THREAD));
+        use();
+        assertNotNull(play.own.hand, "nothing is hurt: it stays on the spool");
+        play.own.injuries.harm(Injuries.Part.HEAD, 1);
+        play.own.injuries.harm(Injuries.Part.LEFT_ARM, 2);
+        run(1.2);
+        use();
+        assertNull(play.own.hand);
+        assertTrue(play.own.knows(Kind.MENDING_THREAD));
+        run(Numbers.THREAD_SEWS * 0.6);
+        assertTrue(play.own.injuries.of(Injuries.Part.LEFT_ARM) == Injuries.State.HURT, "half sewn");
+        run(Numbers.THREAD_SEWS * 0.4 + 1);
+        assertEquals(Injuries.State.FINE, play.own.injuries.of(Injuries.Part.LEFT_ARM));
+        assertEquals(Injuries.State.HURT, play.own.injuries.of(Injuries.Part.HEAD), "one spool, one part");
+    }
+
+    @Test
+    void mendingHandsMendWhileTheyAreHeldStillAndBonesOnlyOnceTheyHaveGrownIn() {
+        double day = 86400;
+        play.own.putOn(Kind.MENDING_HANDS, air.age());
+        run(1);
+        play.own.injuries.harm(Injuries.Part.LEFT_LEG, 2);
+        lays(20);
+        assertEquals(Injuries.State.BROKEN, play.own.injuries.of(Injuries.Part.LEFT_LEG));
+        assertTrue(play.mender.lies == 0, "they can't do that yet");
+        play.own.injuries.clear();
+        play.own.injuries.harm(Injuries.Part.LEFT_LEG, 1);
+        run(Numbers.HANDS_HEAL);
+        assertEquals(Injuries.State.HURT, play.own.injuries.of(Injuries.Part.LEFT_LEG), "not by itself");
+        lays(Numbers.HANDS_HEAL);
+        assertEquals(Injuries.State.HURT, play.own.injuries.of(Injuries.Part.LEFT_LEG), "it takes twice as long on oneself");
+        input.forward = 1;
+        lays(1);
+        assertTrue(play.mender.lies == 0, "nobody mends on the move");
+        input.forward = 0;
+        player.teleport(-4.5, TOP, 0.5);
+        run(1);
+        lays(Numbers.HANDS_HEAL * 1.2);
+        assertEquals(Injuries.State.FINE, play.own.injuries.of(Injuries.Part.LEFT_LEG));
+        play.own.shed();
+        play.own.putOn(Kind.MENDING_HANDS, -100 * day);
+        play.own.injuries.harm(Injuries.Part.BODY, 2);
+        lays(Numbers.HANDS_HEAL * 2 + 2);
+        assertEquals(Injuries.State.HURT, play.own.injuries.of(Injuries.Part.BODY), "grown in, they mend bones");
+    }
+
+    /** They hold the key for so long. */
+    private void lays(double seconds) {
+        for (int i = 0; i < seconds * 10; i++) {
+            play.holds();
+            run(0.1);
+        }
+    }
+
+    @Test
+    void aSplintIsMadeOutOfWoodAndFibre() {
+        play.own.pouch.spend(new int[]{play.own.pouch.of(com.example.abyss.item.Stuff.WOOD), 0, play.own.pouch.of(com.example.abyss.item.Stuff.FIBRE), 0});
+        play.makesSplint();
+        assertTrue(play.own.all().stream().noneMatch(i -> i.kind() == Kind.DRESSING), "out of nothing");
+        play.own.pouch.back(Numbers.SPLINT);
+        play.makesSplint();
+        assertEquals(1, play.own.all().stream().filter(i -> i.kind() == Kind.DRESSING).count());
+        assertEquals(0, play.own.pouch.of(com.example.abyss.item.Stuff.WOOD));
+        // Or right onto what is broken, in the bag.
+        play.own.pouch.back(Numbers.SPLINT);
+        play.own.injuries.harm(Injuries.Part.RIGHT_LEG, 2);
+        play.layOut();
+        on(Spread.Beside.PART, Injuries.Part.RIGHT_LEG.ordinal());
+        click(false, false);
+        assertEquals(Injuries.State.HURT, play.own.injuries.of(Injuries.Part.RIGHT_LEG), play.said());
+        assertTrue(play.own.injuries.bound(Injuries.Part.RIGHT_LEG));
+        assertEquals(0, play.own.pouch.of(com.example.abyss.item.Stuff.FIBRE));
+    }
+
     @Test
     void lavaBurnsAndAnEmberHeartBearsBeingNearIt() {
         for (int x = -9; x < -5; x++) {

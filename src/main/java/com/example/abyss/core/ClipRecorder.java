@@ -291,9 +291,9 @@ final class ClipRecorder {
                 .or(() -> town(name))
                 .or(() -> MoveClips.of(name))
                 .or(() -> NightClips.of(name))
-                .or(() -> WildClips.of(name))
+                .or(() -> WildClips.of(name)).or(() -> ColdClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + ColdClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -351,6 +351,7 @@ final class ClipRecorder {
     void beforeFrame(Player player, Air air, MovingGround ground, boolean loaded, World world, Play play) {
         NightClips.act(clip, recording ? frame : -1, play, player, air);
         WildClips.act(clip, recording ? frame : -1, play, player, air, world);
+        ColdClips.act(clip, recording ? frame : -1, play, player, air, world);
         if (recording) {
             return;
         }
@@ -435,6 +436,11 @@ final class ClipRecorder {
     /** Whether the clip is about the knowledge book. */
     boolean reads() {
         return clip.name.equals("book");
+    }
+
+    /** Whether what they feel is part of the film: the edges of the view, and the words. */
+    boolean feels() {
+        return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes");
     }
 
     int frame() {

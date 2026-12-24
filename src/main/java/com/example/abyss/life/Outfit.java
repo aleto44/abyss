@@ -29,6 +29,8 @@ public final class Outfit {
     /** What is hurt and what is bound up, by part ({@link Wounds}); and whether the red shows, which it does only to themselves. */
     int[] wounds = new int[Injuries.Part.values().length];
     boolean[] bound = new boolean[Injuries.Part.values().length];
+    /** How much of the Mending Thread round each is still to be seen, in quarters. */
+    int[] thread = new int[Injuries.Part.values().length];
     boolean felt;
 
     Outfit colours(int coat, int scarf) {
@@ -70,6 +72,9 @@ public final class Outfit {
     /** With what is wrong with them. {@code felt}: as they see it themselves, red where it is hurt. */
     public Outfit hurt(Injuries i, boolean felt) {
         bound = Wounds.bound(i);
+        for (Injuries.Part p : Injuries.Part.values()) {
+            thread[p.ordinal()] = (int) Math.ceil(4 * i.thread(p));
+        }
         this.felt = felt && i.any();
         if (this.felt) {
             wounds = Wounds.levels(i);
@@ -79,7 +84,7 @@ public final class Outfit {
 
     /** Whether it looks the same as another: growth counts in steps. */
     public String key() {
-        StringBuilder s = new StringBuilder().append(coat).append(scarf).append(Math.round(wear * 10)).append(Math.round(pack * 5)).append(bedroll).append(head).append(body).append(felt).append(java.util.Arrays.toString(wounds)).append(java.util.Arrays.toString(bound));
+        StringBuilder s = new StringBuilder().append(coat).append(scarf).append(Math.round(wear * 10)).append(Math.round(pack * 5)).append(bedroll).append(head).append(body).append(felt).append(java.util.Arrays.toString(wounds)).append(java.util.Arrays.toString(bound)).append(java.util.Arrays.toString(thread));
         grown.forEach((k, g) -> s.append(k).append(Math.round(g * STEPS)));
         return s.toString();
     }

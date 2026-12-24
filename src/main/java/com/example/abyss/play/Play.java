@@ -461,10 +461,43 @@ public final class Play {
         body.drowning = drowning;
     }
 
+    /** Makes them so cold, and so wet, 0 to 1; it goes on from there by where they are. */
+    public void chills(float cold, float wet) {
+        body.chill.cold = cold;
+        body.chill.wet = wet;
+        body.chill.air = cold;
+    }
+
+    /** Puts them down on their feet: for pictures. */
+    public void stands() {
+        player.onGround = true;
+    }
+
+    /** Has them winding thread round something: for pictures. */
+    public void winding(Injuries.Part p) {
+        mender.midway(p);
+    }
+
+    /** Lays a hand of theirs on what is hurt worst, or takes it off: for pictures. */
+    public void tends(boolean on) {
+        mender.part = own.injuries.needs(true);
+        mender.lies = on && mender.part != null ? 1 : 0;
+    }
+
+    /** How cold they are, and how wet, 0 to 1. */
+    public float cold() {
+        return body.chill.cold;
+    }
+
+    public float wet() {
+        return body.chill.wet;
+    }
+
     /** As if they had never died. */
     public void alive() {
         body.stage = Condition.Stage.ALIVE;
         body.heat = body.drowning = 0;
+        body.chill.clear();
         fallen.clear();
     }
 
@@ -544,6 +577,18 @@ public final class Play {
 
     Homes homes() {
         return homes;
+    }
+
+    final Mender mender = new Mender(this);
+
+    /** They hold the key of what has grown into them; call it for as long as they do. */
+    public void holds() {
+        mender.hold();
+    }
+
+    /** How dull everything sounds to them, 0 to 1. */
+    public float dulled() {
+        return down() ? 0 : own.injuries.dulls();
     }
 
     /** Whether something of theirs is getting well just now. */
@@ -697,6 +742,7 @@ public final class Play {
         doored = Math.max(0, doored - dt);
         speed = Math.sqrt(player.vx * player.vx + player.vy * player.vy + (double) player.vz * player.vz);
         gifts(dt);
+        mender.tick(dt);
         body.tick(dt);
         if (prey != null) {
             prey.gifts();
@@ -1028,7 +1074,8 @@ public final class Play {
             case HOOK -> s.own() ? "A free hook" : "Nothing on the hook";
             case PURSE -> "No money";
             case HANDS -> s.own() ? "Empty hands" : "Nothing in their hands";
-            case PART -> own.injuries.says(Injuries.Part.values()[s.nr()]);
+            case PART -> own.injuries.says(Injuries.Part.values()[s.nr()])
+                    + (own.injuries.of(Injuries.Part.values()[s.nr()]) == Injuries.State.BROKEN ? " Right click: splint it, with " + splint() + " from your pouch." : "");
         }, null);
     }
 
@@ -1204,7 +1251,39 @@ public final class Play {
             } else {
                 lift(s, s.item().count());
             }
+        } else if (aim != null && aim.what() == Aim.What.SPOT && ((Spread.Spot) aim.of()).what() == Spread.Beside.PART) {
+            Injuries.Part p = Injuries.Part.values()[((Spread.Spot) aim.of()).nr()];
+            if (own.injuries.of(p) == Injuries.State.BROKEN && cuts() && mends(Kind.DRESSING, p)) {
+                own.pouch.spend(Numbers.SPLINT);
+            }
         }
+    }
+
+    /** Whether there is wood and fibre enough for a splint; tells them what there isn't. */
+    private boolean cuts() {
+        Stuff lacks = own.pouch.lacks(Numbers.SPLINT);
+        if (lacks != null) {
+            say("A splint takes " + splint() + ". You have " + own.pouch.of(lacks) + " " + lacks.label + ".");
+        }
+        return lacks == null;
+    }
+
+    /** What a splint is made of, in words. */
+    static String splint() {
+        return Numbers.SPLINT[Stuff.WOOD.ordinal()] + " wood and " + Numbers.SPLINT[Stuff.FIBRE.ordinal()] + " fibre";
+    }
+
+    /** They make a splint out of what is in the pouch, and put it away. */
+    void makesSplint() {
+        if (!cuts()) {
+            return;
+        }
+        if (own.pocket(new Item(Kind.DRESSING)) != null) {
+            say("There is no room for it: free your hands, or pack your bag better.");
+            return;
+        }
+        own.pouch.spend(Numbers.SPLINT);
+        say("Two sticks and a strip of fibre: a splint. It is with your things.");
     }
 
     /** Takes so many of something onto the pointer. */
@@ -1625,14 +1704,18 @@ public final class Play {
         throwing(i, speed);
     }
 
+    /** How far off, in radians, what the coldest hands throw goes, from one side to the other. */
+    private static final double AIMS_OFF = 0.22;
+
     /** Throws something the way they look. */
     Loose throwing(Item i, float speed) {
         return throwing(i, speed, air.age());
     }
 
     Loose throwing(Item i, float speed, double since) {
-        double yaw = Math.toRadians(player.aimYaw());
-        double pitch = Math.toRadians(player.aimPitch());
+        double off = AIMS_OFF * body.chill.shakes(); // cold hands
+        double yaw = Math.toRadians(player.aimYaw()) + off * (Math.random() - 0.5);
+        double pitch = Math.toRadians(player.aimPitch()) + off * (Math.random() - 0.5);
         player.faceAim(FACES);
         float ahead = (float) Math.cos(pitch);
         double reach = Math.min(0.55, 0.3 + Things.of(i.kind()).size()[0] / 2);
@@ -1950,6 +2033,15 @@ public final class Play {
                     cooling = 1;
                 }
             }
+            case MENDING_THREAD -> {
+                Injuries.Part p = own.injuries.needs(true);
+                if (p == null) {
+                    say(own.injuries.any() ? "There is thread in it already." : own.knows(k) ? "Nothing is hurt." : "The end of it feels its way over your arm, and finds nothing to do.");
+                } else if (mends(k, p)) {
+                    own.use();
+                    cooling = 1;
+                }
+            }
             default -> {
                 if (k.part != null) {
                     own.dress(i);
@@ -1966,6 +2058,17 @@ public final class Play {
 
     /** Uses something that heals on a part of their body. Whether it did any good, and is used up. */
     private boolean mends(Kind k, Injuries.Part p) {
+        if (k == Kind.MENDING_THREAD) {
+            if (!own.injuries.wind(p)) {
+                say(own.injuries.of(p) == Injuries.State.FINE ? "Nothing is wrong with it." : "There is thread in it already.");
+                return false;
+            }
+            own.learn(k);
+            mender.winds(p);
+            say(p.label + ": the thread winds itself round and begins to sew.");
+            relay();
+            return true;
+        }
         if (k != Kind.DRESSING) {
             say("That heals nothing.");
             return false;
@@ -2693,7 +2796,7 @@ public final class Play {
 
     private void blow(float seconds) {
         swung = 0;
-        swing = seconds / own.injuries.work();
+        swing = seconds / own.injuries.work() / body.chill.slows();
         player.faceAim(seconds);
     }
 
@@ -2974,6 +3077,17 @@ public final class Play {
         for (Remains r : fallen) {
             r.write(out);
         }
+    }
+
+    /** What wasn't kept of their body before there was cold; read it after {@link #readPlayer}, which knows what is hurt. */
+    public void writeBody(DataOutput out) throws IOException {
+        body.chill.write(out);
+        own.injuries.writeThread(out);
+    }
+
+    public void readBody(DataInput in) throws IOException {
+        body.chill.read(in);
+        own.injuries.readThread(in);
     }
 
     public void readFallen(DataInput in) throws IOException {

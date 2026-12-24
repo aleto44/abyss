@@ -32,6 +32,8 @@ public enum Kind {
     /** Blue: it is as loud as it was. */
     SWALLOWED_THUNDER(UTILITY, 2, 2, UNIQUE, "Swallowed Thunder", "Open while something goes off near by, it swallows that. Let it out, and it throws back all that stands before you. Everything hears it.", true, true),
 
+    MENDING_THREAD(UTILITY, 1, 2, RARE, "Mending Thread", "Wind it round one hurt or broken part. It sews itself in, and within a minute the part is whole. Then the spool is empty."),
+
     // ------------------------------------------------------------------ artifacts: augments
 
     EMBER_HEART(AUGMENT, 2, 2, LEGENDARY, "Ember Heart", "A heart that bears heat, more as it grows. Grown in, you can stand by the lava."),
@@ -47,6 +49,8 @@ public enum Kind {
     /** Blue: they rattle. */
     QUILLS(AUGMENT, 2, 2, RARE, "Quills", "Whatever hits you is sorry. They rattle when you run.", true, true),
     SMALL_WEATHER(AUGMENT, 2, 2, COMMON, "Small Weather", "Hold the key and mist gathers round you to hide in."),
+
+    MENDING_HANDS(AUGMENT, 2, 2, UNIQUE, "Mending Hands", "Hold the key and stay still, and what is hurt slowly heals under your hand. Grown in, it mends broken bones."),
 
     /** What the first ranks bring up: a light grown round with bone. */
     FIND(CURIO, 1, 1, 5, COMMON, "Small find", "A light with bone grown round it. It does nothing anyone has found, and the hall pays for it."),
@@ -104,7 +108,7 @@ public enum Kind {
     WIDE_HAT(CLOTHES, 2, 2, "Wide hat", "Keeps the drip off. Its brim is as wide as your shoulders.", HEAD),
     COWL(CLOTHES, 2, 2, "Tall cowl", "Stiffened, laced with gold, and a head taller than you are.", HEAD),
     CREST(CLOTHES, 2, 2, "Crest", "A ridge of red bristle for the top of a helmet. You are seen coming.", HEAD),
-    GREATCOAT(CLOTHES, 3, 3, "Greatcoat", "Down to the ankles, and built out at the shoulders over whatever is under there.", BODY),
+    GREATCOAT(CLOTHES, 3, 3, "Greatcoat", "Down to the ankles, and built out at the shoulders over whatever is under there. Warm, as long as it is dry.", BODY),
     ROBE(CLOTHES, 3, 3, "Robe", "Down to the ground. Nobody can tell what stands in it.", BODY),
     MANTLE(CLOTHES, 3, 2, "Hide mantle", "Strips of hide, layer on layer, over shoulders and arms.", BODY),
     CAPE(CLOTHES, 2, 3, "Half cape", "Red, over one shoulder. The other side is for showing.", BODY),

@@ -55,6 +55,7 @@ final class Condition {
     private final Play play;
     private final Swimming.Water water = new Swimming.Water();
     private final float[] blast = new float[4];
+    final Chill chill;
     /** How much heat has built up, and how long they have been without air: 0 to 1, where it kills. */
     float heat;
     float drowning;
@@ -84,6 +85,7 @@ final class Condition {
 
     Condition(Play play) {
         this.play = play;
+        chill = new Chill(play);
     }
 
     private Injuries body() {
@@ -125,6 +127,7 @@ final class Condition {
         body().forget(dt / Numbers.KNOCK);
         if (ghost) {
             heat = drowning = 0;
+            chill.clear();
         } else {
             if (p.landed > 0) {
                 fell(p.landed);
@@ -132,6 +135,7 @@ final class Condition {
             rubble(p);
             heats(p, dt);
             drowns(p, dt);
+            chill.tick(p, dt);
         }
         if (away()) {
             return;
@@ -157,9 +161,11 @@ final class Condition {
     /** What their body still lets them do. */
     private void limits(Gifts g) {
         Injuries b = body();
-        g.pace = b.pace();
+        float cold = chill.slows();
+        g.pace = b.pace() * cold;
         g.leap = b.leap();
-        g.climb = b.climb();
+        g.climb = b.climb() * cold;
+        g.stiff = Numbers.COLD_STIFFENS * chill.stiff();
         g.runs = b.legs(State.BROKEN) == 0 && !gasping;
         g.breathless = gasping;
     }
@@ -404,6 +410,10 @@ final class Condition {
         if (ticks % 30 == 0) {
             rests = play.restful();
         }
+        Part sewn = body().sews(dt);
+        if (sewn != null) {
+            play.say(sewn.label + ": whole again.");
+        }
         boolean hurt = body().any();
         if (resting()) {
             body().heal(dt / Numbers.REST);
@@ -470,6 +480,7 @@ final class Condition {
         stage = Stage.DYING;
         since = clock;
         heat = drowning = 0;
+        chill.clear();
         breath = 1;
         gasping = false;
         chosen = 0;
@@ -559,6 +570,7 @@ final class Condition {
         since = clock;
         left = null;
         heat = drowning = 0;
+        chill.clear();
         breath = 1;
         gasping = false;
         blackUntil = 0;
@@ -599,6 +611,12 @@ final class Condition {
         }
         if (drowning > 0.08f) {
             out.add(drowning > 0.6f ? "You are drowning." : "You are out of air.");
+        }
+        if (!chill.says().isEmpty()) {
+            out.add(chill.says());
+        }
+        if (!play.mender.says().isEmpty()) {
+            out.add(play.mender.says());
         }
         return out;
     }

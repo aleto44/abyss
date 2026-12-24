@@ -22,6 +22,10 @@ public final class Marks {
     private static final int BLUE = COLOURS.length - 1;
     private static final int[] PALE = {0xcdd8de};
     private static final int[] WELL = {glow(0x52d862, 0.5f)};
+    private static final int[] BREATH = {glow(0xf2f7fa, 0.12f)};
+    private static final int[] WATER = {0x86a9b8};
+    private static final int[] THREAD = {glow(0xefe3bd, 0.15f)};
+    private static final int[] MEND = {glow(0xffbe5a, 0.7f)};
 
     static {
         for (int i = 0; i < COLOURS.length; i++) {
@@ -100,6 +104,25 @@ public final class Marks {
      * @param n  how many there are
      */
     public void well(Stage stage, float[] to, int n, float open) {
+        each(stage, WELL, to, n, open);
+    }
+
+    /** White ones, of breath in the cold. */
+    public void breath(Stage stage, float[] to, int n, float open) {
+        each(stage, BREATH, to, n, open);
+    }
+
+    /** Bits of thread that mends, pale or of the gold among it. */
+    public void thread(Stage stage, float[] to, int n, boolean gold, float open) {
+        each(stage, gold ? MEND : THREAD, to, n, open);
+    }
+
+    /** Drops of water. */
+    public void drops(Stage stage, float[] to, int n, float open) {
+        each(stage, WATER, to, n, open);
+    }
+
+    private void each(Stage stage, int[] colours, float[] to, int n, float open) {
         for (int from = 0; from < n; from += CUBES) {
             float reach = 0;
             for (int i = 0; i < CUBES; i++) {
@@ -107,7 +130,7 @@ public final class Marks {
                 at[i].stand(to[o], to[o + 1], to[o + 2], from + i, from + i < n ? Look.UNIT * to[o + 3] : 0);
                 reach = Math.max(reach, Math.max(Math.abs(to[o] - to[from * 4]), Math.max(Math.abs(to[o + 1] - to[from * 4 + 1]), Math.abs(to[o + 2] - to[from * 4 + 2]))));
             }
-            stage.add(DUST, WELL, 0, at, open, to[from * 4], to[from * 4 + 1], to[from * 4 + 2], reach * 1.8f + 0.2f);
+            stage.add(DUST, colours, 0, at, open, to[from * 4], to[from * 4 + 1], to[from * 4 + 2], reach * 1.8f + 0.2f);
         }
     }
 

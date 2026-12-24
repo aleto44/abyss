@@ -43,6 +43,8 @@ public final class Gifts {
     public float pace = 1;
     public float leap = 1;
     public float climb = 1;
+    /** How many times as long, on top of the usual, their legs take to get going and to turn. They stop as they always do. */
+    public float stiff;
     /** Whether they can run, and whether they have the breath left to go on climbing. */
     public boolean runs = true;
     public boolean breathless;

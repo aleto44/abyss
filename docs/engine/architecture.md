@@ -134,7 +134,7 @@ com.example.abyss
 │                            Stuff and Pouch (building material), Journal (the knowledge book), Ledger (what the town's holds from the start), Hint and Creature (what it says
 │                            of layers and what lives there), BalanceData (the numbers written out for the simulator in
 │                            balance/, docs/game/balance.md); see below
-├── play/                    Play (what a player does with things), Condition (hurt, hot, out of air, dead, made again), WakeView
+├── play/                    Play (what a player does with things), Condition (hurt, hot, out of air, dead, made again), Chill (cold and wet), Mender (Mending Hands), WakeView
 │                            (the map to choose where), Town (a player and the town), Ruins (a player and what was left below), Shop, Fill (what is in
 │                            chests and on tables), Building and BuildingView (the pouch in the hands), Homes (closed rooms, where one
 │                            rests and wakes), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices, HallView and GlowTable (the notices, the ledger and the lights in the delvers' house), Fate (who is there now, who is dead
@@ -543,7 +543,7 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   the section is `ALONE`. `Finds` throws for each cell, and `Leavings` for each box and bag, as often as `Party.more` says. The first throw is the same for all, so a world for more has everything the same world for one has, and more.
   The empty book on the shelf asks for it (`Shelf`, `ShelfPainter.parties`). Without the shelf: `./gradlew run --args="--world=NAME --party=few"` with a new name.
 - **What lasts goes through `Play`**, with who did it, never straight from a click: later those calls become requests to a host. `PlayView`
-  only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `fallen`, `bases`, `dealings`, `book`, `town`, `delver`, `opening`).
+  only reads. It lets by whatever is asked of it while they lie knocked out. A player's things are saved apart from the world's (`PlayMode.keep`: sections `things`, `player`, `fallen`, `body`, `bases`, `dealings`, `book`, `town`, `delver`, `opening`).
 - **The knowledge book.** `item/Journal` is what is in it and nothing about pages: every line is a list of words, each with whose hand it is in and whether it is crossed out, so writing on, striking and putting two
   books together (`copy`) are the same for the book's own lines and for notes. Notes hang on a page's key (`utility-COMMON`, `tools`, `town`, `lights`, a layer), not on a page number, so they survive new entries. `Pages` lays it over double pages, pure and made
   for hundreds of entries. `Reading` is which page is open and what mouse and pen do. `BookPainter` paints a double page with Java's own 2D drawing (fonts: Georgia and Segoe Print, or whatever serif the system has) and says where on it
@@ -565,6 +565,9 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **What goes into the book** is noticed by `play/Witness`, six times a second, from what is there anyway: the air, the heat, `Regrowth`'s listener, the animals of `Life.beasts`. Nothing in the game asks the book anything.
 - **Being hurt.** `Injuries` is what is hurt and what that does, with no clock. `Condition` ticks what hurts: falls (from `Player.landed`), `Debris.strikes`, heat, air, rest, and the way from dying to standing up again
   (`ALIVE`, `DYING`, `CHOOSING`, `MAKING`, `STEPPING`; `GONE` for whoever nothing makes again). Speeds, jumps and climbing are read from `Injuries` by `Gifts`. While dead the camera is third person whatever the player chose (`Play.outside`).
+- **Cold and wet** (`Chill`, owned by `Condition`): three times a second it looks for cloud, walls, a roof and fires about the player; each tick that and the wind give how cold the place is, and the body goes toward it. `ChillView` draws breath, drops and the white edges. In first person `Puppet.tends` shows both arms while thread or Mending Hands work: a hurt forearm laid across the view, or a hand from which thread runs to a part out of sight. Kept in the section `body`, with the thread that sews
+  in each part; a save without it is warm and dry. Fires are `TownMap.Flame`s whose kind `warms()`, and `Place.Lit`s marked `fire`.
+- **What mends.** `Injuries.wind` and `sews` are Mending Thread, `Mender` is Mending Hands and is given whose `Injuries` it mends, so that a friend's can be, `MendView` draws the threads for both.
 - **A body left behind** (`Remains`) is a `Body` with a bag. It falls like anything else, sleeps, and nothing grows where it lies. The body growing in the relic is one figure whose fragments are left out by how far each is from the heart
   (`Stage.made`, `LifeRenderer`).
 - **Ropes and pegs** are `Device`s. A coil keeps how far behind it its tie is, not which peg: `Play.on` finds that by place, so there is nothing to go stale. Ten times a second `loosened` lets go what nothing holds.

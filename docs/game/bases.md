@@ -70,6 +70,7 @@ three rules under [Built](#built): fills reach across to beams out of line, chin
 Since 2026-12-23, for one player. All the numbers are first guesses.
 
 - **The pouch.** Q takes it out and puts it away; the wheel or 1–9 picks what to build, right click builds, left click takes down. It holds 160 wood, 160 stone, 80 fibre and 30 metal, and begins with a little (24, 0, 12, 4).
+  After the banner the wheel comes to a splint, which isn't built but put with one's things ([`injuries.md`](injuries.md#built)).
   Blocks cut, dug or stripped fill it, four for each; boards, logs, stone, sheaves, cloth and bars held in the hand go in with a right click. It stays with the body on death.
 - **Beams** go from rock, wood, a wall or another beam to another such place, half a block thick, up to 12 blocks long, at any angle; nearly level or upright ones snap to it. What nothing holds any more falls and is lost.
 - **Fills** of planks, woven branches or stones close the gap looked at, up to about 160 square blocks. Beams on real rock are seldom in one plane, so a fill ends at a beam up to a block and a quarter off its own and steps across to it.

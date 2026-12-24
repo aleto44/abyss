@@ -43,6 +43,31 @@ class InjuriesTest {
     }
 
     @Test
+    void threadSewsAPartTogetherAndIsKept() throws IOException {
+        assertFalse(i.wind(Part.HEAD), "nothing is wrong with it");
+        i.harm(Part.HEAD, 2);
+        i.harm(Part.BODY, 1);
+        assertTrue(i.wind(Part.HEAD));
+        assertFalse(i.wind(Part.HEAD), "there is some in it");
+        assertEquals(Part.BODY, i.needs(true), "that one is seen to");
+        assertTrue(i.dulls() > 0);
+        i.sews(Numbers.THREAD_SEWS / 2);
+        assertEquals(0.5f, i.thread(Part.HEAD), 0.01);
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        ByteArrayOutputStream thread = new ByteArrayOutputStream();
+        i.write(new DataOutputStream(body));
+        i.writeThread(new DataOutputStream(thread));
+        Injuries j = new Injuries();
+        j.read(new DataInputStream(new ByteArrayInputStream(body.toByteArray())));
+        j.readThread(new DataInputStream(new ByteArrayInputStream(thread.toByteArray())));
+        assertEquals(0.5f, j.thread(Part.HEAD), 0.01);
+        assertEquals(Part.HEAD, j.sews(Numbers.THREAD_SEWS / 2 + 0.1f));
+        assertEquals(State.FINE, j.of(Part.HEAD));
+        assertEquals(State.HURT, j.of(Part.BODY));
+        assertEquals(0, j.dulls());
+    }
+
+    @Test
     void whoFallsOnBrokenLegsHurtsTheirBodyAndInTheEndDies() {
         i.fall(speed(20), true);
         int falls = 0;

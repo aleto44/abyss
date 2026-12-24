@@ -504,7 +504,8 @@ class TownTest {
         choose("What's in the store?");
         List<Kind> all = play.spread.slots.stream().map(s -> s.item().kind()).toList();
         assertTrue(all.containsAll(List.of(Kind.COIL, Kind.PEG, Kind.LAMP, Kind.DRESSING, Kind.BARS, Kind.BLOOD_RELIC)), all.toString());
-        assertEquals(3, all.stream().filter(Kind::artifact).count());
+        assertTrue(all.contains(Kind.MENDING_THREAD), all.toString());
+        assertEquals(3, all.stream().filter(k -> k.artifact() && k != Kind.MENDING_THREAD).count());
         assertTrue(all.stream().filter(Kind::artifact).allMatch(k -> k.rarity.ordinal() <= com.example.abyss.item.Rarity.UNIQUE.ordinal()));
         Spread.Slot relic = play.spread.slots.stream().filter(s -> s.item().kind() == Kind.BLOOD_RELIC).findFirst().orElseThrow();
         click(relic, false);

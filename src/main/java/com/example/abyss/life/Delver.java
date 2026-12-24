@@ -72,6 +72,7 @@ final class Delver {
         d.grown();
         Clothes.over(q, l.outfit, () -> d.pack(1.8f));
         Wounds.over(q, l.outfit.wounds, l.outfit.bound, l.outfit.felt);
+        Wounds.thread(q, l.outfit.thread);
     }
 
     /** Only what lasts: the helmet, the pack and the belt. */
@@ -92,6 +93,9 @@ final class Delver {
         return f.dyed(pairs);
     }
 
+    /** Whether it is for their own eyes, from close by. */
+    private boolean near;
+
     /** The forearms and what is on them, each on a joint at its elbow: the left, then the right. */
     static Figure arms(Look l) {
         Sculpt q = new Sculpt();
@@ -100,11 +104,13 @@ final class Delver {
             whole.joint(0, 0, 0);
         }
         Delver d = new Delver(whole, l.outfit);
+        d.near = true;
         d.arm(1);
         d.arm(-1);
         d.grown();
         Clothes.arms(whole, l.outfit);
         Wounds.over(whole, l.outfit.wounds, l.outfit.bound, false);
+        Wounds.thread(whole, l.outfit.thread);
         q.joint(8.6f, 34, 0.4f);
         q.joint(-8.6f, 34, 0.4f);
         for (Sculpt.Put p : whole.puts) {
@@ -398,10 +404,55 @@ final class Delver {
         if (o.grown(Kind.QUILLS) > 0) {
             quills(o.grown(Kind.QUILLS));
         }
+        if (o.grown(Kind.MENDING_HANDS) > 0) {
+            mending(o.grown(Kind.MENDING_HANDS));
+        }
         if (o.grown(Kind.SWARM) > 0) {
             swarm(o.grown(Kind.SWARM));
         }
     }
+
+    /** Pale threads that creep from the fingertips and wind up both arms, a loose fringe of them, and here and there a knot that glows. */
+    private void mending(float g) {
+        float thick = near ? 0.34f : 0.42f;
+        for (int s = -1; s <= 1; s += 2) {
+            q.on(s > 0 ? ELBOW_L : ELBOW_R);
+            float[] hand = {s * 9.4f, 22.6f, 2.2f};
+            float[] elbow = {s * 8.6f, 34, 0.4f};
+            for (int k = 0; k < 4; k++) {
+                float[] was = null;
+                for (int i = 0; i <= 26; i++) {
+                    float t = i / 26f;
+                    float a = k * 1.571f + t * (k % 2 == 1 ? 7.5f : -6.5f);
+                    float r = 2.75f + 0.25f * (float) Math.sin(i * 1.7f + k);
+                    float[] at = {hand[0] + (elbow[0] - hand[0]) * t * 1.15f + (float) Math.cos(a) * r, hand[1] + (elbow[1] - hand[1]) * t * 1.15f, hand[2] + (elbow[2] - hand[2]) * t * 1.15f + (float) Math.sin(a) * r};
+                    if (was != null && 0.08f + t * 0.75f <= g) {
+                        q.put(rod(was[0], was[1], was[2], at[0], at[1], at[2], thick), k == 1 ? MEND : k == 2 ? THREAD2 : THREAD);
+                    }
+                    was = at;
+                }
+            }
+            for (int i = 0; i < 6 && !near; i++) { // before their own eyes the loose ends would hide the hands
+                if (0.3f + i * 0.1f > g) {
+                    continue;
+                }
+                float x = hand[0] + (i - 2.5f) * 0.75f;
+                float z = hand[2] + 0.6f + (float) Math.sin(i * 2) * 0.9f;
+                int c = i == 2 ? MEND : i % 2 == 1 ? THREAD2 : THREAD;
+                float mx = x + s * 0.5f + (float) Math.sin(i) * 0.6f;
+                q.put(rod(x, 21.6f, z, mx, 18.6f, z + 1.4f, 0.5f, 0.42f), c);
+                q.put(rod(mx, 18.6f, z + 1.4f, x + (float) Math.sin(i * 1.8f) * 1.3f, 15.4f - i % 3 * 1.2f, z + 2.6f + i % 2, 0.42f, 0.3f), c);
+            }
+            float[][] knots = {{0.1f, 0.4f}, {0.45f, 2.2f}, {0.8f, 0.9f}};
+            for (float[] k : knots) {
+                if (0.45f + k[0] * 0.5f <= g && !near) {
+                    q.put(ball(hand[0] + (elbow[0] - hand[0]) * k[0] + (float) Math.cos(k[1]) * 3, hand[1] + (elbow[1] - hand[1]) * k[0], hand[2] + (elbow[2] - hand[2]) * k[0] + (float) Math.sin(k[1]) * 3, 1.15f), MEND);
+                }
+            }
+        }
+    }
+
+    private static final int THREAD = 0xefe3bd, THREAD2 = 0xcdb988, MEND = glow(0xe8b45c, 0.2f);
 
     private void ember(float g) {
         float hx = 1.3f;

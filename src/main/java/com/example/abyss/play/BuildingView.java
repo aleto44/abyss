@@ -105,7 +105,10 @@ final class BuildingView {
     void text(SpriteBatch batch, BitmapFont font, int width, int height) {
         Building b = play.building;
         Work.Sort s = b.sort();
-        StringBuilder what = new StringBuilder(s.label);
+        StringBuilder what = new StringBuilder(Building.label(b.nr));
+        if (s == null) {
+            what.append("   ").append(Play.splint());
+        }
         if (b.ghost != null) {
             for (Stuff t : Stuff.values()) {
                 if (b.ghost.cost[t.ordinal()] > 0) {
@@ -123,9 +126,9 @@ final class BuildingView {
             has.append("   ").append(t.label).append(' ').append(p.of(t));
         }
         middle(batch, font, has.toString(), width, 48, 1, 0.92f, 0.75f, 0.85f);
-        String right = s == Work.Sort.BEAM || s.climbs() ? b.from == null ? "right click: from here" : "right click: to here   left click: let go" :
+        String right = s == null ? "right click: make one" : s == Work.Sort.BEAM || s.climbs() ? b.from == null ? "right click: from here" : "right click: to here   left click: let go" :
                 s.opens() ? b.from == null ? "right click: a corner of it" : "right click: the other corner   left click: let go" : "right click: build it";
-        middle(batch, font, "wheel: " + before(b) + " / " + after(b) + "   " + right + (b.from == null ? "   left click: take down" : "") + (b.tints() ? "   R: another colour" : "") + "   Q: put the pouch away", width, 26, 1, 1, 1, 0.6f);
+        middle(batch, font, "wheel: " + before(b) + " / " + after(b) + "   " + right + (b.from == null && s != null ? "   left click: take down" : "") + (b.tints() ? "   R: another colour" : "") + "   Q: put the pouch away", width, 26, 1, 1, 1, 0.6f);
         if (!b.not.isEmpty()) {
             middle(batch, font, b.not, width, height / 2f - 24, 1, 0.84f, 0.5f, 1);
         } else if (b.seen != null && b.from == null && b.ghost == null) {
@@ -137,11 +140,11 @@ final class BuildingView {
     }
 
     private static String before(Building b) {
-        return Building.SORTS[Math.floorMod(b.nr - 1, Building.SORTS.length)].label.toLowerCase();
+        return Building.label(b.nr - 1).toLowerCase();
     }
 
     private static String after(Building b) {
-        return Building.SORTS[Math.floorMod(b.nr + 1, Building.SORTS.length)].label.toLowerCase();
+        return Building.label(b.nr + 1).toLowerCase();
     }
 
     private void middle(SpriteBatch batch, BitmapFont font, String text, int width, float y, float r, float g, float b, float a) {

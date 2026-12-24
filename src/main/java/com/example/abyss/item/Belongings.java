@@ -251,6 +251,15 @@ public final class Belongings {
         return clothes.get(p);
     }
 
+    /** How much of the cold their clothes keep off, 0 to 1, when they are so wet. */
+    public float warmth(float wet) {
+        float all = 0;
+        for (Item i : clothes.values()) {
+            all += Numbers.warms(i.kind(), wet);
+        }
+        return Math.min(1, all);
+    }
+
     /** Puts clothes on that are nowhere else, for what they wore there. */
     public void clothe(Item item) {
         clothes.put(item.kind().part, item);

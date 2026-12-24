@@ -38,7 +38,7 @@ Since 2026-12-23. The outfitter in town sells these, and they are in the bag lik
 - **Hammer and pegs:** 14 coins, and 10 for five pegs. A peg goes into rock, wood or a wall, in the ground, a side or overhead; not into soil, sand, leaves or cloth. It comes out again with E. If the rock
   goes, the peg falls out, and the rope with it.
 - **Lantern, torches, candle cap, quarry flare, glowcap:** [below](#light).
-- **Splint and bandage:** one thing for both, 6 coins ([`injuries.md`](injuries.md#built)).
+- **Splint and bandage:** one thing for both, 6 coins, or 6 wood and 4 fibre out of the pouch ([`injuries.md`](injuries.md#built)).
 - **Pick, axe, hoe and saw** dig what they are for, blow by blow.
 
 - **The material pouch** (Q) is there from the start ([`bases.md`](bases.md#built)).

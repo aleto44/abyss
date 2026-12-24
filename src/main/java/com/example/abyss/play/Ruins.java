@@ -69,6 +69,19 @@ final class Ruins {
         return below.near.has(good, play.player.x, play.player.y + 0.5, play.player.z);
     }
 
+    /** What is felt most of the fires that somebody keeps in the places near by, or 0. */
+    float fire(java.util.function.ToDoubleFunction<Place.Lit> felt) {
+        double most = 0;
+        for (Place p : below.near.all()) {
+            for (Place.Lit l : p.lit) {
+                if (l.fire()) {
+                    most = Math.max(most, felt.applyAsDouble(l));
+                }
+            }
+        }
+        return (float) most;
+    }
+
     /** The place they are in some room of, or null. */
     Place refuge(double x, double y, double z) {
         return below.near.in(x, y + 0.5, z);

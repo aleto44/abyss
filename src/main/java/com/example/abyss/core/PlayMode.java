@@ -11,8 +11,10 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.example.abyss.entity.Player;
 import com.example.abyss.item.Belongings;
+import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
+import com.example.abyss.item.Numbers;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Stage;
 import com.example.abyss.play.Play;
@@ -144,6 +146,9 @@ final class PlayMode {
             } else {
                 play.gift(eye.x, eye.y, eye.z, look.x, look.y, look.z);
             }
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.R) && !play.isOpen() && !play.builds()) {
+            play.holds();
         }
     }
 
@@ -286,6 +291,67 @@ final class PlayMode {
             return;
         }
         own.hand = null;
+        if (name.startsWith("cold-")) {
+            own.hooks.clear();
+            own.shed();
+            switch (name.split("-")[1]) {
+                case "breath" -> play.chills(0.2f, 0);
+                case "shakes" -> play.chills(0.6f, 0.2f);
+                case "freezing" -> play.chills(0.95f, 0.3f);
+                case "torch" -> {
+                    play.lit("torch");
+                    play.chills(0.5f, 0);
+                }
+                case "wet" -> play.chills(0.6f, 0.9f);
+                default -> throw new IllegalArgumentException("Nothing to show called " + name);
+            }
+            play.stands();
+            return;
+        }
+        play.chills(0, 0);
+        play.tends(false);
+        own.injuries.clear();
+        if (name.startsWith("mend-")) {
+            own.hooks.clear();
+            own.shed();
+            Injuries.Part arm = Injuries.Part.LEFT_ARM;
+            Injuries.Part leg = Injuries.Part.RIGHT_LEG;
+            switch (name.split("-")[1]) {
+                case "spool" -> own.hand = new Item(Kind.MENDING_THREAD);
+                case "glove" -> own.hand = new Item(Kind.MENDING_HANDS);
+                case "wound" -> {
+                    own.injuries.harm(leg, 2);
+                    own.injuries.wind(leg);
+                    own.injuries.harm(arm, 1);
+                    own.injuries.wind(arm);
+                }
+                case "splint" -> {
+                    own.pouch.back(Numbers.FIRST_STUFF);
+                    play.pouch();
+                    play.builds(0);
+                    play.cycle(-1);
+                }
+                case "winding" -> {
+                    own.injuries.harm(arm, 2);
+                    own.injuries.wind(arm);
+                    play.stands();
+                    play.winding(arm);
+                    return;
+                }
+                case "hands", "early" -> {
+                    own.putOn(Kind.MENDING_HANDS, name.contains("early") ? -0.4 * Numbers.GROWS_DAYS * WorldSaver.DAY : -1e9);
+                    own.injuries.harm(arm, 1);
+                }
+                case "leg" -> {
+                    own.putOn(Kind.MENDING_HANDS, -1e9);
+                    own.injuries.harm(leg, 1);
+                }
+                default -> throw new IllegalArgumentException("Nothing to show called " + name);
+            }
+            play.stands();
+            play.tends(name.contains("hands") || name.contains("leg"));
+            return;
+        }
         String what = name.substring(name.lastIndexOf('-') + 1);
         switch (what) {
             case "lantern" -> own.hand = new Item(Kind.ROCKSIGHT_LANTERN);
@@ -385,6 +451,7 @@ final class PlayMode {
             all.put("pit", bytes(play::writePit));
         }
         all.put("fallen", bytes(play::writeFallen));
+        all.put("body", bytes(play::writeBody));
         all.put("bases", bytes(play::writeWorks));
         all.put("dealings", bytes(play.dealings::write));
         all.put("delver", bytes(play::writeDelver));
@@ -438,6 +505,9 @@ final class PlayMode {
             town = saved.get("town");
             if (saved.containsKey("player")) {
                 play.readPlayer(new DataInputStream(new ByteArrayInputStream(saved.get("player"))));
+            }
+            if (saved.containsKey("body")) { // one from before there was cold has none
+                play.readBody(new DataInputStream(new ByteArrayInputStream(saved.get("body"))));
             }
             if (saved.containsKey("book")) {
                 play.readBook(new DataInputStream(new ByteArrayInputStream(saved.get("book"))));

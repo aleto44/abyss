@@ -55,10 +55,21 @@ public final class Stance {
     public boolean leftHeld;
     public boolean rightHeld;
     public float bent;
+    /** How much they tremble with cold, 0 to 1. */
+    public float shiver;
+    /** How far a hand of theirs lies on a part of them that is being mended, 0 to 1, and which part. */
+    public float tends;
+    public com.example.abyss.item.Injuries.Part tended;
     /** How they move, as nobody else does. */
     Gait.Style style = Gait.Style.PLAIN;
     /** What goes on from one frame to the next. */
     final Motion motion = new Motion();
+
+    /** How far a hand that trembles is off its place at a time, -1 to 1: quick, and in fits. */
+    static float tremble(float t, int salt) {
+        double fits = 0.55 + 0.45 * Math.sin(t * 2.3 + salt * 0.2) * Math.sin(t * 0.9 + 1);
+        return (float) (fits * (0.6 * Math.sin(t * 57 + salt * 1.7) + 0.4 * Math.sin(t * 83 + salt * 2.9)));
+    }
 
     /** They were out of sight: how they held themselves until then is of no matter any more. */
     public void forget() {

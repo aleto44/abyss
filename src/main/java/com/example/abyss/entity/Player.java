@@ -436,7 +436,7 @@ public final class Player extends Body {
         soft = input.descend && onGround;
         running = input.sprint && gifts.runs && length > 0 && !soft;
         float speed = (running ? SPRINT_SPEED : soft ? WALK_SPEED * SOFT : WALK_SPEED) * gifts.pace;
-        float responsiveness = onGround ? 20f : 3f;
+        float responsiveness = !onGround ? 3f : length > 0 ? 20f / (1 + gifts.stiff) : 20f;
         float blend = 1f - (float) Math.exp(-dt * responsiveness);
         vx += (moveX * speed - vx) * blend;
         vz += (moveZ * speed - vz) * blend;

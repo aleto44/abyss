@@ -732,6 +732,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         Part.SOUND.begins();
         hands.play.burning((flare, which, x, y, z) -> sound.burns(flare ? com.example.abyss.sound.Sound.FLARE : com.example.abyss.sound.Sound.TORCH, which, x, y, z));
+        sound.deafen(hands.play.dulled());
         sound.hush(hands.play.pit().dread(camera.position.x, camera.position.y, camera.position.z));
         sound.frame(air, camera.direction.x, camera.direction.y, camera.direction.z, camera.up.x, camera.up.y, camera.up.z, cameraInSea(), dt);
         Part.EDITS.begins();
@@ -795,6 +796,9 @@ public final class AbyssGame extends ApplicationAdapter {
         if (clip != null) {
             if (clip.recording() && clip.reads()) {
                 BookScenes.film(hands, clip.frame());
+            }
+            if (clip.recording() && clip.feels()) {
+                drawHud();
             }
             Gdx.gl.glFinish();
             if (clip.recording() && clip.save(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight())) {
@@ -966,7 +970,7 @@ public final class AbyssGame extends ApplicationAdapter {
         applyAir();
         atmosphere.update(air.now(), camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         renderer.models().clear();
-        boolean stepsBack = capture.behind() || capture.scene() != null && capture.scene().endsWith("-behind"); // once all are in their places
+        boolean stepsBack = capture.behind() || capture.scene() != null && (capture.scene().endsWith("-behind") || capture.scene().endsWith("-before")); // once all are in their places
         life.stage().watch(stepsBack ? com.example.abyss.life.Stage.ALL : renderer.sight(camera));
         life.lantern(capture.lantern() ? 48 : 0);
         if (capture.words()) {
@@ -1004,11 +1008,19 @@ public final class AbyssGame extends ApplicationAdapter {
         } else {
             hands.scene(scene);
             hands.view.settle();
-            boolean outside = scene.endsWith("-behind"); // the bag or the book again, seen in third person
+            boolean before = scene.endsWith("-before"); // face to face with them
+            boolean outside = scene.endsWith("-behind") || before; // the bag or the book again, seen in third person
             if (outside) {
                 standBehind();
             }
-            hands.show(life.stage(), camera, 10, eye, player, 1, 0, outside, outside ? rig.fade : 0);
+            if (before) {
+                double yaw = Math.toRadians(player.yaw);
+                camera.position.set((float) (player.x + 1.9 * Math.cos(yaw) - 0.8 * Math.sin(yaw)), (float) player.y + 1.6f, (float) (player.z + 1.9 * Math.sin(yaw) + 0.8 * Math.cos(yaw)));
+                camera.yawDegrees = (float) Math.toDegrees(Math.atan2(player.z - camera.position.z, player.x - camera.position.x));
+                camera.pitchDegrees = -14;
+                camera.update();
+            }
+            hands.show(life.stage(), camera, 10, eye, player, 1, 0, outside, outside && !before ? rig.fade : 0);
         }
         lights.begin();
         if (capture.lantern()) {
@@ -1040,7 +1052,7 @@ public final class AbyssGame extends ApplicationAdapter {
             hands.through(shapes, camera);
         }
         sceneTarget.end(atmosphere);
-        if (capture.words() && scenes.films() == null || scene != null && hands.play.isOpen() && !scene.equals("book-behind")) { // who reads is seen there, not what
+        if (capture.words() && scenes.films() == null || scene != null && (hands.play.isOpen() || scene.startsWith("cold-") || scene.equals("mend-splint")) && !scene.equals("book-behind")) { // who reads is seen there, not what
             drawHud();
             air.setTime(now);
         }
@@ -1603,7 +1615,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (System.nanoTime() - flySpeedShownAt < FLY_SPEED_SHOWN_NANOS) {
             font.draw(batch, String.format("Fly speed %.0f blocks/s", player.flySpeed()), width / 2f - 80, hands.blocks ? 64 : 154);
         }
-        if (!Gdx.input.isCursorCatched() && !hands.play.isOpen() && capture == null) {
+        if (!Gdx.input.isCursorCatched() && !hands.play.isOpen() && capture == null && clip == null) {
             font.draw(batch, "Click to play", width / 2f - 40, height / 2f + 40);
             if (leaves != null) {
                 font.draw(batch, "Esc: put this world back on the shelf", width / 2f - 118, height / 2f + 14);

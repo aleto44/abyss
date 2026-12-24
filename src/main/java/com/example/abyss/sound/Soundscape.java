@@ -129,7 +129,7 @@ public final class Soundscape {
             asked = askedFor > 0 ? asked : null;
         }
         mixer.volume = muted || hushed ? 0 : volume;
-        mixer.dull = underWater ? 0.9f : 0.35f * closed;
+        mixer.dull = 1 - (1 - (underWater ? 0.9f : 0.35f * closed)) * (1 - deaf);
         mixer.echo = underWater ? 0 : closed;
         out.face(fx, fy, fz, ux, uy, uz);
         mixer.frame(dt, earX, earY, earZ, out);
@@ -160,6 +160,13 @@ public final class Soundscape {
     /** Something a player does is heard. */
     public void heard(Sound s, double x, double y, double z, float loud, float pitch) {
         noise(s, x, y, z, loud, pitch);
+    }
+
+    private float deaf;
+
+    /** How dull everything is to whoever listens, 0 to 1, besides what the place does: their head is hurt. */
+    public void deafen(float much) {
+        deaf = much;
     }
 
     /** A block was dug out. */

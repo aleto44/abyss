@@ -72,6 +72,21 @@ class PlayModeTest {
     }
 
     @Test
+    void howColdAndWetTheyAreIsSavedAndAnOlderSaveIsWarm() {
+        PlayMode a = mode();
+        a.play.chills(0.6f, 0.8f);
+        Map<String, byte[]> saved = a.keep();
+        PlayMode b = mode();
+        b.restore(saved, 42);
+        assertEquals(0.6f, b.play.cold());
+        assertEquals(0.8f, b.play.wet());
+        saved.remove("body");
+        PlayMode c = mode();
+        c.restore(saved, 42);
+        assertEquals(0, c.play.cold());
+    }
+
+    @Test
     void whatIsTypedIsThePensOnlyWhileItWrites() {
         PlayMode m = mode();
         PlayMode.Pen pen = new PlayMode.Pen(m);

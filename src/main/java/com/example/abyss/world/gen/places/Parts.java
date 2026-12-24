@@ -181,7 +181,7 @@ final class Parts {
         }
         double inner = radius - 0.2;
         boolean lit = w.story.kept();
-        w.lit(p, 0, 0.6, 0, 14);
+        w.fire(p, 0, 0.6, 0, 14);
         p.fill(-inner, 0, -inner, inner, 0.25, inner, (x, y, z) -> {
             double r = Math.hypot(x, z);
             return r > inner * (0.7 + 0.4 * p.speck(x, 0, z)) ? null : lit && r < inner * 0.6 ? LAMP : p.speck(x, 1, z) < 0.6 ? BASALT : SHALE;
@@ -218,7 +218,7 @@ final class Parts {
         Paint iron = w.stuff.iron();
         p.fill(-0.5, 0, -0.375, 0.5, 1, 0.5, (x, y, z) -> y < 0.25 ? (Math.abs(x) > 0.25 && Math.abs(z - 0.05) > 0.2 ? iron.at(x, y, z) : null)
                 : Math.abs(x) < 0.25 && y < 0.75 && z < 0 ? (w.story.kept() ? LAMP : z < -0.2 ? AIR : BASALT) : iron.at(x, y, z));
-        w.lit(p, 0, 0.5, -0.5, 9);
+        w.fire(p, 0, 0.5, -0.5, 9);
         boolean down = w.story.old() > 0.3 && w.dice.fork(49).chance(0.5);
         p.own().fill(-0.125, 1, 0, 0.125, down ? 1.75 : top, 0.25, iron);
         if (!down) {

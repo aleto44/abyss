@@ -283,11 +283,52 @@ final class Actor extends Pose {
         if (load == null && s.rightHeld) {
             set(right, -1.6f, 36, 6.6f);
         }
+        if (s.tends > 0 && s.tended != null) {
+            tends(s);
+        }
+        if (s.shiver > 0.2f && s.tends == 0 && way == Stance.Way.FOOT && s.hand == null && s.blow < 0 && s.chest + s.close + s.reach == 0 && s.doing == null && s.seat == 0) {
+            // Arms about themselves, and bent over them.
+            float hugs = Math.min(1, (s.shiver - 0.2f) * 2.5f) * (s.motion.goes() ? 0.6f : 1);
+            if (!s.leftHeld) {
+                toward(left, -2.6f, 36.4f, 6.6f, hugs);
+            }
+            if (!s.rightHeld) {
+                toward(right, 2.8f, 34, 7.4f, hugs);
+            }
+            bend += 0.14f * hugs;
+            nod += 0.16f * hugs;
+        }
         s.motion.blend(this, s);
+        if (s.shiver > 0) {
+            for (int k = 0; k < 3; k++) {
+                left[k] += 0.75f * s.shiver * Stance.tremble(s.t, k);
+                right[k] += 0.75f * s.shiver * Stance.tremble(s.t, k + 5);
+            }
+            this.look += 0.03f * s.shiver * Stance.tremble(s.t, 9);
+            lean += 0.012f * s.shiver * Stance.tremble(s.t, 11);
+        }
         fallen = s.fallen;
         solve(look, x, y, z, s.yaw);
         fallen = 0;
         hold(look, null);
+    }
+
+    /** Lays a hand on a part of theirs, the other one if it is an arm; for a leg they bend down. */
+    private void tends(Stance s) {
+        boolean byLeft = s.tended == com.example.abyss.item.Injuries.Part.RIGHT_ARM || s.rightHeld;
+        float[] hand = byLeft ? left : right;
+        switch (s.tended) {
+            case HEAD -> toward(hand, byLeft ? 4 : -4, 49, 6.4f, s.tends);
+            case BODY -> toward(hand, byLeft ? 1.5f : -1.5f, 36, 7.2f, s.tends);
+            case LEFT_ARM -> toward(hand, 6.4f, 33, 5, s.tends);
+            case RIGHT_ARM -> toward(hand, -6.4f, 33, 5, s.tends);
+            case LEFT_LEG, RIGHT_LEG -> {
+                toward(hand, s.tended == com.example.abyss.item.Injuries.Part.LEFT_LEG ? 3 : -3, 19, 8.5f, s.tends);
+                bend += 0.75f * s.tends;
+                drop += 5 * s.tends;
+            }
+        }
+        nod += 0.3f * s.tends;
     }
 
     /** What somebody off their day does with their hands, standing or on their way. */

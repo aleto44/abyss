@@ -602,6 +602,34 @@ public final class Things {
                 }
                 yield done(s, Grip.PALM, false);
             }
+            case MENDING_THREAD -> {
+                // A wooden spool wound full, the end of it trailing off to a needle.
+                s.joint(0, 0, 0);
+                for (float y = 0; y < 13; y += 11.4f) {
+                    s.put(disc(0, 0, 4.7f, y, y + 1.3f), (x, yy, z) -> Math.hypot(x, z) > 3.9 ? 0x7c5a34 : Look.WOOD);
+                }
+                s.put(disc(0, 0, 1.4f, 0, 14.4f), 0x7c5a34);
+                s.put(field(-5, 1.3f, -5, 5, 11.4f, 5, (x, y, z) -> Math.hypot(x, z) < 3.3 + 0.6 * Math.sin((y - 1.3) / 10.1 * Math.PI)), (x, y, z) -> {
+                    int row = Math.floorMod((int) Math.floor(y * 1.5f + Math.atan2(z, x) * 0.8f), 5);
+                    return row == 0 ? MEND : row % 2 == 1 ? THREAD : THREAD2;
+                });
+                float[] was = {3.5f, 7, 1};
+                for (int i = 1; i <= 14; i++) {
+                    float t = i / 14f;
+                    float[] at = {3.5f + t * 5, 7 - t * 6.4f + (float) Math.sin(t * 9) * 0.9f, 1 + (float) Math.sin(t * 6) * 2.2f};
+                    at[1] = Math.max(0.4f, at[1]);
+                    s.put(rod(was[0], was[1], was[2], at[0], at[1], at[2], 0.42f), i % 4 == 0 ? MEND : THREAD);
+                    was = at;
+                }
+                s.put(rod(was[0], was[1], was[2], was[0] + 2, was[1] + 4, was[2] + 0.4f, 0.5f, 0.3f), 0xe6e8ea);
+                yield done(s, Grip.PALM, false);
+            }
+            case MENDING_HANDS -> {
+                // A torn glove, sewn up across the back; threads come out where fingers are missing.
+                s.joint(0, 0, 0);
+                sew(s);
+                yield done(s, Grip.PALM, false);
+            }
             case QUILLS -> {
                 s.joint(0, 0, 0);
                 s.put(egg(0, 1.6f, 0, 3.4f, 1.7f, 3).where((x, y, z) -> y > 0), 0x7a5a4c);
@@ -681,6 +709,28 @@ public final class Things {
 
     private static double waist(float y) {
         return 0.7 + 2.7 * Math.pow(Math.abs(y - 8.5) / 7.5, 0.65);
+    }
+
+    private static final int THREAD = 0xefe3bd, THREAD2 = 0xcdb988, MEND = glow(0xe8b45c, 0.2f);
+
+    private static void sew(Sculpt s) {
+        s.put(egg(0, 5.6f, 0, 3.7f, 4.3f, 1.9f), (x, y, z) -> noise(x * 0.6f, y * 0.6f, z * 0.6f) > 0.54f ? OLDCLOTH : OLDHOOD);
+        s.put(disc(0, 0, 2.7f, 0, 2.2f), (x, y, z) -> y < 0.7f ? 0x3a2c30 : OLDHOOD);
+        float[] tall = {4.6f, 2, 5, 3.2f}; // one finger is short, and one half gone
+        for (int i = 0; i < 4; i++) {
+            float x = -2.7f + i * 1.8f;
+            s.put(rod(x, 8.4f, 0, x * 1.2f, 8.8f + tall[i], 0.4f, 0.95f, 0.8f), i == 3 ? OLDCLOTH : OLDHOOD);
+        }
+        s.put(rod(3, 4.6f, 0.4f, 5.4f, 8, 1.2f, 1.1f, 0.85f), OLDHOOD);
+        float[][] stitch = {{3.6f, 0}, {5.2f, 0.4f}, {6.8f, -0.3f}, {8.2f, 0.2f}};
+        for (float[] t : stitch) {
+            s.put(rod(-1.9f + t[1], t[0] - 0.6f, 1.75f, 1.8f + t[1], t[0] + 0.7f, 1.85f, 0.42f), MEND);
+            s.put(rod(-1.9f + t[1], t[0] + 0.7f, -1.75f, 1.8f + t[1], t[0] - 0.6f, -1.85f, 0.42f), MEND); // right through
+        }
+        s.put(rod(-0.9f, 11, 0.3f, -1.7f, 13, 1, 0.45f, 0.4f), MEND);
+        s.put(rod(-1.7f, 13, 1, -0.4f, 14.8f, 0.6f, 0.4f, 0.3f), THREAD);
+        s.put(rod(3.2f, 12, 0.6f, 4.2f, 14, 1.1f, 0.45f, 0.35f), THREAD);
+        s.put(rod(-2.2f, 1.4f, 1.6f, -4.2f, 0.5f, 3, 0.42f), THREAD2);
     }
 
     private static Thing done(Sculpt s, Grip g, boolean upright) {

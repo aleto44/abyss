@@ -50,6 +50,23 @@ Each part is fine, hurt or broken.
 
 A blast or falling rock hurts by the same rule whoever caused it, so a player's own does too.
 
+## Cold
+
+**Decided** (2026-12-24; what stands is under [Built](#built)):
+
+- **Some places are cold.** Without something that keeps you warm you get slower there, and tremble.
+- **What keeps you warm:** Ember Heart, a greatcoat, a quilted coat to some extent, and other things that may come later.
+
+**Proposed:**
+
+- **Where:** inside the Cloud Floor's deck, where the air spreads, cools and turns to fog; the Throat at night, on the in-breath, when the air of the surface comes down; and anywhere the wind blows while you are wet. From the Drain down it is
+  never cold, for that is where the heat comes from.
+- **How you know:** your breath shows, a few white cubes at a time. Then the hands shake, on the body and in what they hold (empty hands stay out of the view), and when it is worst a thin rim of white squares shows at the edges.
+- **What it does:** walking, climbing and swinging get slower, and aim with a bow or a throw trembles. Teeth chatter, and what listens hears it.
+- **It doesn't kill by itself.** It makes everything else that is down there more dangerous.
+- **Getting warm:** a fire, a torch in the hand a little, lava at a distance, a closed room of your own, getting dry.
+- **The quilted coat** only warms while it is dry. Soaked, it is colder than none. In the heat it makes you hot sooner.
+
 ## Proposed: getting well
 
 - **A splint or a bandage** brings a broken part back to hurt, wherever you are, and shows on the body. They are sold in town, and can be made from wood and
@@ -78,11 +95,21 @@ Since 2026-12-23, for one player. The numbers are first guesses, all in `item/Nu
   once it has grown in, and Small Weather cools.
 - **Air** lasts 45 seconds under water and is back in 6. Brine Gills breathe there. Dark blue squares close in the same way.
 - **Rest** in town mends everything by one step a minute, as long as you aren't running or being chased. A closed room of your own does the same, decided 2026-12-23, and shows it by a faint green ([`bases.md`](bases.md#built)). Heartwood mends by one step in five minutes, only in the shaft's light.
-- **Splint and bandage** (the outfitter sells them) bring what is broken back to hurt, and show on the body.
+- **Splint and bandage** (the outfitter sells them) bring what is broken back to hurt, and show on the body. One can be made out of 6 wood and 4 fibre from the pouch: last on the wheel, or with a right click on the broken part in the bag, which puts it on at once.
+- **Cold** (2026-12-24, `play/Chill`). Every place is so cold, and a body gets as cold as that and no colder: in the Cloud Floor's deck in a minute and a half, the more cloud there is about one the colder; in the Throat only at night and while it breathes in; in the wind only as wet as one is.
+  Walls and a roof keep the wind off. From the Drain down it is never cold. Breath shows first, and goes along with whoever moves; then the hands shake, held to the chest on the body, while in first person only what is held trembles a little; and teeth chatter where creatures hear it. At the worst one is a third slower at walking, climbing and work, stiff legs take four times as long to get going and to turn (they stop as ever), and what one throws goes astray.
+  Only a thin rim of white squares shows round the view, and only when very cold: Alex wants the stiff body to be what annoys, not a covered screen (2026-12-24).
+  It hurts no part and kills nobody.
+- **Wet** comes from water, from a waterfall, from Small Weather's rain, and a little from standing in cloud for minutes. It drips off the body. It dries in about four minutes, sooner in the wind and much sooner by a fire.
+- **Warm** is a fire within 8 blocks that nothing stands before (hearths, stoves, forges, the leftover fires of abandoned places, a torch or flare that lies there, close to), a torch in the hand a little, a closed room of one's own, the sun on the island, and Ember Heart, which bears all of it once it has grown in.
+  A greatcoat keeps three quarters of the cold off while it is dry, nearly as much when it is damp from fog, and a fifth when it is soaked. Nothing else that is worn warms yet; `Numbers.warms` is where it says so.
+- **Mending Thread** (rare; two spools a day at the hall's store, about 3,000 coins). Right click winds it round whatever is worst, or it is laid on a part in the bag. The part is whole in 50 seconds, broken or hurt, wherever one goes meanwhile. One sees it wound there, and sinking in.
+- **Mending Hands** (unique). Hold R and stand still: a hand lies on the worst part and threads run across it. A step takes 3 minutes on one's own body (90 seconds on somebody else's, once there is anybody). Whoever walks on or lets go has only stopped: what is mended stays. Broken parts only once the hands have grown in.
+- **A hurt head** dulls everything one hears, a broken one more, on top of what a cave or water does.
 
-`/hurt PART [break]`, `/mend` and `/die` are for trying it out.
+`/hurt PART [break]`, `/mend`, `/die` and `/cold [how cold] [how wet]` (0 to 100) are for trying it out, with `/item mending_thread` and `/wear mending_hands`.
 
-Not built: dull sounds for a hurt head, others' injuries, being helped by a friend, Mending Thread and Mending Hands, splints out of building materials.
+Not built: others' injuries, being helped by a friend.
 
 ## Open
 

@@ -61,6 +61,8 @@ What reads it now:
 - **The debug overlay** (F3) and the `/breath` command show the stage, the flow, the time to the
   next eruption and the wind where you are; `/breath out|in|warning|eruption|lull` jumps the
   clock to a stage's start.
+- **The cold** (`play/Chill`): the wind at a player who is wet, as far as no wall or roof keeps it off, and the flow, for the night air
+  the Throat draws down.
 
 Next to read it, in [`water.md`](water.md#the-plan)'s order: spray, mist and steam particles;
 the seas' waves; the player (the Throat's updraft, the Cloud Floor's gusts).
