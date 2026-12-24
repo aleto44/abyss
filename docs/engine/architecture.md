@@ -147,7 +147,7 @@ com.example.abyss
 │                            to them (Folk); Below (what moves in the shelters, and those who died below); see below
 ├── mob/                     what lives on the ledges below: Pit runs it (creatures.md)
 ├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
-│                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds; see sound.md
+│                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds, CrashSounds; see sound.md
 ├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
 │                            surface over a body), Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
 ├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)

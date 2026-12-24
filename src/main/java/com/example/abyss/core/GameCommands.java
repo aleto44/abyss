@@ -499,10 +499,10 @@ final class GameCommands {
                 List<String> names = new ArrayList<>();
                 for (Sound s : Sound.values()) {
                     if (rest.isEmpty() || s.file().contains(rest.getFirst().toLowerCase(Locale.ROOT))) {
-                        names.add(s.file() + (sound.from(s) == null ? "" : " (a file)"));
+                        names.add(s.file() + (sound.silent(s) ? " (silent)" : sound.from(s) == null ? "" : " (a file)"));
                     }
                 }
-                out.info(names.size() + " sounds, placeholders but for those marked as a file:");
+                out.info(names.size() + " sounds, placeholders but for those marked as a file, or as silent until there is one:");
                 for (int i = 0; i < names.size(); i += 6) {
                     out.info("  " + String.join(", ", names.subList(i, Math.min(names.size(), i + 6))));
                 }
@@ -529,6 +529,10 @@ final class GameCommands {
                 Sound s = Sound.find(first);
                 if (s == null) {
                     throw new UsageException("No sound called \"" + first + "\". /sound list shows them.");
+                }
+                if (sound.silent(s)) {
+                    out.info(s.file() + " is silent until there is a file of that name.");
+                    return;
                 }
                 int seconds = rest.isEmpty() ? 8 : parseInt(rest.getFirst());
                 sound.play(s, seconds);

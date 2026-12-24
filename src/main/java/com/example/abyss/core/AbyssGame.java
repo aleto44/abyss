@@ -104,6 +104,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private DistantCapture distant;
     /** Set when recording a scripted clip ({@link #forClip}). */
     private ClipRecorder clip;
+    /** Where its sound goes, or null for a silent one. */
+    private com.example.abyss.sound.SoundFilm film;
 
     private World world;
     /** Water let loose where the player opens a way for it. */
@@ -491,18 +493,26 @@ public final class AbyssGame extends ApplicationAdapter {
         hands = new PlayMode(new Play(world, player, air, powers, seed, party));
         hands.play.below(below);
         renderer.setSheets(hands.view.pages());
-        boolean audible = capture == null && swaps == null && distant == null && clip == null;
-        sound = new Soundscape(seed, audible, flythrough != null ? null : home, line -> Gdx.app.log("Abyss", line));
+        if (clip != null) {
+            film = com.example.abyss.sound.SoundFilm.open(clip.folder());
+        }
+        boolean audible = capture == null && swaps == null && distant == null && (clip == null || film != null);
+        sound = new Soundscape(seed, audible, flythrough != null || clip != null ? null : home, line -> Gdx.app.log("Abyss", line), film);
         if (flythrough != null) {
             sound.silence(); // it is played, so that it is measured, but nobody has to listen
         }
         com.example.abyss.mob.Pit.shapes();
         hands.play.meets(new com.example.abyss.mob.Pit(seed, sound.noises()));
         powers.setHeard(sound::struck, sound::dug);
+        powers.setCrash((what, type, x, y, z, big) -> {
+            if (what != com.example.abyss.world.power.Crash.What.BLAST || !hands.play.swallows(x, y, z)) {
+                sound.crash().heard(what, type, x, y, z, big);
+            }
+        });
         // What lives near by hears it too: whatever is louder than a step makes it run, from a third of as far as we would hear it.
         sound.tell((x, y, z, carries) -> {
             if (carries > 20) {
-                life.startles(x, y, z, carries * 0.35);
+                life.startles(x, y, z, Math.min(160, carries * 0.35)); // powder rolls for miles, but they only run from what is near
             }
         });
         hands.play.hears((cue, x, y, z) -> sound.made(switch (cue) {
@@ -626,6 +636,10 @@ public final class AbyssGame extends ApplicationAdapter {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
             clip.beforeFrame(player, air, player.ground,
                     streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready(), world, hands.play);
+            clip.acts(world, air, player, hands.play, powers, life);
+            if (film != null) {
+                film.keeps(clip.recording());
+            }
         }
         if (distant != null) {
             distantStep(dt);
@@ -732,6 +746,9 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         Part.SOUND.begins();
         hands.play.burning((flare, which, x, y, z) -> sound.burns(flare ? com.example.abyss.sound.Sound.FLARE : com.example.abyss.sound.Sound.TORCH, which, x, y, z));
+        hands.play.goesOn(sound::burns);
+        sound.still(hands.play.still(), player.x, player.y, player.z);
+        sound.passes(powers.debris());
         sound.hush(hands.play.pit().dread(camera.position.x, camera.position.y, camera.position.z));
         sound.frame(air, camera.direction.x, camera.direction.y, camera.direction.z, camera.up.x, camera.up.y, camera.up.z, cameraInSea(), dt);
         Part.EDITS.begins();

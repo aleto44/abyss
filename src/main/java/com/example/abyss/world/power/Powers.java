@@ -81,6 +81,7 @@ public final class Powers {
     private final PriorityQueue<Later> later = new PriorityQueue<>((a, b) -> Double.compare(a.at, b.at));
     private double clock;
     private final List<Carried> carried = new ArrayList<>();
+    private Crash crash = (what, type, x, y, z, big) -> { };
     /** Where the boulder came from, and where it hangs now. */
     private int fromX;
     private int fromY;
@@ -94,7 +95,12 @@ public final class Powers {
         this.regrowth = regrowth;
         this.occupied = occupied;
         this.changed = changed;
-        debris = new Debris(world, air, this::settle);
+        debris = new Debris(world, air, this::settle, (what, type, x, y, z, big) -> crash.heard(what, type, x, y, z, big));
+    }
+
+    /** Who hears what they do to the world. */
+    public void setCrash(Crash crash) {
+        this.crash = crash;
     }
 
     /** Somebody else changed a block: tells whoever is told of what powers change. */
@@ -211,6 +217,7 @@ public final class Powers {
     private void cut(float x, float y, float z, float dx, float dy, float dz, BlockRaycast.Hit hit) {
         float start = (float) Math.sqrt(sq(hit.x() + 0.5f - x) + sq(hit.y() + 0.5f - y) + sq(hit.z() + 0.5f - z));
         float left = CUT_DEPTH;
+        crash.heard(Crash.What.SPLITS, typeAt(hit.x(), hit.y(), hit.z()), hit.x() + 0.5, hit.y() + 0.5, hit.z() + 0.5, 1);
         Set<Long> done = new HashSet<>();
         int r = (int) Math.ceil(CUT_RADIUS);
         for (float t = start - 1f; left > 0f && t < start + CUT_DEPTH * 3f; t += 0.5f) {
@@ -245,6 +252,7 @@ public final class Powers {
 
     /** Blows a crater round (x, y, z), smaller in harder rock. Returns how many blocks it broke. */
     public int blast(int x, int y, int z, float radius) {
+        crash.heard(Crash.What.BLAST, typeAt(x, y, z), x + 0.5, y + 0.5, z + 0.5, Math.min(1, radius / BLAST_RADIUS));
         int r = (int) Math.ceil(radius * 1.2f);
         List<int[]> broken = new ArrayList<>();
         for (int oy = -r; oy <= r; oy++) {
@@ -299,6 +307,7 @@ public final class Powers {
     }
 
     private void dissolve(int x, int y, int z) {
+        crash.heard(Crash.What.CRUMBLES, typeAt(x, y, z), x + 0.5, y + 0.5, z + 0.5, 1);
         for (int[] c : joined(x, y, z, DISSOLVE_RADIUS)) {
             double d = Math.sqrt(sq(c[0] - x) + sq(c[1] - y) + sq(c[2] - z));
             double stubborn = Hardness.of(world.getBlock(c[0], c[1], c[2]));
@@ -310,6 +319,7 @@ public final class Powers {
         fromX = x;
         fromY = y;
         fromZ = z;
+        crash.heard(Crash.What.TEARS, typeAt(x, y, z), x + 0.5, y + 0.5, z + 0.5, 1);
         for (int[] c : joined(x, y, z, LIFT_RADIUS)) {
             VoxelType type = typeAt(c[0], c[1], c[2]);
             byte[] cubes = cubesAt(c[0], c[1], c[2]);
@@ -337,6 +347,7 @@ public final class Powers {
         if (fits * 2 < carried.size()) {
             return false;
         }
+        crash.heard(Crash.What.SET_DOWN, carried.getFirst().type, x + 0.5, y + 0.5, z + 0.5, 1);
         place(x, y, z);
         return true;
     }
@@ -434,8 +445,10 @@ public final class Powers {
         double length = Math.sqrt(flat * flat + sq(ty - ey));
         if (length < TOUCH + 1) {
             regrowth.hurry(hit.x(), hit.y(), hit.z(), GROW_RADIUS, GROW_DAYS * Habit.DAY);
+            crash.heard(Crash.What.GROWS, VoxelType.LEAVES, tx, ty, tz, 0.7f);
             return;
         }
+        crash.heard(Crash.What.GROWS, VoxelType.BARK, (tx + x) / 2, (ty + ey) / 2, (tz + z) / 2, 1);
         // Two blocks wide, sagging like a root that has hung there for years.
         double sideX = flat < 0.1 ? 1 : -(tz - z) / flat;
         double sideZ = flat < 0.1 ? 0 : (tx - x) / flat;

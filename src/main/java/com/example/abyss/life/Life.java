@@ -269,6 +269,7 @@ public final class Life {
                 }
             });
         }
+        made.wild.heardBy(din);
         made.wild.frame(world, stage, camera, t, dt, px, py, pz);
     }
 

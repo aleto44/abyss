@@ -14,8 +14,11 @@ final class Placeholders {
     private Placeholders() {
     }
 
-    /** The placeholder for a sound. */
+    /** The placeholder for a sound, or null if it has none. */
     static Pcm of(Sound sound) {
+        if (sound.recipe == null) {
+            return null;
+        }
         Synth s = new Synth(sound.secs, sound.loops, sound.name().hashCode() * 31L + 7);
         float[] x = sound.recipe.make(s);
         return Pcm.even(sound.loops ? x : s.trimmed(x), sound.loops);
@@ -103,6 +106,24 @@ final class Placeholders {
             }
             return s.fade(Synth.mix(out, Synth.scaled(s.noise(800, 3000), 0.15f)), 0.002, half);
         };
+    }
+
+    /** The same a little later, so loud: what bounces, or answers. */
+    static Recipe after(double at, float loud, Recipe what) {
+        return s -> {
+            float[] x = what.make(s);
+            float[] out = s.silence();
+            int from = (int) (at * Synth.RATE);
+            for (int i = from; i < out.length; i++) {
+                out[i] = x[i - from] * loud;
+            }
+            return out;
+        };
+    }
+
+    /** Noise between two pitches that takes so long to come and is half as loud every {@code half} seconds after. */
+    static Recipe breath(double from, double to, double rise, double half, float loud) {
+        return s -> Synth.scaled(s.fade(s.noise(from, to), rise, half), loud);
     }
 
     /** One stroke of something: noise that rises and falls. */

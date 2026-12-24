@@ -76,6 +76,21 @@ final class SpeakerOut implements SoundOut {
         }
     }
 
+    /** Told of each sound that begins; null for nobody. */
+    SoundFilm film;
+    private int loaded;
+
+    /** Waits until all of them are there: a film can't begin without. */
+    void loads() {
+        while (loaded < buffers.length) {
+            int had = loaded;
+            frame();
+            if (loaded == had) {
+                java.util.concurrent.locks.LockSupport.parkNanos(2_000_000);
+            }
+        }
+    }
+
     /** How much of it is dulled and echoes at all: for the console. */
     boolean effects() {
         return effects;
@@ -88,9 +103,13 @@ final class SpeakerOut implements SoundOut {
         if (made == null) {
             return;
         }
+        loaded++;
         int i = made.sound().ordinal();
         forget(i);
         Pcm pcm = made.pcm();
+        if (pcm == null) {
+            return; // nothing of it to be heard
+        }
         ShortBuffer data = MemoryUtil.memAllocShort(pcm.samples().length);
         data.put(pcm.samples()).flip();
         int b = AL10.alGenBuffers();
@@ -125,6 +144,9 @@ final class SpeakerOut implements SoundOut {
         AL10.alSourcei(s, AL10.AL_LOOPING, sound.loops ? AL10.AL_TRUE : AL10.AL_FALSE);
         AL10.alSourcef(s, AL10.AL_GAIN, 0);
         AL10.alSourcePlay(s);
+        if (film != null) {
+            film.begins(sound, sound.level);
+        }
         return s;
     }
 

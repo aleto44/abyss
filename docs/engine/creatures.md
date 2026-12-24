@@ -24,7 +24,7 @@ Nothing here says "the player": there is a list of `Quarry`, and everything goes
 
 | Sense | How | A player's side of it |
 |---|---|---|
-| **Hearing** | `Pit.heard(mob, ears, least)` looks through `sound/Noises`, which keeps for 5 seconds what sounded, where, and how far it carries. It is there with no speakers too. What creatures sound themselves doesn't count | `PlayerSounds`: a step carries 14 blocks, softly 3. The Jar of Quiet leaves nothing to hear |
+| **Hearing** | `Pit.heard(mob, ears, least)` looks through `sound/Noises`, which keeps for 5 seconds what sounded, where, and how far it carries. It is there with no speakers too. What creatures sound themselves doesn't count | `PlayerSounds`: a step carries 14 blocks, softly 3. A blast is heard from 160 blocks, any other noise from 90 at the most: powder sends off a herd, and brings what comes to noise. The Jar of Quiet leaves nothing to hear |
 | **Sight** | `Mob.sees(q, far, dark)`: as far as they are lit (`life/Senses`), or from most of the distance their open light shows; never through rock | Being in the dark, covering a light, mist |
 | **Light itself** | `Keeper.lit(x, y, z)`, sun, moon and lamps; `Pit` keeps the lamps that burn near for moths and snuffers | Setting one down elsewhere |
 | **Being watched** | `Mob.watched(q, cone)`: before their eyes, with nothing between | Turning round |

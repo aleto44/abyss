@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound workshop</title>
+<meta name="claude:search" content="The sound design document of a voxel descent game: every sound the game has, each with a play button and whether it is approved, a stand-in, or silent until it is recorded, and a list of everything that still needs a sound. People listen, search and filter by state. Similar to an audio asset list or a game's sound bible.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  How to keep this page:
+  - The list of sounds is the block #list below, one line a sound:   name | when it is heard | state | note
+      state: empty = nobody has judged it, liked = Alex approved it, again = changed after Alex disliked it.
+      "Silent" and "a real recording" aren't written here: they come from the game, through sound.js.
+  - What needs a sound is the block #needs, one line each:   what | what is heard today | when
+  - sound.js is made by the game:   ./gradlew soundSheet   after a sound was added, changed or replaced. Never edit it.
+  - SoundSheetTest fails when a sound of the game isn't in #list, or sound.js is older than the names in it.
+-->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4dc,#121615);--ink:light-dark(#1b1e1d,#e9e6df);--soft:light-dark(#4d524f,#b4b8b2);--card:light-dark(#f3f1eb,#1b201f);--line:light-dark(#cfcabe,#2c3432);--acc:light-dark(#b83f14,#ff7a3d);--teal:light-dark(#2f6f6b,#6fc9bf);--on:light-dark(#fff,#121615);--mid:light-dark(#b9b3a4,#3c4643)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:10px}h3{font-size:24px;margin:30px 0 6px}
+p{margin:0 0 12px;max-width:68ch}a{color:var(--acc)}code{overflow-wrap:anywhere}
+.band{padding:clamp(28px,4vw,52px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}.band p{margin-inline:0}
+.wrap{max-width:1240px}
+.top{background:var(--card);border-bottom:1px solid var(--line)}
+.lede{font-size:18px;color:var(--soft);margin-top:12px}
+nav{scrollbar-width:none;display:flex;gap:6px;overflow-x:auto;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:500}nav a:hover{background:var(--card)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#share{display:flex;gap:3px;margin-top:22px;height:64px}
+#share i{display:block;min-width:6px;border-radius:6px}
+#share .liked{background:var(--teal)}#share .again{background:var(--acc)}#share .new{background:var(--mid)}#share .silent{background:repeating-linear-gradient(135deg,var(--soft) 0 2px,transparent 2px 8px);border:1.5px solid var(--soft)}#share .file{background:var(--ink)}
+#states{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#states button,.tog{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:500;cursor:pointer}
+#states b{font-family:"Barlow Condensed",sans-serif;font-size:24px;line-height:1}
+#states button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+.tools input[type=search]{flex:1 1 220px;min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+ul{list-style:none;margin:0;padding:0}
+.s{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.s button{grid-row:span 2;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);cursor:pointer;display:grid;place-items:center}
+.s button svg{width:18px;height:18px;fill:currentColor}.s button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.s .no{grid-row:span 2;width:48px;height:48px;border-radius:50%;border:1.5px dashed var(--soft)}
+.s .w{line-height:1.35}.s code{font-size:14px;color:var(--soft)}
+.s .t{font-size:14px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.s small{grid-column:2/-1;font-size:14px;color:var(--soft)}
+.liked .t{background:var(--teal);color:var(--on)}.again .t{background:var(--acc);color:var(--on)}.new .t{color:var(--soft)}.silent .t{border:1.5px dashed var(--soft)}.file .t{background:var(--ink);color:var(--bg)}
+.n{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,.8fr);gap:2px 24px;padding:11px 0;border-top:1px solid var(--line)}
+.n b{font-weight:600}.n span{color:var(--soft)}
+.head{border:0;padding-bottom:4px;font-size:14px}.head *{font-weight:500;color:var(--soft)}
+@media(max-width:640px){.n{grid-template-columns:minmax(0,1fr)}.head{display:none}.s{grid-template-columns:48px minmax(0,1fr)}.s .t{grid-column:2;justify-self:start;margin-top:4px}.s .no,.s button{align-self:start}}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 28px}
+.rules li{border-top:2px solid var(--ink);padding-top:8px}.rules b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:21px}
+ol{padding-left:22px;max-width:68ch}li{margin-bottom:6px}.rules li,.s,.n{margin-bottom:0}
+#wait{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 24px}#wait li{border-top:1px solid var(--line);padding:9px 0;margin:0;line-height:1.35}#wait b{font-weight:600}#wait code{font-size:14px;color:var(--soft)}
+#none{padding:20px 0;color:var(--soft)}
+</style>
+</head>
+<body>
+<header class="band top"><div>
+<h1>Sound workshop</h1>
+<p class="lede"><span id="sum">Every sound in the game, and everything that still needs one.</span> A stand-in is made by the game's code until there is a real recording.</p>
+<div id="share" aria-hidden="true"></div>
+<div id="states" role="group" aria-label="Show sounds by state"></div>
+</div></header>
+<nav aria-label="Sections"><a href="#need">Needs a sound</a><a href="#have">In the game</a><a href="#rules">Decided</a><a href="#replace">Putting in a recording</a></nav>
+
+<section class="band" id="need"><div>
+<h2>Needs a sound</h2>
+<p>Checked against the code on 24 December 2026. The most useful ones are at the top.</p>
+<h3>Silent until it is recorded</h3>
+<p>The game knows when and where each of these sounds. Only the recording is missing.</p>
+<ul id="wait"></ul>
+<div id="needOut"></div>
+</div></section>
+
+<section class="band top" id="have"><div>
+<h2>In the game</h2>
+<p>Press play to hear one. What goes on and on in the game is cut to five seconds here.</p>
+<div class="tools"><input type="search" id="find" placeholder="Search, such as step or rope" aria-label="Search the sounds"><label class="tog"><input type="checkbox" id="even"> All equally loud</label></div>
+<p id="hint">They play as loud as they are next to each other in the game, so some are faint on a phone.</p>
+<div id="haveOut"></div>
+<p id="none" hidden>No sound matches. Clear the search, or choose another state at the top.</p>
+</div></section>
+
+<section class="band" id="rules"><div>
+<h2>Decided</h2>
+<ul class="rules">
+<li><b>If you can't tell what it is, it stays silent</b>Animals and voices made of tones were intrusive and nobody knew what they were. They wait for recordings.</li>
+<li><b>What is heard often is short and plain</b>A trade is one short sound, whatever is bought or sold.</li>
+<li><b>The background is hardly noticed</b>Wind and the surface's own sound stay under everything else. Wind gets louder in a gust, never higher: rising in pitch it was taken for power tools.</li>
+<li><b>No sound is louder than what makes it</b>Nothing is there to startle for its own sake.</li>
+<li><b>Danger is heard before it lands</b>Each hunter has a sound of its own that comes before it strikes. The deeper, the less it says.</li>
+<li><b>Sound counts</b>What hunts by ear hears what you hear: steps, blows, landings, powder. Animals run from a bang.</li>
+</ul>
+</div></section>
+
+<section class="band top" id="replace"><div>
+<h2>Putting in a recording</h2>
+<ol>
+<li>Name the file after the sound, as it is written here: <code>dog-barks.wav</code> or <code>dog-barks.ogg</code>.</li>
+<li>To try it, put it in <code>.abyss/sounds</code> in your home folder and type <code>/sound reload</code> in the game. <code>/sound dog-barks</code> plays it.</li>
+<li>To keep it, put it in <code>src/main/resources/sounds</code> in the project.</li>
+</ol>
+<p>What goes on and on has to end as it begins, or it clicks. How loud a sound is and how far it carries stay the game's own numbers.</p>
+</div></section>
+
+<script type="text/plain" id="needs">
+# In the game, and makes no sound
+Climbing: ropes, ledges, walls | Nothing. Only feet on the ground, landings and swimming are heard | Next
+Being out of breath, or out of air under water | Nothing | Next
+Being hurt | A creature's hit makes the same knock as hitting a block. A bad fall is only the landing | With fighting
+A blow that misses, and one that hits a person | Nothing from the swing itself. Creatures cry out, people don't | With fighting
+Binding a wound | At most the bag rustling | Next
+Dying, and being made again in the relic | Nothing, though the body is built up for five seconds. In the mode with final deaths, the name being cut is heard | Next
+The world growing back over damage | Nothing. Only the power that hurries it is heard | Next
+Fires and stoves in the shelters below | Nothing. Only the town's fires and your own lights are heard | Next
+The Wind Door grinding shut, and its thud | Nothing | Next
+The tide bell, and Rain House's bell | Nothing, though both are seen to ring | Next
+The Waiting Bell: its pool and its chain | Nothing | Later
+Rain on Rain House, ropes and canvas creaking | Nothing | Later
+Quiet work in town: kneading, stirring, writing, milking, pumping, reaping, mending | Nothing. Hammering, sawing, chopping, scraping and digging are heard | Later
+Children playing on the square | Nothing | With recorded voices
+Hares and the crabs on the shore | Nothing, on purpose | Never
+Learning what an artifact does | Only words on the screen | Later
+Breath Anchor, Depth Meter, Rock-sight Lantern | Only being picked up and put down | Later
+Hollow Chest: the breath whistling through it | Nothing | Later
+Passenger: the head on the shoulder turning | Nothing | Later
+The shelf of worlds the game opens with | Nothing | Later
+# Not in the game yet
+Fighting: blows by what they hit, shoves, rolls, a blade ringing off shell | | With fighting
+Weapons and armour: the bow, plates that clank as you walk | | With fighting
+Cold: teeth chattering, and dull hearing with a hurt head | | Being built elsewhere
+Eating and drinking | | When food does something
+Other delvers: calls, steps, a lamp being covered | | With them
+Creatures below the Forest Depths, layer by layer | | With each layer
+Leaves and plants close by | Left out. Leaves are already in the background, and one more rustle would be noise | Undecided
+Music | There is none, and nothing says there will be | Undecided
+</script>
+
+<script type="text/plain" id="list">
+# Money and things
+coins | Money changes hands: a trade, or coins picked up or dropped | liked | "The trading is good." 24 December 2026
+bag-opens | The bag is opened or closed
+bag-rustles | Something goes into the bag or comes out
+hook-on | Something is hung on a hook at the belt
+wear | Clothes are put on or taken off
+lid | A chest, a drawer, or a door you built
+page | The book is opened, closed, or a page turned
+take-metal | A pick, a knife or iron bars are taken up
+take-wood | Something of wood is taken up
+take-cloth | Something of cloth is taken up
+take-stone | Something of stone is taken up
+take-clay | A bottle, a jar or a pot is taken up
+take-paper | A letter or a book is taken up
+take-soft | Something soft is taken up, such as food
+take-bone | Something of bone is taken up
+drop-metal | Something of metal lands on the ground, or is laid down softly
+drop-wood | Something of wood lands
+drop-cloth | Something of cloth lands
+drop-stone | Something of stone lands
+drop-clay | A bottle, a jar or a pot lands
+drop-paper | A letter or a book lands
+drop-soft | Something soft lands
+drop-bone | Something of bone lands
+heavy-lands | The ground under something heavy, on top of what it is made of
+plop | Something falls into water
+
+# Steps, landings, water
+step-stone | A step on stone
+step-rubble | A step on rubble
+step-earth | A step on earth or grass
+step-sand | A step on sand
+step-wood | A step on wood
+step-leaves | A step on leaves
+step-soft | A step on something soft
+step-glass | A step on glass or crystal
+step-metal | A step on metal
+step-water | A step in shallow water
+land-soft | Landing after a small drop
+land | Landing after a real drop
+land-hard | Landing hard
+falling | The air rushing by as you fall
+splash | Going into water at speed
+swim | Each stroke while swimming
+surfacing | Coming up out of the water
+
+# Digging and building
+dig-stone | Stone breaks
+dig-rubble | Rubble is dug out
+dig-earth | Earth is dug out
+dig-sand | Sand is dug out
+dig-wood | Wood breaks
+dig-leaves | Leaves are torn off
+dig-soft | Something soft is dug out
+dig-glass | Glass or crystal breaks
+dig-metal | Metal breaks
+place-stone | Stone is put down
+place-rubble | Rubble is put down
+place-earth | Earth is put down
+place-sand | Sand is put down
+place-wood | Wood is put down
+place-leaves | Leaves are put down
+place-soft | Something soft is put down
+place-glass | Glass or crystal is put down
+place-metal | Metal is put down
+strike | A blow on a block that holds, and being hit yourself
+
+# Powder, powers and rubble
+fuse | The fuse of a keg burning
+blast | Powder goes off near by
+blast-rolls | The roll of a blast through the pit, all that is heard of it from far off
+rock-splits | Rock is cut in two
+rock-crumbles | Rock crumbles
+rock-tears | A boulder is torn loose
+rock-set-down | A boulder is put down
+growth-hurries | Growing back is hurried on
+rock-lands | A piece of rock lands
+earth-lands | A clod of earth lands
+timber-lands | A piece of wood lands, or something you built comes down
+rock-plunges | Rubble falls into water
+patter | Chips rattling down
+rock-whirrs | A big piece flying past you
+
+# Light and fire
+fire | Hearths, ovens and forges in town
+torch | A burning torch
+flare | A quarry flare burning
+flare-catches | A flare catches
+kindle | A flame is lit
+hiss | A torch goes out in water
+shutter | A lantern is covered or uncovered
+noon-opens | Bottled Noon is uncorked
+dark-falls | The Dark Lantern is lit
+
+# Artifacts at work
+rope-runs | A rope is thrown over an edge
+peg-driven | A peg is driven into rock
+nail-holds | The Nail holds a boulder in the air
+door-through | You go through Half a Door
+quiet-opens | The Jar of Quiet is opened
+quiet-shuts | The Jar of Quiet is closed
+bucket-poured | The Upward Bucket is poured
+water-rises | Its water falling up
+swarms | Swarm: you stream through a wall
+mist-gathers | Small Weather: mist gathers round you
+membrane-fills | Glider Membrane: it fills with air
+suckers | Limpet Grip: a hand holds on
+grows-in | An augment settles into the body
+thorns-grow | Quickthorn grows into a thicket
+thorns-tear | Something pushes through the thicket
+stone-skips | The Skipping Stone hits and skips on
+thunder-in | Swallowed Thunder takes a bang in
+thunder | Swallowed Thunder lets it out
+rattle | Quills rattle as you run
+
+# First minutes and rest
+helmet-on | The helmet comes down over your ears
+helmet-ring | It is let go of
+helmet-tap | It is tapped to see if it sits
+drop | A drop of blood on the relic
+chisel | A name is cut into the wall, after a final death
+lie-down | You lie down to sleep, or get up
+
+# The town and the port
+town-hammer | Hammering | again | Less than half as loud since 24 December 2026
+town-saw | Sawing
+town-chop | Chopping, cleaving, threshing
+town-scrape | Planing, scraping, scrubbing, sweeping
+town-dig | Hoeing and picking
+town-step | People walking
+town-snore | Somebody asleep close by
+town-bell | The bell at six in the morning and six in the evening
+town-voice | People talking, one at a time
+town-murmur | The crowd, the more people the louder
+bellows | The smith's bellows
+windlass | A windlass turning
+cart | A cart rolling
+capstan | The capstan at the lift
+lift | A lift on its way
+lift-stop | A lift comes to rest
+ropeway | The ropeway carrying crates
+harbour | The quay
+ship | A ship under way
+
+# Animals of the surface
+goat-bleat | Goats, in the fields and down on the ledges
+sheep-bleats | Sheep now and then
+hen-clucks | Hens now and then
+hen-squawks | Hens that were frightened
+dog-barks | A dog at whoever comes close
+cat-meows | Cats now and then
+cat-hisses | A cat that was frightened
+gull-cries | Gulls at the coast
+swallow-twitters | Swallows in the air
+bonedropper-calls | Bonedroppers circling over the pit
+wings-clap | Birds taking off in a hurry
+
+# Creatures of the Edge and the Forest Depths
+goat-snort | A stairgoat's warning
+goat-step | A stairgoat's hooves
+tern-scream | A tern, before it dives
+tern-dive | A tern diving
+tern-clack | A tern's beak
+snuffer-gurgle | A snuffer close by
+snuffer-step | A snuffer's steps
+snuffer-gulp | A snuffer swallows a light
+snuffer-cough | A snuffer coughs
+crab-clatter | A packwearer, the crab in the luggage
+crab-pinch | Its claw
+glim-shuts | A glim goes dark
+ox-low | A moss ox lowing
+ox-snort | A moss ox's warning
+ox-step | A moss ox's steps
+moth-wings | Lampmoths round a light
+cat-creak | A curtain cat overhead
+cat-growl | A curtain cat's warning
+cat-yowl | A curtain cat attacks or is hurt
+stump-creak | The stump walking in the dark
+stump-breath | The stump, very close
+stump-bite | The stump bites
+follower-sniff | The follower on your trail
+follower-click | The follower's steps
+follower-hiss | The follower's warning
+follower-call | The follower has found where you walked
+follower-eats | The follower eating
+hurt-small | A small creature is hurt
+thud | Something heavy falls or charges into rock
+
+# Background of each layer
+bed-surface | The surface | again | Less than half as loud, and without its bird chirps, since 24 December 2026
+bed-edge | The Edge
+bed-forest | The Forest Depths
+bed-gardens | The Hanging Gardens
+bed-throat | The Throat
+bed-above-cloud | The Cloud Floor, over its clouds
+bed-under-cloud | The Cloud Floor, in the rain under them
+bed-splinters | The Splinters
+bed-hanging-forest | The Upside-Down Forest
+bed-oceania | Oceania
+bed-drain | The Drain
+bed-boiler | The Boiler
+bed-source | The Source
+bed-cave | On top, wherever it is closed in
+bed-under-water | With your ears under water
+bed-night | At night, from the surface to the Hanging Gardens
+bed-night-below | At night, further down
+
+# Wind, the breath and water
+wind | Wind, by how strong it blows | again | Remade twice, and about a third as loud, since 24 December 2026
+breath-out | The abyss breathing out
+breath-in | The abyss breathing in
+breath-warning | The warning before an eruption
+eruption | The eruption
+eruption-burst | The blow it begins with
+stream | Running water
+waterfall | Waterfalls in the pit
+lapping | Still water close by
+sea | Waves
+whirlpool | Oceania's whirlpool
+lava | Lava close by
+</script>
+
+<script src="sound.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const read=id=>{const out=[];for(const l of $(id).textContent.split(/\r?\n/)){if(l.startsWith('# '))out.push({h:l.slice(2),rows:[]});else if(l.trim())out.at(-1).rows.push(l.split('|').map(x=>x.trim()))}return out};
+const S=self.SOUNDS||{},LABEL={liked:'Approved',again:'Changed, judge again',new:'Not judged yet',silent:'Silent, needs a recording',file:'Real recording'};
+const groups=read('list').map(g=>({h:g.h,rows:g.rows.map(([n,w,st,note])=>{const s=S[n]||{};return{n,w,note,st:st||(s.k==='silent'?'silent':s.k==='file'?'file':'new'),s}})}));
+const all=groups.flatMap(g=>g.rows),count=k=>all.filter(r=>r.st===k).length,order=['liked','again','new','file','silent'].filter(count);
+$('sum').textContent=`The game has ${all.length} sounds. You have approved ${count('liked')}, ${count('silent')} are silent until they are recorded, and ${count('file')||'none'} ${count('file')>1?'are real recordings':'is a real recording'}${count('file')?'':' yet'}.`;
+if(!self.SOUNDS)$('sum').textContent='The sounds are missing: sound.js, which lies beside this page, was not loaded. Nothing can be played, and what is silent is not marked.';
+$('share').innerHTML=order.map(k=>`<i class="${k}" style="flex:${count(k)}"></i>`).join('');
+let pick='',q='';
+const PLAY='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15l13-7.5z"/></svg>',STOP='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4z"/></svg>';
+const row=r=>`<li class="s ${r.st}">${r.s.m?`<button data-n="${r.n}" aria-pressed="false" aria-label="Play ${r.n}">${PLAY}</button>`:'<span class="no"></span>'}<span class="w">${esc(r.w)}<br><code>${r.n}</code></span><span class="t">${LABEL[r.st]}</span>${r.note?`<small>${esc(r.note)}</small>`:''}</li>`;
+const draw=()=>{stop();
+ $('states').innerHTML=[['',`All`,all.length],...order.map(k=>[k,LABEL[k],count(k)])].map(([k,l,n])=>`<button data-k="${k}" aria-pressed="${pick===k}"><b>${n}</b>${l}</button>`).join('');
+ const html=groups.map(g=>{const rows=g.rows.filter(r=>(!pick||r.st===pick)&&(!q||(r.n+' '+r.w+' '+g.h).toLowerCase().includes(q)));return rows.length?`<h3>${esc(g.h)}</h3><ul>${rows.map(row).join('')}</ul>`:''}).join('');
+ $('haveOut').innerHTML=html;$('none').hidden=!!html};
+$('needOut').innerHTML=read('needs').map(g=>`<h3>${esc(g.h)}</h3><ul><li class="n head"><b>What</b><span>What is heard today</span><span>When</span></li>${g.rows.map(([a,b,c])=>`<li class="n"><b>${esc(a)}</b><span>${esc(b||'Not built')}</span><span>${esc(c||'')}</span></li>`).join('')}</ul>`).join('');
+$('wait').innerHTML=all.filter(r=>r.st==='silent').map(r=>`<li><b>${esc(r.w)}</b><br><code>${r.n}</code></li>`).join('');
+// One plays at a time.
+let ctx,now,turn=0;
+function stop(){turn++;if(now){try{now.src.stop()}catch{}now.b.innerHTML=PLAY;now.b.setAttribute('aria-pressed','false');now=null}}
+const play=async b=>{const same=now&&now.b===b;stop();if(same)return;const mine=turn,s=S[b.dataset.n];
+ ctx=ctx||new AudioContext();await ctx.resume();const raw=Uint8Array.from(atob(s.m),c=>c.charCodeAt(0)),buf=await ctx.decodeAudioData(raw.buffer);if(mine!==turn)return;
+ const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=buf;g.gain.value=$('even').checked?.8:s.v;src.connect(g).connect(ctx.destination);src.onended=()=>{if(now&&now.src===src)stop()};
+ now={src,b};b.innerHTML=STOP;b.setAttribute('aria-pressed','true');src.start()};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.n)play(b).catch(()=>{stop();$('hint').textContent='This browser would not play that sound.'});else if('k'in b.dataset){pick=b.dataset.k;draw();$('have').scrollIntoView()}});
+$('find').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();draw()});
+draw();
+}
+</script>
+</body>
+</html>

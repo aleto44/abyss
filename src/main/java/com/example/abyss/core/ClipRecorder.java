@@ -292,13 +292,14 @@ final class ClipRecorder {
                 .or(() -> MoveClips.of(name))
                 .or(() -> NightClips.of(name))
                 .or(() -> WildClips.of(name))
+                .or(() -> SoundClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
             try (var old = Files.list(dir)) {
-                for (Path p : old.filter(p -> p.toString().endsWith(".png")).toList()) {
+                for (Path p : old.filter(p -> p.toString().endsWith(".png") || p.toString().endsWith("sound.wav") || p.toString().endsWith(".txt")).toList()) {
                     Files.delete(p);
                 }
             }
@@ -336,6 +337,21 @@ final class ClipRecorder {
         }
         if (log == null) {
             throw new IllegalStateException("No floating log with room near " + LOOK_X + ", " + LOOK_Z);
+        }
+    }
+
+    /** Where its pictures and its sound go. */
+    Path folder() {
+        return dir;
+    }
+
+    private SoundClips sounds;
+
+    /** After {@link #beforeFrame}: what happens in a clip made to be listened to. */
+    void acts(World world, Air air, Player player, Play play, Powers powers, com.example.abyss.life.Life life) {
+        if (clip.name.startsWith("sound-")) {
+            sounds = sounds == null ? new SoundClips(world, air, player, play, powers, life) : sounds;
+            sounds.act(clip, recording ? frame : -1);
         }
     }
 

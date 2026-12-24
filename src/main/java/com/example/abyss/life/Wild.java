@@ -235,6 +235,7 @@ final class Wild {
         final int[] colours;
         final Random random;
         final float size;
+        final Calls calls;
         double x;
         double y;
         double z;
@@ -261,6 +262,7 @@ final class Wild {
             this.z = homeZ = z;
             this.range = range;
             random = new Random(dice);
+            calls = new Calls(kind.name(), dice);
             yaw = random.nextDouble() * 6.28;
             left = random.nextDouble() * 9;
             t = random.nextFloat() * 50;
@@ -477,11 +479,15 @@ final class Wild {
         double climb;
         boolean flying = true;
         final double own;
+        final Calls calls;
+        /** Somebody has just put it up. */
+        boolean startled;
 
         Flyer(Bird bird, Random r) {
             this.bird = bird;
             own = r.nextDouble() * 1000;
             nature = Nature.of(bird.name());
+            calls = new Calls(bird.name(), Double.hashCode(own));
         }
 
         abstract void at(double t, float dt, double px, double py, double pz);
@@ -575,6 +581,7 @@ final class Wild {
             lastTurn = turn;
             boolean near = Math.abs(px - sx) + Math.abs(pz - sz) < 7 && Math.abs(py - sy) < 5;
             if (since < 0 && dt > 0 && (due || near)) {
+                startled = near;
                 since = 0;
                 r = 9 + random.nextDouble() * 14;
                 way = near ? Math.atan2(sz - pz, sx - px) + (random.nextDouble() - 0.5) : random.nextDouble() * 6.28;
@@ -587,6 +594,7 @@ final class Wild {
                         since -= secs; // round again until it is quiet down there
                     } else {
                         since = -1;
+                        startled = false;
                         faces = yaw;
                     }
                 }
@@ -637,6 +645,15 @@ final class Wild {
     }
 
     // ------------------------------------------------------------------ a frame
+
+    /** A dog minds whoever is so near, in blocks. */
+    private static final double MINDS = 15;
+    /** Where the ones that call are told of. */
+    private Din din = new Din();
+
+    void heardBy(Din din) {
+        this.din = din;
+    }
 
     /** Moves them and sets them on the stage. {@code time} is one that never starts over; {@code dt} 0 for a still picture. */
     /** The animals so near a place, where they were last seen to be. */
@@ -702,6 +719,10 @@ final class Wild {
             if (d2 > far * far || !w.tick(world, dt, px, py, pz, around)) {
                 continue;
             }
+            if (din.heeds()) {
+                boolean near = Math.abs(w.x - px) < MINDS && Math.abs(w.z - pz) < MINDS && Math.abs(w.y - py) < 6;
+                din.calls(w.calls.tick(dt, w.mood != Mood.SLEEP, w.mood == Mood.FLEE, near), w.x, w.y + size * 0.6, w.z, w.size);
+            }
             float y = (float) (w.shownY - camera.y);
             float d = (float) Math.sqrt(d2 + y * y);
             if (d > far) {
@@ -758,6 +779,9 @@ final class Wild {
             float y = (float) (f.y - camera.y);
             float z = (float) (f.z - camera.z);
             float d = (float) Math.sqrt(x * x + y * y + z * z);
+            if (din.heeds()) {
+                din.calls(f.calls.tick(dt, f.roosts < 0.4, f.startled, false), f.x, f.y, f.z, 1);
+            }
             if (d > far) {
                 continue;
             }

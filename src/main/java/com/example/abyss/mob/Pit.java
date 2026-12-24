@@ -361,7 +361,8 @@ public final class Pit {
     Heard heard(Mob m, float ears, float least) {
         for (int i = lately.size() - 1; i >= 0; i--) {
             Noises.Noise n = lately.get(i);
-            float far = Math.min(90, n.carries()) * ears;
+            // Powder is heard by all that live near enough to be there.
+            float far = Math.min(n.carries() > 500 ? 160 : 90, n.carries()) * ears;
             double dx = n.x() - m.x;
             double dy = n.y() - m.y;
             double dz = n.z() - m.z;

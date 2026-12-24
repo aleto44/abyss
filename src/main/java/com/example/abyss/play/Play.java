@@ -154,8 +154,10 @@ public final class Play {
     /** Their lights, and how they sleep. */
     final Glow glow = new Glow(this);
     final Sleep sleep = new Sleep(this);
+    /** What is heard of their things. */
+    private final Handling handling = new Handling(this);
     private float cooling;
-    private float doored;
+    float doored;
     private float streams;
     private double clock;
     /** A block being hewn at, and how much of it is gone. */
@@ -615,6 +617,25 @@ public final class Play {
 
     private Startling startling = (x, y, z, within) -> { };
 
+    /** Told of what goes on where they set it up. */
+    public interface GoesOn {
+        void goes(com.example.abyss.sound.Sound s, int which, double x, double y, double z);
+    }
+
+    public void goesOn(GoesOn to) {
+        handling.goesOn(to);
+    }
+
+    /** Whether they have the quiet out of its jar. */
+    public boolean still() {
+        return quiet.on;
+    }
+
+    /** Whether what goes off there now is swallowed: then nobody hears it. */
+    public boolean swallows(double x, double y, double z) {
+        return prey != null && prey.swallows(x, y, z);
+    }
+
     /** Told of what they do that is heard. */
     public interface Hears {
         void heard(Cue cue, double x, double y, double z);
@@ -770,6 +791,7 @@ public final class Play {
         }
         opening.tick(dt);
         drop.tick(dt);
+        handling.tick(dt);
         if (spread != null && spread.of != Spread.Of.OWN && (Math.hypot(player.x - spread.x, player.z - spread.z) > LEAVES || Math.abs(player.y - spread.y) > LEAVES)) {
             close();
         }
@@ -970,6 +992,7 @@ public final class Play {
                     }
                 }
                 works.swing(w);
+                handling.door(w);
             }
             case CHEST -> lay(open(Spread.Of.CHEST, "Chest", w));
             case SHELF -> {
@@ -1696,6 +1719,10 @@ public final class Play {
     }
 
     /** Whether something is open: then the mouse is a pointer on it, and doesn't turn their head. */
+    public Spread spread() {
+        return spread;
+    }
+
     public boolean isOpen() {
         return spread != null || reading.open;
     }
@@ -2638,6 +2665,7 @@ public final class Play {
 
     /** They built something. */
     void built(Work w) {
+        handling.built(w, false);
         blow(0.4f);
         landed = true;
     }
@@ -2645,6 +2673,7 @@ public final class Play {
     /** Something that was built has lost its hold: it comes down in pieces. */
     private void fell(Work w) {
         powers.crumble(w.cubes());
+        handling.built(w, true);
         if (spread != null && spread.whose == w) {
             close();
         }

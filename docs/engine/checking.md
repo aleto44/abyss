@@ -44,7 +44,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest'` (~1 s), and `--tests '*LifeTest'` for whoever sits, pushes or works |
 | `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
 | `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s) |
-| `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town |
+| `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town, `--tests '*CallsTest'` of its animals, `--tests '*HandlingTest'` of a player's things, `--tests '*PowersTest'` of rubble |
 | `item`, `play` | `--tests '*.item.*' --tests '*.play.*'` (~30 s, most of it `TownTest`) |
 | `build` | `--tests '*.build.*' --tests '*PlayTest'`, and `captureViews -Ponly=base-` for how it stands on real rock |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
@@ -325,8 +325,10 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 in a hidden window at a fixed 30 frames a second of game time, however slowly each frame is
 drawn, so a clip comes out the same every run. The player's keys come from the script, and a
 film camera circles the player in third person (or, for a clip at a fixed place, films through their eyes; `third-person` with the game's own camera behind them). It waits for the terrain to load before the
-first frame.
+first frame. It has the game's sound, worked out frame by frame like the picture; `build/clips/NAME/sounds.txt` says when each began, `playing.txt` what plays all along.
 
+- `sound-powder` (a keg is lit in a meadow, 14 s), `sound-farm` (a farm by day, 20 s; its animals are silent until they are recorded), `sound-things` (six things taken up and let fall, coins, the bag, 19 s), `sound-trade`
+  (bought and sold at the smith's, 13 s): to listen to (`core/SoundClips`).
 - `raft-ride`: standing on one of Oceania's floating logs as it rides the swell (14 s).
 - `raft-walk`: walking, jumping, turning, running back and stepping towards the edge on a log
   (18 s).

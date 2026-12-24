@@ -425,7 +425,8 @@ final class TownScenes implements Scenes {
     }
 
     /** Goes and stands by somebody, and looks at them. */
-    private Person by(String role, double off) {
+    Person by(String role, double off) {
+        folk = play.folk();
         Person p = folk.near().stream().filter(q -> q.role().equals(role)).findFirst().orElseThrow(() -> new IllegalStateException("Nobody near is a " + role));
         stand(p.x(), p.y(), p.z(), off, p.yaw());
         pass(0.1);

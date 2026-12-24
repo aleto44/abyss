@@ -5,6 +5,7 @@ import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Loose;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.sound.Sound;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +33,23 @@ class MobsTest {
     private static int put(Arena a, String kind, double x, double z) {
         a.pit.put(kind, x, a.floor, z, 0, 3);
         return a.pit.all().size() - 1;
+    }
+
+    /** Powder is heard by whatever lives within sight of it, a hammer only near by. */
+    @Test
+    void aBlastSendsAHerdOffFromAfarAndRubbleDoesNot() {
+        for (Sound s : new Sound[]{Sound.BLAST_ROLLS, Sound.ROCK_LANDS}) {
+            Arena a = arena(FOREST);
+            put(a, "OXEN", 20, 0);
+            a.one.there = false;
+            a.run(1);
+            double x = a.seen(0).x();
+            double z = a.seen(0).z();
+            a.noises.add(s, x + 110, a.floor, z, 1, a.age);
+            a.run(4);
+            double went = Math.hypot(a.seen(0).x() - x, a.seen(0).z() - z);
+            assertTrue(s == Sound.BLAST_ROLLS ? went > 10 : went < 8, s + ": went " + went + " " + a.seen(0).does());
+        }
     }
 
     // ------------------------------------------------------------------ The Edge

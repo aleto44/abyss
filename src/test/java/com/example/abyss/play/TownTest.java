@@ -12,6 +12,7 @@ import com.example.abyss.life.Heap;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Person;
 import com.example.abyss.life.Standing.Mood;
+import com.example.abyss.sound.Sound;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.chunk.Chunk;
@@ -238,6 +239,38 @@ class TownTest {
         assertTrue(play.own.bag.coins() > coins - slot.price());
         assertEquals(lay, town.heaps().stream().filter(h -> h.kind() == Kind.BARS).mapToInt(Heap::left).sum());
         assertEquals(Mood.FINE, town.standing().mood());
+    }
+
+    /** The money is counted out before the goods come over the counter; and the other way round when they sell. */
+    @Test
+    @Order(1)
+    void aTradeIsHeard() {
+        java.util.List<Sound> heard = new java.util.ArrayList<>();
+        Person p = find("smith");
+        beside(p, 1.6);
+        run(0.3);
+        town.meet(p);
+        choose("What have you got?");
+        play.own.bag.put(Item.coins(500));
+        play.ears = (s, x, y, z, loud, pitch) -> {
+            if (Math.abs(x - player.x) + Math.abs(z - player.z) < 4) {
+                heard.add(s);
+            }
+        };
+        run(1.5);
+        heard.clear();
+        click(play.spread.slots.getFirst(), false);
+        run(2.5);
+        assertEquals(java.util.List.of(Sound.COINS), heard, "one sound to a deal, bought");
+        play.layOut();
+        Item bars = new Item(Kind.BARS);
+        play.own.bag.put(bars);
+        play.relay();
+        run(1.5);
+        heard.clear();
+        click(play.spread.slots.stream().filter(s -> s.item() == bars).findFirst().orElseThrow(), false);
+        run(2);
+        assertEquals(java.util.List.of(Sound.COINS), heard, "and sold");
     }
 
     @Test

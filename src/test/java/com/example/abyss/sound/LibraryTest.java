@@ -51,6 +51,18 @@ class LibraryTest {
         assertEquals(List.of(), problems);
     }
 
+    /** What nobody would know if it were made of tones is silent, until there is a file. */
+    @Test
+    void theAnimalsAndPeopleOfTheTownWaitForARecording() throws IOException {
+        Library library = new Library(folder, problems::add);
+        for (Sound s : List.of(Sound.DOG_BARKS, Sound.HEN_CLUCKS, Sound.TOWN_VOICE, Sound.TOWN_MURMUR)) {
+            assertNull(library.get(s).pcm(), s::file);
+        }
+        wav("dog-barks.wav", 1, 500);
+        assertEquals(500, library.get(Sound.DOG_BARKS).pcm().samples().length);
+        assertEquals(List.of(), problems);
+    }
+
     @Test
     void aFileThatCannotBeReadIsToldOfAndThePlaceholderPlays() throws IOException {
         Files.writeString(folder.resolve("land.wav"), "this is no sound");
