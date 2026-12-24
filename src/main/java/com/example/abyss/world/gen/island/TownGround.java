@@ -787,6 +787,24 @@ final class TownGround {
         }
     }
 
+    /** The columns with a street or a building within {@link #BANKS} blocks along x and z: beside a path through the open, few of them all. */
+    private boolean[] beside() {
+        boolean[] along = new boolean[kind.length];
+        boolean[] out = new boolean[kind.length];
+        for (int c = 0; c < kind.length; c++) {
+            if (kind[c] == PAVED || kind[c] == PLOT || kind[c] == RAISED) {
+                int row = c - c % width;
+                Arrays.fill(along, Math.max(row, c - BANKS), Math.min(row + width, c + BANKS + 1), true);
+            }
+        }
+        for (int c = 0; c < kind.length; c++) {
+            for (int o = Math.max(c % width, c - BANKS * width); along[c] && o < Math.min(kind.length, c + (BANKS + 1) * width); o += width) {
+                out[o] = true;
+            }
+        }
+        return out;
+    }
+
     /** Draws the ground beside streets and buildings up or down to them. */
     private void banks() {
         // How far off each column around one is, worked out once: this runs for every column of a town.
@@ -795,8 +813,9 @@ final class TownGround {
         for (int k = 0; k < far.length; k++) {
             far[k] = (float) Math.hypot(k % across - BANKS, k / across - BANKS) - 1;
         }
+        boolean[] beside = beside();
         for (int c = 0; c < kind.length; c++) {
-            if (kind[c] != WILD && kind[c] != RAISED) {
+            if (kind[c] != WILD && kind[c] != RAISED || !beside[c] && (lane == null || lane[c] == Float.MAX_VALUE)) {
                 continue;
             }
             int cx = c % width;

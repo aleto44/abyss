@@ -8,9 +8,9 @@ import com.example.abyss.world.water.OceaniaSea;
 import com.example.abyss.world.water.Rafts;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static com.example.abyss.world.gen.GridGenerator.mix;
 import static com.example.abyss.world.gen.GridGenerator.unit;
@@ -43,10 +43,14 @@ final class RaftRenderer {
     private final float[] clumpAlong = new float[Rafts.MAX_CLUMPS];
     private final int[] clumpHash = new int[Rafts.MAX_CLUMPS];
     private static final int QUARTER = 4;
+    /** How close to the height of their sea one comes before their shapes are made. */
+    private static final float SOON = 6000f;
 
     private final Rafts rafts;
     private final ModelRenderer models;
-    private final Map<Integer, FineModel> shapes = new HashMap<>();
+    /** Made and meshed by a thread of their own when one comes near their sea, or here if one is wanted before. */
+    private final Map<Integer, FineModel> shapes = new ConcurrentHashMap<>();
+    private boolean making;
     private final List<Rafts.Log> logs = new ArrayList<>();
     private final float[] pose = new float[2];
     private float gatheredX = Float.NaN;
@@ -56,13 +60,18 @@ final class RaftRenderer {
     private float updatedY;
     private float updatedZ;
 
-    RaftRenderer(long seed, int indexBuffer) {
+    RaftRenderer(long seed, Movers movers) {
         rafts = new Rafts(seed);
-        models = new ModelRenderer(indexBuffer);
+        models = new ModelRenderer(movers);
     }
 
-    /** Places the rafts for this frame: call before drawing them (shadows included). */
-    void update(Camera camera, Air air) {
+    /** Places the rafts for this frame, and adds them to its movers. */
+    void gather(Camera camera, Air air) {
+        update(camera, air);
+        models.gather(camera);
+    }
+
+    private void update(Camera camera, Air air) {
         float cx = camera.position.x;
         float cy = camera.position.y;
         float cz = camera.position.z;
@@ -76,6 +85,13 @@ final class RaftRenderer {
         updatedZ = cz;
         List<ModelRenderer.Instance> out = models.instances();
         out.clear();
+        if (!making && Math.abs(cy - OceaniaSea.LEVEL) < SOON) {
+            making = true;
+            Thread maker = new Thread(this::makeShapes, "rafts");
+            maker.setDaemon(true);
+            maker.setPriority(Thread.MIN_PRIORITY);
+            maker.start();
+        }
         if (Math.abs(cy - OceaniaSea.LEVEL) > FAR) {
             return;
         }
@@ -114,19 +130,14 @@ final class RaftRenderer {
         }
     }
 
-    /** Draws the rafts with the bound terrain program (see {@link ModelRenderer#draw}). */
-    void draw(Camera camera, int uChunkOffset, int uChunkOrigin, int uScale, int uRotation, int uPivot, int uModel) {
-        models.draw(camera, uChunkOffset, uChunkOrigin, uScale, uRotation, uPivot, uModel, FAR + 120f);
+    /** Has them drawn. */
+    void show(Camera camera) {
+        models.show(camera, FAR + 120f);
     }
 
-    /** The shadow pass's draw, out to {@code maxDistance}. */
-    void drawShadows(Camera camera, int uChunkOffset, int uScale, int uRotation, int uPivot, float maxDistance) {
-        models.draw(camera, uChunkOffset, -1, uScale, uRotation, uPivot, -1, maxDistance);
-    }
-
-    /** Instances placed last frame. */
-    int placed() {
-        return models.instances().size();
+    /** Has those within so many blocks cast their shadows into a cascade. */
+    void cast(ShadowMap shadows, int cascade, float distance) {
+        models.cast(shadows, cascade, distance);
     }
 
     // ------------------------------------------------------------------ placing pieces
@@ -195,23 +206,61 @@ final class RaftRenderer {
     }
 
     private FineModel blocky(int ri, int len) {
-        return shapes.computeIfAbsent(key(0, ri, len), k -> buildBlocky(ri, len));
+        return shape(BLOCKY, ri, len);
     }
 
     private FineModel piece(int ri, int len) {
-        return shapes.computeIfAbsent(key(1, ri, len), k -> buildPiece(ri, len));
+        return shape(SMOOTH, ri, len);
     }
 
     private FineModel end(int ri, boolean plusX) {
-        return shapes.computeIfAbsent(key(2, ri, plusX ? 1 : 0), k -> buildEnd(ri, plusX));
+        return shape(END, ri, plusX ? 1 : 0);
     }
 
     private FineModel clump(int ri, int variant) {
-        return shapes.computeIfAbsent(key(3, ri, variant), k -> buildClump(ri, variant));
+        return shape(CLUMP, ri, variant);
     }
 
-    private static int key(int kind, int ri, int n) {
-        return (kind * RADII + ri) * 1024 + n;
+    private static final int BLOCKY = 0;
+    private static final int SMOOTH = 1;
+    private static final int END = 2;
+    private static final int CLUMP = 3;
+
+    /** Every shape there is: some hundred, a second's work, most of it for the smooth logs and their mushrooms. */
+    private void makeShapes() {
+        for (int ri = 0; ri < RADII; ri++) {
+            for (int len = length(0f); len <= length(1000f); len += 10) {
+                shape(BLOCKY, ri, len);
+            }
+        }
+        for (int ri = 0; ri < RADII; ri++) {
+            for (int len = 10; len <= PIECE; len += 10) {
+                shape(SMOOTH, ri, len);
+            }
+            shape(END, ri, 0);
+            shape(END, ri, 1);
+            for (int variant = 0; variant < CLUMPS; variant++) {
+                shape(CLUMP, ri, variant);
+            }
+        }
+    }
+
+    /** Never waits for the other thread: at worst both make the same one. */
+    private FineModel shape(int kind, int ri, int n) {
+        int key = (kind * RADII + ri) * 1024 + n;
+        FineModel shape = shapes.get(key);
+        if (shape == null) {
+            shape = switch (kind) {
+                case BLOCKY -> buildBlocky(ri, n);
+                case SMOOTH -> buildPiece(ri, n);
+                case END -> buildEnd(ri, n == 1);
+                default -> buildClump(ri, n);
+            };
+            shape.mesh();
+            FineModel first = shapes.putIfAbsent(key, shape);
+            shape = first == null ? shape : first;
+        }
+        return shape;
     }
 
     /** The whole log in block cubes: a rod with rounded ends, its axis along x. */
@@ -350,9 +399,5 @@ final class RaftRenderer {
             }
         }
         return found;
-    }
-
-    void dispose() {
-        models.dispose();
     }
 }

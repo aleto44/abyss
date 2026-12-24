@@ -1,6 +1,8 @@
 package com.example.abyss.world.stream;
 
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.LongArray;
+import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.engine.jobs.JobSystem;
 import com.example.abyss.entity.Course;
@@ -38,6 +40,8 @@ import java.util.function.Supplier;
 public final class ChunkStreamer {
 
     private static final int UNLOAD_MARGIN = 2;
+    /** The most chunks the middle may move at once, on an axis, for {@link Step}; further, everything is looked through. */
+    private static final int LONGEST_STEP = 3;
     /** How far ahead of a moving player chunks are wanted first, in seconds of travel. */
     private static final float AHEAD_SECONDS = 1f;
     /** The same for the path of a player who is turning: further on, it would be other chunks a moment later. */
@@ -78,7 +82,17 @@ public final class ChunkStreamer {
     private final LongArray meshCandidates = new LongArray(1024);
     private final LongArray readyScratch = new LongArray(256);
 
+    /**
+     * The chunks in reach, counted from the middle and packed like places, in the order to load them in. Wherever the player goes it stays right,
+     * until the way ahead or the reach is another: so crossing a chunk's border doesn't sort thousands of them again.
+     */
     private long[] wanted = new long[0];
+    /** The way ahead and the reach that {@link #wanted} was sorted for. */
+    private int[] sortedFor = new int[0];
+    /** By the step, as long as the reach stays the same. */
+    private final LongMap<Step> steps = new LongMap<>();
+    /** What is loaded though it is out of reach: chunks on the path, and for a moment longer than they are on it. */
+    private final Array<Entry> strays = new Array<>(false, 64);
     private int genCursor;
     private int centerX = Integer.MIN_VALUE;
     private int centerY;
@@ -210,6 +224,21 @@ public final class ChunkStreamer {
         }
     }
 
+    /**
+     * What it changes that the middle has moved by a chunk or so, all counted from the new one and packed like places. Of the thousands of chunks
+     * in reach that is only those at the edges, and to look at all of them takes longer than there is in a frame.
+     */
+    private static final class Step {
+        /** Come into render range, in the order of {@link #wanted}, gone out of it, and gone past what is kept. */
+        long[] in;
+        long[] out;
+        long[] lost;
+        /** Where in {@link #wanted} those stand that weren't wanted before. */
+        int[] lacking;
+        /** What {@code in} and {@code lacking} are in order for. */
+        int[] sortedFor;
+    }
+
     private static final class WorkerScratch {
         final ProceduralGenerator generator;
         final VoxelData voxels = new VoxelData();
@@ -285,17 +314,25 @@ public final class ChunkStreamer {
         boolean turned = aim(vx, vy, vz);
         layPath(course);
         if (moved || turned || rangeDirty) {
+            int sx = cx - centerX;
+            int sy = cy - centerY;
+            int sz = cz - centerZ;
+            boolean leapt = rangeDirty || Math.max(Math.abs(sx), Math.max(Math.abs(sy), Math.abs(sz))) > LONGEST_STEP;
             centerX = cx;
             centerY = cy;
             centerZ = cz;
             rangeDirty = false;
-            withdrawWaiting();
-            rebuildWanted();
-            unloadOutOfRange();
+            boolean allThere = !withdrawWaiting() && genCursor >= wanted.length;
+            sortWanted();
+            if (leapt) {
+                lookThroughAll();
+            } else {
+                step(stepBy(sx, sy, sz), allThere);
+            }
         }
         if (pathAt != 0 && path.isEmpty() && System.nanoTime() - pathAt > LINGER_NANOS) {
             pathAt = 0;
-            unloadOutOfRange();
+            unloadStrays();
         }
         drainFinishedGeneration();
         drainFinishedMeshes();
@@ -347,7 +384,127 @@ public final class ChunkStreamer {
         return rangeMetric(ax, ay, az) <= radiusH * radiusH + 0.5f;
     }
 
-    private void rebuildWanted() {
+    /** The place this far from the middle. */
+    private long at(long offset) {
+        return ChunkPos.pack(centerX + ChunkPos.x(offset), centerY + ChunkPos.y(offset), centerZ + ChunkPos.z(offset));
+    }
+
+    /** After a leap, or with another reach. */
+    private void lookThroughAll() {
+        genCursor = wanted.length;
+        for (int i = 0; i < wanted.length; i++) {
+            Entry entry = entries.get(at(wanted[i]));
+            if (entry != null) {
+                updateRenderRange(entry, withinRange(ChunkPos.x(wanted[i]), ChunkPos.y(wanted[i]), ChunkPos.z(wanted[i]), 0));
+            } else if (genCursor == wanted.length) {
+                genCursor = i; // all before it are there
+            }
+        }
+        strays.clear();
+        for (LongMap.Entry<Entry> e : entries) {
+            int dx = ChunkPos.x(e.key) - centerX;
+            int dy = ChunkPos.y(e.key) - centerY;
+            int dz = ChunkPos.z(e.key) - centerZ;
+            if (!withinRange(dx, dy, dz, 0)) {
+                e.value.inRenderRange = false;
+            }
+            if (!withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN)) {
+                strays.add(e.value);
+            }
+        }
+        unloadStrays();
+        // Here there is time to get ready for the next step, whichever way it goes.
+        for (int[] d : ChunkConnectivity.FACE_DIRS) {
+            stepBy(d[0], d[1], d[2]);
+        }
+    }
+
+    /** @param allThere whether nothing that was wanted before the step was missing */
+    private void step(Step step, boolean allThere) {
+        for (long offset : step.in) {
+            Entry entry = entries.get(at(offset));
+            if (entry != null) {
+                updateRenderRange(entry, true);
+            }
+        }
+        for (long offset : step.out) {
+            Entry entry = entries.get(at(offset));
+            if (entry != null) {
+                entry.inRenderRange = false;
+            }
+        }
+        // Up to the first that is missing.
+        int most = allThere ? step.lacking.length : wanted.length;
+        int i = 0;
+        while (i < most && entries.containsKey(at(wanted[allThere ? step.lacking[i] : i]))) {
+            i++;
+        }
+        genCursor = i == most ? wanted.length : allThere ? step.lacking[i] : i;
+        for (long offset : step.lost) {
+            Entry entry = entries.get(at(offset));
+            if (entry != null) {
+                strays.add(entry);
+            }
+        }
+        unloadStrays();
+    }
+
+    private Step stepBy(int sx, int sy, int sz) {
+        long by = ChunkPos.pack(sx, sy, sz);
+        Step step = steps.get(by);
+        if (step == null) {
+            step = new Step();
+            steps.put(by, step);
+            LongArray out = new LongArray();
+            LongArray lost = new LongArray();
+            int h = radiusH + 1 + UNLOAD_MARGIN;
+            int v = radiusV + 1 + UNLOAD_MARGIN;
+            for (int dy = -v; dy <= v; dy++) {
+                for (int dz = -h; dz <= h; dz++) {
+                    for (int dx = -h; dx <= h; dx++) {
+                        if (withinRange(dx, dy, dz, 0) && !withinRange(dx - sx, dy - sy, dz - sz, 0)) {
+                            out.add(ChunkPos.pack(dx - sx, dy - sy, dz - sz));
+                        }
+                        if (withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN) && !withinRange(dx - sx, dy - sy, dz - sz, 1 + UNLOAD_MARGIN)) {
+                            lost.add(ChunkPos.pack(dx - sx, dy - sy, dz - sz));
+                        }
+                    }
+                }
+            }
+            step.out = out.toArray();
+            step.lost = lost.toArray();
+        }
+        if (step.sortedFor != sortedFor) {
+            step.sortedFor = sortedFor;
+            LongArray in = new LongArray();
+            IntArray lacking = new IntArray();
+            for (int i = 0; i < wanted.length; i++) {
+                int dx = ChunkPos.x(wanted[i]);
+                int dy = ChunkPos.y(wanted[i]);
+                int dz = ChunkPos.z(wanted[i]);
+                if (withinRange(dx, dy, dz, 0) && !withinRange(dx + sx, dy + sy, dz + sz, 0)) {
+                    in.add(wanted[i]);
+                }
+                if (!withinRange(dx + sx, dy + sy, dz + sz, 1)) {
+                    lacking.add(i);
+                }
+            }
+            step.in = in.toArray();
+            step.lacking = lacking.toArray();
+        }
+        return step;
+    }
+
+    /** Puts {@link #wanted} in order again if the way ahead or the reach is another. */
+    private void sortWanted() {
+        int[] now = {aheadX, aheadY, aheadZ, radiusH, radiusV};
+        if (Arrays.equals(now, sortedFor)) {
+            return;
+        }
+        if (sortedFor.length == 0 || radiusH != sortedFor[3] || radiusV != sortedFor[4]) {
+            steps.clear();
+        }
+        sortedFor = now;
         int h = radiusH + 1;
         int v = radiusV + 1;
         long[] candidates = new long[(2 * h + 1) * (2 * h + 1) * (2 * v + 1)];
@@ -356,34 +513,26 @@ public final class ChunkStreamer {
         for (int dy = -v; dy <= v; dy++) {
             for (int dz = -h; dz <= h; dz++) {
                 for (int dx = -h; dx <= h; dx++) {
-                    if (!withinRange(dx, dy, dz, 1)) {
-                        continue;
-                    }
-                    long pos = ChunkPos.pack(centerX + dx, centerY + dy, centerZ + dz);
-                    sortKeys[count] = (priorityOf(dx, dy, dz) << 32) | count;
-                    candidates[count] = pos;
-                    count++;
-                    Entry entry = entries.get(pos);
-                    if (entry != null) {
-                        updateRenderRange(entry, withinRange(dx, dy, dz, 0));
+                    if (withinRange(dx, dy, dz, 1)) {
+                        sortKeys[count] = (priorityOf(dx, dy, dz) << 32) | count;
+                        candidates[count++] = ChunkPos.pack(dx, dy, dz);
                     }
                 }
             }
         }
         Arrays.sort(sortKeys, 0, count);
-        long[] sorted = new long[count];
+        wanted = new long[count];
         for (int i = 0; i < count; i++) {
-            sorted[i] = candidates[(int) sortKeys[i]];
+            wanted[i] = candidates[(int) sortKeys[i]];
         }
-        wanted = sorted;
-        genCursor = 0;
     }
 
     /**
      * Takes back the chunks no worker has started on: what was next from the last place may be
-     * beside or behind the way now, and would hold up what is needed first.
+     * beside or behind the way now, and would hold up what is needed first. Returns whether there were any.
      */
-    private void withdrawWaiting() {
+    private boolean withdrawWaiting() {
+        boolean any = false;
         int kept = 0;
         for (int i = 0; i < submittedGen.size(); i++) {
             GenJob job = submittedGen.get(i);
@@ -398,8 +547,10 @@ public final class ChunkStreamer {
             job.cancel();
             entries.remove(job.pos);
             genInFlight--;
+            any = true;
         }
         submittedGen.subList(kept, submittedGen.size()).clear();
+        return any;
     }
 
     private void updateRenderRange(Entry entry, boolean inRange) {
@@ -410,27 +561,20 @@ public final class ChunkStreamer {
         }
     }
 
-    private void unloadOutOfRange() {
-        LongArray toRemove = new LongArray();
+    /** Lets go of what is out of reach, unless it is on the path or was a moment ago. */
+    private void unloadStrays() {
         long now = System.nanoTime();
-        for (LongMap.Entry<Entry> e : entries) {
-            long pos = e.key;
-            int dx = ChunkPos.x(pos) - centerX;
-            int dy = ChunkPos.y(pos) - centerY;
-            int dz = ChunkPos.z(pos) - centerZ;
-            boolean keep = withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN) || onPath.containsKey(pos)
-                    || e.value.chunk != null && e.value.onPathAt != 0 && now - e.value.onPathAt < LINGER_NANOS;
-            if (!keep) {
-                toRemove.add(pos);
-            } else {
-                boolean inRender = withinRange(dx, dy, dz, 0);
-                if (!inRender && e.value.inRenderRange) {
-                    e.value.inRenderRange = false;
+        for (int i = strays.size - 1; i >= 0; i--) {
+            Entry entry = strays.get(i);
+            long pos = entry.pos;
+            if (entries.get(pos) == entry
+                    && !withinRange(ChunkPos.x(pos) - centerX, ChunkPos.y(pos) - centerY, ChunkPos.z(pos) - centerZ, 1 + UNLOAD_MARGIN)) {
+                if (onPath.containsKey(pos) || entry.chunk != null && entry.onPathAt != 0 && now - entry.onPathAt < LINGER_NANOS) {
+                    continue;
                 }
+                unload(pos);
             }
-        }
-        for (int i = 0; i < toRemove.size; i++) {
-            unload(toRemove.get(i));
+            strays.removeIndex(i);
         }
     }
 
@@ -466,21 +610,28 @@ public final class ChunkStreamer {
 
     private void submitGeneration() {
         while (genInFlight < maxGenInFlight() && genCursor < wanted.length) {
-            long pos = wanted[genCursor];
+            int dx = ChunkPos.x(wanted[genCursor]);
+            int dy = ChunkPos.y(wanted[genCursor]);
+            int dz = ChunkPos.z(wanted[genCursor]);
             genCursor++;
+            long pos = ChunkPos.pack(centerX + dx, centerY + dy, centerZ + dz);
             if (entries.containsKey(pos)) {
                 continue;
             }
             // As in LodStreamer: the more chunks are passed in a second, the later their detail comes.
-            submitGeneration(pos, priorityOf(ChunkPos.x(pos) - centerX, ChunkPos.y(pos) - centerY,
-                    ChunkPos.z(pos) - centerZ) + passing, false);
+            submitGeneration(pos, priorityOf(dx, dy, dz) + passing, false);
         }
     }
 
     private void submitGeneration(long pos, long priority, boolean onPath) {
         Entry entry = new Entry(pos);
-        entry.inRenderRange = withinRange(ChunkPos.x(pos) - centerX, ChunkPos.y(pos) - centerY,
-                ChunkPos.z(pos) - centerZ, 0);
+        int dx = ChunkPos.x(pos) - centerX;
+        int dy = ChunkPos.y(pos) - centerY;
+        int dz = ChunkPos.z(pos) - centerZ;
+        entry.inRenderRange = withinRange(dx, dy, dz, 0);
+        if (!withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN)) {
+            strays.add(entry);
+        }
         entry.genJob = new GenJob(pos, priority, onPath);
         entries.put(pos, entry);
         genInFlight++;

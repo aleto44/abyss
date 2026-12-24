@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
 import com.example.abyss.world.gen.island.Waterfalls;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.PointerBuffer;
 
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
@@ -18,7 +19,7 @@ import static org.lwjgl.opengl.GL33.*;
  * down, swelling and spreading as it falls. It has a back (wall side), two sides and a front, and a
  * patch of foam on the pool where it lands.
  * <p>
- * Built once; drawn whole every frame near and far, so it looks the same from across the pit as
+ * Built once; every one in view is drawn whole, near and far, so it looks the same from across the pit as
  * up close. In the fragment shader:
  * <ul>
  *   <li>its pattern is in sixteenths of a block like the terrain's faces, in a few flat tones from
@@ -179,18 +180,36 @@ final class WaterfallRenderer {
     private final int vao = glGenVertexArrays();
     private final int vbo = glGenBuffers();
     private final int ibo = glGenBuffers();
-    private final int indexCount;
-    /** The box round all the sheets, to skip them when they are nowhere in view. */
-    private final float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE,
-            -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+    /** Where each sheet's indices begin, and at last where they end. */
+    private final int[] starts;
+    /** The box round each: its lowest corner and its highest. */
+    private final float[] bounds;
+    /** Those in view, as the card is told of them. */
+    private final IntBuffer counts;
+    private final PointerBuffer offsets;
 
     WaterfallRenderer(List<Waterfalls.Sheet> sheets) {
         FloatArray vertices = new FloatArray(1 << 16);
         IntArray indices = new IntArray(1 << 16);
-        for (Waterfalls.Sheet sheet : sheets) {
-            build(sheet, vertices, indices);
+        starts = new int[sheets.size() + 1];
+        bounds = new float[sheets.size() * 6];
+        for (int s = 0; s < sheets.size(); s++) {
+            int from = vertices.size;
+            build(sheets.get(s), vertices, indices);
+            starts[s + 1] = indices.size;
+            for (int c = 0; c < 3; c++) {
+                float low = Float.MAX_VALUE;
+                float high = -Float.MAX_VALUE;
+                for (int v = from + c; v < vertices.size; v += FLOATS) {
+                    low = Math.min(low, vertices.items[v]);
+                    high = Math.max(high, vertices.items[v]);
+                }
+                bounds[s * 6 + c] = low;
+                bounds[s * 6 + 3 + c] = high;
+            }
         }
-        indexCount = indices.size;
+        counts = BufferUtils.createIntBuffer(sheets.size() + 1);
+        offsets = BufferUtils.createPointerBuffer(sheets.size() + 1);
         FloatBuffer v = BufferUtils.createFloatBuffer(Math.max(1, vertices.size));
         v.put(vertices.items, 0, vertices.size).flip();
         IntBuffer i = BufferUtils.createIntBuffer(Math.max(1, indices.size));
@@ -277,7 +296,6 @@ final class WaterfallRenderer {
                 float across = face == 1 ? l + 0.45f * half * c : face == 2 ? l - 0.45f * half * c : l;
                 // The sides themselves are whole: as if far from any edge.
                 out.addAll(x, y, z, nx, ny, nz, across, face == 1 || face == 2 ? half + 10f : half, fallen, toLanding, left);
-                grow(x, y, z);
             }
         }
         grid(indices, first, rows + crest, columns);
@@ -321,13 +339,31 @@ final class WaterfallRenderer {
         }
     }
 
-    private void grow(float x, float y, float z) {
-        bounds[0] = Math.min(bounds[0], x);
-        bounds[1] = Math.min(bounds[1], y);
-        bounds[2] = Math.min(bounds[2], z);
-        bounds[3] = Math.max(bounds[3], x);
-        bounds[4] = Math.max(bounds[4], y);
-        bounds[5] = Math.max(bounds[5], z);
+    /** Lists the sheets in view, in the order they were built in; those that follow one another as one piece. */
+    private void gather(Camera camera) {
+        counts.clear();
+        offsets.clear();
+        int from = -1;
+        for (int s = 0; s < starts.length; s++) {
+            boolean seen = false;
+            if (s < starts.length - 1) {
+                int b = s * 6;
+                float hx = (bounds[b + 3] - bounds[b]) / 2f;
+                float hy = (bounds[b + 4] - bounds[b + 1]) / 2f;
+                float hz = (bounds[b + 5] - bounds[b + 2]) / 2f;
+                seen = camera.seesFar(bounds[b] + hx - camera.position.x, bounds[b + 1] + hy - camera.position.y,
+                        bounds[b + 2] + hz - camera.position.z, hx, hy, hz);
+            }
+            if (seen && from < 0) {
+                from = starts[s];
+            } else if (!seen && from >= 0) {
+                counts.put(starts[s] - from);
+                offsets.put((long) from * Integer.BYTES);
+                from = -1;
+            }
+        }
+        counts.flip();
+        offsets.flip();
     }
 
     /**
@@ -335,14 +371,8 @@ final class WaterfallRenderer {
      * depth testing without writing depth, and no face culling.
      */
     void draw(Camera camera, Atmosphere atmosphere, float seconds, ShadowMap shadows, boolean shadowsDrawn) {
-        if (indexCount == 0) {
-            return;
-        }
-        float hx = (bounds[3] - bounds[0]) / 2f;
-        float hy = (bounds[4] - bounds[1]) / 2f;
-        float hz = (bounds[5] - bounds[2]) / 2f;
-        if (!camera.frustum.boundsInFrustum(bounds[0] + hx - camera.position.x, bounds[1] + hy - camera.position.y,
-                bounds[2] + hz - camera.position.z, hx, hy, hz)) {
+        gather(camera);
+        if (!counts.hasRemaining()) {
             return;
         }
         shader.use();
@@ -350,7 +380,7 @@ final class WaterfallRenderer {
         glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
         uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
         glBindVertexArray(vao);
-        glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0L);
+        glMultiDrawElements(GL_TRIANGLES, counts, GL_UNSIGNED_INT, offsets);
         glBindVertexArray(0);
     }
 

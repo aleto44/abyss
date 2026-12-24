@@ -1,6 +1,7 @@
 package com.example.abyss.life;
 
 import com.badlogic.gdx.math.Vector3;
+import com.example.abyss.build.Furnish;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.life.Actor.Doing;
@@ -70,6 +71,7 @@ public final class Life {
             // The shapes of all that moves: worked out here, not in the frame that first shows them.
             Beasts.all();
             Things.all();
+            Fittings.all(Furnish.RGB);
             Leader.all();
             Relic.all();
             Mover.Pose at = new Mover.Pose();
@@ -285,6 +287,9 @@ public final class Life {
         float d = (float) Math.sqrt(d2);
         if (d < 40 && p.waits) { // not who works a machine: they may be standing on it
             y += settled(world, moment.x, moment.y, moment.z);
+        }
+        if (p.soul == null && !p.isLeader() && !stage.sees(p.figure, d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y + 0.9f, z, 1.6f)) {
+            return; // nobody sees how they stand
         }
         if (p.isLeader()) {
             float up = (float) ((py + 1.5 - moment.y - 2.2) / Math.max(1, away));

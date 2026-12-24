@@ -2,6 +2,8 @@ package com.example.abyss.life;
 
 import com.example.abyss.life.Sculpt.Form;
 
+import java.util.concurrent.atomic.AtomicReferenceArray;
+
 import static com.example.abyss.life.Sculpt.box;
 import static com.example.abyss.life.Sculpt.egg;
 import static com.example.abyss.life.Sculpt.glow;
@@ -18,9 +20,9 @@ public final class Fittings {
     private static final float STRIP = 9;
     private static final float HALF = 19;
 
-    private static final Figure[] LAMPS = new Figure[32];
-    private static final Figure[] BANNERS = new Figure[32];
-    private static Figure crank;
+    private static final AtomicReferenceArray<Figure> LAMPS = new AtomicReferenceArray<>(32);
+    private static final AtomicReferenceArray<Figure> BANNERS = new AtomicReferenceArray<>(32);
+    private static volatile Figure crank;
     private static final Affine[] ONE = {new Affine()};
     private static final Affine[] CLOTH = new Affine[STRIPS];
 
@@ -33,6 +35,15 @@ public final class Fittings {
     private Fittings() {
     }
 
+    /** Makes them all, in these colours, before a frame has to: whoever asks first makes one, a few milliseconds' work. */
+    public static void all(int[] colours) {
+        for (int i = 0; i < colours.length; i++) {
+            lampOf(i, colours[i]);
+            bannerOf(i, colours[i]);
+        }
+        crank();
+    }
+
     private static int shade(int rgb, float by) {
         int r = (int) Math.min(255, (rgb >> 16 & 255) * by);
         int g = (int) Math.min(255, (rgb >> 8 & 255) * by);
@@ -41,7 +52,7 @@ public final class Fittings {
     }
 
     private static Figure lampOf(int nr, int rgb) {
-        if (LAMPS[nr] == null) {
+        if (LAMPS.get(nr) == null) {
             Sculpt s = new Sculpt();
             s.joint(0, 0, 0);
             s.put(egg(0, 4.8f, 0, 1.6f, 2.8f, 1.6f), glow(rgb, 1));
@@ -55,9 +66,9 @@ public final class Fittings {
             s.put(egg(0, 9, 0, 3.6f, 1.4f, 3.6f), Look.IRON);
             s.put(egg(0, 0.9f, 0, 3.5f, 1, 3.5f), Look.IRON);
             s.put(rod(0, 9.6f, 0, 0, 12.8f, 0, 0.6f), Look.IRON);
-            LAMPS[nr] = s.finish(Look.CUBE);
+            LAMPS.compareAndSet(nr, null, s.finish(Look.CUBE));
         }
-        return LAMPS[nr];
+        return LAMPS.get(nr);
     }
 
     /** A lamp with its foot at a place. However far off, its light is seen. */
@@ -74,7 +85,7 @@ public final class Fittings {
     }
 
     private static Figure bannerOf(int nr, int rgb) {
-        if (BANNERS[nr] == null) {
+        if (BANNERS.get(nr) == null) {
             Sculpt s = new Sculpt();
             int dark = shade(rgb, 0.52f);
             int cloth = shade(rgb, 0.8f);
@@ -94,9 +105,9 @@ public final class Fittings {
                     return sign ? Look.CREAM : edge < 2.4f ? dark : noise(x * 0.3f, y * 0.3f, 3) > 0.62f ? shade(rgb, 0.72f) : cloth;
                 });
             }
-            BANNERS[nr] = s.finish(Look.CUBE);
+            BANNERS.compareAndSet(nr, null, s.finish(Look.CUBE));
         }
-        return BANNERS[nr];
+        return BANNERS.get(nr);
     }
 
     /** A banner that hangs from a place, its face towards {@code yaw}. */
@@ -123,18 +134,24 @@ public final class Fittings {
         stage.add(f, f.colours(), away < 14 ? 0 : away < 40 ? 1 : 2, CLOTH, open, x, y - 1, z, 1.4f);
     }
 
-    /** A lift's crank, turned so far. */
-    public static void crank(Stage stage, float x, float y, float z, float turned, float open) {
-        if (crank == null) {
+    private static Figure crank() {
+        Figure f = crank;
+        if (f == null) {
             Sculpt s = new Sculpt();
             s.joint(0, 0, 0);
             s.put(rod(-5, 0, 0, 5, 0, 0, 1.2f), Look.IRON);
             s.put(rod(5, 0, 0, 5, 7, 0, 0.9f), Look.IRON);
             s.put(rod(5, 7, 0, 10, 7, 0, 1.2f), Look.WOOD);
             s.put(rod(-5, 0, 0, -3, 0, 0, 3), Look.TIMBER);
-            crank = s.finish(Look.CUBE);
+            crank = f = s.finish(Look.CUBE);
         }
+        return f;
+    }
+
+    /** A lift's crank, turned so far. */
+    public static void crank(Stage stage, float x, float y, float z, float turned, float open) {
         ONE[0].stand(x, y, z, 0, Look.UNIT).pitch(turned);
-        stage.add(crank, crank.colours(), x * x + y * y + z * z < 100 ? 0 : 1, ONE, open, x, y, z, 0.6f);
+        Figure f = crank();
+        stage.add(f, f.colours(), x * x + y * y + z * z < 100 ? 0 : 1, ONE, open, x, y, z, 0.6f);
     }
 }

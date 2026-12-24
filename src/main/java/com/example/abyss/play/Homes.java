@@ -36,6 +36,8 @@ final class Homes {
         double y;
         double z;
         LongMap<Long> air = new LongMap<>();
+        /** What was found when somebody looked from there last. */
+        Closed.Found found;
         /** Whether it is closed; with a door open it isn't, and is still known. */
         boolean shut;
         /** Seconds since it was closed for the first time, how far its glow has come, and whether there is anything to say about it. */
@@ -85,6 +87,8 @@ final class Homes {
     private final World world;
     private final Works works;
     private final List<Room> rooms = new ArrayList<>();
+    /** And from where they are. */
+    private Closed.Found here;
     private int ticks;
     private int next;
     private boolean home;
@@ -139,9 +143,13 @@ final class Homes {
             near |= Math.abs(w.ax - x) + Math.abs(w.ay - y) + Math.abs(w.az - z) < NEAR;
         }
         if (!near) {
+            here = null;
             return;
         }
-        LongMap<Long> air = Closed.air(world, works, x, y, z);
+        if (here == null || !here.holds(x, y, z)) {
+            here = new Closed.Found(world, works, x, y, z);
+        }
+        LongMap<Long> air = here.air;
         if (air == null) {
             return;
         }
@@ -161,13 +169,17 @@ final class Homes {
         r.y = y;
         r.z = z;
         r.air = air;
+        r.found = here;
         r.shut = true;
         r.measure();
         rooms.add(r);
     }
 
     private void check(Room r) {
-        LongMap<Long> air = Closed.air(world, works, r.x, r.y, r.z);
+        if (r.found == null || !r.found.holds(r.x, r.y, r.z)) {
+            r.found = new Closed.Found(world, works, r.x, r.y, r.z);
+        }
+        LongMap<Long> air = r.found.air;
         r.shut = air != null;
         if (air != null) {
             r.air = air;

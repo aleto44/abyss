@@ -15,11 +15,26 @@ public final class ModelMesher {
     private ModelMesher() {
     }
 
+    private static final byte VISIBLE = 1;
+    private static final byte OPAQUE = 2;
+
     /** The model's quads, four vertices of two ints each. */
     public static int[] mesh(Cubes model) {
         int[] size = {model.sizeX(), model.sizeY(), model.sizeZ()};
+        // The model in a shell of nothing, so that a cube's neighbours can be looked at without asking whether they are in it.
+        int[] step = {1, (size[0] + 2) * (size[2] + 2), size[0] + 2};
+        int[] cubes = new int[step[1] * (size[1] + 2)];
+        byte[] sort = new byte[cubes.length];
+        for (int y = -1, i = 0; y <= size[1]; y++) {
+            for (int z = -1; z <= size[2]; z++) {
+                for (int x = -1; x <= size[0]; x++, i++) {
+                    int cube = model.cube(x, y, z);
+                    cubes[i] = cube;
+                    sort[i] = (byte) ((model.visible(cube) ? VISIBLE : 0) | (model.opaque(cube) ? OPAQUE : 0));
+                }
+            }
+        }
         IntList out = new IntList();
-        int[] pos = new int[3];
         for (int face = 0; face < 6; face++) {
             int axis = face >> 1;
             int dir = (face & 1) == 0 ? 1 : -1;
@@ -31,11 +46,9 @@ public final class ModelMesher {
             for (int s = 0; s < size[axis]; s++) {
                 boolean any = false;
                 for (int v = 0; v < nv; v++) {
-                    for (int u = 0; u < nu; u++) {
-                        pos[axis] = s;
-                        pos[ua] = u;
-                        pos[va] = v;
-                        int key = faceKey(model, pos, axis, dir, ua, va);
+                    int at = (s + 1) * step[axis] + (v + 1) * step[va] + step[ua];
+                    for (int u = 0; u < nu; u++, at += step[ua]) {
+                        int key = faceKey(cubes, sort, at, dir * step[axis], step[ua], step[va]);
                         mask[u + v * nu] = key;
                         any |= key != 0;
                     }
@@ -49,37 +62,29 @@ public final class ModelMesher {
     }
 
     /** 0 for no face, else (material + 1) | ambient occlusion corners &lt;&lt; 8 (as the chunk mesher's). */
-    private static int faceKey(Cubes m, int[] p, int axis, int dir, int ua, int va) {
-        int cube = m.cube(p[0], p[1], p[2]);
-        if (!m.visible(cube)) {
+    private static int faceKey(int[] cubes, byte[] sort, int at, int out, int u, int v) {
+        if ((sort[at] & VISIBLE) == 0) {
             return 0;
         }
-        int[] n = p.clone();
-        n[axis] += dir;
-        int neighbour = m.cube(n[0], n[1], n[2]);
-        if (m.opaque(neighbour) || neighbour == cube) {
+        int cube = cubes[at];
+        int n = at + out;
+        if ((sort[n] & OPAQUE) != 0 || cubes[n] == cube) {
             return 0;
         }
-        int ao0 = ao(m, n, ua, va, -1, -1);
-        int ao1 = ao(m, n, ua, va, 1, -1);
-        int ao2 = ao(m, n, ua, va, 1, 1);
-        int ao3 = ao(m, n, ua, va, -1, 1);
+        int ao0 = ao(sort, n, -u, -v);
+        int ao1 = ao(sort, n, u, -v);
+        int ao2 = ao(sort, n, u, v);
+        int ao3 = ao(sort, n, -u, v);
         return (cube + 1) | ((ao0 | (ao1 << 2) | (ao2 << 4) | (ao3 << 6)) << 8);
     }
 
-    private static int ao(Cubes m, int[] n, int ua, int va, int du, int dv) {
-        int[] a = n.clone();
-        a[ua] += du;
-        int[] b = n.clone();
-        b[va] += dv;
-        int[] c = a.clone();
-        c[va] += dv;
-        int side1 = m.opaque(m.cube(a[0], a[1], a[2])) ? 1 : 0;
-        int side2 = m.opaque(m.cube(b[0], b[1], b[2])) ? 1 : 0;
+    private static int ao(byte[] sort, int n, int du, int dv) {
+        int side1 = (sort[n + du] & OPAQUE) >> 1;
+        int side2 = (sort[n + dv] & OPAQUE) >> 1;
         if (side1 == 1 && side2 == 1) {
             return 0;
         }
-        int corner = m.opaque(m.cube(c[0], c[1], c[2])) ? 1 : 0;
+        int corner = (sort[n + du + dv] & OPAQUE) >> 1;
         return 3 - side1 - side2 - corner;
     }
 

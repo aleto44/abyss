@@ -3,6 +3,9 @@ package com.example.abyss;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.example.abyss.core.AbyssGame;
+import com.example.abyss.debug.BusyComputer;
+import com.example.abyss.engine.FirstTurn;
+import com.example.abyss.engine.ReadAhead;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,7 +17,10 @@ import java.util.List;
 /**
  * Desktop entry point.
  * <ul>
- *   <li>{@code --flythrough}: scripted dive benchmark; {@code --flythrough=town} (or {@code town-empty}): in the town.</li>
+ *   <li>{@code --flythrough}: scripted dive benchmark; {@code --flythrough=NAME,...}: scenes to time instead, such as {@code town} (or
+ *       {@code town-empty}), {@code foot}, {@code layers} or {@code all} ({@code core/BenchmarkScenes}). {@code --gpu}: what drawing costs the
+ *       graphics card instead of how long frames take. {@code --frames=DIR}: a table of every frame of each scene. {@code --hidden}: without
+ *       showing the window. {@code --busy=N}: beside another program that keeps N of the processor's threads busy. {@code --size=WxH} as below.</li>
  *   <li>{@code --swaps=DIR [--no-fades] [--only=word,...]}: flies fixed paths measuring how much swaps between
  *       levels of detail jump, writes {@code DIR/report.txt} and the worst frames, and exits.</li>
  *   <li>{@code --distant=DIR [--only=word,...]}: draws places in blocks and in distant terrain, writes both side by side to
@@ -54,6 +60,10 @@ public final class Main {
         config.setForegroundFPS(0);
         config.setIdleFPS(30);
         String flythrough = null;
+        boolean gpu = false;
+        boolean hidden = false;
+        int busy = 0;
+        Path framesDir = null;
         float[] pose = null;
         String poseText = null;
         Path captureDir = null;
@@ -69,6 +79,14 @@ public final class Main {
         for (String arg : args) {
             if (arg.equals("--flythrough") || arg.startsWith("--flythrough=")) {
                 flythrough = arg.substring(Math.min(arg.length(), "--flythrough=".length()));
+            } else if (arg.equals("--gpu")) {
+                gpu = true;
+            } else if (arg.equals("--hidden")) {
+                hidden = true;
+            } else if (arg.startsWith("--busy=")) {
+                busy = Integer.parseInt(arg.substring("--busy=".length()));
+            } else if (arg.startsWith("--frames=")) {
+                framesDir = Path.of(arg.substring("--frames=".length()));
             } else if (arg.startsWith("--pose=")) {
                 poseText = arg.substring("--pose=".length());
                 String[] parts = poseText.split(",");
@@ -114,6 +132,7 @@ public final class Main {
         if (swapsDir != null || distantDir != null || clip != null || captureDir != null) {
             config.disableAudio(true); // pictures: nothing to hear, and maybe nothing to play it on
         }
+        ReadAhead.classes(Main.class);
         if (swapsDir != null) {
             config.setWindowedMode(960, 540);
             config.setInitialVisible(false);
@@ -136,11 +155,21 @@ public final class Main {
             new Lwjgl3Application(AbyssGame.forClip(clip, clipDir), config);
             return;
         }
+        if (flythrough != null) {
+            config.setInitialVisible(!hidden);
+            if (busy > 0) {
+                BusyComputer.beside(busy);
+            }
+            FirstTurn.forThisThread();
+            new Lwjgl3Application(AbyssGame.forFlythrough(flythrough, gpu, framesDir), config);
+            return;
+        }
         if (captureDir == null) {
-            AbyssGame game = new AbyssGame(flythrough, pose);
-            if (flythrough == null && (pose == null || worldName != null)) {
+            AbyssGame game = new AbyssGame(pose);
+            if (pose == null || worldName != null) {
                 game.savedAt(savePath(worldName == null ? "world" : worldName));
             }
+            FirstTurn.forThisThread();
             new Lwjgl3Application(game, config);
             return;
         }

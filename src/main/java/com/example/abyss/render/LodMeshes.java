@@ -6,17 +6,16 @@ import com.badlogic.gdx.utils.Queue;
 import com.example.abyss.world.chunk.ChunkConnectivity;
 import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.lod.LodLayout;
-import com.example.abyss.world.mesh.ChunkMeshData;
 import com.example.abyss.world.mesh.SectionedMeshData;
-import org.lwjgl.BufferUtils;
 
-import java.nio.IntBuffer;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.function.LongPredicate;
 
 import static org.lwjgl.opengl.GL33.*;
 
 /**
- * GPU side of distant terrain: one VAO/VBO per coarse chunk, uploaded within a time budget,
+ * GPU side of distant terrain: a mesh per coarse chunk, out of shared buffers ({@link MeshPool}), uploaded within a time budget,
  * and drawn octant by octant so nothing overlaps finer terrain.
  * <p>
  * Each coarse chunk is meshed as eight octants, and each octant covers exactly one chunk of
@@ -47,6 +46,8 @@ import static org.lwjgl.opengl.GL33.*;
 final class LodMeshes {
 
     private static final long UPLOAD_BUDGET_NANOS = 1_500_000L;
+    /** With more chunks in doubt than this, all are looked through. */
+    private static final int MOST_DOUBTED = 1024;
 
     static final class GpuLod {
         final int level;
@@ -54,8 +55,8 @@ final class LodMeshes {
         final int originX;
         final int originY;
         final int originZ;
-        int vao;
-        int vbo;
+        /** Where its mesh lies; null while it has none. */
+        MeshPool.Place place;
         int[] opaqueStart;
         int[] borderStart;
         int[] transparentStart;
@@ -64,9 +65,13 @@ final class LodMeshes {
         int fineBase;
         int bytes;
         int drawMask;
-        /** {@link #uncoveredOctants} for frame {@link #maskFrame}. */
+        /** Where it is in its level's {@link Row}, or -1. */
+        int at = -1;
+        /** {@link #uncoveredOctants} and {@link #coarserSides}, right as long as they are of the layout now ({@link LodMeshes#layouts}). */
         int mask;
-        int maskFrame = -1;
+        int maskOf = -1;
+        int sides;
+        int sidesOf = -1;
         /** When it first got geometry, on the renderer's clock; long ago when it shouldn't fade in. */
         float appearAt = -1e9f;
         /** The octants drawn in frame {@link #trackFrame}, to see which ones finer terrain took over. */
@@ -78,6 +83,11 @@ final class LodMeshes {
         /** Octants fading in because coarser terrain stopped being covered, and when each began to. */
         int fadingInOctants;
         final float[] fadeInAt = new float[8];
+        /** The octants that cast shadows, as far as the shadow map was told ({@link #tellCasters}), and whether their mesh is another since. */
+        int casts;
+        boolean remeshed;
+        /** How far from the camera its middle is, squared, if it is seen through. */
+        float away;
 
         GpuLod(int level, long pos) {
             this.level = level;
@@ -89,18 +99,59 @@ final class LodMeshes {
         }
 
         boolean hasGeometry() {
-            return vao != 0;
+            return place != null;
         }
     }
 
-    private final int indexBuffer;
+    /**
+     * The chunks of one level that have a mesh, in no order, and beside them where the middle of each is: every frame asks of all of them which
+     * are in view, and that is all it wants of most.
+     */
+    private static final class Row {
+        final float half;
+        GpuLod[] lods = new GpuLod[256];
+        float[] middles = new float[3 * 256];
+        int size;
+
+        Row(int level) {
+            half = LodLayout.chunkSize(level) / 2f;
+        }
+
+        void add(GpuLod lod) {
+            if (size == lods.length) {
+                lods = Arrays.copyOf(lods, size * 2);
+                middles = Arrays.copyOf(middles, size * 6);
+            }
+            lod.at = size;
+            lods[size] = lod;
+            middles[3 * size] = lod.originX + half;
+            middles[3 * size + 1] = lod.originY + half;
+            middles[3 * size + 2] = lod.originZ + half;
+            size++;
+        }
+
+        void drop(GpuLod lod) {
+            GpuLod last = lods[--size];
+            lods[lod.at] = last;
+            System.arraycopy(middles, 3 * size, middles, 3 * lod.at, 3);
+            last.at = lod.at;
+            lods[size] = null;
+            lod.at = -1;
+        }
+    }
+
+    private final MeshPool pool;
+    private final ShadowMap shadows;
     @SuppressWarnings("unchecked")
     private final LongMap<GpuLod>[] slots = new LongMap[LodLayout.LEVELS + 1];
     @SuppressWarnings("unchecked")
     private final LongMap<SectionedMeshData>[] pending = new LongMap[LodLayout.LEVELS + 1];
     @SuppressWarnings("unchecked")
     private final Queue<Long>[] uploadOrder = new Queue[LodLayout.LEVELS + 1];
+    private final Row[] rows = new Row[LodLayout.LEVELS + 1];
     private final Array<GpuLod> visible = new Array<>(false, 2048);
+    /** Those of them that are seen through in part, the furthest first. */
+    private final Array<GpuLod> clear = new Array<>(true, 256);
     /** Visible chunks still fading in, and chunks with octants fading out (unloaded ones too). */
     private final Array<GpuLod> fadingIn = new Array<>(false, 256);
     private final Array<GpuLod> fadingOut = new Array<>(false, 256);
@@ -109,11 +160,18 @@ final class LodMeshes {
     private boolean fades = true;
     /** The renderer's clock this frame, in seconds. */
     private float now;
-    private IntBuffer staging = BufferUtils.createIntBuffer(1 << 16);
     private LongPredicate l0Displayed = pos -> false;
     private LongPredicate l0Uploaded = pos -> false;
     private LodLayout layout;
+    private int layoutVersion;
+    /** Counts them. */
+    private int layouts;
     private int frame;
+    /** Counts what may change which octants are drawn: a mesh that came or went, here or among the normal chunks, and another layout. */
+    private int changes;
+    /** Chunks of which others may be drawn than the shadow map was told, or gone since; or all of them. */
+    private final Array<GpuLod> doubted = new Array<>(false, 256);
+    private boolean allDoubted = true;
 
     /** Counted into {@code WorldRenderer.events}. */
     final int[] events = new int[16];
@@ -121,21 +179,127 @@ final class LodMeshes {
     final long[] gpuBytesByLevel = new long[LodLayout.LEVELS + 1];
     int gpuChunks;
     int drawnChunks;
-    int drawCalls;
-    long drawnQuads;
+    int shadowDrawCalls;
+    long shadowQuads;
     int uploadsThisFrame;
 
-    LodMeshes(int indexBuffer) {
-        this.indexBuffer = indexBuffer;
+    /** @param indexBuffer of quads */
+    LodMeshes(int indexBuffer, ShadowMap shadows) {
+        pool = new MeshPool(indexBuffer);
+        this.shadows = shadows;
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
             slots[level] = new LongMap<>(2048);
+            rows[level] = new Row(level);
             pending[level] = new LongMap<>();
             uploadOrder[level] = new Queue<>();
         }
     }
 
     void setLayout(LodLayout layout) {
+        if (layout != this.layout || layout.version() != layoutVersion) {
+            layoutVersion = layout.version();
+            layouts++;
+            changes++;
+            allDoubted = true;
+        }
         this.layout = layout;
+    }
+
+    /**
+     * A mesh has come or gone at a place, here or (at level 0) among the normal chunks. Which octants of a chunk are drawn, and at which of its
+     * sides coarser terrain begins, takes many lookups to work out, so it is kept, and only forgotten for those that this mesh has a say in:
+     * itself, the coarser chunks over it up to the first that is there itself, whatever is in it, the finer ones in it, which make way for it, and those beside any of these.
+     */
+    void changed(int level, long pos) {
+        changes++;
+        int x = ChunkPos.x(pos);
+        int y = ChunkPos.y(pos);
+        int z = ChunkPos.z(pos);
+        if (level > 0) {
+            GpuLod itself = slots[level].get(pos);
+            if (itself != null) {
+                doubt(itself);
+            }
+            doubtBeside(level, x, y, z);
+        }
+        for (int o = 0; level > 1 && o < 8; o++) {
+            int cx = 2 * x + (o & 1);
+            int cy = 2 * y + ((o >> 1) & 1);
+            int cz = 2 * z + ((o >> 2) & 1);
+            GpuLod in = slots[level - 1].get(ChunkPos.pack(cx, cy, cz));
+            if (in != null) {
+                doubt(in);
+                doubtBeside(level - 1, cx, cy, cz);
+            }
+        }
+        for (int over = level + 1; over <= LodLayout.LEVELS; over++) {
+            x = Math.floorDiv(x, 2);
+            y = Math.floorDiv(y, 2);
+            z = Math.floorDiv(z, 2);
+            GpuLod lod = slots[over].get(ChunkPos.pack(x, y, z));
+            if (lod != null) {
+                doubt(lod);
+                break;
+            }
+            doubtBeside(over, x, y, z);
+        }
+    }
+
+    private void doubt(GpuLod lod) {
+        lod.maskOf = -1;
+        if (!allDoubted) {
+            doubted.add(lod);
+            allDoubted = doubted.size > MOST_DOUBTED;
+        }
+    }
+
+    private void doubtBeside(int level, int x, int y, int z) {
+        for (int[] step : ChunkConnectivity.FACE_DIRS) {
+            GpuLod lod = slots[level].get(ChunkPos.pack(x + step[0], y + step[1], z + step[2]));
+            if (lod != null) {
+                lod.sidesOf = -1;
+            }
+        }
+    }
+
+    /** Another number whenever what is drawn at which level may be other than before. */
+    int changes() {
+        return changes;
+    }
+
+    /** Tells the shadow map where what casts the sun's shadows is other than it was. */
+    void tellCasters() {
+        if (allDoubted) {
+            for (int level = 1; level <= LodLayout.LEVELS; level++) {
+                for (int i = 0; i < rows[level].size; i++) {
+                    tellCaster(rows[level].lods[i]);
+                }
+            }
+        } else {
+            for (int i = 0; i < doubted.size; i++) {
+                if (doubted.get(i).at >= 0) {
+                    tellCaster(doubted.get(i));
+                }
+            }
+        }
+        allDoubted = false;
+        doubted.clear();
+    }
+
+    private void tellCaster(GpuLod lod) {
+        int casts = lod.opaqueStart[8] > 0 ? drawnOctants(lod) : 0;
+        if (casts != lod.casts || lod.remeshed && casts != 0) {
+            touch(lod);
+        }
+        lod.casts = casts;
+        lod.remeshed = false;
+    }
+
+    private void touch(GpuLod lod) {
+        if (shadows.light() == ShadowMap.SUN) {
+            float half = LodLayout.chunkSize(lod.level) / 2f;
+            shadows.touch(lod.originX + half, lod.originY + half, lod.originZ + half, half * 1.7321f);
+        }
     }
 
     /** Whether swaps fade; off for captured pictures, which must not catch one halfway. */
@@ -175,6 +339,7 @@ final class LodMeshes {
             pending[level].remove(pos);
             delete(level, pos);
             slots[level].put(pos, new GpuLod(level, pos));
+            changed(level, pos);
             return;
         }
         boolean alreadyQueued = pending[level].put(pos, mesh) != null;
@@ -189,6 +354,7 @@ final class LodMeshes {
         if (lod == null) {
             return;
         }
+        gone(lod);
         lod.fadingInOctants = 0;
         // Drawn in the last frame: what was on screen fades out instead of vanishing.
         if (fades && lod.hasGeometry() && lod.trackFrame >= frame - 1) {
@@ -206,18 +372,29 @@ final class LodMeshes {
     private void delete(int level, long pos) {
         GpuLod lod = slots[level].remove(pos);
         if (lod != null) {
+            gone(lod);
             release(lod);
+        }
+    }
+
+    private void gone(GpuLod lod) {
+        changed(lod.level, lod.pos);
+        if (lod.at >= 0) {
+            rows[lod.level].drop(lod);
+        }
+        if (lod.casts != 0) {
+            touch(lod);
+            lod.casts = 0;
         }
     }
 
     private void release(GpuLod lod) {
         if (lod.hasGeometry()) {
-            glDeleteVertexArrays(lod.vao);
-            glDeleteBuffers(lod.vbo);
+            pool.free(lod.place);
             gpuBytes -= lod.bytes;
             gpuBytesByLevel[lod.level] -= lod.bytes;
             gpuChunks--;
-            lod.vao = 0;
+            lod.place = null;
         }
     }
 
@@ -286,32 +463,16 @@ final class LodMeshes {
         GpuLod lod = slots[level].get(pos);
         if (lod == null || !lod.hasGeometry()) {
             lod = new GpuLod(level, pos);
-            lod.vao = glGenVertexArrays();
-            lod.vbo = glGenBuffers();
-            glBindVertexArray(lod.vao);
-            glBindBuffer(GL_ARRAY_BUFFER, lod.vbo);
-            glVertexAttribPointer(0, 4, GL_UNSIGNED_BYTE, false, ChunkMeshData.BYTES_PER_VERTEX, 0L);
-            glEnableVertexAttribArray(0);
-            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, false, ChunkMeshData.BYTES_PER_VERTEX, 4L);
-            glEnableVertexAttribArray(1);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
-            glBindVertexArray(0);
             slots[level].put(pos, lod);
+            rows[level].add(lod);
             gpuChunks++;
             lod.appearAt = fades ? now : -1e9f;
             events[6]++;
         } else {
             events[7]++;
+            pool.free(lod.place);
         }
-        int[] vertices = mesh.vertices();
-        if (staging.capacity() < vertices.length) {
-            staging = BufferUtils.createIntBuffer(Integer.highestOneBit(vertices.length) * 2);
-        }
-        staging.clear();
-        staging.put(vertices).flip();
-        glBindBuffer(GL_ARRAY_BUFFER, lod.vbo);
-        glBufferData(GL_ARRAY_BUFFER, staging, GL_STATIC_DRAW);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        lod.place = pool.put(mesh.vertices(), lod.originX, lod.originY, lod.originZ, 1 << level);
         gpuBytes += mesh.byteSize() - lod.bytes;
         gpuBytesByLevel[level] += mesh.byteSize() - lod.bytes;
         lod.bytes = mesh.byteSize();
@@ -320,6 +481,8 @@ final class LodMeshes {
         lod.transparentStart = mesh.transparentStart();
         lod.fineStart = mesh.fineStart();
         lod.fineBase = mesh.fineBase();
+        lod.remeshed = true;
+        changed(level, pos);
     }
 
     // ------------------------------------------------------------------
@@ -375,14 +538,14 @@ final class LodMeshes {
     // Drawing
     // ------------------------------------------------------------------
 
-    /** {@link #uncoveredOctants}, computed once per frame. */
+    /** {@link #uncoveredOctants} of a chunk that draws itself, else none. */
     private int drawnOctants(GpuLod lod) {
-        if (lod.maskFrame != frame) {
+        if (lod.maskOf != layouts) {
             int x = ChunkPos.x(lod.pos);
             int y = ChunkPos.y(lod.pos);
             int z = ChunkPos.z(lod.pos);
             lod.mask = draws(lod.level, x, y, z) ? uncoveredOctants(lod) : 0;
-            lod.maskFrame = frame;
+            lod.maskOf = layouts;
         }
         return lod.mask;
     }
@@ -411,6 +574,9 @@ final class LodMeshes {
         if (lod.level == LodLayout.LEVELS) {
             return 0;
         }
+        if (lod.sidesOf == layouts) {
+            return lod.sides;
+        }
         int x = ChunkPos.x(lod.pos);
         int y = ChunkPos.y(lod.pos);
         int z = ChunkPos.z(lod.pos);
@@ -421,6 +587,8 @@ final class LodMeshes {
                 sides |= 1 << d;
             }
         }
+        lod.sides = sides;
+        lod.sidesOf = layouts;
         return sides;
     }
 
@@ -434,40 +602,14 @@ final class LodMeshes {
         fadingIn.clear();
         fadingOut.clear();
         frame++;
+        float x = camera.position.x;
+        float y = camera.position.y;
+        float z = camera.position.z;
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
-            for (GpuLod lod : slots[level].values()) {
-                if (!lod.hasGeometry() || !inFrustum(lod, camera)) {
-                    continue;
-                }
-                int mask = drawnOctants(lod);
-                // Octants drawn last frame and covered now: finer terrain took them over.
-                boolean appearing = lod.appearAt > now - WorldRenderer.FADE_SECONDS;
-                if (fades && lod.trackFrame == frame - 1) {
-                    startFadeOut(lod, lod.trackMask & ~mask);
-                    // Octants uncovered since the last frame: the finer terrain under them left.
-                    if (!appearing) {
-                        startFadeIn(lod, mask & ~lod.trackMask);
-                    }
-                }
-                lod.fadingOut &= ~mask;
-                lod.fadingInOctants &= mask;
-                expireFadeOut(lod);
-                expireFadeIn(lod);
-                lod.trackMask = mask;
-                lod.trackFrame = frame;
-                if (lod.fadingOut != 0 || lod.fadingInOctants != 0) {
-                    fadingOut.add(lod);
-                }
-                if (appearing) {
-                    lod.drawMask = mask;
-                    if (mask != 0) {
-                        fadingIn.add(lod);
-                    }
-                    continue;
-                }
-                lod.drawMask = mask & ~lod.fadingInOctants;
-                if (lod.drawMask != 0) {
-                    visible.add(lod);
+            Row row = rows[level];
+            for (int i = 0; i < row.size; i++) {
+                if (camera.sees(row.middles[3 * i] - x, row.middles[3 * i + 1] - y, row.middles[3 * i + 2] - z, row.half)) {
+                    collect(row.lods[i]);
                 }
             }
         }
@@ -483,12 +625,46 @@ final class LodMeshes {
         }
     }
 
+    /** A chunk in view, to be drawn whole, fading or not at all. */
+    private void collect(GpuLod lod) {
+        int mask = drawnOctants(lod);
+        // Octants drawn last frame and covered now: finer terrain took them over.
+        boolean appearing = lod.appearAt > now - WorldRenderer.FADE_SECONDS;
+        if (fades && lod.trackFrame == frame - 1) {
+            startFadeOut(lod, lod.trackMask & ~mask);
+            // Octants uncovered since the last frame: the finer terrain under them left.
+            if (!appearing) {
+                startFadeIn(lod, mask & ~lod.trackMask);
+            }
+        }
+        lod.fadingOut &= ~mask;
+        lod.fadingInOctants &= mask;
+        expireFadeOut(lod);
+        expireFadeIn(lod);
+        lod.trackMask = mask;
+        lod.trackFrame = frame;
+        if (lod.fadingOut != 0 || lod.fadingInOctants != 0) {
+            fadingOut.add(lod);
+        }
+        if (appearing) {
+            lod.drawMask = mask;
+            if (mask != 0) {
+                fadingIn.add(lod);
+            }
+            return;
+        }
+        lod.drawMask = mask & ~lod.fadingInOctants;
+        if (lod.drawMask != 0) {
+            visible.add(lod);
+        }
+    }
+
     private static boolean inFrustum(GpuLod lod, Camera camera) {
         float half = LodLayout.chunkSize(lod.level) / 2f;
         float cx = lod.originX + half - camera.position.x;
         float cy = lod.originY + half - camera.position.y;
         float cz = lod.originZ + half - camera.position.z;
-        return camera.frustum.boundsInFrustum(cx, cy, cz, half, half, half);
+        return camera.sees(cx, cy, cz, half);
     }
 
     /** How far along a fade that began at {@code start} is, 0..1. */
@@ -500,20 +676,20 @@ final class LodMeshes {
      * Draws the fading chunks' and octants' opaque quads (or, with {@code transparent}, their
      * see-through ones) with the fade shader, whose {@code u_fade} is at {@code uFade}.
      */
-    void drawFades(Camera camera, int uChunkOffset, int uChunkOrigin, int uScale, int uFade, boolean transparent) {
+    void drawFades(int uScale, int uFade, boolean transparent) {
+        pool.unbound();
         for (int i = 0; i < fadingIn.size; i++) {
             GpuLod lod = fadingIn.get(i);
             if (transparent && lod.transparentStart[8] == 0) {
                 continue;
             }
-            bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
             glUniform2f(uFade, progress(lod.appearAt), 1f);
             if (transparent) {
-                drawRuns(lod.drawMask, lod.transparentStart, lod.borderStart[6]);
+                addRuns(lod, lod.drawMask, lod.transparentStart, lod.borderStart[6], true);
             } else {
-                drawRuns(lod.drawMask, lod.opaqueStart, 0);
-                drawBorders(lod.borderStart, coarserSides(lod));
-                drawFine(lod, lod.drawMask, uChunkOrigin, uScale);
+                addRuns(lod, lod.drawMask, lod.opaqueStart, 0, true);
+                addBorders(lod, coarserSides(lod), true);
+                drawFineNow(lod, lod.drawMask, uScale);
             }
         }
         for (int i = 0; i < fadingOut.size; i++) {
@@ -523,96 +699,128 @@ final class LodMeshes {
             if (start[8] == 0 && !cubes) {
                 continue;
             }
-            bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
             for (int o = 0; o < 8; o++) {
                 if (start[o + 1] == start[o] && !(cubes && lod.fineStart[o + 1] > lod.fineStart[o])) {
                     continue;
                 }
                 if ((lod.fadingOut & (1 << o)) != 0) {
                     glUniform2f(uFade, progress(lod.fadeOutAt[o]), 0f);
-                    drawRuns(1 << o, start, transparent ? lod.borderStart[6] : 0);
+                    addRuns(lod, 1 << o, start, transparent ? lod.borderStart[6] : 0, true);
                     if (cubes) {
-                        drawFine(lod, 1 << o, uChunkOrigin, uScale);
-                        bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
+                        drawFineNow(lod, 1 << o, uScale);
                     }
                 } else if ((lod.fadingInOctants & (1 << o)) != 0 && (lod.trackMask & (1 << o)) != 0) {
                     glUniform2f(uFade, progress(lod.fadeInAt[o]), 1f);
-                    drawRuns(1 << o, start, transparent ? lod.borderStart[6] : 0);
+                    addRuns(lod, 1 << o, start, transparent ? lod.borderStart[6] : 0, true);
                     if (cubes) {
-                        drawFine(lod, 1 << o, uChunkOrigin, uScale);
-                        bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
+                        drawFineNow(lod, 1 << o, uScale);
                     }
                 }
             }
         }
     }
 
-    void drawOpaque(Camera camera, int uChunkOffset, int uChunkOrigin, int uScale) {
-        drawnChunks = 0;
-        drawCalls = 0;
-        drawnQuads = 0;
+    /** Draws what is in view with the program in use, which takes meshes out of a pool and has 1 at {@code uScale}. */
+    void drawOpaque(int uScale) {
+        pool.calls = 0;
+        pool.quads = 0;
+        drawnChunks = visible.size;
         for (int i = 0; i < visible.size; i++) {
             GpuLod lod = visible.get(i);
-            bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
-            drawRuns(lod.drawMask, lod.opaqueStart, 0);
-            drawBorders(lod.borderStart, coarserSides(lod));
-            drawFine(lod, lod.drawMask, uChunkOrigin, uScale);
-            drawnChunks++;
+            if (i > 0 && lod.level != visible.get(i - 1).level) {
+                pool.draw(); // the nearer levels first: they hide much of the others
+            }
+            addRuns(lod, lod.drawMask, lod.opaqueStart, 0, false);
+            addBorders(lod, coarserSides(lod), false);
         }
+        pool.draw();
+        for (int i = 0; i < visible.size; i++) {
+            GpuLod lod = visible.get(i);
+            addRuns(lod, lod.drawMask, lod.fineStart, lod.fineBase, false);
+        }
+        glUniform1f(uScale, WorldRenderer.FINE_SCALE);
+        pool.draw();
+        glUniform1f(uScale, 1f);
     }
 
-    void drawTransparent(Camera camera, int uChunkOffset, int uChunkOrigin, int uScale) {
-        for (int i = visible.size - 1; i >= 0; i--) {
-            GpuLod lod = visible.get(i);
-            if (lod.transparentStart[8] == 0) {
-                continue;
+    /** Whether any water in view is to be drawn, whole or fading. */
+    boolean seesWater() {
+        for (int i = 0; i < visible.size; i++) {
+            if (visible.get(i).transparentStart[8] != 0) {
+                return true;
             }
-            bind(lod, camera, uChunkOffset, uChunkOrigin, uScale);
-            drawRuns(lod.drawMask, lod.transparentStart, lod.borderStart[6]);
         }
+        return hasFades();
+    }
+
+    /** The same for what is seen through, the furthest first. */
+    void drawTransparent(Camera camera) {
+        clear.clear();
+        for (int i = 0; i < visible.size; i++) {
+            GpuLod lod = visible.get(i);
+            if (lod.transparentStart[8] != 0) {
+                Row row = rows[lod.level];
+                lod.away = camera.position.dst2(row.middles[3 * lod.at], row.middles[3 * lod.at + 1], row.middles[3 * lod.at + 2]);
+                clear.add(lod);
+            }
+        }
+        clear.sort(FURTHEST_FIRST);
+        inTurn = true;
+        for (int i = 0; i < clear.size; i++) {
+            GpuLod lod = clear.get(i);
+            addRuns(lod, lod.drawMask, lod.transparentStart, lod.borderStart[6], false);
+        }
+        inTurn = false;
+        pool.draw();
+    }
+
+    /** What is coarser is further off. */
+    private static final Comparator<GpuLod> FURTHEST_FIRST = (a, b) -> a.level != b.level ? b.level - a.level : Float.compare(b.away, a.away);
+
+    /** Calls made for the frame so far, but for the shadows', and quads drawn. */
+    int drawCalls() {
+        return pool.calls;
+    }
+
+    long drawnQuads() {
+        return pool.quads;
     }
 
     /**
-     * Draws the opaque octants not covered by finer terrain (as of the last frame drawn) of every
+     * Draws the opaque octants not covered by finer terrain of every
      * coarse chunk that touches shadow cascade {@code cascade}, into the bound shadow map.
      */
     void drawShadowCasters(Camera camera, ShadowMap shadows, int cascade) {
         if (layout == null) {
             return;
         }
-        int calls = drawCalls;
-        long quads = drawnQuads;
+        int calls = pool.calls;
+        long quads = pool.quads;
+        float x = camera.position.x;
+        float y = camera.position.y;
+        float z = camera.position.z;
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
-            float half = LodLayout.chunkSize(level) / 2f;
-            float radius = half * 1.7321f;
-            for (GpuLod lod : slots[level].values()) {
-                if (!lod.hasGeometry() || lod.opaqueStart[8] == 0) {
+            Row row = rows[level];
+            float radius = row.half * 1.7321f;
+            for (int i = 0; i < row.size; i++) {
+                if (!shadows.touches(cascade, row.middles[3 * i] - x, row.middles[3 * i + 1] - y, row.middles[3 * i + 2] - z, radius)) {
                     continue;
                 }
-                float cx = lod.originX + half - camera.position.x;
-                float cy = lod.originY + half - camera.position.y;
-                float cz = lod.originZ + half - camera.position.z;
-                if (!shadows.touches(cascade, cx, cy, cz, radius)) {
-                    continue;
+                GpuLod lod = row.lods[i];
+                int mask = lod.opaqueStart[8] == 0 ? 0 : drawnOctants(lod);
+                if (mask != 0) {
+                    addRuns(lod, mask, lod.opaqueStart, 0, false);
                 }
-                int mask = drawnOctants(lod);
-                if (mask == 0) {
-                    continue;
-                }
-                glBindVertexArray(lod.vao);
-                glUniform3f(shadows.uChunkOffset, lod.originX - camera.position.x,
-                        lod.originY - camera.position.y, lod.originZ - camera.position.z);
-                glUniform1f(shadows.uScale, 1 << lod.level);
-                drawRuns(mask, lod.opaqueStart, 0);
             }
         }
-        // The shadow pass isn't counted in the frame's drawing stats.
-        drawCalls = calls;
-        drawnQuads = quads;
+        pool.draw();
+        shadowDrawCalls += pool.calls - calls;
+        shadowQuads += pool.quads - quads;
     }
 
-    /** Draws the borders of the sides set in {@code sides}, merging neighbouring ones. */
-    private void drawBorders(int[] borderStart, int sides) {
+    /** Adds the borders of the sides set in {@code sides}, merging neighbouring ones. */
+    private void addBorders(GpuLod lod, int sides, boolean now) {
+        int[] borderStart = lod.borderStart;
         int d = 0;
         while (d < 6) {
             if ((sides & (1 << d)) == 0) {
@@ -623,22 +831,26 @@ final class LodMeshes {
             while (end < 6 && (sides & (1 << end)) != 0) {
                 end++;
             }
-            drawQuads(borderStart[d], borderStart[end], 0);
+            add(lod, borderStart[d], borderStart[end], now);
             d = end;
         }
     }
 
-    private void drawQuads(int start, int end, int quadBase) {
-        int quads = end - start;
-        if (quads > 0) {
-            glDrawElementsBaseVertex(GL_TRIANGLES, quads * 6, GL_UNSIGNED_INT, 0L, (quadBase + start) * 4);
-            drawCalls++;
-            drawnQuads += quads;
+    /** Whether what is added is seen through, and has to be drawn in just that order. */
+    private boolean inTurn;
+
+    private void add(GpuLod lod, int start, int end, boolean now) {
+        if (now) {
+            pool.drawNow(lod.place, start, end);
+        } else if (inTurn) {
+            pool.addInTurn(lod.place, start, end);
+        } else {
+            pool.add(lod.place, start, end);
         }
     }
 
-    /** Draws each run of consecutive set octants with one call. */
-    private void drawRuns(int mask, int[] start, int quadBase) {
+    /** Adds each run of consecutive set octants as one piece, or draws it at once. */
+    private void addRuns(GpuLod lod, int mask, int[] start, int quadBase, boolean now) {
         int o = 0;
         while (o < 8) {
             if ((mask & (1 << o)) == 0) {
@@ -649,53 +861,27 @@ final class LodMeshes {
             while (end < 8 && (mask & (1 << end)) != 0) {
                 end++;
             }
-            int first = start[o];
-            int quads = start[end] - first;
-            if (quads > 0) {
-                glDrawElementsBaseVertex(GL_TRIANGLES, quads * 6, GL_UNSIGNED_INT, 0L, (quadBase + first) * 4);
-                drawCalls++;
-                drawnQuads += quads;
-            }
+            add(lod, quadBase + start[o], quadBase + start[end], now);
             o = end;
         }
     }
 
-    /** Draws the bound chunk's quads counted in quarter voxels, leaving the scale at a quarter of its level's. */
-    private void drawFine(GpuLod lod, int mask, int uChunkOrigin, int uScale) {
+    /** Draws a chunk's quads counted in quarter voxels at once. */
+    private void drawFineNow(GpuLod lod, int mask, int uScale) {
         if (lod.fineStart[8] == 0) {
             return;
         }
-        float scale = (1 << lod.level) * WorldRenderer.FINE_SCALE;
-        glUniform3f(uChunkOrigin, lod.originX / scale, lod.originY / scale, lod.originZ / scale);
-        glUniform1f(uScale, scale);
-        drawRuns(mask, lod.fineStart, lod.fineBase);
-    }
-
-    private static void bind(GpuLod lod, Camera camera, int uChunkOffset, int uChunkOrigin, int uScale) {
-        glBindVertexArray(lod.vao);
-        glUniform3f(uChunkOffset,
-                lod.originX - camera.position.x,
-                lod.originY - camera.position.y,
-                lod.originZ - camera.position.z);
-        float scale = 1 << lod.level;
-        glUniform3f(uChunkOrigin, lod.originX / scale, lod.originY / scale, lod.originZ / scale);
-        glUniform1f(uScale, scale);
+        glUniform1f(uScale, WorldRenderer.FINE_SCALE);
+        addRuns(lod, mask, lod.fineStart, lod.fineBase, true);
+        glUniform1f(uScale, 1f);
     }
 
     void dispose() {
-        for (GpuLod lod : dying) {
-            release(lod);
-        }
         dying.clear();
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
-            for (GpuLod lod : slots[level].values()) {
-                if (lod.hasGeometry()) {
-                    glDeleteVertexArrays(lod.vao);
-                    glDeleteBuffers(lod.vbo);
-                }
-            }
             slots[level].clear();
             pending[level].clear();
         }
+        pool.dispose();
     }
 }

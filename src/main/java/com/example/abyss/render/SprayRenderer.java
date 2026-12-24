@@ -5,13 +5,17 @@ import com.example.abyss.world.air.Air;
 import com.example.abyss.world.gen.gardens.Floaters;
 import com.example.abyss.world.gen.island.Waterfalls;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL;
 
 import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
 import static org.lwjgl.opengl.GL33.*;
+import static org.lwjgl.opengl.GL40.GL_DRAW_INDIRECT_BUFFER;
+import static org.lwjgl.opengl.GL43.glMultiDrawArraysIndirect;
 
 /**
  * Spray and mist off the pit's waterfalls, in the game's effect style: tiny voxel cubes,
@@ -146,9 +150,18 @@ final class SprayRenderer {
     private final float[] winds = new float[MAX_FALLS * 3];
     private final float[] wind = new float[3];
     private boolean windKnown;
-    /** The box round all the spray (with room to drift), to skip it when none is in view. */
-    private final float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE,
-            -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+    /** Where the spray of each fall begins among all of it, and at last where it ends. */
+    private final int[] starts;
+    /** The box round where each fall's starts: its lowest corner and its highest. */
+    private final float[] bounds;
+    /** How far a bit gets from there on its own, more than any does; the wind takes it further by what it blows in {@link #FRAY_LIFE}. */
+    private static final float DRIFT = 45f;
+    /** Whether the card takes a list of the falls in view (OpenGL 4.3); if not, it is given all of them. */
+    private final boolean lists = GL.getCapabilities().OpenGL43;
+    private final IntBuffer seen;
+    private final int seenBuffer = lists ? glGenBuffers() : 0;
+    /** Numbers a list has for each: corners, how many, 0, the first. */
+    private static final int ORDER = 4;
 
     SprayRenderer(List<Waterfalls.Sheet> all) {
         // Rapids only have the foam at their foot.
@@ -158,6 +171,9 @@ final class SprayRenderer {
         FloatArray data = new FloatArray(1 << 14);
         int falls = Math.min(sheets.size(), MAX_FALLS);
         windAt = new float[falls * 3];
+        starts = new int[falls + 1];
+        bounds = new float[falls * 6];
+        seen = BufferUtils.createIntBuffer(falls * ORDER);
         Random random = new Random(0x5B7A1L);
         for (int f = 0; f < falls; f++) {
             Waterfalls.Sheet s = sheets.get(f);
@@ -200,16 +216,19 @@ final class SprayRenderer {
                 windAt[3 * f + 1] = s.end() + s.fray() / 2f;
                 windAt[3 * f + 2] = s.oz() + s.uz() * a;
             }
+            starts[f + 1] = data.size / INSTANCE_FLOATS;
+            for (int c = 0; c < 3; c++) {
+                float low = Float.MAX_VALUE;
+                float high = -Float.MAX_VALUE;
+                for (int i = starts[f] * INSTANCE_FLOATS + c; i < data.size; i += INSTANCE_FLOATS) {
+                    low = Math.min(low, data.items[i]);
+                    high = Math.max(high, data.items[i]);
+                }
+                bounds[f * 6 + c] = low;
+                bounds[f * 6 + 3 + c] = high;
+            }
         }
         count = data.size / INSTANCE_FLOATS;
-        // Room for drifting: about a lifetime of a fresh breeze, and the bursts' height.
-        float drift = 60f;
-        bounds[0] -= drift;
-        bounds[1] -= drift;
-        bounds[2] -= drift;
-        bounds[3] += drift;
-        bounds[4] += drift;
-        bounds[5] += drift;
         FloatBuffer buffer = BufferUtils.createFloatBuffer(Math.max(1, data.size));
         buffer.put(data.items, 0, data.size).flip();
         glBindVertexArray(vao);
@@ -229,12 +248,36 @@ final class SprayRenderer {
     private void add(FloatArray data, float x, float y, float z, float seed, int fall, int kind, float spread,
                      float scale) {
         data.addAll(x, y, z, seed, fall, kind, spread, scale);
-        bounds[0] = Math.min(bounds[0], x);
-        bounds[1] = Math.min(bounds[1], y);
-        bounds[2] = Math.min(bounds[2], z);
-        bounds[3] = Math.max(bounds[3], x);
-        bounds[4] = Math.max(bounds[4], y);
-        bounds[5] = Math.max(bounds[5], z);
+    }
+
+    /** Whether any of a fall's spray may be in view. */
+    private boolean inView(int f, Camera camera) {
+        float wx = winds[3 * f] * FRAY_LIFE;
+        float wy = winds[3 * f + 1] * FRAY_LIFE;
+        float wz = winds[3 * f + 2] * FRAY_LIFE;
+        float x0 = bounds[6 * f] - DRIFT + Math.min(0f, wx);
+        float y0 = bounds[6 * f + 1] - DRIFT + Math.min(0f, wy);
+        float z0 = bounds[6 * f + 2] - DRIFT + Math.min(0f, wz);
+        float hx = (bounds[6 * f + 3] + DRIFT + Math.max(0f, wx) - x0) / 2f;
+        float hy = (bounds[6 * f + 4] + DRIFT + Math.max(0f, wy) - y0) / 2f;
+        float hz = (bounds[6 * f + 5] + DRIFT + Math.max(0f, wz) - z0) / 2f;
+        return camera.seesFar(x0 + hx - camera.position.x, y0 + hy - camera.position.y, z0 + hz - camera.position.z, hx, hy, hz);
+    }
+
+    /** Lists the falls whose spray is in view, in their order; those that follow one another as one piece. */
+    private void gather(Camera camera) {
+        seen.clear();
+        int from = -1;
+        for (int f = 0; f < starts.length; f++) {
+            boolean in = f < starts.length - 1 && starts[f + 1] > starts[f] && inView(f, camera);
+            if (in && from < 0) {
+                from = starts[f];
+            } else if (!in && from >= 0) {
+                seen.put(36).put(starts[f] - from).put(0).put(from);
+                from = -1;
+            }
+        }
+        seen.flip();
     }
 
     /**
@@ -242,16 +285,6 @@ final class SprayRenderer {
      * writing depth, and no face culling.
      */
     void draw(Camera camera, Atmosphere atmosphere, Air air, ShadowMap shadows, boolean shadowsDrawn) {
-        if (count == 0) {
-            return;
-        }
-        float hx = (bounds[3] - bounds[0]) / 2f;
-        float hy = (bounds[4] - bounds[1]) / 2f;
-        float hz = (bounds[5] - bounds[2]) / 2f;
-        if (!camera.frustum.boundsInFrustum(bounds[0] + hx - camera.position.x, bounds[1] + hy - camera.position.y,
-                bounds[2] + hz - camera.position.z, hx, hy, hz)) {
-            return;
-        }
         for (int f = 0; f < windAt.length / 3; f++) {
             float dx = windAt[3 * f] - camera.position.x;
             float dy = windAt[3 * f + 1] - camera.position.y;
@@ -265,18 +298,31 @@ final class SprayRenderer {
             winds[3 * f + 2] = wind[2];
         }
         windKnown = true;
+        gather(camera);
+        if (!seen.hasRemaining()) {
+            return;
+        }
         shader.use();
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
         glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
         glUniform3fv(uWind, winds);
         uniforms.set(atmosphere, air.drawTime(), shadows, shadowsDrawn);
         glBindVertexArray(vao);
-        glDrawArraysInstanced(GL_TRIANGLES, 0, 36, count);
+        if (lists) {
+            glBindBuffer(GL_DRAW_INDIRECT_BUFFER, seenBuffer);
+            glBufferData(GL_DRAW_INDIRECT_BUFFER, seen, GL_STREAM_DRAW);
+            glMultiDrawArraysIndirect(GL_TRIANGLES, 0L, seen.remaining() / ORDER, 0);
+        } else {
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 36, count);
+        }
         glBindVertexArray(0);
     }
 
     void dispose() {
         glDeleteBuffers(vbo);
+        if (lists) {
+            glDeleteBuffers(seenBuffer);
+        }
         glDeleteVertexArrays(vao);
         shader.dispose();
     }

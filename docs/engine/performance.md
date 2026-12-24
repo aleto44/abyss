@@ -1,7 +1,8 @@
 # Performance and open engine work
 
 Numbers measured on the Windows desktop (16 logical cores, real GPU). How to run each check:
-[`checking.md`](checking.md). Add new results here, newest last, with the date.
+[`checking.md`](checking.md). Add new results here, newest last, with the date. What every kind of scene costs now,
+to hold changes against, is in [the audit](#the-audit-2026-12-23).
 
 ## The engine rebuild (2026-12-15)
 
@@ -20,6 +21,221 @@ The first engine was a debug viewer around a generator, and it stuttered. The ca
 It was rebuilt as described in [`architecture.md`](architecture.md): byte blocks with uniform
 chunks, one job system with a real priority queue, greedy meshing with 8-byte vertices, a
 GL 3.3 renderer with cave culling, a fixed-tick player, and coarse LOD chunks for distance.
+
+## The audit (2026-12-23)
+
+Alex found the game much laggier than before. So every kind of place and of play got a scene in the flythrough
+([`checking.md`](checking.md#frame-times-the-flythrough)), each was timed as the game was (`a91a913`), what its frames went on was taken apart, and the largest
+shares were made smaller without changing a block, a picture or anything that happens. Here is what a frame costs now, whether it was the game or the PC, what was
+changed, and what is still slow. Hold later changes against these numbers.
+
+### What a frame costs
+
+On the desktop with nobody at it and nothing else running, in a shown window, vsync off, seed 42, one run of each version. A screen at 143 Hz leaves a frame 7 ms.
+Before → after, ms:
+
+| | Average | 1 in 100 over | Longest | % over 7 ms | Average at 2560x1440 | 1 in 100 over | % over 7 ms |
+|---|---|---|---|---|---|---|---|
+| Town: over the square | 5.7 → 1.6 | 10.5 → 3.8 | 25 → 15 | 5.8 → 0.1 | 5.6 → 2.6 | 9.6 → 3.7 | 4.8 → 0.1 |
+| Town: a station on the lip | 5.1 → 1.3 | 6.9 → 1.9 | 9 → 12 | 1.0 → 0 | 5.1 → 2.1 | 7.6 → 2.6 | 1.8 → 0 |
+| Town: the port | 4.7 → 1.4 | 6.8 → 2.1 | 11 → 13 | 0.8 → 0 | 4.5 → 2.4 | 6.1 → 2.9 | 0.3 → 0 |
+| Standing in the square | 5.6 → 1.3 | 7.0 → 1.9 | 10 → 9 | 1.0 → 0 | 5.4 → 2.1 | 6.3 → 2.5 | 0.1 → 0 |
+| Walking the streets | 5.3 → 1.3 | 7.4 → 2.0 | 10 → 10 | 1.4 → 0 | 5.4 → 2.2 | 9.3 → 2.8 | 4.1 → 0 |
+| The bag open in the square | 5.7 → 1.5 | 8.1 → 2.4 | 18 → 11 | 4.8 → 0.1 | – | – | – |
+| The book open in the square | 5.3 → 1.5 | 7.9 → 2.2 | 17 → 14 | 2.5 → 0 | – | – | – |
+| Over the island, 250 blocks a second | 4.6 → 1.3 | 7.2 → 2.5 | 12 → 9 | 1.5 → 0 | 4.6 → 2.3 | 7.1 → 3.0 | 1.2 → 0 |
+| Falling down the pit | 1.9 → 1.1 | 4.4 → 2.0 | 13 → 9 | 0 → 0 | 2.8 → 2.1 | 4.8 → 3.3 | 0.2 → 0 |
+| Over the sea of Oceania, 2,500 a second, turning | 2.0 → 1.3 | 4.0 → 2.1 | 125 → 21 | 0.3 → 0 | 2.5 → 2.2 | 5.0 → 2.5 | 0.5 → 0 |
+| Through rock, 2,500 a second, turning | 2.3 → 2.2 | 4.7 → 4.3 | 8 → 13 | 0.1 → 0.1 | 4.5 → 4.5 | 9.2 → 9.4 | 6.9 → 6.1 |
+| Sky Islands | 1.5 → 0.7 | 2.3 → 1.3 | 4 → 11 | 0 → 0 | 1.7 → 1.0 | 4.2 → 1.4 | 0.3 → 0 |
+| The rim | 4.1 → 1.1 | 5.2 → 1.7 | 10 → 10 | 0.1 → 0 | 4.3 → 1.9 | 8.0 → 2.2 | 1.8 → 0 |
+| The Edge | 2.1 → 1.0 | 3.1 → 1.6 | 6 → 20 | 0 → 0 | 2.2 → 1.6 | 3.3 → 1.9 | 0 → 0 |
+| Forest Depths | 1.8 → 1.3 | 2.5 → 1.8 | 6 → 12 | 0 → 0 | 2.5 → 2.2 | 3.0 → 2.5 | 0 → 0 |
+| Hanging Gardens, among the islands | 2.7 → 2.2 | 4.2 → 2.8 | 9 → 14 | 0 → 0.1 | 4.2 → 4.1 | 4.8 → 6.9 | 0 → 0.7 |
+| The Throat | 1.4 → 0.9 | 2.5 → 1.4 | 7 → 14 | 0 → 0 | – | – | – |
+| Cloud Floor | 2.3 → 0.8 | 3.4 → 1.3 | 5 → 13 | 0 → 0 | – | – | – |
+| The Splinters | 3.8 → 2.0 | 5.9 → 3.0 | 10 → 12 | 0.1 → 0 | 3.5 → 3.0 | 5.9 → 4.8 | 0 → 0 |
+| Upside-Down Forest | 3.2 → 1.6 | 5.1 → 2.5 | 7 → 8 | 0 → 0 | 2.7 → 2.3 | 3.6 → 3.0 | 0 → 0 |
+| Oceania | 1.8 → 1.3 | 3.2 → 1.9 | 7 → 8 | 0 → 0 | – | – | – |
+| The Drain | 1.4 → 1.2 | 2.1 → 1.8 | 12 → 14 | 0 → 0 | – | – | – |
+| The Boiler | 1.4 → 1.2 | 2.0 → 1.8 | 8 → 12 | 0 → 0 | – | – | – |
+| The Source | 1.4 → 1.2 | 2.1 → 1.8 | 11 → 9 | 0 → 0 | – | – | – |
+| A base with 27 lamps | 2.0 → 1.1 | 3.8 → 2.0 | 63 → 24 | 0.2 → 0 | – | – | – |
+| Powers and rubble | 1.2 → 0.8 | 1.9 → 1.4 | 14 → 10 | 0 → 0 | – | – | – |
+| An eruption | 1.5 → 1.2 | 2.3 → 1.8 | 8 → 15 | 0 → 0 | – | – | – |
+
+At 2560x1440 only these were timed with all changes in; the Splinters and the Upside-Down Forest are two runs from earlier that evening. Two things there are no better than before: rock at 2,500
+blocks a second, and 1 frame in 100 in the gardens, 4.8 → 6.9 ms. That one is the main thread waiting: it is so far ahead of the card now that it has to wait for the screen, which is as large as the
+window. With vsync on, as the game is played, neither version misses a refresh there.
+
+The descent of old (`--flythrough`), two runs each in turns, before the last three changes: average 1.79 → 1.26 ms, 1 in 100 over 4.1 → 3.3, 1 in 1,000 over 6.0 → 4.9,
+20 → 12 frames over 7 ms of about 28,000 → 40,000, and 1 over 16.7 in the two runs of either.
+
+All threads together take as many cores as before in every scene (1.0 to 2.0 standing and walking, 4.2 flying over the island, 5.3 to 5.7 at 2,500 blocks a second), a place
+loads as fast as before or faster, and nobody flying had to wait for missing chunks; only in some fast flights do somewhat fewer near chunks arrive (see [the open work](#open-work)). The heap is as big as before. The process holds 1.3 GB beside it instead of 1.0 (half of the time; 1.8 at most in both), and the card
+0.2 GB more.
+
+**What it goes on.** What the main thread works on, ms a frame at 1600x900, before → after:
+
+| | Standing in the square | Over the square | Walking | Over the island | Hanging Gardens | The Splinters |
+|---|---|---|---|---|---|---|
+| Shadows of distant terrain | 1.49 → 0 | 1.32 → 0.01 | 1.32 → 0 | 1.56 → 0.02 | 0 → 0 | 0 → 0 |
+| Shadows of near chunks | 0.95 → 0 | 0.99 → 0 | 0.97 → 0 | 0.45 → 0.01 | 0.26 → 0 | 0.32 → 0 |
+| Shadows of people, animals and what moves | 0.52 → 0.13 | 0.57 → 0.17 | 0.52 → 0.12 | 0.15 → 0.08 | 0.02 → 0 | 0.02 → 0 |
+| Working out what is in view | 0.40 → 0.07 | 0.36 → 0.08 | 0.36 → 0.08 | 0.48 → 0.13 | 0.54 → 0.10 | 0.73 → 0.14 |
+| Distant terrain | 0.39 → 0.04 | 0.40 → 0.05 | 0.38 → 0.04 | 0.34 → 0.05 | 0.44 → 0.05 | 1.25 → 0.11 |
+| Near chunks | 0.19 → 0.03 | 0.21 → 0.04 | 0.17 → 0.03 | 0.02 → 0.01 | 0.30 → 0.06 | 0.47 → 0.06 |
+| People and animals: where they are and how they stand | 0.42 → 0.21 | 0.50 → 0.29 | 0.41 → 0.20 | 0.20 → 0.14 | 0 → 0 | 0 → 0 |
+| Drawing them and what moves | 0.17 → 0.01 | 0.21 → 0.01 | 0.16 → 0.01 | 0.07 → 0.01 | 0 → 0 | 0 → 0 |
+| Water, falls and spray | 0.06 → 0.04 | 0.07 → 0.05 | 0.07 → 0.04 | 0.08 → 0.05 | 0.23 → 0.09 | 0.10 → 0.07 |
+| Overlay | 0.20 → 0.09 | 0.21 → 0.11 | 0.19 → 0.08 | 0.22 → 0.10 | 0.16 → 0.09 | 0.19 → 0.09 |
+| Waiting for the card (the swap) | 0.28 → 0.38 | 0.29 → 0.48 | 0.28 → 0.44 | 0.27 → 0.31 | 0.39 → 1.49 | 0.28 → 1.29 |
+| All else | 0.42 → 0.26 | 0.51 → 0.32 | 0.42 → 0.27 | 0.69 → 0.39 | 0.30 → 0.25 | 0.38 → 0.22 |
+| **Together** | **5.52 → 1.27** | **5.64 → 1.60** | **5.26 → 1.31** | **4.54 → 1.30** | **2.64 → 2.14** | **3.77 → 1.99** |
+
+Where waiting for the card is large now, in the lower layers, the card sets the pace. Before, the main thread did
+nearly everywhere: the card was done sooner. What the card takes at 2560x1440, half of the frames under so much, before → after: over the square 3.7 → 2.4 ms, a station 3.2 → 1.9, the port 3.0 → 2.3, standing 3.3 → 2.0, walking 3.3 → 2.0,
+over the island 2.8 → 2.1, the rim 2.7 → 1.7, the Edge 1.9 → 1.5, Forest Depths 2.3 → 2.0, gardens 4.1 → 3.4, the Splinters 3.2 → 2.6, Upside-Down Forest 2.4 → 2.0; through rock at 2,500 blocks a second
+3.6 → 4.0.
+
+**The longest frames** of 8 to 22 ms in quiet scenes are mostly not the game's. They come every 3.02 seconds, in both versions, and wait in the swap. A window that draws nothing at all
+gets the same ones, each at the end of a burst of work of `Corsair.Service.CpuIdRemote64.exe`, the part of Corsair iCUE that reads the PC's sensors (10 bursts in 30 s, and 5 pauses, each
+at the end of one). They don't come when the window is as large as the screen. That stopping iCUE ends them wasn't tried.
+
+### The game or the PC, and since when
+
+Both. As Alex plays, with vsync at 143 Hz, this is how many new pictures the screen got a second, and in brackets what part of its refreshes had to show the last one again. The
+busy PC had another program keep 12 of its 16 threads busy (`--busy=12`), which made 93 to 95% in all.
+
+| | Quiet PC: before | after | Busy PC: before | after |
+|---|---|---|---|---|
+| Town: over the square | 141.6 (1.5%) | 143.8 (0.2%) | 71.8 (52%) | 142.9 (0.8%) |
+| Standing in the square | 143.9 (0.1%) | 143.9 (0.1%) | 78.6 (49%) | 143.9 (0.1%) |
+| Walking the streets | – | – | 77.7 (49%) | 143.8 (0.0%) |
+
+The game had grown to 5.0 to 5.5 ms of work a frame in the town. That still fits into 7 ms, with little to spare, and by itself hardly showed: over the square one refresh in 65
+came without a new picture. On the busy PC the same work takes 2.3 times as long, because its threads share their cores, cache and memory with others, and so every
+other refresh was missed. Neither alone would have been felt. The PC's recorder has it at 92% for Alex's first session of that day (13:27), of which the game itself took 14, and
+at 79% for the second; on the 22nd (11:37) it was at 8%. The graphics card had time to spare in all of them: 41 to 49% busy, as this version keeps it with vsync on.
+
+**Since when.** The town at earlier commits, one after the other on the quiet PC in a shown window, vsync off, one run each: average (1 in 100 over; how many took over 7 ms), ms:
+
+| | Over the square | A station on the lip | The port |
+|---|---|---|---|
+| `f679050`, 22 December, 11:08: the town with its people | 4.2 (5.8; 0.2%) | 4.2 (6.5; 0.4%) | 4.3 (6.1; 0.2%) |
+| `60c16d8`, 14:12: woods, timber and a ropeway that stops | 4.4 (6.7; 0.8%) | 4.4 (5.9; 0.3%) | 4.7 (7.2; 1.2%) |
+| `99d1649`, 17:26: supply chains | 4.9 (7.3; 1.2%) | 4.8 (7.0; 1.0%) | 4.3 (6.0; 0.5%) |
+| `ac2e6e5`, 22:52: things, guards, crime | 5.3 (8.1; 1.8%) | 5.0 (7.7; 1.9%) | 4.4 (6.0; 0.1%) |
+| `051bead`, 23:43: the camera behind the player | 5.3 (7.4; 1.9%) | 5.1 (7.6; 1.9%) | 4.5 (6.2; 0.2%) |
+| `a93edd4`, 23 December, 12:18: sound | 5.3 (8.1; 1.7%) | 5.0 (7.0; 1.0%) | 4.5 (6.3; 0.3%) |
+| `a91a913`, 14:00: danger, bases, the book | 5.6 (9.9; 6.2%) | 5.1 (7.0; 1.0%) | 4.6 (6.2; 0.2%) |
+| after the audit | 1.6 (3.3; 0.1%) | 1.3 (2.0; 0%) | 1.4 (2.1; 0%) |
+
+So most of it came with the town itself: the game before it took 1.5 to 3 ms anywhere. Trades, things and guards added a millisecond in two days, and the frames that take longest grew
+fastest, over the square from 1 in 500 over 7 ms to 1 in 16.
+
+### What was changed
+
+Each change was measured by itself before it stayed. How they work: [`architecture.md`](architecture.md#rendering-worldrenderer). "Work" is the processor time of the
+main thread, which holds still better than frame times on a busy PC; "the card" is measured at 2560x1440 with `--gpu`.
+
+**Drawing.** Before, everything in reach was drawn anew five times a frame, once for the picture and once for each of the four shadow maps, with a call and
+a few settings for every chunk and every kind of figure.
+
+| Change | Before → after |
+|---|---|
+| What stands still is drawn into the shadow maps once (`ShadowMap`), and only again where terrain changed or came into the square | Standing in the town 3,059 calls and 3.9 million quads a frame → none; work 6.64 → 5.16 and 5.87 → 5.00 ms, switched on and off every two seconds within one run |
+| Chunk meshes in shared buffers (`MeshPool`): a call for all of a buffer's | 847 calls in view → 5 standing, about 27 walking |
+| Figures and models in one buffer, all of them with one call a pass (`Movers`) | Their shadows 1.30–1.42 → 0.47 ms of work, themselves 0.36 → 0.03 |
+| These three on the card | Standing 3.50 → 2.35 ms, square 4.29 → 2.97, rim 2.86 → 2.00, gardens 4.01 → 3.83 |
+| Falls and spray one by one, only those in view; the picture copied for water to see through only when water is in view | On the card: spray 0.18–0.20 → 0.02–0.05 ms; standing 2.35 → 2.05, square 2.97 → 2.63, rim 2.00 → 1.79, Throat 1.68 → 1.43 |
+| Out of the shared buffers the nearest chunks first, in steps, so that they hide the rest from the card | On the card at 2560x1440: Upside-Down Forest 2.64 → 2.01 ms, the Splinters 3.08 → 2.63, square 2.72 → 2.62, gardens 3.55 → 3.42. Without this the shared buffers had made the first of them slower than it was |
+| What is in view, which octants of distant chunks are drawn and what casts shadows is kept until something it depends on changes | What is in view 0.39–0.67 → 0.11–0.17 ms of work; the octants another 0.3 |
+| People and animals nobody can see, nor their shadows, aren't posed (110 of 195 are, on average) | A fifth of the work for figures when walking, about 0.2 ms; an eighth in the middle of the square |
+| The overlay's text laid out when it changes, not every frame | 0.20 → 0.09 ms of work |
+
+**Loading.** A step over a chunk's border looked at every one of the thousands of places in reach, near and far.
+
+| Change | Before → after |
+|---|---|
+| The near loader looks only at the edges of its reach (`ChunkStreamer.Step`) | A border at walking pace 1.15–1.29 → 0.33–0.40 ms, at 250 blocks a second 0.83–1.29 → 0.18–0.39 |
+| The far loader keeps what each level wants while it stays where it is (`LodStreamer.Range`) | A border 1.00–1.12 → 0.30–0.45 ms, its garbage 329–350 → 3–17 KB; any other frame 0.008–0.026 → under 0.005 ms |
+| The shapes of Oceania's rafts are made on a thread of their own before one gets there | Flying over Oceania: five frames of 73 to 209 ms → none |
+
+**Starting, and first times.**
+
+| Change | Before → after |
+|---|---|
+| Ways on foot are looked for in tables of plain numbers (`LongTable`), not in maps of objects | Making the town's people 30.9 → 21.6 s of processor time side by side (20 to 33 before, depending on what else runs), garbage 12.7 → 4.8 GB |
+| All that is loaded and made at the start, on the quiet PC | People after 22.6 → 15.4 s, all of the terrain after 7.2 → 6.9 s; cores in use over the first minute 2.1 → 1.4 |
+| The game's classes are read from the disk ahead of time (`ReadAhead`) | The longest frame when the people appear 37 and 29 → 17 and 24 ms, on a busy PC |
+| Planning the town looks water up in a plain table, and slopes banks only beside something built | 65.3 → 58.8 s of processor time for four seeds |
+| What was found out about a closed room holds until a block near it changes (`Closed.Found`), and isn't looked for again every 40 ticks | Near anything built, a frame of 4 to 20 ms every two thirds of a second → one when the base comes in sight, then 0.02 to 0.06 ms each time. On a round of a base 4 of 39 looks need a new search, not 22 |
+| Lamps and banners get their shapes on the people's thread, like all else, not in the frame that first shows one | The first frame in sight of a base 15.4 and 16.1 → 8.0 and 8.6 ms |
+| Painted pictures (the book's pages, the notices) get room for their smaller sizes before those are made (`Sheets.texture`) | Making the smaller sizes 7.5–10 → 0.04 ms, the same byte for byte; the frame that gets a new page 13.1–13.8 → 7.1 ms the first time, 3.6 after |
+
+**A full PC.** With 16 of 16 threads kept busy by another program, frames of 20 to 35 ms came from the drawing thread waiting for its turn, and now and then the game stood still for
+seconds: Java stops all its threads for a moment now and then and waits for every one of them, and on a full PC a thread of less than normal priority gets no turn for 4 to 5 s. So
+the thread that draws goes first now (`FirstTurn`, on Windows), and no thread of the game asks for less than normal (`build.gradle`).
+
+| 16 of 16 threads busy | Before → after |
+|---|---|
+| Standing, vsync, switched every two seconds within one run | 1 in 100 over 32.9 → 7.2 ms; over 16.7 ms 8.3% → none |
+| Walking, the same way | 1 in 100 over 35.9 → 7.7 ms; over 16.7 ms 11.4% → none |
+| The first minute of a game: the longest wait of Java for all its threads | 4,986 → 37 ms |
+
+The game uses no more of the processor for it: it is the order that changed. What it does change is that on a full PC loading takes a fair share instead of what is left over.
+
+**Checked**, besides tests and pictures: the kept shadow maps against freshly drawn ones (3,598 maps, none differs), what is kept of distant chunks against
+working it out again (over 90 million comparisons, none differs), the loaders against the old ones on simulated flights (24 of them: the same 978,390 chunks asked for in the same
+order), 2,325 frames in the town with the people out of view left out and not (one differs, and there it does without any change too), the town's 316 people and their ways and the
+island's blocks (hashes, the same on seeds 42 and 7), and the search for closed rooms (62,100 new ones and 333,628 kept answers in random rooms, none differs).
+
+**The one thing that looks different:** see-through water far off is drawn from far to near, as it always was close by. Before, its order was that of a hash table, so that now and then a pool was painted over the
+fall in front of it. Two views show it, the Drain's shaft (0.6% of the picture) and the Boiler's floor (0.2%). All other pictures are the same but for single pixels.
+(`captureViews` against a baseline of `a91a913` shows more: with one frame a picture, the old version chose what casts far shadows by the picture before. So it was held to choosing afresh.)
+
+**Tried and left out:** Java's cache of loaded and compiled code (`-XX:AOTCache`), because the town's people came after 51 and 56 s with it instead of 24
+and 29; and, because they gained nothing that could be measured, remembering which piece of their way a walker is on, looking closed rooms up in a table of numbers, and copying painted
+pictures to the card on another thread.
+
+### With the shelters and the new movement (2026-12-24)
+
+`main` had gone on meanwhile, with the shelters, the ruins and how bodies move. The changes were put on it as it was then (`77fadbc`), and the main scenes timed once more on the quiet PC, the
+same way as above, one run of each. Average, ms:
+
+| | `a91a913` | `main` (`77fadbc`) | with the changes | 1 in 100 over, `main` → with the changes | % over 7 ms |
+|---|---|---|---|---|---|
+| Town: over the square | 5.7 | 5.6 | 1.6 | 10.9 → 3.5 | 5.5 → 0.1 |
+| Standing in the square | 5.6 | 5.3 | 1.3 | 6.8 → 1.9 | 0.8 → 0 |
+| Walking the streets | 5.3 | 5.2 | 1.3 | 6.6 → 2.0 | 0.5 → 0 |
+| Falling down the pit | 1.9 | 1.9 | 1.1 | 4.2 → 2.0 | 0 → 0 |
+| Over the sea of Oceania, 2,500 a second, turning | 2.0 | 1.9 | 1.3 | 4.0 → 2.3 | 0.2 → 0 |
+| Hanging Gardens, among the islands | 2.7 | 2.6 | 2.1 | 3.4 → 2.8 | 0.1 → 0.1 |
+| The Splinters | 3.8 | 3.2 | 2.1 | 5.1 → 3.0 | 0.1 → 0 |
+| By a shelter (the Tide House) | – | 1.4 | 1.0 | 2.3 → 1.6 | 0 → 0 |
+| In a ruin (a rock room in the Splinters) | – | 2.8 | 1.9 | 3.7 → 2.5 | 0 → 0.1 |
+
+The gains are the same there. What came in costs no frame time that shows here: the town takes no longer now that its people move with weight, and a shelter or a ruin no longer than the
+layer round it. All threads together took as many cores with the changes as without.
+
+On the busy PC (12 of 16 threads kept busy, 91 to 93% in all, vsync) the screen gets 143.4 new pictures a second instead of 81.2 standing in the square, with 0.5% of its refreshes missed instead
+of 48.8%, and 143.8 instead of 78.2 walking (0.2% instead of 49.4%).
+
+Checked there too: all 704 tests, the island's blocks at ten places and everybody in the town (the same, seeds 42 and 7), 35 pictures of
+shelters, ruins and the town (30 without a pixel different, the others with 1 to 31, none by more than 8 of 255).
+
+### What is still slow
+
+- **The start.** Planning the town takes 16 to 19 s of processor time and its people another 20, every time, so people appear 15 s after the start on a quiet PC and 30 to 40 s on a full one.
+  Both come out the same for the same seed, so they could be kept in a file. ("26 to 35 ms a town chunk" in `bench` is mostly this plan, shared out over the first 125 chunks: a chunk of the
+  town by itself takes 1.4 to 1.8 ms.)
+- **Single frames that take longer once**, mostly because their code runs for the first time and Java hasn't compiled it yet: the town's people appear (15 ms), a base comes in sight
+  (24, the air in it is followed for the first time), the book opens (14), the bag opens (10), the first blast (10).
+- **The lower layers and the gardens** wait for the card: near chunks 1.0 to 1.4 ms at 2560x1440, in the gardens distant chunks and water as much again. Fewer hidden faces and quads are what would
+  help there (see the open work below).
+- **People and animals** are the largest thing the main thread still works on in the town, 0.2 to 0.3 ms with their shadows 0.1 to 0.2 more.
+- **The first two seconds on a full PC**: some draw calls wait 100 to 200 ms inside the graphics driver, in both versions. Nothing of the game's holds them up.
 
 ## Results
 
@@ -596,15 +812,21 @@ Worth repeating on a quiet machine.
 
 ## Open work
 
-- **Slow frames since Java 27**: find where the 11–12 frames over 16.7 ms come from (F3 overlay
-  scopes, GC logs).
+- **The start**: planning the town (16–19 s of processor time) and making its people (20 s) are done anew each time, with the
+  same result for the same seed. Kept in a file, people would be there as soon as the terrain is.
+- **Saving**: once a minute the drawing thread puts the save together (`WorldSaver.save`): 0.4 ms with 1,000 blocks changed, 2 with 10,000, 8 with
+  100,000 and 80 with a million (2026-12-23). A world somebody has dug in for weeks needs it done on another thread, or only for what changed.
+- **Near chunks in fast flights**: diving through the Hanging Gardens and crossing and climbing at the Cloud Floor (`swaps`), 7 to 12% fewer arrive since the audit (2026-12-23; three runs,
+  both versions held to 60 frames a second). It doesn't show: none arrives closer than 96 blocks, and the picture changes no more from frame to frame than before. The cause wasn't
+  found. In one run each it was hardly there (2%) before the audit's last changes, and about half as large without those to the threads' priorities.
+- **Memory beside the heap**: 0.3 GB more since the chunks' meshes lie in shared buffers (2026-12-23), perhaps the graphics driver's copies of them. Buffers made with
+  `glBufferStorage`, which only the card writes to, might not need any. Not tried.
+- **Searching a closed room** takes the drawing thread 4–8 ms, now only when something changed there. It could be a job.
 - **Mesh size in deep layers**: greedy merging gains little in noisy, mixed-material caves
   (~3,500 quads per chunk, ~400 MB of GPU memory at depth). Options: drop per-block material
   jitter where it doesn't show, or stop AO from blocking merges.
 - **Hidden faces in near chunks**: vine and crystal faces against solid rock are still drawn;
   hide them, or stop generating buried vines.
 - **Openness** costs ~1.7 ms a chunk to mesh in the shaft; it could be computed on a coarser grid.
-- **Caves in distant terrain**: coarse levels drop them, so from −3,800 to −4,400 a slab around
-  the axis is 5% open from afar versus 37% up close. The shaft stays open at every level.
-- **Vegetation**: when plants get their own models, draw them instanced, separate from chunk
-  meshes, so they don't bloat meshes or slow remeshing.
+- **Caves in distant terrain**: 2-block voxels have the pit wall's (2026-12-21), the coarser levels drop them. Before that a slab around
+  the axis from −3,800 to −4,400 was 5% open from afar versus 37% up close. The shaft stays open at every level.

@@ -178,6 +178,12 @@ public final class OceanRenderer {
         time = seconds;
     }
 
+    /** Whether any of it may be in view. */
+    boolean inView(Camera camera) {
+        // Nothing to see from deep in the pit; the plane is hidden behind rock anyway.
+        return camera.position.y >= SURFACE - 1200f && camera.seesLevel(SURFACE - camera.position.y);
+    }
+
     /**
      * Draws the sea surface into the bound scene with depth testing.
      *
@@ -185,10 +191,6 @@ public final class OceanRenderer {
      */
     void draw(Camera camera, Atmosphere atmosphere, int depthTexture) {
         float seaY = SURFACE;
-        // Nothing to see from deep in the pit; the plane is hidden behind rock anyway.
-        if (camera.position.y < seaY - 1200f) {
-            return;
-        }
         shader.use();
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
         glUniform3f(uCamPos, camera.position.x, camera.position.y, camera.position.z);

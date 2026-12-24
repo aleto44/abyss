@@ -20,6 +20,7 @@ import com.example.abyss.debug.DebugOverlay;
 import com.example.abyss.engine.jobs.JobSystem;
 import com.example.abyss.engine.profile.FrameProfiler;
 import com.example.abyss.engine.profile.GpuTimer;
+import com.example.abyss.engine.profile.Part;
 import com.example.abyss.entity.BlockRaycast;
 import com.example.abyss.entity.Body;
 import com.example.abyss.entity.CameraHeight;
@@ -88,7 +89,8 @@ public final class AbyssGame extends ApplicationAdapter {
             VoxelType.CORAL, VoxelType.CRYSTAL, VoxelType.OBSIDIAN, VoxelType.WATER
     };
 
-    private final FlythroughBenchmark flythrough;
+    /** Set when measuring frame times ({@link #forFlythrough}). */
+    private FlythroughBenchmark flythrough;
     private final SwapRecorder swaps;
     private final ViewCapture capture;
     private TownScenes townScenes;
@@ -217,23 +219,27 @@ public final class AbyssGame extends ApplicationAdapter {
 
     private final float[] startPose;
 
-    /**
-     * @param flythroughBenchmark the route to measure frame times on ({@link FlythroughBenchmark}), or null
-     * @param startPose x, y, z, yaw, pitch to start at (flying, no collision), or null for spawn
-     */
-    public AbyssGame(String flythroughBenchmark, float[] startPose) {
-        this(flythroughBenchmark, startPose, null);
+    /** @param startPose x, y, z, yaw, pitch to start at (flying, no collision), or null for spawn */
+    public AbyssGame(float[] startPose) {
+        this(startPose, null, null);
     }
 
-    private AbyssGame(String flythroughBenchmark, float[] startPose, ViewCapture capture) {
-        this(flythroughBenchmark, startPose, capture, null);
-    }
-
-    private AbyssGame(String flythroughBenchmark, float[] startPose, ViewCapture capture, SwapRecorder swaps) {
-        this.flythrough = flythroughBenchmark != null ? new FlythroughBenchmark(flythroughBenchmark) : null;
+    private AbyssGame(float[] startPose, ViewCapture capture, SwapRecorder swaps) {
         this.startPose = startPose;
         this.capture = capture;
         this.swaps = swaps;
+    }
+
+    /**
+     * A game that plays through scenes measuring how long its frames take, then exits; see {@link FlythroughBenchmark}.
+     *
+     * @param gpu    whether to measure what drawing costs the graphics card instead
+     * @param frames where to write a table of every frame of each scene, or null
+     */
+    public static AbyssGame forFlythrough(String route, boolean gpu, java.nio.file.Path frames) {
+        AbyssGame game = new AbyssGame(null, null, null);
+        game.flythrough = new FlythroughBenchmark(route, gpu, frames);
+        return game;
     }
 
     /**
@@ -241,7 +247,7 @@ public final class AbyssGame extends ApplicationAdapter {
      * the picture, writes its report to {@code outDir} and exits; see {@link SwapRecorder}.
      */
     public static AbyssGame forSwaps(java.nio.file.Path outDir, boolean fades, java.util.List<String> only) {
-        return new AbyssGame(null, null, null, new SwapRecorder(outDir, fades, only));
+        return new AbyssGame(null, null, new SwapRecorder(outDir, fades, only));
     }
 
     /**
@@ -267,7 +273,7 @@ public final class AbyssGame extends ApplicationAdapter {
                         Float.parseFloat(v[3]), Float.parseFloat(v[4]), Float.parseFloat(v[5])));
             }
         }
-        return new AbyssGame(null, null, new ViewCapture(list, outDir, baselineDir));
+        return new AbyssGame(null, new ViewCapture(list, outDir, baselineDir), null);
     }
 
     /**
@@ -275,14 +281,14 @@ public final class AbyssGame extends ApplicationAdapter {
      * {@code outDir/<name>/}, then exits; see {@link ClipRecorder}.
      */
     public static AbyssGame forClip(String name, java.nio.file.Path outDir) {
-        AbyssGame game = new AbyssGame(null, null, null, null);
+        AbyssGame game = new AbyssGame(null, null, null);
         game.clip = new ClipRecorder(name, outDir);
         return game;
     }
 
     /** A game that compares pictures of places in blocks and in distant terrain, then exits; see {@link DistantCapture}. */
     public static AbyssGame forDistant(java.nio.file.Path outDir, java.util.List<String> only) {
-        AbyssGame game = new AbyssGame(null, null, null, null);
+        AbyssGame game = new AbyssGame(null, null, null);
         game.distant = new DistantCapture(outDir, only);
         return game;
     }
@@ -339,6 +345,7 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.setIsles(SEED);
         renderer.setAir(air);
         renderer.setStage(life.stage(), capture == null);
+        life.stage().watch(renderer.sight(camera));
         camera.reversedZ = sceneTarget.isReversedZ();
         Gdx.app.log("Abyss", "Depth: " + (camera.reversedZ ? "reversed float (clip control)" : "standard"));
         player = new Player(SPAWN_X, SPAWN_Y, SPAWN_Z);
@@ -449,6 +456,9 @@ public final class AbyssGame extends ApplicationAdapter {
     @Override
     public void render() {
         profiler.beginFrame();
+        if (flythrough != null) {
+            flythrough.frame();
+        }
         float dt = Math.min(Gdx.graphics.getDeltaTime(), 0.25f);
         if (clip != null) {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
@@ -478,8 +488,11 @@ public final class AbyssGame extends ApplicationAdapter {
         accumulator += dt;
         int ticks = 0;
         while (accumulator >= TICK_SECONDS && ticks < MAX_TICKS_PER_FRAME) {
+            Part.BODIES.begins();
             if (clip != null) {
                 clip.input(input, player, TICK_SECONDS);
+            } else if (flythrough != null) {
+                flythrough.input(input, player, TICK_SECONDS);
             } else if (typing || hands.play.down()) {
                 input.clear();
             } else {
@@ -493,8 +506,10 @@ public final class AbyssGame extends ApplicationAdapter {
             }
             powers.tick(TICK_SECONDS);
             if (capture == null) {
+                Part.PLAY.begins();
                 hands.meet(life, world, SEED);
                 hands.play.tick(TICK_SECONDS);
+                Part.SOUND.begins();
                 sound.tick(world, player, air, TICK_SECONDS);
             }
             accumulator -= TICK_SECONDS;
@@ -503,17 +518,19 @@ public final class AbyssGame extends ApplicationAdapter {
         if (ticks == MAX_TICKS_PER_FRAME) {
             accumulator = 0;
         }
+        Part.CAMERA.begins();
         air.frame(accumulator / TICK_SECONDS);
         if (flythrough != null) {
-            boolean finished = flythrough.update(player, dt, streamer, renderer.stats(),
-                    streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready());
+            boolean finished = flythrough.update(this, dt, loaded() && life.ready());
             if (finished) {
                 Gdx.app.exit();
             }
         }
         updateCamera(accumulator / TICK_SECONDS, dt);
         placeThings(accumulator / TICK_SECONDS);
+        Part.SOUND.begins();
         sound.listen(life, camera.position.x, camera.position.y, camera.position.z);
+        Part.LIFE.begins();
         if (capture == null && (flythrough == null || flythrough.peopled)) {
             float a = accumulator / TICK_SECONDS;
             life.frame(world, camera.position, renderer.movingModels(), air.drawTime(), air.age(), dt, player.lerpX(a), player.lerpY(a), player.lerpZ(a), a);
@@ -522,20 +539,23 @@ public final class AbyssGame extends ApplicationAdapter {
         } else if (capture == null) {
             life.stage().clear();
         }
+        Part.HANDS.begins();
         if (capture == null && (flythrough == null || flythrough.peopled)) {
             hands.play.look(aimFrom.x, aimFrom.y, aimFrom.z, camera.direction.x, camera.direction.y, camera.direction.z);
             hands.show(life.stage(), camera, air.drawTime(), eye, player, accumulator / TICK_SECONDS, dt, thirdPerson && !reads || outside, behind ? rig.fade : 0);
         }
         target = capture != null ? null : BlockRaycast.cast(world, eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, REACH);
         powers.hold(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
-        Powers.Power scripted = clip == null ? null : clip.takeUse();
+        Powers.Power scripted = clip != null ? clip.takeUse() : flythrough != null ? flythrough.use() : null;
         if (scripted != null && !powers.use(scripted, eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, player.y)) {
             Gdx.app.log("Clip", scripted + " found nothing");
         }
         if (!typing) {
             handleBlockInteraction(dt);
         }
+        Part.SOUND.begins();
         sound.frame(air, camera.direction.x, camera.direction.y, camera.direction.z, camera.up.x, camera.up.y, camera.up.z, cameraInSea(), dt);
+        Part.EDITS.begins();
         if (capture == null) {
             faceModels(dt);
             waterFlow.update(dt);
@@ -548,8 +568,10 @@ public final class AbyssGame extends ApplicationAdapter {
         tickScope.end();
 
         streamScope.begin();
+        Part.STREAM_NEAR.begins();
         streamer.update((float) player.x, (float) player.y, (float) player.z, player.vx, player.vy, player.vz,
                 course.from(player));
+        Part.STREAM_FAR.begins();
         lodStreamer.update((float) player.x, (float) player.y, (float) player.z, player.vx, player.vy, player.vz,
                 radiusH, radiusV);
         streamScope.end();
@@ -564,6 +586,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
 
         renderScope.begin();
+        Part.OTHER.begins();
         applyAir();
         atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         atmosphere.lampCount = below.lights(atmosphere.lamps, atmosphere.lampColours,
@@ -573,6 +596,7 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.renderShadows(camera, lodStreamer.layout());
         sceneTarget.begin(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(),
                 atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
+        Part.SKY.begins();
         sky.render(camera, atmosphere);
         renderer.render(camera, atmosphere, lodStreamer.layout(), lodStreamer.isEnabled());
         drawTargetOutline();
@@ -593,6 +617,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
 
         hudScope.begin();
+        Part.HUD.begins();
         if (showDebug) {
             if (--framesToDebugText <= 0) { // formatting it costs more than the rest of the HUD
                 debugText = debugLines();
@@ -602,6 +627,15 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         drawHud();
         hudScope.end();
+        if (flythrough != null) {
+            flythrough.drew(renderer.stats());
+        }
+        Part.SWAP.begins();
+    }
+
+    /** Whether all of the terrain in reach is there and on the graphics card. */
+    boolean loaded() {
+        return streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads();
     }
 
     /** Hands the world's time to the sea (the world renderer reads it from {@code air} itself). */
@@ -725,6 +759,8 @@ public final class AbyssGame extends ApplicationAdapter {
         applyAir();
         atmosphere.update(camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         renderer.models().clear();
+        boolean stepsBack = capture.behind() || capture.scene() != null && capture.scene().endsWith("-behind"); // once all are in their places
+        life.stage().watch(stepsBack ? com.example.abyss.life.Stage.ALL : renderer.sight(camera));
         if (capture.words()) {
             hands.play.look(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
             hands.view.settle();
@@ -990,10 +1026,26 @@ public final class AbyssGame extends ApplicationAdapter {
         setRenderDistance(radiusH + delta);
     }
 
-    // For the console's commands (GameCommands).
+    // For the console's commands (GameCommands) and the benchmark.
 
     Player player() {
         return player;
+    }
+
+    World world() {
+        return world;
+    }
+
+    ChunkStreamer streamer() {
+        return streamer;
+    }
+
+    WorldRenderer renderer() {
+        return renderer;
+    }
+
+    com.example.abyss.life.Life life() {
+        return life;
     }
 
     Air air() {

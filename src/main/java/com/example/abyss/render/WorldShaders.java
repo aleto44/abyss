@@ -132,11 +132,11 @@ final class WorldShaders {
             layout(location = 1) in vec4 a_data;
 
             uniform mat4 u_viewProj;
-            uniform vec3 u_chunkOffset;
+            uniform vec3 u_camera;
+            // 0 for terrain, whose meshes lie in a pool (MeshPool) and are all drawn so many times as big; 1 for models (Movers).
+            uniform int u_model;
             uniform float u_scale;
-            // A model's turn about its pivot (in its own units); identity and zero for terrain.
-            uniform mat3 u_rotation;
-            uniform vec3 u_pivot;
+            """ + MeshPool.GLSL + Movers.GLSL + """
             uniform vec4 u_materials[64];
 
             out vec4 v_color;
@@ -149,6 +149,9 @@ final class WorldShaders {
             flat out vec3 v_normal;
             out float v_dist;
             out vec3 v_rel;
+            flat out vec3 v_origin;
+            flat out float v_scale;
+            flat out int v_turn;
 
             const vec3 NORMALS[6] = vec3[](
                 vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0),
@@ -159,7 +162,18 @@ final class WorldShaders {
                 // A sloping water surface's corner sits off the block grid by whole quarters.
                 float lift = a_data.w >= 128.0 ? a_data.w - 256.0 : a_data.w;
                 vec3 pos = vec3(a_pos.x, a_pos.y + 0.25 * lift, a_pos.z);
-                vec3 rel = u_rotation * ((pos - u_pivot) * u_scale) + u_chunkOffset;
+                vec3 rel;
+                if (u_model == 1) {
+                    rel = moved(pos, 0.0);
+                    v_origin = vec3(0.0);
+                    v_scale = i_mesh.w;
+                    v_turn = int(i_who.x) * 3;
+                } else {
+                    vec4 place = placeOf(u_scale, v_origin);
+                    rel = pos * place.w + place.xyz;
+                    v_scale = place.w;
+                    v_turn = 0;
+                }
                 gl_Position = u_viewProj * vec4(rel, 1.0);
                 v_material = int(a_data.x);
                 v_color = u_materials[v_material];
@@ -610,11 +624,13 @@ final class WorldShaders {
             in float v_dist;
             in vec3 v_rel;
 
-            uniform vec3 u_chunkOrigin;
-            uniform float u_scale;
-            // For a model (u_model 1): its turn, and the camera's world position. Its patterns
+            // The mesh's corner in the world, in its own units, and how many blocks one of those is.
+            flat in vec3 v_origin;
+            flat in float v_scale;
+            // For a model (u_model 1): where its turn is among the matrices. Its patterns
             // follow it (world below is in its own frame); its light is the world's where it is.
-            uniform mat3 u_rotation;
+            flat in int v_turn;
+            uniform samplerBuffer u_joints;
             uniform int u_model;
             uniform vec3 u_camera;
             // Water's see-through pass (u_seeThrough 1): copies of the scene drawn so far, its
@@ -720,7 +736,7 @@ final class WorldShaders {
                     fragColor = vec4(0.0);
                     return;
                 }
-                vec3 world = (v_local + u_chunkOrigin) * u_scale;
+                vec3 world = (v_local + v_origin) * v_scale;
                 vec3 n = v_normal;
                 // The face's plane: u and v run along tangent t and bitangent b (v up a wall).
                 bool top = abs(n.y) > 0.5;
@@ -738,7 +754,7 @@ final class WorldShaders {
                 float detail = min(1.0, 3.0 / foot) * (1.0 - smoothstep(8.0, 24.0, foot));
 
                 // The block the face belongs to (for a fine block's cube, the block holding it).
-                vec3 block = floor(world - n * 0.5 * min(u_scale, 1.0));
+                vec3 block = floor(world - n * 0.5 * min(v_scale, 1.0));
                 int kind = PATTERN[v_material];
                 vec3 albedo = v_color.rgb;
                 vec3 normal = n;
@@ -769,16 +785,25 @@ final class WorldShaders {
                     albedo *= mix(vec3(0.80, 0.90, 0.85), vec3(1.16, 1.06, 0.90), hue);
                 }
                 if (detail < 1.0 && kind != P_PLAIN && v_material != CLOUD) {
-                    albedo *= mix(1.0, distantGrain(kind, world - n * 0.5 * min(u_scale, 1.0), v_dist, foot / TEXELS),
+                    albedo *= mix(1.0, distantGrain(kind, world - n * 0.5 * min(v_scale, 1.0), v_dist, foot / TEXELS),
                             1.0 - detail);
                 }
                 float grain = 0.95 + 0.10 * hash(block);
                 // Broad patches of lighter and darker ground, so big areas of one block aren't flat.
-                vec2 xz = (floor(v_local.xz - v_normal.xz * 0.5) + u_chunkOrigin.xz) * u_scale;
+                vec2 xz = (floor(v_local.xz - v_normal.xz * 0.5) + v_origin.xz) * v_scale;
                 grain *= 0.80 + 0.30 * vnoise(xz / 41.0) + 0.10 * vnoise(xz / 11.0);
-                vec3 place = u_model == 1 ? u_camera + v_rel : world;
-                vec3 light = lightAt(place, u_rotation * normal, v_ao, v_open,
-                        shadowsAt(v_rel, u_rotation * v_normal, v_dist));
+                vec3 place = world;
+                vec3 bumpy = normal;
+                vec3 even = v_normal;
+                if (u_model == 1) {
+                    place = u_camera + v_rel;
+                    // Its rows, so turned by it from the right.
+                    mat3 turn = mat3(texelFetch(u_joints, v_turn).xyz, texelFetch(u_joints, v_turn + 1).xyz,
+                            texelFetch(u_joints, v_turn + 2).xyz);
+                    bumpy = normal * turn;
+                    even = v_normal * turn;
+                }
+                vec3 light = lightAt(place, bumpy, v_ao, v_open, shadowsAt(v_rel, even, v_dist));
                 // ...and patches that lean warmer (drier grass, redder rock).
                 albedo = mix(albedo, albedo * vec3(1.10, 1.0, 0.72), vnoise(xz / 97.0 + 17.0));
                 float alpha = v_color.a;

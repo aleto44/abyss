@@ -196,7 +196,11 @@ final class IslandWater {
          * (within the chunk column), then the lowest and the highest block. Sorted by x and z; of
          * two runs over one block the later holds.
          */
-        private final Map<Long, int[]> runs;
+        private final int[][] runs;
+        /** The first chunk column of {@link #runs}, and how many there are along x. */
+        private final int firstX;
+        private final int firstZ;
+        private final int across;
         /** The town slope's lakes for distant terrain: water's top block per cell, or MIN_VALUE. */
         private final int[] lakeTop;
         private final int surfaceCells;
@@ -210,7 +214,14 @@ final class IslandWater {
                   List<LongMap<IntArray>> distant, int lakes, int springs, int streamBlocks) {
             this.falls = falls;
             this.rapids = rapids;
-            this.runs = runs;
+            // In a plain square of them: they are asked for millions of times while the town is planned.
+            int[] x = runs.keySet().stream().mapToInt(k -> (int) (k >> 32)).toArray();
+            int[] z = runs.keySet().stream().mapToInt(Long::intValue).toArray();
+            firstX = Arrays.stream(x).min().orElse(0);
+            firstZ = Arrays.stream(z).min().orElse(0);
+            across = Arrays.stream(x).max().orElse(0) - firstX + 1;
+            this.runs = new int[across * (Arrays.stream(z).max().orElse(0) - firstZ + 1)][];
+            runs.forEach((k, v) -> this.runs[(k.intValue() - firstZ) * across + (int) (k >> 32) - firstX] = v);
             this.lakeTop = lakeTop;
             this.surfaceCells = surfaceCells;
             this.distant = distant;
@@ -225,10 +236,17 @@ final class IslandWater {
                     springs, falls.size(), falls.stream().filter(f -> f.level < 0).count(), rapids.size(), streamBlocks);
         }
 
+        /** What the water changes in the chunk column block column (x, z) is in, or null. */
+        private int[] runsAt(int x, int z) {
+            int i = (x >> 5) - firstX;
+            int at = ((z >> 5) - firstZ) * across + i;
+            return i < 0 || i >= across || at < 0 || at >= runs.length ? null : runs[at];
+        }
+
         /** Whether the generator puts still water at block (x, y, z). */
         boolean isWater(int x, int y, int z) {
             int kind = -1;
-            int[] list = runs.get(columnKey(Math.floorDiv(x, 32), Math.floorDiv(z, 32)));
+            int[] list = runsAt(x, z);
             for (int i = first(list, x, z); i >= 0 && i < list.length && (list[i] & 1023) == at(x, z); i += 3) {
                 if (y >= list[i + 1] && y <= list[i + 2]) {
                     kind = list[i] >> 10;
@@ -239,7 +257,7 @@ final class IslandWater {
 
         /** Whether the ground at column (x, z) was changed for the water near height y: no tree stands there. */
         boolean touches(int x, int y, int z) {
-            int[] list = runs.get(columnKey(Math.floorDiv(x, 32), Math.floorDiv(z, 32)));
+            int[] list = runsAt(x, z);
             for (int i = first(list, x, z); i >= 0 && i < list.length && (list[i] & 1023) == at(x, z); i += 3) {
                 if (y >= list[i + 1] - 2 && y <= list[i + 2] + 1) {
                     return true;
@@ -1604,11 +1622,11 @@ final class IslandWater {
 
     /** What a stream or lake makes of a block of the bare ground: 1 rock or earth, 0 water or air, −1 nothing. */
     static int cut(Hydrology hydrology, int x, int y, int z) {
-        int[] runs = hydrology.runs.get(columnKey(Math.floorDiv(x, 32), Math.floorDiv(z, 32)));
-        int column = Math.floorMod(z, 32) << 5 | Math.floorMod(x, 32);
+        int[] runs = hydrology.runsAt(x, z);
+        int column = Hydrology.at(x, z);
         int out = -1;
-        for (int i = 0; runs != null && i < runs.length; i += 3) {
-            if ((runs[i] & 1023) == column && y >= runs[i + 1] && y <= runs[i + 2]) {
+        for (int i = Hydrology.first(runs, x, z); i >= 0 && i < runs.length && (runs[i] & 1023) == column; i += 3) {
+            if (y >= runs[i + 1] && y <= runs[i + 2]) {
                 int kind = runs[i] >> 10;
                 out = kind == AIR || kind == WATER || kind == RAPID ? 0 : 1;
             }
@@ -1619,8 +1637,7 @@ final class IslandWater {
     /** The part of {@link #stamp} that is streams and lakes, with the banks unless {@code cutOnly}, and the room over them. */
     static void stampStreams(Hydrology hydrology, IslandShape shape, byte[] blocks, int baseX, int baseY, int baseZ, int fromRow, int toRow,
                              boolean cutOnly) {
-        long key = columnKey(Math.floorDiv(baseX, 32), Math.floorDiv(baseZ, 32));
-        int[] runs = hydrology.runs.get(key);
+        int[] runs = hydrology.runsAt(baseX, baseZ);
         for (int i = 0; runs != null && i < runs.length; i += 3) {
             int column = runs[i] & 1023;
             int kind = runs[i] >> 10;

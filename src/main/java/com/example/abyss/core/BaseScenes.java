@@ -20,11 +20,11 @@ final class BaseScenes implements Scenes {
 
     /** The mouth of a hollow in the wall of the Forest Depths, on seed 42, open towards where x is more: its middle, and its floor at the lowest. */
     private static final double X = -939.5;
-    private static final double Y = -930;
+    static final double Y = -930;
     private static final double Z = -122;
     /** Where they stand in it. */
-    private static final double IN_X = -942.6;
-    private static final double IN_Z = -122.3;
+    static final double IN_X = -942.6;
+    static final double IN_Z = -122.3;
 
     private static final List<String> NAMES = List.of("hollow", "beam", "frame", "gap", "front", "drawn", "door", "inside", "just-closed", "at-rest", "open", "far-end", "lift", "overgrown", "closed-over", "afar");
 

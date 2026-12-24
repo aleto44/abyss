@@ -90,6 +90,7 @@ public final class Works {
     private float since;
     /** They are changing blocks themselves. */
     private boolean busy;
+    private int changes;
 
     public Works(World world, Events events) {
         this.world = world;
@@ -105,6 +106,11 @@ public final class Works {
     }
 
     // ------------------------------------------------------------------ what is where
+
+    /** Another number whenever something built has come, gone or got another shape. */
+    int changes() {
+        return changes;
+    }
 
     /** Whether anything built is in a block ({@link Cubes#key} of it). */
     boolean at(long block) {
@@ -141,6 +147,7 @@ public final class Works {
 
     /** Works out again which openings have bars in them: a block may have nothing else in it. */
     private void bars() {
+        changes++;
         barred.clear();
         for (Work w : all.values()) {
             for (int i = 0; w.sort == Work.Sort.WINDOW && i < w.hole.size(); i++) {
@@ -333,6 +340,7 @@ public final class Works {
 
     /** Puts a block together from what was there and what is built in it. */
     private void compose(long block, Under u) {
+        changes++;
         byte[] c = u.base.clone();
         for (Work w : u.works) {
             for (int s = 0; s < 64; s++) {
@@ -382,6 +390,7 @@ public final class Works {
         Under u = blocks.get(block);
         if (u != null && world.getBlock(x, y, z) != World.UNLOADED) {
             blocks.remove(block);
+            changes++;
             for (Work w : List.copyOf(u.works)) {
                 for (int s = 0; s < 64; s++) {
                     w.cubes.remove(cube(block, s));

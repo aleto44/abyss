@@ -59,8 +59,15 @@ public final class LodStreamer {
     private final LongMap<Entry>[] entries = new LongMap[LodLayout.LEVELS + 1];
     private final ConcurrentLinkedQueue<LodJob> finished = new ConcurrentLinkedQueue<>();
 
-    private int[] wantedLevel = new int[0];
-    private long[] wantedPos = new long[0];
+    private final Range[] ranges = new Range[LodLayout.LEVELS + 1];
+    /** What is wanted and not asked for yet, the nearest first, up to {@link #wantedCount}. */
+    private int[] wantedLevel = new int[1024];
+    private long[] wantedPos = new long[1024];
+    private int wantedCount;
+    /** For sorting them. */
+    private long[] keys = new long[1024];
+    private int[] levels = new int[1024];
+    private long[] positions = new long[1024];
     private int cursor;
     private int inFlight;
     private int framesSinceHoleSweep;
@@ -84,6 +91,24 @@ public final class LodStreamer {
         boolean hasGeometry;
     }
 
+    /**
+     * What is known of a level where it is now. Every normal chunk border one crosses asks what is wanted now and what is out of range, of
+     * thousands of chunks, though most levels haven't moved; so it is kept until they do.
+     */
+    private static final class Range {
+        /** What it wants, there or not. */
+        final LongArray wanted = new LongArray(1024);
+        /** {@link LodLayout#version(int)} of the level and of the finer one, which makes its hole, as of that. */
+        int own = -1;
+        int finer = -1;
+        /** Whether all of that has been asked for. */
+        boolean asked;
+        /** Whether none that is out of range is being kept. */
+        boolean tidy;
+        /** Whether none that is built lies in the hole. */
+        boolean swept;
+    }
+
     private static final class Scratch {
         final ProceduralGenerator generator;
         final GreedyMesher mesher = new GreedyMesher();
@@ -101,6 +126,7 @@ public final class LodStreamer {
         this.scratch = ThreadLocal.withInitial(() -> new Scratch(generatorFactory.get()));
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
             entries[level] = new LongMap<>(2048);
+            ranges[level] = new Range();
             outdated[level] = new LongMap<>();
         }
     }
@@ -132,9 +158,9 @@ public final class LodStreamer {
                 for (int i = 0; i < all.size; i++) {
                     unload(level, all.get(i));
                 }
+                ranges[level].asked = false;
             }
-            wantedLevel = new int[0];
-            wantedPos = new long[0];
+            wantedCount = 0;
             cursor = 0;
         } else {
             rebuildWanted();
@@ -220,52 +246,70 @@ public final class LodStreamer {
     // ------------------------------------------------------------------
 
     private void rebuildWanted() {
-        int capacity = 0;
-        for (int level = 1; level <= LodLayout.LEVELS; level++) {
-            int h = layout.radiusH(level);
-            int v = layout.radiusV(level);
-            capacity += (2 * h + 1) * (2 * h + 1) * (2 * v + 1);
-        }
-        long[] keys = new long[capacity];
-        int[] levels = new int[capacity];
-        long[] positions = new long[capacity];
         int count = 0;
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
-            int h = layout.radiusH(level);
-            int v = layout.radiusV(level);
+            Range range = ranges[level];
+            if (range.own != layout.version(level) || range.finer != layout.version(level - 1)) {
+                moved(level, range);
+            }
+            if (range.asked) {
+                continue;
+            }
             int cx = layout.centerX(level);
             int cy = layout.centerY(level);
             int cz = layout.centerZ(level);
-            for (int dy = -v; dy <= v; dy++) {
-                for (int dz = -h; dz <= h; dz++) {
-                    for (int dx = -h; dx <= h; dx++) {
-                        int x = cx + dx;
-                        int y = cy + dy;
-                        int z = cz + dz;
-                        if (!layout.isWanted(level, x, y, z)) {
-                            continue;
-                        }
-                        long pos = ChunkPos.pack(x, y, z);
-                        if (entries[level].containsKey(pos)) {
-                            continue;
-                        }
-                        keys[count] = (priorityOf(level, dx, dy, dz) << 32) | count;
-                        levels[count] = level;
-                        positions[count] = pos;
-                        count++;
-                    }
+            int before = count;
+            for (int i = 0; i < range.wanted.size; i++) {
+                long pos = range.wanted.get(i);
+                if (entries[level].containsKey(pos)) {
+                    continue;
                 }
+                if (count == keys.length) {
+                    keys = Arrays.copyOf(keys, count * 2);
+                    levels = Arrays.copyOf(levels, count * 2);
+                    positions = Arrays.copyOf(positions, count * 2);
+                }
+                keys[count] = (priorityOf(level, ChunkPos.x(pos) - cx, ChunkPos.y(pos) - cy, ChunkPos.z(pos) - cz) << 32) | count;
+                levels[count] = level;
+                positions[count] = pos;
+                count++;
             }
+            range.asked = count == before;
         }
         Arrays.sort(keys, 0, count);
-        wantedLevel = new int[count];
-        wantedPos = new long[count];
+        if (wantedPos.length < count) {
+            wantedLevel = new int[keys.length];
+            wantedPos = new long[keys.length];
+        }
         for (int i = 0; i < count; i++) {
             int index = (int) keys[i];
             wantedLevel[i] = levels[index];
             wantedPos[i] = positions[index];
         }
+        wantedCount = count;
         cursor = 0;
+    }
+
+    /** A level or the finer one in it is somewhere else, or of another size: works out what it wants there. */
+    private void moved(int level, Range range) {
+        range.own = layout.version(level);
+        range.finer = layout.version(level - 1);
+        range.asked = range.tidy = range.swept = false;
+        range.wanted.clear();
+        int h = layout.radiusH(level);
+        int v = layout.radiusV(level);
+        int cx = layout.centerX(level);
+        int cy = layout.centerY(level);
+        int cz = layout.centerZ(level);
+        for (int y = cy - v; y <= cy + v; y++) {
+            for (int z = cz - h; z <= cz + h; z++) {
+                for (int x = cx - h; x <= cx + h; x++) {
+                    if (layout.isWanted(level, x, y, z)) {
+                        range.wanted.add(ChunkPos.pack(x, y, z));
+                    }
+                }
+            }
+        }
     }
 
     /** Same scale as the chunk streamer's priorities, measured in this level's chunks. */
@@ -295,6 +339,10 @@ public final class LodStreamer {
     private void unloadOutOfRange() {
         LongArray remove = new LongArray();
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            if (ranges[level].tidy) {
+                continue;
+            }
+            boolean tidy = true;
             remove.clear();
             for (LongMap.Entry<Entry> e : entries[level]) {
                 int x = ChunkPos.x(e.key);
@@ -302,15 +350,19 @@ public final class LodStreamer {
                 int z = ChunkPos.z(e.key);
                 // Past the margin a chunk goes once the coarser chunk over it is there to take
                 // over (or is never coming), so moving never opens a gap.
-                boolean outside = !layout.inRegion(level, x, y, z, UNLOAD_MARGIN)
+                boolean past = !layout.inRegion(level, x, y, z, UNLOAD_MARGIN);
+                boolean outside = past
                         && (!e.value.done || !layout.inRegion(level, x, y, z, UNLOAD_MARGIN + KEEP_MARGIN)
                         || parentReady(level, x, y, z));
                 // A queued chunk deep in a hole is no longer worth building.
-                boolean pendingHole = !e.value.done && layout.inHole(level, x, y, z, LodLayout.HOLE_RIM);
+                boolean pendingHole = layout.inHole(level, x, y, z, LodLayout.HOLE_RIM) && !e.value.done;
                 if (outside || pendingHole) {
                     remove.add(e.key);
+                } else if (past) {
+                    tidy = false;
                 }
             }
+            ranges[level].tidy = tidy;
             for (int i = 0; i < remove.size; i++) {
                 unload(level, remove.get(i));
             }
@@ -336,18 +388,22 @@ public final class LodStreamer {
     private void unloadCoveredHoles() {
         LongArray remove = new LongArray();
         for (int level = 1; level <= LodLayout.LEVELS; level++) {
+            if (ranges[level].swept) {
+                continue;
+            }
+            boolean swept = true;
             remove.clear();
             for (LongMap.Entry<Entry> e : entries[level]) {
-                if (!e.value.done) {
+                if (!layout.inHole(level, ChunkPos.x(e.key), ChunkPos.y(e.key), ChunkPos.z(e.key), LodLayout.HOLE_RIM) || !e.value.done) {
                     continue;
                 }
-                int x = ChunkPos.x(e.key);
-                int y = ChunkPos.y(e.key);
-                int z = ChunkPos.z(e.key);
-                if (layout.inHole(level, x, y, z, LodLayout.HOLE_RIM) && sink.isCoveredByFiner(level, e.key)) {
+                if (sink.isCoveredByFiner(level, e.key)) {
                     remove.add(e.key);
+                } else {
+                    swept = false;
                 }
             }
+            ranges[level].swept = swept;
             for (int i = 0; i < remove.size; i++) {
                 unload(level, remove.get(i));
             }
@@ -381,7 +437,7 @@ public final class LodStreamer {
     }
 
     private void submit() {
-        while (inFlight < maxInFlight() && cursor < wantedPos.length) {
+        while (inFlight < maxInFlight() && cursor < wantedCount) {
             int level = wantedLevel[cursor];
             long pos = wantedPos[cursor];
             cursor++;
@@ -488,7 +544,7 @@ public final class LodStreamer {
 
     /** True once every wanted coarse chunk is built. */
     public boolean isSettled() {
-        return !enabled || (cursor >= wantedPos.length && inFlight == 0);
+        return !enabled || (cursor >= wantedCount && inFlight == 0);
     }
 
     public LodStats stats() {
@@ -498,7 +554,7 @@ public final class LodStreamer {
         }
         long count = buildCount.get();
         return new LodStats(enabled, loaded, built.clone(), withGeometry.clone(), inFlight,
-                wantedPos.length - cursor, count == 0 ? 0 : buildNanos.get() / 1e6 / count, count);
+                wantedCount - cursor, count == 0 ? 0 : buildNanos.get() / 1e6 / count, count);
     }
 
     public void dispose() {

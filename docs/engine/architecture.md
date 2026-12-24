@@ -25,14 +25,15 @@ engine rebuild are in [`performance.md`](performance.md).
 4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
 5. **Upload**: `WorldRenderer.uploadPending()`: near chunks capped at 2 ms, distant ones at 1.5 ms.
 6. **Render**: `Atmosphere` picks haze, light and veil colours for the camera depth (and the underwater
-   mood when the camera is in sea). `WorldRenderer.renderShadows` draws the shadow map
+   mood when the camera is in sea). `WorldRenderer.renderShadows` writes down what moves and is in view or casts shadows (`Movers`),
+   sends it to the card and draws the shadow map
    (`ShadowMap`). Into `SceneTarget` (reversed-Z, float colour): `SkyRenderer` fills the
    background (what the air shows past the end of drawn terrain), `WorldRenderer.render` draws
    opaque near terrain, fine blocks' cubes, models, Oceania's rafts (`RaftRenderer`),
    distant terrain and flying debris (`DebrisRenderer`), then the small plants
    (`PlantRenderer`), then the sea surface (`OceanRenderer` for the island's, `OceaniaRenderer` for
-   Oceania's moving one), then copies the scene's colour and depth
-   for water to see through, then transparent blocks, then the
+   Oceania's moving one), then, if any water is in view, copies the scene's colour and depth
+   for it to see through, then transparent blocks, then the
    pit's waterfall ribbons and their spray (`WaterfallRenderer`, `SprayRenderer`), then steam and
    mist (`SteamRenderer`).
    `PostProcess` turns the result into the picture in the window (bloom, tone curve, grade).
@@ -40,6 +41,8 @@ engine rebuild are in [`performance.md`](performance.md).
 
 Each step is a `FrameProfiler` scope shown in the overlay as average and worst over the
 last second. The GPU time from the shadow pass to the end of post-processing is timed too (`GpuTimer`).
+Finer than that is `engine/profile/Part`: each part of the frame says when it `begins()`, which costs next to nothing, and only the benchmark
+listens (`FrameLog`, [`checking.md`](checking.md#frame-times-the-flythrough)). A new part of the frame that takes time gets a name there.
 
 ## Packages
 
@@ -50,7 +53,8 @@ com.example.abyss
 ├── WorldConstants           chunk size, render distance defaults, worker count
 ├── core/
 │   ├── AbyssGame            owns everything below and runs the frame
-│   ├── FlythroughBenchmark  scripted descent that prints frame-time percentiles
+│   ├── FlythroughBenchmark  plays through scenes and prints how long their frames take and what they go on
+│   ├── BenchmarkScenes      the scenes: the descent, the town, on foot, flying, layers, a base, powers, a book
 │   ├── GameCommands         the console's commands and /tp's arrival spot per layer
 │   ├── PlayMode             playing with hands: keys to play/, what is drawn of it, what is saved
 │   ├── WorldSaver           loads the world being played and keeps it saved
@@ -59,7 +63,11 @@ com.example.abyss
 │   └── TownScenes           scenes with people in them for ViewCapture, played out before the picture
 ├── engine/
 │   ├── jobs/JobSystem       one worker pool, one priority queue, cancellable jobs
-│   └── profile/             FrameProfiler (CPU scopes, frame history), GpuTimer
+│   ├── ReadAhead            reads the game's classes from the disk before a frame needs them
+│   ├── FirstTurn            puts the thread that draws first in line on a full computer
+│   └── profile/             FrameProfiler (CPU scopes, frame history), GpuTimer; for the benchmark Part (the parts of a
+│                            frame), FrameLog, GpuParts and ThreadClock (processor time, not time gone by)
+├── lib/LongTable            a hash table from longs to a few longs each, without an object for anything
 ├── world/
 │   ├── World                chunk map (LongMap) + block get/set + edit listener
 │   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride
@@ -94,6 +102,8 @@ com.example.abyss
 │                            Models (the models there are)
 ├── render/
 │   ├── WorldRenderer        GPU meshes, cave-visibility walk, draw passes
+│   ├── MeshPool             the meshes of many chunks in a few big buffers, drawn with a call each
+│   ├── Movers               all that moves, figures and models, drawn with one call a pass
 │   ├── LodMeshes            distant-terrain GPU meshes, coverage and drawing
 │   ├── SceneTarget          offscreen target: float colour, float depth buffer (reversed-Z)
 │   ├── PostProcess          bloom, tone curve and grade, into the window
@@ -166,9 +176,12 @@ com.example.abyss
 - **Render range**: an ellipsoid of `radiusH` chunks across and `radiusV` vertically.
 - **Load range**: the render range grown by one chunk, so every rendered chunk has all 26
   neighbours. **Unload**: two chunks past the load range (hysteresis).
-- When the player enters a new chunk, the wanted list is rebuilt and sorted by distance.
+- When the player enters a new chunk, the chunks that came into range at its edge are added to the wanted list and those that left are
+  taken out. Which these are is the same for every step the same way, so it is worked out once for each of them (`Step`); only a leap or
+  another render distance looks through everything (`lookThroughAll`). The list is sorted by distance again when the order may be another.
   Each frame tops up generation jobs from the front of that list, keeping at most
-  `8 × workers` in flight, so the queue never fills with stale far-away work.
+  `8 × workers` in flight, so the queue never fills with stale far-away work. The far loader keeps its lists the same way, one per level, as
+  long as that level's place and hole stay the same (`LodStreamer.Range`, `LodLayout.version`).
 - **Moving fast** (from about 30 blocks/s): chunks are ordered by their distance from the way ahead, up to a second of
   travel or the edge of the range, instead of from the player, so a corridor along it loads first and what is behind
   last (`priorityOf`, `aim`). Each time the list is sorted, jobs no worker has started are taken back, so chunks that
@@ -193,14 +206,29 @@ com.example.abyss
 - **Workers** are a quarter of the processor's threads, 2 to 4 (`WorldConstants.WORKER_THREADS`), and streams' shared
   pool gets as many (`Main`; `build.gradle` for the checks without a window), so loading never takes over the machine.
   The queues are topped up once a frame, so the limits here must be long enough that no worker runs dry in between.
+- **Who goes first** matters when every processor is busy. On Windows the thread that draws does (`engine/FirstTurn`): it sleeps until the screen has
+  shown a picture, and used to wait up to 30 ms more for a turn. The other threads take turns with the computer's other programs. Workers and
+  the threads for single tasks (the town, its people, sounds) ask for less than normal priority, but `build.gradle` starts the game with that turned into
+  normal: Java stops all threads for a moment now and then, waits for every one of them, and on a full computer one that gets no turn held up all of the
+  game for up to 5 s. The checks and tools keep the low priorities and so give way to the game.
 - Jobs run on workers and post results to concurrent queues; the main thread drains them.
   A result whose job no longer matches the chunk's entry (it was unloaded or re-requested)
   is dropped.
 
 ## Rendering (`WorldRenderer`)
 
-- One VAO and VBO per chunk: opaque quads (and cloud's) first, then transparent quads, then the cubes of its fine
-  blocks (drawn with `glDrawElementsBaseVertex`).
+- **Meshes** (`MeshPool`): a chunk's are its opaque quads (and cloud's) first, then transparent quads, then the cubes of its fine
+  blocks. They lie in a few buffers of 64 MB, shared out in stretches of 256 vertices. What the shader needs to know of a mesh, its corner in the
+  world and its scale, is in a table with an entry for each stretch, looked up by the vertex's number (`gl_VertexID >> 8`, `placeOf`), so a pass
+  draws everything it needs of a buffer with one `glMultiDrawElementsBaseVertex`. A call for each chunk, with what it had to be told,
+  was most of the main thread's work: about 4,000 calls a frame in the town, now about 30. The opaque pass does so in steps, the 32 nearest chunks first,
+  then the next 64 and so on, and distant terrain level by level: a buffer has near and far chunks in it, and what is near must be there first to hide the
+  rest from the card. Only chunks fading in or out are drawn one by one.
+  A new mesh is copied into its place by the card in turn with the drawing, so nothing waits for it. Every shader with `MeshPool.GLSL`
+  in it is told once where the table is (`MeshPool.link`).
+- **What moves** (`Movers`): the meshes of figures and models lie in one buffer too. Each frame `LifeRenderer`, `ModelRenderer` and
+  `RaftRenderer` write down who there is, with the matrices of their joints, and who of them is drawn in which pass (each cascade of the
+  shadow map, the picture). That is sent once, and each pass draws its stretch with one `glMultiDrawElementsIndirect`.
 - **Fine blocks**: a `FINE` block has no faces of its own and hides nothing behind it, so its
   neighbours keep theirs. The mesher meshes its cubes at four times the resolution: a face where a
   cube meets air or a see-through cube, with ambient occlusion from the cubes around it (across
@@ -214,8 +242,8 @@ com.example.abyss
   the world, meshed once like fine blocks (merged across the whole model, with its own ambient
   occlusion) and drawn per instance with the terrain's shader. An instance (`ModelRenderer.Instance`)
   puts its pivot, a point in the model's cubes (its foot unless set), at a world position, tilts it
-  about its own side axis and turns it about +y there (`u_rotation`, `u_pivot`), and draws each cube
-  `scale` blocks across (a quarter block unless set; `u_scale`). Its patterns are worked out in its
+  about its own side axis and turns it about +y there (a matrix in `Movers`), and draws each cube
+  `scale` blocks across (a quarter block unless set). Its patterns are worked out in its
   own frame so they move with it, and its light and shadows are the world's where it stands
   (`u_model`, `u_camera`). Models cast shadows and are drawn within 320 blocks.
   `FineModel.builderInCubes` builds a model cube by cube (`box`), for one drawn at another size. M puts a mushroom walker (`Models.mushroomWalker`) down in front of
@@ -254,8 +282,16 @@ com.example.abyss
 - **Visibility**: a breadth-first walk from the camera chunk. It only crosses chunk faces
   that `ChunkConnectivity` says are connected through open space, only moves away from the
   camera, and only enters chunks in the frustum. The result is ordered near to far. The
-  opaque pass draws in that order (good for early-Z), the transparent pass in reverse. Press
+  opaque pass draws in that order (good for early-Z), the transparent pass in reverse, and distant water the furthest first too. Press
   C to compare against plain frustum culling.
+- **Kept from frame to frame**: most frames nothing has come, gone or changed, so what takes many lookups is worked out once and
+  forgotten when something happens that it depends on, not after a while. Which chunks are open to which sides, until a chunk comes,
+  goes or is edited (`World.comings`, `VisibilityWalk.connectivity`); which octants of a distant chunk are drawn and which of its sides, and
+  a near chunk's, meet coarser terrain, until a mesh comes or goes that has a say in it (`LodMeshes.changed`, which knows which ones do)
+  or the player's chunk is another. Whoever adds something these depend on has to say so there, or it is seen too late.
+- **In view** (`Camera.sees`): a box is tested against each side of the view by its corner furthest in, not by all eight. What the
+  sea, steam, falls and spray cover is tested too, each by itself (`OceanRenderer.inView`, `SteamRenderer.inView`,
+  `WaterfallRenderer.gather`, `SprayRenderer.gather`), and what isn't in view isn't sent to the card.
 - **Camera-relative rendering**: the view matrix has no translation; each chunk is drawn at
   `origin − cameraPosition`. That keeps vertex math exact 7,000 blocks down.
 - **Light**: near the surface, terrain gets sun (N·L, at 1.3 × the sun's colour, so sunlit faces
@@ -302,7 +338,14 @@ com.example.abyss
   shade the one-block ledge beside it. Both look equally far up, as the sun's do: the nearer one once looked 48 blocks up and
   left a disc of light round whoever stood under an island.
   Near chunks cast into every cascade in use, distant terrain (octants not covered by finer
-  terrain) into all of the sun's; transparent blocks and plants cast none. The shader takes the first cascade that
+  terrain) into all of the sun's; transparent blocks and plants cast none.
+  **What stands still is drawn once**: the light never moves, so a cascade's terrain is kept in a map of its own (64 MB more on the card) and only drawn again
+  when the camera has gone further than its square has room for (7% of its radius; the new one is placed ahead of the way they go) or when
+  terrain that casts into it changes (`ShadowMap.touch`, called for each mesh that comes, goes or changes and each distant octant that
+  is drawn or no longer drawn). A change in the two outer cascades waits up to 0.03 and 0.06 seconds for more of them (`WAIT`); not in pictures.
+  Each frame's map is the kept one with what moves drawn over it. Of its 16 × 16 squares only those that something was drawn into last frame are
+  copied afresh, so whoever draws into it has to say where first (`ShadowMap.over`).
+  The shader takes the first cascade that
   holds a point, pushes it off its face by a texel and a half, and averages four filtered taps
   for a soft edge; the last cascade fades out towards its edge. The pass runs before the scene
   target is bound, with OpenGL's default depth range. K turns shadows off.
@@ -367,7 +410,8 @@ com.example.abyss
   and rolls off above towards 1, 10% more saturation, highlights a touch warmer and shadows a touch cooler, and a
   faint vignette. B turns bloom off.
 - The OpenGL context is LibGDX's default compatibility profile; the world renderer calls
-  GL 3.3 through LWJGL directly. It leaves VAO 0 bound and face culling off for LibGDX's 2D batches.
+  GL 3.3 through LWJGL directly. It leaves VAO 0 bound and face culling off for LibGDX's 2D batches. Where the card has OpenGL 4.3, `Movers` and `SprayRenderer`
+  hand over a whole list of draws at once; without it they go through the list one call at a time, with the same picture.
 
 ## Life on the surface (`life/`)
 
@@ -377,7 +421,8 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   stops (`Stage`, `Townsfolk`, `LiftCrew`, `RopeCrew`, `Timber`, `Food`, `Works`, `Trade`, `Carter`, `Delvers`), and the way between them. After that where someone is at a time is looked up, so
   whoever is too far to be seen costs nothing. A place that can't be reached is dropped and listed in `Cast.lost`.
 - **Ways** (`Walks`): a search over the world's own blocks, generated for it, in steps a person can take, with room for the
-  shoulders and head. The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
+  shoulders and head. It looks at millions of squares, so it keeps what it knows of them in tables of plain numbers (`LongTable`), without an object for
+  any. The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
   ways of their own (`Walks.wide`), further from walls and banks, and none over steps. A cart's wheels follow where its puller went,
   and it tips with the ground.
 - **One clock.** Machines (`Machines`, `Ships`: cars, crates, capstans, the pit saw, ships) are pure functions of the world's time and
@@ -396,6 +441,9 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
 - **The leader** (`Leader`) is a figure too, of fourteen joints and 137,000 faces, so `LifeRenderer` draws whatever has more faces than the shared index buffer covers in parts. What is behind
   the curtain is blocks (`Buildings.himself`: `FLESH`, `BRUISE`), and only the eyes in it (`TownMap.eyes`, from `Store.EYE`) are figures.
+- **Out of view**: who can't be seen, nor their shadow (`Stage.sees`, `Camera.seesShadowed`, `WorldRenderer.sight`), is where their
+  timetable has them, is heard and waits for a player in the way as ever, but isn't posed or sent to the card. A figure
+  must lie inside the ball it is said to be in when it is put on the stage, give or take three quarters of a block (`ShadowMap.SPARE`).
 - **The smuggler and the contact** (`Smugglers`) are placed after everybody else, by a score over spots along the outer walls: far from a street, a wall behind, room before, nobody else's place, and a way there and back.
 - **Animals** (`Wild`): by cells of 96 blocks round the player, the same ones each time. Those that walk step on the blocks that are
   there now; birds fly loops or perch.
@@ -485,7 +533,8 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   for hundreds of entries. `Reading` is which page is open and what mouse and pen do. `BookPainter` paints a double page with Java's own 2D drawing (fonts: Georgia and Segoe Print, or whatever serif the system has) and says where on it
   everything is; `BookView` has it do so on a thread of its own, shows the last picture until the next is there, and turns pages. The covers and leaves are a `Figure` held in the puppet's hands. The painted paper lies on it as `render/Sheets`: textured
   triangles put there anew each frame, bent like the pages, and drawn last by `SheetRenderer` in the light of the place, but never darker or brighter than each sheet allows. All that is held is drawn small and close to the eye (`Stage.nearer`), so no wall cuts through it. `life/Sketch` draws a figure's mesh in ink, on the CPU. While the pen writes, `PlayMode.Pen`
-  takes the keys before the console and the game do.
+  takes the keys before the console and the game do. A painted picture becomes a texture in `Sheets.texture`, which sets room aside for the smaller sizes before they are made: without that, making them
+  holds up a frame for 8 ms.
 - **The delvers' house.** `Buildings.headquarters` draws it and names the places in it (`LEDGER`, `SHRINE`, `BUNK`, `BOARDS`, `LIGHTS`); `TownMap.start` and `relic` turn two of them into world coordinates. `Notices` holds what is on the boards and paints it once, on a pool thread, when somebody
   first comes within 90 blocks; `HallView` hangs it up as `Sheets` and lays the ledger on its stand, with the book's own figure. A new world starts there (`AbyssGame.toSpawn`); a save, a picture, a benchmark or a given pose doesn't.
 - **Creatures that aren't in the world yet** are drawn from `resources/creatures/*.vox` (`life/Drawn`): cube grids taken from the mock-up, only ever sketched for the book.
@@ -501,9 +550,12 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   a tree; it runs when something changes, not each tick.
 - **A fill** (`Shapes.fill`) floods the cells of a `Plane` (one cube to a cell, along the axis it is steepest to, so nothing gets through) from where the look meets it. It tries planes through each two of the nearest eight beams, and through one, and takes the smallest that closes.
   It ends at beams and fills up to `PASSES` cubes off the plane and steps across to them.
-- **Closed rooms** (`Closed.air`): a half-block body of air is flooded through the cubes, 64 to a long. `Homes` keeps the rooms and looks again when a block in or beside one changes.
+- **Closed rooms** (`Closed.air`): a half-block body of air is flooded through the cubes, 64 to a long, up to 6,000 blocks of it. `Homes` keeps the rooms, and looks every 40 ticks whether somebody within
+  40 blocks of anything built is in one, and whether those that are known are closed still. What was found (`Closed.Found`) holds, for whoever is in the same air, until a chunk that was looked at or something built
+  changes, so the air is followed again only then.
 - **Growth on a base** (`Overgrowth`) is a function of the time since a work was built or cut back, worked out when somebody is near and at most a step an hour, so an hour away costs what a minute does. It is a `Work` of its own, tied to its host.
-- **Coloured lamps** use the lanterns' slots, with a colour each (`u_lampColours`). Lamps, banners and cranks are drawn by `life/Fittings` like figures.
+- **Coloured lamps** use the lanterns' slots, with a colour each (`u_lampColours`). Lamps, banners and cranks are drawn by `life/Fittings` like figures, their shapes made on the
+  `life` thread with all others (`Fittings.all`): a new kind of shape that is only made when it is first drawn holds up that frame.
 - **Loose things** (`Loose`) are bodies that sleep once they lie still and are woken by a change of the blocks near them.
 - **How people and things look** (`Things`, `Outfit`, `Delver`, `Puppet`). The delver of the workshop in 1/48 blocks: helmet, coat and pack over the
   body of a `Look`, then each augment as far as it has grown in, 16 steps, then what is worn over all that (`Clothes`), which leaves out what would stick through it. A body is made anew on a thread of its own when a step

@@ -5,8 +5,6 @@ import com.example.abyss.life.Stage;
 import org.lwjgl.BufferUtils;
 
 import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,35 +12,20 @@ import java.util.Map;
 import static org.lwjgl.opengl.GL33.*;
 
 /**
- * Draws what is on a {@link Stage}: people, animals and what they carry. Every figure of one kind and one size of cube
- * is drawn in one call; a vertex knows which joint it moves with, and the joints' matrices lie in a buffer the shader
- * reads. Colours are flat, from a table with a row per look, each cube a shade off its neighbours; the light, the
+ * Draws what is on a {@link Stage}: people, animals and what they carry, all of them with one call ({@link Movers}). A vertex knows
+ * which joint it moves with, and each joint has a matrix. Colours are flat, from a table with a row per look, each cube a shade off its neighbours; the light, the
  * shadows and the air are the terrain's ({@link WorldShaders#COMMON}), and they cast shadows.
  */
 final class LifeRenderer {
 
-    private static final int JOINT_UNIT = 7;
     private static final int COLOUR_UNIT = 8;
 
-    /** Reads a vertex and its joint; {@code rel} is where it is from the camera. */
-    private static final String PLACE = """
+    /** Of {@code i_who}, y is its row of colours, z how open the sky is, w light of its own or, below 0, how far it has faded. */
+    private static final String VERTEX = """
+            #version 330 core
             layout(location = 0) in vec4 a_pos;
             layout(location = 1) in vec4 a_data;
-            layout(location = 2) in vec4 i_who; // first joint, colours, openness, light of its own or, below 0, how far faded
-            uniform samplerBuffer u_joints;
-            uniform vec4 u_mesh; // origin, cube
-            vec4 j0, j1, j2;
-            vec3 place() {
-                int j = (int(i_who.x) + int(a_data.z)) * 3;
-                j0 = texelFetch(u_joints, j);
-                j1 = texelFetch(u_joints, j + 1);
-                j2 = texelFetch(u_joints, j + 2);
-                vec4 p = vec4(u_mesh.xyz + a_pos.xyz * u_mesh.w, 1.0);
-                return vec3(dot(j0, p), dot(j1, p), dot(j2, p));
-            }
-            """;
-
-    private static final String VERTEX = "#version 330 core\n" + PLACE + """
+            """ + Movers.GLSL + """
             uniform mat4 u_viewProj;
             uniform vec3 u_camera;
             out vec3 v_rel;
@@ -54,17 +37,19 @@ final class LifeRenderer {
             out float v_least;
             out float v_dist;
             flat out ivec2 v_colour;
+            flat out vec4 v_mesh;
             const vec3 NORMALS[6] = vec3[](
                 vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0),
                 vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
             void main() {
-                vec3 rel = place();
+                vec3 rel = moved(a_pos.xyz, a_data.z);
                 vec3 n = NORMALS[int(a_pos.w)];
                 gl_Position = u_viewProj * vec4(rel, 1.0);
                 v_rel = rel;
                 v_world = u_camera + rel;
-                vec3 turned = vec3(dot(j0.xyz, n), dot(j1.xyz, n), dot(j2.xyz, n));
-                v_normal = turned / max(1e-6, length(turned));
+                vec3 way = turned(n);
+                v_normal = way / max(1e-6, length(way));
+                v_mesh = i_mesh;
                 v_cell = a_pos.xyz - 0.5 * n;
                 v_ao = a_data.y / 3.0;
                 v_open = i_who.z;
@@ -105,7 +90,7 @@ final class LifeRenderer {
      * the other, because a shader that can discard loses the early depth test.
      */
     private static final String FADING = FRAGMENT.replace("out vec4 fragColor;", """
-            uniform vec4 u_mesh;
+            flat in vec4 v_mesh;
             out vec4 fragColor;""").replace("vec4 c = texelFetch(u_colours, v_colour, 0);", """
             const float DOOR[16] = float[](
                     0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -118,7 +103,7 @@ final class LifeRenderer {
                     // Made as far as this: cube by cube from the heart outwards, blood where it goes on, and blood in it.
                     float made = -v_least - 2.0;
                     vec3 cube = floor(v_cell);
-                    vec3 off = u_mesh.xyz + (cube + 0.5) * u_mesh.w - vec3(0.0, 38.0, 1.0);
+                    vec3 off = v_mesh.xyz + (cube + 0.5) * v_mesh.w - vec3(0.0, 38.0, 1.0);
                     float g = min(0.97, length(off * vec3(1.25, 1.0, 1.0)) / 41.0 * 0.9 + hash(floor(cube / 3.0)) * 0.1 + hash(cube) * 0.05);
                     float h = hash(cube.yzx + 7.0);
                     vec4 blood = h < 0.45 ? vec4(1.0, 0.23, 0.27, 0.75) : vec4(0.5, 0.06, 0.1, 0.1);
@@ -130,26 +115,12 @@ final class LifeRenderer {
                     }
                 }""");
 
-    private static final String SHADOW_VERTEX = "#version 330 core\n" + PLACE + """
-            uniform mat4 u_lightMat;
-            void main() {
-                gl_Position = u_lightMat * vec4(place(), 1.0);
-            }
-            """;
-    private static final String SHADOW_FRAGMENT = """
-            #version 330 core
-            void main() {
-            }
-            """;
-
     /** What figures are drawn with. */
     private static final class Program {
         final GlShader shader;
         final WorldUniforms uniforms;
         final int uViewProj;
         final int uCamera;
-        final int uMesh;
-        final int uJoints;
         final int uColours;
 
         Program(String fragment) {
@@ -157,45 +128,29 @@ final class LifeRenderer {
             uniforms = new WorldUniforms(shader);
             uViewProj = shader.uniform("u_viewProj");
             uCamera = shader.uniform("u_camera");
-            uMesh = shader.uniform("u_mesh");
-            uJoints = shader.uniform("u_joints");
             uColours = shader.uniform("u_colours");
+            Movers.link(shader);
         }
     }
 
-    private static final class Gpu {
-        int vao;
-        int vbo;
-        int quads;
-    }
-
-    private final int indexBuffer;
+    private final Movers movers;
     private final Program solid = new Program(FRAGMENT);
     private final Program fading = new Program(FADING);
-    private final GlShader shadowShader = new GlShader(SHADOW_VERTEX, SHADOW_FRAGMENT);
-    private final int sLightMat = shadowShader.uniform("u_lightMat");
-    private final int sMesh = shadowShader.uniform("u_mesh");
-    private final int sJoints = shadowShader.uniform("u_joints");
-    private final Map<Figure, Gpu[]> meshes = new IdentityHashMap<>();
-    private final int members = glGenBuffers();
-    private final int jointBuffer = glGenBuffers();
-    private final int jointTexture = glGenTextures();
+    private final Map<Figure, Movers.Mesh[]> meshes = new IdentityHashMap<>();
+    /** The number of the first of the frame's among the movers, and which orders draw those in view: the whole ones, then the fading. */
+    private int first;
+    private int solidFrom;
+    private int fadingFrom;
+    private int shownTo;
     private final int colourTexture = glGenTextures();
     private int coloursUploaded;
     private int colourRows;
-    private FloatBuffer staging = BufferUtils.createFloatBuffer(1 << 14);
     /** What was drawn last frame. */
     int drawn;
     long quads;
 
-    LifeRenderer(int indexBuffer) {
-        this.indexBuffer = indexBuffer;
-        glBindBuffer(GL_TEXTURE_BUFFER, jointBuffer);
-        glBufferData(GL_TEXTURE_BUFFER, 1024, GL_STREAM_DRAW);
-        glBindTexture(GL_TEXTURE_BUFFER, jointTexture);
-        glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, jointBuffer);
-        glBindTexture(GL_TEXTURE_BUFFER, 0);
-        glBindBuffer(GL_TEXTURE_BUFFER, 0);
+    LifeRenderer(Movers movers) {
+        this.movers = movers;
     }
 
     /**
@@ -205,38 +160,22 @@ final class LifeRenderer {
     int most = Integer.MAX_VALUE;
     private int room;
 
-    /** Sends the frame's figures to the GPU: once, before their shadows and themselves are drawn. */
-    void upload(Stage stage) {
+    /** Adds the figures to the frame's movers. */
+    void gather(Stage stage) {
         room = most;
+        first = movers.next();
         if (stage.batches().isEmpty()) {
             return;
         }
         colours(stage.palettes());
-        FloatBuffer data = staging(stage.jointCount() * Stage.JOINT_FLOATS);
-        data.put(stage.joints(), 0, stage.jointCount() * Stage.JOINT_FLOATS).flip();
-        glBindBuffer(GL_TEXTURE_BUFFER, jointBuffer);
-        glBufferData(GL_TEXTURE_BUFFER, data, GL_STREAM_DRAW);
-        glBindBuffer(GL_TEXTURE_BUFFER, 0);
-        int n = 0;
+        int joints = movers.matrices(stage.joints(), stage.jointCount());
         for (Stage.Batch b : stage.batches()) {
-            n += b.count * 4;
+            Figure.Mesh m = b.figure.mesh(b.lod);
+            for (int i = 0; i < b.count * 4; i += 4) {
+                movers.someone(joints + b.members[i], b.members[i + 1], b.members[i + 2], b.members[i + 3],
+                        m.originX(), m.originY(), m.originZ(), m.cube());
+            }
         }
-        data = staging(n);
-        for (Stage.Batch b : stage.batches()) {
-            data.put(b.members, 0, b.count * 4);
-        }
-        data.flip();
-        glBindBuffer(GL_ARRAY_BUFFER, members);
-        glBufferData(GL_ARRAY_BUFFER, data, GL_STREAM_DRAW);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-    }
-
-    private FloatBuffer staging(int floats) {
-        if (staging.capacity() < floats) {
-            staging = BufferUtils.createFloatBuffer(Integer.highestOneBit(floats) * 2);
-        }
-        staging.clear();
-        return staging;
     }
 
     private void colours(List<int[]> rows) {
@@ -244,85 +183,80 @@ final class LifeRenderer {
             return;
         }
         glBindTexture(GL_TEXTURE_2D, colourTexture);
-        colourRows = Math.max(64, Integer.highestOneBit(rows.size()) * 2);
-        ByteBuffer data = BufferUtils.createByteBuffer(Stage.COLOURS * colourRows * 4);
-        for (int r = 0; r < rows.size(); r++) {
+        if (rows.size() > colourRows) {
+            colourRows = Math.max(1024, Integer.highestOneBit(rows.size()) * 2);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Stage.COLOURS, colourRows, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            coloursUploaded = 0;
+        }
+        ByteBuffer data = BufferUtils.createByteBuffer(Stage.COLOURS * (rows.size() - coloursUploaded) * 4);
+        for (int r = coloursUploaded; r < rows.size(); r++) {
             int[] row = rows.get(r);
             for (int i = 0; i < row.length; i++) {
-                int at = (r * Stage.COLOURS + i) * 4;
+                int at = ((r - coloursUploaded) * Stage.COLOURS + i) * 4;
                 data.put(at, (byte) (row[i] >> 16)).put(at + 1, (byte) (row[i] >> 8)).put(at + 2, (byte) row[i]);
                 data.put(at + 3, (byte) ((row[i] >>> 24) * 2));
             }
         }
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Stage.COLOURS, colourRows, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, coloursUploaded, Stage.COLOURS, rows.size() - coloursUploaded, GL_RGBA, GL_UNSIGNED_BYTE, data);
         glBindTexture(GL_TEXTURE_2D, 0);
         coloursUploaded = rows.size();
     }
 
     /** Its mesh on the GPU, sent there if there is still room for one this frame; else null. */
-    private Gpu gpu(Figure figure, int lod) {
-        Gpu[] mine = meshes.computeIfAbsent(figure, f -> new Gpu[Figure.LODS]);
-        if (mine[lod] != null) {
-            return mine[lod];
+    private Movers.Mesh mesh(Figure figure, int lod) {
+        Movers.Mesh[] mine = meshes.computeIfAbsent(figure, f -> new Movers.Mesh[Figure.LODS]);
+        if (mine[lod] == null && room-- > 0) {
+            mine[lod] = movers.put(figure.mesh(lod).vertices());
         }
-        if (room-- <= 0) {
-            return null;
-        }
-        Gpu gpu = mine[lod] = new Gpu();
-        int[] vertices = figure.mesh(lod).vertices();
-        gpu.quads = vertices.length / 8;
-        gpu.vao = glGenVertexArrays();
-        gpu.vbo = glGenBuffers();
-        glBindVertexArray(gpu.vao);
-        glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
-        IntBuffer data = BufferUtils.createIntBuffer(vertices.length);
-        data.put(vertices).flip();
-        glBufferData(GL_ARRAY_BUFFER, data, GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 4, GL_UNSIGNED_BYTE, false, 8, 0L);
-        glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, false, 8, 4L);
-        for (int a = 0; a < 3; a++) {
-            glEnableVertexAttribArray(a);
-        }
-        glVertexAttribDivisor(2, 1);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
-        return gpu;
+        return mine[lod];
     }
 
-    /** Casts their shadows into the cascade being drawn; the shadow map's own program is in use again after. */
-    void drawShadows(Stage stage, ShadowMap shadows, int cascade) {
-        if (stage.batches().isEmpty() || cascade > 2) {
-            return;
+    /** What is laid out before the eyes casts none: it is on the screen, not in the world. */
+    private static boolean casts(Stage.Batch b, int i, ShadowMap shadows, int cascade) {
+        return b.members[i + 3] <= 0 && b.members[i + 3] > -1.5f && shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]);
+    }
+
+    /** Has them cast their shadows into a cascade: into the last none do. */
+    void cast(Stage stage, ShadowMap shadows, int cascade) {
+        if (cascade <= 2) {
+            order(stage, (b, i) -> casts(b, i, shadows, cascade), (b, i) -> shadows.over(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
         }
-        shadowShader.use();
-        glUniformMatrix4fv(sLightMat, false, shadows.matrix(cascade));
-        glUniform1i(sJoints, JOINT_UNIT);
-        bindJoints(jointTexture);
-        // What is laid out before the eyes casts none: it is on the screen, not in the world.
-        draw(stage, sMesh, (b, i) -> b.members[i + 3] <= 0 && b.members[i + 3] > -1.5f && shadows.touches(cascade, b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
-        bindJoints(0);
-        shadows.shader.use();
+    }
+
+    /** Has those in view drawn. */
+    void show(Stage stage, Camera camera) {
+        solidFrom = movers.orders();
+        quads = order(stage, (b, i) -> !b.fades && inView(b, i, camera), null);
+        fadingFrom = movers.orders();
+        quads += order(stage, (b, i) -> b.fades && inView(b, i, camera), null);
+        shownTo = movers.orders();
+        drawn = stage.figures();
+        // With the room that is left, a mesh for those who may come into view next.
+        while (room > 0 && !stage.about().isEmpty()) {
+            Stage.About next = stage.about().remove(stage.about().size() - 1);
+            mesh(next.figure(), next.lod());
+        }
+    }
+
+    private static boolean inView(Stage.Batch b, int i, Camera camera) {
+        return camera.frustum.sphereInFrustum(b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]);
     }
 
     void draw(Stage stage, Camera camera, Atmosphere atmosphere, float seconds, ShadowMap shadows, boolean shadowsDrawn) {
-        drawn = 0;
-        quads = 0;
-        if (stage.batches().isEmpty()) {
-            return;
-        }
         for (Program p : new Program[]{solid, fading}) {
             boolean fades = p == fading;
-            if (fades && stage.batches().stream().noneMatch(b -> b.fades)) {
+            int from = fades ? fadingFrom : solidFrom;
+            int to = fades ? shownTo : fadingFrom;
+            if (from == to) {
                 continue;
             }
             p.shader.use();
             glUniformMatrix4fv(p.uViewProj, false, camera.viewProjection.val);
             glUniform3f(p.uCamera, camera.position.x, camera.position.y, camera.position.z);
             p.uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
-            glUniform1i(p.uJoints, JOINT_UNIT);
             glUniform1i(p.uColours, COLOUR_UNIT);
-            bindJoints(jointTexture);
             glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
             glBindTexture(GL_TEXTURE_2D, colourTexture);
             glActiveTexture(GL_TEXTURE0);
@@ -330,30 +264,24 @@ final class LifeRenderer {
             if (open) {
                 glDisable(GL_CULL_FACE);
             }
-            quads += draw(stage, p.uMesh, (b, i) -> b.fades == fades && camera.frustum.sphereInFrustum(b.at[i], b.at[i + 1], b.at[i + 2], b.at[i + 3]));
+            movers.draw(from, to);
             if (open) {
                 glEnable(GL_CULL_FACE);
             }
         }
-        drawn = stage.figures();
-        glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        bindJoints(0);
-    }
-
-    private static void bindJoints(int texture) {
-        glActiveTexture(GL_TEXTURE0 + JOINT_UNIT);
-        glBindTexture(GL_TEXTURE_BUFFER, texture);
-        glActiveTexture(GL_TEXTURE0);
     }
 
     private interface Seen {
         boolean test(Stage.Batch batch, int at);
     }
 
-    /** Draws every batch with anyone in it to be seen. */
-    private long draw(Stage stage, int uMesh, Seen seen) {
-        long offset = 0;
+    private interface Each {
+        void take(Stage.Batch batch, int at);
+    }
+
+    /** Orders every batch with anyone in it to be seen, and tells of each one drawn. Says how many quads that is. */
+    private long order(Stage stage, Seen seen, Each each) {
+        int number = first;
         long total = 0;
         for (Stage.Batch b : stage.batches()) {
             // From the first in sight to the last: they were added by whoever stands together, so few are drawn in vain.
@@ -365,44 +293,22 @@ final class LifeRenderer {
             while (to > from && !seen.test(b, (to - 1) * 4)) {
                 to--;
             }
-            if (from < to) {
-                Gpu gpu = gpu(b.figure, b.lod);
-                if (gpu == null) {
-                    offset += b.count * 16L;
-                    continue;
+            Movers.Mesh mesh = from < to ? mesh(b.figure, b.lod) : null;
+            if (mesh != null) {
+                movers.order(mesh, number + from, to - from);
+                total += (long) mesh.quads() * (to - from);
+                for (int i = from; each != null && i < to; i++) {
+                    each.take(b, i * 4);
                 }
-                Figure.Mesh m = b.figure.mesh(b.lod);
-                glBindVertexArray(gpu.vao);
-                glBindBuffer(GL_ARRAY_BUFFER, members);
-                glVertexAttribPointer(2, 4, GL_FLOAT, false, 16, offset + from * 16L);
-                glUniform4f(uMesh, m.originX(), m.originY(), m.originZ(), m.cube());
-                for (int q = 0; q < gpu.quads; q += WorldRenderer.MAX_QUADS_PER_CHUNK) {
-                    glDrawElementsInstancedBaseVertex(GL_TRIANGLES, Math.min(gpu.quads - q, WorldRenderer.MAX_QUADS_PER_CHUNK) * 6, GL_UNSIGNED_INT, 0L, to - from, q * 4);
-                }
-                total += (long) gpu.quads * (to - from);
             }
-            offset += b.count * 16L;
+            number += b.count;
         }
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
         return total;
     }
 
     void dispose() {
-        for (Gpu[] mine : meshes.values()) {
-            for (Gpu gpu : mine) {
-                if (gpu != null) {
-                    glDeleteVertexArrays(gpu.vao);
-                    glDeleteBuffers(gpu.vbo);
-                }
-            }
-        }
-        glDeleteBuffers(members);
-        glDeleteBuffers(jointBuffer);
-        glDeleteTextures(jointTexture);
         glDeleteTextures(colourTexture);
         solid.shader.dispose();
         fading.shader.dispose();
-        shadowShader.dispose();
     }
 }

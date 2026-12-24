@@ -25,6 +25,7 @@ public final class World {
     }
 
     private final LongMap<Chunk> chunks = new LongMap<>(8192);
+    private int comings;
     private EditListener editListener = (x, y, z) -> { };
 
     private WorldEdits edits;
@@ -80,11 +81,18 @@ public final class World {
             edits.applyTo(chunk);
         }
         chunks.put(chunk.pos(), chunk);
+        comings++;
         loadListener.accept(chunk.pos());
     }
 
     public Chunk removeChunk(long pos) {
+        comings++;
         return chunks.remove(pos);
+    }
+
+    /** Another number whenever a chunk has come or gone. */
+    public int comings() {
+        return comings;
     }
 
     public int chunkCount() {

@@ -1,15 +1,14 @@
 package com.example.abyss.life;
 
+import com.example.abyss.lib.LongTable;
 import com.example.abyss.lib.MinQueue;
 import com.example.abyss.world.World;
-import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -31,11 +30,13 @@ final class Walks {
 
     /** The world's blocks as generated, a chunk at a time; or as they are now ({@link Now}). */
     static class Blocks {
-        private record Cells(byte[] blocks, FineBlocks fine) {
+        private record Cells(long key, byte[] blocks, FineBlocks fine) {
         }
 
         private final long seed;
         private final ConcurrentHashMap<Long, Cells> chunks = new ConcurrentHashMap<>();
+        /** The ones asked for last, by a few bits of where they are: nearly always it is one of those again. */
+        private final Cells[] recent = new Cells[256];
         private final ThreadLocal<ProceduralGenerator> generators;
         private final ThreadLocal<VoxelData> data = ThreadLocal.withInitial(VoxelData::new);
 
@@ -46,14 +47,20 @@ final class Walks {
 
         private Cells cells(int cx, int cy, int cz) {
             long key = (cx & 0x1FFFFFL) << 42 | (cz & 0x1FFFFFL) << 21 | cy & 0x1FFFFFL;
-            Cells c = chunks.get(key);
+            int slot = (cx & 7) << 5 | (cz & 7) << 2 | cy & 3;
+            Cells c = recent[slot];
+            if (c != null && c.key == key) {
+                return c;
+            }
+            c = chunks.get(key);
             if (c == null) {
                 VoxelData d = data.get();
                 generators.get().generateInto(d, cx, cy, cz);
                 byte[] blocks = d.getBlocks().clone();
-                c = new Cells(blocks, d.fine().finish(blocks));
+                c = new Cells(key, blocks, d.fine().finish(blocks));
                 chunks.putIfAbsent(key, c);
             }
+            recent[slot] = c;
             return c;
         }
 
@@ -66,6 +73,25 @@ final class Walks {
             int i = (y & 31) << 10 | (z & 31) << 5 | x & 31;
             int id = c.blocks[i] & 0xFF;
             return id == VoxelType.FINE.ordinal() ? c.fine.cubeAt(i, FineBlocks.sub(qx & 3, qy & 3, qz & 3)) : id;
+        }
+
+        /** What block is there. */
+        int block(int x, int y, int z) {
+            return cells(x >> 5, y >> 5, z >> 5).blocks[(y & 31) << 10 | (z & 31) << 5 | x & 31] & 0xFF;
+        }
+
+        /** Which of the sixteen quarter cubes from one up are solid, a bit for each, and in sixteen more bits which are water. */
+        final int column(int qx, int qy, int qz) {
+            int out = 0;
+            for (int k = 0; k < 16; ) {
+                int id = block(qx >> 2, qy + k >> 2, qz >> 2);
+                int n = Math.min(16 - k, 4 - (qy + k & 3));
+                for (int to = k + n; k < to; k++) {
+                    int c = id == VoxelType.FINE.ordinal() ? cube(qx, qy + k, qz) : id;
+                    out |= VoxelType.isSolid(c) ? 1 << k : VoxelType.isWater(c) ? 0x10000 << k : 0;
+                }
+            }
+            return out;
         }
 
         int chunks() {
@@ -87,6 +113,12 @@ final class Walks {
             int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
             return id == World.UNLOADED ? VoxelType.STONE.ordinal() : id;
         }
+
+        @Override
+        int block(int x, int y, int z) {
+            int id = world.getBlock(x, y, z);
+            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : id;
+        }
     }
 
     private static final int NONE = Integer.MIN_VALUE;
@@ -99,7 +131,14 @@ final class Walks {
     private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
     final Blocks blocks;
-    private final LongMap<Integer> floors = new LongMap<>(1 << 14);
+    /** What was found out so far: the floor of a square from a height, and whether a place is shut in, 1 or 0. */
+    private final LongTable floors = new LongTable(1, 1 << 14);
+    private final LongTable shutIn = new LongTable(1, 1 << 8);
+    /** For one search at a time: what it costs to get to a square, and from which one; and who has been seen. */
+    private final LongTable reached = new LongTable(2, 1 << 13);
+    private final LongTable seen = new LongTable(0, 1 << 12);
+    private final long[] waiting = new long[SHUT + 4];
+    private final int[] columns = new int[4];
     int searched;
 
     Walks(Blocks blocks) {
@@ -109,6 +148,7 @@ final class Walks {
     /** What was found out about the ground is found out again: for a world that changes. */
     void forget() {
         floors.clear();
+        shutIn.clear();
     }
 
     /**
@@ -149,39 +189,50 @@ final class Walks {
     /** What one would stand on in square (i, j) coming from height h, all in quarter blocks: no more than a block up or down. */
     private int floor(int i, int j, int h) {
         long k = key(i, j, h);
-        Integer known = floors.get(k);
-        if (known == null) {
-            floors.put(k, known = findFloor(i, j, h));
+        int at = floors.find(k);
+        if (at < 0) {
+            int found = findFloor(i, j, h);
+            at = floors.put(k);
+            floors.cells[at + 1] = found;
         }
-        return known;
+        return (int) floors.cells[at + 1];
     }
 
     private int findFloor(int i, int j, int h) {
-        int high = NONE;
+        // Each of its four columns from under the lowest floor there could be to over the head of who stands on the highest.
+        int from = h - 5;
+        int high = 0;
         for (int q = 0; q < 4; q++) {
             int x = i * 2 + (q & 1);
             int z = j * 2 + (q >> 1);
-            int found = NONE;
-            for (int y = h + 4; y >= h - 4; y--) {
-                int below = blocks.cube(x, y - 1, z);
-                if (VoxelType.isSolid(below) && !VoxelType.isSolid(blocks.cube(x, y, z))) {
-                    if (roomy(x, y, z)) {
-                        found = y;
-                        break;
-                    }
-                }
-            }
-            if (found == NONE) {
+            if (atPost(x, z)) {
                 return NONE;
             }
-            high = Math.max(high, found);
+            int c = columns[q] = blocks.column(x, from, z);
+            int at = 9;
+            while (at > 0 && ((c >> at - 1 & 1) == 0 || !roomy(c, at))) {
+                at--;
+            }
+            if (at == 0) {
+                return NONE;
+            }
+            high = Math.max(high, at);
         }
-        for (int q = 0; q < 4; q++) {
-            if (!roomy(i * 2 + (q & 1), high, j * 2 + (q >> 1))) {
+        for (int c : columns) {
+            if (!roomy(c, high)) {
                 return NONE;
             }
         }
-        return high;
+        return from + high;
+    }
+
+    /** Room for a body so far up a column ({@link Blocks#column}), and dry feet. */
+    private static boolean roomy(int column, int at) {
+        return (column >> at & (1 << ROOM) - 1) == 0 && (column >>> 16 + at & 1) == 0;
+    }
+
+    private boolean atPost(int x, int z) {
+        return post > 0 && Math.abs((x + 0.5) / 4 - postX) < post && Math.abs((z + 0.5) / 4 - postZ) < post;
     }
 
     /** Something round that stands there and is no block, if anything: its middle, and how far to stay from it. */
@@ -202,7 +253,7 @@ final class Walks {
 
     /** Room for a body, and dry feet. */
     private boolean roomy(int x, int y, int z) {
-        if (post > 0 && Math.abs((x + 0.5) / 4 - postX) < post && Math.abs((z + 0.5) / 4 - postZ) < post) {
+        if (atPost(x, z)) {
             return false;
         }
         for (int k = 0; k < ROOM; k++) {
@@ -511,21 +562,29 @@ final class Walks {
 
     /** Whether a place is shut in: a roof, a cellar, a rock in a stream. Found out from its side, that takes no time. */
     private boolean shut(long at) {
-        LongMap<Boolean> seen = new LongMap<>();
-        ArrayDeque<Long> next = new ArrayDeque<>(List.of(at));
-        seen.put(at, true);
-        while (!next.isEmpty() && seen.size < SHUT) {
-            long k = next.poll();
+        int known = shutIn.find(at);
+        if (known >= 0) {
+            return shutIn.cells[known + 1] != 0;
+        }
+        seen.clear();
+        seen.put(at);
+        waiting[0] = at;
+        int next = 0;
+        while (next < seen.size() && seen.size() < SHUT) {
+            long k = waiting[next++];
             for (int s = 0; s < 4; s++) {
                 int f = floor(i(k) + STEPS[s][0], j(k) + STEPS[s][1], h(k));
                 long n = f == NONE ? -1 : key(i(k) + STEPS[s][0], j(k) + STEPS[s][1], f);
-                if (n >= 0 && !seen.containsKey(n)) {
-                    seen.put(n, true);
-                    next.add(n);
+                if (n >= 0 && seen.find(n) < 0) {
+                    waiting[seen.size()] = n;
+                    seen.put(n);
                 }
             }
         }
-        return next.isEmpty();
+        boolean shut = next == seen.size();
+        int here = shutIn.put(at);
+        shutIn.cells[here + 1] = shut ? 1 : 0;
+        return shut;
     }
 
     private List<Long> search(long from, long to) {
@@ -556,11 +615,10 @@ final class Walks {
     private List<Long> search(long from, long to, int most, boolean near) {
         long nearest = from;
         double least = Double.POSITIVE_INFINITY;
-        LongMap<Double> cost = new LongMap<>(1 << 12);
-        LongMap<Long> before = new LongMap<>(1 << 12);
+        reached.clear();
+        reached.put(from);
         MinQueue open = new MinQueue();
         open.add(0, 0, from);
-        cost.put(from, 0.0);
         int ti = i(to);
         int tj = j(to);
         int done = 0;
@@ -570,9 +628,9 @@ final class Walks {
             double sofar = open.cost();
             if (at == to) {
                 searched += done;
-                return back(before, to);
+                return back(to);
             }
-            if (sofar > cost.get(at)) {
+            if (sofar > Double.longBitsToDouble(reached.cells[reached.find(at) + 1])) {
                 continue;
             }
             done++;
@@ -599,22 +657,24 @@ final class Walks {
                 int rise = Math.abs(h(next[s]) - h);
                 double c = sofar + (s > 3 ? 1.414 : 1) * effort(i(next[s]), j(next[s]), h(next[s])) + 0.3 * tight
                         + (rise > 2 ? 2.5 * rise : 0.35 * rise) + (wide ? 1.2 * narrow(next[s]) : 0);
-                Double old = cost.get(next[s]);
-                if (old == null || c < old) {
-                    cost.put(next[s], c);
-                    before.put(next[s], at);
+                int old = reached.find(next[s]);
+                if (old < 0 || c < Double.longBitsToDouble(reached.cells[old + 1])) {
+                    old = old < 0 ? reached.put(next[s]) : old;
+                    reached.cells[old + 1] = Double.doubleToRawLongBits(c);
+                    reached.cells[old + 2] = at;
                     double away = Math.hypot(i(next[s]) - ti, j(next[s]) - tj);
                     open.add(c + away * 1.15, c, next[s]);
                 }
             }
         }
         searched += done;
-        return near ? back(before, nearest) : null;
+        return near ? back(nearest) : null;
     }
 
-    private static List<Long> back(LongMap<Long> before, long to) {
+    /** The way the last search came to a square. */
+    private List<Long> back(long to) {
         List<Long> way = new ArrayList<>();
-        for (Long k = to; k != null; k = before.get(k)) {
+        for (long k = to; k != 0; k = reached.cells[reached.find(k) + 2]) {
             way.add(k);
         }
         return way.reversed();

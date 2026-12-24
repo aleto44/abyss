@@ -480,7 +480,7 @@ final class BookView {
         } finally {
             coming = null;
         }
-        Texture t = new Texture(d.pixels(), true); // it lies at a slant, and a page that turns is seen from its edge
+        Texture t = Sheets.texture(d.pixels()); // it lies at a slant, and a page that turns is seen from its edge
         t.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         t.setAnisotropicFilter(8);
         d.pixels().dispose();

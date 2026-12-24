@@ -13,6 +13,7 @@
 ./gradlew places [-Pseeds=42,7 -Ponly=hut,edge -Pmost=10]  # shelters and abandoned places: how many, how many one meets, and sheets of them in build/places
 ./gradlew run --args=--flythrough      # scripted descent, prints frame-time percentiles
 ./gradlew run --args=--flythrough=town # ...round the square, a station on the lip and the port (town-empty: with nobody there)
+./gradlew run --args=--flythrough=stand,walk,over-island,start  # ...in any scenes, by name; also what a frame goes on (below)
 ./gradlew captureViews                 # renders the standard views to build/captures (hidden window)
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
 ./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
@@ -88,11 +89,61 @@ once the other is done.
 | `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 442, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
 | `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
-| flythrough | yes | no: software-rendered frame times mean nothing |
+| flythrough | yes, ~30 s to load the town, then 12 to 30 s a scene | no: software-rendered frame times mean nothing |
 | playing | yes | no |
 
 Performance claims need the flythrough on the desktop. Record the numbers in
 [`performance.md`](performance.md).
+
+## Frame times: the flythrough
+
+`--flythrough` alone is the descent of old. `--flythrough=NAME,...` plays through scenes instead (`core/BenchmarkScenes`): each is loaded first and
+then timed for 12 to 30 seconds, with vsync off. It doesn't touch the saved world.
+
+| Group | Scenes |
+|---|---|
+| `town` | `square`, `station` and `port`: in circles in the air, the ones measured since the town was built. `town-empty`: with nobody there |
+| `foot` | `stand` in the square, `walk` through the streets |
+| `fly` | `fall` down the pit from over the town; `over-island` at 250 blocks a second, `fast` over Oceania and `fast-rock` through rock at 2,500, all level and turning |
+| `layers` | looking round at one place in each: `sky`, `rim`, `edge`, `forest`, `gardens` (among the floating islands), `throat`, `clouds`, `splinters`, `giants`, `oceania`, `drain`, `boiler`, `source` |
+| `places` | looking round at a `shelter` (the Tide House, whose hammer moves) and a `ruin` (a rock room in the Splinters, with its dead) |
+| `play` | `base` (many lamps), `rubble` (powers), `eruption`, `bag` and `book` (open) |
+| `all` | all of these |
+
+`start` is the first minute of a new game, from the first frame on. Name it alone.
+
+Options, all in the same `--args="..."`: `--size=2560x1440` (1600x900 unless set), `--hidden` (no window is shown, so it can run while somebody uses
+the PC), `--busy=N` (beside another program that keeps N of the processor's threads busy, `debug/BusyComputer`), `--frames=DIR` (a table a scene with
+every frame in it: how long it took, how long the main thread worked, the card, and each part) and `--gpu`, below.
+
+**Times to keep come from a shown window**, in front, with nobody at the PC and nothing else running. In a hidden one the main thread waits for the
+card at the end of every frame instead of working on the next, so a frame takes the work of both, one after the other: 9.4 ms in the square instead of 5.5
+(2026-12-23). Hold hidden runs only against hidden runs. What the main thread works is much the same in both.
+
+Even then one frame every 3.02 seconds can take 5 to 22 ms, all of it waiting in the swap, in a window smaller than the screen. That isn't the game: an empty window that draws nothing
+gets the same pauses, each at the end of a burst of work of Corsair iCUE's `Corsair.Service.CpuIdRemote64.exe`, which reads the PC's sensors at that pace. So judge by 1 in 100
+and 1 in 1,000 rather than by the longest frame, or look at what the longest went on.
+
+**How it holds up on a busy PC** is a check of its own, since that is when lag shows: `--busy=12` leaves a quarter of the desktop's 16 threads free
+and brings the whole PC to about 94%; 16 leaves none. The game comes through if frames stay under 7 ms with 12.
+
+What it prints for a scene:
+
+- **Frames**: the average, half, 1 in 20, 100 and 1,000 over so much, the longest, and how many took **over 7 ms**, which is what a frame has on a
+  143 Hz screen, over 16.7 and over 33.3.
+- **What the main thread works**: processor time, without what it spent waiting for its turn or the card. This is the game's own share. It holds better on
+  a busy PC than times by the clock, but it grows too, because two threads share a core: to 2.3 times with the PC at 94%.
+- **What it waits**, for the card or the screen and for its turn on a processor: the PC's share, or the card's.
+- Garbage a frame, how many cores all threads took together, collections, and the heap.
+- Draw calls and quads, with the shadows' apart, and uploads.
+- **The worst frames**, each with the parts that took longest and how long the main thread worked in them. "bloom 52.3, working 0.3" was
+  the PC, "working 13.3" the game.
+- **Parts** of the main thread's work, the largest first (`engine/profile/Part`).
+- **The card**, a frame. With other programs drawing too, or when the main thread keeps it waiting, this is more than the frame costs it. `--gpu` first gives it 16 ms of other
+  work a frame, so that it is never kept waiting, and prints what each part really costs it. The frame times mean nothing then.
+
+Holding two versions against each other on a PC that others use: run them in turn, several times, and compare what the main thread works.
+Compare flights only if all threads together took about as many cores in both, for else one of them had less to load and draw. The PC's recorder says how busy it was.
 
 ## Town and port sites (`sites`)
 
@@ -302,3 +353,5 @@ camera near chunks arrived, and the six worst frames with what happened in them 
 pixels red). `ABYSS_SWAP_FRAMES=segment:from-to[:step]` in the environment also saves those
 frames to `frames/`, to watch a stretch as a clip. A pixel counts as changed when a channel moves
 by more than 32 of 255. Streaming runs in real time on worker threads, so runs differ a little.
+The frames are drawn as fast as they can be, so a version that draws faster also flies faster and leaves
+the loader less time: its near chunks arrive nearer, though the loader is no slower.

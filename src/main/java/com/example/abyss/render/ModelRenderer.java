@@ -1,21 +1,16 @@
 package com.example.abyss.render;
 
 import com.example.abyss.model.FineModel;
-import com.example.abyss.world.mesh.ChunkMeshData;
 import com.example.abyss.world.voxel.FineBlocks;
-import org.lwjgl.BufferUtils;
 
-import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.lwjgl.opengl.GL33.*;
-
 /**
- * Draws {@link FineModel}s placed in the world ({@link Instance}) with the world's shader: each
- * model's mesh goes to the GPU the first time it is drawn, and every instance is one draw call,
+ * {@link FineModel}s placed in the world ({@link Instance}), drawn with the world's shader: each
+ * model's mesh goes to the GPU the first time it is drawn, and every instance is one of the {@link Movers},
  * turned about the model's foot. They take the world's light and shadows and cast shadows.
  */
 public final class ModelRenderer {
@@ -50,23 +45,21 @@ public final class ModelRenderer {
         }
     }
 
-    private static final class Gpu {
-        int vao;
-        int vbo;
-        int quads;
-    }
-
-    private final int indexBuffer;
-    private final Map<FineModel, Gpu> meshes = new IdentityHashMap<>();
+    private final Movers movers;
+    private final Map<FineModel, Movers.Mesh> meshes = new IdentityHashMap<>();
     private final List<Instance> instances = new ArrayList<>();
     /** Those that somebody else sets anew each frame ({@code life.Life}). */
     final List<Instance> moving = new ArrayList<>();
     private final float[] rotation = new float[9];
+    private final float[] matrix = new float[Movers.MATRIX_FLOATS];
+    /** The number of the first among the movers of the frame, and where each is from the camera and how far it reaches: four each. */
+    private int first;
+    private float[] at = new float[64];
     /** Instances drawn last frame. */
     int drawn;
 
-    ModelRenderer(int indexBuffer) {
-        this.indexBuffer = indexBuffer;
+    ModelRenderer(Movers movers) {
+        this.movers = movers;
     }
 
     /** The instances drawn each frame: add, move and remove them freely. Main thread only. */
@@ -74,29 +67,13 @@ public final class ModelRenderer {
         return instances;
     }
 
-    private Gpu gpu(FineModel model) {
-        Gpu gpu = meshes.get(model);
-        if (gpu != null) {
-            return gpu;
+    private Movers.Mesh mesh(FineModel model) {
+        Movers.Mesh mesh = meshes.get(model);
+        if (mesh == null) {
+            mesh = movers.put(model.mesh());
+            meshes.put(model, mesh);
         }
-        int[] vertices = model.mesh();
-        gpu = new Gpu();
-        gpu.quads = vertices.length / ChunkMeshData.INTS_PER_QUAD;
-        gpu.vao = glGenVertexArrays();
-        gpu.vbo = glGenBuffers();
-        glBindVertexArray(gpu.vao);
-        glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
-        IntBuffer data = BufferUtils.createIntBuffer(Math.max(1, vertices.length));
-        data.put(vertices).flip();
-        glBufferData(GL_ARRAY_BUFFER, data, GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 4, GL_UNSIGNED_BYTE, false, ChunkMeshData.BYTES_PER_VERTEX, 0L);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, false, ChunkMeshData.BYTES_PER_VERTEX, 4L);
-        glEnableVertexAttribArray(1);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
-        glBindVertexArray(0);
-        meshes.put(model, gpu);
-        return gpu;
+        return mesh;
     }
 
     /**
@@ -125,58 +102,74 @@ public final class ModelRenderer {
         return rotation;
     }
 
-    /**
-     * Draws every instance with the bound program, whose uniforms are given; the caller binds
-     * the program and restores rotation, pivot and the rest afterwards.
-     *
-     * @param uModel the shader's {@code u_model}, or -1 when it has none (the shadow pass)
-     */
-    void draw(Camera camera, int uChunkOffset, int uChunkOrigin, int uScale, int uRotation, int uPivot, int uModel,
-              float maxDistance) {
-        drawn = 0;
-        if (instances.isEmpty() && moving.isEmpty()) {
-            return;
-        }
-        if (uChunkOrigin >= 0) {
-            glUniform3f(uChunkOrigin, 0f, 0f, 0f);
-        }
-        if (uModel >= 0) {
-            glUniform1i(uModel, 1);
-        }
-        for (int i = 0; i < instances.size() + moving.size(); i++) {
-            Instance in = i < instances.size() ? instances.get(i) : moving.get(i - instances.size());
-            float ox = (float) (in.x - camera.position.x);
-            float oy = (float) (in.y - camera.position.y);
-            float oz = (float) (in.z - camera.position.z);
-            // Whoever moves them leaves out what is too far; that a shadow needn't be cast they don't know.
-            if ((i < instances.size() || uModel < 0) && ox * ox + oy * oy + oz * oz > maxDistance * maxDistance) {
-                continue;
-            }
-            Gpu gpu = gpu(in.model);
-            if (gpu.quads == 0) {
-                continue;
-            }
-            glBindVertexArray(gpu.vao);
-            glUniform3f(uChunkOffset, ox, oy, oz);
-            glUniform3f(uPivot, in.pivotX, in.pivotY, in.pivotZ);
-            glUniformMatrix3fv(uRotation, false, rotation(in.yaw, in.tilt, rotation));
-            glUniform1f(uScale, in.scale);
-            glDrawElements(GL_TRIANGLES, gpu.quads * 6, GL_UNSIGNED_INT, 0L);
-            drawn++;
-        }
-        if (uModel >= 0) {
-            glUniform1i(uModel, 0);
-        }
-        glUniformMatrix3fv(uRotation, false, ShadowMap.IDENTITY);
-        glUniform3f(uPivot, 0f, 0f, 0f);
-        glUniform1f(uScale, 1f);
+    private int count() {
+        return instances.size() + moving.size();
     }
 
-    void dispose() {
-        for (Gpu gpu : meshes.values()) {
-            glDeleteVertexArrays(gpu.vao);
-            glDeleteBuffers(gpu.vbo);
+    private Instance instance(int i) {
+        return i < instances.size() ? instances.get(i) : moving.get(i - instances.size());
+    }
+
+    /** Adds every instance to the movers of the frame, seen from the camera. */
+    void gather(Camera camera) {
+        first = movers.next();
+        if (at.length < count() * 4) {
+            at = new float[Integer.highestOneBit(count() * 4) * 2];
         }
-        meshes.clear();
+        for (int i = 0; i < count(); i++) {
+            Instance in = instance(i);
+            float x = (float) (in.x - camera.position.x);
+            float y = (float) (in.y - camera.position.y);
+            float z = (float) (in.z - camera.position.z);
+            float[] r = rotation(in.yaw, in.tilt, rotation);
+            for (int row = 0; row < 3; row++) {
+                matrix[row * 4] = r[row];
+                matrix[row * 4 + 1] = r[row + 3];
+                matrix[row * 4 + 2] = r[row + 6];
+            }
+            matrix[3] = x;
+            matrix[7] = y;
+            matrix[11] = z;
+            movers.someone(movers.matrices(matrix, 1), 0f, 0f, 0f, -in.pivotX * in.scale, -in.pivotY * in.scale, -in.pivotZ * in.scale, in.scale);
+            float dx = Math.max(Math.abs(in.pivotX), Math.abs(in.model.sizeX - in.pivotX));
+            float dy = Math.max(Math.abs(in.pivotY), Math.abs(in.model.sizeY - in.pivotY));
+            float dz = Math.max(Math.abs(in.pivotZ), Math.abs(in.model.sizeZ - in.pivotZ));
+            at[i * 4] = x;
+            at[i * 4 + 1] = y;
+            at[i * 4 + 2] = z;
+            at[i * 4 + 3] = in.scale * (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+    }
+
+    private boolean within(int i, float distance) {
+        float x = at[i * 4];
+        float y = at[i * 4 + 1];
+        float z = at[i * 4 + 2];
+        return x * x + y * y + z * z <= distance * distance;
+    }
+
+    /** Has those within so many blocks cast their shadows into a cascade. */
+    void cast(ShadowMap shadows, int cascade, float distance) {
+        for (int i = 0; i < count(); i++) {
+            int a = i * 4;
+            if (within(i, distance) && shadows.touches(cascade, at[a], at[a + 1], at[a + 2], at[a + 3])) {
+                movers.order(mesh(instance(i).model), first + i, 1);
+                shadows.over(cascade, at[a], at[a + 1], at[a + 2], at[a + 3]);
+            }
+        }
+    }
+
+    /** Has those in view drawn, but for what is further than that. */
+    void show(Camera camera, float distance) {
+        drawn = 0;
+        for (int i = 0; i < count(); i++) {
+            int a = i * 4;
+            // Whoever moves them leaves out what is too far.
+            if ((i >= instances.size() || within(i, distance))
+                    && camera.frustum.sphereInFrustum(at[a], at[a + 1], at[a + 2], at[a + 3] + 0.1f)) {
+                movers.order(mesh(instance(i).model), first + i, 1);
+                drawn++;
+            }
+        }
     }
 }

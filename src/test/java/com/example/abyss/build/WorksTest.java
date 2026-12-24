@@ -4,6 +4,7 @@ import com.example.abyss.build.Work.Sort;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.BeforeEach;
@@ -183,6 +184,32 @@ class WorksTest {
             works.remove(door);
             assertTrue(Closed.at(world, works, -4, 1, 3), "without it the wall is whole");
         }
+    }
+
+    @Test
+    void whatWasFoundHoldsUntilSomethingChangesThere() {
+        close(Sort.PLANKS);
+        Closed.Found in = new Closed.Found(world, works, -4, 1, 3);
+        Closed.Found out = new Closed.Found(world, works, 4, 1, 3);
+        assertNotNull(in.air);
+        assertNull(out.air);
+        assertTrue(in.holds(-5.5, 3.4, 0.6), "anywhere in the room");
+        assertFalse(in.holds(4, 1, 3), "not outside");
+        assertTrue(out.holds(4, 1.5, 3.5));
+        assertFalse(out.holds(-4, 1, 3));
+        world.setBlock(40, 40, 40, VoxelType.STONE);
+        assertTrue(in.holds(-4, 1, 3), "that was somewhere else");
+        world.setBlock(-6, 3, 5, VoxelType.STONE);
+        assertFalse(in.holds(-4, 1, 3), "that was in the room");
+        in = new Closed.Found(world, works, -4, 1, 3);
+        assertTrue(in.holds(-4, 1, 3));
+        works.remove(works.look(3, 2, 1.5, -1, 0, 0, 9).work());
+        assertFalse(in.holds(-4, 1, 3));
+        in = new Closed.Found(world, works, -4, 1, 3);
+        assertNull(in.air);
+        assertTrue(in.holds(-4, 1, 3), "that it is open is known, too");
+        world.removeChunk(ChunkPos.pack(-1, 0, 0));
+        assertFalse(in.holds(-4, 1, 3));
     }
 
     @Test

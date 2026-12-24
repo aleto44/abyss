@@ -43,8 +43,50 @@ public final class Stage {
     private final Map<int[], Integer> rows = new IdentityHashMap<>();
     private final List<int[]> palettes = new ArrayList<>();
 
+    /** Tells whether any of a ball there, counted from the camera, or of its shadow can be in view. */
+    public interface Sight {
+        boolean sees(float x, float y, float z, float reach);
+    }
+
+    /** A figure that is about, in that size of cubes. */
+    public record About(Figure figure, int lod) {
+    }
+
+    /** The sight of who sees everybody. */
+    public static final Sight ALL = (x, y, z, reach) -> true;
+
+    private Sight sight = ALL;
+    private final Map<Figure, boolean[]> known = new IdentityHashMap<>();
+    private final List<About> about = new ArrayList<>();
+
     private float least;
     private float faded;
+
+    /** Whom to ask who can be in view of the camera as it is when they are added: until then, everybody. */
+    public void watch(Sight sight) {
+        this.sight = sight;
+    }
+
+    /**
+     * Whether a figure there or its shadow can be in view. If not, there is no need to add it nor to work out how it stands; it is only noted
+     * once that it is about, so that its mesh is there when it is seen.
+     */
+    public boolean sees(Figure figure, int lod, float x, float y, float z, float reach) {
+        if (sight.sees(x, y, z, reach)) {
+            return true;
+        }
+        boolean[] noted = known.computeIfAbsent(figure, f -> new boolean[Figure.LODS]);
+        if (!noted[lod]) {
+            noted[lod] = true;
+            about.add(new About(figure, lod));
+        }
+        return false;
+    }
+
+    /** Those who were about without being seen, for the renderer to take off here one by one. */
+    public List<About> about() {
+        return about;
+    }
 
     /** From here on what is put on is at least so bright, however dark it is there: for what is held out to be looked at. 0 for as it is. */
     public void light(float least) {
@@ -78,6 +120,9 @@ public final class Stage {
      * @param x where it is from the camera, for telling whether it is in view, and how far it {@code reach}es
      */
     public void add(Figure figure, int[] colours, int lod, Affine[] at, float open, float x, float y, float z, float reach) {
+        if (!sees(figure, lod, x, y, z, reach)) {
+            return;
+        }
         Batch[] mine = batches.computeIfAbsent(figure, f -> new Batch[Figure.LODS * 2]);
         int which = faded > 0 ? Figure.LODS + lod : lod;
         Batch b = mine[which] == null ? mine[which] = new Batch(figure, lod, faded > 0) : mine[which];

@@ -16,6 +16,8 @@ public record RenderStats(
         int lodDrawnChunks,
         int lodDrawCalls,
         long lodDrawnQuads,
-        int lodPendingUploads
+        int lodPendingUploads,
+        int shadowDrawCalls,
+        long shadowQuads
 ) {
 }

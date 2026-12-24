@@ -41,6 +41,10 @@ application {
     mainClass = 'com.example.abyss.Main'
     // A fixed heap and a low-pause collector keep GC from showing up as frame hitches.
     applicationDefaultJvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    // On Windows, threads that ask for less than normal priority get normal in the game (0). Java stops all threads now and then, and on a full
+    // computer it waited up to 5 s for one that got no turn; the thread that draws goes before them all instead (engine/FirstTurn). The tasks
+    // below keep the low priorities: they are to give way, to the game among others.
+    applicationDefaultJvmArgs += (1..4).collect { "-XX:JavaPriority${it}_To_OSPriority=0".toString() }
 }
 
 // Headless engine benchmark: ./gradlew bench [-Players=mycelium,oceania]

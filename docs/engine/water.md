@@ -202,7 +202,8 @@ move:
   from shared shapes, so the whole sea needs a few dozen meshes: four radii, lengths in tens of
   blocks. Within 160 blocks a log is smooth, in quarter cubes like fine blocks: straight lengths,
   a rounded end each side, and clumps of mushrooms on top (a big one with small ones round it,
-  only above the wood). Further off it is one model in whole blocks. Every piece turns about the
+  only above the wood). Further off it is one model in whole blocks. The shapes are made on a thread of
+  their own when somebody comes near Oceania, because all of them take a second. Every piece turns about the
   log's middle, so they move as one. The sea's shore foam forms round them by itself, from the
   depth copy. A floating log's sizes are rounded to those shapes where it is made (`Rafts.cell`),
   so the log drawn and the log stood on are one.

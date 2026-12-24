@@ -81,7 +81,7 @@ final class HallView {
             Pixmap[] all = painting.get();
             // One a frame: all of them at once is a hitch for whoever walks by.
             do {
-                Texture t = new Texture(all[hung], true);
+                Texture t = Sheets.texture(all[hung]);
                 t.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
                 all[hung].dispose();
                 papers[hung++] = t;

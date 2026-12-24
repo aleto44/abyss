@@ -535,13 +535,6 @@ final class SteamRenderer {
      */
     void draw(Camera camera, Atmosphere atmosphere, Air air, int depthTexture, ShadowMap shadows, boolean shadowsDrawn) {
         float seconds = air.drawTime();
-        boolean any = false;
-        for (Group g : groups) {
-            any |= visible(g, camera, atmosphere, seconds);
-        }
-        if (!any) {
-            return;
-        }
         shader.use();
         glUniformMatrix4fv(uViewProj, false, camera.viewProjection.val);
         glUniform3f(uCamera, camera.position.x, camera.position.y, camera.position.z);
@@ -583,6 +576,16 @@ final class SteamRenderer {
         glVertexAttribPointer(1, 4, GL_FLOAT, false, stride, offset + 4L * Float.BYTES);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glDrawArraysInstanced(GL_TRIANGLES, 0, 36, g.count());
+    }
+
+    /** Whether any of it may be in view: if not, it needn't be drawn. */
+    boolean inView(Camera camera, Atmosphere atmosphere, Air air) {
+        for (Group g : groups) {
+            if (visible(g, camera, atmosphere, air.drawTime())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean visible(Group g, Camera camera, Atmosphere atmosphere, float seconds) {

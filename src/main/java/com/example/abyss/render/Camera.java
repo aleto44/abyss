@@ -37,6 +37,14 @@ public final class Camera {
     public int viewportWidth = 1;
     public int viewportHeight = 1;
 
+    /** The sides of {@link #frustum}, for {@link #sees}: four a side, which way in is and how far off, and how far a cube of half size 1 reaches that way. */
+    private final float[] sides = new float[6 * 4];
+    private final float[] reaches = new float[6];
+    /** Blocks a cube may be outside and still count as in view: more than rounding makes. */
+    private static final float SLACK = 0.05f;
+    /** Which of the sides of a {@link Frustum} is the one at {@link #far}. */
+    private static final int FAR_SIDE = 1;
+
     private final Matrix4 inverse = new Matrix4();
     private final Matrix4 cullViewProjection = new Matrix4();
 
@@ -53,12 +61,70 @@ public final class Camera {
         cullViewProjection.set(projection).mul(view);
         inverse.set(cullViewProjection).inv();
         frustum.update(inverse);
+        for (int i = 0; i < 6; i++) {
+            Vector3 in = frustum.planes[i].normal;
+            sides[i * 4] = in.x;
+            sides[i * 4 + 1] = in.y;
+            sides[i * 4 + 2] = in.z;
+            sides[i * 4 + 3] = frustum.planes[i].d;
+            reaches[i] = Math.abs(in.x) + Math.abs(in.y) + Math.abs(in.z);
+        }
         if (reversedZ) {
             setReversedInfinite(projection, near, fovYDegrees, aspect);
             viewProjection.set(projection).mul(view);
         } else {
             viewProjection.set(cullViewProjection);
         }
+    }
+
+    /**
+     * Whether any of a cube may be in view, centred there from the camera and {@code half} as big each way. As
+     * {@code frustum.boundsInFrustum}, which tries all eight corners against each side, but by the one furthest in: thousands are asked about each frame.
+     */
+    public boolean sees(float x, float y, float z, float half) {
+        float[] s = sides;
+        for (int i = 0; i < 6; i++) {
+            int o = i * 4;
+            if (s[o] * x + s[o + 1] * y + s[o + 2] * z + s[o + 3] + reaches[i] * half < -SLACK) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The same for a box, half as big each way as given, however far off it is. */
+    public boolean seesFar(float x, float y, float z, float halfX, float halfY, float halfZ) {
+        float[] s = sides;
+        for (int i = 0; i < 6; i++) {
+            int o = i * 4;
+            float reach = Math.abs(s[o]) * halfX + Math.abs(s[o + 1]) * halfY + Math.abs(s[o + 2]) * halfZ;
+            if (i != FAR_SIDE && s[o] * x + s[o + 1] * y + s[o + 2] * z + s[o + 3] + reach < -SLACK) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether any of a ball there, however far off, may be in view, or any of its shadow, which goes on without end from it away from a light in that direction. */
+    public boolean seesShadowed(float x, float y, float z, float reach, float[] light) {
+        float[] s = sides;
+        for (int i = 0; i < 6; i++) {
+            int o = i * 4;
+            boolean leadsIn = s[o] * light[0] + s[o + 1] * light[1] + s[o + 2] * light[2] < 0f;
+            if (i != FAR_SIDE && !leadsIn && s[o] * x + s[o + 1] * y + s[o + 2] * z + s[o + 3] < -reach) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether any of an endless level surface may be in view, that many blocks above the camera or, below 0, under it. */
+    public boolean seesLevel(float above) {
+        float high = (float) Math.tan(Math.toRadians(fovYDegrees) / 2.0);
+        float wide = high * viewportWidth / Math.max(1, viewportHeight);
+        // How far up or down the corners of the view look, beside its middle.
+        float corners = Math.abs(view.val[Matrix4.M11]) * high + Math.abs(view.val[Matrix4.M01]) * wide + 0.01f;
+        return above > 0f ? direction.y + corners > 0f : direction.y - corners < 0f;
     }
 
     /** Depth test that keeps the nearer surface for the current projection. */

@@ -35,6 +35,8 @@ public final class LodLayout {
     private final int[] radiusV = new int[LEVELS + 1];
     private final float[] yScale = new float[LEVELS + 1];
     private boolean initialised;
+    private int version;
+    private final int[] versions = new int[LEVELS + 1];
 
     /** Chunk edge length in blocks at a level. */
     public static int chunkSize(int level) {
@@ -69,8 +71,11 @@ public final class LodLayout {
                 rh = Math.max(RADIUS_H, (radiusH[level - 1] + 1) / 2 + 2);
                 rv = Math.max(RADIUS_V, (radiusV[level - 1] + 1) / 2 + 2);
             }
-            changed |= cx != centerX[level] || cy != centerY[level] || cz != centerZ[level]
-                    || rh != radiusH[level] || rv != radiusV[level];
+            if (cx != centerX[level] || cy != centerY[level] || cz != centerZ[level]
+                    || rh != radiusH[level] || rv != radiusV[level]) {
+                changed = true;
+                versions[level]++;
+            }
             centerX[level] = cx;
             centerY[level] = cy;
             centerZ[level] = cz;
@@ -78,7 +83,18 @@ public final class LodLayout {
             radiusV[level] = rv;
             yScale[level] = rh / (float) rv;
         }
+        version += changed ? 1 : 0;
         return changed;
+    }
+
+    /** Another number whenever a level's centre or radius has changed. */
+    public int version() {
+        return version;
+    }
+
+    /** Another number whenever this level's centre or radius has changed. */
+    public int version(int level) {
+        return versions[level];
     }
 
     public int centerX(int level) {
@@ -129,15 +145,14 @@ public final class LodLayout {
      * uncover it.
      */
     public boolean inHole(int level, int x, int y, int z, int rim) {
-        int fx = x * 2;
-        int fy = y * 2;
-        int fz = z * 2;
-        for (int o = 0; o < 8; o++) {
-            if (!inRegion(level - 1, fx + (o & 1), fy + ((o >> 1) & 1), fz + ((o >> 2) & 1), -rim)) {
-                return false;
-            }
-        }
-        return true;
+        int finer = level - 1;
+        // All eight chunks in it are, if the one furthest out is.
+        return inRegion(finer, further(x * 2, centerX[finer]), further(y * 2, centerY[finer]), further(z * 2, centerZ[finer]), -rim);
+    }
+
+    /** Of this and the next, the one further from the centre. */
+    private static int further(int at, int center) {
+        return at >= center ? at + 1 : at;
     }
 
     /**

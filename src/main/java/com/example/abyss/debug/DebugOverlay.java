@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.BitmapFontCache;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Matrix4;
@@ -25,11 +26,17 @@ public final class DebugOverlay {
     private final BitmapFont font;
     private final ShapeRenderer shapes;
     private final Matrix4 screen = new Matrix4();
+    /** The text laid out, and the lines and window that was for: they are the same for many frames, and laying them out is most of the work. */
+    private final BitmapFontCache text;
+    private List<String> textLines;
+    private int textWidth;
+    private int textHeight;
 
     public DebugOverlay(SpriteBatch batch, BitmapFont font, ShapeRenderer shapes) {
         this.batch = batch;
         this.font = font;
         this.shapes = shapes;
+        text = new BitmapFontCache(font);
     }
 
     /** Where the graph starts from the left; the console, at the bottom left, stays short of it. */
@@ -37,6 +44,7 @@ public final class DebugOverlay {
         return width - GRAPH_WIDTH - 14;
     }
 
+    /** Draws these lines; when they are to be others, it takes another list. */
     public void render(List<String> lines, FrameProfiler profiler) {
         int width = Gdx.graphics.getWidth();
         int height = Gdx.graphics.getHeight();
@@ -57,15 +65,23 @@ public final class DebugOverlay {
         drawGraph(profiler, graphLeft(width) + 4);
         shapes.end();
 
+        if (lines != textLines || width != textWidth || height != textHeight) {
+            textLines = lines;
+            textWidth = width;
+            textHeight = height;
+            text.clear();
+            text.setColor(font.getColor());
+            float y = height - 10;
+            for (String line : lines) {
+                text.addText(line, 10, y);
+                y -= LINE_HEIGHT;
+            }
+            text.addText("frame time (ms): 16.7 / 33.3 lines", graphLeft(width) + 4,
+                    GRAPH_BOTTOM + 34 * GRAPH_HEIGHT_PER_MS + 20);
+        }
         batch.setProjectionMatrix(screen);
         batch.begin();
-        float y = height - 10;
-        for (String line : lines) {
-            font.draw(batch, line, 10, y);
-            y -= LINE_HEIGHT;
-        }
-        font.draw(batch, "frame time (ms): 16.7 / 33.3 lines", graphLeft(width) + 4,
-                GRAPH_BOTTOM + 34 * GRAPH_HEIGHT_PER_MS + 20);
+        text.draw(batch);
         batch.end();
     }
 

@@ -27,6 +27,12 @@ import static org.lwjgl.opengl.GL33.*;
  * while the camera moves. Matrices are camera-relative, like everything else drawn: they take a
  * position minus the camera's. Depth uses OpenGL's default clip range, so the shadow pass runs
  * before {@link SceneTarget#begin} switches it.
+ * <p>
+ * <b>What stands still is drawn once.</b> The light never moves, so a cascade's terrain looks the same from it until the camera has gone
+ * further than the square has room for ({@link #ROOM}) or some of the terrain changes ({@link #touch}). It is kept in a map of its own, and
+ * each frame's map is that with whatever moves drawn over it: only where something was drawn over it last frame is it copied afresh
+ * ({@link #over}). Terrain that changes far off waits a few frames for its shadow ({@link #WAIT}), so that a cascade isn't drawn again for each
+ * chunk that arrives.
  */
 final class ShadowMap {
 
@@ -57,6 +63,22 @@ final class ShadowMap {
     static final float[] OVERHEAD = normalize(0.06f, 1f, 0.04f);
     private final float[] reach = new float[CASCADES];
 
+    /**
+     * How far the camera may go from the middle of a cascade's square before it is placed anew, of its radius. The shader asks a cascade
+     * about what is within 0.92 of its radius ({@code shadowAt}), and a few texels round that.
+     */
+    private static final double ROOM = 0.07;
+    /** A new place for the square is so much further on, of the way the camera has come since the last: it is likely to go on. */
+    private static final double AHEAD = 0.7;
+    /**
+     * The same towards the light, in blocks. The sun's shadows come from so far away that it makes no difference; the other lights' end at
+     * a height over the camera, which must be the same for all cascades.
+     */
+    private static final double SUN_DEPTH_ROOM = 100;
+    private static final double NEAR_DEPTH_ROOM = 2;
+    /** Seconds from one drawing of a cascade's terrain to the next, when it is only that some of it has changed. */
+    private static final float[] WAIT = {0f, 0f, 0.03f, 0.06f};
+
     static final int SUN = 0;
     static final int SHAFT = 1;
     static final int DECK = 2;
@@ -64,47 +86,109 @@ final class ShadowMap {
     static final float[] SHAFT_KEY_DIR = normalize(0.52f, 0.74f, 0.29f);
     static final float[] BREAK_DIR = normalize(0.48f, 0.80f, 0.36f);
 
-    private static final String VERTEX = """
+    /** Squares along a side of a cascade's map: what was drawn over is known by these. */
+    private static final int TILES = 16;
+    /** Blocks further than it is said to reach that something may be found to be drawn: limbs and rounding. */
+    private static final float SPARE = 0.75f;
+    /** The texture unit the map of what stands still is read from. */
+    private static final int STILL_UNIT = 11;
+
+    private static final String VERTEX = ("""
             #version 330 core
             layout(location = 0) in vec4 a_pos;
             layout(location = 1) in vec4 a_data;
             uniform mat4 u_lightMat;
-            uniform vec3 u_chunkOffset;
+            uniform vec3 u_camera;
             uniform float u_scale;
-            uniform mat3 u_rotation;
-            uniform vec3 u_pivot;
+            """ + MeshPool.GLSL + """
             void main() {
-                gl_Position = u_lightMat * vec4(u_rotation * ((a_pos.xyz - u_pivot) * u_scale) + u_chunkOffset, 1.0);
+                vec3 origin;
+                vec4 place = placeOf(u_scale, origin);
+                gl_Position = u_lightMat * vec4(a_pos.xyz * place.w + place.xyz, 1.0);
                 // Cloud is drawn with the opaque quads but casts no shadow: all its corners go to one point.
                 if (int(a_data.x) == %d) {
                     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
                 }
             }
-            """.formatted(com.example.abyss.world.voxel.VoxelType.CLOUD.ordinal());
+            """).formatted(com.example.abyss.world.voxel.VoxelType.CLOUD.ordinal());
     private static final String FRAGMENT = """
             #version 330 core
             void main() {
             }
             """;
+    private static final String MOVER_VERTEX = """
+            #version 330 core
+            layout(location = 0) in vec4 a_pos;
+            layout(location = 1) in vec4 a_data;
+            uniform mat4 u_lightMat;
+            """ + Movers.GLSL + """
+            void main() {
+                gl_Position = u_lightMat * vec4(moved(a_pos.xyz, a_data.z), 1.0);
+            }
+            """;
+    /** Those of a map's squares whose bits are set. */
+    private static final String TILE_VERTEX = """
+            #version 330 core
+            const int TILES = %d;
+            uniform uint u_tiles[TILES * TILES / 32];
+            void main() {
+                int tile = gl_VertexID / 6;
+                int corner = gl_VertexID %% 6;
+                ivec2 at = ivec2(tile %% TILES, tile / TILES) + ivec2(corner == 1 || corner == 2 || corner == 4, corner >= 2 && corner != 3);
+                bool wanted = (u_tiles[tile >> 5] >> uint(tile & 31) & 1u) == 1u;
+                gl_Position = wanted ? vec4(vec2(at) * 2.0 / float(TILES) - 1.0, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+            }
+            """.formatted(TILES);
+    private static final String TILE_FRAGMENT = """
+            #version 330 core
+            uniform sampler2DArray u_still;
+            uniform int u_cascade;
+            void main() {
+                gl_FragDepth = texelFetch(u_still, ivec3(gl_FragCoord.xy, u_cascade), 0).r;
+            }
+            """;
 
-    final GlShader shader = new GlShader(VERTEX, FRAGMENT);
-    final int uLightMat = shader.uniform("u_lightMat");
-    final int uChunkOffset = shader.uniform("u_chunkOffset");
+    private final GlShader shader = new GlShader(VERTEX, FRAGMENT);
+    private final int uLightMat = shader.uniform("u_lightMat");
+    private final int uCamera = shader.uniform("u_camera");
+    /** For terrain: what everything drawn is scaled by. */
     final int uScale = shader.uniform("u_scale");
-    final int uRotation = shader.uniform("u_rotation");
-    final int uPivot = shader.uniform("u_pivot");
+    private final GlShader moverShader = new GlShader(MOVER_VERTEX, FRAGMENT);
+    private final int uMoverLightMat = moverShader.uniform("u_lightMat");
+    private final GlShader tileShader = new GlShader(TILE_VERTEX, TILE_FRAGMENT);
+    private final int uTiles = tileShader.uniform("u_tiles");
+    private final int uCascade = tileShader.uniform("u_cascade");
+    /** Without any vertices: those of the squares go by their number. */
+    private final int noVertices = glGenVertexArrays();
+    /** The map of the frame, and the one of what stands still; a layer for each cascade, and a framebuffer for each layer. */
     private final int texture;
-    private final int framebuffer;
+    private final int[] framebuffers = new int[CASCADES];
+    private final int still;
+    private final int[] stillFramebuffers = new int[CASCADES];
     private final Matrix4[] matrices = new Matrix4[CASCADES];
     private final FloatBuffer matrixData = BufferUtils.createFloatBuffer(16 * CASCADES);
     /** The light's axes: x and y across the map, d towards the light. */
     private final float[] ax = new float[3];
     private final float[] ay = new float[3];
     private float[] dir = Atmosphere.SUN_DIR;
-    /** Per cascade: where the camera sits in the map's x, y and depth, in blocks. */
+    /** Per cascade: the middle of its square in the world, along the light's axes. */
+    private final double[] middleX = new double[CASCADES];
+    private final double[] middleY = new double[CASCADES];
+    private final double[] middleD = new double[CASCADES];
+    /** Per cascade: where the camera is from there. */
     private final float[] camX = new float[CASCADES];
     private final float[] camY = new float[CASCADES];
-    private int light = SUN;
+    private final float[] camD = new float[CASCADES];
+    /** Per cascade: whether its square lies elsewhere than its terrain was drawn for, whether some of that has changed, and when it was drawn. */
+    private final boolean[] moved = new boolean[CASCADES];
+    private final boolean[] changed = new boolean[CASCADES];
+    private final float[] drawnAt = new float[CASCADES];
+    /** Per cascade, a bit for each square: where the frame's map is other than what stands still, and where it will be once this frame's is drawn. */
+    private final int[][] drawnOver = new int[CASCADES][TILES * TILES / 32];
+    private final int[][] over = new int[CASCADES][TILES * TILES / 32];
+    /** Whether changes far off may wait. */
+    private boolean patient = true;
+    private int light = -1;
     /** Null until there is a world with islands. */
     private IslandShadeTexture isles;
     private final float[] eye = new float[3];
@@ -113,7 +197,23 @@ final class ShadowMap {
         for (int i = 0; i < CASCADES; i++) {
             matrices[i] = new Matrix4();
         }
-        texture = glGenTextures();
+        texture = layers(framebuffers);
+        still = layers(stillFramebuffers);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, still);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+        MeshPool.link(shader);
+        Movers.link(moverShader);
+        tileShader.use();
+        glUniform1i(tileShader.uniform("u_still"), STILL_UNIT);
+        glUseProgram(0);
+    }
+
+    /** A depth texture with a layer for each cascade, and framebuffers to draw to each. */
+    private static int layers(int[] framebuffers) {
+        int texture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
         glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT24, SIZE, SIZE, CASCADES, 0,
                 GL_DEPTH_COMPONENT, GL_FLOAT, (java.nio.ByteBuffer) null);
@@ -124,7 +224,15 @@ final class ShadowMap {
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
         glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-        framebuffer = glGenFramebuffers();
+        for (int i = 0; i < CASCADES; i++) {
+            framebuffers[i] = glGenFramebuffers();
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[i]);
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, texture, 0, i);
+            glDrawBuffer(GL_NONE);
+            glReadBuffer(GL_NONE);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return texture;
     }
 
     /** Which light casts shadows with the camera at (x, y, z). */
@@ -140,17 +248,28 @@ final class ShadowMap {
         return light;
     }
 
+    /** The direction towards the light that casts shadows with the camera at (x, y, z). */
+    static float[] towardsLight(float x, float y, float z) {
+        return lightFor(x, y, z) == SUN ? Atmosphere.SUN_DIR : OVERHEAD;
+    }
+
+    /** Whether terrain that changes far off may wait some frames for its shadow; not in pictures, which stand for themselves. */
+    void setPatient(boolean patient) {
+        this.patient = patient;
+    }
+
     /** Cascades in use for the current light. */
     int cascades() {
         return light == SUN ? CASCADES : NEAR_CASCADES;
     }
 
-    /** Places the cascades round the camera and picks the light. */
+    /** Places the cascades round the camera, if they aren't well placed still, and picks the light. */
     void update(Camera camera) {
         float px = camera.position.x, py = camera.position.y, pz = camera.position.z;
         eye[0] = px;
         eye[1] = py;
         eye[2] = pz;
+        int before = light;
         light = lightFor(px, py, pz);
         dir = light == SUN ? Atmosphere.SUN_DIR : OVERHEAD;
         // x = up × d, y = d × x.
@@ -165,13 +284,29 @@ final class ShadowMap {
         ay[2] = d[0] * ax[1] - d[1] * ax[0];
         double camAlongX = (double) px * ax[0] + (double) py * ax[1] + (double) pz * ax[2];
         double camAlongY = (double) px * ay[0] + (double) py * ay[1] + (double) pz * ay[2];
+        double camAlongD = (double) px * d[0] + (double) py * d[1] + (double) pz * d[2];
+        // The lights from overhead stop at one height for all cascades: they are all placed anew together when it is another.
+        boolean all = light != before || light != SUN && Math.abs(camAlongD - middleD[0]) > NEAR_DEPTH_ROOM;
         matrixData.clear();
         for (int i = 0; i < CASCADES; i++) {
             float r = RADIUS[i];
             double texel = 2.0 * r / SIZE;
-            // The square's centre, snapped to whole texels in world space; the camera's offset from it.
-            camX[i] = (float) (camAlongX - Math.floor(camAlongX / texel) * texel);
-            camY[i] = (float) (camAlongY - Math.floor(camAlongY / texel) * texel);
+            double goneX = camAlongX - middleX[i];
+            double goneY = camAlongY - middleY[i];
+            double gone = Math.max(Math.abs(goneX), Math.abs(goneY));
+            if (all || gone > ROOM * r || light == SUN && Math.abs(camAlongD - middleD[i]) > SUN_DEPTH_ROOM) {
+                // The square's centre, snapped to whole texels in world space.
+                double on = !all && gone <= ROOM / AHEAD * r ? AHEAD : 0;
+                middleX[i] = Math.floor((camAlongX + on * goneX) / texel) * texel;
+                middleY[i] = Math.floor((camAlongY + on * goneY) / texel) * texel;
+                if (all || light == SUN) {
+                    middleD[i] = camAlongD;
+                }
+                moved[i] = true;
+            }
+            camX[i] = (float) (camAlongX - middleX[i]);
+            camY[i] = (float) (camAlongY - middleY[i]);
+            camD[i] = (float) (camAlongD - middleD[i]);
             reach[i] = (light == SUN ? SUN_REACH : NEAR_REACH) - r;
             float hd = r + reach[i];
             float[] m = matrices[i].val;
@@ -188,6 +323,7 @@ final class ShadowMap {
             m[Matrix4.M20] = -d[0] / hd;
             m[Matrix4.M21] = -d[1] / hd;
             m[Matrix4.M22] = -d[2] / hd;
+            m[Matrix4.M23] = -camD[i] / hd;
             m[Matrix4.M33] = 1f;
             matrixData.put(m);
         }
@@ -209,15 +345,48 @@ final class ShadowMap {
         if (Math.abs(y) > r) {
             return false;
         }
-        float depth = cx * dir[0] + cy * dir[1] + cz * dir[2];
+        float depth = cx * dir[0] + cy * dir[1] + cz * dir[2] + camD[i];
         return depth >= -r && depth <= r + reach[i];
     }
 
-    /** Starts the shadow pass: binds the map and the depth-only shader. */
+    /** Terrain in a box centred there in the world, {@code radius} round, is other than it was: what it casts shadows into is drawn again. */
+    void touch(double x, double y, double z, float radius) {
+        if (light < 0) {
+            return;
+        }
+        float cx = (float) (x - eye[0]);
+        float cy = (float) (y - eye[1]);
+        float cz = (float) (z - eye[2]);
+        for (int i = 0; i < cascades(); i++) {
+            changed[i] |= touches(i, cx, cy, cz, radius);
+        }
+    }
+
+    /** Whether the terrain of cascade {@code i} is to be drawn again now, {@code now} in seconds on the renderer's clock. */
+    boolean stale(int i, float now) {
+        return moved[i] || changed[i] && (!patient || now - drawnAt[i] >= WAIT[i] || now < drawnAt[i]);
+    }
+
+    /** Something that moves, centred there from the camera and {@code radius} round, is about to be drawn into cascade {@code i} this frame. */
+    void over(int i, float cx, float cy, float cz, float radius) {
+        float r = RADIUS[i];
+        float x = cx * ax[0] + cy * ax[1] + cz * ax[2] + camX[i] + r;
+        float y = cx * ay[0] + cy * ay[1] + cz * ay[2] + camY[i] + r;
+        float reach = radius * 1.1f + SPARE + 4f * r / SIZE;
+        float tiles = TILES / (2f * r);
+        int x0 = Math.max(0, (int) ((x - reach) * tiles));
+        int x1 = Math.min(TILES - 1, (int) Math.floor((x + reach) * tiles));
+        int y1 = Math.min(TILES - 1, (int) Math.floor((y + reach) * tiles));
+        for (int ty = Math.max(0, (int) ((y - reach) * tiles)); ty <= y1; ty++) {
+            for (int tx = x0; tx <= x1; tx++) {
+                int tile = ty * TILES + tx;
+                over[i][tile >> 5] |= 1 << (tile & 31);
+            }
+        }
+    }
+
+    /** Starts the shadow pass: how it draws. */
     void begin() {
-        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-        glDrawBuffer(GL_NONE);
-        glReadBuffer(GL_NONE);
         glViewport(0, 0, SIZE, SIZE);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
@@ -228,19 +397,53 @@ final class ShadowMap {
         glDisable(GL_CULL_FACE);
         glEnable(GL_POLYGON_OFFSET_FILL);
         glPolygonOffset(1.5f, 2f);
-        shader.use();
-        glUniformMatrix3fv(uRotation, false, IDENTITY);
-        glUniform3f(uPivot, 0f, 0f, 0f);
     }
 
-    /** No turn: for terrain. */
-    static final float[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-
-    /** Draws into cascade {@code i} from here on. */
-    void beginCascade(int i) {
-        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, texture, 0, i);
+    /** Draws the terrain of cascade {@code i} from here on, all of it: into the map of what stands still, over nothing. */
+    void beginStill(int i, float now) {
+        glBindFramebuffer(GL_FRAMEBUFFER, stillFramebuffers[i]);
         glClear(GL_DEPTH_BUFFER_BIT);
+        shader.use();
+        glUniform3f(uCamera, eye[0], eye[1], eye[2]);
         glUniformMatrix4fv(uLightMat, false, matrices[i].val);
+        moved[i] = changed[i] = false;
+        java.util.Arrays.fill(drawnOver[i], -1);
+        drawnAt[i] = now;
+    }
+
+    /**
+     * Makes the frame's cascade {@code i} what stands still again where it isn't, and draws what moves into it from here on.
+     *
+     * @param any whether anything does; where was said before ({@link #over})
+     */
+    void beginMoving(int i, boolean any) {
+        int[] tiles = drawnOver[i];
+        int some = 0;
+        for (int t : tiles) {
+            some |= t;
+        }
+        if (some == 0 && !any) {
+            return;
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[i]);
+        if (some != 0) {
+            tileShader.use();
+            glUniform1i(uCascade, i);
+            glUniform1uiv(uTiles, tiles);
+            glActiveTexture(GL_TEXTURE0 + STILL_UNIT);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, still);
+            glActiveTexture(GL_TEXTURE0);
+            glDepthFunc(GL_ALWAYS);
+            glBindVertexArray(noVertices);
+            glDrawArrays(GL_TRIANGLES, 0, TILES * TILES * 6);
+            glDepthFunc(GL_LEQUAL);
+        }
+        System.arraycopy(over[i], 0, tiles, 0, tiles.length);
+        java.util.Arrays.fill(over[i], 0);
+        if (any) {
+            moverShader.use();
+            glUniformMatrix4fv(uMoverLightMat, false, matrices[i].val);
+        }
     }
 
     void end() {
@@ -286,11 +489,6 @@ final class ShadowMap {
         return eye;
     }
 
-    /** A cascade's, for a program of someone else's. */
-    float[] matrix(int i) {
-        return matrices[i].val;
-    }
-
     FloatBuffer matrices() {
         return matrixData;
     }
@@ -299,9 +497,14 @@ final class ShadowMap {
         if (isles != null) {
             isles.dispose();
         }
-        glDeleteFramebuffers(framebuffer);
+        glDeleteFramebuffers(framebuffers);
+        glDeleteFramebuffers(stillFramebuffers);
         glDeleteTextures(texture);
+        glDeleteTextures(still);
+        glDeleteVertexArrays(noVertices);
         shader.dispose();
+        moverShader.dispose();
+        tileShader.dispose();
     }
 
     private static float[] normalize(float x, float y, float z) {

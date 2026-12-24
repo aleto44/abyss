@@ -1,5 +1,7 @@
 package com.example.abyss.render;
 
+import com.example.abyss.engine.profile.Part;
+
 import static org.lwjgl.opengl.GL33.*;
 
 /**
@@ -141,10 +143,12 @@ final class PostProcess {
         glDisable(GL_CULL_FACE);
         glDisable(GL_BLEND);
         glBindVertexArray(vao);
+        Part.BLOOM.begins();
         if (bloomOn) {
             ensureSize(w, h);
             bloom(scene, w, h);
         }
+        Part.PICTURE.begins();
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, w, h);
         last.use();
