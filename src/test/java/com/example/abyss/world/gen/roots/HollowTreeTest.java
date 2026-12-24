@@ -1,6 +1,5 @@
 package com.example.abyss.world.gen.roots;
 
-import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.dome.DomeGenerator;
 import com.example.abyss.world.gen.GeneratedBlocks;
 import com.example.abyss.world.voxel.VoxelType;
@@ -9,12 +8,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The dead tree the shaft runs through, and the canopy: each layer hides the next. */
+/** The dead tree the shaft runs through, what grows in it, and the canopy that hides the sea. */
 @Tag("slow")
 class HollowTreeTest {
 
@@ -35,25 +33,39 @@ class HollowTreeTest {
     }
 
     @Test
-    void noStraightViewDownTheHollowFromOneLayerToTheNext() {
-        int open = 0;
-        int total = 0;
-        for (int x = -80; x <= 80; x += 16) {
-            for (int z = -80; z <= 80; z += 16) {
-                if (x * x + z * z > 80 * 80) {
-                    continue;
-                }
-                total++;
-                // From the Cloud Floor through the stone, and from the forest's ceiling out of the trunk's end.
-                if (!blocked(x, z, Layer.CLOUD_FLOOR.getYEnd() - 10, Layer.THE_SPLINTERS.getYEnd() + 10)) {
-                    open++;
-                }
-                if (!blocked(x, z, Layer.THE_SPLINTERS.getYEnd() - 10, HollowTree.BOTTOM + 60)) {
-                    open++;
-                }
+    void shelvesReachOutFromTheWallButTheMiddleStaysOpen() {
+        for (long seed : new long[]{42, 7, 431529176L}) {
+            List<HollowTree.Shelf> shelves = new HollowTree(seed).shelves();
+            int far = 0;
+            for (HollowTree.Shelf s : shelves) {
+                float hr = HollowTree.hollowRadius(s.y());
+                double foot = Math.hypot(s.x() - HollowTree.wanderX(s.y()), s.z() - HollowTree.wanderZ(s.y()));
+                assertTrue(foot - 1.12 * s.reach() > 0.45 * hr, "a shelf reaches " + s.reach() + " out at y=" + s.y() + ", seed " + seed);
+                far += s.reach() > 20 ? 1 : 0;
             }
+            assertTrue(far > 50 && shelves.size() > 2 * far, far + " large of " + shelves.size() + " shelves, seed " + seed);
         }
-        assertEquals(0, open, "straight views down the hollow, of " + 2 * total);
+    }
+
+    @Test
+    void shelvesAreWhereTheyAreSaidToBe() {
+        // Shelters and abandoned places go by the shape alone.
+        HollowTree tree = new HollowTree(42L);
+        int right = 0;
+        int all = 0;
+        for (HollowTree.Shelf s : tree.shelves()) {
+            if (s.reach() < 15) {
+                continue;
+            }
+            float out = 0.6f * s.reach();
+            float x = (float) (s.x() + Math.cos(s.out()) * out);
+            float z = (float) (s.z() + Math.sin(s.out()) * out);
+            float top = s.top(out, 0) + 1f;
+            all++;
+            // Its rings and lobes raise and lower it a little.
+            right += tree.cube(x, top - 0.4f, z, 1) != VoxelType.AIR || tree.cube(x, top - 0.9f, z, 1) != VoxelType.AIR ? 1 : 0;
+        }
+        assertEquals(all, right, "shelves with a floor where their shape has it");
     }
 
     @Test
@@ -117,23 +129,48 @@ class HollowTreeTest {
     }
 
     @Test
-    void theFungusGrowsInClusters() {
-        // Several brackets to a cluster: most of them lie within 40 blocks of height of another.
-        int heights = (RootedForest.SUMMIT - 60 - (HollowTree.BOTTOM + 100) + 3) / 4;
-        long n = IntStream.range(0, heights).parallel().filter(k -> {
-            int y = RootedForest.SUMMIT - 60 - 4 * k;
-            int cx = Math.round(HollowTree.wanderX(y));
-            int cz = Math.round(HollowTree.wanderZ(y));
-            boolean any = false;
-            for (int a = 0; a < 360 && !any; a += 20) {
-                double t = Math.toRadians(a);
-                float r = HollowTree.hollowRadius(y) - 6f;
-                VoxelType v = at(cx + (int) Math.round(Math.cos(t) * r), y, cz + (int) Math.round(Math.sin(t) * r));
-                any = v == VoxelType.FUNGUS || v == VoxelType.STEM || v == VoxelType.OCHRE;
+    void theFungusGrowsInColoniesOnTheWood() {
+        // Patches of the wall, 24 blocks high and as wide, all round and all the way down: how many blocks of each have fungus in them.
+        HollowTree tree = new HollowTree(42L);
+        List<Integer> patches = new ArrayList<>();
+        for (int y0 = RootedForest.SUMMIT - 100; y0 > HollowTree.BOTTOM + 160; y0 -= 150) {
+            for (int k = 0; k < 24; k++) {
+                double mid = Math.PI * 2 * k / 24;
+                int n = 0;
+                for (int y = y0; y > y0 - 24; y -= 2) {
+                    float hr = HollowTree.hollowRadius(y);
+                    for (int s = -12; s < 12; s++) {
+                        double a = mid + s / hr;
+                        float dx = (float) Math.cos(a);
+                        float dz = (float) Math.sin(a);
+                        float in = tree.inner(y, dx, dz);
+                        for (float out = 1; out < 4; out++) {
+                            int x = (int) Math.floor(dx * (in - out)) + Math.round(HollowTree.wanderX(y));
+                            int z = (int) Math.floor(dz * (in - out)) + Math.round(HollowTree.wanderZ(y));
+                            float r = (float) Math.hypot(x, z);
+                            if (tree.block(x, y, z, r, x / r, z / r, 1) == VoxelType.FINE && filled(tree, x, y, z)) {
+                                n++;
+                            }
+                        }
+                    }
+                }
+                patches.add(n);
             }
-            return any;
-        }).count();
-        assertTrue(n > 30, "fungus at " + n + " heights against the wall");
+        }
+        // Bare stretches, thick colonies, and what is between.
+        long bare = patches.stream().filter(n -> n < 6).count();
+        long thick = patches.stream().filter(n -> n > 60).count();
+        String all = bare + " bare and " + thick + " thick of " + patches.size();
+        assertTrue(bare > 0.2 * patches.size() && thick > 0.08 * patches.size() && thick < 0.6 * patches.size(), all);
+    }
+
+    private static boolean filled(HollowTree tree, int x, int y, int z) {
+        for (int k = 0; k < 64; k++) {
+            if (tree.cube(x + 0.125f + 0.25f * (k & 3), y + 0.125f + 0.25f * (k >> 2 & 3), z + 0.125f + 0.25f * (k >> 4), 1) != VoxelType.AIR) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test

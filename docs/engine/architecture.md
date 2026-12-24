@@ -163,7 +163,7 @@ com.example.abyss
   block's cubes are itself). Mining one removes the whole block. Generators write them through
   `FineGrid` (see [`world_generation.md`](world_generation.md#fine-shapes)); a fine block whose
   cubes all came out the same is stored as that block. In distant terrain only the Throat's
-  nets and the Hollow's shelf fungi are fine: their cubes are a quarter of a voxel, meshed per octant after the chunk's other quads
+  nets and the Hollow's fungus are fine: their cubes are a quarter of a voxel, meshed per octant after the chunk's other quads
   (`GreedyMesher.meshDistantCubes`, `SectionedMeshData.fineStart`).
 - **Mesh vertex**: 8 bytes. `x, y, z, face` then `material, ao, dark, 0`, all unsigned bytes. Colour
   comes from the material table uniform in the shader, and the face's pattern from its world

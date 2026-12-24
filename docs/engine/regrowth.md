@@ -125,7 +125,8 @@ at rest within 20 s (`PowersTest`). What broke off above the Gardens falls on th
 workers generate the chunks along its path, with the edits laid over them, and drops them after 5 to 10 s unused; a
 piece whose blocks aren't made yet waits, then catches up. Where it comes to rest it becomes an edit, there when
 the chunk loads and seen from afar. A piece that comes into the loaded world is handed over to it. So a blast
-halfway down the Throat ends up on the Cloud Floor, about a minute later (`FallingRubbleTest`). Rubble is saved
+halfway down the Throat ends up on the Cloud Floor or, what goes down the middle, through the Hollow on the bed of Oceania, a minute or more later
+(`FallingRubbleTest`). Rubble is saved
 in the air; chips and dust aren't, and are gone once out of the loaded world.
 
 `DebrisRenderer` draws the cubes instanced with their material's surface pattern, a texel the size it is on a

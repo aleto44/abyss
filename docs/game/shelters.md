@@ -43,8 +43,8 @@ over 20% or any one place over 50%.
 ## The nine shelters
 
 One of each in a world. Each is found, not given coordinates: it looks for the landform it was thought up for, and what it only
-wishes for (water near by) is dropped before what it needs (a roof, a floor). On twelve seeds tried all nine are there, but for Bracket camp on one
-of them, where no two big shelves come close enough to each other: then there is none, rather than one that makes no sense.
+wishes for (water near by) is dropped before what it needs (a roof, a floor). Bracket camp was there on all twenty seeds tried; where no
+two shelves come close enough to each other there is none, rather than one that makes no sense.
 
 | Shelter | Where it looks | Getting in, and what works |
 |---|---|---|
