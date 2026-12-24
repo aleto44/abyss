@@ -1137,6 +1137,8 @@ public final class PlayView {
                 case UPWARD_BUCKET -> "right click: pour it";
                 case BOTTLED_NOON -> "right click: uncork it, or put the cork back";
                 case DARK_LANTERN -> "right click: light it, or put it out";
+                case QUICKTHORN, SKIPSTONE, BONE_OF_CONTENTION -> "right click: throw it";
+                case SWALLOWED_THUNDER -> play.prey.thunder ? "right click: let it out" : "it wants something loud";
                 case ROCKSIGHT_LANTERN -> "in your hand it works   T: cover it";
                 default -> "in your hand it works";
             };
@@ -1152,6 +1154,8 @@ public final class PlayView {
                 case LAMP -> "right click: set it down   T: cover it";
                 case TORCH -> "right click: stick it in the ground, or throw it";
                 case FLARE -> "right click: light it and throw it";
+                case STUMP_FEATHER -> "right click: tie them on your shoes";
+                case PALE_SKIN -> "right click: pull it over you";
                 case GLOWCAP -> "right click: throw it, and it sticks";
                 default -> "right click: set it down";
             };

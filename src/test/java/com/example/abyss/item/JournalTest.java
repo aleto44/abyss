@@ -132,18 +132,48 @@ class JournalTest {
         j.saw(Creature.GOAT, false);
         j.write(FALLS, "ja, wirklich – ünd so");
         j.strike(FALLS, 1, 1);
-        j.met(Pair.GAS_SAILS);
         j.note("tools", "buy rope");
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         j.write(new DataOutputStream(bytes));
         Journal k = new Journal("Alex");
         k.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
         assertEquals(j.artifacts(), k.artifacts());
-        assertEquals(List.of(Pair.GAS_SAILS), k.pairs());
         assertEquals(j.tools(), k.tools());
         assertEquals(j.layers(), k.layers());
         assertEquals(j.creatures(Layer.THE_EDGE), k.creatures(Layer.THE_EDGE));
         assertEquals(j.line(FALLS), k.line(FALLS));
         assertEquals("buy rope", text(k, k.notes("tools").getFirst()));
+    }
+
+    @Test
+    void oneFromWhenPairsHadAnEntryIsReadWithoutThem() throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(2);
+        out.writeInt(1);
+        out.writeUTF("GAS_SAILS");
+        out.writeInt(1);
+        out.writeUTF("GLIDER_MEMBRANE");
+        out.writeInt(0); // tools, layers, hints, creatures
+        out.writeInt(0);
+        out.writeInt(0);
+        out.writeInt(0);
+        out.writeInt(1);
+        out.writeUTF("pairs-UNIQUE");
+        out.writeUTF("n-7");
+        out.writeInt(2);
+        for (String key : List.of("p-GAS_SAILS", "n-7")) {
+            out.writeUTF(key);
+            out.writeInt(1);
+            out.writeUTF("mine");
+            out.writeUTF("Alex");
+            out.writeLong(1);
+            out.writeBoolean(false);
+        }
+        out.writeLong(8);
+        Journal j = new Journal("Alex");
+        j.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        assertEquals(List.of(Kind.GLIDER_MEMBRANE), j.artifacts());
+        assertEquals("mine", text(j, j.notes("augments-UNIQUE").getFirst()), "what they wrote there stands with the augments now");
     }
 }

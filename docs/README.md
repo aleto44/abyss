@@ -13,7 +13,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and the ideas so far |
 | | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
-| | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, hunting and fighting, and the shelters people built there (proposals; new mobs in a temporary [workshop page](game/mockups/mobs.html)) |
+| | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, hunting and fighting, and the shelters people built there (the first two layers built, the rest proposals; more in a temporary [workshop page](game/mockups/mobs.html)) |
 | | [`shelters.md`](game/shelters.md) | The nine shelters below as they were built, and the abandoned places: who left them, what became of them, what is found, how often |
 | | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
@@ -28,6 +28,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`water.md`](engine/water.md) | Sea, still water, brine and falling water, the pit's waterfalls, and the plan for water that moves |
 | | [`air.md`](engine/air.md) | The world's clock, the breath's cycle and the wind |
 | | [`light.md`](engine/light.md) | The time of day, sun and moon, lamps and lights that move, how anything asks how lit a place is |
+| | [`creatures.md`](engine/creatures.md) | What lives on the first two layers: homes, senses, moving, what is saved, adding another |
 | | [`sound.md`](engine/sound.md) | What plays when, hearing a sound by name, putting a file in a placeholder's place, how it is mixed |
 | | [`regrowth.md`](engine/regrowth.md) | Edits, the save file, and the world growing back over what was changed |
 | | [`performance.md`](engine/performance.md) | Measured numbers, what the engine refactor fixed, open performance work |

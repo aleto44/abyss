@@ -185,7 +185,6 @@ final class ViewCapture {
                 new View("book-layer", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-writing", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-striking", 0, -436, 870, 30, -14, Kind.HANDS),
-                new View("book-pairs", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-creatures", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-deep", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-behind", 0, -436, 870, 30, -14, Kind.HANDS),
@@ -254,6 +253,7 @@ final class ViewCapture {
         views.addAll(townViews());
         views.addAll(TownScenes.views());
         views.addAll(BaseScenes.views());
+        views.addAll(WildScenes.views());
         return views;
     }
 

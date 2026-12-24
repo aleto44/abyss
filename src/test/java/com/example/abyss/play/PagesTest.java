@@ -4,7 +4,6 @@ import com.example.abyss.item.Creature;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.item.Rarity;
 import com.example.abyss.play.BookPainter.Box;
 import com.example.abyss.play.BookPainter.What;
@@ -37,7 +36,7 @@ class PagesTest {
     private static Pages.Group group(String page, Rarity r, int rows, int notes) {
         List<Pages.Row> all = new ArrayList<>();
         for (int i = 0; i < rows; i++) {
-            all.add(new Pages.Row(page + i, Kind.LAMP, null, null, "Thing " + i, List.of()));
+            all.add(new Pages.Row(page + i, Kind.LAMP, null, "Thing " + i, List.of()));
         }
         List<Pages.Note> n = new ArrayList<>();
         for (int i = 0; i < notes; i++) {
@@ -102,9 +101,6 @@ class PagesTest {
             if (Journal.about(k) != null) {
                 assertTrue(BookPainter.draws(k), k.toString());
             }
-        }
-        for (Pair p : Pair.values()) {
-            assertTrue(BookPainter.draws(p), p.toString());
         }
         for (Creature c : Creature.values()) {
             assertTrue(BookPainter.draws(c), c.toString());

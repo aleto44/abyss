@@ -550,6 +550,96 @@ public final class Things {
                 s.put(egg(2.4f, 1.8f, -1.4f, 1.3f, 1.2f, 1.3f).where((x, y, z) -> y > 1.6f), glow(0x54d6b4, 0.75f));
                 yield done(s, Grip.PALM, false);
             }
+            case QUICKTHORN -> {
+                s.joint(0, 0, 0);
+                s.put(ball(0, 2.6f, 0, 2.5f), (x, y, z) -> noise(x * 0.8f, y * 0.8f, z * 0.8f) > 0.55f ? 0x6d5138 : 0x4a3626);
+                for (int i = 0; i < 26; i++) {
+                    float a = i * 2.4f;
+                    float up = 1 - 2 * (i + 0.5f) / 26;
+                    float r = (float) Math.sqrt(1 - up * up);
+                    float c = (float) Math.cos(a) * r;
+                    float n = (float) Math.sin(a) * r;
+                    if (up > -0.9f) {
+                        s.put(rod(c * 2.2f, 2.6f + up * 2.2f, n * 2.2f, c * 4, 2.6f + up * 4, n * 4, 0.5f, 0.2f), i % 4 == 0 ? 0xc9b184 : 0x8a7350);
+                    }
+                }
+                s.put(rod(0.5f, 5, 0, 1.5f, 7.4f, 0.6f, 0.5f), 0x86b04a);
+                s.put(rod(1.5f, 7.4f, 0.6f, 3, 7.6f, 0.4f, 0.5f, 0.35f), 0x9cc65a);
+                s.put(egg(3.2f, 6.9f, 0.4f, 0.9f, 0.8f, 0.6f), 0xb4d86a);
+                yield done(s, Grip.PALM, false);
+            }
+            case SKIPSTONE -> {
+                s.joint(0, 0, 0);
+                s.put(egg(0, 0.9f, 0, 3.5f, 1, 2.9f), (x, y, z) -> {
+                    double d = Math.hypot(x - 0.6, z * 1.15);
+                    return Math.abs(d - 1) < 0.28 || Math.abs(d - 2.2) < 0.26 ? glow(0x5fd0c4, 0.55f) : noise(x, y, z) > 0.6f ? 0x5d6470 : 0x474d58;
+                });
+                yield done(s, Grip.PALM, false);
+            }
+            case BONE_OF_CONTENTION -> {
+                s.joint(0, 1, 0);
+                s.put(ball(-4.2f, 1.3f, 0, 1.5f), Look.CREAM);
+                s.put(ball(-5, 1.3f, 1.1f, 1), Look.CREAM);
+                s.put(rod(-4, 1.2f, 0, 5, 1.1f, 3.4f, 1.05f, 0.75f), (x, y, z) -> x > 3 ? 0xb23b34 : x > 0.6f && noise(x, y, z) > 0.5f ? 0xd98a7a : Look.CREAM);
+                s.put(rod(-4, 1.2f, 0, 5, 1.1f, -3.4f, 1.05f, 0.75f), (x, y, z) -> x > 3 ? 0x3a62a8 : x > 0.6f && noise(x, y, z) > 0.5f ? 0x8aa4d0 : Look.CREAM);
+                yield done(s, Grip.PALM, false);
+            }
+            case SWALLOWED_THUNDER -> {
+                s.joint(0, 0, 0);
+                s.put(egg(0, 4.4f, 0, 4.4f, 4.5f, 4.4f).where((x, y, z) -> y > 0), (x, y, z) -> {
+                    float a = (float) Math.atan2(z, x);
+                    float zig = Math.abs(noise(a * 2.3f + 9, y * 0.55f, 3) - 0.5f);
+                    return zig < 0.035f ? glow(0xcfe6ff, 1) : zig < 0.075f ? glow(0x7fa8e8, 0.6f) : noise(x * 0.5f, y * 0.5f, z * 0.5f) > 0.55f ? 0x5b4a48 : 0x4a3c3d;
+                });
+                s.put(disc(0, 0, 2.9f, 8, 9.4f), 0x6b5140);
+                s.put(disc(0, 0, 3.5f, 9.2f, 10.2f), Look.LEATHER2);
+                s.put(disc(0, 0, 3.3f, 8.4f, 9), Look.ROPE);
+                for (int i = 0; i < 6; i++) {
+                    double a = i * Math.PI / 3;
+                    float c = (float) Math.cos(a);
+                    float n = (float) Math.sin(a);
+                    s.put(rod(c * 3.2f, 8.4f, n * 3.2f, c * 4.6f, 4.8f, n * 4.6f, 0.32f), Look.ROPE);
+                }
+                yield done(s, Grip.PALM, false);
+            }
+            case QUILLS -> {
+                s.joint(0, 0, 0);
+                s.put(egg(0, 1.6f, 0, 3.4f, 1.7f, 3).where((x, y, z) -> y > 0), 0x7a5a4c);
+                for (int i = 0; i < 19; i++) {
+                    float a = i * 2.4f;
+                    float r = (float) Math.sqrt(i / 19f) * 2.6f;
+                    float c = (float) Math.cos(a) * r;
+                    float n = (float) Math.sin(a) * r;
+                    float tall = 8.5f - r;
+                    s.put(rod(c, 2, n, c * 2, tall, n * 2 - 1, 0.42f, 0.2f), (x, y, z) -> y > tall - 1.8f ? 0x1f1b1d : Math.floorMod((int) Math.floor(y), 4) == 0 ? 0x4a3d38 : 0xe9dfc6);
+                }
+                yield done(s, Grip.PALM, false);
+            }
+            case CURTAIN_PELT -> {
+                s.joint(0, 0, 0);
+                s.put(rod(-6, 1.9f, 0, 6, 1.9f, 0, 1.9f), (x, y, z) -> Math.floorMod((int) Math.floor(x * 0.9f + noise(x, y, z) * 3), 5) < 2 ? 0x3f6a33 : 0x5d8a3f);
+                for (int i = 0; i < 9; i++) {
+                    float x = -5.5f + i * 1.4f;
+                    s.put(rod(x, 1.6f, 1.6f, x + 0.3f, 0.4f, 3.6f + hash(i, 3, 3) * 2, 0.6f, 0.4f), i % 3 == 0 ? 0x7fae52 : 0x4d7a38);
+                }
+                s.put(disc(0, 0, 0.4f, 0, 0.5f), 0x3f6a33);
+                s.paint(field(-1, 0, -3, -0.2f, 5, 3, (x, y, z) -> true), Look.ROPE);
+                yield done(s, Grip.ARMS, false);
+            }
+            case STUMP_FEATHER -> {
+                s.joint(0, 1.5f, 0);
+                s.put(rod(0, 0, 0, 0, 15, 0, 0.5f, 0.3f), 0xd8c8a8);
+                s.put(field(-3, 3, -0.6f, 3, 16, 0.6f, (x, y, z) -> Math.abs(x) < 2.6f * Math.sin(Math.min(1, (y - 3) / 12.5) * Math.PI * 0.86 + 0.3) - (Math.floorMod((int) Math.floor(y * 1.5f), 3) == 0 ? 0.8 : 0)),
+                        (x, y, z) -> Math.abs(x) < 0.4f ? 0xd8c8a8 : noise(x * 0.7f, y * 0.35f, 2) > 0.5f ? 0x6d5a48 : 0x40352c);
+                yield done(s, Grip.HAFT, true);
+            }
+            case PALE_SKIN -> {
+                s.joint(0, 0, 0);
+                s.put(box(-4, 0, -3, 4, 1.2f, 3), (x, y, z) -> noise(x * 0.4f, y, z * 0.4f) > 0.56f ? 0xb9a9a4 : 0xd9cdc6);
+                s.put(box(-3.6f, 1.2f, -2.8f, 3.8f, 2.2f, 2.4f), (x, y, z) -> noise(x * 0.4f + 5, y, z * 0.4f) > 0.58f ? 0xa8918e : 0xe2d7cf);
+                s.put(rod(-4.2f, 1.2f, 0.4f, 4.2f, 1.2f, 0.2f, 1.35f).where((x, y, z) -> Math.abs(z) < 0.5f), Look.ROPE);
+                yield done(s, Grip.PALM, false);
+            }
             case CANDLE -> {
                 s.joint(0, 0, 0);
                 s.put(disc(0, 0, 1.9f, 0, 0.7f), Look.BRASS);

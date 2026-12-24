@@ -120,12 +120,24 @@ Drawn under "Utility artifacts" in [`mockups/delver.html`](mockups/delver.html),
 | Open Umbrella | Nothing falling gets past it. Held in a fall, it slows you |
 | Homesick Compass | Set it down and it points to that place from then on |
 
-### Weapons and augments for fighting: proposed, not decided
+### For a fight
 
-Some artifacts are to be weapons (decided 2026-12-22). The first ideas are drawn in [`mockups/mobs.html`](mockups/mobs.html): Quickthorn, Skipping
-Stone, Long Knife, Heavy Dust, Bone of Contention, Twin Pins, Patient Hammer, Swallowed Thunder, Far Fist and The Plumb Line, and the
-augments Quills, Ram Brow and Storm Vein. None is made for one mob, and each says how loud it is.
-Two more were about light: Bottled Noon and the Dark Lantern, built since (above).
+Some artifacts are to be weapons (decided 2026-12-22). Built on 2026-12-24 (`mob/Wiles`, `play/Prey`); none is made for one creature or lies in one layer more than in another.
+
+| Artifact | How it plays | Marked |
+|---|---|---|
+| **Quickthorn** (common) | Throw it, and a thicket grows where it lands: two blocks round, for half a minute. Nothing gets through quickly, and struggling hurts. You as well | Rarity |
+| **Skipping Stone** (common) | Throw it, and it skips off whatever it meets to the next thing near by, seven times, harder each time. Everything hears it go | Rarity |
+| **Bone of Contention** (rare) | Throw it down. Whatever has teeth and sees it wants it, fights the others for it, and has no eyes for you, for 24 seconds. Goats and moths don't care | Rarity |
+| **Swallowed Thunder** (unique) | Have it out while something goes off near by: a blast, the eruption, another's thunder. It keeps that. Let it out, and it throws back all that stands before you within 15 blocks and leaves it reeling, and you a step the other way. It is heard from very far | Blue |
+| **Quills** (rare, augment) | Nothing to press: what hits you is hurt by it. They make your steps half again as loud, and rattle when you run | Blue |
+
+- **The first four are thrown or opened with the right button.** Quickthorn, stone and bone are used up; the jar is not.
+- **Two things a creature leaves help as well,** and aren't artifacts: stump feathers, tied under the boots, take the sound out of your steps for ten minutes; a pale skin, rubbed over, takes away your scent for fifteen ([`ecology.md`](ecology.md#forest-depths)).
+- **Others that were never made for it work:** the Jar of Quiet and the Dark Lantern hide you, Bottled Noon stops a stump, Half a Door is a way out, flares and torches turn some away.
+- **In the balance simulator** they are in the finds like any other; every goal still holds ([`balance.md`](balance.md)). Over 40 hours a delver owns 18 different ones instead of 14, since there are more kinds, and earns a tenth less, since the same number of finds is spread over more that is worth keeping.
+
+**Not built,** drawn in [`mockups/mobs.html`](mockups/mobs.html): Long Knife, Heavy Dust, Twin Pins, Patient Hammer, Far Fist and The Plumb Line, and the augments Ram Brow and Storm Vein.
 
 ### Augments: kept
 
@@ -162,14 +174,7 @@ Drawn at three stages under "New augments" in the mockups.
 | Hungry Pack | **Needs a new use:** it made food out of junk, and nobody eats any more. Idea: feed it junk and it grows more slots; unfed for a day, it starts on what you carry | Blue |
 | Moult | Tap the key to step out of a husk that hunters go for. A new skin takes a few minutes | Rarity |
 
-**Synergy ideas:** Spinneret + Floater Sacs (a long thread carries you on the out-breath); Boulder + Spring
-Shins (come down through a floor); Boulder + Ember Heart (stand in lava while you hold still); Bell Throat +
-Hollow Chest (the call reaches a whole cavern).
-
-**Synergies kept:** Steam Gills, Gas Sails, Smouldering Bark and Root Grip
-([`character_design.md`](character_design.md#the-first-augments)).
-**Ideas, not decided:** Swarm + Small Weather (you scatter as mist and drift on the breath);
-Hollow Chest + Passenger (it moves in, and a face looks out of the hole).
+**Two together** do nothing but look it: Steam Gills, Gas Sails, Smouldering Bark and Root Grip ([`character_design.md`](character_design.md#synergies)). Decided 2026-12-24.
 
 ### Augments: what each is found as
 

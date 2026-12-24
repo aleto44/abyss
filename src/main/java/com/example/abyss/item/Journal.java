@@ -51,7 +51,6 @@ public final class Journal {
     /** Whose book it is: that is whose hand they write in. */
     public final String owner;
     private final Set<Kind> artifacts = new LinkedHashSet<>();
-    private final Set<Pair> pairs = new LinkedHashSet<>();
     private final Set<Kind> tools = new LinkedHashSet<>();
     private final Set<Layer> layers = EnumSet.noneOf(Layer.class);
     private final Set<Hint> hints = EnumSet.noneOf(Hint.class);
@@ -73,11 +72,6 @@ public final class Journal {
     /** An artifact they know, or a tool they have held. False if it is there already, or nothing the book has an entry for. */
     public boolean met(Kind k) {
         return about(k) != null && changed((k.artifact() ? artifacts : tools).add(k));
-    }
-
-    /** Two augments that have grown together. */
-    public boolean met(Pair p) {
-        return changed(pairs.add(p));
     }
 
     public boolean been(Layer l) {
@@ -112,7 +106,6 @@ public final class Journal {
     /** Makes it an empty book again: for whoever begins one, and for pictures. */
     public void clear() {
         artifacts.clear();
-        pairs.clear();
         tools.clear();
         layers.clear();
         hints.clear();
@@ -134,15 +127,11 @@ public final class Journal {
     // ------------------------------------------------------------------ what is there
 
     public boolean empty() {
-        return artifacts.isEmpty() && pairs.isEmpty() && tools.isEmpty() && layers.isEmpty() && hints.isEmpty() && notes.isEmpty();
+        return artifacts.isEmpty() && tools.isEmpty() && layers.isEmpty() && hints.isEmpty() && notes.isEmpty();
     }
 
     public List<Kind> artifacts() {
         return List.copyOf(artifacts);
-    }
-
-    public List<Pair> pairs() {
-        return List.copyOf(pairs);
     }
 
     public List<Kind> tools() {
@@ -170,10 +159,6 @@ public final class Journal {
         return "a-" + k.name();
     }
 
-    public static String key(Pair p) {
-        return "p-" + p.name();
-    }
-
     public static String key(Hint h) {
         return "h-" + h.name();
     }
@@ -193,7 +178,6 @@ public final class Journal {
         String name = key.substring(2);
         String text = switch (key.charAt(0)) {
             case 'a' -> about(Kind.valueOf(name));
-            case 'p' -> Pair.valueOf(name).does;
             case 'h' -> Hint.valueOf(name).text;
             case 'c' -> Boolean.TRUE.equals(creatures.get(Creature.valueOf(name))) ? Creature.valueOf(name).note : "";
             default -> "";
@@ -229,7 +213,9 @@ public final class Journal {
         if (!more.isEmpty()) {
             List<Word> l = new ArrayList<>(line(key));
             l.addAll(more);
-            lines.put(key, l);
+            if (!key.startsWith("p-")) {
+                lines.put(key, l);
+            }
             changes++;
         }
     }
@@ -241,7 +227,9 @@ public final class Journal {
         if (!l.isEmpty()) {
             String key = "n-" + owner + "-" + id;
             notes.add(new Note(page, key));
-            lines.put(key, l);
+            if (!key.startsWith("p-")) {
+                lines.put(key, l);
+            }
             changes++;
         }
     }
@@ -288,7 +276,6 @@ public final class Journal {
     public boolean copy(Journal from) {
         int before = changes;
         from.artifacts.forEach(this::met);
-        from.pairs.forEach(this::met);
         from.tools.forEach(this::met);
         from.layers.forEach(this::been);
         from.hints.forEach(this::witnessed);
@@ -367,6 +354,14 @@ public final class Journal {
             case UPWARD_BUCKET -> "Poured water falls up. Swim it.";
             case BOTTLED_NOON -> "Fill it in the sun. Uncork it in the dark.";
             case DARK_LANTERN -> "Gives off dark. Nothing sees in.";
+            case QUICKTHORN -> "Thorns where it lands. Half a minute.";
+            case SKIPSTONE -> "Seven skips. Each hits harder.";
+            case BONE_OF_CONTENTION -> "They fight over it. Each falls for it once.";
+            case SWALLOWED_THUNDER -> "Swallows a blast. Gives it back. Everything hears.";
+            case QUILLS -> "What hits you gets them. Rattle when you run.";
+            case CURTAIN_PELT -> "Sells.";
+            case STUMP_FEATHER -> "Under the boots: no steps to hear.";
+            case PALE_SKIN -> "Rub it on: nothing to smell.";
             case EMBER_HEART -> "Stand more and more heat.";
             case FLOATER_SACS -> "Fall slower. Grown: hang in an updraft.";
             case GLIDER_MEMBRANE -> "Hold to glide. Out-breath: further.";
@@ -404,8 +399,7 @@ public final class Journal {
     // ------------------------------------------------------------------ keeping it
 
     public void write(DataOutputStream out) throws IOException {
-        out.writeByte(2);
-        names(out, pairs);
+        out.writeByte(3);
         names(out, artifacts);
         names(out, tools);
         names(out, layers);
@@ -444,12 +438,13 @@ public final class Journal {
     /** Reads what {@link #write} wrote. What the game has no name for any more is left out. */
     public void read(DataInputStream in) throws IOException {
         int kind = in.readByte();
-        if (kind < 1 || kind > 2) {
+        if (kind < 1 || kind > 3) {
             throw new IOException("A knowledge book of a newer kind");
         }
-        pairs.clear();
-        if (kind > 1) {
-            names(in, Pair.class, pairs);
+        if (kind == 2) { // two augments that grew together had an entry then
+            for (int n = in.readInt(); n > 0; n--) {
+                in.readUTF();
+            }
         }
         names(in, Kind.class, artifacts);
         names(in, Kind.class, tools);
@@ -465,7 +460,8 @@ public final class Journal {
         }
         notes.clear();
         for (int n = in.readInt(); n > 0; n--) {
-            notes.add(new Note(in.readUTF(), in.readUTF()));
+            String page = in.readUTF();
+            notes.add(new Note(page.startsWith("pairs-") ? "augments-" + page.substring(6) : page, in.readUTF()));
         }
         lines.clear();
         for (int n = in.readInt(); n > 0; n--) {
@@ -474,7 +470,9 @@ public final class Journal {
             for (int k = in.readInt(); k > 0; k--) {
                 l.add(new Word(in.readUTF(), in.readUTF(), in.readLong(), in.readBoolean()));
             }
-            lines.put(key, l);
+            if (!key.startsWith("p-")) {
+                lines.put(key, l);
+            }
         }
         last = in.readLong();
         changes++;

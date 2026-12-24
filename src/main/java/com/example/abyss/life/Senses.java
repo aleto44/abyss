@@ -20,7 +20,7 @@ public final class Senses {
     }
 
     /** From what share of how far one sees by day somebody is made out in that much light, by eyes that keep {@code dark} of their sight without any. */
-    static float seen(float lit, float dark) {
+    public static float seen(float lit, float dark) {
         float least = Math.max(PITCH_DARK, dark);
         return least + (1 - least) * Math.clamp(lit / PLAIN, 0f, 1f);
     }

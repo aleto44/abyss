@@ -13,4 +13,9 @@ interface Scenes {
 
     /** Whether the picture that is set up is seen from behind the player. */
     boolean behind();
+
+    /** Where whoever plays stands (x, y, z, yaw, pitch) if the picture is taken from somewhere else, by nobody; or null. */
+    default double[] films() {
+        return null;
+    }
 }

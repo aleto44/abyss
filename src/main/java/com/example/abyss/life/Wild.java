@@ -274,34 +274,10 @@ final class Wild {
         /** The same coat is the same array: the renderer keeps one row of colours for each. */
         private static final java.util.Map<int[], int[]> COATS = new java.util.IdentityHashMap<>();
 
-        /** The top of the ground nearest to a height, a step up or a few down; NaN where there is none to stand on, or it isn't loaded. */
-        private static double ground(World world, double x, double y, double z, int up, int down) {
-            int bx = (int) Math.floor(x);
-            int bz = (int) Math.floor(z);
-            int from = (int) Math.floor(y + 0.01) + up;
-            for (int by = from; by >= from - up - down; by--) {
-                int id = world.getBlock(bx, by, bz);
-                if (id == World.UNLOADED || VoxelType.isWater(id)) {
-                    return Double.NaN;
-                }
-                if (id == VoxelType.FINE.ordinal()) {
-                    for (int q = 3; q >= 0; q--) {
-                        int sub = com.example.abyss.world.voxel.FineBlocks.sub((int) Math.floor((x - bx) * 4), q, (int) Math.floor((z - bz) * 4));
-                        if (VoxelType.isSolid(world.getCube(bx, by, bz, sub))) {
-                            return by + (q + 1) / 4.0;
-                        }
-                    }
-                } else if (VoxelType.isSolid(id)) {
-                    return by == from ? Double.NaN : by + 1;
-                }
-            }
-            return Double.NaN;
-        }
-
         boolean tick(World world, float dt, double px, double py, double pz, Around a) {
             t += dt;
             if (!landed) {
-                double g = ground(world, x, y, z, 6, 14);
+                double g = Footing.ground(world, x, y, z, 6, 14);
                 if (Double.isNaN(g)) {
                     return false; // not loaded, or nothing to stand on
                 }
@@ -397,7 +373,7 @@ final class Wild {
                 double go = speed * dt * Math.max(0.15, Math.cos(turn)) * size;
                 double nx = x + Math.cos(yaw) * go;
                 double nz = z + Math.sin(yaw) * go;
-                double g = ground(world, x + Math.cos(yaw) * (go + 0.35), y, z + Math.sin(yaw) * (go + 0.35), 1, 2);
+                double g = Footing.ground(world, x + Math.cos(yaw) * (go + 0.35), y, z + Math.sin(yaw) * (go + 0.35), 1, 2);
                 if (Double.isNaN(g)) {
                     // A wall, a drop or water: some other way.
                     double b = yaw + (random.nextBoolean() ? 1.9 : -1.9);
@@ -407,7 +383,7 @@ final class Wild {
                 } else {
                     x = nx;
                     z = nz;
-                    double here = ground(world, x, y, z, 1, 2);
+                    double here = Footing.ground(world, x, y, z, 1, 2);
                     y = Double.isNaN(here) ? y : here;
                     step = (float) ((step + go / kind.stride() / (mood == Mood.FLEE ? 1.5f : 1) * 2 * Math.PI) % (2 * Math.PI));
                 }

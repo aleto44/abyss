@@ -26,6 +26,8 @@ final class PlayerSounds {
     static final float RUSHES = 8;
     private static final float RUSHES_MOST = 55;
     private static final float STROKE = 0.8f;
+    /** How far the steps of somebody are heard who goes softly, of what they would be. */
+    private static final float SOFTLY = 0.22f;
     /** How much of them is under water when they are in it, all the way under, and out again with their head. */
     private static final float WET = 0.02f;
     private static final float DIVED = 0.98f;
@@ -89,7 +91,7 @@ final class PlayerSounds {
     private void step(World world, Player p, float loud) {
         Ground g = p.submerged > 0 ? Ground.WATER : p.riding() ? Ground.WOOD : under(world, p.x, p.y, p.z);
         if (g != null) {
-            say(g.step, p, loud);
+            say(g.step, p, loud * p.gifts.tread * (p.soft ? SOFTLY : 1));
         }
     }
 

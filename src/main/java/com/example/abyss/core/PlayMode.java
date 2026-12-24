@@ -381,6 +381,9 @@ final class PlayMode {
         if (play.knowsBelow()) {
             all.put("below", bytes(play::writeBelow));
         }
+        if (play.pit() != null) {
+            all.put("pit", bytes(play::writePit));
+        }
         all.put("fallen", bytes(play::writeFallen));
         all.put("bases", bytes(play::writeWorks));
         all.put("dealings", bytes(play.dealings::write));
@@ -413,6 +416,9 @@ final class PlayMode {
             }
             if (saved.containsKey("below")) {
                 play.readBelow(new DataInputStream(new ByteArrayInputStream(saved.get("below"))));
+            }
+            if (saved.containsKey("pit") && play.pit() != null) { // one from before anything lived there has none
+                play.readPit(new DataInputStream(new ByteArrayInputStream(saved.get("pit"))));
             }
             if (saved.containsKey("fallen")) {
                 play.readFallen(new DataInputStream(new ByteArrayInputStream(saved.get("fallen"))));

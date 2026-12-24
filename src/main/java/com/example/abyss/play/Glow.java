@@ -319,6 +319,7 @@ final class Glow {
         if (far > 0) {
             float[] rgb = Numbers.shines(k);
             float f = k == Kind.GLOWCAP ? 1 : flickers(k == Kind.TORCH ? 0.13f : 0.045f, 0);
+            f *= play.dims();
             to.moving(x, y, z, rgb[0] * f, rgb[1] * f, rgb[2] * f, far, play.player);
         }
     }

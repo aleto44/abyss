@@ -7,7 +7,6 @@ import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Injuries.Part;
 import com.example.abyss.item.Injuries.State;
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.item.Remains;
 import com.example.abyss.world.World;
@@ -257,6 +256,29 @@ final class Condition {
         hurts(before);
     }
 
+    /**
+     * Something with teeth or horns.
+     *
+     * @param high   whether it goes for what is above the hips
+     * @param gentle whether nobody dies of it here, however often: it is a place to learn in
+     */
+    void struck(float steps, boolean high, boolean gentle, String words) {
+        if (away()) {
+            return;
+        }
+        String before = state();
+        Part[] where = high ? new Part[]{Part.BODY, Part.LEFT_ARM, Part.HEAD, Part.BODY, Part.RIGHT_ARM, Part.BODY} : new Part[]{Part.LEFT_LEG, Part.RIGHT_LEG, Part.BODY, Part.RIGHT_LEG};
+        Part p = where[blows++ % where.length];
+        if (gentle && p.vital() && body().of(p) == State.BROKEN) {
+            p = high ? Part.RIGHT_ARM : Part.LEFT_LEG;
+        }
+        if (body().harm(p, steps)) {
+            die(words);
+        } else {
+            hurts(before);
+        }
+    }
+
     private String state() {
         StringBuilder s = new StringBuilder();
         for (Part p : Part.values()) {
@@ -288,7 +310,6 @@ final class Condition {
         float bears = play.own.growth(Kind.EMBER_HEART, play.air.age());
         float hot = ambient(p) + lava;
         hot *= 1 - bears;
-        hot *= 1 - (1 - Numbers.BARK_THROUGH) * play.own.growth(Pair.SMOULDERING_BARK, play.air.age());
         if (Layer.forY((int) p.y) == Layer.THE_SOURCE) {
             hot = Math.max(hot, 1 / Numbers.SOURCE_KILLS * (1 - 0.8f * bears)); // out of reach, but for those who bear the most
         }
@@ -321,12 +342,11 @@ final class Condition {
             case THE_BOILER -> (0.6f + 0.4f * deep) / Numbers.BOILER_KILLS;
             default -> 0;
         };
-        float steam = 1 - (1 - Numbers.STEAM_THROUGH) * play.own.growth(Pair.STEAM_GILLS, play.air.age());
         if (l.ordinal() >= Layer.THE_DRAIN.ordinal() && play.air.push((float) p.x, (float) p.y + 0.9f, (float) p.z, blast)) {
-            hot += blast[3] / Numbers.STEAM_KILLS * steam;
+            hot += blast[3] / Numbers.STEAM_KILLS;
         }
         if (block(p, 0.4) == VoxelType.BRINE.id()) {
-            hot += 1 / Numbers.BRINE_KILLS * steam;
+            hot += 1 / Numbers.BRINE_KILLS;
         }
         return hot;
     }

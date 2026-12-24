@@ -7,7 +7,6 @@ import com.example.abyss.item.Device;
 import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.world.World;
 import java.util.ArrayList;
@@ -396,25 +395,6 @@ class PlayTest {
         run(1.2);
         use();
         assertEquals(Kind.DRESSING, play.own.hand.kind(), "nothing is broken, so nothing is wasted");
-    }
-
-    @Test
-    void twoThatHaveGrownTogetherDoMoreAndAreInTheBook() {
-        play.own.putOn(Kind.FLOATER_SACS, -1e6);
-        play.own.putOn(Kind.EMBER_HEART, -1e6);
-        run(0.5);
-        assertTrue(play.book.pairs().isEmpty());
-        assertEquals(0, player.gifts.sails + player.gifts.jets + player.gifts.rooted);
-        play.own.putOn(Kind.GLIDER_MEMBRANE, -1e6);
-        play.own.putOn(Kind.BRINE_GILLS, -1e6);
-        run(0.5);
-        assertEquals(java.util.Set.of(Pair.GAS_SAILS, Pair.STEAM_GILLS), java.util.Set.copyOf(play.book.pairs()));
-        assertTrue(player.gifts.sails > 0 && player.gifts.jets > 0);
-        assertEquals(0, player.gifts.rooted);
-        // One that has only just been put on hasn't joined up with anything yet.
-        play.own.putOn(Kind.HEARTWOOD, play.air.age());
-        run(0.5);
-        assertEquals(2, play.book.pairs().size());
     }
 
     @Test

@@ -4,7 +4,6 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.item.Rarity;
 import com.example.abyss.life.Sketch;
 
@@ -82,7 +81,7 @@ final class BookPainter {
     record Drawn(Scene scene, Pixmap pixels, List<Box> boxes, int page, int sheets, double[] caret) {
     }
 
-    private record Fonts(Font head, Font small, Font name, Font text, Font hint, Font hand, Font note, Font slip, Font sub, Font tiny) {
+    private record Fonts(Font head, Font small, Font name, Font text, Font hint, Font hand, Font note, Font slip, Font sub) {
     }
 
     private static final FontRenderContext CONTEXT = new FontRenderContext(null, true, true);
@@ -100,7 +99,7 @@ final class BookPainter {
             hand = hand.deriveFont(Font.ITALIC);
         }
         return new Fonts(serif.deriveFont(Font.ITALIC, 25f), serif.deriveFont(Font.ITALIC, 16f), serif.deriveFont(Font.BOLD, 16.5f), serif.deriveFont(14.5f), serif.deriveFont(17f),
-                hand.deriveFont(14.5f), hand.deriveFont(17f), hand.deriveFont(15f), hand.deriveFont(12f), hand.deriveFont(10.5f));
+                hand.deriveFont(14.5f), hand.deriveFont(17f), hand.deriveFont(15f), hand.deriveFont(12f));
     }
 
     static Font first(String or, String... names) {
@@ -275,8 +274,7 @@ final class BookPainter {
     private static final int[] SLIPS = {0xc9a985, 0xb9b98f, 0xcdb482, 0xd6c08d};
 
     private static boolean chosen(Scene s, Pages.Slip p) {
-        return p.id().equals(s.at) || p.id().equals(Pages.ARTIFACTS) && (Pages.UTILITY.equals(s.at) || Pages.AUGMENTS.equals(s.at) || Pages.PAIRS.equals(s.at) || Pages.LIGHTS.equals(s.at))
-                || p.id().equals(Pages.AUGMENTS) && Pages.PAIRS.equals(s.at);
+        return p.id().equals(s.at) || p.id().equals(Pages.ARTIFACTS) && (Pages.UTILITY.equals(s.at) || Pages.AUGMENTS.equals(s.at) || Pages.LIGHTS.equals(s.at));
     }
 
     /** Where a slip is: x, y, width, height. Each is stuck to the page's edge. */
@@ -286,17 +284,17 @@ final class BookPainter {
         for (Pages.Slip p : s.slips) {
             boolean on = chosen(s, p);
             Font f = font(p);
-            double h = p.size() == 0 ? 37 : p.size() == 1 ? 23 : 18;
+            double h = p.small() ? 23 : 37;
             double wide = f.getStringBounds(p.label(), CONTEXT).getWidth();
-            double pad = p.size() == 0 ? 13 : p.size() == 1 ? 9 : 6;
+            double pad = p.small() ? 9 : 13;
             out.add(new double[]{LEFT + 2 * PAGE + 1, y, (on ? 26 : 16) + wide + pad, h, on ? 26 : 16});
-            y += p.size() == 0 ? h - 0.5 : h + 2;
+            y += p.small() ? h + 2 : h - 0.5;
         }
         return out;
     }
 
     private Font font(Pages.Slip p) {
-        return p.size() == 0 ? fonts.slip : p.size() == 1 ? fonts.sub : fonts.tiny;
+        return p.small() ? fonts.sub : fonts.slip;
     }
 
     private void slips(Graphics2D g, Scene s, boolean on) {
@@ -311,24 +309,24 @@ final class BookPainter {
             double x = on ? at[0] - 5 : at[0] - 6;
             double r = at[0] + at[2];
             double bottom = at[1] + at[3];
-            double lean = p.size() > 0 ? 0 : (i * 7 % 5 - 2) * 0.35;
-            int c = on ? SHEET : p.size() > 0 ? 0xd3b591 : SLIPS[i % SLIPS.length];
+            double lean = p.small() ? 0 : (i * 7 % 5 - 2) * 0.35;
+            int c = on ? SHEET : p.small() ? 0xd3b591 : SLIPS[i % SLIPS.length];
             AffineTransform was = g.getTransform();
             g.rotate(Math.toRadians(lean), at[0], at[1] + at[3] / 2);
             g.setColor(new Color(0, 0, 0, 60));
-            g.fill(shape(x + 2, at[1] + 2.5, r + 1.5, bottom + 2.5, p.size()));
+            g.fill(shape(x + 2, at[1] + 2.5, r + 1.5, bottom + 2.5, p.small()));
             g.setColor(new Color(c));
-            g.fill(shape(x, at[1], r, bottom, p.size()));
+            g.fill(shape(x, at[1], r, bottom, p.small()));
             if (!on) {
                 g.setPaint(new GradientPaint((float) at[0] + 4, 0, new Color(0, 0, 0, 90), (float) at[0] + 13, 0, new Color(0, 0, 0, 0)));
-                g.fill(shape(x, at[1], r, bottom, p.size()));
+                g.fill(shape(x, at[1], r, bottom, p.small()));
             }
             g.setTransform(was);
         }
     }
 
-    private static Path2D shape(double x, double y, double r, double b, int size) {
-        double c = size == 0 ? 9 : 5;
+    private static Path2D shape(double x, double y, double r, double b, boolean small) {
+        double c = small ? 5 : 9;
         Path2D p = new Path2D.Double();
         p.moveTo(x, y);
         p.lineTo(r - c, y);
@@ -347,11 +345,11 @@ final class BookPainter {
             double[] at = places.get(i);
             Font f = font(p);
             boolean on = chosen(s, p);
-            g.setFont(on && p.size() > 0 ? f.deriveFont(Font.BOLD) : f);
+            g.setFont(on && p.small() ? f.deriveFont(Font.BOLD) : f);
             g.setColor(new Color(INK));
             float y = (float) (at[1] + at[3] / 2 + f.getSize2D() * 0.36);
             g.drawString(p.label(), (float) (at[0] + at[4]), y);
-            if (on && p.size() == 0) {
+            if (on && !p.small()) {
                 g.setStroke(new BasicStroke(1.4f));
                 g.draw(new Line2D.Double(at[0] + at[4], y + 5, at[0] + at[2] - 13, y + 4.4));
             }
@@ -448,7 +446,7 @@ final class BookPainter {
     }
 
     private static double wide(Pages.Row r) {
-        return r.light() != null ? 74 : r.hint() ? 0 : r.creature() != null ? 126 : r.with() != null ? 158 : 92;
+        return r.light() != null ? 74 : r.hint() ? 0 : r.creature() != null ? 126 : 92;
     }
 
     private Flow flow(Pages.Row r, Scene s) {
@@ -457,7 +455,7 @@ final class BookPainter {
 
     private double high(Pages.Row r, Scene s) {
         int lines = flow(r, s).lines;
-        return r.light() != null ? Math.max(62, lines * 23 + 12) : r.hint() ? lines * 23 + 9 : r.creature() != null ? Math.max(92, 34 + lines * 20) : r.with() != null ? Math.max(80, 52 + lines * 19) : Math.max(58, 32 + lines * 19);
+        return r.light() != null ? Math.max(62, lines * 23 + 12) : r.hint() ? lines * 23 + 9 : r.creature() != null ? Math.max(92, 34 + lines * 20) : Math.max(58, 32 + lines * 19);
     }
 
     private void row(Graphics2D g, Scene s, Pages.Row r, double x, double y, double high) {
@@ -471,13 +469,12 @@ final class BookPainter {
             box(What.LINE, r.key(), 0, x + in, y, INNER - in, high);
             return;
         }
-        boolean two = r.with() != null;
-        double w = r.creature() != null ? 112 : two ? 144 : 78;
-        double h = r.creature() != null ? 84 : two ? 66 : 52;
+        double w = r.creature() != null ? 112 : 78;
+        double h = r.creature() != null ? 84 : 52;
         AffineTransform was = g.getTransform();
         int pw = (int) Math.round(w * k);
         int ph = (int) Math.round(h * k);
-        int[] ink = sketches.computeIfAbsent(r.key(), q -> two ? Sketch.of(r.kind(), r.with(), pw, ph) : r.kind() != null ? Sketch.of(r.kind(), pw, ph) : Sketch.of(r.creature(), pw, ph));
+        int[] ink = sketches.computeIfAbsent(r.key(), q -> r.kind() != null ? Sketch.of(r.kind(), pw, ph) : Sketch.of(r.creature(), pw, ph));
         BufferedImage im = new BufferedImage(pw, ph, BufferedImage.TYPE_INT_ARGB);
         im.setRGB(0, 0, pw, ph, ink, 0, pw);
         g.setTransform(new AffineTransform());
@@ -486,17 +483,11 @@ final class BookPainter {
         double text = x + wide(r);
         double lines = r.words().isEmpty() && !r.key().equals(s.pen) ? 0 : f.lines;
         double step = r.creature() != null ? 20 : 19;
-        double under = two ? 18 : 0;
-        double top = y + (high - 19 - under - lines * step) / 2;
+        double top = y + (high - 19 - lines * step) / 2;
         g.setFont(fonts.name);
         g.setColor(new Color(INK));
         g.drawString(r.name(), (float) text, (float) top + 14);
-        if (two) {
-            g.setFont(fonts.small.deriveFont(13.5f));
-            g.setColor(alpha(INK, 0.72));
-            g.drawString(r.kind().label + " + " + r.with().label, (float) text, (float) top + 32);
-        }
-        words(g, s, f, r.key(), r.words(), text, top + 14 + under + step, step);
+        words(g, s, f, r.key(), r.words(), text, top + 14 + step, step);
         box(What.LINE, r.key(), 0, text, y, INNER - wide(r), high);
     }
 
@@ -653,10 +644,6 @@ final class BookPainter {
     /** What an entry's drawing is of, for tests. */
     static boolean draws(Kind k) {
         return Arrays.stream(Sketch.of(k, 78, 52)).anyMatch(c -> c >>> 24 > 60);
-    }
-
-    static boolean draws(Pair p) {
-        return Arrays.stream(Sketch.of(p.a, p.b, 144, 66)).anyMatch(i -> i >>> 24 > 60);
     }
 
     static boolean draws(Creature c) {

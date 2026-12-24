@@ -339,11 +339,6 @@ public final class Belongings {
         return since == null ? 0 : (float) Math.clamp(0.12 + 0.88 * (age - since) / (Numbers.GROWS_DAYS * 1200), 0, 1);
     }
 
-    /** How far two of them have grown together, from 0 to 1. */
-    public float growth(Pair p, double age) {
-        return Pair.joined(growth(p.a, age), growth(p.b, age));
-    }
-
     // ------------------------------------------------------------------ what they know
 
     public boolean knows(Kind k) {

@@ -866,6 +866,25 @@ in `worldsRun`, 4.3 to 5.8 s with 3 to each side.
 
 Going in and out of worlds (`worldsRun`, seeds 42 and 7, then 42 again) held 0.6 GB of heap in the first world and 0.9 to 1.0 in the others, and nothing once all were left.
 
+### Creatures below (2026-12-24)
+
+`--hidden --flythrough=wild` on the desktop: a ledge with whole homes set round one, next to the same place with none. Hidden, so only to be held against each other. Two runs, ms a frame:
+
+| Scene | Creatures within 30 blocks | The main thread works | 1 in 100 | A frame |
+|---|---|---|---|---|
+| `wild-forest-empty`, at night | 0 | 1.25, 1.23 | 1.94, 1.93 | 2.92, 3.00 |
+| `wild-forest`, at night | 42 (counted in the second run) | 1.76, 1.73 | 2.85, 2.88 | 3.86, 3.93 |
+| `wild-edge`, by day | 28 (the same) | 1.51, 1.37 | 2.39, 2.17 | 2.98, 2.91 |
+
+So 42 of them cost the main thread **0.5 ms**, and a frame 0.9: drawing them 0.14, their shadows 0.06, play and sound 0.05, the rest spread thin. That is more than a small fraction of a millisecond, but it is a crowd that doesn't come about:
+in twelve simulated walks along ledges (three seeds, 90 s each) at most 18 were within 30 blocks, and at most 78 within the 150 where they are kept. By share, 18 would cost about 0.2 ms; that wasn't timed. `wild-edge` has no empty twin, so its cost isn't known.
+
+The scenes `edge` and `forest` took as long as in `ffeaf03` (1.28 and 1.12 ms of work, a run each). That says only that the machinery costs nothing by itself: `forest` has no creature about, and `edge` 11, none within 30 blocks.
+
+The first frame of a kind took 10.8 ms of play while its shape was being made. All ten and the thorns are made on a thread of their own now (`Pit.shapes`). The worst frame's play is 4.6 ms since, and it was 4.5 in `edge` before there were creatures.
+
+Rules this went by: homes are looked for once a second, not every tick; nobody is there who isn't within 150 blocks of a player; lines of sight are the dearest thing asked, so they come last in a condition.
+
 ## Open work
 
 - **The start**: planning the town (16–19 s of processor time) and making its people (20 s) are done anew each time, with the

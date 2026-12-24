@@ -115,6 +115,13 @@ public enum Sound {
     SHUTTER(event(0.18, 0.28f, 10), all(ring(0.018, 1900, 2700), hit(420, 900, 2600, 0.3f, 0.012))),
     NOON_OPENS(event(1.4, 0.45f, 24), all(hit(300, 300, 1200, 0.3f, 0.02), s -> s.fade(s.tone(784), 0.5, 0.5), s -> s.fade(s.tone(1175), 0.7, 0.4))),
     DARK_FALLS(event(1.2, 0.45f, 18), all(s -> s.fade(s.noise(60, 260), 0.35, 0.4), s -> s.fade(s.tone(58), 0.3, 0.5))),
+    THORNS_GROW(event(1.1, 0.60f, 40), all(bursts(22, 700, 3000, 0.02, 0.8f), turning(7, 180, 1.2, 250, 1100, 0.3f))),
+    THORNS_TEAR(event(0.4, 0.40f, 24), all(bursts(9, 700, 2400, 0.03, 0.8f), s -> Synth.scaled(s.fade(s.noise(400, 1800), 0.05, 0.12), 0.6f))),
+    STONE_SKIPS(event(0.3, 0.75f, 46), all(ring(0.05, 1240, 2010), hit(480, 900, 3200, 0.5f, 0.02))),
+    THUNDER_IN(event(1.2, 0.60f, 30), all(s -> s.fade(s.noise(50, 420), 0.9, 0.08), s -> s.fade(s.tone(49), 0.8, 0.15))),
+    THUNDER(event(2.6, 1, 260), all(hit(44, 50, 900, 1, 0.5), s -> s.fade(s.noise(40, 260), 0.02, 0.9), s -> Synth.scaled(s.fade(s.noise(1200, 5200), 0.005, 0.09), 0.7f))),
+    /** Quills, on somebody who runs. */
+    RATTLE(event(0.34, 0.30f, 26), all(bursts(12, 1100, 2900, 0.016, 0.6f), s -> Synth.scaled(s.fade(s.noise(900, 2400), 0.05, 0.1), 0.6f))),
     LIE_DOWN(event(0.7, 0.30f, 10), s -> s.fade(s.noise(300, 1500), 0.14, 0.2)),
     // ---- The delvers' house: a helmet put on, seen to and let go of; a drop of blood; a name cut into stone.
     HELMET_ON(event(0.9, 0.55f, 14), all(s -> s.fade(s.noise(140, 900), 0.16, 0.12), hit(130, 260, 1500, 0.5f, 0.06))),
@@ -151,7 +158,51 @@ public enum Sound {
     ROPEWAY(from(0.35f, 4, 70), all(air(400, 1300, 0.15f, 0.5), turning(3, 330, 1.05, 400, 1200, 0.2f))),
     LIFT(from(0.45f, 4, 80), all(air(150, 600, 0.2f, 0.5), turning(1.25, 150, 1.2, 200, 900, 0.3f))),
     LIFT_STOP(event(0.6, 0.55f, 70), all(hit(75, 120, 700, 0.6f, 0.09), notes(2, 300, 340, 1.1, 0.2, 0.3f))),
-    CAPSTAN(from(0.45f, 4, 60), all(turning(4, 520, 0.8, 600, 1600, 0.3f), hum(0.12f, 92)));
+    CAPSTAN(from(0.45f, 4, 60), all(turning(4, 520, 0.8, 600, 1600, 0.3f), hum(0.12f, 92))),
+
+    // ---- What lives on the ledges and in the forest below ({@code mob/}): from the first of these to the last nothing there minds any of them itself.
+    // The harmless are high and dry, what weighs something is low, and what hunts is wet, or slow, or wood.
+    GOAT_BLEAT(event(0.7, 0.45f, 60), all(s -> s.fade(shaken(s, 520, 19, 0.35f), 0.04, 0.22), s -> Synth.scaled(s.fade(shaken(s, 1040, 19, 0.35f), 0.04, 0.16), 0.4f))),
+    GOAT_SNORT(event(0.35, 0.45f, 24), s -> s.fade(s.noise(500, 1900), 0.01, 0.07)),
+    GOAT_STEP(event(0.12, 0.30f, 26), hit(520, 900, 3200, 0.5f, 0.014)),
+    TERN_SCREAM(event(0.45, 0.40f, 70), all(s -> s.fade(shaken(s, 1750, 31, 0.6f), 0.02, 0.13), s -> Synth.scaled(s.fade(s.noise(1400, 2800), 0.02, 0.1), 0.4f))),
+    TERN_DIVE(event(0.6, 0.40f, 24), s -> s.fade(s.noise(700, 2300), 0.35, 0.08)),
+    TERN_CLACK(event(0.15, 0.50f, 24), all(hit(900, 1200, 3600, 0.5f, 0.012), ring(0.02, 1500, 2300))),
+    SNUFFER_GURGLE(event(1.2, 0.55f, 44), all(notes(16, 90, 210, 1.7, 0.09, 0.9f), s -> s.fade(s.noise(80, 420), 0.4, 0.4))),
+    SNUFFER_STEP(event(0.3, 0.32f, 28), all(hit(95, 200, 900, 0.7f, 0.05), s -> Synth.scaled(s.fade(s.noise(900, 2600), 0.08, 0.05), 0.35f))),
+    SNUFFER_GULP(event(0.8, 0.80f, 36), all(hit(70, 90, 500, 0.6f, 0.12), notes(3, 130, 260, 0.6, 0.14, 1))),
+    SNUFFER_COUGH(event(0.6, 0.65f, 40), all(hit(120, 200, 1500, 1, 0.09), notes(6, 160, 420, 1.4, 0.05, 0.6f))),
+    CRAB_CLATTER(event(0.45, 0.35f, 26), all(bursts(12, 1100, 2900, 0.02, 0.7f), bursts(7, 260, 900, 0.045, 0.7f), s -> Synth.scaled(s.fade(s.noise(300, 1500), 0.05, 0.16), 0.45f))),
+    CRAB_PINCH(event(0.16, 0.60f, 20), all(hit(700, 1200, 4200, 0.7f, 0.014), hit(240, 300, 900, 0.3f, 0.03))),
+    OX_LOW(event(2.2, 0.75f, 110), all(s -> s.fade(shaken(s, 78, 5, 0.12f), 0.35, 0.7), s -> Synth.scaled(s.fade(shaken(s, 156, 5, 0.12f), 0.3, 0.5), 0.5f), s -> Synth.scaled(s.fade(s.noise(90, 400), 0.3, 0.6), 0.3f))),
+    OX_SNORT(event(0.9, 0.85f, 50), all(s -> s.fade(s.noise(160, 1100), 0.05, 0.22), hit(60, 80, 300, 0.4f, 0.1))),
+    OX_STEP(event(0.4, 0.50f, 40), hit(46, 60, 320, 0.6f, 0.09)),
+    MOTH_WINGS(event(0.5, 0.18f, 9), all(bursts(18, 500, 1700, 0.022, 0.5f), s -> Synth.scaled(s.fade(s.noise(300, 1300), 0.12, 0.16), 0.6f))),
+    CAT_CREAK(event(0.8, 0.50f, 24), turning(9, 260, 1.3, 400, 1300, 0.3f)),
+    CAT_GROWL(event(1.5, 0.55f, 30), s -> s.fade(shaken(s, 82, 27, 0.8f), 0.3, 0.45)),
+    CAT_YOWL(event(0.8, 0.65f, 60), all(s -> s.fade(shaken(s, 420, 9, 0.3f), 0.06, 0.2), s -> Synth.scaled(s.fade(s.noise(700, 2600), 0.03, 0.18), 0.5f))),
+    STUMP_CREAK(event(1.3, 0.45f, 34), turning(5, 140, 0.8, 180, 700, 0.35f)),
+    STUMP_BREATH(event(1.5, 0.60f, 16), all(s -> s.fade(s.noise(60, 380), 0.6, 0.35), s -> Synth.scaled(s.fade(s.tone(54), 0.6, 0.3), 0.5f))),
+    STUMP_BITE(event(0.4, 0.95f, 44), all(hit(110, 150, 1400, 0.8f, 0.05), hit(300, 500, 2000, 0.4f, 0.02))),
+    FOLLOWER_SNIFF(event(1.1, 0.50f, 42), s -> {
+        float[] out = s.silence();
+        float[] air = s.noise(700, 2600);
+        // Three short ones in, wet, and a long one out.
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double in = t < 0.54 ? Math.pow(Math.max(0, Math.sin(t / 0.18 * Math.PI)), 2) * (0.5 + t) : 0.45 * Math.exp(-(t - 0.6) * 5) * Math.min(1, Math.max(0, (t - 0.56) * 14));
+            out[i] = (float) (air[i] * in);
+        }
+        return out;
+    }),
+    FOLLOWER_CLICK(event(0.1, 0.24f, 26), hit(1300, 1500, 4200, 0.4f, 0.008)),
+    FOLLOWER_HISS(event(0.9, 0.80f, 44), all(s -> s.fade(s.noise(1400, 4800), 0.08, 0.3), s -> Synth.scaled(s.fade(shaken(s, 190, 23, 0.7f), 0.06, 0.3), 0.7f))),
+    /** Far off, and only when it has found where somebody walked. */
+    FOLLOWER_CALL(event(3, 0.60f, 240), all(s -> s.fade(shaken(s, 233, 3.1, 0.25f), 0.9, 0.9), s -> Synth.scaled(s.fade(shaken(s, 247, 2.7, 0.25f), 1.1, 0.8), 0.6f))),
+    FOLLOWER_EATS(event(0.8, 0.45f, 26), all(bursts(8, 200, 1400, 0.05, 0.9f), notes(4, 120, 240, 1.3, 0.08, 0.6f))),
+    GLIM_SHUTS(event(0.12, 0.25f, 14), hit(1900, 2200, 4200, 0.3f, 0.01)),
+    HURT_SMALL(event(0.4, 0.45f, 30), s -> s.fade(shaken(s, 640, 24, 0.5f), 0.02, 0.1)),
+    THUD(event(0.6, 0.70f, 60), hit(52, 70, 700, 0.8f, 0.12));
 
     /** Whether it goes on for ever once it is started, until nothing keeps it. */
     final boolean loops;
@@ -177,6 +228,19 @@ public enum Sound {
         fade = as.loops ? as.far > 0 ? 0.7f : 1.6f : 0;
         secs = as.secs;
         this.recipe = recipe;
+    }
+
+    /** A tone with overtones that trembles so many times a second: a throat. */
+    private static float[] shaken(Synth s, double hertz, double times, float how) {
+        float[] out = s.silence();
+        double phase = 0;
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) Synth.RATE;
+            double w = Math.sin(2 * Math.PI * times * t);
+            phase += 2 * Math.PI * hertz * (1 + how * 0.09 * w) / Synth.RATE;
+            out[i] = (float) ((Math.sin(phase) + 0.5 * Math.sin(2 * phase) + 0.33 * Math.sin(3 * phase) + 0.2 * Math.sin(5 * phase)) * 0.55 * (1 - how * 0.5 + how * 0.5 * w));
+        }
+        return out;
     }
 
     private record Shape(boolean loops, double secs, float level, float near, float far) {

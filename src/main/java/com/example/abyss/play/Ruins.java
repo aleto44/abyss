@@ -54,6 +54,11 @@ final class Ruins {
     private List<Place> places = List.of();
     private List<Finds.Find> lying = List.of();
 
+    /** Whether a block is part of a shelter that people keep up. */
+    boolean keeps(double x, double y, double z) {
+        return below.near.keeps((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+    }
+
     Ruins(Play play, Below below) {
         this.play = play;
         this.below = below;

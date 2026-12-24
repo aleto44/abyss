@@ -4,7 +4,6 @@ import com.example.abyss.item.Creature;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.item.Rarity;
 import com.example.abyss.world.gen.Layer;
 
@@ -18,12 +17,12 @@ import java.util.List;
  */
 final class Pages {
 
-    /** A section's paper slip. {@code size} is 0 for a big one, 1 for a small and 2 for a tiny one. */
-    record Slip(String id, String label, int size) {
+    /** A section's paper slip. Those of the artifacts have small ones under theirs. */
+    record Slip(String id, String label, boolean small) {
     }
 
-    /** An entry: an artifact or a tool, two that have grown together ({@code with} is the other one), a creature, or something about a layer or a light. */
-    record Row(String key, Kind kind, Kind with, Creature creature, String name, List<Journal.Word> words) {
+    /** An entry: an artifact or a tool, a creature, or something about a layer or a light. */
+    record Row(String key, Kind kind, Creature creature, String name, List<Journal.Word> words) {
         boolean hint() {
             return kind == null && creature == null;
         }
@@ -67,7 +66,7 @@ final class Pages {
 
     private static final int UNDER = 3;
     private static final int NOTES = 9;
-    static final String ARTIFACTS = "artifacts", UTILITY = "utility", AUGMENTS = "augments", PAIRS = "pairs", TOOLS = "tools", LIGHTS = Journal.LIGHTS, TOWN = Journal.TOWN;
+    static final String ARTIFACTS = "artifacts", UTILITY = "utility", AUGMENTS = "augments", TOOLS = "tools", LIGHTS = Journal.LIGHTS, TOWN = Journal.TOWN;
 
     private Pages() {
     }
@@ -79,29 +78,26 @@ final class Pages {
         List<Slip> out = new ArrayList<>();
         List<Kind> all = j.artifacts();
         boolean lights = !j.lights().isEmpty();
-        if (!all.isEmpty() || !j.pairs().isEmpty() || lights) {
-            out.add(new Slip(ARTIFACTS, "Artifacts", 0));
+        if (!all.isEmpty() || lights) {
+            out.add(new Slip(ARTIFACTS, "Artifacts", false));
         }
         if (all.stream().anyMatch(k -> k.sort == Kind.Sort.UTILITY)) {
-            out.add(new Slip(UTILITY, "Utility", 1));
+            out.add(new Slip(UTILITY, "Utility", true));
         }
         if (all.stream().anyMatch(k -> k.sort == Kind.Sort.AUGMENT)) {
-            out.add(new Slip(AUGMENTS, "Augments", 1));
-        }
-        if (!j.pairs().isEmpty()) {
-            out.add(new Slip(PAIRS, "Pairs", 2));
+            out.add(new Slip(AUGMENTS, "Augments", true));
         }
         if (lights) {
-            out.add(new Slip(LIGHTS, "Their light", 1));
+            out.add(new Slip(LIGHTS, "Their light", true));
         }
         if (!j.tools().isEmpty()) {
-            out.add(new Slip(TOOLS, "Tools", 0));
+            out.add(new Slip(TOOLS, "Tools", false));
         }
         if (!j.notes(TOWN).isEmpty()) {
-            out.add(new Slip(TOWN, "The town", 0));
+            out.add(new Slip(TOWN, "The town", false));
         }
         for (Layer l : j.layers()) {
-            out.add(new Slip(l.name(), l.displayName(), 0));
+            out.add(new Slip(l.name(), l.displayName(), false));
         }
         return out;
     }
@@ -136,21 +132,13 @@ final class Pages {
                     }
                 }
             }
-            case PAIRS -> {
-                for (Rarity r : Rarity.values()) {
-                    List<Row> rows = j.pairs().stream().filter(p -> p.rarity == r).map(p -> new Row(Journal.key(p), p.a, p.b, null, p.label, j.line(Journal.key(p)))).toList();
-                    if (!rows.isEmpty()) {
-                        out.add(group(j, at + "-" + r.name(), (r == Rarity.UNIQUE ? "Epic" : r == Rarity.RARE ? "Rare" : r == Rarity.COMMON ? "Common" : "Legendary") + " pairs", r, 5, 4, rows));
-                    }
-                }
-            }
             case TOOLS -> out.add(group(j, TOOLS, "Tools", null, 7, 5, j.tools().stream().map(k -> row(j, k)).toList()));
             case LIGHTS -> out.add(group(j, LIGHTS, "The light about artifacts", null, 7, 5, hints(j, j.lights())));
             case TOWN -> out.add(group(j, TOWN, "The town", null, 7, 5, List.of()));
             default -> {
                 Layer l = Layer.valueOf(at);
                 out.add(group(j, at, l.displayName(), null, 10, 7, hints(j, j.hints(l))));
-                List<Row> seen = j.creatures(l).stream().map(c -> new Row(Journal.key(c), null, null, c, c.label, j.line(Journal.key(c)))).toList();
+                List<Row> seen = j.creatures(l).stream().map(c -> new Row(Journal.key(c), null, c, c.label, j.line(Journal.key(c)))).toList();
                 if (!seen.isEmpty()) {
                     out.add(group(j, at + "-c", "Creatures", null, 5, 4, seen));
                 }
@@ -160,11 +148,11 @@ final class Pages {
     }
 
     private static List<Row> hints(Journal j, List<Hint> of) {
-        return of.stream().map(h -> new Row(Journal.key(h), null, null, null, "", j.line(Journal.key(h)))).toList();
+        return of.stream().map(h -> new Row(Journal.key(h), null, null, "", j.line(Journal.key(h)))).toList();
     }
 
     private static Row row(Journal j, Kind k) {
-        return new Row(Journal.key(k), k, null, null, k.label, j.line(Journal.key(k)));
+        return new Row(Journal.key(k), k, null, k.label, j.line(Journal.key(k)));
     }
 
     private static Group group(Journal j, String page, String head, Rarity r, int full, int last, List<Row> rows) {

@@ -53,7 +53,9 @@ final class Drawn {
     /** The side it shows best. */
     static float yaw(Creature c) {
         return switch (c) {
-            case STAIRGOAT -> 0.9f;
+            case CLIFF_TERN, LAMPMOTH -> 0.6f;
+            case SNUFFER, PACKWEARER, FOLLOWER -> 0.65f;
+            case STUMP -> 0.35f;
             case MOSS_OX, LISTENER, LEAFWHALE -> 0.75f;
             case CURTAIN_CAT, LIMPET, SEAMSNAKE, UNDERSWINGER -> 0.35f;
             case ISLEHOPPER -> 1f;
@@ -76,7 +78,7 @@ final class Drawn {
             case CURTAIN_CAT, UNDERSWINGER -> 0.1f;
             case ISLEHOPPER, SEAMSNAKE -> 0.12f;
             case LIMPET, FLOATER, LISTENER, LEAFWHALE -> 0.25f;
-            case GLIDER -> 0.75f;
+            case GLIDER, CLIFF_TERN, LAMPMOTH -> 0.75f;
             case NET_SPINNER -> 0.62f;
             case FALSE_SHELF, LOGBACK -> 0.4f;
             case PODFALL -> 0.05f;

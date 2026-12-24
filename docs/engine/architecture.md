@@ -145,6 +145,7 @@ com.example.abyss
 ├── light/                   Lights: every light that isn't the sky's, for drawing and for asking (light.md)
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
 │                            to them (Folk); Below (what moves in the shelters, and those who died below); see below
+├── mob/                     what lives on the ledges below: Pit runs it (creatures.md)
 ├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
 │                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds; see sound.md
 ├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
@@ -560,7 +561,7 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   so a book in the hand of somebody dead stays in their hand.
 - **The shelf** knows nothing of files: `Shelf` says what was chosen to a `Keeper`, which is `Start`. It is drawn with the figures and paper of the game on a stage of its own (`render/Tableau`), without a world behind it. While somebody looks at a book, `Start` works its island and town out on other threads, so
   that most of the wait is over when they go in.
-- **Creatures that aren't in the world yet** are drawn from `resources/creatures/*.vox` (`life/Drawn`): cube grids taken from the mock-up, only ever sketched for the book.
+- **Creatures of the first two layers** are drawn from their own figures (`mob/`). **Those that aren't in the world yet** are drawn from `resources/creatures/*.vox` (`life/Drawn`): cube grids taken from the mock-up, only ever sketched for the book.
 - **What goes into the book** is noticed by `play/Witness`, six times a second, from what is there anyway: the air, the heat, `Regrowth`'s listener, the animals of `Life.beasts`. Nothing in the game asks the book anything.
 - **Being hurt.** `Injuries` is what is hurt and what that does, with no clock. `Condition` ticks what hurts: falls (from `Player.landed`), `Debris.strikes`, heat, air, rest, and the way from dying to standing up again
   (`ALIVE`, `DYING`, `CHOOSING`, `MAKING`, `STEPPING`; `GONE` for whoever nothing makes again). Speeds, jumps and climbing are read from `Injuries` by `Gifts`. While dead the camera is third person whatever the player chose (`Play.outside`).
@@ -673,7 +674,7 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   of its cubes.
   Unloaded chunks count as solid, and the body freezes while its surrounding chunks are
   missing, so the player never falls out of the world while terrain streams in.
-- Modes: walking (gravity, jump 8.6, about 1.2 blocks), flying (no gravity; Space up, Ctrl down)
+- Modes: walking (gravity, jump 8.6, about 1.2 blocks; Ctrl goes softly), flying (no gravity; Space up, Ctrl down)
   and noclip (N, flying through blocks). A double tap of Space (`DoubleTap`, within 0.3 s) switches
   between flying and walking, and walking turns noclip off, so gravity and collision both apply;
   F also toggles flying. The game starts flying. The mouse wheel sets the flying speed while flying or in noclip, a

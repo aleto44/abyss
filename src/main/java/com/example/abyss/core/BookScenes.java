@@ -4,7 +4,6 @@ import com.example.abyss.item.Creature;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.play.Play;
 import com.example.abyss.play.Reading;
 import com.example.abyss.world.gen.Layer;
@@ -50,15 +49,12 @@ final class BookScenes {
             friend.write(Journal.key(Hint.EDGE_GROWS), "Took my door in two days.");
             b.copy(friend);
         }
-        if (List.of("many", "rare", "writing", "pairs", "creatures", "deep").contains(what)) {
+        if (List.of("many", "rare", "writing", "creatures", "deep").contains(what)) {
             for (Kind k : Kind.values()) {
                 b.met(k);
             }
             for (Hint h : Hint.values()) {
                 b.witnessed(h);
-            }
-            for (Pair p : Pair.values()) {
-                b.met(p);
             }
             b.copy(play.master);
             b.note("utility-COMMON", "Sell the second one to the man at the port, not to the hall.");
@@ -72,7 +68,6 @@ final class BookScenes {
                 at = "augments";
                 page = 1;
             }
-            case "pairs" -> at = "pairs";
             case "creatures" -> at = "HANGING_GARDENS";
             case "deep" -> at = "OCEANIA";
             case "writing" -> at = "THE_DRAIN";
@@ -109,8 +104,7 @@ final class BookScenes {
             case 140 -> drag(hands, falls, 0, 2);
             case 175 -> click(hands, "WORD", Journal.key(Hint.EDGE_GROWS), 1);
             case 260 -> r.done();
-            case 285 -> click(hands, "SLIP", "pairs", 0);
-            case 330 -> click(hands, "SLIP", "augments", 0);
+            case 300 -> click(hands, "SLIP", "augments", 0);
             case 365 -> click(hands, "FLAG", null, 1);
             case 410 -> play.read();
             default -> {

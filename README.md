@@ -21,7 +21,7 @@ machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa instal
 
 The game opens with a shelf of books, one for each world: click one to open it, or the empty one to begin a new one. In a world, Esc lets go of the mouse and Esc again puts the world back on the shelf.
 
-Controls: WASD move · Space jump / fly up / swim up · Ctrl fly down / dive · Shift sprint · Space twice or F fly / walk · wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
+Controls: WASD move · Space jump / fly up / swim up · Ctrl go softly / fly down / dive · Shift sprint · Space twice or F fly / walk · wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
 Home back to the delvers' house · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
 Enter or / console · Esc release mouse, and again: leave the world
 

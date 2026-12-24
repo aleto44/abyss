@@ -2,6 +2,9 @@ package com.example.abyss.core;
 
 import com.example.abyss.build.Work;
 import com.example.abyss.entity.Player;
+import com.example.abyss.life.Footing;
+import com.example.abyss.mob.Pit;
+import com.example.abyss.sound.Noises;
 import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.play.Play;
 import com.example.abyss.world.gen.island.Lift;
@@ -119,12 +122,16 @@ final class BenchmarkScenes {
         put("start", Start::new);
 
         GROUPS.put("town", List.of("square", "station", "port"));
+        put("wild-edge", () -> new Wilds("wild-edge", "GOATS", 14, true));
+        put("wild-forest", () -> new Wilds("wild-forest", "OXEN", 22, true));
+        put("wild-forest-empty", () -> new Wilds("wild-forest-empty", "OXEN", 22, false));
+        GROUPS.put("wild", List.of("wild-edge", "wild-forest", "wild-forest-empty"));
         GROUPS.put("foot", List.of("stand", "walk"));
         GROUPS.put("fly", List.of("fall", "over-island", "fast", "fast-rock"));
         GROUPS.put("layers", List.of("sky", "rim", "edge", "forest", "gardens", "throat", "clouds", "splinters", "giants", "oceania", "drain", "boiler", "source"));
         GROUPS.put("places", List.of("shelter", "ruin"));
         GROUPS.put("play", List.of("base", "rubble", "eruption", "bag", "book"));
-        GROUPS.put("all", List.of("town", "foot", "fly", "layers", "places", "play"));
+        GROUPS.put("all", List.of("town", "foot", "fly", "layers", "places", "play", "wild"));
     }
 
     private static void put(String name, Supplier<Scene> scene) {
@@ -244,6 +251,56 @@ final class BenchmarkScenes {
         @Override
         void frame(AbyssGame game, float t, float dt) {
             game.player().yaw += 360 / seconds * dt;
+        }
+
+        @Override
+        String end(AbyssGame game) {
+            Player p = game.player();
+            List<Pit.Seen> all = game.play().pit().all();
+            long near = all.stream().filter(m -> Math.hypot(m.x() - p.x, m.z() - p.z) < 30).count();
+            return all.isEmpty() ? null : all.size() + " creatures, " + near + " within 30 blocks";
+        }
+    }
+
+    /** On a ledge with more than twice as much living round one as came together in simulated walks: the forest's at night, when it hunts. Or with none of it, to hold against. */
+    private static final class Wilds extends Spot {
+        private static final List<String> EDGE = List.of("GOATS", "GOATS", "TERNS", "SNUFFER", "PACKWEARER", "GLIMS");
+        private static final List<String> FOREST = List.of("OXEN", "GOATS", "MOTHS", "MOTHS", "CAT", "CAT", "STUMP", "STUMP", "FOLLOWER", "SNUFFER", "PACKWEARER", "GLIMS");
+        private final String home;
+        private final double hour;
+        private final boolean lives;
+
+        Wilds(String name, String home, double hour, boolean lives) {
+            this(name, home, hour, lives, WildScenes.find(new Pit(AbyssGame.SEED, new Noises()), home));
+        }
+
+        private Wilds(String name, String home, double hour, boolean lives, Pit.Seen at) {
+            super(name, at.x(), at.y() + 3, at.z(), 0, -6, true);
+            this.home = home;
+            this.hour = hour;
+            this.lives = lives;
+        }
+
+        @Override
+        void begin(AbyssGame game) {
+            super.begin(game);
+            game.air().day.hold(hour, false);
+            Pit pit = game.play().pit();
+            pit.empty();
+            if (hour > 20) {
+                game.play().lit("lamp");
+            }
+            Player p = game.player();
+            List<String> all = home.equals("GOATS") ? EDGE : FOREST;
+            for (int i = 0; lives && i < all.size(); i++) {
+                double a = 2 * Math.PI * i / all.size();
+                double x = p.x + Math.cos(a) * (9 + i % 3 * 5);
+                double z = p.z + Math.sin(a) * (9 + i % 3 * 5);
+                double g = Footing.ground(game.world(), x, p.y, z, 8, 12);
+                if (!Double.isNaN(g)) {
+                    pit.put(all.get(i), x, g, z, a, i);
+                }
+            }
         }
     }
 

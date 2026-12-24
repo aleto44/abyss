@@ -18,7 +18,6 @@ import com.example.abyss.item.Journal;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Ledger;
-import com.example.abyss.item.Pair;
 import com.example.abyss.item.Party;
 import com.example.abyss.item.Loose;
 import com.example.abyss.item.Lying;
@@ -34,6 +33,7 @@ import com.example.abyss.life.Heap;
 import com.example.abyss.life.Person;
 import com.example.abyss.life.Senses;
 import com.example.abyss.life.Things;
+import com.example.abyss.mob.Pit;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.edit.Habit;
@@ -169,6 +169,8 @@ public final class Play {
     Town town;
     /** What people left below, and they with it; null until it is known what there is. */
     Ruins ruins;
+    /** They, as what lives below meets them; null until there is anything. */
+    Prey prey;
     /** Whether what is on the pointer is turned a quarter round, to go into the bag so. */
     boolean turned;
 
@@ -243,7 +245,7 @@ public final class Play {
         void at(com.example.abyss.sound.Sound s, double x, double y, double z, float loud, float pitch);
     }
 
-    void heard(com.example.abyss.sound.Sound s, double x, double y, double z, float loud, float pitch) {
+    public void heard(com.example.abyss.sound.Sound s, double x, double y, double z, float loud, float pitch) {
         ears.at(s, x, y, z, loud, pitch);
     }
 
@@ -261,6 +263,26 @@ public final class Play {
         ruins = new Ruins(this, below);
         finds.also(ruins::lying);
         powers.keepOff(below.near::keeps);
+    }
+
+    /** From now on creatures live down there, and meet them. */
+    public void meets(Pit pit) {
+        prey = new Prey(this, pit);
+    }
+
+    /** What lives below; null before {@link #meets}. */
+    public Pit pit() {
+        return prey == null ? null : prey.pit;
+    }
+
+    /** How much of their light is left, with wings before it. */
+    float dims() {
+        return prey == null ? 1 : prey.dims;
+    }
+
+    /** The lights there were when they were last worked out. */
+    Lights burning() {
+        return burning;
     }
 
     /** Whether it is known what people left below, and with it what of that was opened. */
@@ -460,6 +482,9 @@ public final class Play {
         if (town != null) {
             town.leave();
         }
+        if (prey != null) {
+            prey.pit.forget(prey);
+        }
         powers.letGo();
         examining = false;
         putting = 0;
@@ -620,7 +645,7 @@ public final class Play {
     }
 
     private Lights burning;
-    private final Lights.Lit into = new Lights.Lit();
+    final Lights.Lit into = new Lights.Lit();
     private float lit = 1;
     private int litAt = -99;
 
@@ -673,6 +698,9 @@ public final class Play {
         speed = Math.sqrt(player.vx * player.vx + player.vy * player.vy + (double) player.vz * player.vz);
         gifts(dt);
         body.tick(dt);
+        if (prey != null) {
+            prey.gifts();
+        }
         if (!body.away()) {
             witness.tick(dt);
         }
@@ -702,6 +730,9 @@ public final class Play {
             land();
         }
         lying.tick(world, dt, player.x, player.y, player.z);
+        if (prey != null) {
+            prey.tick(dt);
+        }
         near = finds.near(player.x, player.y, player.z, speed);
         for (int i = devices.size() - 1; i >= 0; i--) {
             Device d = devices.get(i);
@@ -769,9 +800,6 @@ public final class Play {
         g.membrane = own.growth(Kind.GLIDER_MEMBRANE, age);
         g.grip = own.growth(Kind.LIMPET_GRIP, age);
         g.roots = own.growth(Kind.HEARTWOOD, age);
-        g.sails = own.growth(Pair.GAS_SAILS, age) * (Numbers.SAILS_LIFT - 1);
-        g.jets = own.growth(Pair.STEAM_GILLS, age) * Numbers.JETS;
-        g.rooted = own.growth(Pair.ROOT_GRIP, age);
         g.anchored = own.hand != null && own.hand.kind() == Kind.BREATH_ANCHOR;
         if (g.streaming) {
             streams -= dt;
@@ -868,6 +896,9 @@ public final class Play {
         }
         if (aim == null) {
             aim = door(x, y, z, dx, dy, dz);
+        }
+        if (aim == null && prey != null) {
+            aim = prey.look(x, y, z, dx, dy, dz, free);
         }
         if (aim == null && town != null) {
             aim = town.look(x, y, z, dx, dy, dz, free);
@@ -1073,6 +1104,7 @@ public final class Play {
             case HOLDER -> town.open((TownMap.Fixture) aim.of());
             case PERSON -> town.meet((Person) aim.of());
             case LEFT -> ruins.open(aim.of());
+            case WILD -> prey.takes((Pit.Found) aim.of());
             case FALLEN -> {
                 Fate.Gone g = fate.whose((Remains) aim.of());
                 lay(open(Spread.Of.FALLEN, g == null ? "What you carried" : "What " + g.name + " carried", aim.of()));
@@ -1862,6 +1894,10 @@ public final class Play {
             cooling = 0.25f;
             return;
         }
+        if (prey != null && prey.use(i, x, y, z, dx, dy, dz)) {
+            cooling = 0.4f;
+            return;
+        }
         switch (k) {
             case ENDLESS_ROPE -> throwRope(x, y, z, dx, dy, dz);
             case COIL -> tie(x, y, z, dx, dy, dz);
@@ -2255,11 +2291,7 @@ public final class Play {
     public void lights(Lights to, float alpha) {
         burning = to;
         if (!down()) {
-            double x = player.lerpX(alpha);
-            double y = player.lerpY(alpha);
-            double z = player.lerpZ(alpha);
             glow.lights(to, alpha);
-            flame(to, x, y + 1, z, own.growth(Pair.SMOULDERING_BARK, air.age()) * Numbers.BARK_GLOWS * Numbers.BASE_LAMP, player);
         }
         for (Remains r : fallen) {
             float most = r.hand == null ? 0 : Numbers.lights(r.hand.kind());
@@ -2427,6 +2459,9 @@ public final class Play {
         shove(x, y, z, radius);
         if (town != null) {
             town.blast(x, y, z, radius);
+        }
+        if (prey != null) {
+            prey.blast(x, y, z, radius);
         }
     }
 
@@ -2675,6 +2710,9 @@ public final class Play {
         BlockRaycast.Hit h = BlockRaycast.cast(world, x, y, z, dx, dy, dz, REACH + 0.6f);
         Kind k = own.hand == null ? null : own.hand.kind();
         if (town != null && town.strike(x, y, z, dx, dy, dz, h == null ? REACH : distance(h, x, y, z, dx, dy, dz) + 0.5, k)) {
+            return;
+        }
+        if (prey != null && prey.pit.strike(x, y, z, dx, dy, dz, h == null ? REACH : distance(h, x, y, z, dx, dy, dz) + 0.3, Numbers.harm(k) * own.injuries.work(), prey)) {
             return;
         }
         if (h == null) {
@@ -2964,6 +3002,15 @@ public final class Play {
 
     public void readBelow(DataInput in) throws IOException {
         ruins.read(in);
+    }
+
+    /** What became of what lives below. */
+    public void writePit(DataOutput out) throws IOException {
+        prey.write(out);
+    }
+
+    public void readPit(DataInput in) throws IOException {
+        prey.read(in);
     }
 
     /** What is the player's own. */

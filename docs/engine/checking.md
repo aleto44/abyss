@@ -43,6 +43,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
 | how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest'` (~1 s), and `--tests '*LifeTest'` for whoever sits, pushes or works |
 | `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
+| `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s) |
 | `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town |
 | `item`, `play` | `--tests '*.item.*' --tests '*.play.*'` (~30 s, most of it `TownTest`) |
 | `build` | `--tests '*.build.*' --tests '*PlayTest'`, and `captureViews -Ponly=base-` for how it stands on real rock |
@@ -93,7 +94,7 @@ once the other is done.
 | `places` | yes, ~30 s a seed to count (`-Pmost=0`), ~1 s more for every one drawn | yes, same pictures |
 | `distant` | yes, ~70 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 442, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
+| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 510, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
 | `shelfViews`, `worldsRun` | yes, ~20 s and ~1 min | under `xvfb-run -a`, slow (not tried) |
 | `openingRun` | yes, 30 s to 2 min a way, in real time | under `xvfb-run -a` (not tried; it needs about 60 frames a second to look right) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
@@ -117,6 +118,7 @@ then timed for 12 to 30 seconds, with vsync off. It doesn't touch the saved worl
 | `layers` | looking round at one place in each: `sky`, `rim`, `edge`, `forest`, `gardens` (among the floating islands), `throat`, `clouds`, `splinters`, `giants`, `oceania`, `drain`, `boiler`, `source` |
 | `places` | looking round at a `shelter` (the Tide House, whose hammer moves) and a `ruin` (a rock room in the Splinters, with its dead) |
 | `play` | `base` (many lamps), `rubble` (powers), `eruption`, `bag` and `book` (open) |
+| `wild` | `wild-edge`, `wild-forest`: a ledge with whole homes of creatures round one (28 and 42 of them, more than twice what came together in simulated walks), by day and at night; `wild-forest-empty`: the same place with none |
 | `all` | all of these |
 
 `start` is the first minute of a new game, from the first frame on. Name it alone.
@@ -282,7 +284,7 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 trunk in the forest), `hollow-inside` (down the hollow, past its shelves of fungus),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
 `source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see; `life-with-ROLE`, or `life-with-ROLE-2` for the second of them, from beside whoever that is, wherever they are then) and `inside-*` views, and `hq-*` (the delvers' house from outside and in, without what `Play` puts there), find their
-place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person; `hands-dark` and `hands-lamp`: a cave without a lantern and with one; `hands-rope`: a rope tied to a peg, over an edge). `book-*` are the knowledge book (`BookScenes`): empty, a beginner's after the town's ledger (`book-copied-*`), after a few trips, with everything in it, the pairs, creatures of an upper and a deep layer, with the pen at work, crossed out, and somebody reading, from behind. `base-*` build a base in a hollow of the Forest Depths with real clicks, step by step (named alone, one builds what comes before it first; the log says when a click built nothing). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
+place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person; `hands-dark` and `hands-lamp`: a cave without a lantern and with one; `hands-rope`: a rope tied to a peg, over an edge). `book-*` are the knowledge book (`BookScenes`): empty, a beginner's after the town's ledger (`book-copied-*`), after a few trips, with everything in it, creatures of an upper and a deep layer, with the pen at work, crossed out, and somebody reading, from behind. `base-*` build a base in a hollow of the Forest Depths with real clicks, step by step (named alone, one builds what comes before it first; the log says when a click built nothing). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
 (the Wind Door also shut, and down the tide house's shaft), `place-LAYER-KIND` at a spread of abandoned places and `place-LAYER-dead` at a body, each the one nearest the
 middle of its layer, from wherever it can be seen (`PlaceViews`); with `-outside`, at the mouth of the hollow it is in, as somebody who comes by sees it. A view says so when the seed has none of what it is after. `meet-*` are little scenes, played out before the picture is taken
 (`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, hurt (`meet-hurt`, `-limping`, `-cracked`, `-heat`), dead and made again (`meet-relic`, `-falling`, `-body`, `-waking`, `-made`, `-taking`), before the leader (`meet-leader`, `-eating`, `-swallows`), at the hall's store, with the smuggler (`meet-smuggler`, `-wares`) and their contact (`meet-friend`), in the delvers' house (`meet-begin` is where a new game starts, `-house`, `-ledger`, `-writing`, `-notices-*`, `-glows`, `-glow-blue`, `-fire`, `-arch`), and a house broken, half put back, being worked at and whole again. The last four are one story,
@@ -312,6 +314,9 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
   control and reversed depth work. Capture mode draws only the finished frame of each view,
   which keeps software rendering fast enough.
 
+- **Creatures** (`wild-*`, `core/WildScenes`): each view finds where some of a kind live, stands a player there, and lets time run until it does what the view is named after (`wild-ox-warns`, `wild-stump-gapes`, `wild-cat-pounces`, ...).
+  A view that can't get it to says so in the log.
+
 ## Clips of play (`recordClip`)
 
 `./gradlew recordClip -Pclip=NAME [-Psize=1280x720]` films a scripted bit of play
@@ -335,6 +340,7 @@ first frame.
   light that moves, from `core/NightClips`.
 - `move-walk`, `move-jump`, `move-climb`, `move-fly`, `move-land`, `move-swim`: how the player's body moves, from beside them (`core/MoveClips`): walking, running, stopping and turning;
   jumps and landings from different heights; a rope and a wall; hovering, flying, banking, diving and stopping; coming down out of flight onto their feet; and swimming (9 to 23 s). Look at the frames in sequence, not only at the film.
+- `wild-goats`, `wild-terns`, `wild-snuffer`, `wild-pack`, `wild-ox`, `wild-cat`, `wild-stump`, `wild-follower`, `wild-fight`: meeting each of them, from behind the player (`core/WildClips`): how it moves, how it hunts, a lamp covered and uncovered before the stump, a follower stopped with meat, and a fight with one (10 to 23 s).
 - `book`: the knowledge book taken out, leafed through, written in and put away, by the mouse on what is on the page (15 s).
 - `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).
 - `meadow-wind`: grass by the pit's lip in the wind (8 s), and `waterfall`: a cascade over the lip (6 s).

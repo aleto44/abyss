@@ -54,6 +54,8 @@ the placeholder plays.
 | `shutter`, `hiss` | a light covered or uncovered; a torch goes out |
 | `noon-opens`, `dark-falls`, `lie-down` | Bottled Noon, the Dark Lantern, lying down to sleep |
 | `helmet-on`, `helmet-ring`, `helmet-tap` | in the first minutes: the helmet comes down over the ears, is let go of, and is tapped to see if it sits |
+| `goat-…`, `tern-…`, `snuffer-…`, `rattle`, `crab-…`, `glim-…`, `ox-…`, `moth-wings`, `cat-…`, `stump-…`, `follower-…`, `thud` | what lives below ([`creatures.md`](creatures.md)): its call, its steps, its warning and its attack, each from where it is. A hunter has a sound of its own that comes before it does. While one is on somebody's track near by, the birds and crickets of the layer's background go quiet (`Soundscape.hush`) |
+| `thorns-…`, `skip`, `thunder-in`, `thunder-out`, `quills` | the artifacts for a fight |
 | `drop`, `chisel` | a drop of blood on the relic; a name being cut, in the dark after somebody has died for good |
 
 ## How it works
@@ -75,7 +77,7 @@ the placeholder plays.
 - **`life/Din`** tells what the town sounds like: `Life` shows it each person and machine it moves, and out of the same numbers that
   move an arm (`Actor`) it tells when the hammer lands. It knows nothing of `sound/`.
 - **`Noises`** remembers for 5 seconds what made a noise, where, and how far it carries: what happens at a moment, such as a step, a
-  landing, a blow or the eruption, not the wind and the water. **Nothing asks it yet.** Animals are told at once instead (`Soundscape.tell`): what the player makes heard frightens them from a third of as far as it carries.
+  landing, a blow or the eruption, not the wind and the water. Whatever hunts by ear asks it (`mob/Pit.heard`), also when no sound comes out. The animals of the surface are told at once instead (`Soundscape.tell`): what the player makes heard frightens them from a third of as far as it carries.
 - **The player's own** come as a `Cue` (`play/`), which knows nothing of `sound/`; `AbyssGame` says which sound each is.
 
 ## Adding one
@@ -91,4 +93,4 @@ about as loud, loops don't jump where they begin again, little is above 6 kHz, n
 Whole scenes were played through OpenAL into memory once and measured (2026-12-23): from −38 dB on the calm surface to −22 dB next to the biggest
 fall, highest peak 0.49, nothing clipped, 25 at once at the most. **What they sound like has not been judged by anyone's ears.**
 
-Not there yet: rubble, blasts and the other powers, things picked up and used but for lights, trade, animals, voices, the plants.
+Not there yet: rubble, blasts and the other powers, things picked up and used but for lights, trade, the surface's animals, voices, the plants.

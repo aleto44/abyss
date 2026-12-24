@@ -27,10 +27,6 @@ public final class Gifts {
     public float membrane;
     public float grip;
     public float roots;
-    /** How far some of those have grown together: what the wings catch of rising air, how much faster they swim, and a hold no breath breaks. */
-    public float sails;
-    public float jets;
-    public float rooted;
     /** Something holds them so that the breath can't move them. */
     public boolean anchored;
     /** Streaming through a wall: nothing stops them, and they go this way. */
@@ -39,6 +35,8 @@ public final class Gifts {
     public float streamY;
     public float streamZ;
     public Climbs climbs;
+    /** How far their steps are heard, of what they would be. */
+    public float tread = 1;
 
     // What injuries leave them: all as in a whole body until somebody sets it.
     /** How fast they walk, how high they jump and how fast they climb, of what they could; 0 for not at all. */

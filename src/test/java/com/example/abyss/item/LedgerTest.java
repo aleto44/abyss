@@ -44,7 +44,7 @@ class LedgerTest {
         Journal mine = new Journal("Alex");
         assertTrue(mine.copy(ledger()));
         assertEquals(5, mine.lights().size(), "every light, and the blue");
-        assertTrue(mine.artifacts().isEmpty() && mine.pairs().isEmpty(), "it names no artifact");
+        assertTrue(mine.artifacts().isEmpty(), "it names no artifact");
         assertEquals(Set.of(Layer.THE_EDGE), mine.layers());
         assertFalse(mine.notes(Journal.TOWN).isEmpty() || mine.notes(Journal.LIGHTS).isEmpty() || mine.notes(EDGE).isEmpty() || mine.tools().isEmpty());
         for (Layer l : Layer.values()) {

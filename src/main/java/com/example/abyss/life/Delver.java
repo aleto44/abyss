@@ -1,7 +1,6 @@
 package com.example.abyss.life;
 
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.life.Sculpt.Form;
 import com.example.abyss.life.Sculpt.Paint;
 import com.example.abyss.life.Sculpt.Where;
@@ -372,20 +371,20 @@ final class Delver {
             sacs(sacs);
         }
         if (gills > 0) {
-            gills(gills, Pair.joined(ember, gills) > 0);
+            gills(gills, joined(ember, gills) > 0);
         }
         if (ember > 0) {
             ember(ember);
         }
         // What grows where two meet.
-        if (Pair.joined(sacs, glide) > 0) {
-            sails(Pair.joined(sacs, glide));
+        if (joined(sacs, glide) > 0) {
+            sails(joined(sacs, glide));
         }
-        if (Pair.joined(ember, wood) > 0) {
-            smoulder(Pair.joined(ember, wood));
+        if (joined(ember, wood) > 0) {
+            smoulder(joined(ember, wood));
         }
-        if (Pair.joined(grip, wood) > 0) {
-            rootGrip(Pair.joined(grip, wood));
+        if (joined(grip, wood) > 0) {
+            rootGrip(joined(grip, wood));
         }
         if (o.grown(Kind.HOLLOW_CHEST) > 0) {
             hollow(o.grown(Kind.HOLLOW_CHEST));
@@ -395,6 +394,9 @@ final class Delver {
         }
         if (o.grown(Kind.SMALL_WEATHER) > 0) {
             weather(o.grown(Kind.SMALL_WEATHER));
+        }
+        if (o.grown(Kind.QUILLS) > 0) {
+            quills(o.grown(Kind.QUILLS));
         }
         if (o.grown(Kind.SWARM) > 0) {
             swarm(o.grown(Kind.SWARM));
@@ -622,6 +624,63 @@ final class Delver {
                 return Math.hypot(x / 12, (z + 2) / 10) < 1 && Math.hypot(x / 9, (z + 2) / 7) > 1 && 0.55f + (43 - y) / 27 * 0.4f <= g && hash(cx, 3, cz) < 0.07f
                         && Math.floorMod(cy + (int) (hash(cx, 5, cz) * 30), 15) < 3;
             }), RAIN);
+        }
+    }
+
+    /** So far two of them have to have grown in for it to show that they grow into each other. */
+    private static final float JOINS = 0.35f;
+
+    /** How far two that have an affinity have grown together, 0 to 1. It only shows; it does nothing. */
+    private static float joined(float a, float b) {
+        return a > JOINS && b > JOINS ? Math.min(a, b) : 0;
+    }
+
+    /** Banded quills along the arms and over the shoulders and down the back, laid backwards; the longest come last. */
+    private void quills(float g) {
+        for (int k = -1; k <= 1; k += 2) {
+            int s = k;
+            for (int i = 0; i < 16; i++) {
+                float when = 0.1f + i * 0.045f;
+                if (g < when) {
+                    break;
+                }
+                float how = Math.min(1, (g - when) * 3 + 0.35f);
+                float a = hash(i, 11, s);
+                float b = hash(i, 12, s);
+                if (i % 2 == 0) {
+                    // On the shoulder, up and back.
+                    q.on(s > 0 ? SHOULDER_L : SHOULDER_R);
+                    float x0 = s * (6.4f + a * 2.4f);
+                    float z0 = -2.6f + b * 3.4f;
+                    quill(x0, 45, z0, x0 + s * (1 + a * 2.4f) * how, 45 + (5.6f + b * 2.6f) * how, z0 - (3.4f + a * 2) * how);
+                } else {
+                    // Along the forearm, towards the elbow.
+                    q.on(s > 0 ? ELBOW_L : ELBOW_R);
+                    float t = a;
+                    quill(s * 9.2f, 26 + 7.5f * t, -0.2f - b, s * (11 + b * 1.6f), 26 + 7.5f * t + 4.2f * how, -1.4f - (3.4f + b * 2) * how);
+                }
+            }
+        }
+        for (int i = 0; i < 13; i++) {
+            float when = 0.3f + i * 0.045f;
+            if (g < when) {
+                return;
+            }
+            float how = Math.min(1, (g - when) * 3 + 0.35f);
+            float x0 = -4.6f + 9.2f * hash(i, 21, 5);
+            float y0 = 37 + 8 * hash(i, 22, 5);
+            q.on(PACK);
+            quill(x0, y0, -8, x0 * 1.35f, y0 + 4.6f * how, -8 - 5.4f * how);
+        }
+    }
+
+    /** One of them: pale, dark in a band and at its point. */
+    private void quill(float x0, float y0, float z0, float x1, float y1, float z1) {
+        float[] cut = {0, 0.36f, 0.52f, 0.76f, 1};
+        for (int i = 0; i < 4; i++) {
+            float a = cut[i];
+            float b = cut[i + 1];
+            q.fill(rod(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b, z0 + (z1 - z0) * b, 0.52f - 0.22f * a, 0.52f - 0.22f * b), i % 2 == 0 ? 0xe6dcc4 : 0x2a2325);
         }
     }
 

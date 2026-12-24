@@ -3,16 +3,23 @@ package com.example.abyss.item;
 import com.example.abyss.world.gen.Layer;
 
 /**
- * What lives in the abyss and has a page in the knowledge book: seeing it gives the drawing and the name, seeing it do something the note. The first two
- * come down from above and are in the world. The rest, each layer's own ({@code docs/game/ecology.md}), aren't yet: older delvers have drawn them
+ * What lives in the abyss and has a page in the knowledge book: seeing it gives the drawing and the name, seeing it do something the note. What lives in the
+ * first two layers is in the world ({@code mob/}). The rest, each layer's own ({@code docs/game/ecology.md}), isn't yet: older delvers have drawn them
  * in the master ledger, and from there they are copied. Kept by name.
  */
 public enum Creature {
     GOAT(Layer.THE_EDGE, "Goat", ""),
     BONEDROPPER(Layer.THE_EDGE, "Bonedropper", ""),
-    STAIRGOAT(Layer.THE_EDGE, "Stairgoat", "Its tracks are safe."),
-    MOSS_OX(Layer.FOREST_DEPTHS, "Moss ox", "Paths lead to water. Don't stand between."),
+    STAIRGOAT(Layer.THE_EDGE, "Stairgoat", "Runs, if you leave it a way to."),
+    CLIFF_TERN(Layer.THE_EDGE, "Cliff tern", "Goes for whatever is highest. Hold up a pick."),
+    SNUFFER(Layer.THE_EDGE, "Snuffer", "Wants the lamp, not you. Hit it and it gives it back."),
+    PACKWEARER(Layer.THE_EDGE, "Packwearer", "A pack with toes isn't a pack."),
+    GLIM(Layer.THE_EDGE, "Glims", "Go dark at a noise. If it wasn't you, it was something."),
+    MOSS_OX(Layer.FOREST_DEPTHS, "Moss ox", "Paws, then charges. Straight. Have a wall behind you."),
     CURTAIN_CAT(Layer.FOREST_DEPTHS, "Curtain cat", "Won't pounce while you look at it."),
+    LAMPMOTH(Layer.FOREST_DEPTHS, "Lampmoths", "Come to any open light. So does what eats them."),
+    STUMP(Layer.FOREST_DEPTHS, "The stump", "Walks only in the dark. Comes to what it hears."),
+    FOLLOWER(Layer.FOREST_DEPTHS, "The follower", "Goes where you went. Not over water. Stops for meat."),
     ISLEHOPPER(Layer.HANGING_GARDENS, "Islehopper", "Only lands where it holds. Follow it."),
     TUMBLER(Layer.HANGING_GARDENS, "Tumblers", "Harmless. Drift on the breath."),
     LIMPET(Layer.THE_THROAT, "Throat limpet", "Clicks shut: wind turns in half a minute."),
@@ -46,6 +53,11 @@ public enum Creature {
 
     /** Whether it can be met. */
     public boolean about() {
-        return this == GOAT || this == BONEDROPPER;
+        return layer == Layer.THE_EDGE || layer == Layer.FOREST_DEPTHS;
+    }
+
+    /** Whether anybody who met one was in a state to draw it afterwards. */
+    public boolean drawn() {
+        return this != STUMP && this != FOLLOWER;
     }
 }

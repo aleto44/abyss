@@ -13,7 +13,7 @@ voxel models you can turn, with a builder for trying augments together. Open it 
 | Can an augment come out? | No. An augment is permanent for that character's life |
 | How many can one body take? | No limit for now |
 | What makes an augment grow? | Time worn, nothing else |
-| Synergies | Discovered by the player, not listed up front |
+| Synergies | Only looks: two augments that have both grown in show it where they meet. They do nothing and are written down nowhere (2026-12-24) |
 | The delver's face | Always hidden, by the helmet every delver is given |
 | Can augments be hidden? | Yes: a delver can wear things over them, or let them show. The player's choice |
 | Utility artifacts and augments | Stay apart: what is carried never changes the body, or reacts to what has grown into it |
@@ -88,20 +88,9 @@ one sits and has it put on ([`first_minutes.md`](first_minutes.md)), and never o
 
 ## Synergies
 
-When two augments in one body have both grown far enough, they grow into each other: the places
-they meet change material, gain parts or start an effect, and usually unlock something neither
-does alone. The game never lists the pairs. A player finds one by growing it, or by seeing it on
-someone else, and the knowledge book then keeps it
-([`knowledge.md`](knowledge.md)).
-
-Four are in the game, and do this once both have grown in all the way (the numbers are first guesses, in `item/Numbers`):
-
-| Pair | Of | Does |
-|---|---|---|
-| Root Grip | Limpet Grip, Heartwood | You hold any wall for a whole breath: the wind doesn't push you off, and clinging doesn't tire you |
-| Gas Sails | Floater Sacs, Glider Membrane | Rising air lifts you 2.6 times as strongly, enough to climb on the out-breath |
-| Steam Gills | Ember Heart, Brine Gills | Steam and brine don't heat you, and you swim 60% faster |
-| Smouldering Bark | Ember Heart, Heartwood | Heat of any kind gets to you only 40%, and you glow like a small lamp |
+When two augments in one body have both grown far enough, they grow into each other where they meet: a surface changes, a part is added, something glows.
+**It is for the eye only** (decided 2026-12-24). A pair does nothing its two augments don't do alone, the game never says a word about it, and the knowledge
+book has no entry for one. Four are drawn ([below](#the-first-augments)), from the time both are grown in by a third (`life/Delver`).
 
 ## Tools and utility artifacts
 
@@ -135,7 +124,7 @@ The augments in the mockups, with their synergies, and the first utility artifac
 Utility artifacts: Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick.
 
 Many more artifacts and creatures will be added, so adding one must stay cheap: a set of shapes
-with growth values, and rules only for the pairs that do something special. Most pairs need none.
+with growth values. A look for two of them together is an extra, and most pairs have none.
 
 ## As built
 
@@ -150,7 +139,7 @@ with growth values, and rules only for the pairs that do something special. Most
   How: [`architecture.md`](../engine/architecture.md#how-bodies-move-lifepose-gait-moves-motion).
 - **Things** (`life/Things`) are drawn at the same size, and the same one lies on the ground, hangs on a hook, sits in a hand and is laid out from the bag.
 
-Left: parts that swing on springs (the coat's hem and the pack lag a little; what hangs from hooks doesn't), faces of older delvers' gear beyond the outfit, and what the synergies do rather than how they look.
+Left: parts that swing on springs (the coat's hem and the pack lag a little; what hangs from hooks doesn't), and faces of older delvers' gear beyond the outfit.
 
 ## Open
 

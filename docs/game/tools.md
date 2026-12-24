@@ -62,6 +62,7 @@ Built on 2026-12-24. At night every layer is dark, and caves always were. Each l
 - **T covers what you carry,** and uncovers it: the shutter goes down, or a hand before the flame. It then lights your own feet, 3 blocks, and gives nobody away.
 - **Light stops at walls and rock,** and goes in at doors.
 - **What gives light shows you** to whatever has eyes, much further than you see by it ([`ecology.md`](ecology.md#night-and-light)). In the bag it is dark.
+- **Below, an open light keeps the listening stump still and draws snuffers and moths,** and cats come after the moths ([`ecology.md`](ecology.md#the-edge-and-the-forest-depths)).
 - **Everyone sees what you carry:** in the hand, at the belt, on the head, in third person too.
 
 **Passing the night.** Z where it is safe, and you lie down and get up when it is light; by day, when it gets dark. Safe is a closed room of your own, the delvers' house (for nothing), a bed at the inn (3 coins), or a

@@ -142,6 +142,13 @@ public final class Soundscape {
         }
     }
 
+    /** How near something is that hunts, 0 to 1: the birds stop for it. */
+    public void hush(float dread) {
+        if (ambience != null) {
+            ambience.dread += (dread - ambience.dread) * 0.02f;
+        }
+    }
+
     /** Something was heard to happen somewhere: it is played, and remembered. */
     private void noise(Sound s, double x, double y, double z, float loud, float pitch) {
         noises.add(s, x, y, z, loud, now);

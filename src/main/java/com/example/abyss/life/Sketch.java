@@ -30,23 +30,11 @@ public final class Sketch {
         return draw(t.figure(), 0.45f, 0.3f, tall ? -1.05f : z > 2.4f * Math.max(x, y) ? 0.3f : 0, width, height);
     }
 
-    /** Draws two that have grown together, side by side. */
-    public static int[] of(Kind a, Kind b, int width, int height) {
-        int half = width / 2;
-        int[] left = of(a, half, height);
-        int[] right = of(b, half, height);
-        int[] out = new int[width * height];
-        for (int y = 0; y < height; y++) {
-            System.arraycopy(left, y * half, out, y * width, half);
-            System.arraycopy(right, y * half, out, y * width + half, half);
-        }
-        return out;
-    }
-
     public static int[] of(Creature c, int width, int height) {
         return switch (c) {
             case GOAT -> draw(Beasts.goat().figure(), 0.9f, 0.2f, 0, width, height);
             case BONEDROPPER -> draw(Beasts.bonedropper().figure(), 0.9f, 0.75f, 0, width, height);
+            case STAIRGOAT, CLIFF_TERN, SNUFFER, PACKWEARER, GLIM, MOSS_OX, CURTAIN_CAT, LAMPMOTH, STUMP, FOLLOWER -> draw(com.example.abyss.mob.Bodies.of(c), Drawn.yaw(c), Drawn.pitch(c), 0, width, height);
             default -> draw(Drawn.figure(c), Drawn.yaw(c), Drawn.pitch(c), 0, width, height);
         };
     }

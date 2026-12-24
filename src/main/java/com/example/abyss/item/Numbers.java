@@ -59,6 +59,9 @@ public final class Numbers {
             case COINS -> 1;
             case FIND -> 14;
             case TRAY -> 90;
+            case CURTAIN_PELT -> 65;
+            case STUMP_FEATHER -> 12;
+            case PALE_SKIN -> 40;
             case CHEST -> 60;
             case CASE -> 150;
             case CRATE -> 40;
@@ -190,6 +193,33 @@ public final class Numbers {
         return NOON_LIGHT;
     }
 
+    // ------------------------------------------------------------------ against what lives below
+
+    /** How long a thicket stands, how far it reaches, what it does to somebody who struggles in it in a second, and what is left of their pace. */
+    public static final float THORN_LASTS = 32;
+    public static final float THORN_WIDE = 2.1f;
+    public static final float THORN_HARM = 9;
+    public static final float THORN_PACE = 0.22f;
+    /** How often a stone skips, how far it looks for the next to hit, and what the first and each one after takes off. */
+    public static final int SKIPS = 7;
+    public static final double SKIPS_FAR = 9;
+    public static final float SKIP_HARM = 6;
+    public static final float SKIP_MORE = 4;
+    /** For how long one is fought over, from how far off, and how much harder than otherwise each hits then. */
+    public static final float BONE_LASTS = 24;
+    public static final double BONE_FAR = 15;
+    /** How far thunder throws, and how long whoever it met can't find their feet. */
+    public static final double THUNDER_FAR = 15;
+    public static final float THUNDER_DAZES = 3.5f;
+    /** From how far off it swallows a blast, and what quills give back of a blow, grown in. */
+    public static final double THUNDER_HEARS = 40;
+    public static final float QUILLS_HARM = 30;
+    /** Seconds that feathers under the boots and a skin's nothing last. */
+    public static final float FEATHERS_LAST = 600;
+    public static final float SKIN_LASTS = 900;
+    /** How much louder the steps of somebody with quills are who runs. */
+    public static final float RATTLES = 1.5f;
+
     // ------------------------------------------------------------------ building
 
     /** What a block taken apart by hand gives, of its stuff; a block of quarter cubes gives its share. A beam a block long, or a square block of planks, takes 1. */
@@ -261,16 +291,6 @@ public final class Numbers {
     public static final float HEARTWOOD_HEALS = 300;
 
     // ------------------------------------------------------------------ two augments grown together, all the way
-
-    /** How much of a rising wind Gas Sails catch, of what a membrane alone does. */
-    public static final float SAILS_LIFT = 2.6f;
-    /** How much faster Steam Gills swim. */
-    public static final float JETS = 0.6f;
-    /** How much of the heat still gets through Steam Gills, in steam and brine, and through Smouldering Bark, anywhere. */
-    public static final float STEAM_THROUGH = 0;
-    public static final float BARK_THROUGH = 0.4f;
-    /** How far Smouldering Bark lights: of a base's lamp. */
-    public static final float BARK_GLOWS = 0.45f;
 
     // ------------------------------------------------------------------ fighting
 

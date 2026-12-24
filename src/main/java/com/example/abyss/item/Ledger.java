@@ -54,7 +54,9 @@ public final class Ledger {
         }
         TOOLS.forEach(ledger::met);
         for (Creature c : Creature.values()) {
-            ledger.saw(c, !c.about());
+            if (c.drawn()) {
+                ledger.saw(c, !c.about());
+            }
         }
         for (Says s : NOTES) {
             ledger.signed(s.page, s.who, s.nr, s.text);

@@ -291,8 +291,9 @@ final class ClipRecorder {
                 .or(() -> town(name))
                 .or(() -> MoveClips.of(name))
                 .or(() -> NightClips.of(name))
+                .or(() -> WildClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -349,6 +350,7 @@ final class ClipRecorder {
      */
     void beforeFrame(Player player, Air air, MovingGround ground, boolean loaded, World world, Play play) {
         NightClips.act(clip, recording ? frame : -1, play, player, air);
+        WildClips.act(clip, recording ? frame : -1, play, player, air, world);
         if (recording) {
             return;
         }

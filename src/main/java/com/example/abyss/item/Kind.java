@@ -26,6 +26,12 @@ public enum Kind {
     BOTTLED_NOON(UTILITY, 1, 2, RARE, "Bottled Noon", "It fills with daylight while the sun shines on it. Uncork it, and for a moment it is noon round you."),
     DARK_LANTERN(UTILITY, 1, 2, RARE, "Dark Lantern", "Lit, it gives off dark. Nothing outside sees into it, and you hardly see out."),
 
+    QUICKTHORN(UTILITY, 1, 1, COMMON, "Quickthorn", "Thrown, it grows into a thicket where it lands, for half a minute. Nothing gets through it quickly, you included."),
+    SKIPSTONE(UTILITY, 1, 1, COMMON, "Skipping Stone", "Thrown, it skips off whatever it meets, seven times, and hits harder each time. You can hear it all the way."),
+    BONE_OF_CONTENTION(UTILITY, 2, 1, RARE, "Bone of Contention", "Whatever has teeth and sees it lie there wants it more than anything, and nobody else to have it."),
+    /** Blue: it is as loud as it was. */
+    SWALLOWED_THUNDER(UTILITY, 2, 2, UNIQUE, "Swallowed Thunder", "Open while something goes off near by, it swallows that. Let it out, and it throws back all that stands before you. Everything hears it.", true, true),
+
     // ------------------------------------------------------------------ artifacts: augments
 
     EMBER_HEART(AUGMENT, 2, 2, LEGENDARY, "Ember Heart", "A heart that bears heat, more as it grows. Grown in, you can stand by the lava."),
@@ -38,6 +44,8 @@ public enum Kind {
     /** Blue: the breath whistles through it. */
     HOLLOW_CHEST(AUGMENT, 2, 3, UNIQUE, "Hollow Chest", "Your bag has a good many more slots. The breath whistles through the hole, and what listens hears it.", true, true),
     PASSENGER(AUGMENT, 2, 3, RARE, "Passenger", "The head on your shoulder turns to look at artifacts nearby."),
+    /** Blue: they rattle. */
+    QUILLS(AUGMENT, 2, 2, RARE, "Quills", "Whatever hits you is sorry. They rattle when you run.", true, true),
     SMALL_WEATHER(AUGMENT, 2, 2, COMMON, "Small Weather", "Hold the key and mist gathers round you to hide in."),
 
     /** What the first ranks bring up: a light grown round with bone. */
@@ -83,6 +91,12 @@ public enum Kind {
     QUILL(TOOL, 1, 1, 10, "Quill", "A goose's."),
     BOOK(TOOL, 2, 3, "Great book", "Page after page of the way down."),
     LETTER(TOOL, 1, 1, 10, "Letter", "Folded, in someone's own hand."),
+
+    // ------------------------------------------------------------------ what is left of what lives below
+
+    CURTAIN_PELT(TOOL, 3, 2, "Curtain-cat pelt", "Hangs like a vine, and is as green. The town pays for it, to hang it on a wall."),
+    STUMP_FEATHER(TOOL, 1, 2, 4, "Stump feather", "Edged like a comb. Tied under your boots, they take the sound out of your steps, until they wear down."),
+    PALE_SKIN(TOOL, 2, 2, "Pale skin", "It smells of nothing at all. Rubbed over with it, for a while neither do you."),
 
     // ------------------------------------------------------------------ worn over the rest
 

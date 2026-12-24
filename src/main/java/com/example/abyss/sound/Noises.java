@@ -4,8 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What has made a noise lately, where, and how far it carries. Nothing asks yet: it is kept for whatever will one day come to a
- * noise or run from it. It is filled whether or not anything can be heard, and only with what happens at a moment and what the
+ * What has made a noise lately, where, and how far it carries: kept for whatever comes to a noise or runs from it ({@code mob/Pit}). It is filled whether or not anything can be heard, and only with what happens at a moment and what the
  * player does, not with the wind and the water.
  */
 public final class Noises {
@@ -23,12 +22,23 @@ public final class Noises {
 
     private final List<Noise> all = new ArrayList<>();
 
-    void add(Sound sound, double x, double y, double z, float loud, double now) {
+    public void add(Sound sound, double x, double y, double z, float loud, double now) {
         all.removeIf(n -> now - n.at > KEPT || n.at > now);
         if (all.size() >= MOST) {
             all.removeFirst();
         }
         all.add(new Noise(sound, x, y, z, sound.far * Math.min(1, loud), now));
+    }
+
+    /** All of the last so many seconds, the oldest first. */
+    public List<Noise> since(double now, double seconds) {
+        List<Noise> out = new ArrayList<>(0);
+        for (Noise n : all) {
+            if (now - n.at <= seconds && n.at <= now) {
+                out.add(n);
+            }
+        }
+        return out;
     }
 
     /** Those that reach a place, of the last {@value #KEPT} seconds, the oldest first. */

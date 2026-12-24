@@ -17,9 +17,9 @@ What of it is in the game is under [Built](#built).
 Two sections, each over as many pages as it needs, because there will be a lot of both. Every entry has a drawing, the name and what it
 does, and an artifact has its rarity too.
 
-- **Artifacts** have tiny slips under their big one: **Utility** (the ones that are carried and used) and **Augments**. Under Augments is an even
-  smaller one, **Pairs**: augments that have grown together.
-- **The drawing is always the artifact itself,** as it is found, never a delver wearing it. A pair shows its two artifacts side by side.
+- **Artifacts** have tiny slips under their big one: **Utility** (the ones that are carried and used) and **Augments**.
+  Two augments that have grown together have no entry of their own: that is only how it looks (2026-12-24).
+- **The drawing is always the artifact itself,** as it is found, never a delver wearing it.
 - **Tools** have a slip of their own. They are ordinary gear, like a rope or a lantern, and not artifacts ([`tools.md`](tools.md)), so they show no rarity.
 
 How the pages are laid out is [below](#a-section-with-many-pages).
@@ -64,7 +64,7 @@ Sharing it with friends, the master ledger and what death does to it are in [`mo
 ### A section with many pages
 
 There will be far more artifacts, tools and creatures than are designed today, so the book is laid out for hundreds of each, decided. It is drawn in
-[`mockups/delver.html`](mockups/delver.html) with 21 utility artifacts, 19 augments, 4 pairs and 9 tools, and once more as a test, stuffed with
+[`mockups/delver.html`](mockups/delver.html) with 21 utility artifacts, 19 augments and 9 tools (and 4 pairs, since taken out), and once more as a test, stuffed with
 126, 95, 32 and 45 of them and 18 creatures in one layer.
 
 - **A slip appears with its first entry,** the tiny ones too. The big Artifacts slip opens the first of its tiny ones.
@@ -92,7 +92,7 @@ The creatures are the proposals in [`ecology.md`](ecology.md); the overgrowth is
 
 | Layer | A creature | The layer |
 |---|---|---|
-| The Edge | Stairgoat: its tracks are safe | Vines grow to the light. Dark doorways stay clear |
+| The Edge | Cliff tern: goes for whatever is highest. Hold up a pick | Vines grow to the light. Dark doorways stay clear |
 | Forest Depths | Curtain cat: won't pounce while you look at it | Vines that don't sway aren't vines |
 | Hanging Gardens | Islehopper: only lands where it holds | Grows in from every side, floor too |
 | The Throat | Limpet: clicks shut, then the wind turns | Wind scours off what sticks out |
@@ -120,7 +120,6 @@ Since 2026-12-23. J takes the book out and puts it away.
   | Entry | When |
   |---|---|
   | An artifact | It is known: grown into you, or named by the assayer |
-  | A pair of augments | Both have grown in all the way, and have joined ([`character_design.md`](character_design.md#synergies)) |
   | A tool | The first time it is in your hands |
   | A layer | The first time you are in it. The island above has no pages |
   | How a layer grows back | Three blocks have grown before your eyes, within 18 blocks |
@@ -133,11 +132,13 @@ Since 2026-12-23. J takes the book out and puts it away.
   | The Boiler: the heat | It got to you |
   | The Source | A few seconds in it |
   | Goats and bonedroppers | You saw one with nothing in between, once you have been in the Edge |
-  | The layers' other creatures | You copied them from the ledger. It only gives those of layers you have been in |
+  | The creatures of the Edge and the Forest Depths | The drawing and the name when you have seen one plainly: near enough for the light there is, or in front of your lamp. The note when it has done to you, or before you, what the note says. A stump gets its entry when it has moved, not before |
+  | The deeper layers' creatures | You copied them from the ledger. It only gives those of layers you have been in |
 
 - **The master ledger** lies open in the delvers' house ([`town.md`](town.md#the-delvers-house)). E at it does both at once: what you know goes in, what you didn't know comes out, and its pages turn. Copying also teaches you what the artifacts in it do.
-- **The creatures of the layers below** don't live in the world yet ([`ecology.md`](ecology.md)). So that they can be looked up, the ledger has them from the start, all but the goat's and the bonedropper's with their notes, as delvers before you wrote them down: drawn from the models in the mock-up.
-  Once they are in the world, seeing one will be another way to get it. The Undecided is left out until the bottom is worked out.
+- **The ledger has creatures from the start,** as delvers before you wrote them down. Those of the first two layers are in the world ([`ecology.md`](ecology.md#the-edge-and-the-forest-depths)) and are drawn from the very bodies you meet; for each of them the ledger gives only the drawing and the name. The note is for you to earn.
+  **Two aren't in it: the stump and the follower.** Nobody who met one was in a state to draw it afterwards. The deeper layers' aren't in the world yet, and are drawn from the models in the mock-up. The Undecided is left out until the bottom is worked out.
+- **In a book from before 2026-12-24** the entries for pairs are gone; what somebody had written beside one now stands on the augments' pages.
 - **The book of somebody who is dead for good** lies with their body. Reading it (E) puts all of it into yours, their notes in their hand ([`modes_and_death.md`](modes_and_death.md#built)).
 - **In an older save** the book begins with the artifacts you know and the layers you have been in.
 
@@ -157,7 +158,6 @@ Since 2026-12-23. J takes the book out and puts it away.
 - **It gives nothing away:** no artifact is named, no layer below the Edge has more than it had (the creatures, for whoever has been there), and nothing is said of the bottom.
 - **What somebody wrote or struck stays.** The notes have the same keys in every world, so copying twice gives nothing twice, whoever copies from whom, and somebody who joins late gets the same. A world from before has them in its ledger the next time it is loaded.
 - **Changing it:** a note's number is its own for good. One with other words needs a new number, or older worlds keep the old words.
-- **Left out for now:** anything about the night, and about light and what it draws, until that is built.
 
 Not built: sharing with friends nearby. The rules for putting two books together are there and tested; the ledger uses them.
 

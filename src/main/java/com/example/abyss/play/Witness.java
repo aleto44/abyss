@@ -4,7 +4,6 @@ import com.example.abyss.entity.Player;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Kind;
-import com.example.abyss.item.Pair;
 import com.example.abyss.life.Beast;
 import com.example.abyss.world.air.Eruption;
 import com.example.abyss.world.gen.Layer;
@@ -71,11 +70,6 @@ final class Witness {
         for (Kind k : Kind.values()) {
             if (k.artifact() && play.own.knows(k)) {
                 play.book.met(k);
-            }
-        }
-        for (Pair w : Pair.values()) {
-            if (play.own.growth(w, play.air.age()) > 0) {
-                play.book.met(w);
             }
         }
         if (play.own.hand != null && !play.own.hand.kind().artifact()) {
