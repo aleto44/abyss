@@ -32,7 +32,7 @@ class LifeTest {
     private static final float DT = 1f / 60;
 
     @ParameterizedTest
-    @ValueSource(longs = {42, 1749940626, -1155869325})
+    @ValueSource(longs = {42, 1749940626, -1155869325, 3})
     void everybodyHasAPlace(long seed) {
         assertEquals(List.of(), faults(seed), "seed " + seed);
     }
@@ -42,6 +42,7 @@ class LifeTest {
         List<Mover> movers = new ArrayList<>();
         Cast cast = Life.cast(seed, movers, new Clock());
         List<String> out = new ArrayList<>(cast.lost);
+        cast.homeless.forEach(h -> out.add("no bed for " + h));
         // A round nobody can walk is left out without a word where any place would do, so count them.
         for (String role : List.of("young delver", "lumberjack", "log carter", "sawyer", "reaper", "sheaf carrier", "thresher", "grain porter", "miller", "mill hand", "flour carrier", "baker", "bread carrier",
                 "picker", "greens carrier", "goatherd", "hunter", "butcher", "tanner", "meat carrier", "hide carrier", "outfitter", "fisher", "net fisher", "fish drier", "kitchen boy", "cook", "innkeeper",

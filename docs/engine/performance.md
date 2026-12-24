@@ -267,6 +267,9 @@ With time running (`--hour=-1`, from 8 in the morning), so that the shadows foll
 
 The very first frame of the town, with everybody and every lamp in it for the first time, takes 29 to 32 ms (18 before). It is one frame, while the world appears.
 
+**Shadows of figures from lamps** (`LampShadows`, 2026-12-24). Standing in the square at 22, `--gpu`, hidden window, 1600x900, one run of each: the main thread works 3.04 → 3.39 ms a frame, 0.28 of it on
+these; the card 1.43 → 1.61 ms, 0.05 for drawing them and most of the rest in the chunks' shader (0.55 → 0.65). A hidden window with ballast is slower throughout, so hold these only against each other.
+
 ## Results
 
 ### Near chunks only

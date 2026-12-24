@@ -128,6 +128,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** Models further than this aren't drawn. */
     private static final float MODEL_DISTANCE = 320f;
     private final ShadowMap shadows = new ShadowMap();
+    private final LampShadows lampShadows = new LampShadows();
     private final WorldUniforms uniforms;
     private final PlantRenderer plants = new PlantRenderer();
     private boolean plantsOn = true;
@@ -317,7 +318,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         if (shadowsOn) {
             shadows.update(camera, atmosphere.heavens, clock);
         }
-        gatherMovers(camera);
+        gatherMovers(camera, atmosphere.lamps);
         if (!shadowsOn) {
             return;
         }
@@ -342,13 +343,15 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             shadows.beginMoving(i, castFrom[i + 1] > castFrom[i]);
             movers.draw(castFrom[i], castFrom[i + 1]);
         }
+        Part.SHADOW_LAMPS.begins();
+        lampShadows.draw(movers);
         Part.OTHER.begins();
         shadows.end();
         shadowsDrawn = true;
     }
 
     /** Writes down who and what moves about, casts shadows and is in view this frame, and sends it to the card. */
-    private void gatherMovers(Camera camera) {
+    private void gatherMovers(Camera camera, LampTextures lamps) {
         movers.clear();
         if (stage != null) {
             life.gather(stage);
@@ -372,7 +375,18 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                 life.cast(stage, shadows, i);
             }
         }
-        castFrom[ShadowMap.CASCADES] = modelsFrom = movers.orders();
+        castFrom[ShadowMap.CASCADES] = movers.orders();
+        if (lamps != null) {
+            lamps.shadows = lampShadows;
+        }
+        if (shadowsOn && stage != null && lamps != null) {
+            Part.SHADOW_LAMPS.begins();
+            lampShadows.gather(stage, life, lamps, camera, movers);
+            Part.SHADOW_LIFE.begins();
+        } else {
+            lampShadows.clear();
+        }
+        modelsFrom = movers.orders();
         models.show(camera, MODEL_DISTANCE);
         if (rafting) {
             rafts.show(camera);
@@ -726,11 +740,15 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     public com.example.abyss.life.Stage.Sight sight(Camera camera) {
         return (x, y, z, reach) -> {
             float[] light = shadowsOn ? shadows.towardsLight(camera.position.x, camera.position.y, camera.position.z) : NO_LIGHT;
-            return camera.seesShadowed(x, y, z, reach + SHADOW_EDGE, light);
+            return camera.seesShadowed(x, y, z, reach + SHADOW_EDGE, light)
+                    || lampShadows.near && x * x + y * y + z * z < THROWN_FROM * THROWN_FROM && camera.frustum.sphereInFrustum(x, y, z, reach + THROWN);
         };
     }
 
     private static final float[] NO_LIGHT = {0f, 0f, 0f};
+    /** How far a shadow from a lamp falls that somebody would miss, in blocks, and up to where whoever throws one out of view matters. */
+    private static final float THROWN = 6f;
+    private static final float THROWN_FROM = 24f;
     /** Blocks beside a figure's shadow that it still darkens a little: some texels of the widest cascade it is in. */
     private static final float SHADOW_EDGE = 2f;
 
@@ -1276,6 +1294,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             debris.dispose();
         }
         shadows.dispose();
+        lampShadows.dispose();
         plants.dispose();
         if (waterfalls != null) {
             waterfalls.dispose();

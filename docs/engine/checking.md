@@ -48,7 +48,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `build` | `--tests '*.build.*' --tests '*PlayTest'`, and `captureViews -Ponly=base-` for how it stands on real rock |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
 | `world/air`, `world/water` | `--tests '*.air.*' --tests '*.water.*' --tests '*RidingTest'` |
-| `light`, the player's lights, what creatures make of them | `--tests '*.light.*' --tests '*GlowTest' --tests '*NatureTest'`; who works and sleeps when, and the lamps: `--tests '*NightsTest'` |
+| `light`, the player's lights, what creatures make of them | `--tests '*.light.*' --tests '*LampShadowsTest' --tests '*GlowTest' --tests '*NatureTest'`; who works and sleeps when, and the lamps: `--tests '*NightsTest'` |
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
 | `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
@@ -67,7 +67,7 @@ which build whole towns, forests or layers on several seeds. Tag a new one that 
 (`build.gradle`), so nothing but `-Pall` or naming them runs them.
 
 **Tests run at once**, methods too, in one process on half the processor's threads (`src/test/resources/junit-platform.properties`),
-with a heap of up to 4 GB, of which `-Pall` keeps 2 to 3 GB alive (2026-12-22). An island's water, its town and the great trees are kept by seed, so tests of the same seed share them
+with a heap of up to 6 GB (with 4, `-Pall` ran out of memory on 2026-12-24). An island's water, its town and the great trees are kept by seed, so tests of the same seed share them
 instead of each working them out. So, for a new test:
 
 - Keep nothing in a static field that a test changes. Each method has its own instance of the class.

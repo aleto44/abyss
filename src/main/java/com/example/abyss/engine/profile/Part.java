@@ -22,6 +22,7 @@ public enum Part {
     SHADOW_NEAR("shadows: chunks"),
     SHADOW_LIFE("shadows: models and figures"),
     SHADOW_FAR("shadows: distant"),
+    SHADOW_LAMPS("shadows: from lamps"),
     LIGHTS("lamps and lights"),
     SKY("sky"),
     CULL("what is in view"),

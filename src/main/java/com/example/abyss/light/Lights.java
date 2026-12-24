@@ -467,6 +467,26 @@ public final class Lights {
         }
     }
 
+    /** A lamp that burns and stays where it is, as {@link #burning} tells of it. */
+    public interface Burning {
+        void lamp(double x, double y, double z, float far, float r, float g, float b);
+    }
+
+    /** Tells of every lamp that stays where it is and lights something by now, within so many blocks of a place. */
+    public void burning(double x, double y, double z, double within, Burning seen) {
+        for (int i = 0; i < all.size(); i++) {
+            Lamp lamp = all.get(i);
+            if (lamp.lit && lamp.reach != null && squared(lamp.x - x, lamp.y - y, lamp.z - z) < within * within) {
+                seen.lamp(lamp.x, lamp.y, lamp.z, lamp.far, lamp.r, lamp.g, lamp.b);
+            }
+        }
+    }
+
+    /** How strongly a light that reaches {@code far} shines so far off, the distance squared, on what is turned to it. */
+    public static float falloff(double squared, float far) {
+        return Reach.falloff(squared, far);
+    }
+
     private static double squared(double x, double y, double z) {
         return x * x + y * y + z * z;
     }

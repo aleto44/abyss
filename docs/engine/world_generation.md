@@ -201,7 +201,8 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
     Where that is still a lot of digging the search runs again with those places dearer. It is kept in tiles of 128 blocks,
     each a `TownGround`.
   - `Ropeway` hangs an endless rope between the stations, on timber towers. `TownPlan` picks each station together with
-    its towers, trying other plots until a rope clears the ground on both its sides all the way to the pass. Where a station
+    its towers, trying other plots until a rope clears the ground on both its sides all the way to the pass. A plot whose ends point more than 50°
+    away from the pass is taken only if no other on any street will do: the rope would turn back along the station's own wall. Where a station
     stands with its back to a slope the ground in front is dug off for the crates (`TownGround.lane`), and no tree grows that would
     reach them (`Ropeway.over`). The rope and the crates on it are quarter-block cubes listed by chunk, drawn in distant terrain only in 2-block voxels: a rope is a quarter block thick.
     Only the still parts are blocks; the crates move (`life/Machines`).

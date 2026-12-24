@@ -65,7 +65,7 @@ class NightsTest {
 
     @Test
     void whoeverHasHoursSleepsAndMostDoSoAtNight() {
-        assertTrue(cast.homeless.size() <= 2, () -> "without a bed: " + cast.homeless);
+        assertTrue(cast.homeless.isEmpty(), () -> "without a bed: " + cast.homeless);
         Timeline.Moment m = new Timeline.Moment();
         int[] asleep = new int[24];
         int all = 0;
@@ -83,11 +83,48 @@ class NightsTest {
                 }
             }
             // Whoever lives far from their work gets under four hours, of which half hours may miss some.
-            assertTrue(own >= 5 || cast.homeless.size() > 0 && own == 0, p.id + " sleeps " + own / 2.0 + " hours");
+            assertTrue(own >= 5, p.id + " sleeps " + own / 2.0 + " hours");
         }
         assertTrue(asleep[1] > all, "of " + all + " only " + asleep[1] / 2 + " sleep at one in the morning");
         assertTrue(asleep[12] < all, "of " + all + ", " + asleep[12] / 2 + " sleep at noon");
         assertTrue(asleep[12] > 0, "nobody who worked through the night sleeps at noon");
+    }
+
+    /** Where ten sleep rough already, the eleventh finds a place too. */
+    @Test
+    void thereIsRoomForOneMoreBlanket() {
+        Nights nights = new Nights(cast);
+        double[] by = MAP.start();
+        List<Nights.Place> first = nights.camp(by);
+        assertEquals(10, first.size());
+        first.forEach(p -> p.take(0, 600));
+        List<Nights.Place> then = nights.camp(by);
+        assertTrue(then.stream().anyMatch(p -> p.free(100, 300)), "all of " + then.size() + " are taken");
+    }
+
+    /** Those of the watch go about, among the houses: not one spot, nor up the road over the pass. */
+    @Test
+    void theWatchGoesRoundTheStreets() {
+        Timeline.Moment m = new Timeline.Moment();
+        int watch = 0;
+        for (Person p : cast.people) {
+            if (!p.role.equals("guard") || !(p.doings instanceof Workday w) || w.every > Clock.DAY) {
+                continue;
+            }
+            List<double[]> stops = new ArrayList<>();
+            for (double u = 0; u < w.secs; u++) {
+                w.work.at(w.from + u, m);
+                if (m.doing != Actor.Doing.WALK && stops.stream().noneMatch(s -> Math.hypot(s[0] - m.x, s[1] - m.z) < 8)) {
+                    stops.add(new double[]{m.x, m.z});
+                }
+            }
+            watch += stops.size() >= 4 ? 1 : 0;
+            for (double[] s : stops) {
+                double house = MAP.buildings.stream().mapToDouble(b -> Math.hypot(b.x() + b.width() / 2.0 - s[0], b.z() + b.depth() / 2.0 - s[1])).min().orElseThrow();
+                assertTrue(house < 60, p.id + " stands " + (int) house + " blocks from any house");
+            }
+        }
+        assertTrue(watch >= 7, "only " + watch + " of the watch have a round");
     }
 
     @Test

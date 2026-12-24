@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("slow")
 class TownPlanTest {
@@ -39,6 +40,18 @@ class TownPlanTest {
         check(wrong, seed, "town", plan.town(), TOWN, 50);
         check(wrong, seed, "port", plan.port(), PORT, 8);
         return wrong;
+    }
+
+    /** Turned further, the rope runs back along the station's own wall, and its two sides through one another. On seed 3 the nearest street has only such plots. */
+    @ParameterizedTest
+    @ValueSource(longs = {3, 42, 1749940626, -1155869325, 431529176})
+    void theRopeLeavesItsStationsTowardsThePass(long seed) {
+        Plan plan = TownPlan.forSeed(seed);
+        for (Place place : List.of(plan.town(), plan.port())) {
+            Plot station = place.plots().stream().filter(p -> p.kind() == Kind.ROPE_STATION).findFirst().orElseThrow();
+            double off = TownPlan.turned(station, plan.site().pass());
+            assertTrue(off <= TownPlan.TURNED, () -> station + " is turned " + off + " degrees away");
+        }
     }
 
     private static void expect(List<String> wrong, boolean right, String message) {

@@ -15,6 +15,8 @@ import static org.lwjgl.opengl.GL33.*;
  * camera moves on. Along the width and height the texture itself repeats; along the depth each box has one more slice at either end with what
  * the other end shows. A second texture says where the light comes from. A cell that is solid counts for nothing between its neighbours, so
  * light doesn't seep through a wall one block thick, nor does the wall darken the floor beside it.
+ * <p>
+ * What figures shade is another matter ({@link LampShadows}).
  */
 public final class LampTextures implements Lights.Sink {
 
@@ -38,6 +40,18 @@ public final class LampTextures implements Lights.Sink {
             uniform vec3 u_moverColours[%1$d];
             uniform int u_moverCount;
             uniform float u_flicker;
+            // Figures as the lights near them see them (LampShadows): a row for each such light, a square for each side of the cube round it.
+            uniform sampler2DShadow u_figures;
+            uniform float u_figureWeight[%8$d];
+            uniform int u_figureSides[%8$d];
+            // Which row is a moving light's, or -1; and the lamps that have one: where and how far, colour, row.
+            uniform int u_moverRow[%1$d];
+            uniform vec4 u_stills[%8$d];
+            uniform vec3 u_stillColours[%8$d];
+            uniform int u_stillRow[%8$d];
+            uniform int u_stillCount;
+            const float FIGURE_FACE = %9$d.0;
+            const float FIGURE_NEAR = %10$s;
             const vec3 LAMP_HALF = vec3(%2$d.0, %3$d.0, %2$d.0) * 0.5;
 
             vec3 lampBox(int level, float cell, vec3 world, vec3 n) {
@@ -105,6 +119,44 @@ public final class LampTextures implements Lights.Sink {
                 return true;
             }
 
+            // How much of a light figures keep from a point, given from the light.
+            float figureShade(int row, vec3 v, float far) {
+                vec3 a = abs(v);
+                float ahead;
+                vec2 across;
+                int side;
+                if (a.x >= a.y && a.x >= a.z) {
+                    ahead = a.x;
+                    across = v.zy;
+                    side = v.x > 0.0 ? 0 : 1;
+                } else if (a.y >= a.z) {
+                    ahead = a.y;
+                    across = v.xz;
+                    side = v.y > 0.0 ? 2 : 3;
+                } else {
+                    ahead = a.z;
+                    across = v.xy;
+                    side = v.z > 0.0 ? 4 : 5;
+                }
+                if (((u_figureSides[row] >> side) & 1) == 0 || ahead <= FIGURE_NEAR) {
+                    return 0.0;
+                }
+                float depth = far * (ahead - FIGURE_NEAR) / (ahead * (far - FIGURE_NEAR));
+                vec2 at = clamp((across / ahead * 0.5 + 0.5) * FIGURE_FACE, 2.5, FIGURE_FACE - 2.5) + vec2(side, row) * FIGURE_FACE;
+                const vec2 TAPS[4] = vec2[](vec2(-0.5, -1.5), vec2(1.5, -0.5), vec2(0.5, 1.5), vec2(-1.5, 0.5));
+                float lit = 0.0;
+                for (int k = 0; k < 4; k++) {
+                    lit += textureLod(u_figures, vec3((at + TAPS[k]) / (FIGURE_FACE * vec2(6.0, %8$d.0)), depth), 0.0);
+                }
+                return (1.0 - 0.25 * lit) * u_figureWeight[row];
+            }
+
+            // What a light of this colour gives a point it is so far from, as Reach has it.
+            vec3 lampShare(vec3 colour, vec3 to, float d2, float left, vec3 n) {
+                float facing = max(dot(n, to) / max(0.3, sqrt(d2)), 0.0);
+                return colour * left * left * (0.22 + 0.78 * facing) * 1.25 / (0.85 + 0.035 * d2);
+            }
+
             // Light that isn't the sky's on a point with this normal: lamps', and that of lights that move.
             vec3 lampLight(vec3 world, vec3 n) {
                 vec3 sum = vec3(0.0);
@@ -121,6 +173,24 @@ public final class LampTextures implements Lights.Sink {
                         }
                         cell *= 4.0;
                     }
+                    // The boxes have all lamps added up: what a figure keeps off is taken away again, all but what comes round it.
+                    vec3 kept = vec3(0.0);
+                    for (int i = 0; i < u_stillCount; i++) {
+                        vec3 to = u_stills[i].xyz - world;
+                        float d2 = dot(to, to);
+                        float left = 1.0 - d2 / (u_stills[i].w * u_stills[i].w);
+                        if (left > 0.0) {
+                            float shade = figureShade(u_stillRow[i], n * 0.05 - to, u_stills[i].w);
+                            if (shade > 0.004) {
+                                vec3 off = world + n * 0.02;
+                                vec3 block = floor(off);
+                                if (lampSeen(ivec3(block), off - block, u_stills[i].xyz - block)) {
+                                    kept += shade * lampShare(u_stillColours[i], to, d2, left, n);
+                                }
+                            }
+                        }
+                    }
+                    sum = max(sum - kept, 0.15 * sum);
                     sum *= u_flicker;
                 }
                 for (int i = 0; i < u_moverCount; i++) {
@@ -128,20 +198,19 @@ public final class LampTextures implements Lights.Sink {
                     float d2 = dot(to, to);
                     float left = 1.0 - d2 / (u_movers[i].w * u_movers[i].w);
                     if (left > 0.0) {
-                        float facing = max(dot(n, to) / max(0.3, sqrt(d2)), 0.0);
-                        vec3 light = u_moverColours[i] * left * left * (0.22 + 0.78 * facing) * 1.25 / (0.85 + 0.035 * d2);
+                        vec3 light = lampShare(u_moverColours[i], to, d2, left, n);
                         if (max(light.r, max(light.g, light.b)) > 0.003) {
                             vec3 off = world + n * 0.02;
                             vec3 block = floor(off);
                             if (d2 < 0.5 || lampSeen(ivec3(block), off - block, u_movers[i].xyz - block)) {
-                                sum += light;
+                                sum += u_moverRow[i] < 0 ? light : light * (1.0 - figureShade(u_moverRow[i], n * 0.05 - to, u_movers[i].w));
                             }
                         }
                     }
                 }
                 return sum;
             }
-            """.formatted(Lights.MOVING, Lights.WIDE, Lights.HIGH, DEEP, DEEP * Lights.LEVELS, Lights.BRIGHTEST, SOLID - 1);
+            """.formatted(Lights.MOVING, Lights.WIDE, Lights.HIGH, DEEP, DEEP * Lights.LEVELS, Lights.BRIGHTEST, SOLID - 1, LampShadows.SLOTS, LampShadows.FACE, LampShadows.NEAR);
 
     /** The uniforms of {@link #GLSL} in one program. */
     static final class Uniforms {
@@ -154,6 +223,14 @@ public final class LampTextures implements Lights.Sink {
         private final int moverColours;
         private final int moverCount;
         private final int flicker;
+        private final int figures;
+        private final int figureWeight;
+        private final int figureSides;
+        private final int moverRow;
+        private final int stills;
+        private final int stillColours;
+        private final int stillRow;
+        private final int stillCount;
 
         Uniforms(GlShader shader) {
             colour = shader.uniform("u_lampColour");
@@ -165,6 +242,14 @@ public final class LampTextures implements Lights.Sink {
             moverColours = shader.uniform("u_moverColours");
             moverCount = shader.uniform("u_moverCount");
             flicker = shader.uniform("u_flicker");
+            figures = shader.uniform("u_figures");
+            figureWeight = shader.uniform("u_figureWeight");
+            figureSides = shader.uniform("u_figureSides");
+            moverRow = shader.uniform("u_moverRow");
+            stills = shader.uniform("u_stills");
+            stillColours = shader.uniform("u_stillColours");
+            stillRow = shader.uniform("u_stillRow");
+            stillCount = shader.uniform("u_stillCount");
         }
 
         void set(LampTextures lamps, float seconds) {
@@ -172,6 +257,7 @@ public final class LampTextures implements Lights.Sink {
             glUniform1i(colour, COLOUR_UNIT);
             glUniform1i(way, WAY_UNIT);
             glUniform1i(solid, SOLID_UNIT);
+            glUniform1i(figures, LampShadows.UNIT);
             glUniform1i(on, lamps != null && lamps.lights.any() ? 1 : 0);
             glUniform1i(moverCount, lamps == null ? 0 : lamps.moving);
             if (lamps == null) {
@@ -180,11 +266,30 @@ public final class LampTextures implements Lights.Sink {
             glUniform3fv(box, lamps.boxes);
             glUniform4fv(movers, lamps.lights.places);
             glUniform3fv(moverColours, lamps.lights.colours);
+            LampShadows s = lamps.shadows;
+            glUniform1i(stillCount, s == null ? 0 : s.stills);
+            glUniform1iv(moverRow, s == null ? NO_ROWS : s.moverSlots);
+            if (s != null && s.count() > 0) {
+                s.bind();
+                glUniform1fv(figureWeight, s.weights);
+                glUniform1iv(figureSides, s.sides);
+                glUniform4fv(stills, s.places);
+                glUniform3fv(stillColours, s.colours);
+                glUniform1iv(stillRow, s.stillSlots);
+            }
             glUniform1f(flicker, 1 + 0.018f * (float) (Math.sin(seconds * 7.1) + Math.sin(seconds * 11.9 + 1)));
         }
     }
 
+    private static final int[] NO_ROWS = new int[Lights.MOVING];
+
+    static {
+        java.util.Arrays.fill(NO_ROWS, -1);
+    }
+
     private final Lights lights;
+    /** What figures shade, or null where nobody draws that. */
+    LampShadows shadows;
     private final int colour = glGenTextures();
     private final int way = glGenTextures();
     private final int solid = glGenTextures();
@@ -219,6 +324,11 @@ public final class LampTextures implements Lights.Sink {
     /** What shines here. */
     public Lights lights() {
         return lights;
+    }
+
+    /** How many lights that move shine this frame. */
+    int moving() {
+        return moving;
     }
 
     private static void box(int texture, int format, int type, boolean whole) {

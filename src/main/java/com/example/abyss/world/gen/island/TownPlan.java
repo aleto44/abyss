@@ -153,7 +153,7 @@ public final class TownPlan {
         Layout.PlotWish facing = p -> {
             double dx = pass.x() - p.middleX();
             double dz = pass.z() - p.middleZ();
-            double off = Math.toDegrees(Math.acos(Math.min(1, Math.abs(dx * p.faceX() + dz * p.faceZ()) / Math.hypot(dx, dz))));
+            double off = turned(p, pass);
             // The rope has to come out over the ground there, not into it.
             Spot out = exit(p, pass, p.floor());
             double into = 0;
@@ -161,14 +161,25 @@ public final class TownPlan {
                 double away = Math.hypot(dx, dz);
                 into = Math.max(into, shape.height((float) (out.x() + dx / away * d), (float) (out.z() + dz / away * d)) - p.floor() - 1 - 0.6 * d);
             }
-            boolean again = tried.stream().anyMatch(t -> Math.hypot(t.middleX() - p.middleX(), t.middleZ() - p.middleZ()) < 14);
-            return wish.at(p.middleX(), p.middleZ()) + 4 * Math.max(0, off - 25) + 40 * into + (off > 50 || again ? 5000 : 0);
+            return wish.at(p.middleX(), p.middleZ()) + 4 * Math.max(0, off - 25) + 40 * into + (off > TURNED || again(tried, p) ? 5000 : 0);
         };
+        // On any street before one that is turned away from the pass: from there the rope would run back along the station's own wall,
+        // and both its sides in one line.
+        Layout.PlotWish straight = p -> turned(p, pass) > TURNED || again(tried, p) ? Double.POSITIVE_INFINITY : facing.at(p);
         List<Tower> rope = List.of();
         for (int i = 0; i < STATIONS && rope.isEmpty(); i++) {
-            Plot station = i % 2 == 0 ? l.placeFacing(Kind.ROPE_STATION, Age.PLANK, best, 9, facing) : null;
-            station = station == null ? l.placeFacing(Kind.ROPE_STATION, Age.PLANK, all, 9, facing) : station;
-            station = station == null ? l.placeFacing(Kind.ROPE_STATION, Age.PLANK, all, 14, facing) : station;
+            Plot station = station(l, i % 2 == 0 ? best : List.of(), all, straight);
+            if (station == null) {
+                break;
+            }
+            rope = rope(l, new Tower(exit(station, pass, station.floor()), STATION_ROPE), pass);
+            tried.add(station);
+            if (rope.isEmpty()) {
+                l.giveUp(station);
+            }
+        }
+        for (int i = 0; i < STATIONS && rope.isEmpty(); i++) {
+            Plot station = station(l, i % 2 == 0 ? best : List.of(), all, facing);
             if (station == null) {
                 return List.of();
             }
@@ -183,6 +194,27 @@ public final class TownPlan {
             l.keepOff(rope.get(i).foot(), 6);
         }
         return rope;
+    }
+
+    /** The best plot for a station, on the best streets if it can be, and on steeper ground only if there is no other; or null. */
+    private static Plot station(Layout l, List<Street> best, List<Street> all, Layout.PlotWish wish) {
+        Plot p = l.placeFacing(Kind.ROPE_STATION, Age.PLANK, best, 9, wish);
+        p = p == null ? l.placeFacing(Kind.ROPE_STATION, Age.PLANK, all, 9, wish) : p;
+        return p == null ? l.placeFacing(Kind.ROPE_STATION, Age.PLANK, all, 14, wish) : p;
+    }
+
+    /** Degrees between the way a station's ends point and the way to the pass. */
+    static double turned(Plot station, Spot pass) {
+        double dx = pass.x() - station.middleX();
+        double dz = pass.z() - station.middleZ();
+        return Math.toDegrees(Math.acos(Math.min(1, Math.abs(dx * station.faceX() + dz * station.faceZ()) / Math.hypot(dx, dz))));
+    }
+
+    /** The most of that with which the rope still comes out of a station clear of it. */
+    static final int TURNED = 50;
+
+    private static boolean again(List<Plot> tried, Plot p) {
+        return tried.stream().anyMatch(t -> Math.hypot(t.middleX() - p.middleX(), t.middleZ() - p.middleZ()) < 14);
     }
 
     /** Whether a place is where the path to the other end goes on from the streets. */

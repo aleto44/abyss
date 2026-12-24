@@ -35,7 +35,7 @@ final class Nights {
     private static final double SLEEPS = 0.28;
 
     /** Somewhere to sleep, sit or stand, by one at a time. */
-    private static final class Place {
+    static final class Place {
         final Building in;
         final double x;
         final double y;
@@ -84,7 +84,7 @@ final class Nights {
     private final Timeline.Moment m = new Timeline.Moment();
     private final Map<Lift, Integer> riders = new HashMap<>();
 
-    private Nights(Cast cast) {
+    Nights(Cast cast) {
         this.cast = cast;
         random = new Random(cast.seed * 977 + 5);
     }
@@ -415,8 +415,9 @@ final class Nights {
     }
 
     /** Where one can roll out a blanket near a place, for whoever has too far to go to a bed. */
-    private List<Place> camp(double[] by) {
-        List<Place> out = new ArrayList<>(camps.stream().filter(c -> Math.hypot(c.x - by[0], c.z - by[2]) < 40 && Math.abs(c.y - by[1]) < 6).toList());
+    List<Place> camp(double[] by) {
+        // Those somebody has don't count, or there would be none for whoever comes after the first ten.
+        List<Place> out = new ArrayList<>(camps.stream().filter(c -> c.taken.isEmpty() && Math.hypot(c.x - by[0], c.z - by[2]) < 40 && Math.abs(c.y - by[1]) < 6).toList());
         for (int k = 0; k < 700 && out.size() < 10; k++) {
             double a = random.nextDouble() * 6.28;
             double far = 4 + 18 * random.nextDouble() + k * 0.05;

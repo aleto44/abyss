@@ -47,13 +47,28 @@ final class Guards {
         }
     }
 
+    /** Where one can stand by a point of a street: that lies as high as it was planned, and the ground there may be a little higher or lower. Null if nowhere. */
+    private static double[] onGround(Cast cast, double[] p) {
+        for (double off : new double[]{0, 1, -1, 2, -2}) {
+            long at = cast.walks.stand(p[0], p[1] + off, p[2], 2.2);
+            if (at >= 0) {
+                return Walks.place(at);
+            }
+        }
+        return null;
+    }
+
     /** Rounds through the streets, each of the watch with a part of them. */
     private static void watch(Cast cast, List<Street> streets, int many) {
         List<double[]> places = new ArrayList<>();
         for (Street s : streets) {
+            if (s.name().startsWith("Port Road")) {
+                continue; // it goes up over the pass, where nobody lives
+            }
             for (double[] p : TownMap.along(s, APART)) {
-                if (places.stream().noneMatch(o -> Math.hypot(o[0] - p[0], o[2] - p[2]) < APART * 0.7)) {
-                    places.add(p);
+                double[] on = onGround(cast, p);
+                if (on != null && places.stream().noneMatch(o -> Math.hypot(o[0] - on[0], o[2] - on[2]) < APART * 0.7)) {
+                    places.add(on);
                 }
             }
         }

@@ -237,7 +237,7 @@ tasks.named('test') {
     }
     // One process runs several tests at once (src/test/resources/junit-platform.properties), each with a town or a layer in
     // memory; the great trees' model (RootedForest) alone is ~50 MB per seed.
-    maxHeapSize = '4g'
+    maxHeapSize = '6g'
     // The town is worked out on threads that give way to everything else, which is right in the game. Here tests wait for it, and
     // with a game or another build running those threads would hardly get a turn.
     jvmArgs '-XX:-UseThreadPriorities'

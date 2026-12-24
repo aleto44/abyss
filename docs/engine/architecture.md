@@ -117,6 +117,7 @@ com.example.abyss
 │   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
 │   ├── Heavens              what the sky gives at an hour: sun, moon, colours
 │   ├── LampTextures         the lamps' light on the graphics card, and its GLSL
+│   ├── LampShadows          what people and animals shade from lamps and lanterns
 │   ├── Atmosphere           per-layer haze colour, visibility, light level; sun, sky, shaft light and veil
 │   ├── SkyRenderer          sky gradient, sun disk; in the abyss, the air at the end of drawn terrain
 │   ├── OceanRenderer        the sea surface: waves, reflection, depth colour, foam
@@ -451,7 +452,7 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
 - **The leader** (`Leader`) is a figure too, of fourteen joints and 137,000 faces, so `LifeRenderer` draws whatever has more faces than the shared index buffer covers in parts. What is behind
   the curtain is blocks (`Buildings.himself`: `FLESH`, `BRUISE`), and only the eyes in it (`TownMap.eyes`, from `Store.EYE`) are figures.
-- **Out of view**: who can't be seen, nor their shadow (`Stage.sees`, `Camera.seesShadowed`, `WorldRenderer.sight`), is where their
+- **Out of view**: who can't be seen, nor their shadow (`Stage.sees`, `Camera.seesShadowed`, `WorldRenderer.sight`; near a lamp, within 6 blocks of the view), is where their
   timetable has them, is heard and waits for a player in the way as ever, but isn't posed or sent to the card. A figure
   must lie inside the ball it is said to be in when it is put on the stage, give or take three quarters of a block (`ShadowMap.SPARE`).
 - **The smuggler and the contact** (`Smugglers`) are placed after everybody else, by a score over spots along the outer walls: far from a street, a wall behind, room before, nobody else's place, and a way there and back.

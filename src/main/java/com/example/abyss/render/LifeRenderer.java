@@ -225,6 +225,28 @@ final class LifeRenderer {
         }
     }
 
+    /** Has those drawn that a lamp sees through a side of the cube round it, and nobody else: whoever carries it may stand among them. */
+    void throwFrom(Stage stage, LampShadows lamps, int slot, int side) {
+        int number = first;
+        for (Stage.Batch b : stage.batches()) {
+            int from = -1;
+            for (int i = 0; i <= b.count; i++) {
+                int a = i * 4;
+                boolean throwsOne = i < b.count && LampShadows.throwsAny(b, a) && lamps.touches(slot, side, b.at[a], b.at[a + 1], b.at[a + 2], b.at[a + 3]);
+                if (throwsOne && from < 0) {
+                    from = i;
+                } else if (!throwsOne && from >= 0) {
+                    Movers.Mesh mesh = mesh(b.figure, b.lod);
+                    if (mesh != null) {
+                        movers.order(mesh, number + from, i - from);
+                    }
+                    from = -1;
+                }
+            }
+            number += b.count;
+        }
+    }
+
     /** Has those in view drawn. */
     void show(Stage stage, Camera camera) {
         solidFrom = movers.orders();

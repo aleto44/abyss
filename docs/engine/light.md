@@ -45,8 +45,13 @@ shines into are worked out, and again when one is lit, put out, or a block near 
 **A light that moves** can't be worked out beforehand. The shader looks from the pixel to it, block by block, through a bitmap of the 8 × 8 × 8 chunks round the camera (`Solids`). At most the 12
 that matter most shine at once, within 100 blocks; those further down the list fade out instead of going out.
 
-**Walls.** Both ways see whole blocks: a block of quarter cubes stops light if it is closed from one side to the other, as a floor or a wall of boards is. A post or a rail doesn't. A figure throws no shadow
-from a lamp.
+**Walls.** Both ways see whole blocks: a block of quarter cubes stops light if it is closed from one side to the other, as a floor or a wall of boards is. A post or a rail doesn't.
+
+**Figures.** People, animals and what they carry throw shadows from lamps and from lights that move (`render/LampShadows`). The 12 lights that matter most, by how strongly they shine on
+somebody within 44 blocks of the camera with no wall between, each have a cube of 256 texels a side, with only the figures near them drawn into it, anew every frame and only on the sides anybody is on. A moving
+light isn't added where a figure stands between. A lamp that stays is in the boxes with all the others, so its share is worked out again there and taken off (`lampLight`), all but 15% of the light at that place.
+A light with no room fades out of the list instead of dropping off it. Two things throw none: whoever carries a light, from that one (anybody within 0.9 blocks of a flame no higher than they are), and
+models such as carts and cars. K turns these shadows off with the others.
 
 **Flames in the blocks.** Glass and flames are `LAMP` blocks. They glow only while the lamp they belong to burns (`Lamp.glows`, `lampBurns` in the shader); otherwise they are dark glass. In a shelter whatever is within half of a lamp's reach burns with it.
 
@@ -74,7 +79,7 @@ Lights that move are those of the frame before, so anybody may ask at any time.
 
 ## Checking it
 
-- `--tests '*.light.*' --tests '*DayTest' --tests '*GlowTest' --tests '*NatureTest' --tests '*NightsTest'`.
+- `--tests '*.light.*' --tests '*LampShadowsTest' --tests '*DayTest' --tests '*GlowTest' --tests '*NatureTest' --tests '*NightsTest'`.
 - **Any view at any hour:** `captureViews -Ponly=square@22` is that view at ten in the evening with a full moon, `@22n` with none. `light-*` are the player's lights, `eyes-*` animals
   that look into a lantern, `life-with-lamplighter@19.6` somebody at work at dusk.
 - What it costs: [`performance.md`](performance.md).

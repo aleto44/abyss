@@ -234,7 +234,7 @@ doors and over bridges, and wait if you stand in their way. Whoever sits, sits o
 Built on 2026-12-24. A day is 40 minutes ([`light.md`](../engine/light.md#the-clock-day)): an hour of it 100 seconds.
 
 - **Most work from 6 to 18.** Then they go home, sit down to supper, go to the tavern or stand about under a lamp with others, and lie down about 22. Everybody walks to their bed, gets into it, and sleeps under a blanket.
-  There are fewer beds than people: two may have one after the other, and who finds none sleeps on straw along a wall. Those from the lower stations ride up and down in the cars.
+  There are fewer beds than people: two may have one after the other, and who finds none sleeps on straw along a wall, or in a blanket near their work. Those from the lower stations ride up and down in the cars.
 - **Who works at night:** the crews at the capstans and landings of all lifts, and of the ropeway, so **both run at any hour**; half of the watch and the guards at the hall, the strong room and the port;
   the light keeper; the dockers of the evening ship; a scribe in the hall; somebody at the ledger in the delvers' house. They sleep by day.
 - **Hours of others:** bakers from half past two in the morning, the cooks from 9:30 to 21:30, innkeepers from 13 to 1 and their guests with them. Children go to bed at 18.
@@ -269,7 +269,7 @@ you are.
 
 - **Whoever sees it tells.** With nobody in sight or hearing, nothing comes of it. One who got away tells later. The goods are
   marked: nobody in town buys what was stolen here, only the captain, for a quarter, and the smuggler, for 40%.
-- **Guards.** About 20: watchmen on their rounds in the streets and at the port, one at the market, and four of the hall's own by the seat, who are much better.
+- **Guards.** About 20: watchmen on their rounds in the streets and at the port (not on the road over the pass), one at the market, and four of the hall's own by the seat, who are much better.
 - **A little:** a fine. The nearest guard comes and asks for it, or for the thing back. **More:** you are wanted, and they take you in: what isn't yours goes back, what you owe is taken out of your
   purse and then your bag, and you are put out of town. **Killing, or hitting a guard:** you are hunted. They don't talk any more, and the stronger you are the more and the better ones come.
   All but the watchmen shoot at whoever keeps out of reach.

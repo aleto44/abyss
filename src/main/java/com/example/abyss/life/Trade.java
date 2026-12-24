@@ -195,7 +195,8 @@ final class Trade {
         for (Route r : ways) {
             far += r.length();
         }
-        double stands = 2 * 2.4;
+        // And a second to spare: home on the very stroke, rounding could make it a day more than there are parties for.
+        double stands = 2 * 2.4 + 1;
         // At a walk that brings them home in as few days as can be, with a night's sleep before they go again.
         double day = Clock.DAY;
         while (far / (day - Cast.OWN - stands) > 1.45) {
