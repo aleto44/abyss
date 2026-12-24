@@ -199,13 +199,13 @@ public final class Lift {
             gate = plan.site().gate();
         }
 
-        /** One that looks at the same ground at the same time, for another thread: only what it has looked up is its own. */
+        /** One that looks at the same ground at the same time, for another thread. What looks up blocks works in a buffer of its own, so each has one. */
         private Finder(Finder of) {
             seed = of.seed;
             plan = of.plan;
             town = of.town;
             shape = of.shape;
-            blocks = of.blocks;
+            blocks = new IslandProcessor(seed, false);
             water = of.water;
             gate = of.gate;
         }
