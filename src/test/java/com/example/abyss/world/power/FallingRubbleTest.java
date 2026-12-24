@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -163,6 +165,35 @@ class FallingRubbleTest {
         finish();
         assertEquals(before + falling.size(), edits.size(), "every piece is a block somewhere");
         assertTrue(landedBelow() > 10);
+    }
+
+    /** It sinks and lies on the bottom, near the player and far from them, instead of bouncing there until its time is up. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void itComesToRestInLava(boolean near) throws Exception {
+        int x = 76;
+        int bed = -12887;
+        int z = -24;
+        assertEquals(VoxelType.LAVA.id(), at(x, bed, z));
+        assertTrue(VoxelType.isSolid(at(x, bed - 1, z)));
+        if (near) {
+            for (int cx = (x >> 5) - 1; cx <= (x >> 5) + 1; cx++) {
+                for (int cy = (bed >> 5) - 1; cy <= (bed >> 5) + 1; cy++) {
+                    for (int cz = (z >> 5) - 1; cz <= (z >> 5) + 1; cz++) {
+                        world.putChunk(chunk(cx, cy, cz));
+                    }
+                }
+            }
+        }
+        double y = bed + 4.5;
+        powers.restore(List.of(new SaveFile.Falling(VoxelType.STONE, x + 0.5, y, z + 0.5, 0, 0, 0, x + 0.5, y, z + 0.5, 10, 1, 1, 0, 3, 0)));
+        for (int i = 0; i < 60 && !powers.falling().isEmpty(); i++) {
+            run(1);
+            Thread.sleep(near ? 0 : 50); // for the workers
+        }
+        assertEquals(List.of(), powers.falling(), "still bouncing after a minute");
+        assertEquals(1, edits.size());
+        assertEquals(1, landedBelow());
     }
 
     @Test

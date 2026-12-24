@@ -516,7 +516,7 @@ public final class Powers {
     }
 
     private boolean settle(int x, int y, int z, VoxelType type) {
-        if (!hasRoom(x, y, z) || !world.setBlock(x, y, z, type)) {
+        if (!Debris.givesWay(world.getBlock(x, y, z)) || occupied.at(x, y, z) || !world.setBlock(x, y, z, type)) {
             return false;
         }
         changed.at(x, y, z);

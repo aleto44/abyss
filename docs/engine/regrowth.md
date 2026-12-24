@@ -126,7 +126,7 @@ the game saves on closing, and autosaves wait while it is carried.
 `Debris` is what flies: at most 3,000 tumbling cubes with the layer's gravity and wind. A broken block
 isn't one piece: about one in seven stays whole as rubble, and each gives none to a few chips and specks, mostly
 small, each with its own way and speed. Rubble bounces, rolls off the edge of a heap, then turns square and fills
-out into a block. Chips lie a while before they shrink away, and dust curls down in wisps. In the Hanging
+out into a block; in water, brine or lava it does so on the bottom. Chips lie a while before they shrink away, and dust curls down in wisps. In the Hanging
 Gardens rubble hangs for 2.5–6.5 s, then drifts back to where it broke off and becomes blocks again; all of it is
 at rest within 20 s (`PowersTest`). What broke off above the Gardens falls on through them.
 

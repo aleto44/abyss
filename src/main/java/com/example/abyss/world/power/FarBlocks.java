@@ -138,12 +138,11 @@ public final class FarBlocks {
     }
 
     /**
-     * Puts a block in open space outside the loaded world, as an edit that is there when its chunk
+     * Puts a block in open space or a liquid outside the loaded world, as an edit that is there when its chunk
      * loads. False if something is in the way, or the place is loaded by now.
      */
     boolean settle(int x, int y, int z, VoxelType type, double time) {
-        int block = block(x, y, z);
-        if (world.getBlock(x, y, z) != World.UNLOADED || block != VoxelType.AIR.id() && !VoxelType.isWater(block) && block != VoxelType.BRINE.id()) {
+        if (world.getBlock(x, y, z) != World.UNLOADED || !Debris.givesWay(block(x, y, z))) {
             return false;
         }
         edits.record(x, y, z, generated(x, y, z), type.id(), null, WorldEdits.BY_HAND, time);
