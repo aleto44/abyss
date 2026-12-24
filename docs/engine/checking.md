@@ -36,6 +36,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 
 | Changed | Run (`./gradlew test` with) |
 |---|---|
+| what is kept in files between starts (`Kept`, `CodePrint`, `KeptWalks`), or a new field in what a town is made of | `--tests '*Kept*Test' --tests '*CodePrintTest'` (~1 min) |
 | `console`, `core` | `--tests '*.console.*'`, and `--tests '*.play.*'` for what a player does with their hands |
 | worlds and what is saved (`Worlds`, `Start`, `WorldSaver`, `PlayMode`) | `--tests '*WorldsTest' --tests '*PlayModeTest' --tests '*BelowSavedTest'` (~5 s), and `worldsRun` |
 | the first minutes, dying for good (`Opening`, `Fitter`, `Fate`) | `--tests '*FateTest' --tests '*OpeningTest'` (~20 s), and `openingRun` with the ways it touches |

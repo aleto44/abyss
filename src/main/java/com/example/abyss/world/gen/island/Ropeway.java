@@ -22,7 +22,7 @@ import java.util.Map;
  * cubes, kept by the chunk they are in, with the ropes of the {@link Lift}s among them. The crates move, and are no part of the world's
  * blocks: where each is, is a matter of the time ({@link Line}). Read-only once made.
  */
-final class Ropeway {
+final class Ropeway implements java.io.Serializable {
 
     /** From the middle of the line to each side of the rope: the radius of the wheels. */
     static final float SIDE = 3.5f;
@@ -152,7 +152,7 @@ final class Ropeway {
      * The rope from end to end and back: points on it, and the crates that go round with it. They go up to the town first, then
      * back to the port.
      */
-    static final class Line {
+    static final class Line implements java.io.Serializable {
         final float[] x;
         final float[] y;
         final float[] z;

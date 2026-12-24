@@ -227,8 +227,8 @@ shelters, ruins and the town (30 without a pixel different, the others with 1 to
 
 ### What is still slow
 
-- **The start.** Planning the town takes 16 to 19 s of processor time and its people another 20, every time, so people appear 15 s after the start on a quiet PC and 30 to 40 s on a full one.
-  Both come out the same for the same seed, so they could be kept in a file. ("26 to 35 ms a town chunk" in `bench` is mostly this plan, shared out over the first 125 chunks: a chunk of the
+- **The first start of a world.** Planning the town and making its people takes 26 s on a quiet PC and 30 to 40 on a full one. From the second start on it is kept in files
+  ([below](#the-start-and-saving-2026-12-24)). ("26 to 35 ms a town chunk" in `bench` is mostly this plan, shared out over the first 125 chunks: a chunk of the
   town by itself takes 1.4 to 1.8 ms.)
 - **Single frames that take longer once**, mostly because their code runs for the first time and Java hasn't compiled it yet: the town's people appear (15 ms), a base comes in sight
   (24, the air in it is followed for the first time), the book opens (14), the bag opens (10), the first blast (10).
@@ -465,7 +465,7 @@ over 16.7 ms: no difference. The route has no edits on it, so what edits cost wa
 - Growth stops for the frame after 2 ms: at most 3.2 ms in a frame catching up 45 days over a tunnel and
   a crater (about 1,000 blocks), where it took up to 19 ms before that limit.
 - Copying a coarse chunk's edits on the main thread (`DistantEdits.patch`): 3–5 ms on average, 5.8 ms at worst, for a crater of
-  216,609 blocks. Normal digging is a thousandth of that.
+  216,609 blocks. Normal digging is a thousandth of that. (Since 2026-12-24 nothing is copied: [below](#the-start-and-saving-2026-12-24).)
 - Rubble falling outside the loaded world, up to 115 pieces from five blasts in the Throat, with everything else
   in the air: 0.06–0.09 ms a tick (median), 0.6–0.8 ms p99, 3–8 ms in the worst tick of 3,600, run at 12 times
   normal speed without the game round it.
@@ -885,12 +885,48 @@ The first frame of a kind took 10.8 ms of play while its shape was being made. A
 
 Rules this went by: homes are looked for once a second, not every tick; nobody is there who isn't within 150 blocks of a player; lines of sight are the dearest thing asked, so they come last in a condition.
 
+### The start, and saving (2026-12-24)
+
+Desktop, seed 42, hidden window at 60 frames a second, alone on a quiet PC. Seconds from the start of the program; before is `0dc12ca`. The page of a new world opens when its people are there, that of one somebody played in when its town is.
+
+| | First start: before | after | Second start: before | after |
+|---|---|---|---|---|
+| The town is there | 7.4 | 7.4 | 7.3, 7.4 | **1.7, 1.6** |
+| Its people are there | 30.2 | 25.9 | 29.5, 30.1 | **6.7, 6.6** |
+| One sees something, going in as soon as people are there | 33.4 | 28.9 | 32.8, 33.1 | 11.0, 10.9 |
+| All terrain is there | 40.2 | 35.9 | 39.8, 40.1 | 17.8, 17.6 |
+
+With every processor busy with other sessions' tests and films, both versions running side by side: people are there on a first start after 46.3 → 40.5 s (seed 42), 37.0 → 29.7 (7) and 37.8 → 28.7 (1749940626); on a second one after 37.3 → 8.0, 49.4 → 13.2 and
+42.8 → 10.0.
+
+- **What it went on.** Of the people's time 40% were the ways they go, and 36% shaping their figures. The ways are kept now, and so are the water, the sites, the plan and the town ([`architecture.md`](architecture.md#streaming-chunkstreamer)). The figures are shaped by several threads,
+  and the faces of only those cubes are looked at that have an open side. That is where the first start got faster, though it now writes the files too.
+- **What a second start still does** is to make the people from their code (4 to 5 s), so that a change to them shows at once, and to read 25 to 40 MB.
+- **Shaping on several threads hung the game at first**: `BookView` has a figure as a constant, its pieces waited for the class and the class for them. Only the town's people are shaped so now (`FigureTest`).
+
+**Saving.** What the frame that saves takes, all of it, ms: three saves in a row with a change every 20 frames, a busy PC, both versions side by side.
+
+| Blocks changed | Before | After | A frame otherwise |
+|---|---|---|---|
+| 1,000 | 12.5, 3.0, 4.0 | 10.6, 3.6, 2.9 | 2.2 |
+| 1,000,000 | 163.7, 98.2, 112.6 | 14.4, 3.3, 2.5 | 2.3 |
+| the same again | 159.4, 313.2, 120.3 | 15.3, 2.8, 2.7 | 2.3 |
+
+The first save of a run takes 10 to 15 ms whatever was changed, in both versions: its code runs for the first time. 
+**Digging in such a world.** With a million blocks changed close together, every further change there held up a frame for 100 to 1,000 ms, every 240 frames as long as somebody went on: `DistantEdits.patch` copied every changed block a distant chunk can see, on
+the main thread, for each of the five levels. Now it only gathers the chunks' packed edits, the same bytes that are saved, and the jobs look through them. One change with everything round it, on the main thread: 27 to 40 ms a level → 0.9 for all of them together, which is packing the one chunk again.
+A saved world with a million changes, loaded, with a change every 20 frames and three saves, 66 s, both versions side by side:
+
+| | Before | After |
+|---|---|---|
+| Half of the frames | 2.6 | 2.4 |
+| 1 in 1,000 | 101.6 | 9.6 |
+| The longest | 166.8 | 14.5 |
+
+A program that saved 150,000 changed blocks over and over was killed 25 times at any moment, 23 of them in the middle of writing: the save was whole and of one moment every time.
+
 ## Open work
 
-- **The start**: planning the town (16–19 s of processor time) and making its people (20 s) are done anew each time, with the
-  same result for the same seed. Kept in a file, people would be there as soon as the terrain is.
-- **Saving**: once a minute the drawing thread puts the save together (`WorldSaver.save`): 0.4 ms with 1,000 blocks changed, 2 with 10,000, 8 with
-  100,000 and 80 with a million (2026-12-23). A world somebody has dug in for weeks needs it done on another thread, or only for what changed.
 - **Near chunks in fast flights**: diving through the Hanging Gardens and crossing and climbing at the Cloud Floor (`swaps`), 7 to 12% fewer arrive since the audit (2026-12-23; three runs,
   both versions held to 60 frames a second). It doesn't show: none arrives closer than 96 blocks, and the picture changes no more from frame to frame than before. The cause wasn't
   found. In one run each it was hardly there (2%) before the audit's last changes, and about half as large without those to the threads' priorities.

@@ -163,7 +163,7 @@ final class Cast {
     }
 
     private void add(String role, Look look, Person.Doings doings, boolean waits) {
-        Figure f = look.finish();
+        Figure f = look.finish(true); // some four hundred of them, one after the other
         Person p = new Person(role, look, f, f.colours(), doings, waits);
         p.id = role + " " + people.stream().filter(o -> o.role.equals(role)).count();
         p.moves();

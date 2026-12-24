@@ -16,8 +16,8 @@ changed.
 
 **From afar.** Distant terrain and the coarse border samples of near chunks take one block of every
 2^L, so an edit shows there when it falls on a sampled block (`DistantEdits`). A coarse chunk's
-edits are copied on the main thread when its job starts, so jobs never read what is changing, and
-chunks with new edits are rebuilt every 240 frames.
+job takes along the packed edits of the chunks it can see, the same bytes a save is made of, which are never written to again. So jobs never read what is changing, and
+the main thread copies nothing. Chunks with new edits are rebuilt every 240 frames.
 
 **The world's age** (`Air.age`) counts seconds of play and never starts over, unlike the hour-long
 clock the waves run on. It stands still while the game is shut.
@@ -30,7 +30,9 @@ down with M with how long they have lain there, rubble still in the air, and nam
 set up or taken), `player` (what they carry, wear and know, apart from the world's), `fallen` (bodies), `bases`, `dealings` (what was sold to whom), `book` (the knowledge book and the village's), `town` (who is dead, piles that were upset, chests that were opened, what it thinks of whom) and `below` (the boxes and bags that were opened down there), `delver` (what death takes here, who is down there now, whether the relic has their blood, who is dead for good and their books), `opening` (how far the first minutes
 have got, where the bag is, and how whoever fits the helmets took it) and `bagless`. A section that isn't there leaves things as they are for a world from before it: Normal, linked, with a bag, nothing going on. The seed makes the rest
 again. It is saved every minute, on closing and by `/save`: put together on the main thread,
-written on its own, beside the old file and then swapped in. A save that can't be read, or was made
+compressed and written on its own, beside the old file, and then swapped in once it is on the disk. So a game that is killed in the middle leaves the save before. **Only what changed is packed anew:** `WorldEdits`
+keeps each chunk's edits as the bytes they are in the file, and packs those with something new when distant terrain asks for them, or in the 20 s before a save, 0.1 ms a frame (`WorldEdits.pack`); the save does what is left and takes the list. Those bytes are never written to again, so
+the writing thread has the world of one moment whatever happens meanwhile. An `Edit` must therefore only be changed through `WorldEdits` (`record`, `forget`, `restamp`). A save that can't be read, or was made
 with another seed, is renamed `.unreadable-…` and a new world started; it is never written over.
 
 **Several worlds (`core/Worlds`, `core/Start`).** `NAME.about` beside each save says in a few lines of text what it is called, its seed, its mode, how many it was made for, when it was made, its age, who is there, how many are dead and whether somebody still sits on the bench (`sits`: the page of its book then waits for the town's people): what the shelf

@@ -1,5 +1,6 @@
 package com.example.abyss.world.gen.island;
 
+import com.example.abyss.world.gen.Kept;
 import com.example.abyss.world.gen.LayerGenerator;
 import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.island.IslandSites.Settlement;
@@ -12,6 +13,7 @@ import com.example.abyss.world.voxel.FineGrid;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,7 +34,7 @@ import java.util.stream.Stream;
  * <p>
  * Worked out once per seed, on a few quiet threads of its own, and shared read-only. {@link #prepare} starts it early.
  */
-public final class Town {
+public final class Town implements Serializable {
 
     private static final int SIZE = VoxelData.SIZE;
     private static final byte AIR = VoxelType.AIR.id();
@@ -149,7 +151,7 @@ public final class Town {
         BY_SEED.computeIfAbsent(seed, s -> {
             Executor own = work -> Thread.ofPlatform().name("town").daemon().start(work);
             CompletableFuture<Near> near = CompletableFuture.supplyAsync(() -> Near.of(IslandSites.forSeed(s)), own);
-            return new Making(near, near.thenApplyAsync(at -> new Town(s), pool()));
+            return new Making(near, near.thenApplyAsync(at -> Kept.of("town", s, Town.class, () -> new Town(s), Town.class), pool()));
         });
     }
 

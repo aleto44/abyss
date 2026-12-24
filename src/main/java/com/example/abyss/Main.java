@@ -8,6 +8,7 @@ import com.example.abyss.debug.BusyComputer;
 import com.example.abyss.engine.FirstTurn;
 import com.example.abyss.engine.ReadAhead;
 import com.example.abyss.item.Party;
+import com.example.abyss.world.gen.Kept;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -148,6 +149,11 @@ public final class Main {
             config.disableAudio(true); // pictures: nothing to hear, and maybe nothing to play it on
         }
         ReadAhead.classes(Main.class);
+        if (swapsDir != null || distantDir != null || clip != null || flythrough != null || captureDir != null) {
+            Kept.in(Files.isDirectory(Path.of("build")) ? Path.of("build", "kept") : null); // a check: nothing of it goes into the game's folder
+        } else {
+            Kept.in(home.resolve("kept"));
+        }
         if (swapsDir != null) {
             config.setWindowedMode(960, 540);
             config.setInitialVisible(false);

@@ -16,13 +16,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * Lanterns on posts along every street of the town and the port, the path between them and the paths to the lifts, now on one side, now on the
  * other. Somebody goes round and lights them ({@code life.TownLamps}); here they are only put up. Read-only once made.
  */
-final class StreetLamps {
+final class StreetLamps implements java.io.Serializable {
 
     /** Which way a lantern stands on: whoever lights them has a round for each. */
     enum Way {TOWN, PORT, ROAD, LIFT}
 
     /** A post, and which street it is on, by number among those of its way, and how far along. */
-    record Post(Way way, int street, double along, Site site) {
+    record Post(Way way, int street, double along, Site site) implements java.io.Serializable {
     }
 
     /** Blocks from one to the next, by {@link Way}; and the least there are between any two. */

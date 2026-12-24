@@ -12,6 +12,7 @@ import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
 import com.example.abyss.render.Tableau;
+import com.example.abyss.world.gen.Kept;
 import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.island.Town;
 import com.example.abyss.world.gen.island.TownMap;
@@ -74,6 +75,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
     @Override
     public void create() {
         worlds = new Worlds(home.resolve("saves"));
+        Kept.in(home.resolve("kept"));
         if (first == null) {
             shows();
         } else {

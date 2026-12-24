@@ -740,7 +740,7 @@ public final class AbyssGame extends ApplicationAdapter {
             waterFlow.update(dt);
             regrowth.update(air.age());
             // A boulder in the air is in no block: the save waits until it is put down.
-            if (saver != null && saver.isDue(dt) && powers.carried().isEmpty()) {
+            if (saver != null && saver.isDue(dt, edits) && powers.carried().isEmpty()) {
                 save();
             }
         }

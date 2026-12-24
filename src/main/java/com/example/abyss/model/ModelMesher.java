@@ -34,7 +34,26 @@ public final class ModelMesher {
                 }
             }
         }
+        // Most cubes are air, or deep inside: only those that something can be seen of are looked at for every face.
+        int[] skin = new int[256];
+        int skins = 0;
+        for (int y = 0; y < size[1]; y++) {
+            for (int z = 0; z < size[2]; z++) {
+                int at = (y + 1) * step[1] + (z + 1) * step[2] + 1;
+                for (int x = 0; x < size[0]; x++, at++) {
+                    if ((sort[at] & VISIBLE) != 0 && (sort[at - 1] & sort[at + 1] & sort[at - step[1]] & sort[at + step[1]] & sort[at - step[2]] & sort[at + step[2]] & OPAQUE) == 0) {
+                        if (skins + 2 > skin.length) {
+                            skin = Arrays.copyOf(skin, skins * 2);
+                        }
+                        skin[skins++] = at;
+                        skin[skins++] = x | y << 10 | z << 20;
+                    }
+                }
+            }
+        }
         IntList out = new IntList();
+        // The faces in one direction, a layer after the other; what is merged is taken out again.
+        int[] masks = new int[size[0] * size[1] * size[2]];
         for (int face = 0; face < 6; face++) {
             int axis = face >> 1;
             int dir = (face & 1) == 0 ? 1 : -1;
@@ -42,30 +61,26 @@ public final class ModelMesher {
             int va = (axis + 2) % 3;
             int nu = size[ua];
             int nv = size[va];
-            int[] mask = new int[nu * nv];
-            for (int s = 0; s < size[axis]; s++) {
-                boolean any = false;
-                for (int v = 0; v < nv; v++) {
-                    int at = (s + 1) * step[axis] + (v + 1) * step[va] + step[ua];
-                    for (int u = 0; u < nu; u++, at += step[ua]) {
-                        int key = faceKey(cubes, sort, at, dir * step[axis], step[ua], step[va]);
-                        mask[u + v * nu] = key;
-                        any |= key != 0;
-                    }
+            boolean[] any = new boolean[size[axis]];
+            for (int k = 0; k < skins; k += 2) {
+                int key = faceKey(cubes, sort, skin[k], dir * step[axis], step[ua], step[va]);
+                if (key != 0) {
+                    int s = skin[k + 1] >> 10 * axis & 1023;
+                    masks[(s * nv + (skin[k + 1] >> 10 * va & 1023)) * nu + (skin[k + 1] >> 10 * ua & 1023)] = key;
+                    any[s] = true;
                 }
-                if (any) {
-                    merge(out, mask, nu, nv, face, axis, ua, va, dir, dir > 0 ? s + 1 : s);
+            }
+            for (int s = 0; s < any.length; s++) {
+                if (any[s]) {
+                    merge(out, masks, s * nu * nv, nu, nv, face, axis, ua, va, dir, dir > 0 ? s + 1 : s);
                 }
             }
         }
         return Arrays.copyOf(out.data, out.size);
     }
 
-    /** 0 for no face, else (material + 1) | ambient occlusion corners &lt;&lt; 8 (as the chunk mesher's). */
+    /** Of a cube that is visible: 0 for no face, else (material + 1) | ambient occlusion corners &lt;&lt; 8 (as the chunk mesher's). */
     private static int faceKey(int[] cubes, byte[] sort, int at, int out, int u, int v) {
-        if ((sort[at] & VISIBLE) == 0) {
-            return 0;
-        }
         int cube = cubes[at];
         int n = at + out;
         if ((sort[n] & OPAQUE) != 0 || cubes[n] == cube) {
@@ -88,32 +103,32 @@ public final class ModelMesher {
         return 3 - side1 - side2 - corner;
     }
 
-    private static void merge(IntList out, int[] mask, int nu, int nv, int face, int axis, int ua, int va,
+    private static void merge(IntList out, int[] mask, int from, int nu, int nv, int face, int axis, int ua, int va,
                               int dir, int plane) {
         for (int v = 0; v < nv; v++) {
             int u = 0;
             while (u < nu) {
-                int key = mask[u + v * nu];
+                int key = mask[from + u + v * nu];
                 if (key == 0) {
                     u++;
                     continue;
                 }
                 int w = 1;
-                while (u + w < nu && mask[u + w + v * nu] == key) {
+                while (u + w < nu && mask[from + u + w + v * nu] == key) {
                     w++;
                 }
                 int h = 1;
                 outer:
                 while (v + h < nv) {
                     for (int k = 0; k < w; k++) {
-                        if (mask[u + k + (v + h) * nu] != key) {
+                        if (mask[from + u + k + (v + h) * nu] != key) {
                             break outer;
                         }
                     }
                     h++;
                 }
                 for (int dv = 0; dv < h; dv++) {
-                    Arrays.fill(mask, u + (v + dv) * nu, u + w + (v + dv) * nu, 0);
+                    Arrays.fill(mask, from + u + (v + dv) * nu, from + u + w + (v + dv) * nu, 0);
                 }
                 emit(out, key, face, axis, ua, va, dir, plane, u, v, w, h);
                 u += w;

@@ -69,7 +69,8 @@ com.example.abyss
 │   ├── FirstTurn            puts the thread that draws first in line on a full computer
 │   └── profile/             FrameProfiler (CPU scopes, frame history), GpuTimer; for the benchmark Part (the parts of a
 │                            frame), FrameLog, GpuParts and ThreadClock (processor time, not time gone by)
-├── lib/LongTable            a hash table from longs to a few longs each, without an object for anything
+├── lib/                     LongTable (a hash table from longs to a few longs each, without an object for anything), CodePrint (a print of
+│                            the code some classes run, to notice that it was changed)
 ├── world/
 │   ├── World                chunk map (LongMap) + block get/set + edit listener
 │   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride
@@ -96,6 +97,7 @@ com.example.abyss
 │   │                        hands each layer to its LayerGenerator; island/ (the island and its
 │   │                        waterfalls), gardens/, and one package per lower layer on
 │   │                        GridGenerator; places/ (shelters and abandoned places, put in last);
+│   │                        PerSeed and Kept (what is worked out once for a seed: held in memory, kept in files);
 │   │                        FineShapes (shapes finer than blocks); ShaftLight (where light falls)
 │   └── voxel/               VoxelType (materials, id = ordinal), VoxelData (generation buffer),
 │                            FineBlocks (a chunk's quarter-block cubes), FineGrid (where generators
@@ -219,6 +221,13 @@ com.example.abyss
   the threads for single tasks (the town, its people, sounds) ask for less than normal priority, but `build.gradle` starts the game with that turned into
   normal: Java stops all threads for a moment now and then, waits for every one of them, and on a full computer one that gets no turn held up all of the
   game for up to 5 s. The checks and tools keep the low priorities and so give way to the game.
+- **What a start works out is kept in files** (`world/gen/Kept`), since a seed's water, sites, plan and town and its people's ways come out the same every time: `home/kept/SEED-NAME.kept`,
+  25 to 40 MB a seed, for the five seeds used last. The checks keep theirs in `build/kept`, the tests keep none. They are only a cache, and can be deleted at any time.
+  - **Another version of the code notices by itself.** Each file begins with a print (`lib/CodePrint`) of the compiled classes that work it out, and of every class those name, and so on: a new number in
+    `Buildings` changes the town's. What is only planned by numbers in classes is seen; a resource read from a file would not be, so whoever reads one there has to add it.
+  - A file that is damaged, cut short, of another seed or of another version is as good as none: it is worked out anew and written again, beside the old one and then swapped in, on a thread of its own.
+  - Whatever hangs on `Town`, `TownPlan`, `IslandSites` or `Hydrology` is `Serializable` with all in it, or `transient` and only used while it is made. One that isn't can't be kept: the game says so
+    ("couldn't be written") and starts as slowly as without, and `KeptTownTest` fails.
 - Jobs run on workers and post results to concurrent queues; the main thread drains them.
   A result whose job no longer matches the chunk's entry (it was unloaded or re-requested)
   is dropped.
@@ -431,9 +440,13 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   whoever is too far to be seen costs nothing. A place that can't be reached is dropped and listed in `Cast.lost`.
 - **Ways** (`Walks`): a search over the world's own blocks, generated for it, in steps a person can take, with room for the
   shoulders and head. It looks at millions of squares, so it keeps what it knows of them in tables of plain numbers (`LongTable`), without an object for
-  any. The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
+  any. **What it was asked and answered is kept** for the next start (`KeptWalks`), which is most of the work of making people; the people themselves are made anew each time from their code. That holds as long as the
+  same is asked in the same order. The first other question, such as after a change to somebody's round, has all of it looked for again. Whatever is added to `Walks` for others to ask is overridden there (`KeptWalksTest` says if it isn't).
+  The streets and paths are a network joined up first, and people take it for the long part of a way. Carts have
   ways of their own (`Walks.wide`), further from walls and banks, and none over steps. A cart's wheels follow where its puller went,
   and it tips with the ground.
+- **Figures** of the town's people are shaped by several threads at once, joint by joint (`Look.finish(true)`, in `Cast`). So what says where a figure is solid and what colour it is there must keep nothing from one cube to the next. All others are made
+  by the thread that asks: many are constants of a class, and a class being set up must never wait for other threads, which may be waiting for that class.
 - **Day and night** (`Clock`, `Workday`, `Nights`): everybody goes by the town's time, seconds since the first midnight. Work is a round laid down once, from the hour it begins (`Cast.hours`) and for 12 hours; `Nights` then finds the rest of each day:
   the way home, supper, the evening, a bed or straw, and the way back. `Lamplighters` have rounds of their own, and `TownLamps` lights a post when they have been there and a house's lamps while somebody is up in it. A shift for the night takes its looks from
   dice of its own (`cast.others`), so whoever was there before looks as they did.

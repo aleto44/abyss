@@ -24,14 +24,17 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Keeps the world being played in its save file: loads it at the start, saves it every
- * {@value #EVERY_SECONDS} s and on closing. The save is put together on the main thread and
- * compressed and written on one of its own.
+ * {@value #EVERY_SECONDS} s and on closing. What it is at one moment is put together on the main thread, most of it bit by bit in the frames
+ * before ({@link WorldEdits#pack}), and compressed and written on a thread of its own.
  */
 final class WorldSaver {
 
     /** A game day, in seconds of play. */
     static final double DAY = Habit.DAY;
     private static final float EVERY_SECONDS = 60f;
+    /** For so many seconds before that, what changed is packed, so many nanoseconds a frame. */
+    private static final float AHEAD_SECONDS = 20f;
+    private static final long AHEAD_NANOS = 100_000;
     /** The section with the time of day: how far it is from the world's age. */
     private static final String HOUR = "hour";
 
@@ -63,6 +66,7 @@ final class WorldSaver {
         try {
             SaveFile.Loaded read = SaveFile.read(file);
             loaded = read;
+            read.edits().pack(Long.MAX_VALUE / 2); // now, while nobody sees a frame wait for it
             sections.putAll(read.sections());
             Gdx.app.log("Abyss", "Loaded " + file + ": " + read.edits().size() + " blocks changed");
             return read.state().seed();
@@ -124,9 +128,12 @@ final class WorldSaver {
         return lying;
     }
 
-    /** Whether it is time to save again. */
-    boolean isDue(float dt) {
+    /** Whether it is time to save again. Asked every frame: when it soon will be, some of the work is done already. */
+    boolean isDue(float dt, WorldEdits edits) {
         sinceSave += dt;
+        if (sinceSave >= EVERY_SECONDS - AHEAD_SECONDS && !readOnly) {
+            edits.pack(AHEAD_NANOS);
+        }
         return sinceSave >= EVERY_SECONDS;
     }
 
@@ -138,12 +145,12 @@ final class WorldSaver {
         }
         sections.putAll(kept);
         sections.put(HOUR, ByteBuffer.allocate(Double.BYTES).putDouble(air.day.shift()).array());
-        byte[] bytes = SaveFile.encode(new SaveFile.State(seed, air.age(), air.time(), player.x, player.y,
+        SaveFile.Encoded save = SaveFile.encode(new SaveFile.State(seed, air.age(), air.time(), player.x, player.y,
                 player.z, player.yaw, player.pitch, player.flying), edits, water.levels(), lying,
                 powers.falling(), sections);
         writer.execute(() -> {
             try {
-                SaveFile.write(file, bytes);
+                SaveFile.write(file, save);
             } catch (IOException e) {
                 Gdx.app.error("Abyss", "Couldn't save the world to " + file, e);
             }
