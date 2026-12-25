@@ -516,4 +516,58 @@ class PlayerPhysicsTest {
         assertTrue(deepest < -0.05f, "dipped: " + deepest);
         assertTrue(player.stepOffset > -0.01f, "and sprang back: " + player.stepOffset);
     }
+
+    @Test
+    void whoClimbsAWallWithTheirHandsGetsOverTheTopOfIt() {
+        World world = flatWorld();
+        for (int x = 3; x < 12; x++) {
+            for (int y = 1; y <= 9; y++) {
+                for (int z = -5; z <= 5; z++) {
+                    world.setBlock(x, y, z, VoxelType.STONE);
+                }
+            }
+        }
+        Player player = new Player(2.5, 1, 0.5);
+        player.gifts.grip = 0.6f;
+        PlayerInput input = new PlayerInput();
+        input.forward = 1;
+        input.jump = true;
+        for (int i = 0; i < 60 * 12 && player.y < 9.99; i++) {
+            player.tick(world, input, 1f / 60f);
+        }
+        input.jump = false;
+        run(player, world, input, 40);
+        assertEquals(10, player.y, 1e-3, "on top");
+        assertTrue(player.x > 3, "and off the wall: " + player.x);
+        assertTrue(player.onGround);
+    }
+
+    @Test
+    void whoSwimsToAnEdgeLevelWithTheWaterGetsOutThereAndNotUpAWall() {
+        for (int over = 0; over <= 2; over += 2) {
+            World world = flatWorld();
+            for (int x = -4; x < 12; x++) {
+                for (int y = 1; y <= 6; y++) {
+                    for (int z = -5; z <= 5; z++) {
+                        world.setBlock(x, y, z, x < 3 ? VoxelType.WATER : VoxelType.STONE);
+                        if (x >= 3 && y <= over) {
+                            world.setBlock(x, 6 + y, z, VoxelType.STONE);
+                        }
+                    }
+                }
+            }
+            Player player = new Player(0.5, 5, 0.5);
+            PlayerInput input = new PlayerInput();
+            input.forward = 1;
+            input.jump = true;
+            for (int i = 0; i < 240 && !(player.x > 3.3 && player.onGround); i++) {
+                player.tick(world, input, 1f / 60f);
+            }
+            if (over == 0) {
+                assertTrue(player.x > 3 && player.y > 6.99, "out on the bank: " + player.x + ", " + player.y);
+            } else {
+                assertTrue(player.x < 3, over + " it is a wall: " + player.x + ", " + player.y);
+            }
+        }
+    }
 }

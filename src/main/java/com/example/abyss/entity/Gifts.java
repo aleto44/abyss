@@ -69,25 +69,54 @@ public final class Gifts {
     final double[] rope = new double[5];
 
     /**
-     * Whether there is something to hold on to within reach of a body's hands: a wall, or for roots a branch overhead. Sets which
+     * Whether there is something to hold on to within reach of a body's hands: a wall, the one it faces before any other, or for roots a branch overhead. Sets which
      * way it is.
      */
-    boolean holds(World world, Body b, boolean woodOnly) {
-        double[][] ways = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (double[] w : ways) {
-            double x = b.x + w[0] * (b.halfWidth + 0.18);
-            double z = b.z + w[1] * (b.halfWidth + 0.18);
-            for (double up = 0.5; up <= 1.6; up += 0.35) {
-                if (solid(world, x, b.y + up, z, woodOnly)) {
-                    wallX = (float) w[0];
-                    wallZ = (float) w[1];
-                    return true;
-                }
+    boolean holds(World world, Body b, float yaw, boolean woodOnly) {
+        for (int k = 0; k < 4; k++) {
+            int[] w = faced(yaw, k);
+            if (hands(world, b, w, woodOnly)) {
+                wallX = w[0];
+                wallZ = w[1];
+                return true;
             }
         }
         if (woodOnly && solid(world, b.x, b.y + b.height + 0.15, b.z, true)) {
             wallX = 0;
             wallZ = 0;
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean hands(World world, Body b, int[] w, boolean woodOnly) {
+        double x = b.x + w[0] * (b.halfWidth + 0.18);
+        double z = b.z + w[1] * (b.halfWidth + 0.18);
+        for (double up = 0.5; up <= 1.6; up += 0.35) {
+            if (solid(world, x, b.y + up, z, woodOnly)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final int[][] WAYS = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+
+    /** The four ways, from the one that a body faces to the one behind it. */
+    private static int[] faced(float yaw, int k) {
+        int first = Math.floorMod(Math.round(yaw / 90), 4);
+        boolean right = yaw - 90 * Math.round(yaw / 90) > 0;
+        return WAYS[first + (k == 0 ? 0 : k == 3 ? 2 : k == 1 == right ? 1 : 3) & 3];
+    }
+
+    /** Whether the wall they face ends just over their feet: they are at its top, and have only to heave themselves over. Sets which way it is. */
+    boolean brink(World world, Body b, float yaw, boolean woodOnly) {
+        int[] w = faced(yaw, 0);
+        double x = b.x + w[0] * (b.halfWidth + 0.18);
+        double z = b.z + w[1] * (b.halfWidth + 0.18);
+        if ((solid(world, x, b.y + 0.02, z, woodOnly) || solid(world, x, b.y + 0.26, z, woodOnly)) && !hands(world, b, w, false)) {
+            wallX = w[0];
+            wallZ = w[1];
             return true;
         }
         return false;

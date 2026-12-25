@@ -150,6 +150,12 @@ public final class Player extends Body {
     private static final float GLIDE_SPEED = 13.5f;
     private static final float CLIMB_SPEED = 3f;
     private static final float CLING_SPEED = 2.1f;
+    /** How fast they come over the top of what they climbed, onto it. */
+    private static final float HEAVE = 1.8f;
+    /** How far out of the water an edge can be, and how far over their feet, to be pulled up onto. */
+    private static final double PULLS_OVER = 0.7;
+    private static final double PULLS = 2.1;
+    private boolean pulling;
     /** The wind at the body, x, y, z. */
     private final float[] wind = new float[3];
     /** How much of the body is in water: 0 to 1. */
@@ -224,7 +230,9 @@ public final class Player extends Body {
         } else if (input.roll) {
             roll(input);
         }
-        if (swims) {
+        if (pullsOut(world, input, swims)) {
+            pulling = true;
+        } else if (swims) {
             swim(input, dt);
         } else if (rolling) {
             tumble(dt);
@@ -584,6 +592,35 @@ public final class Player extends Body {
         }
     }
 
+    /**
+     * Out of water too deep to stand in, at an edge about level with it: held onto and pushing off, they pull themselves up onto it. An edge further up is a wall like any
+     * other.
+     *
+     * @return whether they are at it: then nothing else moves them
+     */
+    private boolean pullsOut(World world, PlayerInput input, boolean swims) {
+        boolean was = pulling;
+        pulling = false;
+        if (!swims && !was || !input.jump || spent || input.forward <= 0 || gifts.climb <= 0 || onGround || flying || noclip) {
+            return false;
+        }
+        float yawRad = yaw * MathUtils.degreesToRadians;
+        double ox = MathUtils.cos(yawRad) * 0.4;
+        double oz = MathUtils.sin(yawRad) * 0.4;
+        double up = 0.05;
+        while (up < PULLS && overlapsSolid(world, x + ox - halfWidth, y + up, z + oz - halfWidth, x + ox + halfWidth, y + up + height, z + oz + halfWidth)) {
+            up += 0.125;
+        }
+        if (up < 0.1 || up >= PULLS || swims && y + up > water.surface + PULLS_OVER || overlapsSolid(world, x - halfWidth, y + up, z - halfWidth, x + halfWidth, y + up + height, z + halfWidth)) {
+            return false;
+        }
+        climbing = true;
+        vx = (float) ox * HEAVE / 0.4f;
+        vz = (float) oz * HEAVE / 0.4f;
+        vy = CLING_SPEED * gifts.climb;
+        return true;
+    }
+
     private void applyInput(PlayerInput input, float dt) {
         float yawRad = yaw * MathUtils.degreesToRadians;
         float fx = MathUtils.cos(yawRad);
@@ -650,7 +687,16 @@ public final class Player extends Body {
             floating(dt);
             return;
         }
-        if (gifts.climb > 0 && (gifts.grip > 0 && gifts.holds(world, this, false) || gifts.roots > 0 && gifts.holds(world, this, true))) {
+        if (gifts.climb > 0 && input.forward > 0 && !gifts.breathless && pitch >= -35 && (gifts.grip > 0 && gifts.brink(world, this, yaw, false) || gifts.roots > 0 && gifts.brink(world, this, yaw, true))) {
+            // Nothing left for the hands but the edge: up over it.
+            gifts.way = Gifts.Way.CLING;
+            climbing = true;
+            vy = Math.max(vy, CLING_SPEED * gifts.climb);
+            vx = gifts.wallX * HEAVE;
+            vz = gifts.wallZ * HEAVE;
+            return;
+        }
+        if (gifts.climb > 0 && (gifts.grip > 0 && gifts.holds(world, this, yaw, false) || gifts.roots > 0 && gifts.holds(world, this, yaw, true))) {
             gifts.way = Gifts.Way.CLING;
             climbing = input.forward > 0 && !gifts.breathless;
             float strong = Math.max(gifts.grip, gifts.roots);
