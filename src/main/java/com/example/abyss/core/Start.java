@@ -4,6 +4,7 @@ import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.InputAdapter;
 import com.example.abyss.item.Party;
+import com.example.abyss.engine.Failures;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Stage;
 import com.example.abyss.play.Shelf;
@@ -21,6 +22,7 @@ import com.example.abyss.world.gen.island.Waterfalls;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,9 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
     private AbyssGame game;
     private Worlds.World in;
     private boolean leaving;
+    /** Whether the world that is open has been drawn once: before that, what was saved isn't all put back, and nothing may be saved over it. */
+    private boolean played;
+    private boolean broken;
     /** The seed the next world gets that is left to chance. */
     private long chance;
     private final Map<Long, Ahead> ahead = new HashMap<>();
@@ -76,6 +81,11 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
 
     @Override
     public void create() {
+        Failures.in(home.resolve("crashes"), this::stands);
+        guarded(this::begins);
+    }
+
+    private void begins() {
         worlds = new Worlds(home.resolve("saves"));
         Kept.in(home.resolve("kept"));
         if (first == null) {
@@ -208,6 +218,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
     private void enter(Worlds.World w) {
         Gdx.app.log("Abyss", "World \"" + w.name() + "\", seed " + w.seed() + (w.hard() ? ", hard" : ""));
         in = w;
+        played = false;
         chance = 0;
         Ahead a = ahead.remove(w.seed());
         ahead.clear();
@@ -232,12 +243,60 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
 
     @Override
     public void render() {
+        guarded(this::frame);
+    }
+
+    /** Does something, and if the game breaks over it saves the world and writes down what happened before it ends. */
+    private void guarded(Runnable does) {
+        try {
+            does.run();
+        } catch (Throwable t) {
+            crashed(t);
+            throw t;
+        }
+    }
+
+    /** The game ends with this: saves the world and writes a report, the first time it is told. Works without a window too, for what breaks outside a frame, as a key press can. */
+    public void crashed(Throwable t) {
+        if (broken) {
+            return;
+        }
+        broken = true;
+        List<String> more = new ArrayList<>();
+        AbyssGame g = game;
+        if (g != null && played) {
+            more.add(g.rescue());
+            try {
+                worlds.left(in, g.age(), g.delver(), g.dead(), g.sits());
+            } catch (RuntimeException e) {
+                more.add("What the shelf says of the world couldn't be written: " + e);
+            }
+        } else if (in != null) {
+            more.add("The world was being opened or put away, and its save was left alone: " + worlds.save(in));
+        }
+        Failures.crashed(t, more);
+    }
+
+    /** How things stand, for the report of something that went wrong. */
+    private List<String> stands() {
+        AbyssGame g = game;
+        Worlds.World w = in;
+        List<String> out = new ArrayList<>();
+        out.add(w == null ? "At the shelf of worlds" : "In the world \"" + w.name() + "\" (" + w.id + ")");
+        if (g != null && played) {
+            out.addAll(g.stands());
+        }
+        return out;
+    }
+
+    private void frame() {
         boolean changed = window.frame();
         if (game != null) {
             if (changed) {
                 game.windowChanged();
             }
             game.render();
+            played = true;
             if (leaving) {
                 leaving = false;
                 back();
@@ -282,6 +341,15 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
         return game.told();
     }
 
+    /** The world that is open, or null; and its save. */
+    AbyssGame game() {
+        return game;
+    }
+
+    Path save() {
+        return worlds.save(in);
+    }
+
     /** Whether the dark a world begins with is over, and there is something to see. */
     public boolean seen() {
         return game != null && game.play().opening.dark() < 1;
@@ -316,10 +384,12 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
 
     @Override
     public void dispose() {
-        if (game != null) {
-            leave();
-        } else if (shelf != null) {
-            putAway();
-        }
+        guarded(() -> {
+            if (game != null) {
+                leave();
+            } else if (shelf != null) {
+                putAway();
+            }
+        });
     }
 }

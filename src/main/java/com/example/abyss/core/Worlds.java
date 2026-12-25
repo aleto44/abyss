@@ -262,6 +262,7 @@ public final class Worlds {
     public void delete(World w) {
         try {
             Files.deleteIfExists(save(w));
+            Files.deleteIfExists(WorldSaver.beforeCrash(save(w)));
             Files.deleteIfExists(folder.resolve(w.id + ABOUT));
         } catch (IOException e) {
             throw new UncheckedIOException("Can't delete " + save(w), e);

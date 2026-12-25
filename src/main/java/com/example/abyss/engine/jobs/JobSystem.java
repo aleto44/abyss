@@ -1,5 +1,7 @@
 package com.example.abyss.engine.jobs;
 
+import com.example.abyss.engine.Failures;
+
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -141,8 +143,7 @@ public final class JobSystem {
         try {
             job.execute();
         } catch (Throwable t) {
-            System.err.println("[jobs] " + job.getClass().getSimpleName() + " failed: " + t);
-            t.printStackTrace();
+            Failures.inBackground(job.getClass().getSimpleName(), t);
         } finally {
             busy.decrementAndGet();
         }
