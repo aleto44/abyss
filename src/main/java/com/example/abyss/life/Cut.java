@@ -104,7 +104,7 @@ public final class Cut {
 
     /** Whether it goes under the skin there. */
     public boolean opens() {
-        return way.opens() && !glanced && met != Hide.CLOTH;
+        return way.opens() && !glanced && (met == null || met.opened(answer.trace()));
     }
 
     /** How bad a limb is after it that was so bad before: 1 for hurt, 2 for no use any more. */

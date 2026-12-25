@@ -1,5 +1,6 @@
 package com.example.abyss.play;
 
+import com.example.abyss.life.Armor;
 import com.example.abyss.life.Cut;
 import com.example.abyss.mob.Attack;
 import com.example.abyss.entity.Gifts;
@@ -8,6 +9,7 @@ import com.example.abyss.entity.Swimming;
 import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Injuries.Part;
 import com.example.abyss.item.Injuries.State;
+import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.item.Remains;
@@ -167,6 +169,13 @@ final class Condition {
         g.pace = b.pace() * cold;
         g.leap = b.leap();
         g.climb = b.climb() * cold;
+        Armor worn = Armor.of(play.own.clothed(Kind.Part.BODY));
+        g.heavy = worn == null ? 0 : worn.stiff();
+        g.sinks = worn == null ? 0 : worn.sinks();
+        g.clanks = worn == Armor.PLATES ? 1 : 0;
+        g.creaks = worn == Armor.BOILED ? 1 : 0;
+        g.drags = worn != null && worn.drinks() ? soaked : 0;
+        g.pace *= 1 - 0.1f * g.drags;
         g.stiff = Numbers.COLD_STIFFENS * chill.stiff();
         g.runs = b.legs(State.BROKEN) == 0 && !gasping;
         g.breathless = gasping;
@@ -243,7 +252,9 @@ final class Condition {
             struck = clock;
             String before = state();
             boolean arm = (blows++ & 1) == 0;
-            if (body().harm(Part.HEAD, speed / Numbers.RUBBLE_STEP) | body().harm(arm ? Part.LEFT_ARM : Part.RIGHT_ARM, speed / Numbers.RUBBLE_STEP * 0.6f)) {
+            Part p2 = arm ? Part.LEFT_ARM : Part.RIGHT_ARM;
+            float gets = meets(p2, false, Cut.Way.WEIGHT, speed > 2 * Numbers.RUBBLE_FROM, 1);
+            if (body().harm(Part.HEAD, speed / Numbers.RUBBLE_STEP) | body().harm(p2, speed / Numbers.RUBBLE_STEP * 0.6f * gets)) {
                 die("Rock fell on you.");
             } else {
                 hurts(before);
@@ -258,7 +269,7 @@ final class Condition {
         }
         String before = state();
         float steps = near * near * Numbers.BLAST;
-        boolean dead = body().harm(Part.BODY, steps);
+        boolean dead = body().harm(Part.BODY, steps * meets(Part.BODY, false, Cut.Way.WEIGHT, true, 1));
         Part[] limbs = {Part.LEFT_LEG, Part.RIGHT_ARM, Part.RIGHT_LEG, Part.LEFT_ARM};
         hits(limbs[blows & 3], steps * 0.8f, near > 0.75f); // close by it has off what was broken
         body().harm(limbs[blows + 1 & 3], steps * 0.4f);
@@ -271,23 +282,66 @@ final class Condition {
         }
     }
 
-    /** Somebody hits them, meaning to bring them down and not to kill: nothing breaks that would. It hurts them where it landed, by what it was. */
-    void blow(com.example.abyss.life.Hit h) {
+    /** What their armor did with the last blow, or null if it had nothing to do with it. */
+    private Armor.Met met;
+
+    /**
+     * What they wear takes what it can of a blow, and keeps the mark of it.
+     *
+     * @return how much of it they feel, 1 for all
+     */
+    private float meets(Part p, boolean behind, Cut.Way way, boolean heavy, float heft) {
+        Item worn = play.own.clothed(Kind.Part.BODY);
+        return takes(p, Armor.meets(worn, p, behind, (dice += 0x9E3779B9) >>> 13, way, heavy, heft), way, heavy);
+    }
+
+    private float bitten(Part p, boolean behind, Attack a) {
+        Item worn = play.own.clothed(Kind.Part.BODY);
+        return takes(p, Armor.bitten(worn, p, behind, (dice += 0x9E3779B9) >>> 13, a.big(), a.big() && a.takes()), a.way(), a.big());
+    }
+
+    private float takes(Part p, Armor.Met by, Cut.Way way, boolean heavy) {
+        met = by;
+        if (met == null) {
+            return 1;
+        }
+        play.own.clothe(met.after());
+        play.blade.clangs(met, p, way, heavy);
+        return met.felt();
+    }
+
+    /** Any number, another for every blow: only its lower half counts. */
+    private int dice = 0x6A09E667;
+
+    /** Whether something at a place is behind them. */
+    private boolean behind(double x, double z) {
+        double yaw = Math.toRadians(play.player.yaw);
+        return (x - play.player.x) * Math.cos(yaw) + (z - play.player.z) * Math.sin(yaw) < 0;
+    }
+
+    /**
+     * Somebody hits them, meaning to bring them down and not to kill: nothing breaks that would. It hurts them where it landed, by what it was.
+     *
+     * @return what their armor did with it, or null if it did nothing
+     */
+    Armor.Met blow(com.example.abyss.life.Hit h) {
         if (away()) {
-            return;
+            return null;
         }
         String before = state();
         Part p = h.at();
-        float steps = h.much() / Numbers.STEP * (h.way() == Cut.Way.WEIGHT && !p.vital() ? 1.25f : 1);
+        float steps = h.much() / Numbers.STEP * (h.way() == Cut.Way.WEIGHT && !p.vital() ? 1.25f : 1) * meets(p, behind(h.fromX(), h.fromZ()), h.way(), h.heavy(), com.example.abyss.life.Weapon.of(h.with()).heft);
+        Armor.Met by = met;
         if (!p.vital()) {
-            hits(p, steps, h.heavy() && (h.way() == Cut.Way.AXE || h.with() == Kind.CLEAVER || h.with() == Kind.SWORD) && (h.by() == null || h.by().guard() < 0));
+            hits(p, steps, by == null && h.heavy() && (h.way() == Cut.Way.AXE || h.with() == Kind.CLEAVER || h.with() == Kind.SWORD) && (h.by() == null || h.by().guard() < 0));
         } else if (body().of(p) == State.FINE) {
             body().harm(p, steps);
         }
-        if (h.heavy() && play.player.y <= com.example.abyss.mob.Pit.GENTLE) {
+        if (h.heavy() && h.with() != Kind.ARROW && play.player.y <= com.example.abyss.mob.Pit.GENTLE) {
             knocked(p);
         }
         hurts(before);
+        return by;
     }
 
     /** An arm or a leg is hit; what was broken already may come off, if that is something that takes it off. */
@@ -310,9 +364,10 @@ final class Condition {
      * Something with teeth or horns.
      *
      * @param left   how far to their left it came from, -1 to 1
+     * @param behind whether it came from behind them
      * @param gentle whether nobody dies of it here, however often, or loses anything: it is a place to learn in
      */
-    void struck(Attack a, float steps, float left, boolean gentle) {
+    void struck(Attack a, float steps, float left, boolean behind, boolean gentle) {
         if (away()) {
             return;
         }
@@ -325,8 +380,9 @@ final class Condition {
         if (gentle && p.vital() && body().of(p) == State.BROKEN) {
             p = a.high() ? arm : leg;
         }
+        steps *= a.way().breaks() ? meets(p, behind, a.way(), a.big(), 1) : bitten(p, behind, a);
         if (!p.vital()) {
-            hits(p, steps, a.takes() && !gentle);
+            hits(p, steps, a.takes() && !gentle && met == null);
         } else if (body().harm(p, steps)) {
             die(a.words());
             return;
@@ -368,6 +424,10 @@ final class Condition {
         float bears = play.own.growth(Kind.EMBER_HEART, play.air.age());
         float hot = ambient(p) + lava;
         hot *= 1 - bears;
+        Armor worn = Armor.of(play.own.clothed(Kind.Part.BODY));
+        if (worn != null) {
+            hot *= worn.hot();
+        }
         if (Layer.forY((int) p.y) == Layer.THE_SOURCE) {
             hot = Math.max(hot, 1 / Numbers.SOURCE_KILLS * (1 - 0.8f * bears)); // out of reach, but for those who bear the most
         }
@@ -434,7 +494,19 @@ final class Condition {
         }
     }
 
+    /** How full of water what they wear is, 0 to 1. It takes a while to fill, most of it drips out in a minute, and the rest dries with them. */
+    private float soaked;
+
+    private void soaks(Player p, float dt) {
+        if (p.submerged > 0.3f) {
+            soaked = Math.min(1, soaked + p.submerged * dt / Numbers.FILLS);
+        } else {
+            soaked = soaked > 0.4f ? soaked - dt / 100 : Math.max(0, Math.min(soaked, chill.wet) - dt / Numbers.DRIES);
+        }
+    }
+
     private void drowns(Player p, float dt) {
+        soaks(p, dt);
         double mouth = p.y + Player.EYE_HEIGHT - 0.12;
         boolean under = p.submerged > 0.6f && Swimming.find(play.world, play.air, p.x, p.y, p.z, Player.HEIGHT, water) && !water.falling && mouth < water.surface;
         if (!under) {
@@ -450,7 +522,7 @@ final class Condition {
             drowning = Math.max(0, drowning - dt / Numbers.AIR_BACK);
             return;
         }
-        drowning += need * dt / Numbers.AIR;
+        drowning += need * (1 + 0.5f * p.gifts.drags) * dt / Numbers.AIR; // every stroke is work in it
         if (drowning >= 1) {
             die("You drowned.");
         }

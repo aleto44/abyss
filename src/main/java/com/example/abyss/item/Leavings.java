@@ -52,7 +52,7 @@ public final class Leavings {
     private static final Row[] TOWN_STORE = {row(CANDLE, 5, 6), row(COIL, 4, 1), row(DRESSING, 4, 3), row(BOTTLE, 3, 3), row(LAMP, 2, 1), row(PICK, 2, 1), row(HAMMER, 2, 1),
             row(TORCH, 2, 5), row(CAP_LAMP, 1, 1), row(CLOTH, 1, 1), row(HIDE, 1, 2), row(AXE, 1, 1), row(POWDER, 1, 1), sea(NET, 3, 1), sea(PADDLE, 3, 1)};
     private static final Row[] TOWN_CHEST = {row(DRESSING, 4, 4), row(LAMP, 2, 1), row(KNIFE, 2, 1), row(POWDER, 2, 1), row(LETTER, 2, 3), row(BOW, 2, 1), row(CAPE, 1, 1),
-            row(GREATCOAT, 1, 1), row(COIL, 2, 1)};
+            row(GREATCOAT, 1, 1), row(COIL, 2, 1), row(QUILT, 1, 1), row(BOILED, 1, 1)};
 
     /** The companies: stores for many, and what was to pay them. */
     private static final Row[] COMPANY_BAG = {row(CANDLE, 5, 5), row(KNIFE, 4, 1), row(LETTER, 3, 3), row(LAMP, 2, 1), row(COIL, 2, 1), row(PICK, 2, 1), row(BOTTLE, 2, 1),
@@ -60,7 +60,7 @@ public final class Leavings {
     private static final Row[] COMPANY_STORE = {row(BARS, 4, 3), row(CANDLE, 4, 10), row(PICK, 3, 2), row(HAMMER, 3, 2), row(COIL, 3, 2), row(POWDER, 3, 2), row(BOTTLE, 3, 3),
             row(AXE, 2, 1), row(TORCH, 2, 5), row(FLARE, 2, 3), row(CAP_LAMP, 1, 1), row(CLOTH, 1, 1), row(SAW, 1, 1), row(PAIL, 1, 1), row(TONGS, 1, 1), sea(NET, 4, 1), sea(PADDLE, 3, 1)};
     private static final Row[] COMPANY_CHEST = {row(LETTER, 3, 5), row(LEDGER, 3, 1), row(CANDLE, 2, 6), row(POWDER, 2, 1), row(DRESSING, 2, 3), row(SPEAR, 1, 1), row(GREATCOAT, 1, 1),
-            row(COWL, 1, 1)};
+            row(COWL, 1, 1), row(PLATES, 1, 1), row(QUILT, 1, 1)};
 
     /** The first who went down: little, and each of it chosen. */
     private static final Row[] FIRST_BAG = {row(KNIFE, 4, 1), row(HIDE, 1, 1), row(COIL, 2, 1), row(CREST, 1, 1)};

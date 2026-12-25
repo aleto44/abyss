@@ -45,6 +45,8 @@ public final class Player extends Body {
     /** How fast it carries them until it is half over, and what is left of that at its end. */
     private static final float ROLL_SPEED = 8.4f;
     private static final float ROLL_ENDS = 0.4f;
+    /** How much slower it is in iron. It takes longer as well, and keeps less off. */
+    private static final float HEAVY_ROLLS = 0.42f;
     /** Another begun sooner than this after the last is one more in a row. The third of those is a stumble, slower and shorter, that keeps nothing off. */
     static final float ROLL_REST = 0.9f;
     static final int ROLLS = 3;
@@ -74,6 +76,9 @@ public final class Player extends Body {
     private static final float SWIM_SPEED = 3.2f;
     private static final float SWIM_FAST_SPEED = 4.8f;
     private static final float SWIM_UP_SPEED = 4.5f;
+    /** With so much of what holds them up lost all their strokes don't keep them from going down, so fast. */
+    private static final float SINKS = 0.4f;
+    private static final float STILL_SINKS = -0.7f;
     /** Speed a waterfall's sheet pushes down at. */
     private static final float FALL_PUSH = 9f;
     /** In the air for no longer than this, without having jumped, they are still walking: down a step. */
@@ -300,7 +305,7 @@ public final class Player extends Body {
         steers = false;
         rolled += dt;
         float through = rolled / rollLasts();
-        float speed = ROLL_SPEED * MathUtils.lerp(1, ROLL_ENDS, MathUtils.clamp(through * 2 - 1, 0, 1)) * (stumbles ? STUMBLES : 1) * gifts.pace;
+        float speed = ROLL_SPEED * MathUtils.lerp(1, ROLL_ENDS, MathUtils.clamp(through * 2 - 1, 0, 1)) * (stumbles ? STUMBLES : 1) * (1 - HEAVY_ROLLS * gifts.heavy) * gifts.pace;
         float blend = 1f - (float) Math.exp(-dt * 25);
         vx += (rollX * speed - vx) * blend;
         vz += (rollZ * speed - vz) * blend;
@@ -312,7 +317,7 @@ public final class Player extends Body {
     }
 
     private float rollLasts() {
-        return stumbles ? STUMBLE : ROLL;
+        return (stumbles ? STUMBLE : ROLL) * (1 + 0.25f * gifts.heavy);
     }
 
     /** Whether they are in a roll, and so can do nothing else. */
@@ -335,7 +340,7 @@ public final class Player extends Body {
      * blast, falling rock or a fall.
      */
     public boolean untouchable() {
-        return rolling && !stumbles && rolled >= SAFE_FROM && rolled <= SAFE_TO;
+        return rolling && !stumbles && rolled >= SAFE_FROM && rolled <= SAFE_TO * (1 - 0.35f * gifts.heavy);
     }
 
     /** How far down they are between the last tick and this one, 0 standing to 1 crouched or rolled up. */
@@ -461,7 +466,7 @@ public final class Player extends Body {
         prevStrideAmount = strideAmount;
         airborne = onGround ? 0 : airborne + dt;
         boolean steps = onGround || airborne < STEPS_DOWN && vy < 2 && gifts.way == Gifts.Way.FOOT;
-        boolean walking = steps && !flying && !noclip && !rolling && submerged < 0.5f;
+        boolean walking = steps && !flying && !noclip && !rolling && (submerged < 0.5f || gifts.sinks > 0);
         // What carries it takes no steps.
         double dx = x - carriedX;
         double dz = z - carriedZ;
@@ -559,21 +564,22 @@ public final class Player extends Body {
             moveZ /= length;
         }
         running = input.sprint && gifts.runs && length > 0;
-        float speed = (running ? SWIM_FAST_SPEED : SWIM_SPEED) * gifts.pace;
+        float speed = (running ? SWIM_FAST_SPEED : SWIM_SPEED) * gifts.pace * (1 - 0.5f * gifts.sinks) * (1 - 0.32f * gifts.drags);
         float blend = 1f - (float) Math.exp(-dt * 4f);
         vx += (moveX * speed + water.cx * submerged - vx) * blend;
         vz += (moveZ * speed + water.cz * submerged - vz) * blend;
         boolean up = input.jump && !spent;
         if (up != input.descend) {
             // A stroke up or down beats floating.
-            float target = up ? SWIM_UP_SPEED : -SWIM_UP_SPEED;
+            float target = up ? MathUtils.lerp(SWIM_UP_SPEED * (1 - 0.45f * gifts.drags), STILL_SINKS, Math.min(1, gifts.sinks / SINKS)) : -SWIM_UP_SPEED;
             vy += (target - vy) * blend;
         } else {
-            vy = Swimming.vertical(vy, submerged, dt);
+            vy = Swimming.vertical(vy, submerged, 1 - Math.max(gifts.sinks, 0.3f * gifts.drags), dt);
         }
         // Out of the water at the edge: a kick up onto the bank.
-        if (up && onGround && submerged < 0.6f) {
-            vy = riding.groundVy() + JUMP_VELOCITY * 0.8f;
+        // Who sinks walks on the bottom, and gets off it no higher than onto the next ledge.
+        if (up && onGround && (submerged < 0.6f || gifts.sinks > 0)) {
+            vy = riding.groundVy() + JUMP_VELOCITY * (submerged < 0.6f ? 0.8f : 0.72f);
             onGround = false;
         }
     }

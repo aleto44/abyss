@@ -514,6 +514,8 @@ One way for every weapon and everybody: the player, the town's people, creatures
 
 - **`Weapon`** is what each weapon is: what it does swung and thrust, how far it reaches, how long its blows take, what it weighs on the arm, how it is held, how it flies. Everything else asks it, and nothing else knows one weapon from another but `Swing`, for the flail's late end.
 - **`Hide`** is what somebody is made of where they are hit, and the one table of what each way of hitting does to it: whether the weapon is thrown back, how much is felt, what mark it leaves.
+- **`Armor`** is what the player wears against it. `Armor.meets` stands between a blow and `Condition`: whether it is covered there, what is felt, and whether the weapon is thrown back. It never wears out. What a blow leaves to be seen is a byte for each of its four sides in `Item.marks`, saved with it
+  and there for good. `Outfit` hands it to `Clothes`, which draws the scratches, dents and holes into the figure, so it is built anew only when one is added. What armor does besides (weight, sinking, ringing) goes through `Gifts`, as with artifacts. How full of water a coat is stands in `Condition` and isn't saved.
 - **`Flick`** keeps how the look moved, frame by frame, and says which way a click was meant: how the mouse moves round the click, less how it moved before, so following somebody isn't a flick.
   Under about one degree it is what the weapon does by itself: a stab, a blow from above, a hook.
 - **`Blade`** is the player's weapon: what the buttons do, and what is in its way. While it goes round, lines are cast from the eyes a twentieth of a radian apart, through where they aimed at the click.
@@ -545,6 +547,9 @@ layer over the timetable, not a replacement for it.
   `YIELD`, `WORK`, ...) and a `Stance`, and is moved step by step from then on, over the blocks that are really there. When it is over they
   walk back to where their timetable has them by now, and the `Soul` is dropped. Everybody else is still a lookup by the clock, and what
   isn't touched costs nothing and isn't saved.
+- **Fighting** (`life/Wits`). `Folk.chase` is a blow: when, with what, whether it lands. `Wits` is everything round it: where they put their feet (away from a drop, round to somebody's back, to where a drop is behind them), whether they push or roll, whom they call, and when they have had enough (`Wits.hurt`, asked
+  after every blow). `Folk.lands` hands a blow to its `Visitor`; one that finds nobody goes on into whoever stands there (`Folk.strays`). `Soul.gave` tells a surrender from hands put up out of fear; `Person.rests` keeps who has had enough out of fights for a while (not saved), `Standing.slain` how many were killed
+  who had given up (saved).
 - **The dead** keep the time they died (`Person.died`). Their body lies 700 s, then they are gone, and after two days
   somebody new does their work.
 - **Long ways** are found on a thread of their own through the world as it was built (`Ways`); what was dug since is seen on

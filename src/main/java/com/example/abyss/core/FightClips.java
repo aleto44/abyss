@@ -47,7 +47,7 @@ final class FightClips {
 
     /** What isn't about one weapon. */
     static final List<String> SCENES = List.of("fight-plate", "fight-plate-pick", "fight-plate-spear", "fight-bones", "fight-shell", "fight-shell-eyes", "fight-shell-pick", "fight-guards", "fight-parry", "fight-bites", "fight-brace", "fight-brace-eyes", "fight-shove", "fight-throws",
-            "fight-throws-eyes", "fight-stone", "fight-arrows", "fight-arrows-eyes", "fight-plate-arrows", "fight-archer", "fight-axemen", "fight-spearmen", "fight-one-arm");
+            "fight-throws-eyes", "fight-stone", "fight-arrows", "fight-arrows-eyes", "fight-plate-arrows", "fight-archer", "fight-axemen", "fight-spearmen", "fight-one-arm", "fight-armor", "fight-armor-eyes", "fight-armor-hammer", "fight-armor-arrows", "fight-armor-teeth", "fight-armor-look", "fight-ledge", "fight-ledge-eyes", "fight-lamp", "fight-lamp-eyes", "fight-gang", "fight-gang-eyes", "fight-gives-up", "fight-gives-up-eyes", "fight-gives-up-leg", "fight-delver");
 
     static final String NAMES = "fight-WEAPON, fight-WEAPON-eyes (" + String.join(" ", java.util.Arrays.stream(Weapon.values()).filter(w -> w != Weapon.LUMP).map(w -> w.name().toLowerCase(Locale.ROOT)).toList()) + "), " + SCENES;
 
@@ -76,7 +76,7 @@ final class FightClips {
         if (!name.startsWith("fight-")) {
             return null;
         }
-        return switch (name) {
+        return switch (name.replace("fight-armor-quilt", "fight-armor").replace("fight-armor-hide", "fight-armor")) {
             // Dents where it lands, and hurts under them.
             case "fight-plate" -> new Scene(8, "guard", Kind.HAMMER, null, new float[]{48, -8, 2.3f}, List.of(at(35, Do.QUICK, RIGHT, 0, -14), at(80, Do.QUICK, new float[]{0.6f, -0.8f}, -3, -20), at(150, Do.HEAVY, RIGHT, 2, -14)));
             case "fight-plate-pick" -> new Scene(8, "guard", Kind.PICK, null, new float[]{48, -8, 2.3f}, List.of(at(35, Do.QUICK, new float[]{0.4f, -0.9f}, 0, -16), at(110, Do.HEAVY, new float[]{0.3f, -0.95f}, 4, -14)));
@@ -100,6 +100,22 @@ final class FightClips {
             case "fight-axemen" -> new Scene(10, "fight", Kind.SWORD, Kind.AXE, BESIDE, List.of());
             case "fight-spearmen" -> new Scene(10, "guards", Kind.SWORD, Kind.SPEAR, BESIDE, List.of());
             case "fight-one-arm" -> new Scene(7, "person", Kind.KNIFE, null, BESIDE, List.of(at(45, Do.QUICK, LEFT, 0, -14), at(110, Do.HEAVY, STAB, 0, -14)));
+            // They wear iron, and stand there while others try it. With -quilt or -hide in the name it is a quilted coat or boiled hide.
+            case "fight-armor", "fight-armor-eyes" -> new Scene(10, "fight", Kind.SWORD, Kind.SWORD, new float[]{75, -8, 2.6f}, List.of(at(230, Do.HEAVY, RIGHT, 0, -12)));
+            case "fight-armor-hammer" -> new Scene(9, "fight", Kind.SWORD, Kind.HAMMER, new float[]{75, -8, 2.6f}, List.of());
+            case "fight-armor-arrows" -> new Scene(9, "fight", Kind.SWORD, Kind.BOW, new float[]{75, -8, 5}, List.of(at(5, Do.BACK)));
+            case "fight-armor-teeth" -> new Scene(9, "cat", Kind.SWORD, null, FAR, List.of(at(4, Do.GUARD), at(6, Do.LOWER)));
+            // Seen from the front, the side and behind, new and marked by blows.
+            case "fight-armor-look", "fight-armor-look-beaten" -> new Scene(3, "none", null, null, new float[]{150, -4, 1.7f}, List.of());
+            case "fight-armor-side", "fight-armor-side-beaten" -> new Scene(1, "none", null, null, new float[]{80, -4, 1.7f}, List.of());
+            case "fight-armor-back", "fight-armor-back-beaten" -> new Scene(1, "none", null, null, new float[]{-25, -10, 1.7f}, List.of());
+            // People who think: a drop behind whoever plays, a lamp in the dark, three at one, enough of it, and one who has learned to roll.
+            case "fight-ledge", "fight-ledge-eyes" -> new Scene(9, "fight", Kind.SWORD, Kind.AXE, new float[]{38, -12, 5.6f}, List.of());
+            case "fight-lamp", "fight-lamp-eyes" -> new Scene(12, "fight", Kind.SWORD, Kind.SWORD, new float[]{75, -10, 3.6f}, List.of());
+            case "fight-gang", "fight-gang-eyes" -> new Scene(14, "gang", Kind.SWORD, Kind.AXE, new float[]{75, -24, 6}, List.of(at(90, Do.QUICK, LEFT, 0, -12), at(200, Do.HEAVY, RIGHT, 0, -12)));
+            case "fight-gives-up", "fight-gives-up-eyes" -> new Scene(9, "fight", Kind.STAFF, Kind.AXE, new float[]{70, -8, 3.2f}, List.of(at(50, Do.QUICK, LEFT, 0, -14), at(80, Do.QUICK, STAB, 0, -14), at(110, Do.QUICK, LEFT, 0, -14), at(140, Do.QUICK, STAB, 0, -14), at(170, Do.QUICK, LEFT, 0, -14)));
+            case "fight-gives-up-leg" -> new Scene(8, "fight", Kind.AXE, Kind.SWORD, new float[]{70, -8, 3.2f}, List.of(at(50, Do.HEAVY, LEFT, 0, -44)));
+            case "fight-delver" -> new Scene(14, "delver", Kind.SWORD, Kind.JOINT_PICK, new float[]{75, -12, 4.4f}, List.of(at(60, Do.QUICK, LEFT, 0, -12), at(110, Do.QUICK, RIGHT, 0, -12), at(160, Do.HEAVY, LEFT, 0, -12), at(230, Do.QUICK, LEFT, 0, -12), at(280, Do.QUICK, RIGHT, 0, -12), at(340, Do.QUICK, LEFT, 0, -12)));
             default -> {
                 Weapon w = weapon(name);
                 yield w == null ? null : new Scene(10, "person", w.kind, null, BESIDE, List.of(at(30, Do.QUICK, w.first(), 0, -13), at(75, Do.QUICK, LEFT, 0, -12), at(115, Do.QUICK, DOWN, 0, -5), at(150, Do.FRESH), at(200, Do.HEAVY, w == Weapon.SPEAR ? STAB : RIGHT, 0, -13), at(235, Do.FRESH), at(270, Do.HEAVY, DOWN, 0, -5)));
@@ -116,7 +132,7 @@ final class FightClips {
         if (s == null) {
             return Optional.empty();
         }
-        Clip c = Clip.at(name, List.of(Step.stand((float) s.lasts)), -440, 90, 1010, 30, -4, 1);
+        Clip c = Clip.at(name, List.of(Step.stand((float) s.lasts)), -440, 90, 1010, s.who.equals("none") ? 200 : 30, -4, 1);
         return Optional.of(name.endsWith("-eyes") ? c.filmed(0, 0, 0, 0) : c.filmed(s.from[0], s.from[1], s.from[2], 0));
     }
 
@@ -130,12 +146,19 @@ final class FightClips {
         int z = (int) Math.floor(clip.site()[2]);
         int ax = (int) Math.round(Math.cos(Math.toRadians(clip.site()[3])) * 2);
         int az = (int) Math.round(Math.sin(Math.toRadians(clip.site()[3])) * 2);
+        boolean ledge = clip.name().startsWith("fight-ledge");
         for (int dx = -14; dx <= 14; dx++) {
             for (int dz = -14; dz <= 14; dz++) {
                 for (int up = 0; up < 6; up++) {
                     world.setBlock(x + dx, y + up, z + dz, VoxelType.AIR);
                 }
-                world.setBlock(x + dx, y - 1, z + dz, VoxelType.SAND);
+                world.setBlock(x + dx, y - 1, z + dz, ledge ? VoxelType.SANDSTONE : VoxelType.SAND);
+                if (ledge) {
+                    boolean gone = dx * ax + dz * az < -3; // a step and a half behind them
+                    for (int down = 1; down < 7; down++) {
+                        world.setBlock(x + dx, y - down, z + dz, down == 6 ? VoxelType.SAND : gone ? VoxelType.AIR : VoxelType.SANDSTONE);
+                    }
+                }
                 if (clip.name().startsWith("fight-shell") && Math.max(Math.abs(dx - ax), Math.abs(dz - az)) == 4) {
                     for (int up = 0; up < 2; up++) {
                         world.setBlock(x + dx, y + up, z + dz, VoxelType.SANDSTONE); // it would be gone after the first blow
@@ -148,6 +171,9 @@ final class FightClips {
     static void between(Clip clip, Vector3 eye) {
         if (ours(clip) && !own(clip)) {
             Scene s = scene(clip.name());
+            if (s.who.equals("none")) {
+                return;
+            }
             float ahead = clip.name().contains("arrows") ? 4 : s.from[2] > 4.5f ? 2.6f : s.from[2] > 3 ? 1.8f : clip.name().startsWith("fight-plate") ? 1.2f : 1.1f;
             double yaw = Math.toRadians(clip.site()[3]);
             eye.add((float) Math.cos(yaw) * ahead, -0.6f, (float) Math.sin(yaw) * ahead);
@@ -163,7 +189,7 @@ final class FightClips {
     private static final Kind[] THROWN = {Kind.KNIFE, Kind.AXE};
     private static int thrown;
 
-    static void act(Clip clip, int frame, Play play, Player player) {
+    static void act(Clip clip, int frame, Play play, Player player, com.example.abyss.world.air.Air air) {
         Scene s = scene(clip.name());
         if (s == null) {
             return;
@@ -175,6 +201,17 @@ final class FightClips {
             }
             if (clip.name().equals("fight-one-arm")) {
                 play.own.injuries.lose(com.example.abyss.item.Injuries.Part.RIGHT_ARM);
+            }
+            if (clip.name().startsWith("fight-armor")) {
+                Item worn = new Item(clip.name().contains("-quilt") ? Kind.QUILT : clip.name().contains("-hide") ? Kind.BOILED : Kind.PLATES);
+                for (int i = 0; i < 4 && clip.name().endsWith("beaten"); i++) {
+                    worn = worn.marked(i, i < 2 ? 0.9f : 0.6f);
+                }
+                play.own.clothe(worn);
+            }
+            if (clip.name().startsWith("fight-lamp")) {
+                play.own.hooks.add(new Item(Kind.LAMP));
+                air.day.set(23, air.age());
             }
             foe = null;
             thrown = 0;
@@ -190,13 +227,13 @@ final class FightClips {
         if (foe != null && frame > 1) {
             double far = Math.hypot(foe[0] - player.x, foe[2] - player.z);
             double yaw = Math.toDegrees(Math.atan2(foe[2] - player.z, foe[0] - player.x)) + (next == null ? 0 : next.aside);
-            boolean beast = !s.who.equals("person") && !s.who.equals("fight") && !s.who.startsWith("guard");
+            boolean beast = !s.who.equals("person") && !s.who.equals("fight") && !s.who.equals("gang") && !s.who.equals("delver") && !s.who.startsWith("guard");
             double pitch = beast ? Math.toDegrees(Math.atan2(foe[1] + 0.9 - player.y - Player.EYE_HEIGHT, far)) + (next == null ? 0 : next.high) : next == null ? -12 : next.high;
             player.yaw += (float) (Math.IEEEremainder(yaw - player.yaw, 360) * 0.3);
             player.pitch += (float) ((pitch - player.pitch) * 0.2);
         }
         for (Act a : s.acts) {
-            boolean now = frame == a.frame;
+            boolean now = frame == a.frame && !play.spared();
             switch (a.what) {
                 case QUICK -> {
                     if (now) {

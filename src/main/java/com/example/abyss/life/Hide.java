@@ -22,8 +22,17 @@ public enum Hide {
     SHELL,
     /** Iron that is worn. It dents, and never opens. */
     PLATE,
+    /** Many layers of cloth, sewn together: soft, and far more of it than one would think. */
+    QUILT,
+    /** Leather that was boiled and waxed until it is hard as wood. */
+    BOILED,
     /** A pack, a bundle, a coat's tail: there is nothing in it to hurt. */
     CLOTH;
+
+    /** Whether what goes through it draws blood: a scratch on hard leather doesn't. */
+    boolean opened(Trace t) {
+        return this != CLOTH && !(this == BOILED && t == Trace.SCRATCH);
+    }
 
     /** What is to be seen afterwards where the blow went. */
     public enum Trace {NONE, GASH, HOLE, BRUISE, SCRATCH, DENT, SPLIT, PUNCHED, CRACK, OPEN, TEAR}
@@ -40,12 +49,12 @@ public enum Hide {
 
     /** Whether it rings, or knocks, when it is hit. */
     public boolean hard() {
-        return this == SHELL || this == PLATE;
+        return this == SHELL || this == PLATE || this == BOILED;
     }
 
     /** Whether there is anything in it that bleeds. */
     public boolean alive() {
-        return this != CLOTH && this != PLATE;
+        return this != CLOTH && this != PLATE && this != QUILT && this != BOILED;
     }
 
     /** Whether what flies stays in it. */
@@ -63,8 +72,23 @@ public enum Hide {
                 case POINT -> new Answer(true, 0.2f, Trace.SCRATCH);
                 case AXE -> heavy ? new Answer(false, 0.55f, Trace.SPLIT) : new Answer(true, 0.4f, Trace.DENT);
                 case PICK -> new Answer(false, 1, Trace.PUNCHED);
-                case WEIGHT -> new Answer(true, heavy ? 1 : 0.8f, Trace.DENT);
+                case WEIGHT -> new Answer(true, heavy ? 0.92f : 0.75f, Trace.DENT);
                 case BLUNT -> new Answer(true, 0.2f, Trace.NONE);
+            };
+            case QUILT -> switch (way) {
+                case EDGE -> new Answer(false, (heavy ? 0.65f : 0.5f) + 0.15f * heft, Trace.TEAR);
+                case AXE -> new Answer(false, heavy ? 0.85f : 0.7f, Trace.TEAR);
+                case POINT, PICK -> new Answer(false, 1, Trace.TEAR);
+                case WEIGHT -> new Answer(false, heavy ? 0.6f : 0.45f, Trace.NONE);
+                case BLUNT -> new Answer(false, 0.35f, Trace.NONE);
+            };
+            case BOILED -> switch (way) {
+                case EDGE -> new Answer(false, (heavy ? 0.45f : 0.3f) + 0.2f * heft, heavy ? Trace.SPLIT : Trace.SCRATCH);
+                case AXE -> new Answer(false, heavy ? 0.75f : 0.55f, Trace.SPLIT);
+                case POINT -> heavy ? new Answer(false, 1, Trace.PUNCHED) : new Answer(true, 0.3f, Trace.SCRATCH);
+                case PICK -> new Answer(false, 1, Trace.PUNCHED);
+                case WEIGHT -> new Answer(false, heavy ? 0.85f : 0.7f, heavy ? Trace.SPLIT : Trace.NONE);
+                case BLUNT -> new Answer(false, 0.45f, Trace.NONE);
             };
             case SHELL -> switch (way) {
                 case EDGE -> new Answer(true, 0.06f + 0.32f * heft, Trace.SCRATCH);

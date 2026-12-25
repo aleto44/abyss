@@ -187,6 +187,51 @@ final class Glow {
     }
 
     /** When the torch in hand would have been lit, had it been lying there since. */
+    /** Takes the brightest light they have open from them, out; or null if they have none. */
+    Item lost() {
+        Item hand = play.own.hand;
+        Item best = hand != null && shines(hand) ? hand : null;
+        for (Item i : play.own.hooks) {
+            if (shines(i) && (best == null || Numbers.lights(i.kind()) > Numbers.lights(best.kind()))) {
+                best = i;
+            }
+        }
+        Item head = play.own.clothed(Kind.Part.HEAD);
+        if (best == null && head != null && shines(head)) {
+            best = head;
+        }
+        if (best == null) {
+            return null;
+        }
+        if (best.kind() == Kind.TORCH) {
+            torch = Numbers.TORCH_BURNS;
+        } else if (best.kind() == Kind.BOTTLED_NOON) {
+            noon.on = false;
+        }
+        return play.own.part(best, 1);
+    }
+
+    private boolean shines(Item i) {
+        return i.kind() == Kind.BOTTLED_NOON ? noon.on : Numbers.lights(i.kind()) > 0;
+    }
+
+    /** A blow hits the light they carry: it flies off that way, and burns on where it lies. */
+    void struck(double dx, double dz) {
+        double burnt = burnt();
+        Item i = lost();
+        if (i == null) {
+            return;
+        }
+        double d = Math.max(0.1, Math.hypot(dx, dz));
+        // Off to the side of whoever hit it, as it was at their hip or in their hand.
+        double yaw = Math.atan2(dz, dx) + 0.7;
+        play.lying.drop(i, play.player.x + Math.cos(yaw) * 0.4, play.player.y + 0.9, play.player.z + Math.sin(yaw) * 0.4, (float) yaw, (float) Math.cos(yaw) * 3.4f, 2, (float) Math.sin(yaw) * 3.4f,
+                i.kind() == Kind.TORCH ? burnt : play.air.age());
+        play.heard(com.example.abyss.sound.Sound.ARROW_CLATTERS, play.player.x, play.player.y + 0.9, play.player.z, 0.8f, 0.7f);
+        play.say("Your light is struck from you.");
+        play.relay();
+    }
+
     private double burnt() {
         return play.air.age() - (Numbers.TORCH_BURNS - torch);
     }

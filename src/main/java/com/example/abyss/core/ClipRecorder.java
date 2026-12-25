@@ -377,7 +377,7 @@ final class ClipRecorder {
         WildClips.act(clip, recording ? frame : -1, play, player, air, world);
         ColdClips.act(clip, recording ? frame : -1, play, player, air, world);
         SwordClips.act(clip, recording ? frame : -1, play, player);
-        FightClips.act(clip, recording ? frame : -1, play, player);
+        FightClips.act(clip, recording ? frame : -1, play, player, air);
         if (recording) {
             return;
         }

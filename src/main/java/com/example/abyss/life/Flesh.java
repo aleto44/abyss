@@ -41,6 +41,11 @@ public final class Flesh {
 
     /** On which piece and where, as the figure was made; along what it runs, and which way out is; and how large. */
     private record Mark(Figure figure, int joint, float x, float y, float z, float[] along, float[] out, float size, int[] colours) {
+        /** Whether it is in what somebody wears, and not in themselves. */
+        boolean worn() {
+            return figure == DENT || figure == SCRATCH || figure == SPLIT || figure == PUNCHED || figure == TEAR;
+        }
+
         boolean near(Touch.Spot s, float within) {
             float dx = x - s.x();
             float dy = y - s.y();
@@ -201,6 +206,21 @@ public final class Flesh {
     }
 
     /**
+     * Their body is whole again, but what they wear keeps its marks for good.
+     *
+     * @return whether there are any
+     */
+    public boolean mends() {
+        List<Mark> worn = marks.stream().filter(Mark::worn).toList();
+        if (worn.size() < marks.size() || !gone.isEmpty() || !bent.isEmpty() || !stuck.isEmpty() || pegs) {
+            heal();
+            marks.addAll(worn);
+        }
+        java.util.Arrays.fill(levels, 0);
+        return !marks.isEmpty();
+    }
+
+    /**
      * Leaves what a blow leaves where it met them. {@code at}: how that piece stands; {@code fresh}: 1 for the living, 0 for the long dead;
      * {@code tint}: what colour it is there, for a dent or a crack; {@code lies}: how wide it is there and which way is out, for what cracks ({@link Touch#lies}), or null.
      *
@@ -219,14 +239,6 @@ public final class Flesh {
         }
         float[] out = turned(at, -c.lx, -c.ly, -c.lz);
         float[] along = turned(at, c.mx, c.my, c.mz);
-        if (marks.size() >= MOST) {
-            for (int i = 0; i < marks.size(); i++) {
-                if (marks.get(i).along != null) { // the oldest, but never the end of what is gone
-                    marks.remove(i);
-                    break;
-                }
-            }
-        }
         float size = c.heavy ? 1.25f : c.force <= 0.7f ? 0.7f : 1;
         if ((f == CRACK || f == OPEN) && lies != null) {
             size = Math.max(0.3f, Math.min(size, lies[0] / (f == CRACK ? 5.5f : 4.4f))); // it ends where the shell does
@@ -235,7 +247,15 @@ public final class Flesh {
             }
         }
         boolean own = f == GASH || f == HOLE || f == BRUISE;
-        marks.add(new Mark(f, s.joint(), s.x(), s.y(), s.z(), along, out, size, own ? colours(f, fresh) : tinted(f, tint)));
+        Mark now = new Mark(f, s.joint(), s.x(), s.y(), s.z(), along, out, size, own ? colours(f, fresh) : tinted(f, tint));
+        List<Mark> same = marks.stream().filter(m -> m.along != null && m.worn() == now.worn()).toList();
+        if (same.size() >= MOST) {
+            if (now.worn()) {
+                return what; // what they wear is battered all over, and none of that goes away
+            }
+            marks.remove(same.getFirst()); // the oldest, but never the end of what is gone
+        }
+        marks.add(now);
         return what;
     }
 

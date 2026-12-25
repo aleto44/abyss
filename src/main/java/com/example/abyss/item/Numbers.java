@@ -94,6 +94,9 @@ public final class Numbers {
             case HAMMER, TONGS, CLEAVER, SICKLE, NET -> 14;
             case SAW -> 26;
             case STAFF, HOE, FLAIL, ROD, PADDLE, PAILS, YOKE -> 9;
+            case PLATES -> 260;
+            case BOILED -> 130;
+            case QUILT -> 55;
             case GREATCOAT -> 110;
             case MANTLE -> 95;
             case ROBE -> 80;
@@ -294,6 +297,10 @@ public final class Numbers {
     public static final float FOG_WETS = 0.4f;
     public static final float FOG_SOAKS = 240;
     public static final float DRIES = 260;
+
+    /** Seconds in water until a quilted coat has drunk all it can. */
+    public static final float FILLS = 18;
+
     /** From how cold on hands tremble, and teeth chatter; and how much slower everything goes at the coldest. */
     public static final float SHAKES = 0.3f;
     public static final float CHATTERS = 0.55f;
@@ -303,11 +310,14 @@ public final class Numbers {
 
     /**
      * How much of the cold something that is worn keeps off, 0 to 1, dry; and what of that is left when it is soaked, below 0 for what is colder
-     * wet than nothing. Whatever else warms belongs here (a quilted coat, {@code docs/game/fighting.md}).
+     * wet than nothing, and for iron. Whatever else warms belongs here.
      */
     public static float warms(Kind worn, float wet) {
         return switch (worn) {
             case GREATCOAT -> 0.75f - 0.55f * wet * wet; // wool: fog hardly matters to it, and soaked it still does a little
+            case PLATES -> -0.12f;
+            case QUILT -> 0.55f - 0.6f * wet * wet; // soaked it is only heavy and cold
+            case BOILED -> 0.08f;
             default -> 0;
         };
     }

@@ -270,11 +270,11 @@ you are.
 - **Whoever sees it tells.** With nobody in sight or hearing, nothing comes of it. One who got away tells later. The goods are
   marked: nobody in town buys what was stolen here, only the captain, for a quarter, and the smuggler, for 40%.
 - **Guards.** About 20: watchmen on their rounds in the streets and at the port (not on the road over the pass), one at the market, and four of the hall's own by the seat, who are much better.
-- **A little:** a fine. The nearest guard comes and asks for it, or for the thing back. **More:** you are wanted, and they take you in: what isn't yours goes back, what you owe is taken out of your
+- **A little:** a fine. The nearest guard comes and asks for it, or for the thing back. They have to hear of it: further off than a shout carries, that takes as long as somebody takes to run there. **More:** you are wanted, and they take you in: what isn't yours goes back, what you owe is taken out of your
   purse and then your bag, and you are put out of town. **Killing, or hitting a guard:** you are hunted. They don't talk any more, and the stronger you are the more and the better ones come.
   All but the watchmen shoot at whoever keeps out of reach.
 - **In the dark** they see you as far as you are lit, or as your own light shows. A crime nobody could make out has no witness, unless they heard it. A blow wakes whoever sleeps near.
-- **People** run, hide, or put their hands up; some of the sturdy ones fight back.
+- **People** run, hide, or put their hands up; some of the sturdy ones fight back, or come to help somebody of their trade. Hurt badly enough most of them [give up](fighting.md#built), guards too, and going for them after that is held against you more than anything but a killing.
 - **Too strong.** How strong you are to them is what has grown into you, whether it shows or is covered by clothes, what you have in your hands and on your hooks, and how many guards you are known to have killed. Past a point nobody stands up to you:
   guards keep back, people hold still while you go through their pockets, and traders let you have things for nothing if you will only go. The fewer guards are left, the sooner that is.
 - **It is forgotten,** slowly: a fine in minutes, a killing in about half an hour, though never altogether.

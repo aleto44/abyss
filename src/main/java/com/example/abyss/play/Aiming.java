@@ -314,6 +314,7 @@ public final class Aiming {
             case LOOSE -> play.heard(Sound.BOW_LOOSE, x, y, z, 0.8f, 0.95f);
             case STICKS -> play.heard(Sound.ARROW_STICKS, x, y, z, 0.7f, 1);
             case CLATTERS -> play.heard(Sound.ARROW_CLATTERS, x, y, z, 0.6f, 1);
+            case ROLLS -> play.heard(Sound.SWISH, x, y + 0.6, z, 0.5f, 0.6f);
         }
     }
 }

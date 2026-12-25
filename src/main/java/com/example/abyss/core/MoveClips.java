@@ -19,7 +19,7 @@ import java.util.Optional;
  */
 final class MoveClips {
 
-    static final List<String> NAMES = List.of("move-walk", "move-jump", "move-climb", "move-fly", "move-land", "move-swim", "move-roll");
+    static final List<String> NAMES = List.of("move-walk", "move-jump", "move-climb", "move-fly", "move-land", "move-swim", "move-roll", "iron-roll", "iron-water", "quilt-water");
 
     /** Round here, on the meadow by the shaft's lip, the levellest way for so many blocks is looked for. */
     private static final int X = -440;
@@ -82,6 +82,19 @@ final class MoveClips {
                     Step.stand(0.6f), Step.stand(1).down(), walk(1.6, 0).down(), Step.stand(0.8f), go(1.2, 0, 0).rolls(), Step.stand(0.6f),
                     walk(0.6, 0), jump(0.1, 1, false), walk(0.1, 0), walk(1.6, 0).rolls(), run(0.7, 0), run(0.7, 0).rolls(), run(0.7, 0).rolls(), run(1.3, 0).rolls(), Step.stand(1)),
                     X, Y, Z, 30, 0, 1).filmed(80, -8, 4.2f, 0);
+            // The same roll as anybody's, and then in plates; and into the sea in them, with all they have against it.
+            case "iron-roll" -> Clip.at(name, List.of(
+                    Step.stand(0.5f), run(1, 0), run(0.8, 0).rolls(), run(1.6, 0), walk(1.2, 0).rolls(), Step.stand(1)),
+                    X, Y, Z, 30, 0, 1).filmed(80, -8, 4.2f, 0);
+            case "iron-water", "quilt-water" -> {
+                TownMap map = TownMap.of(AbyssGame.SEED);
+                double dx = map.site.mooring().x() - map.site.quay().x();
+                double dz = map.site.mooring().z() - map.site.quay().z();
+                double d = Math.hypot(dx, dz);
+                yield Clip.at(name, name.startsWith("quilt") ? List.of(Step.stand(1), jump(2, 1, false), Step.stand(2), jump(3, 1, false), Step.stand(3)) : List.of(Step.stand(1), walk(1.5, 0), jump(4, 1, false), Step.stand(1), walk(3, 0)),
+                        (float) (map.site.mooring().x() + dx / d * 40), 4, (float) (map.site.mooring().z() + dz / d * 40),
+                        (float) Math.toDegrees(Math.atan2(dz, dx)), 0, 1).filmed(70, -9, 4.6f, 0);
+            }
             case "move-swim" -> {
                 TownMap map = TownMap.of(AbyssGame.SEED);
                 double dx = map.site.mooring().x() - map.site.quay().x();
@@ -102,6 +115,12 @@ final class MoveClips {
      * they do it with.
      */
     static void prepare(Clip clip, World world, Play play) {
+        if (clip.name().startsWith("iron-") || clip.name().startsWith("quilt-")) {
+            play.own.clothe(new Item(clip.name().startsWith("iron-") ? Kind.PLATES : Kind.QUILT));
+            if (clip.name().endsWith("-water")) {
+                return;
+            }
+        }
         if (clip.name().equals("move-swim")) {
             play.own.putOn(Kind.GLIDER_MEMBRANE, -1e6);
             return;

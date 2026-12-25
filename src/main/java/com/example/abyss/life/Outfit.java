@@ -23,6 +23,8 @@ public final class Outfit {
     /** What is worn over the helmet, and over the body and what has grown out of it; null for nothing. */
     Kind head;
     Kind body;
+    /** The armor they wear, with the marks of blows on it, or null. */
+    private Item armor;
     /** What has grown into them, and how far, from 0 to 1. */
     final Map<Kind, Float> grown = new EnumMap<>(Kind.class);
     int dice;
@@ -63,6 +65,7 @@ public final class Outfit {
     /** The player's, by what they are, carry and wear. */
     public static Outfit player(Map<Kind, Float> grown, float pack, Item head, Item body) {
         Outfit o = new Outfit().over(head == null ? null : head.kind()).over(body == null ? null : body.kind());
+        o.armor = body;
         o.grown.putAll(grown);
         o.pack = pack;
         o.wear = 0.25f;
@@ -82,9 +85,20 @@ public final class Outfit {
         return this;
     }
 
+    /** How many dents are to be seen in a place of their armor; past {@link #HOLED} the last are holes. */
+    int dents(Armor.Place p) {
+        return armor == null ? 0 : (int) Math.ceil(armor.marked(p.ordinal()) * MOST_DENTS);
+    }
+
+    static final int MOST_DENTS = 8;
+    static final int HOLED = 5;
+
     /** Whether it looks the same as another: growth counts in steps. */
     public String key() {
         StringBuilder s = new StringBuilder().append(coat).append(scarf).append(Math.round(wear * 10)).append(Math.round(pack * 5)).append(bedroll).append(head).append(body).append(felt).append(java.util.Arrays.toString(wounds)).append(java.util.Arrays.toString(bound)).append(java.util.Arrays.toString(thread));
+        for (Armor.Place p : Armor.Place.values()) {
+            s.append(dents(p));
+        }
         grown.forEach((k, g) -> s.append(k).append(Math.round(g * STEPS)));
         return s.toString();
     }

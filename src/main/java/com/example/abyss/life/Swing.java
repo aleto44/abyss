@@ -273,6 +273,13 @@ public final class Swing {
         }
     }
 
+    /** A push with both hands that is seen coming. */
+    void heave() {
+        draw();
+        heavy = true;
+        shove();
+    }
+
     /** A whole quick or heavy blow at once, for whoever has no mouse. */
     void strike(float[] way, boolean heavily) {
         draw();

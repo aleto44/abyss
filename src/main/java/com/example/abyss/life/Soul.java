@@ -88,6 +88,34 @@ final class Soul {
     double wards;
     boolean minded;
     Errand errand;
+    /** Whether they have given up, and not only do as somebody frightening says. */
+    boolean gave;
+    /** What they make of where they stand ({@link Wits}): when they last looked, the drop at their own back, and the one by whoever they are at. */
+    double looked;
+    Wits.Edge brink;
+    Wits.Edge ledge;
+    /** When they began to go round to it, or round to somebody's back; 0 for not. And from when on they may push again. */
+    double rounds;
+    double round;
+    double shoves;
+    /** From when on they mind their own back again, where there was no getting away from it. */
+    double hurries;
+    /** Since when somebody has stood between them and whoever they are at; 0 for nobody. */
+    double blocked;
+    /** Which way round they go between two blows, and until when. */
+    int side = 1;
+    double sways;
+    /** Seconds somebody has hidden behind what they hold. */
+    double kept;
+    /** Whether this blow is meant for the light somebody has. */
+    boolean lamp;
+    /** When they may cry for help again. */
+    double cries;
+    /** How far through a roll they are, 0 to 1, or -1; which way it goes; and from when on they can do it again. */
+    float roll = -1;
+    double rollX;
+    double rollZ;
+    double rolls;
     double falls;
     /** Whether all of this is only practice: nobody holds it against anybody. */
     boolean practice;
@@ -112,7 +140,13 @@ final class Soul {
         yaw += Math.clamp(Math.IEEEremainder(to - yaw, 2 * Math.PI), -most, most);
     }
 
+    /** Whether whatever is swung at them misses: they are in the middle of a roll. */
+    boolean untouchable() {
+        return roll > 0.08f && roll < 0.55f;
+    }
+
     void go(Mode to, double now, double lasts) {
+        gave &= to == Mode.YIELD;
         if (to != mode) {
             since = now;
             way = null;

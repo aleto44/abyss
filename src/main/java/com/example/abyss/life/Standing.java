@@ -29,6 +29,8 @@ public final class Standing {
     boolean fought;
     int killed;
     int guards;
+    /** How many they are known to have killed who had given up. */
+    int slain;
 
     public Mood mood() {
         return anger >= Numbers.HUNTED || fought && anger >= Numbers.WANTED ? Mood.HUNTED : anger >= Numbers.WANTED ? Mood.WANTED : anger >= Numbers.OWES ? Mood.OWES : Mood.FINE;
@@ -50,6 +52,10 @@ public final class Standing {
     /** And how many of its guards. */
     public int guards() {
         return guards;
+    }
+
+    public int slain() {
+        return slain;
     }
 
     void add(float more, int fine) {

@@ -57,9 +57,9 @@ final class Shop {
     /** What somebody has on their shelves, whatever comes and goes in the piles. */
     private static Kind[] shelf(Person p, long day) {
         return switch (p.role()) {
-            case "outfitter" -> new Kind[]{LAMP, TORCH, TORCH, CANDLE, CANDLE, CAP_LAMP, COIL, COIL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, FINERY[(int) Math.floorMod(day, FINERY.length)]};
+            case "outfitter" -> new Kind[]{LAMP, TORCH, TORCH, CANDLE, CANDLE, CAP_LAMP, COIL, COIL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, QUILT, BOILED, FINERY[(int) Math.floorMod(day, FINERY.length)]};
             case "innkeeper" -> new Kind[]{MUG, MUG, MUG, BOWL, BOWL, BREAD, CHEESE, BOTTLE};
-            case "smith" -> new Kind[]{PICK, HAMMER, AXE, KNIFE, SICKLE};
+            case "smith" -> new Kind[]{PICK, HAMMER, AXE, KNIFE, SICKLE, PLATES};
             case "quarryman" -> new Kind[]{POWDER, POWDER, POWDER, FLARE, FLARE, FLARE, PICK};
             case "hunter" -> new Kind[]{BOW, ARROW, ARROW, ARROW, ARROW, HIDE};
             case "captain" -> new Kind[]{BOTTLE, BOTTLE, COIL, LAMP};
@@ -168,7 +168,7 @@ final class Shop {
             case "stallholder" -> k.sort == Kind.Sort.FOOD;
             case "innkeeper" -> k.sort == Kind.Sort.FOOD || k == KEG || k == GAME;
             case "outfitter" -> k.sort == Kind.Sort.TOOL || k.sort == Kind.Sort.CLOTHES || k == HIDE || k == CLOTH;
-            case "smith" -> k == BARS || k == PICK || k == HAMMER || k == AXE || k == SICKLE || k == TONGS || k == SWORD || k == SPEAR || k == KNIFE || k == CLEAVER || k == SAW;
+            case "smith" -> k == BARS || k == PICK || k == HAMMER || k == AXE || k == SICKLE || k == TONGS || k == SWORD || k == SPEAR || k == KNIFE || k == CLEAVER || k == SAW || k == PLATES;
             case "quarryman" -> k == STONE || k == POWDER || k == PICK || k == FLARE;
             case "timber master" -> k == BOARDS || k == LOG || k == SAW || k == AXE;
             case "merchant", "harbour clerk" -> k.sort == Kind.Sort.GOODS && k != PACK && k != LOG && k != STONE && k != CHEST && k != CASE || k == COIL || k == BOTTLE || k == LAMP;

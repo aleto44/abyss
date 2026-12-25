@@ -90,6 +90,8 @@ public final class Person {
     int posedAt = -999;
     /** What they had in their hand then, as {@link Steel} has it, or null. */
     double[] steel;
+    /** Until when, by the world's age, nobody gets them to fight: they have had enough. */
+    double rests = -1;
     /** When they died, by the world's age, and how many had their place before them. */
     double died = Double.NaN;
     int before;
@@ -171,6 +173,10 @@ public final class Person {
     /** Whether they can't stand any more, for want of a leg. */
     boolean lamed() {
         return wound(com.example.abyss.item.Injuries.Part.LEFT_LEG) > 2 || wound(com.example.abyss.item.Injuries.Part.RIGHT_LEG) > 2;
+    }
+
+    boolean tired(double age) {
+        return age < rests;
     }
 
     /** Whether there is a hand to hold a weapon with. */

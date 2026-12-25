@@ -112,6 +112,10 @@ public enum Kind {
     ROBE(CLOTHES, 3, 3, "Robe", "Down to the ground. Nobody can tell what stands in it.", BODY),
     MANTLE(CLOTHES, 3, 2, "Hide mantle", "Strips of hide, layer on layer, over shoulders and arms.", BODY),
     CAPE(CLOTHES, 2, 3, "Half cape", "Red, over one shoulder. The other side is for showing.", BODY),
+    /** Armor is worn there too. */
+    PLATES(CLOTHES, 4, 4, "Iron plates", "Rings like a kettle when you run.", BODY),
+    QUILT(CLOTHES, 4, 3, "Quilted coat", "Thick as a mattress. Mind the water.", BODY),
+    BOILED(CLOTHES, 3, 3, "Boiled hide", "Hard as a board, and light.", BODY),
 
     // ------------------------------------------------------------------ what the town eats, and what it is eaten with
 
@@ -230,6 +234,11 @@ public enum Kind {
     /** Whether it came out of the abyss and does something: what is a "?" until it is known. */
     public boolean artifact() {
         return sort == UTILITY || sort == AUGMENT;
+    }
+
+    /** Whether it is worn against blows. */
+    public boolean armor() {
+        return this == PLATES || this == QUILT || this == BOILED;
     }
 
     /** Whether any number lies together as one. */

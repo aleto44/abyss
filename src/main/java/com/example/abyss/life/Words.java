@@ -45,6 +45,31 @@ final class Words {
         };
     }
 
+    /** Somebody who fights and gets the worst of it. */
+    static String help(boolean guard, int dice) {
+        return guard ? one(dice, "To me! Over here!", "Another hand here!", "They're at the end of my spear! Come on!") : one(dice, "Help! Somebody!", "Over here! Help me!", "Don't just stand there!", "Get them off me!");
+    }
+
+    /** Whoever comes to help them. */
+    static String stands(int dice) {
+        return one(dice, "Leave them be!", "Two of us, now.", "Hey! Pick on me!", "That's enough out of you!");
+    }
+
+    /** Whoever has had enough. */
+    static String gives(boolean guard, int dice) {
+        return guard ? one(dice, "Enough. I'm done.", "All right! It's down, look.", "They don't pay me for this.") : one(dice, "I give up! Please!", "Enough! Enough!", "Stop! I've got nothing left!", "Take it. Take what you want.");
+    }
+
+    /** Whoever is hit after that. */
+    static String mercy(int dice) {
+        return one(dice, "I gave up!", "Why? I stopped!", "No, no, no!");
+    }
+
+    /** Whoever sees that. */
+    static String shame(boolean killed, int dice) {
+        return killed ? one(dice, "They'd given up! They had their hands up!", "That was murder. Nothing else.") : one(dice, "They've given up! Leave off!", "Their hands were up!");
+    }
+
     /** What the leader has to say to a blow. */
     static String struck(int dice) {
         return one(dice, "Was that you? How small.", "Oh, do stop. You'll wake the rest of me.", "I felt that. Somewhere at the back, a little later.");

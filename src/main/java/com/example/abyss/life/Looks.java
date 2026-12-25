@@ -198,13 +198,16 @@ final class Looks {
         int taste = Math.floorMod(dice * 0x9E3779B9 >>> 7, 1 << 20);
         if (rank > 2) {
             if ((taste & 1) == 0) {
-                o.over(new Kind[]{Kind.GREATCOAT, Kind.ROBE, Kind.MANTLE, Kind.GREATCOAT, Kind.CAPE, Kind.MANTLE}[(taste >> 1) % 6]);
+                o.over(new Kind[]{Kind.GREATCOAT, Kind.ROBE, Kind.MANTLE, Kind.BOILED, Kind.CAPE, Kind.MANTLE}[(taste >> 1) % 6]);
                 o.over(o.body == Kind.ROBE ? Kind.COWL : new Kind[]{Kind.HOOD, Kind.WIDE_HAT, Kind.CREST, null}[(taste >> 5) % 4]);
             } else if ((taste >> 1 & 3) == 0) {
                 o.over(Kind.CREST);
+            } else if ((taste >> 1 & 7) == 1) {
+                o.over(Kind.PLATES);
             }
         } else if (rank > 0) {
             o.over(new Kind[]{Kind.HOOD, null, Kind.WIDE_HAT, Kind.HOOD, null}[taste % 5]); // nothing to hide yet, but it drips
+            o.over(new Kind[]{Kind.QUILT, rank > 1 ? Kind.BOILED : null, null, null, null, null, null}[(taste >> 6) % 7]);
         }
         return o.fit(l);
     }

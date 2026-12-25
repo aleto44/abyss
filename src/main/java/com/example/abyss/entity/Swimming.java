@@ -105,7 +105,12 @@ public final class Swimming {
      * {@link #FLOATS_AT}, and drag.
      */
     static float vertical(float vy, float submerged, float dt) {
-        float lift = Body.GRAVITY * submerged / FLOATS_AT;
+        return vertical(vy, submerged, 1, dt);
+    }
+
+    /** @param holds how much of what holds a body up is left to it: 1 for all, less in iron */
+    static float vertical(float vy, float submerged, float holds, float dt) {
+        float lift = Body.GRAVITY * submerged / FLOATS_AT * holds;
         vy += (lift - Body.GRAVITY) * dt;
         return vy * (float) Math.exp(-dt * DRAG * submerged);
     }

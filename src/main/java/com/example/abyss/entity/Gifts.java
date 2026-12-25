@@ -48,6 +48,13 @@ public final class Gifts {
     /** Whether they can run, and whether they have the breath left to go on climbing. */
     public boolean runs = true;
     public boolean breathless;
+    /** What iron on them does: how much slower and shorter a roll is, and how much of what holds a swimmer up is lost, 0 for as ever; and how loud it is at a step. */
+    public float heavy;
+    public float sinks;
+    public float clanks;
+    /** What cloth full of water does to a swimmer, 0 to 1; and how loud leather creaks at a step. */
+    public float drags;
+    public float creaks;
     /** They have lost a leg and have nothing to lean on: they go on the ground, or not at all. */
     public boolean crawls;
 

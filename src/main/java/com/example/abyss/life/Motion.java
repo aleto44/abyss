@@ -274,7 +274,7 @@ final class Motion {
                 eager = 5;
             }
             case SWIM -> {
-                float swims = gets(total - 0.4f, dt);
+                float swims = s.sinks ? 0 : gets(total - 0.4f, dt); // who sinks goes down feet first, whatever their arms do
                 float crawl = Pose.ramp(speed, 3.7f, 4.6f);
                 // From the one stroke to the other in a stroke or so, however soon they lose their speed in the water.
                 crawls = fresh || was != Way.SWIM ? crawl : crawls + (crawl - crawls) * (1 - (float) Math.exp(-dt * 4));

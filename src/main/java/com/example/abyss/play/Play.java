@@ -3021,7 +3021,9 @@ public final class Play {
      * @return what is wrong, or null
      */
     public String spar(String what, boolean still, Kind theirs) {
-        boolean person = what.equals("person") || what.startsWith("guard") || what.equals("fight");
+        boolean many = what.equals("gang");
+        boolean able = what.equals("delver");
+        boolean person = what.equals("person") || what.startsWith("guard") || what.equals("fight") || many || able;
         if (what.equals("none")) {
             if (town != null) {
                 town.rests();
@@ -3044,8 +3046,17 @@ public final class Play {
             if (town == null) {
                 return "The town isn't there yet.";
             }
-            if (!town.spars(x, y, z, what.equals("fight") || what.equals("guards"), what.startsWith("guard"), theirs)) {
+            if (!town.spars(x, y, z, !what.equals("person") && !what.equals("guard"), what.startsWith("guard"), able, false, theirs)) {
                 return "There is nobody who could come.";
+            }
+            for (int i = 0; many && i < 2; i++) {
+                double side = yaw + (i == 0 ? 0.7 : -0.7);
+                double bx = player.x + Math.cos(side) * (far + 1.2);
+                double bz = player.z + Math.sin(side) * (far + 1.2);
+                double by = com.example.abyss.life.Footing.ground(world, bx, player.y, bz, 2, 4);
+                if (!Double.isNaN(by)) {
+                    town.spars(bx, by, bz, true, false, false, true, theirs);
+                }
             }
         } else {
             if (prey == null) {
@@ -3077,6 +3088,11 @@ public final class Play {
     public double[] elbow() {
         com.example.abyss.life.Person p = town == null ? null : town.sparring();
         return p == null ? null : p.elbow();
+    }
+
+    /** Whether whoever they practise on has given up. */
+    public boolean spared() {
+        return town != null && town.sparring() != null && town.sparring().yields();
     }
 
     /** Where whoever they practise on is, and which way a creature looks; or null. */

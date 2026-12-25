@@ -243,7 +243,8 @@ public final class Town implements Visitor {
 
     @Override
     public float steps() {
-        return quiet() ? 0 : Senses.steps(Math.hypot(play.player.vx, play.player.vz), play.player.soft);
+        com.example.abyss.life.Armor worn = com.example.abyss.life.Armor.of(play.own.clothed(Kind.Part.BODY));
+        return quiet() ? 0 : Senses.steps(Math.hypot(play.player.vx, play.player.vz), play.player.soft) * (worn == null ? 1 : worn.heard(play.player.running, play.player.soft));
     }
 
     @Override
@@ -625,8 +626,8 @@ public final class Town implements Visitor {
     }
 
     /** Somebody comes to be practised on, right before them; false if nobody can. */
-    boolean spars(double x, double y, double z, boolean fights, boolean plated, Kind with) {
-        return folk.spar(this, x, y, z, fights, plated, with) != null;
+    boolean spars(double x, double y, double z, boolean fights, boolean plated, boolean able, boolean joins, Kind with) {
+        return folk.spar(this, x, y, z, fights, plated, able, joins, with) != null;
     }
 
     Person sparring() {
@@ -709,6 +710,34 @@ public final class Town implements Visitor {
     @Override
     public void stopped(double x, double y, double z, boolean heavy, Person by) {
         play.blade.stopped(x, y, z, heavy);
+    }
+
+    @Override
+    public boolean wards() {
+        return play.blade.swing().wards();
+    }
+
+    @Override
+    public void shoved(double dx, double dz, float how, Person by) {
+        if (down() || untouchable()) {
+            return;
+        }
+        com.example.abyss.life.Armor worn = com.example.abyss.life.Armor.of(play.own.clothed(Kind.Part.BODY));
+        how *= worn == null ? 1 : worn.pushed();
+        if (play.player.soft) {
+            how *= 0.7f; // low down one isn't so easily moved
+        }
+        // Off their feet for a moment: on them they would stand after half a step.
+        play.player.vx += (float) dx * 7 * how;
+        play.player.vz += (float) dz * 7 * how;
+        play.player.vy = Math.max(play.player.vy, 2.8f * how);
+        play.blade.pushed();
+        play.heard(com.example.abyss.sound.Sound.HIT_FLESH, x(), y() + 1.2, z(), 0.7f, 0.8f);
+    }
+
+    @Override
+    public void unlit(Person by) {
+        play.glow.struck(x() - by.x(), z() - by.z());
     }
 
     @Override
@@ -1144,20 +1173,21 @@ public final class Town implements Visitor {
     }
 
     @Override
-    public void hurt(com.example.abyss.life.Hit h) {
-        float much = h.much();
+    public boolean hurt(com.example.abyss.life.Hit h) {
         double fromX = h.fromX();
         double fromZ = h.fromZ();
         if (down() || untouchable()) {
-            return;
+            return false;
         }
+        com.example.abyss.life.Armor.Met met = play.body.blow(h);
+        float much = h.much() * (met == null ? 1 : met.felt());
+        float push = 3.2f * (met == null ? 1 : met.armor().pushed());
         double n = Math.max(0.1, Math.hypot(x() - fromX, z() - fromZ));
-        play.player.vx += (float) ((x() - fromX) / n * 3.2);
-        play.player.vz += (float) ((z() - fromZ) / n * 3.2);
+        play.player.vx += (float) ((x() - fromX) / n * push);
+        play.player.vz += (float) ((z() - fromZ) / n * push);
         unhurt = 0;
         beaten += much;
         play.heard(com.example.abyss.sound.Sound.STRIKE, x(), y() + 1.2, z(), Math.min(1, 0.4f + much / 40), h.way().opens() ? 1.1f : 0.8f);
-        play.body.blow(h);
         if (beaten >= Numbers.HEALTH) {
             down = DOWN;
             leave();
@@ -1167,6 +1197,7 @@ public final class Town implements Visitor {
                 play.own.hand = null;
             }
         }
+        return met != null && met.bounces();
     }
 
     /** How dark it is before their eyes, from 0 to 1. */

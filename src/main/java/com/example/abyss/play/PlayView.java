@@ -431,6 +431,7 @@ public final class PlayView {
         stance.vz = p.wentZ;
         stance.y = (float) p.lerpY(alpha);
         stance.depth = (float) (p.submerged * Player.HEIGHT);
+        stance.sinks = p.gifts.sinks > 0;
         stance.dt = dt;
         stance.blow = blow();
         stance.swing = play.blade.swing();
@@ -448,7 +449,7 @@ public final class PlayView {
             case GLIDE -> Stance.Way.GLIDE;
             case FLOAT, STREAM -> Stance.Way.FLY;
             case FOOT -> p.flying || p.noclip ? p.onGround && Math.hypot(p.wentX, p.wentZ) < 6 ? Stance.Way.FOOT : Stance.Way.FLY
-                    : p.submerged > 0.45f || p.submerged > 0.01f && !p.onGround && Math.abs(p.vy) < 1.5f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
+                    : p.gifts.sinks > 0 && p.submerged > 0.45f && p.onGround ? Stance.Way.FOOT : p.submerged > 0.45f || p.submerged > 0.01f && !p.onGround && Math.abs(p.vy) < 1.5f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
         };
         stance.low = p.low(alpha);
         stance.rolled = p.rolled(alpha);

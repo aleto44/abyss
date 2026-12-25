@@ -105,6 +105,7 @@ class FightTest {
         town = play.town;
         player.teleport(at[0], HIGH * Chunk.SIZE, at[2]);
         player.yaw = player.pitch = 0;
+        run(0.05); // so that the people know what time it is
     }
 
     private void run(double seconds) {
@@ -198,6 +199,39 @@ class FightTest {
     }
 
     /** Drawn with the left button and loosed when that is let go, at somebody ten blocks off. */
+    private float hurts(Item worn, Cut.Way way, Kind with, int times) {
+        play.own.injuries.clear();
+        if (worn == null) {
+            play.own.undress(Kind.Part.BODY);
+            play.own.bag.empty();
+        } else {
+            play.own.clothe(worn);
+        }
+        int back = 0;
+        for (int i = 0; i < times; i++) {
+            back += town.hurt(new com.example.abyss.life.Hit(with, way, false, 10, Part.BODY, player.x + 1, player.z, null)) ? 1 : 0;
+        }
+        return back;
+    }
+
+    @Test
+    void ironThrowsASwordBackAndIsMarkedByIt() {
+        assertEquals(0, hurts(null, Cut.Way.EDGE, Kind.SWORD, 6));
+        assertTrue(play.own.injuries.any());
+        town.rests();
+        arrive();
+        assertTrue(hurts(new Item(Kind.PLATES), Cut.Way.EDGE, Kind.SWORD, 6) >= 5);
+        assertFalse(play.own.injuries.any());
+        Item worn = play.own.clothed(Kind.Part.BODY);
+        assertTrue(worn.marked(0) > 0 && worn.marked(1) == 0, "in front, where it was hit");
+        run(5);
+        assertEquals(worn, play.own.clothed(Kind.Part.BODY));
+        arrive();
+        hurts(new Item(Kind.PLATES), Cut.Way.WEIGHT, Kind.HAMMER, 6);
+        assertTrue(play.own.injuries.any(), "a hammer is felt through it");
+        assertTrue(play.own.clothed(Kind.Part.BODY).marked(0) > 0.25f);
+    }
+
     @Test
     void aBowIsDrawnLoosedAndRunsOut() {
         Person p = partner("person", null);
@@ -244,13 +278,104 @@ class FightTest {
         assertEquals(1, p.health(), 1e-4f, "it hurts nobody");
     }
 
+    /** Sets somebody going at them who hits back, and says once it is so; false if it isn't within so many seconds. */
+    private boolean until(double seconds, java.util.function.BooleanSupplier so) {
+        for (int i = 0; i < seconds * 20; i++) {
+            if (so.getAsBoolean()) {
+                return true;
+            }
+            run(0.05);
+        }
+        return so.getAsBoolean();
+    }
+
+    /** Takes away or puts back the floor behind them, so many blocks deep. */
+    private void pit(int deep, boolean gone) {
+        int x = (int) Math.floor(at[0]) - 3;
+        int z = (int) Math.floor(at[2]);
+        for (int dx = -3; dx <= 0; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                for (int k = 1; k <= deep; k++) {
+                    world.setBlock(x + dx, HIGH * Chunk.SIZE - k, z + dz, gone ? VoxelType.AIR : VoxelType.STONE);
+                }
+            }
+        }
+    }
+
+    @Test
+    void whoeverHasADropBehindThemIsPushedOverIt() {
+        pit(5, true);
+        try {
+            play.own.hand = new Item(Kind.SWORD);
+            player.teleport(at[0] - 1.2, HIGH * Chunk.SIZE, at[2]);
+            Person p = partner("fight", Kind.AXE);
+            assertTrue(until(12, () -> player.y < HIGH * Chunk.SIZE - 2), "they still stand at " + (player.x - at[0]));
+            assertTrue(p.y() > HIGH * Chunk.SIZE - 1, "and whoever did it doesn't go along");
+        } finally {
+            pit(5, false);
+        }
+    }
+
+    /** Down there nobody would come out of it: that isn't what they are after. */
+    @Test
+    void theyArePushedWhereItKillsThemToo() {
+        pit(20, true);
+        try {
+            player.teleport(at[0] - 1.2, HIGH * Chunk.SIZE, at[2]);
+            partner("fight", null);
+            assertTrue(until(12, () -> player.y < HIGH * Chunk.SIZE - 2));
+        } finally {
+            pit(20, false);
+        }
+    }
+
+    @Test
+    void inTheDarkTheyGoForTheLight() {
+        air.day.set(23, air.age());
+        run(0.05); // so that they know it is night
+        try {
+            play.own.hooks.add(new Item(Kind.LAMP));
+            partner("fight", null);
+            assertTrue(until(40, () -> play.own.hooks.isEmpty()), "it still hangs there");
+            assertTrue(play.lying.all().stream().anyMatch(l -> l.item.kind() == Kind.LAMP), "it lies somewhere");
+        } finally {
+            air.day.set(10, air.age());
+        }
+    }
+
+    @Test
+    void threeOfThemComeFromAllSides() {
+        play.own.hand = new Item(Kind.SWORD);
+        List<Person> before = List.copyOf(folk.near());
+        partner("gang", Kind.AXE);
+        List<Person> all = folk.near().stream().filter(p -> !before.contains(p) && Math.hypot(p.x() - player.x, p.z() - player.z) < 8 && Math.abs(p.y() - player.y) < 2).toList();
+        assertEquals(3, all.size());
+        assertTrue(until(8, () -> all.stream().anyMatch(p -> p.x() < player.x - 0.4)), "somebody gets behind them");
+        assertTrue(all.stream().anyMatch(p -> p.x() > player.x), "and somebody stays before them");
+    }
+
+    @Test
+    void whoHasHadEnoughGivesUpAndIsLeftAlone() {
+        play.own.hand = new Item(Kind.SWORD);
+        Person p = partner("fight", Kind.AXE);
+        run(1.5);
+        for (int i = 0; i < 6 && !p.yields(); i++) {
+            lands(p, Kind.STAFF, PLACES[0], true, false, null);
+        }
+        assertTrue(p.yields(), "at " + p.health());
+        assertTrue(p.health() > 0);
+        assertTrue(play.lying.all().stream().anyMatch(l -> l.item.kind() == Kind.AXE), "what they had falls");
+        run(5);
+        assertTrue(p.yields(), "and it stays so");
+    }
+
     /** What is long is no use so near: whoever fights with it keeps somebody off. */
     @Test
     void whoeverHasASpearStepsBack() {
         play.own.hand = new Item(Kind.SWORD);
         Person p = partner("fight", Kind.SPEAR);
         double near = Math.hypot(p.x() - player.x, p.z() - player.z);
-        run(2);
+        run(3); // of which they wait one before they begin
         double with = Math.hypot(p.x() - player.x, p.z() - player.z);
         assertTrue(with > near + 0.3, "from " + near + " to " + with);
     }

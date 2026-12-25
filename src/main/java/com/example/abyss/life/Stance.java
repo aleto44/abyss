@@ -24,6 +24,8 @@ public final class Stance {
     public float y;
     /** How far under the water's surface their feet are, in blocks. */
     public float depth;
+    /** They go down in water, whatever they do. */
+    public boolean sinks;
     /** Seconds since they were last shown; 0 for a picture by itself, with nothing before it. */
     public float dt;
     /** Seconds, for what sways. */

@@ -10,13 +10,14 @@ import java.io.IOException;
  * @param count how many are in the stack ({@link Kind#stack}), or in the heap ({@link Kind#heaps}), or how many halves of a door; else 1
  * @param owner whose it is by the town's reckoning: a role, "the town", or "" for nobody's, which is also what you came by honestly
  * @param blood who gave a blood relic their blood, one after another; "" for nobody, as for every other thing
+ * @param marks how many blows are to be seen on armor, a byte for each of its four places; they stay for good and are only looks. 0 for none, as for every other thing
  */
-public record Item(Kind kind, int count, String owner, String blood) {
+public record Item(Kind kind, int count, String owner, String blood, int marks) {
 
     public static final String NOBODY = "";
 
     public Item(Kind kind, int count, String owner) {
-        this(kind, count, owner, "");
+        this(kind, count, owner, "", 0);
     }
 
     public Item(Kind kind) {
@@ -33,7 +34,7 @@ public record Item(Kind kind, int count, String owner, String blood) {
 
     /** The same, belonging to someone else. */
     public Item of(String who) {
-        return who.equals(owner) ? this : new Item(kind, count, who, blood);
+        return who.equals(owner) ? this : new Item(kind, count, who, blood, marks);
     }
 
     /** Whether somebody gave it blood. */
@@ -43,12 +44,23 @@ public record Item(Kind kind, int count, String owner, String blood) {
 
     /** The same, with somebody's blood in it as well. */
     public Item given(String who) {
-        return knows(who) ? this : new Item(kind, count, owner, blood.isEmpty() ? who : blood + "\n" + who);
+        return knows(who) ? this : new Item(kind, count, owner, blood.isEmpty() ? who : blood + "\n" + who, marks);
+    }
+
+    /** How marked a place of it is, 0 to 1. */
+    public float marked(int place) {
+        return (marks >>> 8 * place & 255) / 255f;
+    }
+
+    /** The same, with so much more to be seen at a place. */
+    public Item marked(int place, float more) {
+        int now = Math.clamp(Math.round((marked(place) + more) * 255), 0, 255);
+        return new Item(kind, count, owner, blood, marks & ~(255 << 8 * place) | now << 8 * place);
     }
 
     /** So many of it. */
     public Item times(int n) {
-        return n == count ? this : new Item(kind, n, owner, blood);
+        return n == count ? this : new Item(kind, n, owner, blood, marks);
     }
 
     /** Whether it is several things that can be taken apart. */
@@ -83,6 +95,9 @@ public record Item(Kind kind, int count, String owner, String blood) {
         if (kind == Kind.BLOOD_RELIC) { // no other kind has any, and older saves have none of this kind
             out.writeUTF(blood);
         }
+        if (kind.armor()) { // the same
+            out.writeInt(marks);
+        }
     }
 
     /** Null for a kind that is no more. */
@@ -91,6 +106,7 @@ public record Item(Kind kind, int count, String owner, String blood) {
         int count = in.readInt();
         String owner = in.readUTF();
         String blood = kind == Kind.BLOOD_RELIC ? in.readUTF() : "";
-        return kind == null ? null : new Item(kind, count, owner, blood);
+        int marks = kind != null && kind.armor() ? in.readInt() : 0;
+        return kind == null ? null : new Item(kind, count, owner, blood, marks);
     }
 }

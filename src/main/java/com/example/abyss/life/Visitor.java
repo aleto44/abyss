@@ -60,6 +60,19 @@ public interface Visitor {
     default void stopped(double x, double y, double z, boolean heavy, Person by) {
     }
 
+    /** Whether they hold up what is in their hand, to stop blows with. */
+    default boolean wards() {
+        return false;
+    }
+
+    /** Somebody pushes them with both hands, that way along the ground: 1 is as hard as anybody. */
+    default void shoved(double dx, double dz, float how, Person by) {
+    }
+
+    /** A blow of somebody's went for the light they carry, and hit it. */
+    default void unlit(Person by) {
+    }
+
     /** Whether a blow of theirs is on its way: whoever sees it coming may hold something up. */
     default boolean strikes() {
         return false;
@@ -68,8 +81,8 @@ public interface Visitor {
     /** Whether they lie on the ground. */
     boolean down();
 
-    /** Somebody hit them, from somewhere. */
-    void hurt(Hit h);
+    /** Somebody hit them, from somewhere. Whether what they wear threw it back. */
+    boolean hurt(Hit h);
 
     /** A guard has a hand on their shoulder. */
     void caught(Person by);

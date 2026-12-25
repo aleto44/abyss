@@ -452,6 +452,15 @@ public final class Blade {
         return false;
     }
 
+    /** Somebody pushed them: what they held up is out of the way, and what they were at is over. */
+    void pushed() {
+        if (swing.wards()) {
+            swing.knocked(true);
+        } else if (swing.coming()) {
+            swing.bounces();
+        }
+    }
+
     /** Both hands meet whoever is right before them: people and what weighs no more than they do go back, and whoever pushes something heavy goes back themselves. */
     private void pushes(float[] f) {
         double x = play.player.x;
@@ -671,6 +680,11 @@ public final class Blade {
                 }
             }
             case HORN -> play.heard(Sound.HIT_WOOD, x, y, z, heavy ? 0.9f : 0.6f, 0.8f);
+            case QUILT -> {
+                play.heard(Sound.THUD, x, y, z, heavy ? 0.7f : 0.45f, 0.8f);
+                play.heard(Sound.DIG_LEAVES, x, y, z, 0.5f, 1.1f);
+            }
+            case BOILED -> play.heard(Sound.HIT_WOOD, x, y, z, heavy ? 0.9f : 0.6f, 0.65f);
             case CLOTH -> play.heard(Sound.DIG_LEAVES, x, y, z, 0.5f, 0.8f);
             default -> {
                 if (c.way.opens()) {
@@ -687,6 +701,34 @@ public final class Blade {
         if (c.broke) {
             play.heard(Sound.HIT_BONE, x, y, z, 0.9f, 1);
         }
+    }
+
+    /** A blow at them meets what they wear: it rings, and sparks if it was iron too. */
+    void clangs(com.example.abyss.life.Armor.Met m, com.example.abyss.item.Injuries.Part at, Cut.Way way, boolean heavy) {
+        var p = play.player;
+        double yaw = Math.toRadians(p.yaw);
+        double fx = Math.cos(yaw);
+        double fz = Math.sin(yaw);
+        double ahead = at.arm() ? 0.05 : m.place() == com.example.abyss.life.Armor.Place.BACK ? -0.24 : 0.24;
+        double left = at == com.example.abyss.item.Injuries.Part.LEFT_ARM ? 0.27 : at == com.example.abyss.item.Injuries.Part.RIGHT_ARM ? -0.27 : 0;
+        double x = p.x + fx * ahead + fz * left;
+        double y = p.y + 1.22;
+        double z = p.z + fz * ahead - fx * left;
+        if (m.armor() == com.example.abyss.life.Armor.QUILT) {
+            play.heard(Sound.THUD, x, y, z, heavy ? 0.7f : 0.45f, 0.8f);
+            if (way.opens()) {
+                play.heard(Sound.DIG_LEAVES, x, y, z, 0.6f, 1.2f);
+            }
+            return;
+        }
+        if (m.armor() == com.example.abyss.life.Armor.BOILED) {
+            play.heard(Sound.HIT_WOOD, x, y, z, heavy ? 0.9f : 0.6f, m.trace() == com.example.abyss.life.Hide.Trace.SPLIT ? 0.55f : 0.7f);
+            return;
+        }
+        if (way.opens()) {
+            strewn.sparks(x, y, z, (float) fx * 0.3f, 0.3f, (float) fz * 0.3f, heavy ? 12 : 7);
+        }
+        play.heard(Sound.HIT_PLATE, x, y, z, heavy ? 1 : 0.75f, (way.breaks() ? 0.8f : 1.05f) * (heavy ? 0.92f : 1));
     }
 
     private static boolean metal(Kind k) {

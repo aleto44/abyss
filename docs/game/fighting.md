@@ -64,7 +64,7 @@ Since 2026-12-24, for every weapon, for players, the town's people and creatures
 - **A shell that is broken open** is as soft there as anybody.
 - **By where:** a blow to the head stuns. A leg that is hurt limps, a broken one gives way. A broken arm hangs, drops what it held, and can't be used. Heavy axes, cleavers and swords take off a limb that was already broken, above the elbow or the knee too.
 - **Who is hit** flinches from where it landed, staggers, and by enough weight, or a staff under the legs, goes down. A sickle's heavy blow pulls a leg away.
-- **It marks them:** gash, hole, bruise, scratch, dent, crack, torn cloth, each where the blow went. Slim, and there until it heals: wounds, stumps and arrows are saved with the world.
+- **It marks them:** gash, hole, bruise, scratch, dent, crack, torn cloth, each where the blow went. Slim, and there until it heals: wounds, stumps and arrows are saved with the world. What is in somebody's armor or clothes never goes away.
 - **The dead** take all of it too, and bleed less the longer they lie there.
 
 **A weapon in the way** stops blows, bites, claws, arrows and thrown things. Something with real weight behind it (an ox, a goat's brow) is only slowed, and half still arrives. A heavy blow knocks a guard aside for a moment. A hoe, a broom, a paddle or a rod breaks
@@ -84,7 +84,23 @@ hop on a staff or a spear, or crawl.
 
 **Everybody else:** guards, thieves and whoever fights back have the blows of what they hold, keep the distance it needs, step back with something long, and hold it up now and then (guards more often). Archers draw, loose, and back away from whoever comes close.
 
-**To try it:** `/spar [person|fight|guard|guards|cat|crab|goats|oxen] [your weapon] [against their weapon] [still]`, `/hurt PART lose`, and `/spar none` to end it.
+**They fight with sense** (`life/Wits`):
+
+- **On their feet.** Between two blows they take a step back and go on round you.
+- **Ledges.** With a drop or deep water within two blocks of you they get to the other side of you and push with both hands. It is drawn back like a heavy blow, so there is time to roll or to step aside. However deep it is: they push you off the Edge as well.
+  They don't stand with their own back to a drop if they can help it.
+- **They push as well** when you have hidden behind your guard for about a second, or have come too close to somebody with a spear. It opens your guard.
+- **Several at one.** Whoever you look at stays before you. The others go round to your back, not all strike at once, and nobody shoots or strikes through a friend.
+- **They hit each other** when you get out of the way and somebody else stands there, and so do their arrows. Nobody holds that against you, nor against whoever did it: townspeople and guards never turn on each other.
+- **The light.** In the dark a blow in three goes for a lamp or torch you carry open. It hurts little, but the light flies off and burns on where it lies.
+- **The arm** that holds the weapon is what they go for more often when you hide behind it, or look strong.
+- **Rolling:** the hall's best guards and delvers who have been down a few times throw themselves aside from about a third of what they see coming.
+- **Calling for help.** Who gets the worst of it cries out. Guards within 26 blocks hear it. So do people of their trade and other strong ones, and at most two of those come. Guards further away than a shout carries (45 blocks) set out only once somebody has run to them.
+- **Giving up.** Below about half their health (guards less, and less again with friends beside them), or without the arm or leg they need, most drop what they hold and put their hands up, if you are close. Some run instead, and one in eight never gives up. It holds as long as you stand there armed: you can go through
+  their pockets, hit them, or walk off. Then they go too, tell if they have something to tell, and fight nobody for half a day.
+- **Going for somebody who gave up** makes the town much angrier than a blow in a fight. Whoever is known to have killed one like that gets no more surrenders: people run, or fight to the end.
+
+**To try it:** `/spar [person|fight|gang|delver|guard|guards|cat|crab|goats|oxen] [your weapon] [against their weapon] [still]`, `/hurt PART lose`, and `/spar none` to end it. `gang` is three at once, `delver` one who rolls.
 
 **Decided while building it, and still to be judged by playing:**
 
@@ -94,7 +110,31 @@ hop on a staff or a spear, or crawl.
 - A stone is always there to be thrown, wherever you stand.
 - What fades of a creature's wounds when it goes out of sight: nothing for the time a hurt lasts (it comes back hurt), and a dead one that disappears lets fall what stuck in it.
 
-**Not built:** armor for the player, hostile delvers and reputation, any new artifact, damage down to the cube, a blow that catches friends standing beside you (there are none yet).
+**Armor for the player** (`life/Armor`): plates, a quilted coat and boiled hide.
+
+**The plates:**
+
+- **They stop** what the [table](#armor) says: blades, teeth and arrows skid off body and upper arms, and a weapon that is stopped is thrown back at whoever swung it. A hammer dents them and is still felt nearly as much. A heavy pick goes through, and now and then a point finds a gap.
+- **Hits show, and stay for good:** scratches, dents and holes where the blow came from, in front, behind, left or right. That is only looks: it stops as much as when it was new.
+- **They weigh.** A shove moves you less. The roll is shorter, slower, and less of it is untouchable. In water you go down on your feet, whatever you do, and walk along the bottom; a hop there gets you up one block.
+- **They ring** with every step, farther the faster you go, and hunters and guards hear it. Going softly helps, but they are never silent. By a fire or lava they make it hotter, and in the cold they make it a little colder.
+- The smith sells them for 260 coins, and one may lie in a company chest. Some of the most experienced delvers wear them.
+
+**The quilted coat:**
+
+- **It softens** cuts and small teeth, and hammers and stones the most of the three. Points go through it as if it weren't there. It has no gaps.
+- **Water fills it,** in about 18 seconds. Full, it makes you slower on land and in the water, swimming up takes more, and breath lasts down to two thirds as long. It drips out again on land. Full, it chills instead of warming.
+- **It is warm,** not quite as warm as a greatcoat, and by a fire or lava it is far too warm.
+- **Where it was hit** it is torn and the wool shows, for good, and only as looks.
+- 55 coins at the outfitter's. Delvers with little behind them wear it.
+
+**The boiled hide:**
+
+- **It softens** cuts and teeth more than the quilt, and a hammer hardly. Weak points are turned, and a good thrust goes through. An arrow from close by goes through too; from far off it doesn't.
+- **Nothing speaks against it** but that it is worse than plates at everything they stop. Water runs off, heat is no matter, the roll is as ever. It creaks a little as you walk.
+- **Where it was hit** it is split, only as looks too. 130 coins at the outfitter's.
+
+**Not built:** hostile delvers and reputation, any new artifact, damage down to the cube, a blow of yours that catches friends standing beside you (there are none yet).
 
 ## What you can do
 
@@ -397,7 +437,7 @@ Three to begin with. All go where a greatcoat or a robe goes ([`inventory_and_ui
 - **The quilted coat** fills with water, so swimming is harder and drowning quicker, and it keeps out some of the cold ([`injuries.md`](injuries.md#cold)).
 - **Boiled hide** is the light one.
 
-**Proposed:**
+**What each does** (built like this on 2026-12-24, [how](#built)):
 
 | | **Quilted coat** (layers of cloth) | **Boiled hide** (hard, waxed leather) | **Plates** (iron over cloth) |
 |---|---|---|---|
@@ -419,7 +459,7 @@ Three to begin with. All go where a greatcoat or a robe goes ([`inventory_and_ui
 - **The quilt is for the cold and for falling stones,** and for whoever has little money. It is no use against anything with a spear.
 - **It covers the body and the upper arms.** Head, hands and legs are as open as ever, and every armor has gaps for whoever aims well.
 - **Nothing helps against** a long fall, a really big rock, drowning, or being thrown off a ledge.
-- **It wears out where it is hit:** cloth tears, leather splits, iron bends. Then it does less there until it is mended.
+- **Nothing wears out** (decided 2026-12-24). No armor, weapon or tool gets worse with use, and nothing has to be repaired. The marks of blows on armor never go away, and never matter.
 - **No numbers and no comparing.** One line each is all the game says. The rest anyone can guess, and hears and feels.
 - **Clothes stay clothes.** Coat, robe, mantle and cape do nothing for or against you.
 - **Others wear it too,** so a look at them tells what to do: a spear for the quilt, and for plates a hammer, a shove, or the legs.
@@ -502,7 +542,7 @@ The marks are the same as [above](#offensive-artifacts).
 
 The town's people have a count of health for head and body (`Numbers.HEALTH`), and arms and legs that are fine, hurt, broken or gone.
 
-**Proposed,** beyond what is [built](#built): people think. They keep their distance, block with what they hold, go for the arm or the lamp, use ledges and shove, call for help, roll if they are any good, and give up or run when it goes badly. Whoever gives up
+People think: they keep their distance, block with what they hold, go for the arm or the lamp, use ledges and shove, call for help, roll if they are any good, and give up or run when it goes badly. All of that is [built](#built). Whoever gives up
 drops what is in their hand, and what happens then is up to you.
 
 ## Open
@@ -515,11 +555,10 @@ drops what is in their hand, and what happens then is up to you.
 
 ## To be built
 
-Of the list this began with, the moves, the weapons, what a blow does, bow and thrown things, sneak attacks and their animation are [built](#built). Left:
+Of the list this began with, the moves, the weapons, what a blow does, bow and thrown things, sneak attacks, armor, people who fight with sense and their animation are [built](#built). Left:
 
-1. **Armor** for players, and the cold that goes with it ([`injuries.md`](injuries.md#cold)). The table of what each weapon does to iron and cloth is there (`life/Hide`).
-2. **The [offensive](#offensive-artifacts) and [defensive](#defensive-artifacts) artifacts,** those decided on by then.
-3. **People who fight with sense:** ledges, calling for help, giving up; hostile delvers ([`delvers.md`](delvers.md)).
-4. **Damage down to the cube,** if it is wanted.
+1. **The [offensive](#offensive-artifacts) and [defensive](#defensive-artifacts) artifacts,** those decided on by then.
+2. **Hostile delvers** ([`delvers.md`](delvers.md)).
+3. **Damage down to the cube,** if it is wanted.
 
 Adding a creature or a weapon: [`adding.md`](../engine/adding.md).

@@ -208,6 +208,10 @@ public enum Sound {
     HIT_SHELL(event(0.35, 0.55f, 60), all(hit(310, 500, 1900, 0.6f, 0.03), hit(140, 200, 900, 0.5f, 0.05))),
     SHELL_CRACKS(event(0.6, 0.65f, 70), all(hit(240, 500, 2400, 0.7f, 0.03), bursts(14, 900, 3200, 0.028, 0.9f))),
     HIT_PLATE(event(0.9, 0.60f, 95), all(ring(0.16, 420, 1015), ring(0.07, 1570, 2290), hit(110, 200, 1200, 0.7f, 0.05))),
+    /** Iron plates at a step. */
+    CLANK(event(0.4, 0.26f, 60), all(ring(0.05, 540, 860), ring(0.035, 1240, 1730), bursts(4, 700, 2300, 0.03, 0.45f))),
+    /** Hard leather at a step. */
+    CREAK(event(0.3, 0.12f, 12), s -> Synth.scaled(turning(6, 310, 1.3, 380, 1200, 0.18f).make(s), 0.7f)),
     HIT_WOOD(event(0.3, 0.50f, 40), all(hit(430, 500, 1900, 0.5f, 0.025), hit(190, 300, 1100, 0.5f, 0.04))),
     WOOD_BREAKS(event(0.6, 0.60f, 50), all(hit(260, 400, 2200, 0.7f, 0.03), bursts(10, 600, 2600, 0.03, 0.8f))),
     ROCK_HIT(event(0.3, 0.45f, 44), all(hit(520, 800, 2800, 0.5f, 0.02), bursts(4, 1200, 3000, 0.02, 0.4f))),

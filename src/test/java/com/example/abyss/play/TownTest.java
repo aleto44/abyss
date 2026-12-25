@@ -454,6 +454,85 @@ class TownTest {
         assertTrue(folk.near().stream().noneMatch(q -> q.dead() || q.yields()), folk.state());
     }
 
+    /** A guard's arrow or a blow that hits somebody it wasn't meant for sets nobody on anybody. */
+    @Test
+    @Order(5)
+    void nobodyIsAngryAboutAStrayBlow() {
+        town.calm();
+        Person p = find("quarryman");
+        beside(p, 1.4);
+        run(0.3);
+        for (int i = 0; i < 3; i++) {
+            folk.strike(null, p, 2, 1, 0);
+            run(1);
+        }
+        assertTrue(p.health() < 1);
+        assertEquals(com.example.abyss.life.Standing.Mood.FINE, town.standing().mood());
+        assertTrue(folk.near().stream().noneMatch(Person::busy), "nobody comes for anybody: " + folk.state());
+    }
+
+    /** Whoever is strong enough and near comes to help, two of them at most. */
+    @Test
+    @Order(5)
+    void whoIsBeatenIsHelped() {
+        Person p = find("quarryman");
+        beside(p, 1.4);
+        run(0.3);
+        long could = folk.near().stream().filter(q -> q != p && (q.role().equals("quarryman") || q.role().equals("stone cutter")) && Math.hypot(q.x() - p.x(), q.z() - p.z()) < 20).count();
+        assertTrue(could > 0, "nobody of their trade is near");
+        java.util.Set<String> said = new java.util.HashSet<>();
+        for (int i = 0; i < 3; i++) {
+            folk.strike(town, p, 3, 1, 0);
+            run(0.5);
+            said.addAll(town.spoken());
+        }
+        long come = folk.near().stream().filter(q -> q != p && q.guard() < 0 && q.busy() && Math.hypot(q.x() - player.x, q.z() - player.z) < 6).count();
+        run(4);
+        come = Math.max(come, folk.near().stream().filter(q -> q != p && q.guard() < 0 && q.busy() && Math.hypot(q.x() - player.x, q.z() - player.z) < 4).count());
+        assertTrue(come > 0 && come < 3, come + " came: " + said + folk.state());
+        town.calm();
+        play.own.injuries.clear();
+    }
+
+    /** Whoever is beaten badly enough gives up or runs, and it is worse to go for them after that than before. Nobody does it for somebody who kills those who did. */
+    @Test
+    @Order(5)
+    void whoHasGivenUpIsBelievedAndWhoKillsThemIsNot() {
+        Person p = find("smith");
+        beside(p, 1.4);
+        play.own.hand = new Item(Kind.SWORD);
+        run(0.3);
+        folk.strike(town, p, 6, 1, 0);
+        run(2);
+        assertTrue(p.busy(), "a smith hits back: " + folk.state());
+        for (int i = 0; i < 12 && !p.yields(); i++) {
+            beside(p, 1.4);
+            folk.strike(town, p, p.health() > 0.4f ? 12 : 1, 1, 0);
+            run(1);
+        }
+        assertTrue(p.yields(), "at " + p.health() + " " + folk.state());
+        run(8);
+        assertTrue(p.yields(), "as long as somebody stands there with a sword");
+        folk.crime(town, Folk.Crime.BLOW, 0, p.x(), p.y(), p.z(), p); // the town knows now
+        int slain = town.standing().slain();
+        assertTrue(p.yields());
+        folk.strike(town, p, 1e4f, 1, 0);
+        assertTrue(p.dead());
+        if (town.standing().killed() > 0) {
+            assertEquals(slain + 1, town.standing().slain());
+            Person q = find("lumberjack");
+            beside(q, 1.4);
+            run(0.3);
+            for (int i = 0; i < 12 && !q.dead(); i++) {
+                folk.strike(town, q, q.health() > 0.4f ? 12 : 1, 1, 0);
+                assertFalse(q.yields(), "not to them");
+                run(0.4);
+            }
+        }
+        town.calm();
+        assertEquals(0, town.standing().slain());
+    }
+
     /** Nothing that moves besides what the town has. */
     private static final MovingGround STILL = new MovingGround() {
         @Override

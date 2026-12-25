@@ -697,7 +697,7 @@ public final class Things {
                 s.put(egg(0, 5, 0, 0.6f, 1.1f, 0.6f), LAMPGLOW);
                 yield done(s, Grip.PALM, false);
             }
-            case HOOD, WIDE_HAT, COWL, CREST, GREATCOAT, ROBE, MANTLE, CAPE -> {
+            case HOOD, WIDE_HAT, COWL, CREST, GREATCOAT, ROBE, MANTLE, CAPE, PLATES, QUILT, BOILED -> {
                 Clothes.folded(s, k);
                 yield done(s, k == Kind.CREST ? Grip.PALM : Grip.ARMS, false);
             }

@@ -106,6 +106,12 @@ final class PlayerSounds {
         if (g != null) {
             say(g.step, p, loud * p.gifts.tread * (p.soft ? SOFTLY : 1));
         }
+        if (p.gifts.creaks > 0 && !p.soft) {
+            say(Sound.CREAK, p, loud * p.gifts.creaks * (p.running ? 1 : 0.6f));
+        }
+        if (p.gifts.clanks > 0) {
+            say(Sound.CLANK, p, loud * p.gifts.clanks * (p.running ? 1.2f : p.soft ? 0.25f : 0.7f));
+        }
     }
 
     /** What is under someone's feet: in the middle, or where they stand on an edge. Null for nothing. */

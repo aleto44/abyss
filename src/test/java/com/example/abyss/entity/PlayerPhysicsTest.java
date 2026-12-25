@@ -258,6 +258,32 @@ class PlayerPhysicsTest {
     }
 
     @Test
+    void inIronARollIsShortAndSlow() {
+        World world = flatWorld();
+        float[] far = new float[2];
+        int[] ticks = new int[2];
+        int[] safe = new int[2];
+        for (int i = 0; i < 2; i++) {
+            Player player = new Player(0.5, 1, 0.5);
+            player.gifts.heavy = i;
+            PlayerInput input = new PlayerInput();
+            run(player, world, input, 5);
+            input.strafe = 1;
+            roll(player, world, input);
+            input.clear();
+            while (player.rolling() && ticks[i] < 200) {
+                safe[i] += player.untouchable() ? 1 : 0;
+                run(player, world, input, 1);
+                ticks[i]++;
+            }
+            far[i] = (float) player.z - 0.5f;
+        }
+        assertTrue(far[1] < 0.8f * far[0] && far[1] > 0.5f * far[0], far[1] + " of " + far[0]);
+        assertTrue(ticks[1] > ticks[0] + 4, ticks[1] + " of " + ticks[0]);
+        assertTrue(safe[1] > 0 && safe[1] < safe[0], safe[1] + " of " + safe[0]);
+    }
+
+    @Test
     void theFirstTapsHopTurnsIntoTheRollAndTheKeyHeldIsNoOtherJump() {
         World world = flatWorld();
         Player player = new Player(0.5, 1, 0.5);

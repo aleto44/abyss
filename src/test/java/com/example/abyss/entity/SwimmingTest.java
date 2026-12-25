@@ -61,6 +61,36 @@ class SwimmingTest {
     }
 
     @Test
+    void inIronTheyGoToTheBottomAndWalkThere() {
+        World world = pool();
+        Player p = new Player(0.5, 8.7, 0.5);
+        p.gifts.sinks = com.example.abyss.life.Armor.PLATES.sinks();
+        PlayerInput input = new PlayerInput();
+        input.jump = true; // with all they have
+        for (int i = 0; i < 60 * 3; i++) {
+            p.tick(world, input, DT);
+        }
+        assertTrue(p.y < 8 && p.y > 4, "strokes only slow it: " + p.y);
+        input.jump = false;
+        for (int i = 0; i < 60 * 10; i++) {
+            p.tick(world, input, DT);
+        }
+        assertEquals(-9, p.y, 0.1);
+        input.forward = 1;
+        for (int i = 0; i < 60; i++) {
+            p.tick(world, input, DT);
+        }
+        assertTrue(p.x > 1.5, "they get on: " + p.x);
+        input.jump = true;
+        double top = p.y;
+        for (int i = 0; i < 60; i++) {
+            p.tick(world, input, DT);
+            top = Math.max(top, p.y);
+        }
+        assertTrue(top > -8 + 0.05 && top < -6.5, "up a block, and no more: " + top);
+    }
+
+    @Test
     void spaceSwimsUpAndCtrlDives() {
         World world = pool();
         Player p = new Player(0.5, 2, 0.5);
@@ -77,5 +107,22 @@ class SwimmingTest {
             p.tick(world, input, DT);
         }
         assertTrue(p.y > from + 1.5, "swam up to " + p.y);
+    }
+
+    @Test
+    void aCoatFullOfWaterMakesItHarderAndNotHopeless() {
+        World world = pool();
+        double[] up = new double[2];
+        for (int k = 0; k < 2; k++) {
+            Player p = new Player(0.5, 0.2, 0.5);
+            p.gifts.drags = k;
+            PlayerInput input = new PlayerInput();
+            input.jump = true;
+            for (int i = 0; i < 30; i++) {
+                p.tick(world, input, DT);
+            }
+            up[k] = p.y;
+        }
+        assertTrue(up[1] > 0.4 && up[1] < up[0] - 0.2, "in half a second " + up[0] + " and soaked " + up[1]);
     }
 }

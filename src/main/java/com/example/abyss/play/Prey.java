@@ -282,6 +282,8 @@ final class Prey implements Quarry, Keeper {
         double dx = p.x - fromX;
         double dz = p.z - fromZ;
         double d = Math.max(0.1, Math.hypot(dx, dz));
+        com.example.abyss.life.Armor worn = com.example.abyss.life.Armor.of(play.own.clothed(Kind.Part.BODY));
+        push *= worn == null ? 1 : worn.pushed();
         p.vx += (float) (dx / d * push);
         p.vz += (float) (dz / d * push);
         if (push > 1) {
@@ -290,7 +292,7 @@ final class Prey implements Quarry, Keeper {
         float steps = a.steps() * how;
         double yaw = Math.toRadians(p.yaw);
         play.heard(Sound.STRIKE, p.x, p.y + 1.2, p.z, Math.min(1, 0.4f + steps * 0.5f), 0.8f);
-        play.body.struck(a, steps, (float) ((-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d), p.y > Pit.GENTLE);
+        play.body.struck(a, steps, (float) ((-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d), dx * Math.cos(yaw) + dz * Math.sin(yaw) > 0, p.y > Pit.GENTLE);
         return Numbers.QUILLS_HARM * play.own.growth(Kind.QUILLS, play.air.age());
     }
 
@@ -306,31 +308,7 @@ final class Prey implements Quarry, Keeper {
 
     @Override
     public Item snuffed() {
-        Glow g = play.glow;
-        Item hand = play.own.hand;
-        Item best = hand != null && shines(hand) ? hand : null;
-        for (Item i : play.own.hooks) {
-            if (shines(i) && (best == null || Numbers.lights(i.kind()) > Numbers.lights(best.kind()))) {
-                best = i;
-            }
-        }
-        Item head = play.own.clothed(Kind.Part.HEAD);
-        if (best == null && head != null && shines(head)) {
-            best = head;
-        }
-        if (best == null) {
-            return null;
-        }
-        if (best.kind() == Kind.TORCH) {
-            g.torch = Numbers.TORCH_BURNS;
-        } else if (best.kind() == Kind.BOTTLED_NOON) {
-            g.noon.on = false;
-        }
-        return play.own.part(best, 1);
-    }
-
-    private boolean shines(Item i) {
-        return i.kind() == Kind.BOTTLED_NOON ? play.glow.noon.on : Numbers.lights(i.kind()) > 0;
+        return play.glow.lost();
     }
 
     @Override

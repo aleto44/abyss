@@ -53,16 +53,21 @@ final class Clothes {
     }
 
     static float hem(Kind body) {
-        return body == Kind.GREATCOAT ? 6 : body == Kind.ROBE ? 1.5f : 11.5f;
+        return body == Kind.GREATCOAT ? 6 : body == Kind.ROBE ? 1.5f : 11.5f; // under iron it is their own
     }
 
     /** How much further out than on somebody's own coat something at their side hangs, by side: to the right (-1) or left (1); and at their back. */
     static float out(Kind body, int side) {
-        return body == null || body == Kind.CAPE && side > 0 ? 0 : 4.2f;
+        return body == null || body == Kind.CAPE && side > 0 ? 0 : body == Kind.PLATES || body == Kind.BOILED ? 3 : body == Kind.QUILT ? 3.4f : 4.2f;
     }
 
     static float behind(Kind body) {
-        return body == null ? 0 : body == Kind.GREATCOAT ? 2 : 3.4f;
+        return body == null ? 0 : body == Kind.GREATCOAT || body == Kind.PLATES || body == Kind.BOILED || body == Kind.QUILT ? 2 : 3.4f;
+    }
+
+    /** How far down an armor reaches. */
+    static float low(Kind armor) {
+        return armor == Kind.QUILT ? QUILTED_TO : armor == Kind.BOILED ? SCALES_TO : FAULD;
     }
 
     /** How wide something is at a height. */
@@ -129,7 +134,13 @@ final class Clothes {
      * @param pack puts their pack on, over a coat
      */
     static void over(Sculpt q, Outfit o, Runnable pack) {
-        if (o.body != null) {
+        if (o.body == Kind.PLATES) {
+            plates(q, o, pack);
+        } else if (o.body == Kind.QUILT) {
+            quilt(q, o, pack);
+        } else if (o.body == Kind.BOILED) {
+            boiled(q, o, pack);
+        } else if (o.body != null) {
             body(q, o.body, leak(o), pack);
         }
         if (o.head != null) {
@@ -141,6 +152,16 @@ final class Clothes {
     static void arms(Sculpt q, Outfit o) {
         if (o.body == Kind.GREATCOAT || o.body == Kind.ROBE) {
             sleeves(q, o.body, 0.78f);
+        } else if (o.body == Kind.PLATES || o.body == Kind.QUILT || o.body == Kind.BOILED) {
+            for (int s = -1; s <= 1; s += 2) {
+                if (o.body == Kind.PLATES) {
+                    lames(q, o, s, 0.86f);
+                } else if (o.body == Kind.QUILT) {
+                    padded(q, o, s, 0.84f);
+                } else {
+                    flaps(q, o, s, 0.86f);
+                }
+            }
         }
     }
 
@@ -269,6 +290,380 @@ final class Clothes {
         }
     }
 
+    // ------------------------------------------------------------------ iron
+
+    static final int IRON = 0x74746f, IRONDARK = 0x666662, IRONEDGE = 0xa3a29a, IRONDEEP = 0x2c2c2b, RUST = 0x6b4c39;
+    /** How far down the iron round their hips reaches. */
+    static final float FAULD = 23.4f;
+    private static final float TOP = 45.4f;
+    private static final float HIP = 29.8f;
+
+    /** How wide a cuirass is to the side at a height, and to the front or back: drawn in at the waist, and up to the throat. */
+    private static float side(float y) {
+        return (6.5f + 1.7f * ease((y - 30.5f) / 8)) * in(y, 41.5f, 6.4f);
+    }
+
+    private static float deep(float x, float y, boolean front) {
+        // Before the chest it comes out to an edge down the middle, where blows slide off to either side.
+        return (front ? 4.9f + 2.2f * ease((y - 30) / 6) * (1 - 0.5f * ease((y - 38) / 7)) - Math.abs(x) * 0.13f : 4.7f + 0.9f * ease((y - 31) / 8)) * in(y, 41.8f, 6.6f);
+    }
+
+    private static float ease(float t) {
+        float k = Math.clamp(t, 0, 1);
+        return k * k * (3 - 2 * k);
+    }
+
+    private static final Form CUIRASS = new Form((x, y, z) -> {
+        if (y < HIP || y > TOP) {
+            return 9;
+        }
+        float a = side(y);
+        float b = deep(x, y, z > 0.2f);
+        return ((float) Math.hypot(x / a, (z - 0.2f) / b) - 1) * Math.min(a, b);
+    }, -11, HIP, -9, 11, TOP, 10);
+
+    /** Which of the three hoops round the hips, from the top; each stands out a little under the one above. */
+    private static float hoop(float y) {
+        return Math.clamp((float) Math.floor((HIP + 0.6f - y) / 2.4f), 0, 2);
+    }
+
+    private static final Form HOOPS = new Form((x, y, z) -> {
+        if (y < FAULD || y > HIP + 0.6f) {
+            return 9;
+        }
+        float out = 0.75f * hoop(y) + 0.1f * (HIP + 0.6f - y);
+        float a = 6.7f + out;
+        float b = 4.9f + out;
+        return ((float) Math.hypot(x / a, (z - 0.2f) / b) - 1) * Math.min(a, b);
+    }, -11, FAULD, -9, 11, HIP + 0.6f, 9);
+
+    /** Forged by hand: no two hand's breadths of it are the same, and where water stands it has begun to rust. */
+    private static int iron(float x, float y, float z, float low) {
+        float n = noise(x * 0.22f + 3, y * 0.22f, z * 0.22f);
+        float r = noise(x * 0.3f + 40, y * 0.3f, z * 0.3f);
+        return low > 0 && r > 0.7f ? RUST : n < 0.42f ? IRONDARK : IRON;
+    }
+
+    /** Where it was hit, one after the other: on the breast and the back to the side and up, and on a shoulder round it and up. */
+    private static final float[][] CHEST = {{2.6f, 39.6f}, {-3.4f, 36.2f}, {-1.4f, 42}, {4.4f, 34.6f}, {-4.6f, 40.4f}, {1.2f, 34.4f}, {5.2f, 38.6f}, {-2.2f, 32.2f}};
+    private static final float[][] SHOULDER = {{1.2f, 43.4f}, {0.3f, 39}, {2.2f, 41.4f}, {1.5f, 36.8f}, {0.7f, 45.2f}, {-0.3f, 41.8f}, {2.5f, 38.6f}, {1.1f, 41}};
+
+    /** A dent with a bright rim, or a hole: in whatever is on the joint now. */
+    private static void beaten(Sculpt q, float x, float y, float z, float nx, float nz, boolean hole, int nr) {
+        float r = (hole ? 1.5f : 1.25f) + 0.45f * hash(nr, 3, 8);
+        q.paint(ball(x, y, z, r + 0.75f), hole ? IRONDARK : IRONEDGE);
+        q.paint(egg(x - nx * 0.4f, y, z - nz * 0.4f, r + 0.25f, r * 0.9f, r + 0.25f), IRONDEEP);
+        q.cut(egg(x + nx * (hole ? -0.1f : 0.75f), y, z + nz * (hole ? -0.1f : 0.75f), r, r * 0.85f, r));
+        if (hole) {
+            // One edge of it stands out.
+            q.put(rod(x + nz * r, y - 0.6f, z - nx * r, x + nz * r + nx * 0.9f, y + 0.9f, z - nx * r + nz * 0.9f, 0.45f), IRONEDGE);
+        }
+    }
+
+    /** What is over an arm down to the elbow: a cap on the shoulder, and three hoops that slide over one another. */
+    private static void lames(Sculpt q, Outfit o, int s, float wide) {
+        q.on(s > 0 ? SHOULDER_L : SHOULDER_R);
+        for (int i = 1; i >= 0; i--) {
+            // Flat hoops, each a step in from the one above, with a dark line between.
+            float top = 40.6f - i * 2.9f;
+            float r = (3.15f - i * 0.4f) * wide;
+            q.put(field(s > 0 ? 3 : -14, top - 2.9f, -5, s > 0 ? 14 : -3, top, 5, (x, y, z) -> Math.hypot(x - s * (6.9f + (43 - y) * 0.2f), z - 0.2f) < (y < top - 2.2f ? r - 0.8f : r)), (x, y, z) -> y < top - 2.2f ? IRONDEEP : y < top - 1.4f ? IRONEDGE : iron(x + 30 * s, y, z, 0));
+        }
+        q.put(egg(s * 7.5f, 41.4f, 0, 4.1f * wide, 4.3f * wide, 4.3f * wide).where((x, y, z) -> y > 40.6f), (x, y, z) -> y < 41.5f ? IRONEDGE : iron(x + 30 * s, y, z, 0));
+        for (int c = -1; c <= 1; c += 2) {
+            q.put(ball(s * (7.5f + 3.1f * wide), 42.3f, c * 2.6f * wide, 0.5f), Look.BRASS);
+        }
+        int many = o.dents(s > 0 ? Armor.Place.LEFT : Armor.Place.RIGHT);
+        for (int i = 0; i < many; i++) {
+            float round = SHOULDER[i][0];
+            float y = SHOULDER[i][1];
+            float r = (y > 40.6f ? 4.1f : 3) * wide * (y > 44 ? 0.75f : 1);
+            float nx = s * (float) Math.cos(round - 1.2f);
+            float nz = (float) Math.sin(round - 1.2f);
+            beaten(q, s * (6.9f + (43 - Math.min(43, y)) * 0.2f) + nx * r, y, nz * r, nx, nz, i >= Outfit.HOLED, i + 20 * s);
+        }
+    }
+
+    /** A breastplate and a backplate, strapped together at the sides, hoops round the hips and over the arms; their own coat is under it, and hangs out below. */
+    private static void plates(Sculpt q, Outfit o, Runnable pack) {
+        for (int part : new int[]{HIPS, WAIST, SHOULDER_L, SHOULDER_R, PACK}) {
+            boolean arm = part == SHOULDER_L || part == SHOULDER_R;
+            q.on(part).cut(field(-20, FAULD, -20, 20, 64, 14, (x, y, z) -> y < TOP && (y < HIP ? HOOPS : CUIRASS).solid().at(x, y, z) > -0.4f && (!arm || Math.abs(x) > 12 || Math.abs(z) > 5)));
+        }
+        for (int s = -1; s <= 1; s += 2) {
+            lames(q, o, s, 1);
+        }
+        q.on(SKIRT).put(HOOPS.shell(0.7f), (x, y, z) -> {
+            float in = (HIP + 0.6f - y) - 2.4f * hoop(y);
+            return in > 1.8f ? IRONDEEP : in > 1 ? IRONEDGE : iron(x, y, z, 1);
+        });
+        // Two plates, and at the sides, where they don't meet, a hand's breadth of quilting.
+        q.on(WAIST).put(CUIRASS.shell(0.3f), (x, y, z) -> Math.floorMod((int) Math.floor(y * 0.6f), 2) == 0 ? 0x57503f : 0x494334);
+        q.put(CUIRASS.shell(0.95f).where((x, y, z) -> z > 1.7f || z < -1.5f), (x, y, z) -> {
+            boolean edge = z > 0 ? z < 2.6f : z > -2.4f;
+            return edge || y > TOP - 1.1f || y < HIP + 0.9f || z > 0 && Math.abs(x) < 0.55f ? IRONEDGE : iron(x, y, z, y < 33 ? 1 : 0);
+        });
+        for (int s = -1; s <= 1; s += 2) {
+            // Straps at the sides, and over the shoulders.
+            for (float y : new float[]{32.8f, 37.4f}) {
+                float x = s * (side(y) + 0.5f);
+                q.put(box(Math.min(x - 0.4f, x + 0.5f), y - 0.8f, -2.4f, Math.max(x - 0.4f, x + 0.5f), y + 0.8f, 2.6f), Look.LEATHER);
+                q.put(box(Math.min(x, x + s * 0.8f), y - 0.8f, 1.2f, Math.max(x, x + s * 0.8f), y + 0.8f, 2.2f), Look.BRASS);
+            }
+            q.put(rod(s * 4.6f, TOP - 0.9f, 3.6f, s * 5, TOP + 1, 0, 0.9f), Look.LEATHER);
+            q.put(rod(s * 4.6f, TOP - 0.9f, -3.4f, s * 5, TOP + 1, 0, 0.9f), Look.LEATHER);
+            q.put(ball(s * 4.5f, TOP - 1.4f, 4, 0.75f), Look.BRASS);
+        }
+        for (int back = 0; back < 2; back++) {
+            int many = o.dents(back == 0 ? Armor.Place.FRONT : Armor.Place.BACK);
+            for (int i = 0; i < many; i++) {
+                float x = CHEST[i][0] * (back == 0 ? 1 : -1);
+                float y = CHEST[i][1];
+                float b = deep(x, y, back == 0);
+                float z = (float) Math.sqrt(Math.max(0, 1 - x * x / side(y) / side(y))) * b;
+                float nx = x / side(y) / side(y);
+                float nz = z / b / b;
+                float n = (float) Math.hypot(nx, nz);
+                beaten(q, x, y, 0.2f + (back == 0 ? z : -z), nx / n, (back == 0 ? nz : -nz) / n, i >= Outfit.HOLED, i + 40 * back);
+            }
+        }
+        pack.run();
+    }
+
+    // ------------------------------------------------------------------ quilting
+
+    static final int LINEN = 0xb99f69, LINENDARK = 0x7f6c47, LINENLIGHT = 0xc7af78, WOOL = 0xcbbd9c, TIES = 0x6b3a26;
+    static final float QUILTED_TO = 15;
+
+    /** Which way round a point is, in ribs of the quilting; and how far from the seam beside it, 0 to 0.5. */
+    private static float ribs(float x, float z) {
+        return (float) (Math.atan2(x, z) / Math.PI * 11);
+    }
+
+    private static float seam(float round) {
+        float t = round - (float) Math.floor(round);
+        return Math.min(t, 1 - t);
+    }
+
+    /** A thick coat to the middle of the thighs, sewn in ribs that stand out between the seams, and belted. */
+    private static final Form QUILTED = new Form((x, y, z) -> {
+        if (y < QUILTED_TO || y > 46.4f) {
+            return 9;
+        }
+        float down = Math.max(0, 31 - y) / 16;
+        float belt = 0.7f * (1 - ease(Math.abs(y - 30.4f) / 3.4f));
+        float puff = 0.55f * ease(seam(ribs(x, z)) * 3.4f);
+        float a = (8.5f + 2.6f * down - belt + puff) * in(y, 41.5f, 6);
+        float b = (6.5f + 2.7f * down - belt + puff) * in(y, 42, 6);
+        return ((float) Math.hypot(x / a, (z + 0.1f) / b) - 1) * Math.min(a, b);
+    }, -14, QUILTED_TO, -12, 14, 46.4f, 12);
+
+    /** Unbleached, with the seams dark in it, and dirty where it is worn. */
+    private static int linen(float x, float y, float z, float off) {
+        float n = noise(x * 0.2f + 11, y * 0.2f, z * 0.2f);
+        return off < 0.13f ? LINENDARK : n > 0.68f ? 0x97835a : n < 0.3f ? LINENLIGHT : LINEN;
+    }
+
+    /** A sleeve down to the elbow, in rings. */
+    private static void padded(Sculpt q, Outfit o, int s, float wide) {
+        q.on(s > 0 ? SHOULDER_L : SHOULDER_R);
+        q.put(field(s > 0 ? 2.5f : -15, 33.2f, -6, s > 0 ? 15 : -2.5f, 46.4f, 6, (x, y, z) -> {
+            float r = (3.55f + 0.45f * ease(seam(y / 2.7f) * 3.4f)) * wide * in(y, 42.4f, 4.4f);
+            return Math.hypot(x - s * (6.9f + (43 - y) * 0.2f), z - 0.2f) < r;
+        }), (x, y, z) -> y < 34.2f ? TIES : linen(x + 30 * s, y, z, seam(y / 2.7f)));
+        int many = o.dents(s > 0 ? Armor.Place.LEFT : Armor.Place.RIGHT);
+        for (int i = 0; i < many; i++) {
+            float y = SHOULDER[i][1];
+            float nx = s * (float) Math.cos(SHOULDER[i][0] - 1.2f);
+            float nz = (float) Math.sin(SHOULDER[i][0] - 1.2f);
+            float r = 3.8f * wide * in(y, 42.4f, 4.4f);
+            torn(q, s * (6.9f + (43 - y) * 0.2f) + nx * r, y, 0.2f + nz * r, nx, nz, i >= Outfit.HOLED, i + 20 * s);
+        }
+    }
+
+    /** A cut with a little wool in it, or a hole the stuffing hangs out of. */
+    private static void torn(Sculpt q, float x, float y, float z, float nx, float nz, boolean open, int nr) {
+        float lean = hash(nr, 5, 2) * 1.6f - 0.8f;
+        float l = (open ? 2.1f : 1.7f) + hash(nr, 1, 4);
+        float w = open ? 1.05f : 0.55f;
+        float ax = -nz * l * lean;
+        float az = nx * l * lean;
+        q.paint(rod(x + ax, y + l, z + az, x - ax, y - l, z - az, w + 0.6f), LINENDARK);
+        q.cut(rod(x + ax + nx * 0.3f, y + l, z + az + nz * 0.3f, x - ax + nx * 0.3f, y - l, z - az + nz * 0.3f, w));
+        q.fill(rod(x + ax * 0.8f, y + l * 0.8f, z + az * 0.8f, x - ax * 0.8f, y - l * 0.8f, z - az * 0.8f, w), WOOL);
+        for (int i = 0; i < (open ? 4 : 1); i++) {
+            float t = hash(nr, i, 9) * 1.6f - 0.8f;
+            q.put(egg(x + ax * t + nx * 0.7f, y - l * t - 0.4f, z + az * t + nz * 0.7f, 0.8f, 0.7f + 0.7f * hash(nr, i, 3), 0.8f), WOOL);
+        }
+    }
+
+    private static void quilt(Sculpt q, Outfit o, Runnable pack) {
+        for (int part : UNDER) {
+            boolean arm = part == SHOULDER_L || part == SHOULDER_R;
+            if (part != ELBOW_L && part != ELBOW_R) {
+                q.on(part).cut(field(-20, QUILTED_TO, -20, 20, 64, 14, (x, y, z) -> y < 46.4f && QUILTED.solid().at(x, y, z) > -0.6f && (!arm || Math.abs(x) > 12 || Math.abs(z) > 5)));
+            }
+        }
+        for (int s = -1; s <= 1; s += 2) {
+            padded(q, o, s, 1);
+        }
+        // It opens in front, and is slit there and behind, to walk in.
+        Where slit = (x, y, z) -> y < 25 && Math.abs(x) < 0.35f + (25 - y) * 0.1f;
+        Paint cloth = (x, y, z) -> y < QUILTED_TO + 1.1f || y < 26 && Math.abs(x) < 1.6f + (25 - y) * 0.1f || z > 0 && y >= 25 && Math.abs(x) < 0.5f ? TIES : linen(x, y, z, seam(ribs(x, z)));
+        Form shell = QUILTED.shell(1.1f).where((x, y, z) -> !slit.at(x, y, z));
+        q.on(WAIST).put(shell.where((x, y, z) -> y >= 28.6f), cloth);
+        q.on(SKIRT).put(shell.where((x, y, z) -> y <= 30), cloth);
+        q.on(WAIST);
+        // A collar that stands, a belt, and what it is tied with.
+        q.put(bell(43.4f, 49.4f, y -> 6.1f, y -> 6, -0.3f).shell(1.2f).where((x, y, z) -> !(z > 1 && Math.abs(x) < 2.2f)), (x, y, z) -> y > 48.4f ? TIES : linen(x, y, z, seam(ribs(x, z))));
+        q.put(QUILTED.where((x, y, z) -> y > 29.4f && y < 31.6f).shell(0.2f), Look.LEATHER);
+        q.put(bell(29.4f, 31.6f, y -> 8.5f, y -> 6.7f, -0.1f).shell(0.9f), (x, y, z) -> Look.LEATHER);
+        q.put(box(-1.4f, 29.2f, 6, 1.4f, 31.8f, 7.4f), Look.BRASS);
+        for (int i = 0; i < 4; i++) {
+            float y = 42.6f - i * 3.1f;
+            float z = 6.9f * in(y, 42, 6);
+            q.put(rod(-2, y, z, 2, y, z, 0.5f), TIES);
+            q.put(rod(0.4f, y, z + 0.4f, 1, y - 1.5f, z + 0.7f, 0.4f), TIES);
+        }
+        for (int back = 0; back < 2; back++) {
+            int many = o.dents(back == 0 ? Armor.Place.FRONT : Armor.Place.BACK);
+            for (int i = 0; i < many; i++) {
+                float x = CHEST[i][0] * (back == 0 ? 1.15f : -1.15f);
+                float y = CHEST[i][1];
+                float a = 8.9f * in(y, 41.5f, 6);
+                float b = 6.9f * in(y, 42, 6);
+                float z = (float) Math.sqrt(Math.max(0, 1 - x * x / a / a)) * b * (back == 0 ? 1 : -1);
+                float n = (float) Math.hypot(x / a / a, z / b / b);
+                torn(q, x, y, z - 0.1f, x / a / a / n, z / b / b / n, i >= Outfit.HOLED, i + 40 * back);
+            }
+        }
+        pack.run();
+    }
+
+    // ------------------------------------------------------------------ boiled hide
+
+    static final int BOIL = 0x64422a, BOILDARK = 0x3c281a, BOILEDGE = 0x8a6340, BOILLIGHT = 0x6e4b30, RAW = 0xc29a6c;
+    static final float SCALES_TO = 20.6f;
+
+    /** Pressed over a form while it was hot: smooth, darker where it is worn, and lighter where it stands out. */
+    private static int hide(float x, float y, float z) {
+        float n = noise(x * 0.13f + 21, y * 0.13f, z * 0.13f);
+        return n < 0.3f ? 0x573822 : n > 0.68f ? BOILLIGHT : BOIL;
+    }
+
+    /** Along an edge: the rim, and a hand's breadth inside it a row of stitches. */
+    private static int stitched(float in, float along, int inside) {
+        return in < 0.8f ? BOILEDGE : in > 1.5f && in < 2.4f && Math.floorMod((int) Math.floor(along * 0.62f), 2) == 0 ? RAW : inside;
+    }
+
+    /** What hangs round the hips and over the thighs: broad tongues, side by side. */
+    private static final int TONGUES = 5;
+    private static final Form SKIRTS = new Form((x, y, z) -> {
+        if (y < SCALES_TO || y > HIP + 0.8f) {
+            return 9;
+        }
+        float down = (HIP + 0.8f - y) / 10;
+        float a = 7 + 2.1f * down;
+        float b = 5.4f + 2.1f * down;
+        return ((float) Math.hypot(x / a, (z - 0.2f) / b) - 1) * Math.min(a, b);
+    }, -11, SCALES_TO, -9, 11, HIP + 0.8f, 9);
+
+    private static float tongue(float x, float z) {
+        return (float) (Math.atan2(x, z) / Math.PI * TONGUES);
+    }
+
+    /** Two broad pieces over an arm, the upper over the lower, down to the elbow. */
+    private static void flaps(Sculpt q, Outfit o, int s, float wide) {
+        q.on(s > 0 ? SHOULDER_L : SHOULDER_R);
+        for (int i = 1; i >= 0; i--) {
+            float top = i == 0 ? TOP : 40.6f;
+            float low = i == 0 ? 39.2f : 34.6f;
+            float r = (i == 0 ? 3.9f : 3.35f) * wide;
+            q.put(field(s > 0 ? 3 : -15, low, -6, s > 0 ? 15 : -3, top, 6, (x, y, z) ->
+                    Math.hypot(x - s * (7 + (43 - y) * 0.21f), z - 0.2f) < (r + 0.12f * (top - y)) * in(y, 42, 4.6f)),
+                    (x, y, z) -> stitched(y - low, z, hide(x + 30 * s, y, z)));
+        }
+        int many = o.dents(s > 0 ? Armor.Place.LEFT : Armor.Place.RIGHT);
+        for (int i = 0; i < many; i++) {
+            float y = SHOULDER[i][1];
+            float nx = s * (float) Math.cos(SHOULDER[i][0] - 1.2f);
+            float nz = (float) Math.sin(SHOULDER[i][0] - 1.2f);
+            float r = (y > 39.2f ? 4.1f : 3.8f) * wide * in(y, 42, 4.6f);
+            split(q, s * (7 + (43 - y) * 0.21f) + nx * r, y, 0.2f + nz * r, nx, nz, i >= Outfit.HOLED, i + 20 * s);
+        }
+    }
+
+    /** A crack with pale leather in it, or a piece that is broken out. */
+    private static void split(Sculpt q, float x, float y, float z, float nx, float nz, boolean out, int nr) {
+        float lean = hash(nr, 5, 2) - 0.5f;
+        float l = 1.5f + 1.1f * hash(nr, 1, 4);
+        float ax = -nz * l * lean * 1.5f;
+        float az = nx * l * lean * 1.5f;
+        if (out) {
+            q.paint(egg(x, y, z, 2, 2.3f, 2), RAW);
+            q.paint(egg(x - nx * 0.3f, y, z - nz * 0.3f, 1.5f, 1.8f, 1.5f), 0x2a2018);
+            q.cut(egg(x + nx * 0.4f, y, z + nz * 0.4f, 1.3f, 1.6f, 1.3f));
+            q.put(rod(x - nz, y - 1.5f, z + nx, x - nz + nx * 1.1f, y - 2.6f, z + nx + nz * 1.1f, 0.5f), BOILEDGE);
+            return;
+        }
+        q.paint(rod(x + ax, y + l, z + az, x - ax, y - l, z - az, 0.95f), RAW);
+        q.paint(rod(x + ax * 0.9f, y + l * 0.9f, z + az * 0.9f, x - ax * 0.9f, y - l * 0.9f, z - az * 0.9f, 0.5f), 0x2a2018);
+        q.cut(rod(x + ax * 0.7f + nx * 0.5f, y + l * 0.7f, z + az * 0.7f + nz * 0.5f, x - ax * 0.7f + nx * 0.5f, y - l * 0.7f, z - az * 0.7f + nz * 0.5f, 0.5f));
+    }
+
+    private static void boiled(Sculpt q, Outfit o, Runnable pack) {
+        for (int part : UNDER) {
+            boolean arm = part == SHOULDER_L || part == SHOULDER_R;
+            if (part != ELBOW_L && part != ELBOW_R) {
+                q.on(part).cut(field(-20, SCALES_TO, -20, 20, 64, 14, (x, y, z) -> y < TOP && (y < HIP ? SKIRTS : CUIRASS).solid().at(x, y, z) > -0.4f && (!arm || Math.abs(x) > 12 || Math.abs(z) > 5)));
+            }
+        }
+        for (int s = -1; s <= 1; s += 2) {
+            flaps(q, o, s, 1);
+        }
+        q.on(SKIRT).put(SKIRTS.shell(0.9f).where((x, y, z) -> {
+            // Round at the bottom, and apart from each other, so that the legs have room.
+            float side = seam(tongue(x, z));
+            return !(y < 27.6f && side < 0.06f) && y > SCALES_TO + 2.2f - 6 * side;
+        }), (x, y, z) -> {
+            float side = seam(tongue(x, z));
+            return Math.min(side * 9 - 0.3f, y - SCALES_TO - Math.max(0, 2.2f - 6 * side)) < 0.7f ? BOILEDGE : hide(x, y, z);
+        });
+        // A breast and a back, pressed in one piece each and laced together down the sides.
+        q.on(WAIST).put(CUIRASS.shell(0.3f), BOILDARK);
+        q.put(CUIRASS.shell(0.95f).where((x, y, z) -> z > 1 || z < -0.7f), (x, y, z) -> {
+            float in = Math.min(z > 0 ? z - 1 : -0.7f - z, Math.min(TOP - y, y - HIP));
+            return stitched(in, in == TOP - y || in == y - HIP ? x : y, Math.abs(x) < 0.4f && z > 0 ? BOILDARK : hide(x, y, z));
+        });
+        for (int s = -1; s <= 1; s += 2) {
+            for (int i = 0; i < 4; i++) {
+                float y = 32.6f + i * 2.1f;
+                float x = s * (side(y) + 0.3f);
+                q.put(rod(x, y, -1.4f, x, y + 1.2f, 1.7f, 0.42f), RAW);
+            }
+        }
+        q.put(bell(29.2f, 31.4f, y -> 7.7f, y -> 6.3f, 0.2f).shell(0.9f), Look.LEATHER2);
+        q.put(box(-1.3f, 29, 6, 1.3f, 31.6f, 7.2f), Look.BRASS);
+        for (int s = -1; s <= 1; s += 2) {
+            q.put(rod(s * 4.5f, TOP - 1, 3.8f, s * 5, TOP + 1, 0, 1), Look.LEATHER2);
+            q.put(rod(s * 4.5f, TOP - 1, -3.4f, s * 5, TOP + 1, 0, 1), Look.LEATHER2);
+            q.put(ball(s * 4.4f, TOP - 1.6f, 4.3f, 0.8f), Look.BONE);
+        }
+        for (int back = 0; back < 2; back++) {
+            int many = o.dents(back == 0 ? Armor.Place.FRONT : Armor.Place.BACK);
+            for (int i = 0; i < many; i++) {
+                float x = CHEST[i][0] * (back == 0 ? 1 : -1);
+                float y = CHEST[i][1];
+                float b = deep(x, y, back == 0);
+                float z = (float) Math.sqrt(Math.max(0, 1 - x * x / side(y) / side(y))) * b * (back == 0 ? 1 : -1);
+                float a = side(y);
+                float n = (float) Math.hypot(x / a / a, z / b / b);
+                split(q, x, y, 0.2f + z, x / a / a / n, z / b / b / n, i >= Outfit.HOLED, i + 40 * back);
+            }
+        }
+        pack.run();
+    }
+
     // ------------------------------------------------------------------ over the helmet
 
     private static final Form HEAD = egg(0, 52.3f, 0.1f, 5.7f, 6.5f, 5.9f);
@@ -374,6 +769,32 @@ final class Clothes {
                 q.put(box(-8, 5, 2.6f, 8, 6, 4), GILT);
                 q.put(rod(-3.4f, 5.6f, -5.4f, 3.4f, 5.6f, -5.4f, 1.8f), ROBELIGHT);
                 q.put(ball(0, 6.2f, 3.3f, 1.4f), SILVER);
+            }
+            case PLATES -> {
+                // It doesn't fold: it stands there, and the caps for the shoulders lie before it.
+                Form stands = new Form((x, y, z) -> CUIRASS.solid().at(x, y + HIP, z), -11, 0, -9, 11, TOP - HIP, 10);
+                q.put(stands.shell(0.75f), (x, y, z) -> Math.abs(z - 0.2f) < 0.75f ? IRONDEEP : y > TOP - HIP - 1.2f || y < 1 || z > 0 && Math.abs(x) < 0.55f ? IRONEDGE : iron(x, y + HIP, z, y < 4 ? 1 : 0));
+                for (int s : new int[]{-1, 1}) {
+                    q.put(box(s > 0 ? 7.6f : -8.8f, 2.2f, -2.4f, s > 0 ? 8.8f : -7.6f, 3.8f, 2.6f), Look.LEATHER);
+                    q.put(rod(s * 4.6f, TOP - HIP - 0.9f, 3.4f, s * 5, TOP - HIP + 1, 0, 0.9f), Look.LEATHER);
+                    q.put(rod(s * 4.6f, TOP - HIP - 0.9f, -3.2f, s * 5, TOP - HIP + 1, 0, 0.9f), Look.LEATHER);
+                    q.put(egg(s * 4.6f, 0, 9.4f, 3.9f, 3.4f, 4.2f).shell(0.6f).where((x, y, z) -> y > 0), (x, y, z) -> y < 1 ? IRONEDGE : iron(x + 30 * s, y, z, 0));
+                }
+            }
+            case QUILT -> {
+                fold(q, 9.4f, 7.2f, 7.4f, (x, y, z) -> y % 2.4f < 0.5f || seam(x / 2.4f) < 0.12f ? LINENDARK : linen(x, y, z, 1));
+                q.put(box(-1.1f, 6.4f, -7.2f, 1.1f, 7.7f, 7.4f), Look.LEATHER);
+                q.put(box(-1.5f, 7, 1, 1.5f, 8.2f, 3.4f), Look.BRASS);
+            }
+            case BOILED -> {
+                // Hard as it is, it stands by itself.
+                Form stands = new Form((x, y, z) -> CUIRASS.solid().at(x, y + HIP, z), -11, 0, -9, 11, TOP - HIP, 10);
+                q.put(stands.shell(0.8f), (x, y, z) -> Math.abs(z - 0.1f) < 0.8f ? BOILDARK : stitched(Math.min(Math.abs(z - 0.1f) - 0.8f, Math.min(TOP - HIP - y, y)), y < 3 || y > TOP - HIP - 3 ? x : y, hide(x, y + HIP, z)));
+                for (int s : new int[]{-1, 1}) {
+                    q.put(rod(s * 4.5f, TOP - HIP - 1, 3.6f, s * 5, TOP - HIP + 1, 0, 1), Look.LEATHER2);
+                    q.put(rod(s * 4.5f, TOP - HIP - 1, -3.2f, s * 5, TOP - HIP + 1, 0, 1), Look.LEATHER2);
+                    q.put(egg(s * 4.6f, 0, 9.4f, 3.9f, 3.4f, 4.2f).shell(0.7f).where((x, y, z) -> y > 0), (x, y, z) -> stitched(y, z, hide(x + 30 * s, y, z)));
+                }
             }
             case MANTLE -> {
                 fold(q, 8.4f, 4.4f, 6.4f, (x, y, z) -> FUR[(int) (hash((int) Math.floor(x / 2.2f), (int) Math.floor(y / 1.8f), 1) * 4)]);

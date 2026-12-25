@@ -53,7 +53,9 @@ So the question on the way up is what to leave behind, not how slowly to walk.
 | 1 x 2 | Jar of Quiet, Rock-sight Lantern |
 | 2 x 2 | Endless Rope, Upward Bucket |
 | 1 x 4 | Joint Pick, Breath Anchor |
-| 3 x 3 | A portable blood relic, a folded greatcoat |
+| 3 x 3 | A portable blood relic, a folded greatcoat, boiled hide |
+| 4 x 3 | A quilted coat |
+| 4 x 4 | Iron plates |
 | 3 x 6 | Half a Door |
 
 ## Worn, held and hooked
@@ -101,7 +103,7 @@ Since 2026-12-22. Your hands hold one thing; the rest is in the bag or on two ho
 - **Dropping.** G drops what your hands hold; with the bag open, what the pointer carries or is on. So does letting go of a thing outside everything that is open.
 - **Chests and pockets** open the same way, with your bag beside them, and close when you walk three blocks away. Shift and a click moves a thing straight across, as much of it as fits: into the bag, else onto
   a hook, else into empty hands. Taking something out of a chest that isn't yours is a theft once it is with you, not while the pointer only holds it over the chest.
-- **Clothes.** One thing goes over the helmet (hood, wide hat, tall cowl, crest) and one over the body (greatcoat, robe, hide mantle, half cape). They cover what has grown into you, which works all the same;
+- **Clothes.** One thing goes over the helmet (hood, wide hat, tall cowl, crest) and one over the body (greatcoat, robe, hide mantle, half cape, or [armor](fighting.md#armor): quilted coat, boiled hide, iron plates). They cover what has grown into you, which works all the same;
   what glows shows at the seams. The outfitter sells them, the finer ones one at a time.
 - **No eating or drinking.** The helmet every delver wears sees to that. Bread is something people of the town want.
 - **Everything is a thing.** What you drop or set down stays there, falls if the ground goes, and is saved. Loads too big for a bag (a
