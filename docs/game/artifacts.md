@@ -268,7 +268,7 @@ Solid Shadow, Late Arm, Own Down, Afterimage, the Undoing Match and the endless 
 the Stubborn Cork (what it is pushed into floats), and the pack for food and water, since nobody eats or drinks.
 
 On 2026-12-24: The Short Cut (a spear whose point comes out behind what it stabs at), Heavy Dust (what it lands on weighs ten times as much), The Plumb Line (a rock falls where it was set down)
-and Swallowed Thunder, which is in the game and has to be taken out.
+and Swallowed Thunder, which is in the game and has to be taken out. On 2026-12-25: The Anything Bow, whose idea goes to the ordinary bow.
 
 Dropping boulders on things is out as a way to fight, too.
 
@@ -326,30 +326,48 @@ One that is as good for defense stands in both lists, marked **↔**. *In the ga
 | **Spring Shins ↔** | Idea | Come down on it from fifteen blocks up | Miss, and you stand right in front of it |
 | **Heartwood** | In the game, rare | To be built: a fist of wood hits like a staff | No more than a staff does |
 
-**More weapons, proposed.** Alex asked for more like the Hound Knives and The Thin Edge. They are at the top of the [artifact workshop](mockups/artifacts.html), to be marked. Each works with the flick
+**More weapons.** Alex asked for more like the Hound Knives and The Thin Edge, and marked them on 2026-12-25. None is built. They are at the top of the [artifact workshop](mockups/artifacts.html). Each works with the flick
 ([`fighting.md`](fighting.md)), and does its thing from the first swing: what needed setting up beforehand was cut.
 
 | Weapon | How it plays | But |
 |---|---|---|
-| Small Moon (legendary) | A moon on a chain. It circles you by itself for as long as you hold the handle, and hits whatever comes near. Swing, and it flies out the way you flick, up to six blocks, then goes back to circling. The harder you swing, the faster it goes round. | It hits friends and tunnel walls just as hard. |
-| The Downstroke (unique) | A hammer with a head as big as a barrel. It weighs nothing on the way up, and as much as a loaded cart on the way down. You swing it as easily as a stick. Jump first, and it breaks plates, shell and the floor. | Only a blow from above has any weight. Flicked sideways, it hits like a pillow. |
-| The Standing Cut (unique) | A sword whose cuts stay in the air. Wherever you swing it, a red line hangs for five seconds, and whatever walks into it is cut. Flick three of them across a tunnel, step back, and let it come. | They cut you and your friends too. |
-| First Light (unique) | A handle with no blade. Press, and a ray of morning sun comes out, as long as a sword. It burns what it touches, and lights the way like a lantern. It goes through shields, plates and raised swords. What hates light stays back. | Light can't block, so nothing stops their blow either. It holds ten minutes of sun, then it has to lie in daylight. |
-| The Backbone (rare) | A sword made from something's backbone. Flick it hard, and the bones come apart on their cord: now it is a whip six blocks long. Then it snaps back into a sword. The whip goes round shields and corners, and round a leg, so you can pull it away. | While it is out, it can't block anything. |
-| The Glutton (unique) | An axe with a mouth. It takes a bite out of whatever it kills, and grows: from a hatchet to an axe as long as you are. The bigger it is, the harder it hits and the farther it reaches. | It gets heavy, and needs more room in the bag. Leave it hungry, and it shrinks again and growls, which others hear. |
-| Give and Take (rare) | A harpoon on a line. Throw it, then hold the button: the lighter one is pulled to the heavier one. A tern comes down out of the sky to you. An ox stays where it is, and you fly to the ox. A cliff works too. | The line holds both ways. If it runs, you go with it until you let go. |
-| Crescent (rare) | Throw it with a flick, and it flies in a curve the way you flicked. It cuts on the way out and on the way back, and ends up in your hand. Round a pillar, or through a whole flock of terns. | If it sticks in something, it stays there until you fetch it. |
-| The Anything Bow (rare) | Whatever you put on its string flies like an arrow. A torch into the dark, a Quickthorn under a charging ox, the end of a rope across a gap, a dressing to a friend. Or a fish. | What you shot is over there now. |
-| The Grudge (rare) | A shield that remembers every blow it stops. Each one leaves a glowing dent. Shove with F, and it gives them all back at once. Stop four blows from a guard, and he goes out through the door behind him. | It only keeps them for a minute. |
-| Mantis Arms (rare, augment) | Strike with an empty hand, and a blade of bone folds out of your forearm. It fights like a sword in each hand. Nobody can knock it out of your hand, and your hands are free again a moment later. | An arm you lose takes its blade with it. Both grow back together. |
-| Sting (unique, augment) | You grow a tail with a sting on it. It strikes by itself at whatever attacks you from behind. You fight one and it holds off the other. | It reaches two blocks, and only behind you. |
+| Small Moon (legendary) | A moon on a chain. In the hand it just hangs there. Hold the button, and it circles you, faster and faster, and hits whatever is near. Let go, and it shoots off the way you are looking; the longer it circled, the harder it hits. In third person the camera slows and comes in behind you, as for anything ranged. The chain pulls it back | It hits friends and tunnel walls just as hard |
+| First Light (legendary) | A handle with no blade. Press, and a ray of morning sun comes out, as long as a sword. It burns what it touches, goes through shields, plates and raised swords, and lights the way like a lantern. It never runs out | Light can't block, so nothing stops their blow either |
+| The Standing Cut (unique) | A sword whose cuts stay in the air: a red line hangs for five seconds, and whatever walks into it is cut | They cut you and your friends too |
+| The Glutton (unique) | An axe with a mouth. It eats whatever it kills and grows, from a hatchet to an axe as long as you are, and needs no upkeep. In the bag it sleeps, curled up small; taken out, it is as big as it was | A big one is heavy, so each swing takes longer |
+| The Backbone (rare) | A sword made from something's backbone. Its bones come apart on their cord, and it is a whip six blocks long, which goes round shields, corners and legs. Then it snaps back by itself | While it is out, it can't block anything |
+| Give and Take (rare) | A harpoon on a line. Throw it, then hold the button: the lighter one is pulled to the heavier one. A tern comes down to you, and you fly to an ox or a cliff | The line holds both ways. If it runs, you go with it until you let go |
+| Crescent (rare) | Throw it with a flick, and it flies in a curve, cuts on the way out and on the way back, and ends up in your hand | If it sticks in something, it stays there until you fetch it |
+| The Grudge (rare) | A shield that remembers every blow it stops. Shove with F, and it gives them all back at once | It only keeps them for a minute |
+| Mantis Arms (rare, augment) | Strike with an empty hand, and a blade of bone folds out of your forearm. It fights like a sword in each hand, and can't be knocked away | An arm you lose takes its blade with it. Both grow back together |
+| Sting (unique, augment) | A tail with a sting. It strikes by itself at whatever attacks you from behind | It reaches two blocks, and only behind you |
 
-Three would close gaps listed below: Give and Take and Crescent work on fliers, The Downstroke on the truly enormous.
+- **The Backbone and Crescent have to be smooth and easy to grasp** (Alex). Suggested: with The Backbone a tap is always a sword cut, and holding and letting go is always the whip. Crescent flies to where you are looking, the flick only decides
+  which side it curves round, and it finds the hand by itself.
+- **The Anything Bow is cut,** since an ordinary bow should do this. So it is to: tie something light to an arrow, like a torch, a rope's end or a Quickthorn, and shoot it ([`fighting.md`](fighting.md#to-be-built)).
+- **The Downstroke is open** (unique). Alex didn't see what it is for, so it was explained and drawn again: a giant hammer that is light to lift and terribly heavy when it falls. It flattens plates, and with a jump goes through the floor. Swung sideways, it does next to nothing.
+
+Three would close gaps listed below: Give and Take and Crescent work on fliers, The Last Word on the truly enormous.
+
+#### The Last Word
+
+Legendary, asked for by Alex on 2026-12-25: a focused blast like a cannon's, extremely strong, that can destroy anything for good. Not built. The name, the look and the numbers are proposals.
+
+- **What it is:** a cannon of black stone that you push your arm into, with light in its cracks and six plates round the mouth.
+- **How it plays:** hold the button while it draws in light and the plates open, until the ring on the screen is full. Let go, and a beam four blocks thick goes through everything in front of you, 100 blocks far.
+- **For good** means that nothing about it comes back, in a world where everything else does:
+  - Rock, walls and roots: nothing grows over the hole ([`destruction_and_regrowth.md`](destruction_and_regrowth.md#regrowth)). It is the one shortcut that lasts.
+  - Bodies: an arm it took doesn't grow back, not even with Mending Thread ([`injuries.md`](injuries.md)), and whoever it took whole leaves no body and nothing that was carried.
+  - Things: a relic, a chest or another artifact in its way is gone.
+- **What speaks against it** is only what follows from that: it doesn't stop at what you aimed at, friends included, there is nothing left to loot, and the whole layer sees and hears it.
+- **For Alex to decide:**
+  - Whether it needs a rest. Suggested: after a shot its cracks are dark, and the light takes a game day (20 minutes of play) to creep back. Without that, a layer could be erased in an evening.
+  - What becomes of a player it hits. Suggested: the blood relic makes them again, whole, as after any death, but what they carried is gone.
 
 **What is missing:**
 
-- **Something against fliers,** besides the Hound Knives.
-- **Something against the truly enormous,** now that the Plumb Line is gone.
+- **Something against fliers,** besides the Hound Knives, until Give and Take and Crescent are built.
+- **Something against the truly enormous,** until The Last Word is built. It is legendary, so most players will never have it.
 
 ### Defense
 

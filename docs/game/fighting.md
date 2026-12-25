@@ -444,7 +444,8 @@ drops what is in their hand, and what happens then is up to you.
 Of the list this began with, the moves, the weapons, what a blow does, bow and thrown things, sneak attacks, armor, people who fight with sense and their animation are [built](#built). Left:
 
 1. **The [offensive](artifacts.md#offense) and [defensive](artifacts.md#defense) artifacts,** those decided on by then.
-2. **Hostile delvers** ([`delvers.md`](delvers.md)).
-3. **Damage down to the cube,** if it is wanted.
+2. **Things tied to an arrow** (Alex, 2026-12-25): anything light goes on an ordinary bow's arrow and flies with it, like a torch, a rope's end or a Quickthorn. A tied arrow is heavier and falls sooner.
+3. **Hostile delvers** ([`delvers.md`](delvers.md)).
+4. **Damage down to the cube,** if it is wanted.
 
 Adding a creature or a weapon: [`adding.md`](../engine/adding.md).

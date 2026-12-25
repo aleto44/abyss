@@ -24,7 +24,8 @@ depends on what you hold:
 simply be walked, because:
 
 - **Shortcuts don't last.** A route you blast or dig is reclaimed (below) unless you keep it up. An
-  established route is one you maintain.
+  established route is one you maintain. One artifact is to be the exception: what The Last Word burns away
+  never grows back ([`artifacts.md`](artifacts.md#the-last-word)).
 - **Rock gets harder with depth,** so cutting through deep layers needs deep finds.
 - **It costs something.** Augments cost the body, utility artifacts use up a charge (the details belong to the
   artifacts workshop), and blasting is loud.
