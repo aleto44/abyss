@@ -2,8 +2,8 @@
 
 ```
 ./gradlew test --tests '*PlayerPhysicsTest'  # only the tests named, slow ones included
-./gradlew test                         # every test not tagged slow, ~20 s
-./gradlew test -Pall                   # every test, about two minutes
+./gradlew test                         # every test not tagged slow, ~30 s
+./gradlew test -Pall                   # every test, about four minutes
 ./gradlew bench                        # headless generation / meshing / streaming benchmark, one spot per layer, CPU only
 ./gradlew bench -Players=mycelium,oceania  # ...only those layers' spots
 ./gradlew slice                        # terrain slices to build/slices, CPU only, ~13 s
@@ -67,7 +67,8 @@ A change to one value or method usually needs one class out of its row. Then:
 - `./gradlew test -Pall` once, before committing a change to world generation, `world/voxel` or `life`.
 
 **Slow tests** carry `@Tag("slow")`, on the class or the method: those that take more than about 3 seconds,
-which build whole towns, forests or layers on several seeds. Tag a new one that does. The plain run leaves them out
+which build whole towns, forests or layers on several seeds. Tag a new one that does. What `@BeforeAll` takes counts too, though the
+report leaves it out of each test's time (`NightsTest`: 28 s that no test showed). The plain run leaves them out
 (`build.gradle`), so nothing but `-Pall` or naming them runs them.
 
 **Tests run at once**, methods too, in one process on half the processor's threads (`src/test/resources/junit-platform.properties`),
@@ -77,8 +78,13 @@ instead of each working them out. So, for a new test:
 - Keep nothing in a static field that a test changes. Each method has its own instance of the class.
 - Look at several seeds with `@ParameterizedTest`, a seed each, not in a loop: they then run side by side. Use the seeds other
   tests use (42, 1749940626, -1155869325, 431529176) before new ones: a new one costs a whole island.
+- Look at many shelters and ruins through `BuiltPlaces`, which builds each once for all tests, not through `Places.in`.
 - Look at single blocks through `GeneratedBlocks`, which keeps each chunk, rather than making a chunk for every block.
 - A `ProceduralGenerator` that has made chunks keeps some 100 MB. One that needs one for each thread lets its seeds follow each other (`FloatingRockTest`).
+- In a parallel stream, make the seed's first `ProceduralGenerator` before the stream, not in it. Otherwise all the pool's threads wait for the seed's water,
+  and that waits for a free thread of the pool: the run hangs for good.
+- `@Execution(SAME_THREAD)` goes on a method. On a class it makes the class queue up behind all others that have it, and with
+  `Lifecycle.PER_CLASS` it isn't needed: those methods follow each other anyway.
 - One that goes by real time is `@Isolated`, and waits for all it asserts, not for a sign of it: jobs finish in any order.
 - One that takes far longer than the rest gets an `@Order`, so it starts first and isn't left running alone at the end.
 
@@ -90,7 +96,7 @@ once the other is done.
 
 | Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
 |---|---|---|
-| `test` | yes, ~20 s; `-Pall` about two minutes | yes, slower |
+| `test` | yes, ~30 s; `-Pall` about four minutes | yes, slower |
 | `bench` | yes | yes; compare runs from the same machine only |
 | `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
 | `sites` | yes, ~4 s a seed | yes, same pictures |
@@ -303,7 +309,9 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 
 - **At another hour:** a name may end in `@` and an hour, with `n` for a night without a moon: `-Ponly=square@22,forest-shaft@13,light-torch@23n`. Without one it is late afternoon, as it always was.
   `light-*` are the lights a player has, in the hand and `-behind` in third person; `eyes-*` animals that look into a lantern.
-- Rendering is deterministic: two runs on one machine match pixel for pixel.
+- Rendering is deterministic: two runs on one machine match pixel for pixel. Pictures have the game's smoothed edges and its grain since 2026-12-24:
+  against a baseline from before that, most pixels are a step off, and about a third of the views fail only for their edges (23 of 65; at most 6% of the pixels moved by more than 24).
+  Take a new baseline from a commit that has them.
 - With `-Pbaseline=DIR`, a view fails when more than 2% of its pixels moved by more than 24
   in a channel. The exit code is 1 on a failure or a load timeout.
 - For a rendering change, capture a baseline from the commit before it (copy `build/captures`
@@ -315,7 +323,7 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
   water's clock, which captures hold still.
 - On Linux without a display, Mesa's software renderer (llvmpipe) gives OpenGL 4.5, so clip
   control and reversed depth work. Capture mode draws only the finished frame of each view,
-  which keeps software rendering fast enough.
+  which keeps software rendering fast enough. The 4 samples a pixel for smooth edges (since 2026-12-24) must make it slower; by how much hasn't been measured.
 
 - **Creatures** (`wild-*`, `core/WildScenes`): each view finds where some of a kind live, stands a player there, and lets time run until it does what the view is named after (`wild-ox-warns`, `wild-stump-gapes`, `wild-cat-pounces`, ...).
   A view that can't get it to says so in the log.

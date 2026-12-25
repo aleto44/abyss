@@ -23,7 +23,7 @@ The game opens with a shelf of books, one for each world: click one to open it, 
 
 Controls: WASD move · Space jump / fly up / swim up · Ctrl crouch / fly down / dive · Shift sprint · Space twice roll · F shove · hold the right button to guard · hold G and let go to throw · `/fly` fly / walk · wheel camera nearer or further (all the way in: first person; out again: third) · Alt+wheel fly speed (while flying) · F5 third person · N noclip · [ ] render distance · PgUp/PgDn ±256 blocks ·
 Home back to the delvers' house · L distant terrain · C cave culling · K shadows · B bloom · P plants · M put a model down · V vsync · F3 debug overlay ·
-Enter or / console · Esc release mouse, and again: leave the world
+F4 smooth edges · F11 full screen / window (it stays as you leave it) · Enter or / console · Esc release mouse, and again: leave the world
 
 Your hands: E take, talk, open or close a door · LMB strike, take, buy · RMB use what you hold or set it down (hold it to put an augment into your body) ·
 G drop · Alt+wheel (while walking) next thing in hand · 1–9 answer in a talk · hold X look closely ·

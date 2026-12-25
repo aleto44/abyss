@@ -225,15 +225,33 @@ final class Movers {
 
     /** Draws what orders {@code from} to {@code to} say, with the program in use. */
     void draw(int from, int to) {
-        if (to <= from) {
-            return;
+        if (to > from) {
+            bind();
+            run(from, to);
+            unbind();
         }
+    }
+
+    /** Before one {@link #run} after another, which can do with it once; then {@link #unbind}. */
+    void bind() {
         glActiveTexture(GL_TEXTURE0 + MATRIX_UNIT);
         glBindTexture(GL_TEXTURE_BUFFER, matrixTexture);
         glActiveTexture(GL_TEXTURE0);
         glBindVertexArray(vao);
         if (lists) {
             glBindBuffer(GL_DRAW_INDIRECT_BUFFER, orderBuffer); // the spray has a list of its own
+        }
+    }
+
+    void unbind() {
+        glBindVertexArray(0);
+    }
+
+    void run(int from, int to) {
+        if (to <= from) {
+            return;
+        }
+        if (lists) {
             glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (long) from * ORDER * Integer.BYTES, to - from, 0);
         } else {
             glBindBuffer(GL_ARRAY_BUFFER, people);
@@ -245,7 +263,6 @@ final class Movers {
             }
             glBindBuffer(GL_ARRAY_BUFFER, 0);
         }
-        glBindVertexArray(0);
     }
 
     /** Memory the meshes take on the card. */

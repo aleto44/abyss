@@ -54,14 +54,14 @@ final class PlantRenderer {
             uniform vec2 u_wind;
             uniform vec2 u_gusts; // how far the gusts have come, wrapped at GUST_WRAP
 
-            out vec3 v_rel;
-            out vec3 v_world;
-            out vec3 v_normal;
-            out vec3 v_color;
-            out float v_grass;
-            out float v_open;
-            out float v_dist;
-            out float v_tint;
+            centroid out vec3 v_rel;
+            centroid out vec3 v_world;
+            centroid out vec3 v_normal;
+            centroid out vec3 v_color;
+            centroid out float v_grass;
+            centroid out float v_open;
+            centroid out float v_dist;
+            centroid out float v_tint;
 
             const vec3 NORMALS[6] = vec3[](
                 vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0),
@@ -134,14 +134,14 @@ final class PlantRenderer {
             """;
 
     private static final String FRAGMENT = WorldShaders.COMMON + """
-            in vec3 v_rel;
-            in vec3 v_world;
-            in vec3 v_normal;
-            in vec3 v_color;
-            in float v_grass;
-            in float v_open;
-            in float v_dist;
-            in float v_tint;
+            centroid in vec3 v_rel;
+            centroid in vec3 v_world;
+            centroid in vec3 v_normal;
+            centroid in vec3 v_color;
+            centroid in float v_grass;
+            centroid in float v_open;
+            centroid in float v_dist;
+            centroid in float v_tint;
             uniform int u_grassMaterial;
             out vec4 fragColor;
 

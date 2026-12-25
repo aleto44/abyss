@@ -58,8 +58,7 @@ public final class TownMap {
 
     /** The delvers' house. Null where there was no room for one. */
     public Building headquarters() {
-        List<Building> all = all(Kind.HEADQUARTERS);
-        return all.isEmpty() ? null : all.getFirst();
+        return headquarters;
     }
 
     /** Where somebody wakes who has just come to the island: beside a bunk in the delvers' house, the ledger before them. x, y, z, and which way they look, in radians. */
@@ -294,6 +293,7 @@ public final class TownMap {
 
     public final Settlement site;
     public final List<Building> buildings;
+    private final Building headquarters;
     public final List<Fixture> fixtures;
     /** All that burns in the town, the port and between, or could. */
     public final List<Flame> flames;
@@ -348,6 +348,7 @@ public final class TownMap {
             }
         }
         buildings = List.copyOf(all);
+        headquarters = all(Kind.HEADQUARTERS).stream().findFirst().orElse(null);
         fixtures = List.copyOf(stored);
         eyes = List.copyOf(opened);
         townStreets = plan.town().streets();

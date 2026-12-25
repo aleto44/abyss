@@ -70,6 +70,7 @@ class FindsTest {
     private static List<Finds.Find> some(Party party, Layer layer) {
         Finds finds = new Finds(42, party);
         ThreadLocal<ProceduralGenerator> generators = ThreadLocal.withInitial(() -> new ProceduralGenerator(42));
+        generators.get(); // the seed's water is worked out before all threads want it: they would wait for it, and it for a free thread
         ThreadLocal<VoxelData> data = ThreadLocal.withInitial(VoxelData::new);
         int cy = Math.floorDiv((layer.getYStart() + layer.getYEnd()) / 2, Finds.TALL * Finds.CHUNK);
         int out = 9;

@@ -136,16 +136,16 @@ final class WorldShaders {
             """ + MeshPool.GLSL + Movers.GLSL + """
             uniform vec4 u_materials[64];
 
-            out vec4 v_color;
+            centroid out vec4 v_color;
             flat out int v_material;
-            out float v_ao;
-            out float v_open;
-            out vec3 v_local;
+            centroid out float v_ao;
+            centroid out float v_open;
+            centroid out vec3 v_local;
             // Flat: interpolated, it came out a hair off 1 at some pixels, and the texel hash made
             // another colour of that.
             flat out vec3 v_normal;
-            out float v_dist;
-            out vec3 v_rel;
+            centroid out float v_dist;
+            centroid out vec3 v_rel;
             flat out vec3 v_origin;
             flat out float v_scale;
             flat out int v_turn;
@@ -604,14 +604,14 @@ final class WorldShaders {
             """;
 
     static final String FRAGMENT = COMMON + PATTERNS + """
-            in vec4 v_color;
+            centroid in vec4 v_color;
             flat in int v_material;
-            in float v_ao;
-            in float v_open;
-            in vec3 v_local;
+            centroid in float v_ao;
+            centroid in float v_open;
+            centroid in vec3 v_local;
             flat in vec3 v_normal;
-            in float v_dist;
-            in vec3 v_rel;
+            centroid in float v_dist;
+            centroid in vec3 v_rel;
 
             // The mesh's corner in the world, in its own units, and how many blocks one of those is.
             flat in vec3 v_origin;

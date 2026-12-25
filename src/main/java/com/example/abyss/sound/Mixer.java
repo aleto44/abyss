@@ -1,6 +1,7 @@
 package com.example.abyss.sound;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -61,6 +62,8 @@ final class Mixer {
     private final Map<Long, Voice> held = new HashMap<>();
     private final List<Voice> voices = new ArrayList<>();
     private final double[] last = new double[Sound.values().length];
+    /** How many of each sound are heard. */
+    private final int[] same = new int[last.length];
     private double now;
     /** All of it, 0 to 1. */
     float volume = 1;
@@ -150,7 +153,7 @@ final class Mixer {
 
     private void choose() {
         voices.sort(Comparator.comparingDouble((Voice v) -> -v.heard * (v.playing >= 0 ? STAYS : 1)));
-        int[] same = new int[Sound.values().length];
+        Arrays.fill(same, 0);
         int n = 0;
         for (Voice v : voices) {
             if (n < MOST && v.heard > SILENT && (v.sound.loops || same[v.sound.ordinal()]++ < SAME)) {

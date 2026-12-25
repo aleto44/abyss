@@ -38,6 +38,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
     private final float[] pose;
     private final Party party;
     private final double hour;
+    private final Window window;
     private Worlds worlds;
     private Shelf shelf;
     private Tableau tableau;
@@ -70,6 +71,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
         this.party = party;
         this.pose = pose;
         this.hour = hour;
+        window = new Window(home);
     }
 
     @Override
@@ -230,7 +232,11 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
 
     @Override
     public void render() {
+        boolean changed = window.frame();
         if (game != null) {
+            if (changed) {
+                game.windowChanged();
+            }
             game.render();
             if (leaving) {
                 leaving = false;

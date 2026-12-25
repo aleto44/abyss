@@ -17,11 +17,11 @@ final class SheetRenderer {
             layout(location = 3) in vec4 a_colour;
             uniform mat4 u_viewProj;
             uniform vec3 u_camera;
-            out vec3 v_rel;
-            out vec3 v_world;
-            out vec3 v_normal;
-            out vec2 v_uv;
-            out vec4 v_colour;
+            centroid out vec3 v_rel;
+            centroid out vec3 v_world;
+            centroid out vec3 v_normal;
+            centroid out vec2 v_uv;
+            centroid out vec4 v_colour;
             void main() {
                 gl_Position = u_viewProj * vec4(a_pos, 1.0);
                 v_rel = a_pos;
@@ -33,11 +33,11 @@ final class SheetRenderer {
             """;
 
     private static final String FRAGMENT = WorldShaders.COMMON + """
-            in vec3 v_rel;
-            in vec3 v_world;
-            in vec3 v_normal;
-            in vec2 v_uv;
-            in vec4 v_colour;
+            centroid in vec3 v_rel;
+            centroid in vec3 v_world;
+            centroid in vec3 v_normal;
+            centroid in vec2 v_uv;
+            centroid in vec4 v_colour;
             uniform sampler2D u_picture;
             uniform float u_open;
             uniform vec2 u_bright; // at the least, and at the most

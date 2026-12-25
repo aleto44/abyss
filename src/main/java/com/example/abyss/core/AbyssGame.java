@@ -224,6 +224,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private List<String> debugText = List.of();
     private int framesToDebugText;
     private boolean vsync = true;
+    /** Frames yet in which the mouse doesn't turn the view. */
+    private int unmoved;
     private int hotbarIndex;
     /** When the player last could move, for the HUD's note that terrain is loading. */
     private long waitingSince = System.nanoTime();
@@ -635,6 +637,12 @@ public final class AbyssGame extends ApplicationAdapter {
             capture.useLife(life);
             capture.useFinds(hands.play.finds);
         }
+    }
+
+    /** The window fills the screen now, or no longer. The mouse is somewhere else in it for that, but nobody has moved it; and whether frames wait for the screen has been set anew. */
+    void windowChanged() {
+        unmoved = 5;
+        Gdx.graphics.setVSync(vsync);
     }
 
     @Override
@@ -1242,6 +1250,8 @@ public final class AbyssGame extends ApplicationAdapter {
         } else if (leaves != null && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             leaves.run();
             return;
+        } else if (captured && unmoved > 0) {
+            unmoved--;
         } else if (captured) {
             player.yaw += Gdx.input.getDeltaX() * MOUSE_SENSITIVITY;
             player.pitch = MathUtils.clamp(player.pitch - Gdx.input.getDeltaY() * MOUSE_SENSITIVITY, -89.5f, 89.5f);
@@ -1252,6 +1262,9 @@ public final class AbyssGame extends ApplicationAdapter {
         pointer();
         if (Gdx.input.isKeyJustPressed(Input.Keys.F3)) {
             showDebug = !showDebug;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F4)) {
+            sceneTarget.setSmooth(!sceneTarget.isSmooth());
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
             setThirdPerson(!thirdPerson);
@@ -1721,9 +1734,9 @@ public final class AbyssGame extends ApplicationAdapter {
                 s.totalGenerated(), s.totalMeshed()));
         lines.add(String.format("GPU chunks %d  %.1f MB   drawn %d of %d walked   draw calls %d   quads %,d",
                 r.gpuChunks(), r.gpuBytes() / 1048576.0, r.drawnChunks(), r.visitedChunks(), r.drawCalls(), r.drawnQuads()));
-        lines.add(String.format("Uploads pending %d (this frame %d)   cave culling %s   shadows (K) %s   bloom (B) %s   plants (P) %s",
+        lines.add(String.format("Uploads pending %d (this frame %d)   cave culling %s   shadows (K) %s   bloom (B) %s   smooth edges (F4) %s   plants (P) %s",
                 r.pendingUploads(), r.uploadsThisFrame(), r.caveCulling() ? "on" : "OFF",
-                renderer.isShadows() ? "on" : "OFF", sceneTarget.isBloom() ? "on" : "OFF",
+                renderer.isShadows() ? "on" : "OFF", sceneTarget.isBloom() ? "on" : "OFF", sceneTarget.isSmooth() ? "on" : "OFF",
                 renderer.isPlants() ? renderer.plantsDrawn() + " drawn" : "OFF"));
         lines.add(String.format("Models (M places one) %d placed, %d drawn",
                 renderer.models().size(), renderer.modelsDrawn()));
@@ -1758,7 +1771,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         lines.add("WASD move  Space jump/up  Ctrl crouch/down  Shift sprint  Space x2 roll  F shove  Hold right guard  Hold G throw  Wheel camera distance  Alt+wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
         lines.add("E take  Tab bag  Alt+wheel in hand  LMB strike  RMB use  G drop  T cover light  Z sleep  X look closely  R gifts  H hands or blocks (then LMB mine, RMB place)");
-        lines.add("L distant terrain  C cave culling  K shadows  B bloom  P plants  M model  V vsync  F3 overlay  Enter or / console  Esc release mouse");
+        lines.add("L distant terrain  C cave culling  K shadows  B bloom  F4 smooth edges  P plants  M model  V vsync  F11 full screen  F3 overlay  Enter or / console  Esc release mouse");
         return lines;
     }
 

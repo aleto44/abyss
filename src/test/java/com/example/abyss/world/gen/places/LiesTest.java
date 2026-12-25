@@ -3,6 +3,7 @@ package com.example.abyss.world.gen.places;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.places.Spot.Lie;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -15,6 +16,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The spots that places are built on: there are some of each sort, and there is ground where they say. */
+@Tag("slow")
 class LiesTest {
 
     @ParameterizedTest

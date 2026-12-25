@@ -1,8 +1,11 @@
 package com.example.abyss.life;
 
+import com.badlogic.gdx.utils.LongMap;
 import com.example.abyss.light.Lamp;
 import com.example.abyss.light.Lights;
 import com.example.abyss.world.World;
+import com.example.abyss.world.chunk.Chunk;
+import com.example.abyss.world.chunk.ChunkPos;
 import com.example.abyss.world.gen.island.Buildings;
 import com.example.abyss.world.gen.island.TownMap;
 import com.example.abyss.world.gen.island.TownMap.Flame;
@@ -33,6 +36,8 @@ final class TownLamps {
         final Lamp lamp;
         /** Hours it burns, two by two. */
         final double[] burns;
+        /** Whether it may have been taken away since somebody last looked. */
+        boolean unseen = true;
 
         One(Flame flame, Lamp lamp, double[] burns) {
             this.flame = flame;
@@ -45,6 +50,9 @@ final class TownLamps {
     private final Lights lights;
     private final List<One> all = new ArrayList<>();
     private final List<One> fires = new ArrayList<>();
+    /** The lamps in a chunk, and those that are to be looked at again: something came or changed where they are. */
+    private final LongMap<List<One>> byChunk = new LongMap<>();
+    private final List<One> unseen = new ArrayList<>();
     private double seen = Double.NaN;
 
     /**
@@ -67,22 +75,49 @@ final class TownLamps {
                 default -> {
                 }
             }
+            index(o);
         }
+        unseen.addAll(all);
         world.watch(new World.Watcher() {
             @Override
-            public void loaded(com.example.abyss.world.chunk.Chunk chunk) {
-                seen = Double.NaN;
+            public void loaded(Chunk chunk) {
+                look(chunk.pos());
             }
 
             @Override
             public void changed(int x, int y, int z) {
-                for (One o : all) {
-                    if (!o.lamp.isGone() && Math.abs(o.flame.x() - x - 0.5) < 9 && Math.abs(o.flame.z() - z - 0.5) < 9 && !stands(o.flame)) {
-                        lights.remove(o.lamp);
-                    }
-                }
+                look(ChunkPos.pack(x >> 5, y >> 5, z >> 5));
             }
         });
+    }
+
+    /** Notes which chunks its flame is in. */
+    private void index(One o) {
+        Flame f = o.flame;
+        for (int y = (int) Math.floor(f.y0()) >> 5; y <= (int) Math.floor(f.y1() - 0.01) >> 5; y++) {
+            for (int z = (int) Math.floor(f.z0()) >> 5; z <= (int) Math.floor(f.z1() - 0.01) >> 5; z++) {
+                for (int x = (int) Math.floor(f.x0()) >> 5; x <= (int) Math.floor(f.x1() - 0.01) >> 5; x++) {
+                    long pos = ChunkPos.pack(x, y, z);
+                    List<One> there = byChunk.get(pos);
+                    if (there == null) {
+                        byChunk.put(pos, there = new ArrayList<>());
+                    }
+                    there.add(o);
+                }
+            }
+        }
+    }
+
+    /** Has the lamps of a chunk looked at in the next frame: whether they still stand. */
+    private void look(long chunk) {
+        List<One> there = byChunk.get(chunk);
+        for (int i = 0; there != null && i < there.size(); i++) {
+            One o = there.get(i);
+            if (!o.unseen) {
+                o.unseen = true;
+                unseen.add(o);
+            }
+        }
     }
 
     /** Whether it hangs at one of the ropeway's stations. */
@@ -181,17 +216,19 @@ final class TownLamps {
 
     /** Lights and puts out what is due at an hour. */
     void at(double hour) {
+        for (One o : unseen) {
+            o.unseen = false;
+            if (!o.lamp.isGone() && !stands(o.flame)) {
+                lights.remove(o.lamp);
+            }
+        }
+        unseen.clear();
         if (Math.abs(hour - seen) < 0.004) {
             return;
         }
-        boolean looks = Double.isNaN(seen);
         seen = hour;
         for (One o : all) {
             if (o.lamp.isGone()) {
-                continue;
-            }
-            if (looks && !stands(o.flame)) {
-                lights.remove(o.lamp);
                 continue;
             }
             boolean on = false;

@@ -4,6 +4,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.example.abyss.core.AbyssGame;
 import com.example.abyss.core.Start;
+import com.example.abyss.core.Window;
 import com.example.abyss.debug.BusyComputer;
 import com.example.abyss.engine.FirstTurn;
 import com.example.abyss.engine.ReadAhead;
@@ -61,8 +62,9 @@ public final class Main {
                 String.valueOf(WorldConstants.WORKER_THREADS));
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Abyss");
-        int width = 1600;
-        int height = 900;
+        int width = Window.WIDE;
+        int height = Window.HIGH;
+        boolean sized = false;
         config.setBackBufferConfig(8, 8, 8, 8, 24, 0, 0);
         config.useVsync(true);
         config.setForegroundFPS(0);
@@ -145,6 +147,7 @@ public final class Main {
                 String[] parts = arg.substring("--size=".length()).toLowerCase().split("x");
                 width = Integer.parseInt(parts[0].trim());
                 height = Integer.parseInt(parts[1].trim());
+                sized = true;
             } else {
                 System.err.println("Unknown argument: " + arg);
             }
@@ -191,7 +194,11 @@ public final class Main {
         }
         if (captureDir == null) {
             FirstTurn.forThisThread();
-            new Lwjgl3Application(pose != null && worldName == null ? new AbyssGame(pose).at(home).atHour(hour) : new Start(home, worldName, party, pose, hour), config);
+            boolean looks = pose != null && worldName == null;
+            if (!looks && !sized && Window.filled(home)) {
+                config.setFullscreenMode(Lwjgl3ApplicationConfiguration.getDisplayMode());
+            }
+            new Lwjgl3Application(looks ? new AbyssGame(pose).at(home).atHour(hour) : new Start(home, worldName, party, pose, hour), config);
             return;
         }
         if (views == null && poseText != null) {

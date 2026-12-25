@@ -45,6 +45,8 @@ public final class Person {
     float head;
     float open = 1;
     int seen;
+    /** They are too far off to be drawn until {@link Life} has counted this far. */
+    double far;
     /** What was last heard of them, and how many times ({@link Din}). */
     long beat;
     /** The last bit of their way back into their day: how far off they still are, from 1 down. */

@@ -1,5 +1,6 @@
 package com.example.abyss.play;
 
+import com.badlogic.gdx.math.Vector3;
 import com.example.abyss.build.Cubes;
 import com.example.abyss.build.Shapes;
 import com.example.abyss.build.Work;
@@ -45,14 +46,13 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
-import org.junit.jupiter.api.parallel.Execution;
-import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -69,7 +69,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("slow")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-@Execution(ExecutionMode.SAME_THREAD)
 class TownTest {
 
     private static final long SEED = 7;
@@ -116,6 +115,43 @@ class TownTest {
         play.arrive(folk, SEED);
         town = play.town;
         town.standing().settle();
+    }
+
+    /** Who is too far off to be drawn isn't worked out for every picture; whoever has come near is there all the same, as if everybody were looked for each time. */
+    @Test
+    @Order(-3)
+    void nobodyIsMissedWhoHasComeNear() {
+        Building home = folk.map().headquarters();
+        // In over the town and out again on the other side while people go about, and now and then it is suddenly another hour.
+        int most = 0;
+        for (int i = 0; i < 1200; i++) {
+            most = Math.max(most, seen(new Vector3(home.x() - 480 + i * 0.8f, home.y() + 12, home.z() + 20), 10 * 3600 + i / 60.0 + i / 200 * 3600));
+        }
+        assertTrue(most > 100, "only " + most + " were ever near");
+        // From one place, so far from the square that people come into sight and go out of it on their ways.
+        int changes = 0;
+        for (int hour = 7; hour < 19; hour += 4) {
+            int before = -1;
+            for (int i = 0; i < 900; i++) {
+                int now = seen(new Vector3(home.x() - 210, home.y() + 30, home.z()), hour * 3600 + i / 10.0);
+                changes += before >= 0 && now != before ? 1 : 0;
+                before = now;
+            }
+        }
+        assertTrue(changes > 20, "only " + changes + " came or went");
+    }
+
+    /** How many figures are drawn, which has to be as many as when everybody is looked for. */
+    private int seen(Vector3 eye, double t) {
+        int there = drawn(eye, t);
+        drawn(new Vector3(eye.x + 50_000, eye.y, eye.z), t); // from there everybody has to be looked for again
+        assertEquals(drawn(eye, t), there, "from " + eye + " at " + t);
+        return there;
+    }
+
+    private int drawn(Vector3 eye, double t) {
+        life.frame(world, eye, new ArrayList<>(), t, t, 0, 0, -1000, 0);
+        return life.stage().batches().stream().mapToInt(b -> b.count).sum();
     }
 
     private void load() {

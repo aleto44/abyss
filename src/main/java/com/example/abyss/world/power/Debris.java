@@ -494,6 +494,11 @@ public final class Debris {
         return true;
     }
 
+    /** Whether rubble can come to rest in a block: in the open, and at the bottom of water, brine and lava. */
+    static boolean givesWay(int block) {
+        return block == VoxelType.AIR.id() || VoxelType.isWater(block) || block == VoxelType.BRINE.id() || block == VoxelType.LAVA.id();
+    }
+
     /** Turns a piece square and grows it to fill the block it lies in, then makes it that block. */
     private boolean settle(Piece p, float dt) {
         int bx = (int) Math.floor(p.x);

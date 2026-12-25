@@ -5,6 +5,7 @@ import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.TownMap;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The town's day and night: who works when, and that everybody else gets to sleep. */
+@Tag("slow") // all of it is in gather(), so no test looks slow by itself
 class NightsTest {
 
     private static final TownMap MAP = TownMap.of(42);

@@ -31,7 +31,9 @@ final class Ambience {
     /** The eruption starts down here. */
     private static final float VENTS = Layer.THE_BOILER.getYEnd() + 300;
 
-    private final float[] beds = new float[Sound.values().length];
+    private static final Sound[] SOUNDS = Sound.values();
+
+    private final float[] beds = new float[SOUNDS.length];
     private final float[] wind = new float[3];
     private final double[] spot = new double[3];
     private final List<Waterfalls.Sheet> sheets;
@@ -98,7 +100,7 @@ final class Ambience {
         for (int i = 0; i < beds.length; i++) {
             if (beds[i] > 0) {
                 // At night whatever sang by day is still, and what is left of it is lower.
-                mixer.hold(Sound.values()[i], beds[i] * (BED_IN_CAVE + (1 - BED_IN_CAVE) * open) * (1 - 0.5f * night) * (1 - 0.8f * dread), 1 - 0.12f * night);
+                mixer.hold(SOUNDS[i], beds[i] * (BED_IN_CAVE + (1 - BED_IN_CAVE) * open) * (1 - 0.5f * night) * (1 - 0.8f * dread), 1 - 0.12f * night);
             }
         }
         // In the sea's dome and further down there is no telling night from day by the ear.
