@@ -27,6 +27,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`balance.md`](game/balance.md) | Tuning prices, how many artifacts there are, how rare and where: the simulator in `balance/`, the goals, and what it says |
 | | [`bases.md`](game/bases.md) | What a base is for, and building one by stretching a frame over the rock and filling it |
 | | [`inventory_and_ui.md`](game/inventory_and_ui.md) | The shelf of worlds the game opens with, the relic bag and its slots, what is worn and hooked on, diegetic UI |
+| `docs/` | [`media_collections.md`](media_collections.md) | When pictures and clips were last gathered from the sessions, and up to what time |
 | `engine/` | [`architecture.md`](engine/architecture.md) | How the engine works: frame, packages, data formats, streaming, rendering, distant terrain, player, rules |
 | | [`world_generation.md`](engine/world_generation.md) | The generators: one per layer, what each builds, writing a new one |
 | | [`water.md`](engine/water.md) | Sea, still water, brine and falling water, the pit's waterfalls, and the plan for water that moves |
