@@ -58,7 +58,7 @@ final class Pockets {
             }
             case "reaper" -> put(b, item(Kind.SICKLE, who));
             case "scribe", "market clerk", "harbour clerk", "lift keeper" -> put(b, item(Kind.QUILL, who));
-            case "servant", "finds sorter", "weigher" -> put(b, r.nextInt(3) == 0 ? item(Kind.FIND, who) : null);
+            case "servant", "finds sorter", "weigher" -> put(b, r.nextInt(3) == 0 ? item(Kind.trinket(r.nextInt(64)), who) : null);
             case "innkeeper" -> put(b, item(Kind.BOTTLE, who));
             case "goatherd" -> put(b, item(Kind.CHEESE, who));
             default -> {
@@ -71,7 +71,7 @@ final class Pockets {
             put(b, item(Kind.DRESSING, who));
             put(b, item(delver > 1 ? Kind.COIL : Kind.LAMP, who));
             for (int k = r.nextInt(1 + delver); k >= 0; k--) {
-                put(b, item(Kind.FIND, who));
+                put(b, item(Kind.trinket(r.nextInt(64)), who));
             }
             // What they haven't sold yet: the deeper they go, the likelier it is something.
             if (r.nextInt(8) < delver) {

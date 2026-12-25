@@ -87,6 +87,11 @@ public interface Quarry {
     /** They have one before them; or see it do what it does. */
     void meets(Creature c, boolean does);
 
+    /** Whether whatever looks at them sees one of its own. */
+    default boolean disguised() {
+        return false;
+    }
+
     /** Something is said, as they would say it to themselves. */
     void notes(String words);
 }

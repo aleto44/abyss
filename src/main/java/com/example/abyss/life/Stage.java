@@ -12,7 +12,7 @@ import java.util.Map;
 public final class Stage {
 
     /** The most colours a figure may have. */
-    public static final int COLOURS = 64;
+    public static final int COLOURS = 128;
     /** Floats of a joint's matrix: three rows of four. */
     public static final int JOINT_FLOATS = 12;
 

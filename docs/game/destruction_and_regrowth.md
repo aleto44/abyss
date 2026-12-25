@@ -24,7 +24,7 @@ depends on what you hold:
 simply be walked, because:
 
 - **Shortcuts don't last.** A route you blast or dig is reclaimed (below) unless you keep it up. An
-  established route is one you maintain. One artifact is to be the exception: what The Last Word burns away
+  established route is one you maintain. One artifact is the exception: what The Last Word burns away
   never grows back ([`artifacts.md`](artifacts.md#the-last-word)).
 - **Rock gets harder with depth,** so cutting through deep layers needs deep finds.
 - **It costs something.** Augments cost the body, utility artifacts use up a charge (the details belong to the
@@ -100,8 +100,16 @@ How it works, its first-guess speeds and the full list of what is missing:
   layer, catching up when a place loads again.
 - What each layer does: limpets and scouring, heaving, splitting, grafting, the Source's rewriting,
   huts filling up inside, and things left lying being buried.
-- The five powers, with rubble that obeys the layer, from the console (`/power`). They aren't artifacts yet
-  and cost nothing, and hand tools still dig anything.
+- The five powers, with rubble that obeys the layer, from the console (`/power`). They cost nothing, and hand tools still dig anything.
+- **What artifacts do to it** (2026-12-25, [`fighting.md`](fighting.md#offensive-artifacts)), each with a scar of its own:
+  - **The Thin Edge** leaves a slit a quarter of a block wide, as deep as the blade is long. If only a last thin rest is left behind it, that tears. Lying bare it goes down through whatever is under it and leaves a hole like a
+    keyhole, down to the core.
+  - **What is cut loose comes down in one piece** (`world/power/Fell`): a tree goes over the way the blade went, with all its leaves, faster and faster; a block out of a wall drops. Where it comes to lie it is part of the world
+    again, turned as it lies, and what broke off is rubble. Whoever is under it is hurt by its weight.
+  - **Small Moon, Far Fist, Patient Hammer, Downstroke, Ram Brow and Boulder** break holes with ragged edges, the bigger the harder they hit. The Downstroke's is where its head lands.
+  - **First Light** cuts nothing, and sets nothing on fire.
+  - **The Last Word** burns a round tunnel through everything but the core, for good. Nothing grows over it, ever, and it shows from afar.
+- **A rope or a door is in two as well.** What was built comes down in pieces, a cut rope is two short ones, and a chest that is cut open spills what was in it.
 - The Throat's few real caves.
 
 Not built: creatures' reactions and noise, notes on failed shelters in the knowledge book, the tide's part in Oceania,
@@ -111,5 +119,5 @@ and artifacts from the Source. Co-op: [`multiplayer.md`](multiplayer.md).
 
 - The speeds, to be tuned in play against a trip of about an hour.
 - Each creature's reaction to destruction (ecology workshop).
-- The costs of destructive artifacts (artifacts workshop).
+- Whether hand tools should go on digging anything, now that there are artifacts for it.
 - Whether anything besides the core is indestructible.

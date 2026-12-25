@@ -41,8 +41,11 @@ public final class Place {
     public record Loose(Role role, double x, double y, double z, float yaw, long hash) {
     }
 
-    /** What moves in it: the disc of stone that the breath shuts, the float whose hammer the tide lifts to a bell, a bell, and the handle by which one is rung. */
-    public enum Works {WIND_DOOR, TIDE_HAMMER, BELL, PULL}
+    /**
+     * What moves in it: the disc of stone that the breath shuts, the float whose hammer the tide lifts to a bell, a bell, and the handle by which one is rung. And
+     * what one goes through to be somewhere else ({@link Elsewhere}): the hide in the old hut's doorway, and the top of a deep puddle, whose size is its number.
+     */
+    public enum Works {WIND_DOOR, TIDE_HAMMER, BELL, PULL, HIDE, DEEP}
 
     /**
      * @param x    where it turns, hangs or is taken hold of

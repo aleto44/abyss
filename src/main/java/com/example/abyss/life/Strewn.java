@@ -232,6 +232,9 @@ public final class Strewn {
 
     // ------------------------------------------------------------------ time
 
+    /** How fast time goes by for a limb that flies. */
+    public Pace pace = Pace.EVEN;
+
     public void tick(World world, float dt) {
         t += dt;
         for (Drop d : drops) {
@@ -253,7 +256,7 @@ public final class Strewn {
         }
         drops.removeIf(d -> d.left <= 0);
         for (Piece p : pieces) {
-            falls(world, p, dt);
+            falls(world, p, dt * pace.at(p, p.x, p.y, p.z, 0));
         }
         pieces.removeIf(p -> t - p.since > LIES);
     }

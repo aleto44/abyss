@@ -22,7 +22,6 @@ final class Bits {
     static final int[] DUST = {0x9a8a72, 0x8a7b66, 0xa89a80};
     static final int[] SPARK = {Sculpt.glow(0xffd98a, 1), Sculpt.glow(0xffb04a, 1), Sculpt.glow(0xfff0c0, 1)};
     static final int[] THORN = {0x5c3b25, 0x6b8c3b, 0xcbb78f};
-    static final int[] STORM = {Sculpt.glow(0xbfe4ff, 1), Sculpt.glow(0x9cc9e6, 0.8f), 0x6d7f8c};
     private static final int[] SHINE = {Sculpt.glow(0xd8f0a0, 1)};
 
     private static final class Bit {

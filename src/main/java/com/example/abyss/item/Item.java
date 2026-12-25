@@ -9,8 +9,9 @@ import java.io.IOException;
  *
  * @param count how many are in the stack ({@link Kind#stack}), or in the heap ({@link Kind#heaps}), or how many halves of a door; else 1
  * @param owner whose it is by the town's reckoning: a role, "the town", or "" for nobody's, which is also what you came by honestly
- * @param blood who gave a blood relic their blood, one after another; "" for nobody, as for every other thing
+ * @param blood who gave a blood relic their blood, one after another; "" for nobody, as for every other thing but those that {@link Kind#keeps keep} something
  * @param marks how many blows are to be seen on armor, a byte for each of its four places; they stay for good and are only looks. 0 for none, as for every other thing
+ *              but those that keep something, whose number it is
  */
 public record Item(Kind kind, int count, String owner, String blood, int marks) {
 
@@ -58,6 +59,15 @@ public record Item(Kind kind, int count, String owner, String blood, int marks) 
         return new Item(kind, count, owner, blood, marks & ~(255 << 8 * place) | now << 8 * place);
     }
 
+    /** The same, with another number, or other words, to remember ({@link Kind#keeps}). */
+    public Item keeping(int number) {
+        return number == marks ? this : new Item(kind, count, owner, blood, number);
+    }
+
+    public Item keeping(String words) {
+        return new Item(kind, count, owner, words, marks);
+    }
+
     /** So many of it. */
     public Item times(int n) {
         return n == count ? this : new Item(kind, n, owner, blood, marks);
@@ -92,10 +102,10 @@ public record Item(Kind kind, int count, String owner, String blood, int marks) 
         out.writeUTF(kind.name());
         out.writeInt(count);
         out.writeUTF(owner);
-        if (kind == Kind.BLOOD_RELIC) { // no other kind has any, and older saves have none of this kind
+        if (kind == Kind.BLOOD_RELIC || kind.keeps()) { // no other kind has any, and older saves have none of these kinds
             out.writeUTF(blood);
         }
-        if (kind.armor()) { // the same
+        if (kind.armor() || kind.keeps()) { // the same
             out.writeInt(marks);
         }
     }
@@ -105,8 +115,8 @@ public record Item(Kind kind, int count, String owner, String blood, int marks) 
         Kind kind = Kind.named(in.readUTF());
         int count = in.readInt();
         String owner = in.readUTF();
-        String blood = kind == Kind.BLOOD_RELIC ? in.readUTF() : "";
-        int marks = kind != null && kind.armor() ? in.readInt() : 0;
+        String blood = kind != null && (kind == Kind.BLOOD_RELIC || kind.keeps()) ? in.readUTF() : "";
+        int marks = kind != null && (kind.armor() || kind.keeps()) ? in.readInt() : 0;
         return kind == null ? null : new Item(kind, count, owner, blood, marks);
     }
 }

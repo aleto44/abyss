@@ -15,7 +15,15 @@ public final class Cut {
         /** It goes in. */ POINT,
         /** It goes in, with weight behind it. */ PICK,
         /** It breaks. */ WEIGHT,
-        /** It hurts, and that is all. */ BLUNT;
+        /** It hurts, and that is all. */ BLUNT,
+        /** It has no thickness: it goes through whatever is there as if that were air. */ KEEN,
+        /** It is light, and burns: through everything as well, and nothing bleeds after it. */ BURN,
+        /** It goes in, and finds the joint in what is hard: that is open then. */ JOINT;
+
+        /** Whether nothing stops it, neither what is worn nor what is held up. */
+        public boolean through() {
+            return this == KEEN || this == BURN;
+        }
 
         /** Whether whoever it hits bleeds. */
         public boolean opens() {
@@ -62,6 +70,11 @@ public final class Cut {
     public boolean broke;
     public boolean felled;
     public boolean stuck;
+    /** How many times as hard it is as a blow like that would be: for what gathers its blows, or falls from high up. */
+    public float more = 1;
+    /** Whether teeth took a piece out of them, or took off and swallowed what they closed on; and how big a piece, in blocks to each side. */
+    public boolean bitten;
+    public float chunk;
     /** Whether they hadn't noticed whoever did it: it goes far deeper. */
     public boolean unseen;
     /** Whether it flew there, and wasn't in anybody's hand any more. */
@@ -70,8 +83,14 @@ public final class Cut {
     public com.example.abyss.item.Item thrown;
 
     public Cut(Kind with, boolean heavy, boolean stab, float force, float[] moves, float[] looks, double x, double y, double z, Touch.Spot spot, Strewn strewn) {
+        this(with, Weapon.of(with), heavy, stab, force, moves, looks, x, y, z, spot, strewn);
+    }
+
+    /** With one of the weapons a kind can be: what it eats makes some of them bigger. */
+    public Cut(Kind with, Weapon weapon, boolean heavy, boolean stab, float force, float[] moves, float[] looks, double x, double y, double z, Touch.Spot spot,
+               Strewn strewn) {
         this.with = with;
-        weapon = Weapon.of(with);
+        this.weapon = weapon;
         way = weapon.way(stab);
         this.heavy = heavy;
         this.stab = stab;
@@ -97,14 +116,33 @@ public final class Cut {
         return answer;
     }
 
+    /** How big a piece teeth take out of something made of that, in blocks to each side; 0 if they don't: small ones don't get through what is hard, and big ones do. */
+    public float chunk(Hide in) {
+        float much = weapon.bites();
+        if (much == 0 || weapon == Weapon.GLUTTON || stab || flew || glanced) { // before its first meals it only leaves the marks of its teeth
+            return 0;
+        }
+        boolean fat = weapon.swallows();
+        boolean huge = weapon == Weapon.GLUTTON_HUGE;
+        return much * (heavy ? 1 : 0.72f) * switch (in) {
+            case FLESH, FUR, FEATHERS -> 1;
+            case THICK -> 0.92f;
+            case QUILT -> fat ? 0.85f : 0;
+            case BOILED, HORN -> fat ? 0.7f : 0;
+            case SHELL -> huge ? 0.8f : 0;
+            case PLATE -> huge && heavy ? 0.7f : 0;
+            case CLOTH -> 0;
+        };
+    }
+
     /** Whether what flew there stays in it. */
     public boolean stays(Hide in) {
-        return thrown != null && in.holds() && way.opens() && !glanced && !severed;
+        return thrown != null && thrown.kind() != Kind.NAIL && in.holds() && way.opens() && !glanced && !severed;
     }
 
     /** Whether it goes under the skin there. */
     public boolean opens() {
-        return way.opens() && !glanced && (met == null || met.opened(answer.trace()));
+        return way.opens() && way != Way.BURN && !glanced && (met == null || met.opened(answer.trace()));
     }
 
     /** How bad a limb is after it that was so bad before: 1 for hurt, 2 for no use any more. */
@@ -113,21 +151,21 @@ public final class Cut {
             return had;
         }
         int more = way == Way.BLUNT ? heavy ? 1 : had == 0 && force > 0.5f ? 1 : 0 : (heavy || unseen) && answer.felt() > 0.5f ? 2 : 1;
-        int to = Math.min(2, had + more);
+        int to = way.through() ? 2 : Math.min(2, had + more);
         broke = to == 2 && had < 2 && way.breaks();
         return to;
     }
 
     /** Whether it takes somebody of a weight (1 for a person) off their feet, hit in the legs or anywhere else. */
     public boolean fells(boolean legs, float weight) {
-        if (!heavy || flew || answer.felt() < 0.1f && !way.breaks()) {
+        if (way.through() || !heavy && more < 2 || flew && more < 1.5f || answer.felt() < 0.1f && !way.breaks()) {
             return false;
         }
         // A staff or a haft swept under them, a sickle that pulls, or so much weight that nobody stands it.
         float much = weapon == Weapon.SICKLE ? legs ? 1.4f : 0
                 : way == Way.BLUNT ? legs ? weapon.grip.both() ? 1.7f : 0.8f : weapon.grip.both() && !stab ? 1.2f : 0.7f
                 : way == Way.WEIGHT ? legs ? 1.6f : 1.15f : 0;
-        return much * force > weight;
+        return much * force * more > weight;
     }
 
     /** The way it pushes them: on ahead for a stab, and mostly along with the blade for a cut. Level. */
@@ -141,7 +179,7 @@ public final class Cut {
 
     /** Whether it can take something off at all. */
     private boolean hews() {
-        return !stab && force > 0.7f && (way == Way.AXE || weapon == Weapon.SWORD || weapon == Weapon.CLEAVER);
+        return !stab && way.through() || !stab && force > 0.7f && (way == Way.AXE || weapon == Weapon.SWORD || weapon == Weapon.CLEAVER);
     }
 
     /**
@@ -152,13 +190,13 @@ public final class Cut {
      * @param dead whether nobody pulls it away any more: hacked at long enough everything comes off
      */
     public boolean severs(int had, boolean thin, boolean dead) {
-        return hews() && !flew && (heavy || way == Way.AXE ? had > 0 || thin || dead : dead && had > 0);
+        return weapon == Weapon.GLUTTON_HUGE && heavy && !stab && !flew || way.through() && !stab && (way == Way.KEEN || heavy || had > 0 || thin || dead) || hews() && !flew && (heavy || way == Way.AXE ? had > 0 || thin || dead : dead && had > 0);
     }
 
     /** How hard it is, against a quick one. */
     public float harder() {
         // What is heavy does more from above, where it falls by itself.
         float falls = weapon.lug > 0.3f && !stab && !flew ? 1 - 0.15f * my : 1;
-        return (heavy ? 1.9f : 1) * force * falls * (unseen ? weapon.kind == Kind.KNIFE || stab ? 3.2f : 2.4f : 1);
+        return more * (heavy ? 1.9f : 1) * force * falls * (unseen ? weapon.kind == Kind.KNIFE || stab ? 3.2f : 2.4f : 1);
     }
 }

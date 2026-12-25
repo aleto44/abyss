@@ -42,8 +42,7 @@ final class Prey implements Quarry, Keeper {
 
     private final Play play;
     final Pit pit;
-    /** Whether thunder is in the jar, and the world's age until when their steps can't be heard, and they can't be smelt. */
-    boolean thunder;
+    /** The world's age until when their steps can't be heard, and they can't be smelt. */
     private double softUntil = -1;
     private double unsmeltUntil = -1;
     /** How much of their light is left with wings before it. */
@@ -101,9 +100,6 @@ final class Prey implements Quarry, Keeper {
             open.clear();
         }
         pit.tick(dt, play.air.now(), age);
-        if (p.y < Layer.CLOUD_FLOOR.getYEnd() && pit.erupts()) {
-            swallows();
-        }
     }
 
     // ------------------------------------------------------------------ what they do
@@ -116,20 +112,6 @@ final class Prey implements Quarry, Keeper {
                 float fast = i.kind() == Kind.SKIPSTONE ? 17 : i.kind() == Kind.QUICKTHORN ? 11 : 9;
                 pit.thrown(play.throwing(i, fast), this);
                 play.knows(i.kind());
-            }
-            case SWALLOWED_THUNDER -> {
-                if (!thunder) {
-                    play.say(play.own.knows(i.kind()) ? "Empty. It wants something loud." : "You hold it to your ear. It is so still in there that it hurts.");
-                    return true;
-                }
-                thunder = false;
-                play.knows(i.kind());
-                pit.thunder(x, y, z, dx, dy, dz);
-                play.startles(x, y, z, 90);
-                // It pushes both ways.
-                play.player.vx -= dx * 7;
-                play.player.vz -= dz * 7;
-                play.player.vy += Math.max(0, -dy * 9);
             }
             case STUMP_FEATHER -> {
                 play.own.use();
@@ -148,27 +130,14 @@ final class Prey implements Quarry, Keeper {
         return true;
     }
 
-    /** Something went off: it may be swallowed. */
+    /** Nobody can smell them until then, by the world's age: rain has washed it off, or a skin hides it. */
+    void unsmelt(double until) {
+        unsmeltUntil = until;
+    }
+
+    /** Something went off. */
     void blast(double x, double y, double z, double radius) {
         pit.blast(x, y, z, (float) radius);
-        if (swallows(x, y, z)) {
-            swallows();
-        }
-    }
-
-    /** Whether what goes off somewhere is swallowed. */
-    boolean swallows(double x, double y, double z) {
-        return !thunder && away(x, y, z) < Numbers.THUNDER_HEARS && play.glow.has(Kind.SWALLOWED_THUNDER) && !play.down();
-    }
-
-    /** It is loud enough where they are to fill the jar, if they have it out. */
-    void swallows() {
-        if (!thunder && play.glow.has(Kind.SWALLOWED_THUNDER) && !play.down()) {
-            thunder = true;
-            play.knows(Kind.SWALLOWED_THUNDER);
-            play.heard(Sound.THUNDER_IN, play.player.x, play.player.y + 1, play.player.z, 1, 1);
-            play.say("It has swallowed all of that. It hums.");
-        }
     }
 
     private double away(double x, double y, double z) {
@@ -236,6 +205,11 @@ final class Prey implements Quarry, Keeper {
     }
 
     @Override
+    public boolean disguised() {
+        return play.arts.handy.disguised();
+    }
+
+    @Override
     public boolean hidden() {
         return play.hidden();
     }
@@ -259,7 +233,7 @@ final class Prey implements Quarry, Keeper {
     public boolean covered() {
         Item hand = play.own.hand;
         Item head = play.own.clothed(Kind.Part.HEAD);
-        return hand != null && hand.kind().high >= 4 || head != null && head.kind() == Kind.WIDE_HAT;
+        return play.arts.handy.covered() || hand != null && hand.kind().high >= 4 || head != null && head.kind() == Kind.WIDE_HAT;
     }
 
     @Override
@@ -278,6 +252,12 @@ final class Prey implements Quarry, Keeper {
         Player p = play.player;
         if (!there() || p.untouchable()) {
             return 0;
+        }
+        play.grown.touched(fromX, fromZ);
+        play.arts.hurtFrom(fromX, p.y, fromZ);
+        if (play.grown.stone()) {
+            play.grown.rings(fromX, fromZ, a.big());
+            return a.big() ? 0.35f : 0.12f; // it has run into a rock
         }
         double dx = p.x - fromX;
         double dz = p.z - fromZ;
@@ -430,7 +410,7 @@ final class Prey implements Quarry, Keeper {
 
     void write(DataOutput out) throws IOException {
         out.writeByte(1);
-        out.writeBoolean(thunder);
+        out.writeBoolean(false); // there was a jar that swallowed blasts, and whether it was full stood here
         out.writeDouble(softUntil);
         out.writeDouble(unsmeltUntil);
         pit.write(out);
@@ -440,7 +420,7 @@ final class Prey implements Quarry, Keeper {
         if (in.readByte() != 1) {
             throw new IOException("Creatures of a newer kind");
         }
-        thunder = in.readBoolean();
+        in.readBoolean();
         softUntil = in.readDouble();
         unsmeltUntil = in.readDouble();
         pit.read(in);

@@ -19,6 +19,8 @@ public final class Work {
     public enum Sort {
         BEAM("Beam"), PLANKS("Planks"), WOVEN("Woven branches"), STONES("Stones"), DOOR("Door"), WINDOW("Window"), LADDER("Ladder"),
         LIFT("Lift"), CHEST("Chest"), SHELF("Shelf"), LAMP("Lamp"), BANNER("Banner"),
+        /** An artifact unfolded it ({@link Stair}): never built. */
+        STAIR("Folding Stair"),
         /** What the layer grew over something: never built. */
         GROWTH("Overgrown");
 

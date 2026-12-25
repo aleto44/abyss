@@ -53,6 +53,13 @@ public final class Figure {
         }
     }
 
+    /** A figure like another, with other cubes. */
+    Figure(Figure like, int[] colours, Mesh[] meshes) {
+        pivots = like.pivots;
+        this.colours = colours;
+        System.arraycopy(meshes, 0, this.meshes, 0, LODS);
+    }
+
     public int joints() {
         return pivots.length;
     }
@@ -122,6 +129,9 @@ public final class Figure {
             Grid g = pieces[j].grid;
             int[] quads = pieces[j].quads;
             int[] slot = pieces[j].colours.stream().mapToInt(rgb -> slots.computeIfAbsent(rgb, k -> {
+                if (palette.size() == Stage.COLOURS) {
+                    return nearest(palette, k); // somebody with everything grown into them: as good as the same
+                }
                 palette.add(k);
                 return palette.size() - 1;
             })).toArray();
@@ -137,6 +147,23 @@ public final class Figure {
             }
         }
         return new Mesh(out, low[0] * c, low[1] * c, low[2] * c, c);
+    }
+
+    private static int nearest(List<Integer> palette, int rgb) {
+        int best = 0;
+        int least = Integer.MAX_VALUE;
+        for (int i = 0; i < palette.size(); i++) {
+            int off = 0;
+            for (int c = 0; c <= 24; c += 8) {
+                int d = (palette.get(i) >>> c & 255) - (rgb >>> c & 255);
+                off += d * d;
+            }
+            if (off < least) {
+                least = off;
+                best = i;
+            }
+        }
+        return best;
     }
 
     private static Piece piece(Sculpt s, int joint, float c) {

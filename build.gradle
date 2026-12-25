@@ -47,6 +47,13 @@ application {
     applicationDefaultJvmArgs += (1..4).collect { "-XX:JavaPriority${it}_To_OSPriority=0".toString() }
 }
 
+// The start script for Windows names the folder of the jars instead of each of them: in a folder deep down, a worktree's say, that line got too long for cmd.
+tasks.named('startScripts') {
+    doLast {
+        windowsScript.text = windowsScript.text.replaceAll(/set CLASSPATH=.*/, java.util.regex.Matcher.quoteReplacement('set CLASSPATH=%APP_HOME%\\lib\\*'))
+    }
+}
+
 // Headless engine benchmark: ./gradlew bench [-Players=mycelium,oceania]
 tasks.register('bench', JavaExec) {
     group = 'verification'
@@ -220,6 +227,17 @@ tasks.register('places', JavaExec) {
     jvmArgs = ['-Xms1g', '-Xmx4g', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=4', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
     def outDir = layout.buildDirectory.dir('places').get().asFile
     args = ["--out=${outDir}"] + ['seeds', 'only', 'most'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
+}
+
+// Pictures of things and of what grows into people, without a window: ./gradlew models -Ponly=THIN_EDGE,+STING=0.5@SWORD,eyes:+SPINNERET
+// To build/models/models.png, a row a word (ModelSheet says what the words mean).
+tasks.register('models', JavaExec) {
+    group = 'verification'
+    description = 'Draws models of things and augments to build/models/models.png (CPU only).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.life.ModelSheet'
+    jvmArgs = ['-Xmx2g', '-Djava.awt.headless=true', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    args = [layout.buildDirectory.file('models/models.png').get().asFile.path] + (project.findProperty('only') ?: 'SWORD').toString().tokenize(',')
 }
 
 // What near blocks show that distant terrain doesn't: ./gradlew distant [-Pseed=N] [-Ponly=word in a spot's name]

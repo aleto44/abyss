@@ -138,6 +138,7 @@ final class WildScenes implements Scenes {
 
     @Override
     public View play(View v) {
+        play.own.shed(); // or what grew into them in a picture before stings whoever comes
         String how = how(v);
         double g = Footing.ground(world, home.x(), home.y(), home.z(), 9, 22);
         double y = Double.isNaN(g) ? home.y() : g;

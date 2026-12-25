@@ -53,11 +53,11 @@ public final class Numbers {
     /** What one is worth, in coins. */
     public static int worth(Kind k) {
         if (k.artifact()) {
-            return ARTIFACT[k.rarity.ordinal()];
+            return ARTIFACT[k.rarity.ordinal()] / (k == Kind.HALF_DOOR ? 2 : 1); // each half of it
         }
         return switch (k) {
             case COINS -> 1;
-            case FIND -> 14;
+            case FIND, WARM_SPOON, DOWNHILL_MARBLE, WET_MATCH, LOYAL_COIN, DRY_SOCK, FRIENDS_WHISTLE -> 14;
             case TRAY -> 90;
             case CURTAIN_PELT -> 65;
             case STUMP_FEATHER -> 12;
@@ -118,7 +118,7 @@ public final class Numbers {
 
     /** What the leader adds for something he has never had. The same whether it is known or not, since it goes to everybody. */
     public static int newToHim(Item i) {
-        return i.kind().artifact() ? (int) Math.round(worth(i.kind()) * NEW_TO_HIM) : 0;
+        return i.kind().artifact() ? (int) Math.round(ARTIFACT[i.kind().rarity.ordinal()] * NEW_TO_HIM) : 0;
     }
 
     /** What the leader gives for something from the abyss. */
@@ -211,11 +211,7 @@ public final class Numbers {
     /** For how long one is fought over, from how far off, and how much harder than otherwise each hits then. */
     public static final float BONE_LASTS = 24;
     public static final double BONE_FAR = 15;
-    /** How far thunder throws, and how long whoever it met can't find their feet. */
-    public static final double THUNDER_FAR = 15;
-    public static final float THUNDER_DAZES = 3.5f;
-    /** From how far off it swallows a blast, and what quills give back of a blow, grown in. */
-    public static final double THUNDER_HEARS = 40;
+    /** What quills give back of a blow, grown in. */
     public static final float QUILLS_HARM = 30;
     /** Seconds that feathers under the boots and a skin's nothing last. */
     public static final float FEATHERS_LAST = 600;
@@ -265,6 +261,8 @@ public final class Numbers {
     public static final float STEP = 24;
     /** Steps that the middle of a blast is to somebody standing in it. */
     public static final float BLAST = 4;
+    /** How many seconds a Slow Candle burns before it is all gone. */
+    public static final int CANDLE_LASTS = 1200;
     /** How fast falling rock has to be to hurt, in blocks per second, and how fast it is a step. */
     public static final float RUBBLE_FROM = 6;
     public static final float RUBBLE_STEP = 17;
@@ -356,12 +354,15 @@ public final class Numbers {
     /** What one blow takes off someone's health. */
     public static float harm(Kind k) {
         return k == null ? BARE_HANDS : switch (k) {
-            case SWORD -> 34;
-            case AXE, CLEAVER, SPEAR -> 30;
-            case PICK, JOINT_PICK, SICKLE -> 26;
-            case KNIFE -> 24;
+            case DOWNSTROKE -> 46;
+            case FIRST_LIGHT -> 38;
+            case SWORD, THIN_EDGE, STANDING_CUT, BACKBONE, MANTIS_ARMS -> 34;
+            case AXE, CLEAVER, SPEAR, GIVE_AND_TAKE, SMALL_MOON, FAR_FIST, RAM_BROW -> 30;
+            case PICK, JOINT_PICK, SICKLE, GLUTTON, CRESCENT, STING -> 26;
+            case KNIFE, PATIENT_HAMMER -> 24;
             case HAMMER, NAIL, FLAIL -> 22;
-            case STAFF, SAW, HOE, BREATH_ANCHOR, PADDLE -> 17;
+            case HOUND_KNIVES -> 20;
+            case STAFF, SAW, HOE, BREATH_ANCHOR, PADDLE, HEARTWOOD, GRUDGE, LAST_WORD, UMBRELLA -> 17;
             default -> BARE_HANDS + Math.min(6, k.slots() * 0.3f);
         };
     }
@@ -375,9 +376,10 @@ public final class Numbers {
     /** How fast something leaves the hand of somebody who throws it with all they have, in blocks a second. */
     public static float thrown(Kind k) {
         return switch (k) {
-            case SPEAR -> 21;
-            case KNIFE, ARROW, NAIL -> 19;
-            case AXE, SICKLE, CLEAVER, HAMMER -> 16;
+            case SPEAR, CRESCENT -> 21;
+            case GIVE_AND_TAKE -> 26;
+            case KNIFE, ARROW, NAIL, HOUND_KNIVES, THIN_EDGE -> 19;
+            case AXE, SICKLE, CLEAVER, HAMMER, GLUTTON, GRUDGE -> 16;
             case STONE -> 23; // a small one
             default -> Math.max(7, 17 - k.slots() * 0.5f);
         };

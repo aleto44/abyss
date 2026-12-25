@@ -14,7 +14,7 @@ Phases in dependency order: each builds on the one before. The game it builds to
 | Design workshops | Settled: destruction and regrowth, characters and models, what death takes and how you come back ([`modes_and_death.md`](modes_and_death.md)), the bag ([`inventory_and_ui.md`](inventory_and_ui.md)), no eating or drinking, bases ([`bases.md`](bases.md)), money and trade ([`economy.md`](economy.md)), pace ([`concept.md`](concept.md#how-long-things-take)), the knowledge book ([`knowledge.md`](knowledge.md)). Started: artifacts, ecology, the town. Not started: the bottom |
 | 3 Inventory | Started: the bag as a grid of slots, hooks, clothes, things that lie about and are carried, chests and tables. The helmet and the bag are the first gift ([`first_minutes.md`](first_minutes.md)). Left: clothes and tools the design has added since. Bases: built ([`bases.md`](bases.md#built)), waiting to be tried by hand |
 | 4 The village | Started: talking, trading out of the town's real piles, the leader on his throne and what is behind the curtain, selling to him, the hall's store and savings, the smuggler, their trust and their contact ([`economy.md`](economy.md#built)). Left: prices tuned by playing |
-| 7 Artifacts | Started: all kept artifacts can be found, carried, sold and seen on the body, five for a fight among them; all but the Early Map do what they say |
+| 7 Artifacts | Started: everything kept in the workshop is built, utility artifacts, augments, weapons and small finds; it can be found, carried, sold and seen on the body, and does what it says. Left: how often and how deep, by playing |
 | The town's answer | Built: health and fighting, theft and witnesses, guards, a town that gives in to the far too strong, buildings put back by hand ([`town.md`](town.md#crossing-the-town)) |
 | 5 Death | Started: injuries by part of the body, heat and air, the body left behind, the town's relic and choosing where to wake. Portable relics root and are woken at. Normal and Hard, chosen when a world is made. The game begins in the delvers' house, with a helmet put on you ([`first_minutes.md`](first_minutes.md)). Left: a relic shared by a group, the layer growing over a body |
 | 6 The knowledge book | Started: the book with its drawings, pages and notes, the layers' creatures, what goes into it when, and the master ledger in the delvers' house ([`knowledge.md`](knowledge.md#built)). Left: sharing with friends |
@@ -82,7 +82,7 @@ design doc (or a section of one) in `docs/game/`.
 - Milestone: A player can look up what they have met, and never has to.
 
 ## Phase 7 – Artifacts & Crafting
-- Built: the kept artifacts, utility and augments, visible on the player and growing into the body ([`artifacts.md`](artifacts.md#built)), and the first ones for a fight ([`artifacts.md`](artifacts.md#for-a-fight)). Left: the Early Map.
+- Built: the kept artifacts, utility and augments, visible on the player and growing into the body ([`artifacts.md`](artifacts.md#built)), and the ones for a fight ([`artifacts.md`](artifacts.md#for-a-fight)). Which button does what: [`controls.md`](controls.md).
 - The obstacles they open, so each find opens more of the abyss.
 - Simple crafting. It never depends on the knowledge book.
 - Milestone: Artifacts are findable, usable and sellable, visibly change the character, and gate progress through the layers.

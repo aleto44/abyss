@@ -13,6 +13,7 @@ import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -61,6 +62,12 @@ class PreyTest {
         play.meets(new Pit(42, new Noises()));
     }
 
+    /** Nobody looks for what lies about there any more. */
+    @AfterEach
+    void leave() {
+        play.finds.close();
+    }
+
     private void run(double seconds) {
         for (int i = 0; i < seconds * 60; i++) {
             air.tick(TICK);
@@ -76,26 +83,6 @@ class PreyTest {
 
     private void press() {
         play.use(true, true, player.x, player.y + Player.EYE_HEIGHT, player.z, 1, 0, 0, TICK);
-    }
-
-    @Test
-    void theJarSwallowsABlastWhenItIsOutAndGivesItBackOnce() {
-        play.prey.blast(player.x + 6, player.y, player.z, 4);
-        assertFalse(play.prey.thunder, "they had no jar");
-        play.own.hand = new Item(Kind.SWALLOWED_THUNDER);
-        run(0.1);
-        play.prey.blast(player.x + 200, player.y, player.z, 4);
-        assertFalse(play.prey.thunder, "too far off");
-        play.prey.blast(player.x + 6, player.y, player.z, 4);
-        assertTrue(play.prey.thunder);
-        float was = player.vx;
-        press();
-        assertFalse(play.prey.thunder);
-        assertTrue(player.vx < was - 3, "it pushes them back as well");
-        assertEquals(Kind.SWALLOWED_THUNDER, play.own.hand.kind());
-        was = player.vx;
-        press();
-        assertEquals(was, player.vx, 1e-3, "it is empty");
     }
 
     @Test
@@ -154,13 +141,13 @@ class PreyTest {
 
     @Test
     void itIsAllKept() throws IOException {
-        play.prey.thunder = true;
+        run(0.2);
         use(Kind.PALE_SKIN);
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         play.writePit(new DataOutputStream(b));
-        play.prey.thunder = false;
+        play.prey.unsmelt(-1);
+        assertTrue(play.prey.leavesTrail());
         play.readPit(new DataInputStream(new ByteArrayInputStream(b.toByteArray())));
-        assertTrue(play.prey.thunder);
         assertFalse(play.prey.leavesTrail());
     }
 }

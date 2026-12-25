@@ -58,6 +58,11 @@ public final class Sculpt {
         return on;
     }
 
+    /** How many joints it has so far. */
+    int joints() {
+        return joints.size();
+    }
+
     /** What is put from now on moves with this joint. */
     public Sculpt on(int joint) {
         on = joint;

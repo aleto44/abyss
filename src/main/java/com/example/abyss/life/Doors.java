@@ -53,6 +53,8 @@ public final class Doors {
         private boolean set;
         /** Seconds since somebody was in it. */
         private float idle = 99;
+        /** It was cut down, whatever becomes of the wall. */
+        private boolean felled;
         /** What it hung from is no longer there. */
         private boolean broken;
 
@@ -102,6 +104,20 @@ public final class Doors {
         public void push() {
             opens = !opens;
             set = true;
+        }
+
+        /** Where its leaf stands now: its hinge, the way it goes on from there along x and z, and how wide and tall it is. Null if there is none any more. */
+        public double[] leaf() {
+            if (broken) {
+                return null;
+            }
+            double yaw = shut + inwards * Math.PI / 2 * swing * swing * (3 - 2 * swing);
+            return new double[]{at.x(), at.y(), at.z(), Math.cos(yaw), Math.sin(yaw), WIDE / 4.0, HIGH / 4.0};
+        }
+
+        /** Somebody has cut or burnt it down. */
+        public void breaks() {
+            broken = felled = true;
         }
 
         /** How far a spot is out from the wall, and how far from the middle of the opening along it. */
@@ -185,7 +201,7 @@ public final class Doors {
                 }
                 if (close) {
                     near.add(d);
-                    d.broken = !hangs(world, d.at);
+                    d.broken = d.felled || !hangs(world, d.at);
                 } else {
                     d.set = false;
                     d.opens = usual(d, hour);

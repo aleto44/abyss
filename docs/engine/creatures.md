@@ -15,7 +15,7 @@ The harmless animals of the surface are another thing: `life/Wild`, `life/Beasts
 | `Quarry` | A player as they know one. `play/Prey` is the one there is |
 | `Keeper` | What they ask and do of the world beside its blocks: how lit a spot is, whether it is somebody's, what lies about, dropping something, words. `Prey` again |
 | `Trail` | Where somebody walked in the last 15 minutes, a step every 1.25 blocks, and how: on foot, on a rope, through water, in the air |
-| `Wiles` | Thorns, skipping stones, the bone and the thunder. They are the world's, whoever threw them |
+| `Wiles` | Thorns, skipping stones, the bone and a wind let out of a bottle. They are the world's, whoever threw them |
 | `Bits` | Fur, bark and sparks that fly: tiny cubes |
 
 Nothing here says "the player": there is a list of `Quarry`, and everything goes by the nearest, or the one it is after ([`multiplayer.md`](../game/multiplayer.md#rules-until-then)).
@@ -37,7 +37,7 @@ Nothing here says "the player": there is a list of `Quarry`, and everything goes
 ## When they are there
 
 - **Near:** a home is filled when somebody comes within 112 blocks (52 up or down) and left at 150. Nothing further off costs anything. By day the night's kinds are there too, asleep.
-- **What is kept** in the save (section `pit`): who died and when, so that another comes 3,000 s later; what was taken from a den or a pack, and what a snuffer or packwearer carries; and of the player, the thunder in the jar, soft steps and lost scent.
+- **What is kept** in the save (section `pit`): who died and when, so that another comes 3,000 s later; what was taken from a den or a pack, and what a snuffer or packwearer carries; and of the player, soft steps and lost scent.
   What was hurt and went out of sight comes back hurt. Not kept: where each stood, what it was after, thickets.
 - **Where they don't go:** above y −14, within 13 blocks of a station's foot, into a kept shelter or a closed room. None lives within 30 of a station or 11 of anything built.
 - **On the Edge** (above y −800, `Pit.GENTLE`) no blow of theirs kills, and nobody is thrown off a ledge.

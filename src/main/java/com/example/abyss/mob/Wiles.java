@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/** What somebody can put in the way of what lives down there: thorns, a stone that skips, a bone to fight over, and thunder. It is the world's, whoever threw it. */
+/** What somebody can put in the way of what lives down there: thorns, a stone that skips, a bone to fight over, and wind. It is the world's, whoever threw it. */
 final class Wiles {
 
     /** How fast a stone goes from one to the next, and how fast bodies fall. */
@@ -235,7 +235,7 @@ final class Wiles {
         return false;
     }
 
-    // ------------------------------------------------------------------ a bone, and thunder
+    // ------------------------------------------------------------------ a bone
 
     private void tempts(Loose bone) {
         for (Mob m : pit.mobs()) {
@@ -244,34 +244,6 @@ final class Wiles {
                 m.tempted(bone);
             }
         }
-    }
-
-    void thunder(double x, double y, double z, double dx, double dy, double dz) {
-        for (Mob m : List.copyOf(pit.mobs())) {
-            double ox = m.x - x;
-            double oy = m.y + m.tall() * 0.5 - y;
-            double oz = m.z - z;
-            double d = Math.max(0.1, Math.sqrt(ox * ox + oy * oy + oz * oz));
-            if (d > Numbers.THUNDER_FAR || m.dead || d > 1.5 && (ox * dx + oy * dy + oz * dz) / d < 0.45) {
-                continue;
-            }
-            float near = (float) (1 - d / (Numbers.THUNDER_FAR * 1.4));
-            m.hurt(12 * near, ox, oz, null);
-            if (!m.dead) {
-                m.dazes(Numbers.THUNDER_DAZES, (float) (ox / d) * 15 * near, 5 * near, (float) (oz / d) * 15 * near);
-            }
-        }
-        for (int i = 0; i < 70; i++) {
-            double a = random.nextGaussian() * 0.35;
-            double up = random.nextGaussian() * 0.22;
-            double c = Math.cos(a);
-            double s = Math.sin(a);
-            double tx = dx * c - dz * s;
-            double tz = dz * c + dx * s;
-            double far = 3 + random.nextDouble() * 9;
-            pit.bits.draw(x + tx * 0.6, y - 0.2, z + tz * 0.6, x + tx * far, y - 0.2 + (dy + up) * far, z + tz * far, 0.25f + random.nextFloat() * 0.3f, Bits.STORM[i % Bits.STORM.length]);
-        }
-        pit.keeper.sound(Sound.THUNDER, x, y, z, 1, 1);
     }
 
     // ------------------------------------------------------------------ being seen

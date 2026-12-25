@@ -23,6 +23,7 @@ import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -72,6 +73,12 @@ class RuinsTest {
         below = new Below(SEED);
     }
 
+    @AfterAll
+    void leave() {
+        play.finds.close();
+        below.close();
+    }
+
     /** A world nobody has been in. */
     @BeforeEach
     void arrive() {
@@ -90,6 +97,9 @@ class RuinsTest {
     }
 
     private Play another() {
+        if (play != null) {
+            play.finds.close();
+        }
         Play p = new Play(world, player, air, powers, SEED);
         p.below(below);
         return p;

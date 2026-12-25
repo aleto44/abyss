@@ -131,6 +131,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     private final LampShadows lampShadows = new LampShadows();
     private final WorldUniforms uniforms;
     private final PlantRenderer plants = new PlantRenderer();
+    private final GlassRock glass;
     private boolean plantsOn = true;
     private boolean shadowsOn = true;
     private boolean shadowsDrawn;
@@ -207,6 +208,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
 
     public WorldRenderer(World world) {
         this.world = world;
+        glass = new GlassRock(world);
         shader = new GlShader(WorldShaders.VERTEX, WorldShaders.FRAGMENT);
         uViewProj = shader.uniform("u_viewProj");
         uScale = shader.uniform("u_scale");
@@ -882,6 +884,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
             shader.use();
         }
         drawFades(camera, atmosphere, layout, drawLod, false);
+        if (atmosphere.glasses > 0 && glass.any(camera, atmosphere)) {
+            drawGlass(camera, atmosphere, layout, drawLod);
+        }
         Part.PLANTS.begins();
         if (plantsOn) {
             drawPlants(camera, atmosphere);
@@ -1048,6 +1053,65 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         shader.use();
     }
 
+    /** Blocks past a lantern's reach up to which what rock hides is drawn, for whoever looks through it into something larger. */
+    private static final float BEHIND = 40f;
+    private final Array<GpuChunk> throughGlass = new Array<>(false, 64);
+
+    /** Draws rock near a Rock-sight Lantern as glass, with what is behind it ({@link GlassRock}). Caves nobody can see otherwise are drawn too. */
+    private void drawGlass(Camera camera, Atmosphere atmosphere, LodLayout layout, boolean drawLod) {
+        int depth = sceneTarget == null ? 0 : sceneTarget.copyDepth();
+        if (depth == 0) {
+            return;
+        }
+        GlassRock.Program p = glass.behind(world, camera, atmosphere, depth, sceneTarget.width(), sceneTarget.height(), time, shadows, shadowsDrawn);
+        gatherGlass(camera, atmosphere, BEHIND);
+        drawGathered(p, layout, drawLod);
+        glUniform1i(p.model, 1);
+        movers.draw(modelsFrom, modelsTo);
+        if (stage != null) {
+            life.drawBehind(camera, atmosphere, time, shadows, shadowsDrawn, glass);
+        }
+        sceneTarget.again();
+        p = glass.faces(camera, time, shadows, shadowsDrawn);
+        gatherGlass(camera, atmosphere, 1f);
+        // Over the same faces, a hair nearer.
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(camera.reversedZ ? 0.1f : -0.1f, camera.reversedZ ? 4f : -4f);
+        glDepthMask(false);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        drawGathered(p, layout, drawLod);
+        glDisable(GL_BLEND);
+        glDepthMask(true);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        shader.use();
+    }
+
+    /** The near chunks in view within so many blocks more than the lanterns reach, whether anything hides them or not. */
+    private void gatherGlass(Camera camera, Atmosphere atmosphere, float more) {
+        throughGlass.clear();
+        float half = Chunk.SIZE / 2f;
+        for (GpuChunk chunk : gpuChunks.values()) {
+            if (glass.reaches(chunk.originX + half, chunk.originY + half, chunk.originZ + half, half, more) && !isFadingIn(chunk)
+                    && isInFrustum(camera, ChunkPos.x(chunk.pos), ChunkPos.y(chunk.pos), ChunkPos.z(chunk.pos))) {
+                throughGlass.add(chunk);
+            }
+        }
+    }
+
+    private void drawGathered(GlassRock.Program p, LodLayout layout, boolean drawLod) {
+        for (GpuChunk chunk : throughGlass) {
+            addOpaque(chunk, layout, drawLod, false);
+        }
+        pool.draw();
+        for (GpuChunk chunk : throughGlass) {
+            pool.add(chunk.place, chunk.fineStart, chunk.fineStart + chunk.fineQuads);
+        }
+        glUniform1f(p.scale, FINE_SCALE);
+        pool.draw();
+        glUniform1f(p.scale, 1f);
+    }
+
     /** Gathers the plants of visible chunks within reach and draws them. */
     private void drawPlants(Camera camera, Atmosphere atmosphere) {
         plants.beginGather();
@@ -1208,7 +1272,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                     int rx = nx + offX;
                     int rz = nz + offZ;
                     float scaledY = (ny + offY) * scale;
-                    boolean inRange = rx * rx + rz * rz + scaledY * scaledY <= limit;
+                    boolean inRange = rx * rx + rz * rz + scaledY * scaledY <= limit || layout.isAlso(camCx + nx, camCy + ny, camCz + nz);
                     if (!inRange || isMarked(nx, ny, nz)) {
                         continue;
                     }
@@ -1295,6 +1359,7 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         shadows.dispose();
         lampShadows.dispose();
+        glass.dispose();
         plants.dispose();
         if (waterfalls != null) {
             waterfalls.dispose();

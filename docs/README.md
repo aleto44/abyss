@@ -10,8 +10,9 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`modes_and_death.md`](game/modes_and_death.md) | The blood relic and coming back, the two modes and what death takes in each, reviving a friend, sharing knowledge |
 | | [`first_minutes.md`](game/first_minutes.md) | How a delver begins: the helmet, who puts it on you, what they tell, and how they take it if you walk out |
 | | [`multiplayer.md`](game/multiplayer.md) | The multiplayer roadmap: what the host decides, what the code needs first, the order to build it |
-| | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and the ideas so far ([drawn, to mark keep or cut](game/mockups/artifacts.html)) |
-| | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does |
+| | [`artifacts.md`](game/artifacts.md) | How artifacts are marked (blue for pros and cons, rarity otherwise), how one becomes known, which are in the game, and what was cut ([drawn, to mark keep or cut](game/mockups/artifacts.html)) |
+| | [`controls.md`](game/controls.md) | Which button does what with each artifact, written by the game's own code |
+| | [`tools.md`](game/tools.md) | Ordinary gear, which is not artifacts: the first tools and what each does, and what you tie to an arrow |
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
 | | [`mockups/sound.html`](game/mockups/sound.html) | Sound design, a page to listen to: every sound in the game and what Alex thinks of it, what still needs one, and what is decided about sound |
 | | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, hunting and fighting, and the shelters people built there (the first two layers built, the rest proposals; every creature drawn, [to mark keep or cut](game/mockups/mobs.html)) |
@@ -32,7 +33,7 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`air.md`](engine/air.md) | The world's clock, the breath's cycle and the wind |
 | | [`light.md`](engine/light.md) | The time of day, sun and moon, lamps and lights that move, how anything asks how lit a place is |
 | | [`creatures.md`](engine/creatures.md) | What lives on the first two layers: homes, senses, moving, what is saved, adding another |
-| | [`adding.md`](engine/adding.md) | Checklists: what a new creature or a new weapon has to say so that it can be fought (with) like all the others |
+| | [`adding.md`](engine/adding.md) | Checklists: what a new creature, a new weapon or a new artifact has to say to be like all the others |
 | | [`sound.md`](engine/sound.md) | What plays when, hearing a sound by name, putting a file in a placeholder's place, how it is mixed |
 | | [`regrowth.md`](engine/regrowth.md) | Edits, the save file, and the world growing back over what was changed |
 | | [`performance.md`](engine/performance.md) | Measured numbers, what the engine refactor fixed, open performance work |

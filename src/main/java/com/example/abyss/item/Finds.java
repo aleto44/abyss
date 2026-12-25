@@ -2,6 +2,7 @@ package com.example.abyss.item;
 
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.gen.places.Elsewhere;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 
@@ -181,10 +182,10 @@ public final class Finds {
         Layer layer = Layer.forY(middle);
         double dice = unit(h);
         double rich = artifacts(layer) * party.share(nr);
-        if (middle > 0 || middle < Layer.BOTTOM || dice > rich + small(layer) * party.share(nr)) {
+        if (middle > 0 || middle < Layer.BOTTOM || dice > rich + small(layer) * party.share(nr) || Elsewhere.in(cx * (double) WIDE * CHUNK)) {
             return null;
         }
-        Kind kind = dice > rich ? (layer == Layer.THE_SPLINTERS || layer == Layer.HANGING_GARDENS) && unit(mix(h + 3)) < 0.3 ? Kind.GLOWCAP : Kind.FIND : artifact(mix(h + 1), -middle / (double) -Layer.BOTTOM);
+        Kind kind = dice > rich ? (layer == Layer.THE_SPLINTERS || layer == Layer.HANGING_GARDENS) && unit(mix(h + 3)) < 0.3 ? Kind.GLOWCAP : Kind.trinket(mix(h + 5) >>> 7) : artifact(mix(h + 1), -middle / (double) -Layer.BOTTOM);
         double[] p = place(cx, cy, cz, h, generator, data);
         return p == null ? null : new Find(key, kind, p[0], p[1], p[2], (float) p[3]);
     }

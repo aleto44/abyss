@@ -45,7 +45,7 @@ Each part is fine, hurt or broken, and arms and legs can be gone.
 
 | From | Mostly hurts |
 |---|---|
-| A fall | Legs first, then body. A short one does nothing, a middling one hurts, a long one breaks, a very long one kills |
+| A fall | Legs first, then body. A short one does nothing, a middling one hurts, a long one breaks, a very long one kills. To be stopped in the air by a Breath Anchor is a landing like any other |
 | Creatures | Where they get hold of you: a low biter the legs, something dropping from above the head and arms |
 | People | Guards use clubs and want you alive. Thieves and other delvers hit whatever is nearest |
 | Friends | Blasts, falling rubble and a badly aimed pick, all by accident or on purpose, exactly as from anyone else |
@@ -100,7 +100,7 @@ Since 2026-12-23, for one player. The numbers are first guesses, all in `item/Nu
 - **Falling rock** hurts whoever it lands on, and a blast whoever is near it.
 - **The town's guards** have a count of their own, which isn't shown: small knocks fade in seconds, and every 24 of them hurt a part. Who has too many is knocked out, not killed.
 - **Heat** builds up near lava, in steam, in the brine, in the lower Drain, the Boiler and the Source, and fades in 25 seconds out of it. Red squares close in from the edges of the view. Ember Heart bears all of it but the lava itself
-  once it has grown in, and Small Weather cools.
+  once it has grown in, and Small Weather's rain cools, while its key is held.
 - **Air** lasts 45 seconds under water and is back in 6. Brine Gills breathe there. Dark blue squares close in the same way.
 - **Rest** in town mends everything by one step a minute, as long as you aren't running or being chased. A closed room of your own does the same, decided 2026-12-23, and shows it by a faint green ([`bases.md`](bases.md#built)). Heartwood mends by one step in five minutes, only in the shaft's light.
 - **Splint and bandage** (the outfitter sells them) bring what is broken back to hurt, and show on the body. One can be made out of 6 wood and 4 fibre from the pouch: last on the wheel, or with a right click on the broken part in the bag, which puts it on at once.

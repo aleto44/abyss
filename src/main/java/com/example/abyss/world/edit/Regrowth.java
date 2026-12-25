@@ -98,6 +98,8 @@ public final class Regrowth {
     private final ArrayDeque<Long> loaded = new ArrayDeque<>();
     /** Blocks round things left lying, and when growth reaches them. */
     private final LongMap<Double> mounds = new LongMap<>();
+    /** The mounds as they were when somebody last looked ahead. Never written to again, so another thread may read it. */
+    private volatile LongMap<Double> moundsNow = new LongMap<>(1);
     /** Where people keep growth off. */
     private Occupied kept = (x, y, z) -> false;
     private double nextRound;
@@ -189,6 +191,33 @@ public final class Regrowth {
                 }
             }
         }
+    }
+
+    /** The same rules for a copy of part of the world: with what lies about in it, and what is kept off, as they are here ({@link Foresight}). Nobody stands in its way. */
+    Regrowth onCopy(World copy, WorldEdits copied, double now, Listener listener) {
+        Regrowth r = new Regrowth(copy, copied, (x, y, z) -> false, listener);
+        r.kept = kept;
+        r.lastNow = now;
+        for (LongMap.Entry<Double> m : new LongMap.Entries<Double>(moundsNow)) {
+            r.mounds.put(m.key, m.value);
+            r.toLookAt.add(new Look(keyX(m.key), keyY(m.key), keyZ(m.key), m.value));
+        }
+        return r;
+    }
+
+    /** Grows everything due by then without a pause, or until so many nanoseconds are up. */
+    void finish(double then, long until) {
+        do {
+            update(then);
+        } while (behind && System.nanoTime() < until);
+    }
+
+    /** What growth will have made of a place some days from now ({@link Foresight}), within {@code reach} of a block. */
+    public Foresight foresee(int x, int y, int z, int reach) {
+        LongMap<Double> lying = new LongMap<>(Math.max(1, mounds.size * 2));
+        lying.putAll(mounds);
+        moundsNow = lying;
+        return Foresight.of(world, edits, this, x, y, z, reach);
     }
 
     /** Blocks waiting to change. */
@@ -754,7 +783,19 @@ public final class Regrowth {
         return ((h ^ (h >>> 32)) >>> 11) * 0x1p-53;
     }
 
-    private static long key(int x, int y, int z) {
+    static long key(int x, int y, int z) {
         return ((long) (x & 0x1FFFFF) << 42) | ((long) (y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
+    }
+
+    static int keyX(long key) {
+        return (int) (key << 1 >> 43);
+    }
+
+    static int keyY(long key) {
+        return (int) (key << 22 >> 43);
+    }
+
+    static int keyZ(long key) {
+        return (int) (key << 43 >> 43);
     }
 }

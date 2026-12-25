@@ -90,7 +90,7 @@ public final class Folk {
     static final float TICK = 1 / 60f;
     private final List<Said> said = new ArrayList<>();
     /** What guards shot. */
-    final Shots shots = new Shots();
+    public final Shots shots = new Shots();
     /** Waits for what is worked out in the background: for who runs time faster than it goes, and wants it to come out the same. */
     public boolean patient;
     public Litter litter = (i, x, y, z) -> { };
@@ -382,6 +382,9 @@ public final class Folk {
         for (int i = 0; i < near.size(); i++) {
             Person p = near.get(i);
             if (!p.off()) {
+                if (pace != Pace.EVEN && ashore(p)) {
+                    p.late += dt * (1 - pace.at(p, p.x, p.y + 0.9, p.z, p.walking ? 1.4 : 0));
+                }
                 place(p);
                 if (p.walking && gates != null && gates.near(p.x, p.z)) {
                     for (double on = 0.1; on < Gates.REACH / 1.5; on += 0.1) {
@@ -396,7 +399,12 @@ public final class Folk {
         }
         if (!off.isEmpty()) {
             for (Person p : List.copyOf(off)) {
-                step(p, dt);
+                Soul s = p.soul;
+                float k = pace.at(p, s.x, s.y + 0.9, s.z, Math.hypot(s.x - s.wasX, s.z - s.wasZ) / Math.max(1e-3, dt));
+                step(p, dt * k);
+                if (s.nailed != null && p.soul == s) {
+                    held(p, s);
+                }
             }
         }
         doors.tick(world, near, visitors, clock.hour(t), dt);
@@ -407,6 +415,26 @@ public final class Folk {
             watch();
         }
         fly(dt);
+    }
+
+    /** No further from where they are nailed than that part of them reaches. */
+    private static void held(Person p, Soul s) {
+        double dx = s.x - s.nailed[0];
+        double dz = s.z - s.nailed[2];
+        double d = Math.hypot(dx, dz);
+        double most = s.nailed[3];
+        if (d > most) {
+            s.x = s.nailed[0] + dx / d * most;
+            s.z = s.nailed[2] + dz / d * most;
+        }
+        if (s.nailed[1] - s.y > 1.9) {
+            s.y = s.nailed[1] - 1.9; // hanging from it
+            s.high = Double.NaN;
+        }
+        s.flung = false;
+        p.x = s.x;
+        p.y = s.y;
+        p.z = s.z;
     }
 
     /** Finds out who is near, and lets go of who is far. */
@@ -625,13 +653,13 @@ public final class Folk {
 
     /** Whether somebody sees a visitor: near enough, not behind their back, with nothing between, and no mist round them. */
     boolean sees(Person w, Visitor v) {
-        if (w.asleep()) {
+        if (w.asleep() || w.off() && w.soul.blind > t) {
             return false;
         }
         double dx = v.x() - w.x;
         double dz = v.z() - w.z;
         double d = Math.sqrt(dx * dx + dz * dz + (v.y() - w.y) * (v.y() - w.y));
-        if (v.hidden() && d > 2) {
+        if (v.hidden() && d > 2 || v.disguised() && d > 1.2) {
             return false;
         }
         // By day as far as one sees; in the dark as far as there is light on them, or their own light shows.
@@ -683,6 +711,9 @@ public final class Folk {
      * @return whether anybody noticed
      */
     public boolean crime(Visitor v, Crime c, int worth, double x, double y, double z, Person victim) {
+        if (v == null) {
+            return false; // it was no visitor's doing
+        }
         List<Person> witnesses = new ArrayList<>();
         if (victim != null && victim.off() && victim.soul.practice) {
             return false;
@@ -1118,6 +1149,10 @@ public final class Folk {
             return null; // they are just throwing themselves out of the way
         }
         stood(p);
+        if (ticks - p.posedAt > 2) {
+            // Nobody sees them just now, so how they were last drawn is a while ago; but they are where they are.
+            p.posed(p.posed, p.x, p.y, p.z, p.posedAt);
+        }
         return Touch.of(p.figure, p.posed, Look.JOINTS, (float) (x - p.posedX), (float) (y - p.posedY), (float) (z - p.posedZ), dx, dy, dz, far);
     }
 
@@ -1173,13 +1208,17 @@ public final class Folk {
         }
         p.cutAt = age;
         int had = p.flesh.level(part.ordinal());
-        boolean off = !c.glanced && hide == Hide.FLESH
+        boolean off = !c.glanced && (hide == Hide.FLESH || c.way.through() && !pack) // what goes through anything takes the plate along
                 // A head comes off with the blow that kills.
                 && (limb ? c.severs(had, lower(joint), false) : part == Injuries.Part.HEAD && c.heavy && p.health <= harm && c.severs(1, true, false));
         if (off) {
             sever(p, part, c, 1);
         } else {
-            wounds(p, part, c, 1);
+            if (c.chunk(hide) > 0) {
+                p.flesh.bites(c, p.posed[joint], c.chunk(hide));
+            } else {
+                wounds(p, part, c, 1);
+            }
             sticks(p, c, hide);
             if (!pack) {
                 p.flesh.level(part.ordinal(), limb ? c.worsens(had) : answer.felt() > 0.35f ? 1 : 0);
@@ -1264,7 +1303,8 @@ public final class Folk {
 
     /** What they are made of where a blow meets them. */
     static Hide hide(Person p, Touch.Spot s) {
-        return s.joint() == Look.PACK ? Hide.CLOTH : plated(p, s) ? Hide.PLATE : worn(p, s) != null ? worn(p, s).of : Hide.FLESH;
+        Hide on = s.joint() == Look.PACK ? Hide.CLOTH : plated(p, s) ? Hide.PLATE : worn(p, s) != null ? worn(p, s).of : Hide.FLESH;
+        return (on == Hide.PLATE || on == Hide.BOILED) && p.flesh != null && p.flesh.open(s) ? Hide.FLESH : on;
     }
 
     /** A limb breaks: its lower end hangs the wrong way. */
@@ -1338,6 +1378,22 @@ public final class Folk {
         return (float) Math.clamp(1 - (since - 15) / 165, 0, 1);
     }
 
+    /** Something hangs on to them with its teeth and shakes them, to the left or, below 0, to the right. */
+    public void worried(Person p, float left) {
+        if (p.soul != null) {
+            p.soul.stance.jolted = Injuries.Part.BODY;
+            p.soul.stance.jolt = 0;
+            p.soul.stance.joltBy = p.dead() ? 0.6f : 0.95f;
+            p.soul.stance.joltLeft = left;
+            p.soul.stance.joltAhead = -0.25f;
+        }
+    }
+
+    /** How many times something was bitten out of somebody. */
+    public int bitten(Person p) {
+        return p.flesh == null ? 0 : p.flesh.bitten();
+    }
+
     /** A blow at somebody who is dead already. They feel nothing, and come apart where they are hacked at. */
     private void hacks(Person p, Cut c, float[] push) {
         Injuries.Part part = part(c.spot);
@@ -1349,10 +1405,14 @@ public final class Folk {
         }
         float fresh = fresh(age - p.died);
         int had = p.flesh.level(part.ordinal());
-        if (part != Injuries.Part.BODY && !c.glanced && hide == Hide.FLESH && c.severs(had, lower(joint), true)) {
+        if (part != Injuries.Part.BODY && !c.glanced && (hide == Hide.FLESH || c.way.through()) && c.severs(had, lower(joint), true)) {
             sever(p, part, c, fresh);
         } else {
-            wounds(p, part, c, fresh);
+            if (c.chunk(hide) > 0) {
+                p.flesh.bites(c, p.posed[joint], c.chunk(hide));
+            } else {
+                wounds(p, part, c, fresh);
+            }
             sticks(p, c, hide);
             if (answer.felt() > 0.35f && hide != Hide.CLOTH) {
                 p.flesh.level(part.ordinal(), c.worsens(had));
@@ -1381,8 +1441,13 @@ public final class Folk {
                 Affine a = p.posed[Look.NECK];
                 float n = Math.max(1e-6f, (float) Math.sqrt(a.bx * a.bx + a.by * a.by + a.bz * a.bz));
                 float up = NECK_UP - p.figure.pivot(Look.NECK)[1];
-                c.strewn.falls(p.figure, p.colours, p.posed, new int[]{Look.NECK}, p.posedX, p.posedY, p.posedZ, new float[]{a.x + a.bx * up, a.y + a.by * up, a.z + a.bz * up},
-                        new float[]{a.bx / n, a.by / n, a.bz / n}, NECK_WIDE, fresh, c.mx * 2.2f + c.lx * 0.7f, 1.8f, c.mz * 2.2f + c.lz * 0.7f);
+                if (c.weapon.swallows()) {
+                    c.bitten = true;
+                    c.chunk = 0.15f;
+                } else {
+                    c.strewn.falls(p.figure, p.colours, p.posed, new int[]{Look.NECK}, p.posedX, p.posedY, p.posedZ, new float[]{a.x + a.bx * up, a.y + a.by * up, a.z + a.bz * up},
+                            new float[]{a.bx / n, a.by / n, a.bz / n}, NECK_WIDE, fresh, c.mx * 2.2f + c.lx * 0.7f, 1.8f, c.mz * 2.2f + c.lz * 0.7f);
+                }
                 p.flesh.sever(new int[]{Look.NECK}, Look.WAIST, new float[]{0, NECK_UP, 0.6f}, NECK_WIDE, new float[]{0, 1, 0}, false, fresh);
                 p.flesh.level(part.ordinal(), 3);
                 c.severed = true;
@@ -1405,9 +1470,14 @@ public final class Folk {
         for (int k = 0; k < 3; k++) {
             out[k] /= n;
         }
-        float wide = Touch.thick(p.figure, pieces[0], 1);
-        c.strewn.falls(p.figure, p.colours, p.posed, pieces, p.posedX, p.posedY, p.posedZ, new float[]{end.x, end.y, end.z}, out, wide, fresh,
-                c.mx * 2.4f + c.lx * 0.9f, 2.1f + Math.max(0, c.my) * 1.6f, c.mz * 2.4f + c.lz * 0.9f);
+        float wide = Touch.stump(p.figure, pieces[0], !all && part.arm());
+        if (c.weapon.swallows()) {
+            c.bitten = true;
+            c.chunk = part.arm() ? 0.12f : 0.17f;
+        } else {
+            c.strewn.falls(p.figure, p.colours, p.posed, pieces, p.posedX, p.posedY, p.posedZ, new float[]{end.x, end.y, end.z}, out, wide, fresh,
+                    c.mx * 2.4f + c.lx * 0.9f, 2.1f + Math.max(0, c.my) * 1.6f, c.mz * 2.4f + c.lz * 0.9f);
+        }
         float[] at = p.figure.pivot(pieces[0]);
         int on = all ? part.arm() ? Look.WAIST : Look.HIPS : part.arm() ? left ? Look.SHOULDER_L : Look.SHOULDER_R : left ? Look.HIP_L : Look.HIP_R;
         p.flesh.sever(pieces, on, new float[]{at[0], at[1], at[2]}, wide,
@@ -1659,14 +1729,21 @@ public final class Folk {
             rejoin(p);
             return;
         }
+        if (s.flung) {
+            flies(p, s, dt);
+            p.x = s.x;
+            p.y = s.y;
+            p.z = s.z;
+            return;
+        }
         slides(p, s, dt);
-        if (s.mode == Mode.DEAD && s.floored > 0) {
-            s.floored = 0;
+        if ((s.mode == Mode.DEAD || s.mode == Mode.OUT) && s.floored > 0) {
+            s.floored = 0; // they don't get up from there
         }
         if (s.floored > 0) {
             s.floored -= dt;
             float k = 1 - s.floored / Soul.FLOORED;
-            s.stance.fallen = s.floored <= 0 ? 0 : k < 0.2f ? (float) Math.pow(k / 0.2f, 1.7) : k < 0.55f ? 1 : 1 - Pose.ease((k - 0.55f) / 0.45f);
+            s.stance.fallen = s.floored <= 0 ? 0 : k < 0.2f ? Math.max(s.stance.fallen, (float) Math.pow(k / 0.2f, 1.7)) : k < 0.55f ? 1 : 1 - Pose.ease((k - 0.55f) / 0.45f);
             s.stance.pace = 0;
             drop(s, dt);
             p.x = s.x;
@@ -2170,6 +2247,40 @@ public final class Folk {
         }
     }
 
+    /** They go for what stands there in somebody's stead, and strike it as they would strike them. */
+    private void fooled(Person p, Soul s, Visitor v, double[] at, float dt) {
+        Weapon with = Weapon.of(s.weapon);
+        if (s.stance.swing == null) {
+            s.stance.swing = new Swing();
+        }
+        Swing swing = s.stance.swing;
+        swing.with(with, false);
+        s.stance.draws = -1;
+        s.shoots = 0;
+        s.lastX = at[0];
+        s.lastY = at[1];
+        s.lastZ = at[2];
+        double d = Math.hypot(at[0] - s.x, at[2] - s.z);
+        if (d > Math.max(1.1, with.reach - 1) && !swing.coming()) {
+            to(s, at[0], at[1], at[2], (p.guard() < 0 ? 4.8 : 5.6) * lame(p), dt);
+            return;
+        }
+        s.way = null;
+        s.turn(Math.atan2(at[2] - s.z, at[0] - s.x), dt * 7);
+        if (swing.coming()) {
+            s.stance.aims += (0 - s.stance.aims) * Math.min(1, dt * 12);
+        }
+        if (t >= s.strikes && swing.ready() && !swing.wards()) {
+            s.strikes = t + 1.4;
+            s.landed = false;
+            swing.strike(with.ways()[Math.floorMod(dice(p) / 7, with.ways().length)], false);
+        }
+        if (!s.landed && swing.cuts() && swing.to() > -0.05f) {
+            s.landed = true; // it goes through as if there were nothing in it, and there isn't
+            v.unmasked(p);
+        }
+    }
+
     // ------------------------------------------------------------------ guards
 
     private void chase(Person p, Soul s, float dt) {
@@ -2193,11 +2304,16 @@ public final class Folk {
                 s.go(Mode.FIGHT, t, 90);
             }
         }
+        double[] stead = v.stead();
+        if (stead != null) {
+            fooled(p, s, v, stead, dt);
+            return;
+        }
         double d = away(p, v);
-        if ((ticks + p.id.hashCode()) % 6 == 0 && (sees(p, v) || d < Math.max(2.5, v.steps()) && !v.quiet())) {
+        if ((ticks + p.id.hashCode()) % 6 == 0 && (sees(p, v) || d < Math.max(2.5, v.steps()) && !v.quiet() && !v.disguised())) { // whoever hears steps looks round, and sees one of their own
             s.seen = t;
         }
-        if (t - s.seen < 1.5) {
+        if (t - s.seen < (v.disguised() ? 0.15 : 1.5)) { // for a moment they know where somebody went; not which of their own it was
             s.lastX = v.x();
             s.lastY = v.y();
             s.lastZ = v.z();
@@ -2308,6 +2424,9 @@ public final class Folk {
             }
             boolean there = d < reach + 0.5 && level && open && !v.untouchable();
             double[] at = there && !with.roundabout() ? stops(p, s, v) : null;
+            if (at != null && with.through() && v.parted(at[0], at[1], at[2], p)) {
+                at = null; // it goes on through that, and into them
+            }
             if (at != null) {
                 // Their weapon was in the way.
                 swing.arrives(at[0], at[1], at[2], 0);
@@ -2356,7 +2475,7 @@ public final class Folk {
     }
 
     /** Somebody is hit by what was meant for a visitor. Nobody holds that against anybody, but they don't stay to see more of it. */
-    private void astray(Person q, Cut c, Visitor v) {
+    public void astray(Person q, Cut c, Visitor v) {
         cut(null, q, c);
         if (!q.dead() && !q.off() && ashore(q) && v != null) {
             leave(q, Mode.FLEE, v, 12);
@@ -2495,6 +2614,283 @@ public final class Folk {
         return 0.6f * weighs;
     }
 
+    // ------------------------------------------------------------------ what artifacts do to them
+
+    private Pace pace = Pace.EVEN;
+
+    /** Told how fast time goes for them where they are. */
+    public void paces(Pace by) {
+        pace = by;
+    }
+
+    /** Everybody near a place, dead or not. */
+    public List<Person> around(double x, double y, double z, double within) {
+        List<Person> out = new ArrayList<>(0);
+        for (Person p : near) {
+            if (Math.abs(p.x - x) < within && Math.abs(p.y + 0.9 - y) < within + 0.9 && Math.abs(p.z - z) < within && (!p.dead() || p.soul != null && p.soul.y > -9000)) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** Whether they keep to the ground whatever is done to them: a child, the leader, whoever is aboard something. */
+    private boolean firm(Person p) {
+        return p.isChild() || p.isLeader() || !p.off() && !ashore(p); // who was thrown already has no ground under them either
+    }
+
+    /** What they weigh against somebody of ordinary size. */
+    public float weighs(Person p) {
+        return (iron(p) ? 1.3f : 1) * (0.6f + 0.4f * p.look.wide * p.look.tall);
+    }
+
+    /** Throws somebody through the air, in blocks a second. They come down where they come down. */
+    public void flings(Visitor v, Person p, float vx, float vy, float vz) {
+        if (firm(p)) {
+            return;
+        }
+        Soul s = p.off() ? p.soul : leave(p, p.dead() ? Mode.DEAD : Mode.FLEE, v != null ? v : visitors.isEmpty() ? null : visitors.getFirst(), 10);
+        float k = 1 / Math.max(0.8f, weighs(p));
+        s.vx = s.flung ? Math.max(Math.abs(s.vx), Math.abs(vx * k)) * Math.signum(vx) : vx * k;
+        s.vz = s.flung ? Math.max(Math.abs(s.vz), Math.abs(vz * k)) * Math.signum(vz) : vz * k;
+        s.vy = Math.max(s.flung ? s.vy : 0, vy * k);
+        s.pushX = s.pushZ = 0;
+        s.roll = -1;
+        s.reels = 0;
+        s.floored = 0;
+        if (!s.flung && !p.dead()) {
+            falls(s, new float[]{vx, vz});
+            if (s.stance.swing != null) {
+                s.stance.swing.drop();
+            }
+            s.landed = true;
+        }
+        s.flung = true;
+        s.high = Double.isNaN(s.high) ? s.y : Math.max(s.high, s.y);
+    }
+
+    /** Pulls somebody along the ground, so fast. */
+    public void drags(Visitor v, Person p, float vx, float vz) {
+        if (firm(p)) {
+            return;
+        }
+        if (!p.off()) {
+            leave(p, p.dead() ? Mode.DEAD : Mode.FLEE, v, 10);
+        }
+        p.soul.pushX = vx;
+        p.soul.pushZ = vz;
+    }
+
+    /** Something holds them where they are, by whatever it went through; null lets them go. */
+    public void nails(Person p, double[] at) {
+        if (at != null && !p.off() && !firm(p)) {
+            leave(p, Mode.FLEE, visitors.isEmpty() ? null : visitors.getFirst(), 20);
+        }
+        if (p.soul != null) {
+            p.soul.nailed = firm(p) ? null : at;
+        }
+    }
+
+    /** They see nothing but light for so long, and feel for whoever is there. */
+    public void blinds(Person p, double seconds) {
+        if (p.dead() || p.asleep()) {
+            return;
+        }
+        if (p.off()) {
+            p.soul.blind = Math.max(p.soul.blind, t + seconds);
+            p.soul.reels = Math.max(p.soul.reels, 0.8f);
+        } else {
+            p.stopped = Math.max(p.stopped, 1);
+        }
+    }
+
+    /** They stop in whatever they are at for so many seconds, and only sway. */
+    public void reels(Person p, float seconds) {
+        if (p.dead() || p.asleep()) {
+            return;
+        }
+        if (p.off()) {
+            p.soul.reels = Math.max(p.soul.reels, seconds);
+        } else {
+            p.stopped = Math.max(p.stopped, seconds);
+        }
+    }
+
+    /** Whether they see nothing but light just now. */
+    public boolean blinded(Person p) {
+        return p.off() ? p.soul.blind > t : p.stopped > 0;
+    }
+
+    /** What they fight with is in two. What it was, or null if they held nothing. */
+    public Kind parts(Person p) {
+        Soul s = p.soul;
+        if (s == null || s.weapon == null) {
+            return null;
+        }
+        Kind k = s.weapon;
+        s.weapon = null;
+        s.stance.draws = -1;
+        s.wards = 0;
+        if (s.stance.swing != null) {
+            s.stance.swing.drop();
+        }
+        s.landed = true;
+        return k;
+    }
+
+    /** Whether they are out to hurt whoever they are at. */
+    public boolean means(Person p) {
+        return p.off() && !p.dead() && !p.out() && p.soul.mode == Mode.FIGHT;
+    }
+
+    /** How far up they look at whoever they are at, in radians. */
+    public double looksUp(Person p) {
+        Visitor v = p.off() ? p.soul.at : null;
+        return v == null ? 0 : Math.atan2(v.y() + v.height() * 0.6 - p.y - p.tall() * 0.92, Math.max(0.3, Math.hypot(v.x() - p.x, v.z() - p.z)));
+    }
+
+    /** Something of theirs comes back into their hand. False if that is full, or not theirs to hold any more. */
+    public boolean gets(Person p, Item i) {
+        if (!p.off() || p.dead() || p.out() || p.soul.weapon != null) {
+            return false;
+        }
+        p.soul.weapon = i.kind();
+        return true;
+    }
+
+    /** There is nothing left of somebody: they die of it, and no body lies anywhere. What was on them lies there, if {@code leaves}. */
+    public void gone(Visitor v, Person p, boolean leaves) {
+        if (p.isLeader() || p.isChild()) {
+            strike(v, p, 1, 0, 0);
+            return;
+        }
+        double x = p.x;
+        double y = p.y;
+        double z = p.z;
+        if (!p.dead()) {
+            boolean practice = p.off() && p.soul.practice;
+            Kind armed = p.soul == null ? null : p.soul.weapon;
+            if (!leaves && p.soul != null) {
+                p.soul.weapon = null; // that is gone as well
+            }
+            die(p, 0, 0);
+            if (!practice && v != null) {
+                crime(v, p.guard() >= 0 ? Crime.GUARD_KILLING : Crime.KILLING, 0, x, y, z, null);
+            }
+        }
+        if (leaves) {
+            for (Item i : pockets(p).items()) {
+                litter.drop(i, x, y + 0.6, z);
+            }
+        }
+        p.pockets = new Bag(6, 5, true); // and whoever comes after them has their own
+        if (p.soul != null) {
+            p.soul.nailed = null;
+            p.soul.y = -9999;
+        }
+        p.y = -9999;
+    }
+
+    /** Something went off that nobody within so many blocks can have missed: whoever isn't there to fight runs. */
+    public void alarmed(Visitor v, double x, double y, double z, double within) {
+        for (Person p : List.copyOf(near)) {
+            if (Math.hypot(p.x - x, p.z - z) < within && !p.off() && p.guard() < 0 && p.delver() < 1 && ashore(p) && !p.asleep()) {
+                leave(p, Mode.FLEE, v, 14);
+            }
+        }
+    }
+
+    /**
+     * Something sounds there as if somebody were at it: whoever hunts somebody they don't see any more goes to look, until they stand over it.
+     *
+     * @param what   what makes the sound: nobody goes twice
+     * @param within how far it draws them, in blocks
+     */
+    public void lured(Object what, double x, double y, double z, double within) {
+        for (Person p : near) {
+            Soul s = p.soul;
+            if (s == null || p.dead() || p.asleep() || s.fooled == what || s.mode != Mode.FIGHT && s.mode != Mode.CATCH && s.mode != Mode.SEARCH || t - s.seen < 1.5) {
+                continue;
+            }
+            double d = Math.hypot(Math.hypot(s.x - x, s.z - z), s.y - y);
+            if (d < 2.2) {
+                s.fooled = what;
+            } else if (d < within) {
+                s.lastX = x;
+                s.lastY = y;
+                s.lastZ = z;
+                s.until = Math.max(s.until, t + 8);
+                if (s.mode == Mode.SEARCH) {
+                    s.since = t;
+                } else {
+                    s.seen = Math.max(s.seen, t - 5); // they think they know where they are
+                }
+            }
+        }
+    }
+
+    /** What they are at stops them, whatever it is: they stare, for so long. */
+    public void stares(Person p, Visitor v, double seconds) {
+        if (!p.dead() && !p.asleep() && !p.off() && ashore(p) && p.guard() < 0) {
+            Soul s = leave(p, Mode.FLEE, v, seconds);
+            s.reels = Math.max(s.reels, 0.7f);
+        }
+    }
+
+    /** Through the air, and down on the ground: hard, from high up. */
+    private void flies(Person p, Soul s, float dt) {
+        s.vy -= 22 * dt;
+        double x = s.x + s.vx * dt;
+        double z = s.z + s.vz * dt;
+        int qx = (int) Math.floor((x + Math.signum(s.vx) * 0.25) * 4);
+        int qz = (int) Math.floor((z + Math.signum(s.vz) * 0.25) * 4);
+        int qy = (int) Math.floor(s.y * 4);
+        if (solid(qx, qy + 2, qz) || solid(qx, qy + 5, qz)) {
+            double hard = Math.hypot(s.vx, s.vz);
+            if (hard > 9 && !p.dead()) {
+                strike(s.at, p, (float) (hard - 9) * 3, 0, 0); // against a wall
+            }
+            s.vx *= -0.15f;
+            s.vz *= -0.15f;
+        } else {
+            s.x = x;
+            s.z = z;
+        }
+        double y = s.y + s.vy * dt;
+        qx = (int) Math.floor(s.x * 4);
+        qz = (int) Math.floor(s.z * 4);
+        if (s.vy > 0 && solid(qx, (int) Math.floor((y + 1.75) * 4), qz)) {
+            s.vy = 0;
+            y = s.y;
+        }
+        s.high = Double.isNaN(s.high) ? s.y : Math.max(s.high, s.y);
+        s.stance.pace = 0;
+        s.stance.fallen = Math.min(1, s.stance.fallen + dt * 2.5f);
+        if (s.vy <= 0) {
+            for (int q = (int) Math.floor(s.y * 4 - 0.01); q >= Math.floor(y * 4); q--) {
+                if (solid(qx, q, qz)) {
+                    s.y = (q + 1) / 4.0;
+                    s.flung = false;
+                    s.pushX = s.vx * 0.4f;
+                    s.pushZ = s.vz * 0.4f;
+                    double fell = s.high - s.y;
+                    if (!p.dead() && fell <= 4.5) {
+                        s.high = Double.NaN;
+                        floors(s, new float[]{s.vx + 1e-3f, s.vz});
+                    }
+                    slides(p, s, 1e-4f);
+                    return;
+                }
+            }
+            if (world.getBlock((int) Math.floor(s.x), (int) Math.floor(y), (int) Math.floor(s.z)) == World.UNLOADED || s.high - y > 160) {
+                s.flung = false;
+                die(p, 1, 0);
+                return;
+            }
+        }
+        s.y = y;
+    }
+
     /** Whether they hold it up to be hit. */
     public boolean wards(Person p) {
         return p.soul != null && p.soul.stance.swing != null && p.soul.stance.swing.wards();
@@ -2602,6 +2998,12 @@ public final class Folk {
             for (Visitor v : visitors) {
                 if (v.untouchable()) {
                     continue;
+                }
+                double over = v.lid(a.x, a.y, a.z, dx, dy, dz, far);
+                if (over >= 0) {
+                    a.y += 0.1;
+                    a.glances(0.12);
+                    return false;
                 }
                 double stops = Steel.meets(v.steel(), a.x, a.y, a.z, dx, dy, dz, far, 0.05);
                 if (stops >= 0) {

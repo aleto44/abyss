@@ -66,6 +66,7 @@ final class BaseScenes implements Scenes {
 
     @Override
     public View play(View v) {
+        play.own.shed(); // whatever they wore in a picture before
         return switch (v.place().substring("base-".length())) {
             case "hollow" -> from(v, X + 8, Y + 2, Z + 1, X - 1, Y + 3.5, Z);
             case "beam" -> { // begun, and shown where it would go

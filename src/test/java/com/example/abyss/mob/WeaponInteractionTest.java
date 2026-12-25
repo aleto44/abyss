@@ -120,7 +120,7 @@ class WeaponInteractionTest {
                         if (c.answer.trace() != Hide.Trace.NONE && !m.flesh.marked() && !c.severed && !m.dead) {
                             wrong.add(what + "leaves no " + c.answer.trace());
                         }
-                        if (c.severed && (c.way != Cut.Way.EDGE && c.way != Cut.Way.AXE || stab)) {
+                        if (c.severed && (c.way != Cut.Way.EDGE && c.way != Cut.Way.AXE && c.way != Cut.Way.KEEN && c.way != Cut.Way.BURN || stab)) {
                             wrong.add(what + "took something off");
                         }
                         if (hide.hard() && c.way == Cut.Way.WEIGHT && !c.glanced) {

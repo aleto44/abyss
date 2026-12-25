@@ -202,6 +202,8 @@ public enum Sound {
     CHISEL(event(0.3, 0.45f, 40), all(ring(0.03, 1180, 1790), bursts(5, 1400, 3400, 0.02, 0.4f))),
 
     // ---- Fighting: what goes through the air, and what it meets.
+    /** A sudden wind out of something small; softly, a breath. */
+    GUST(event(1.6, 0.5f, 40), all(s -> s.fade(s.noise(120, 800), 0.2, 0.45), s -> Synth.scaled(s.fade(s.noise(900, 2600), 0.12, 0.25), 0.3f))),
     SWISH(event(0.5, 0.36f, 22), s -> s.fade(s.noise(260, 1100), 0.16, 0.1)),
     HIT_FLESH(event(0.3, 0.55f, 34), all(hit(72, 110, 520, 0.7f, 0.04), s -> Synth.scaled(s.fade(s.noise(320, 1300), 0.03, 0.09), 0.55f))),
     HIT_BONE(event(0.35, 0.60f, 40), all(hit(210, 500, 2100, 0.6f, 0.02), bursts(5, 900, 2600, 0.018, 0.6f))),
@@ -319,7 +321,7 @@ public enum Sound {
     final float level;
     /** Up to where it is as loud as that, and where it can no longer be heard, in blocks. */
     final float near;
-    final float far;
+    public final float far;
     /** Seconds it takes to come and to go. */
     final float fade;
     /** Seconds its placeholder lasts, and how that is made. */

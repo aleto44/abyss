@@ -21,6 +21,8 @@ import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -106,6 +108,17 @@ class FightTest {
         player.teleport(at[0], HIGH * Chunk.SIZE, at[2]);
         player.yaw = player.pitch = 0;
         run(0.05); // so that the people know what time it is
+    }
+
+    /** Nobody looks for what lies about there any more. */
+    @AfterEach
+    void leave() {
+        play.finds.close();
+    }
+
+    @AfterAll
+    void sleep() {
+        life.close();
     }
 
     private void run(double seconds) {

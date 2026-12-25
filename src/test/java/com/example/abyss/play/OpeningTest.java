@@ -106,12 +106,14 @@ class OpeningTest {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         play.writeOpening(new DataOutputStream(bytes));
         folk.leave(play.town);
+        play.finds.close();
         play = new Play(world, player, air, powers, SEED);
         play.readOpening(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())), map);
         play.arrive(folk, SEED);
         run(1);
         assertEquals(took, temper(play), "they are like that for good");
         assertFalse(play.opening.seated());
+        play.finds.close();
         life.close();
     }
 }

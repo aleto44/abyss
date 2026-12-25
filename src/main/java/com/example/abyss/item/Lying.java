@@ -54,6 +54,9 @@ public final class Lying {
         }
     }
 
+    /** How fast time goes by for what isn't at rest. */
+    public com.example.abyss.world.power.Powers.Paced paced = (who, x, y, z, fast) -> 1;
+
     public void tick(World world, float dt, double px, double py, double pz) {
         for (Loose l : all) {
             if (l.rests) {
@@ -75,7 +78,7 @@ public final class Lying {
             double y = l.y;
             double flew = Math.abs(l.vx) + Math.abs(l.vz);
             double rose = l.vy;
-            l.tick(world, dt);
+            l.tick(world, dt * paced.at(l, l.x, l.y, l.z, 0));
             if (l.item.kind() == Kind.GLOWCAP && (flew > 1 && Math.abs(l.vx) + Math.abs(l.vz) < flew * 0.6 || rose > 1 && l.vy <= 0)) {
                 l.vx = l.vy = l.vz = 0; // it sticks
                 l.rests = true;

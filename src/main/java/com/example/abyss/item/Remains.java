@@ -62,6 +62,14 @@ public final class Remains extends Body {
         own.hooks.clear();
         r.hand = own.hand;
         own.hand = null;
+        // What other hands of theirs held is with it: in the bag, or beside what hung on them.
+        Item[] others = {own.spare[0], own.spare[1], own.little};
+        own.spare[0] = own.spare[1] = own.little = null;
+        for (Item i : others) {
+            if (i != null && !r.bag.add(i)) {
+                r.hooks.add(i);
+            }
+        }
         own.pouch.into(r.pouch);
         for (Kind.Part p : Kind.Part.values()) {
             Item i = own.clothed(p);

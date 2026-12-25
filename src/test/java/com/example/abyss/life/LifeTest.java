@@ -314,8 +314,9 @@ class LifeTest {
                         in.merge(joint, 1, Integer::sum);
                     }
                 }
-                // The hem of a coat, or a thick boot, may brush the leg of a table.
-                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? 80 : 6)) {
+                // The hem of a coat, or a thick boot, may brush the leg of a table; and shins that bend backwards the bench.
+                int brushes = p.look.outfit != null && p.look.outfit.grown(com.example.abyss.item.Kind.SPRING_SHINS) > 0 ? 130 : 80;
+                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? brushes : 6)) {
                     out.add(String.format("%s sits in something at %.1f, %.1f, %.1f, %s: joints %s", p.role, m.x, m.y, m.z, m.doing, in));
                 }
             }

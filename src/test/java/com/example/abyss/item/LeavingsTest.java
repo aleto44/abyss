@@ -41,7 +41,7 @@ class LeavingsTest {
             case RARE -> 80;
             case UNIQUE -> 250;
             case LEGENDARY -> 1000;
-        } : i.kind() == Kind.FIND ? 8 * i.count() : i.kind() == Kind.COINS ? i.count() : 3;
+        } : i.kind().small() ? 8 * i.count() : i.kind() == Kind.COINS ? i.count() : 3;
     }
 
     /** The same ruins hold more for more people: what was in them for one is still there. */
@@ -153,7 +153,7 @@ class LeavingsTest {
             assertTrue(i.count() > 0 && (i.kind().heaps() || i.count() <= most), at + ": " + i);
             fits(i.kind(), best, at);
             if (p.story.maker() == Maker.ELDER && !p.kept()) {
-                assertTrue(i.kind().artifact() || i.kind() == Kind.FIND, at + ": they had nothing that was made in a town: " + i);
+                assertTrue(i.kind().artifact() || i.kind().small(), at + ": they had nothing that was made in a town: " + i);
             }
         }
     }

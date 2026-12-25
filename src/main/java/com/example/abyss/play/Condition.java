@@ -133,13 +133,18 @@ final class Condition {
             heat = drowning = 0;
             chill.clear();
         } else {
-            if (p.landed > 0) {
-                fell(p.landed);
+            float lands = p.landed > 0 ? play.grown.lands(play.arts.softens(p.landed)) : 0;
+            if (lands > 0) {
+                fell(lands);
             }
-            rubble(p);
-            heats(p, dt);
-            drowns(p, dt);
-            chill.tick(p, dt);
+            if (play.grown.stone()) {
+                heat = drowning = 0; // a stone neither breathes nor burns, and what falls on it falls off it
+            } else {
+                rubble(p);
+                heats(p, dt);
+                drowns(p, dt);
+                chill.tick(p, dt);
+            }
         }
         if (away()) {
             return;
@@ -157,7 +162,7 @@ final class Condition {
             blackNext = -1;
         }
         limits(p.gifts);
-        if (ticks % 30 == 0 && play.own.been(p.y)) {
+        if (ticks % 30 == 0 && !com.example.abyss.world.gen.places.Elsewhere.in(p.x) && play.own.been(p.y)) {
             play.entered(Layer.forY((int) Math.floor(p.y)));
         }
     }
@@ -244,10 +249,10 @@ final class Condition {
 
     /** Something fell on them, or they stand where something does. */
     private void rubble(Player p) {
-        if (clock - struck < 0.4) {
+        if (clock - struck < 0.4 || play.arts.handy.covered()) {
             return;
         }
-        float speed = play.powers.debris().strikes(p);
+        float speed = play.powers.strikes(p);
         if (speed > Numbers.RUBBLE_FROM) {
             struck = clock;
             String before = state();
@@ -264,7 +269,7 @@ final class Condition {
 
     /** They stand so near the middle of a blast: 1 in it, 0 where it does nothing any more. */
     void blown(float near) {
-        if (near <= 0 || away() || play.player.flying || play.player.noclip) {
+        if (near <= 0 || away() || play.player.flying || play.player.noclip || play.grown.stone()) {
             return;
         }
         String before = state();
@@ -330,6 +335,18 @@ final class Condition {
         }
         String before = state();
         Part p = h.at();
+        if (h.way().through() || h.with() == Kind.LAST_WORD) {
+            // Whatever they wear is no more to it than they are.
+            met = null;
+            boolean off = h.way() == Cut.Way.KEEN || h.with() == Kind.LAST_WORD || h.heavy() || body().of(p) != State.FINE; // light takes longer to get through
+            if (p.vital() || !off) {
+                body().harm(p, 2);
+            } else if (body().lose(p)) {
+                play.lost(p);
+            }
+            hurts(before);
+            return null;
+        }
         float steps = h.much() / Numbers.STEP * (h.way() == Cut.Way.WEIGHT && !p.vital() ? 1.25f : 1) * meets(p, behind(h.fromX(), h.fromZ()), h.way(), h.heavy(), com.example.abyss.life.Weapon.of(h.with()).heft);
         Armor.Met by = met;
         if (!p.vital()) {
@@ -431,7 +448,7 @@ final class Condition {
         if (Layer.forY((int) p.y) == Layer.THE_SOURCE) {
             hot = Math.max(hot, 1 / Numbers.SOURCE_KILLS * (1 - 0.8f * bears)); // out of reach, but for those who bear the most
         }
-        if (play.mist.on) {
+        if (play.grown.rains()) {
             hot *= 0.4f; // it rains on them
         }
         if (inLava) {
@@ -596,6 +613,7 @@ final class Condition {
             return;
         }
         play.leaves();
+        play.arts.dies();
         Player p = play.player;
         left = Remains.of(play.own, p.x, p.y, p.z, (float) Math.toRadians(p.facing(1)), play.air.age(), how);
         left.vx = p.vx * 0.4f;
@@ -609,6 +627,15 @@ final class Condition {
         gasping = false;
         chosen = 0;
         limits(p.gifts);
+    }
+
+    /** They are gone altogether: they die of it, and no body lies anywhere with what they had. The relic makes them again as after any death. */
+    void vanish(String how) {
+        if (away()) {
+            return;
+        }
+        die(how);
+        play.fallen.remove(left); // where it was is still known
     }
 
     /** What happens by itself while they aren't there. */

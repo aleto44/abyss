@@ -49,7 +49,7 @@ final class BookScenes {
             friend.write(Journal.key(Hint.EDGE_GROWS), "Took my door in two days.");
             b.copy(friend);
         }
-        if (List.of("many", "rare", "writing", "creatures", "deep").contains(what)) {
+        if (List.of("many", "arms", "small", "rare", "grown", "writing", "creatures", "deep").contains(what)) {
             for (Kind k : Kind.values()) {
                 b.met(k);
             }
@@ -64,6 +64,11 @@ final class BookScenes {
             case "layer" -> at = "THE_EDGE";
             case "trips", "behind" -> at = "utility";
             case "many" -> at = "utility";
+            case "arms", "small" -> {
+                at = "utility";
+                page = what.equals("arms") ? 1 : 99; // the last there is
+            }
+            case "grown" -> at = "augments";
             case "rare" -> {
                 at = "augments";
                 page = 1;

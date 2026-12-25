@@ -68,9 +68,29 @@ public final class CameraRig {
     private double low;
     private double lastX;
     private double lastZ;
+    /** Nobody gets this far in a frame by any speed of their own, in blocks. */
+    private static final double ELSEWHERE = 500;
     /** From the player to where the pivot is, level. */
     private double trailX;
     private double trailZ;
+
+    /** How near it comes when they aim at something far off, how much of the view's height is left then, and how far to their right it stands, in blocks. */
+    private static final double AIMS = 2.7;
+    private static final float AIMS_FOV = 0.8f;
+    private static final double ASIDE = 0.55;
+    private static final double AIMS_EASE = 9;
+    private boolean aims;
+    private double aimed;
+
+    /** Whether they aim at something far off: it comes in close behind them then, over their right shoulder, and stays there until they are done. */
+    public void aims(boolean aims) {
+        this.aims = aims;
+    }
+
+    /** How far it has come in for that, 0 to 1. */
+    public float aimed() {
+        return (float) aimed;
+    }
 
     /** Starts the next {@link #update} right behind the player, as after switching view. */
     public void reset() {
@@ -101,7 +121,12 @@ public final class CameraRig {
         double py = player.lerpY(alpha);
         double pz = player.lerpZ(alpha);
         boolean exact = player.flying || player.noclip;
-        float wide = MathUtils.lerp(FOV, FOV_FAST, speed(player));
+        if (Math.abs(px - lastX) + Math.abs(pz - lastZ) > ELSEWHERE) {
+            placed = false; // they went through a door that leads somewhere else: it doesn't come after them all that way
+        }
+        aimed += ((aims ? 1 : 0) - aimed) * (placed ? 1 - Math.exp(-dt * AIMS_EASE) : 1);
+        float wide = MathUtils.lerp(FOV, FOV_FAST, speed(player)) * (1 - (1 - AIMS_FOV) * (float) aimed);
+        double wanted = this.wanted + (Math.min(this.wanted, AIMS) - this.wanted) * aimed;
         if (placed) {
             trail(px - lastX, pz - lastZ, exact, dt);
             fov += (wide - fov) * (1 - (float) Math.exp(-dt * FOV_EASE));
@@ -124,17 +149,20 @@ public final class CameraRig {
         // From the eyes, where there is never rock, to where the pivot should be, as far as there is none.
         double eyeY = py + player.eyes(alpha);
         double upY = feet + Player.EYE_HEIGHT - low * (Player.EYE_HEIGHT - Player.LOW_EYES) + ABOVE_EYES - eyeY;
-        double up = CameraBoom.clear(world, px, eyeY, pz, trailX, upY, trailZ);
-        double fromX = px + trailX * up;
+        double turned = Math.toRadians(player.yaw);
+        double asideX = trailX - Math.sin(turned) * ASIDE * aimed;
+        double asideZ = trailZ + Math.cos(turned) * ASIDE * aimed;
+        double up = CameraBoom.clear(world, px, eyeY, pz, asideX, upY, asideZ);
+        double fromX = px + asideX * up;
         double fromY = eyeY + upY * up;
-        double fromZ = pz + trailZ * up;
+        double fromZ = pz + asideZ * up;
 
         // The camera's own place hangs from where the pivot should be: a lintel over the player's head doesn't jolt it.
         double yaw = Math.toRadians(player.yaw);
         double pitch = Math.toRadians(player.pitch);
-        double toX = px + trailX - Math.cos(pitch) * Math.cos(yaw) * length - fromX;
+        double toX = px + asideX - Math.cos(pitch) * Math.cos(yaw) * length - fromX;
         double toY = eyeY + upY - Math.sin(pitch) * length - fromY;
-        double toZ = pz + trailZ - Math.cos(pitch) * Math.sin(yaw) * length - fromZ;
+        double toZ = pz + asideZ - Math.cos(pitch) * Math.sin(yaw) * length - fromZ;
         double out = boom.update(world, fromX, fromY, fromZ, toX, toY, toZ, dt);
         x = fromX + toX * out;
         y = fromY + toY * out;

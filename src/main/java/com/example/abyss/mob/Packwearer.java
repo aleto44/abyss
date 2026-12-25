@@ -68,7 +68,7 @@ final class Packwearer extends Mob {
         if (pit.robbed(home)) {
             return;
         }
-        Kind[] common = {Kind.TORCH, Kind.DRESSING, Kind.PEG, Kind.CANDLE, Kind.FLARE, Kind.GLOWCAP, Kind.BREAD, Kind.COIL, Kind.HAMMER, Kind.KNIFE, Kind.FIND};
+        Kind[] common = {Kind.TORCH, Kind.DRESSING, Kind.PEG, Kind.CANDLE, Kind.FLARE, Kind.GLOWCAP, Kind.BREAD, Kind.COIL, Kind.HAMMER, Kind.KNIFE, Kind.WARM_SPOON, Kind.LOYAL_COIN, Kind.DRY_SOCK};
         int n = 2 + (int) (home.dice(6) * 3);
         for (int i = 0; i < n; i++) {
             Kind k = common[(int) (home.dice(50 + i) * common.length)];

@@ -580,6 +580,28 @@ abstract class Mob implements Hurtable {
         }
     }
 
+    /** Nothing is left of it. What it had taken from people lies there, if {@code leaves}. */
+    final void vanishes(boolean leaves) {
+        if (!dead) {
+            dead = true;
+            diedAt = pit.age;
+            pit.died(this);
+            dies(null);
+        }
+        stripped = true;
+        if (leaves) {
+            for (com.example.abyss.item.Item i : keeps()) {
+                pit.keeper.drop(i, x, y + 0.4, z, 0, 1.5f, 0);
+            }
+            if (flesh != null) {
+                for (com.example.abyss.item.Item i : flesh.pulls()) {
+                    pit.keeper.drop(i, x, y + 0.3, z, 0, 1.5f, 0);
+                }
+            }
+        }
+        pit.vanished(this);
+    }
+
     /** Is thrown, and doesn't know for a while where up is. */
     void dazes(float seconds, float px, float py, float pz) {
         if (!shaken()) {
@@ -592,6 +614,63 @@ abstract class Mob implements Hurtable {
         }
         float k = 1 / Math.max(0.8f, (float) Math.sqrt(weight()));
         leap(px * k, py * k, pz * k);
+    }
+
+    /** Where something holds it fast, and how far it gets from there; null for nowhere. */
+    double[] nailed;
+    /** For how long it sees nothing but light. */
+    float blind;
+    /** What carries a flier off, in blocks a second. */
+    float awayX;
+    float awayY;
+    float awayZ;
+
+    /** How fast it went in its last step. */
+    final double went(float dt) {
+        double dx = x - wasX;
+        double dy = y - wasY;
+        double dz = z - wasZ;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) / Math.max(1e-3, dt);
+    }
+
+    /** What else moves it but itself. */
+    final void held(float dt) {
+        blind = Math.max(0, blind - dt);
+        if (awayX != 0 || awayY != 0 || awayZ != 0) {
+            double nx = x + awayX * dt;
+            double ny = y + awayY * dt;
+            double nz = z + awayZ * dt;
+            if (!pit.blocked(nx, ny + tall() / 2, nz)) {
+                x = nx;
+                y = ny;
+                z = nz;
+            } else {
+                awayX = awayY = awayZ = 0;
+            }
+            float k = (float) Math.exp(-3 * dt);
+            awayX *= k;
+            awayY *= k;
+            awayZ *= k;
+            if (Math.abs(awayX) + Math.abs(awayY) + Math.abs(awayZ) < 0.3f) {
+                awayX = awayY = awayZ = 0;
+            }
+        }
+        if (nailed == null) {
+            return;
+        }
+        double dx = x - nailed[0];
+        double dy = y - nailed[1];
+        double dz = z - nailed[2];
+        double d = wings && !dead ? Math.sqrt(dx * dx + dy * dy + dz * dz) : Math.hypot(dx, dz);
+        if (d > nailed[3]) {
+            double k = nailed[3] / d;
+            x = nailed[0] + dx * k;
+            z = nailed[2] + dz * k;
+            if (wings && !dead) {
+                y = nailed[1] + dy * k;
+            }
+            on = y;
+        }
     }
 
     /** Lets go of whatever it held on to, and forgets what it was about. False if it keeps to the air. */
@@ -703,13 +782,23 @@ abstract class Mob implements Hurtable {
             float oz = along ? part == TAIL ? -end.cz : end.cz : -end.bz;
             float n = Math.max(1e-6f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz));
             float wide = Touch.thick(r.figure, pieces[0], along ? 2 : 1);
-            c.strewn.falls(r.figure, coat(), r.at, pieces, c.x, c.y, c.z, new float[]{end.x, end.y, end.z}, new float[]{ox / n, oy / n, oz / n}, wide, fresh,
-                    c.mx * 2.6f + c.lx * 0.8f, 2 + Math.max(0, c.my) * 1.5f, c.mz * 2.6f + c.lz * 0.8f);
+            if (c.weapon.swallows() && !big) {
+                c.bitten = true;
+                c.chunk = 0.14f;
+            } else {
+                c.strewn.falls(r.figure, coat(), r.at, pieces, c.x, c.y, c.z, new float[]{end.x, end.y, end.z}, new float[]{ox / n, oy / n, oz / n}, wide, fresh,
+                        c.mx * 2.6f + c.lx * 0.8f, 2 + Math.max(0, c.my) * 1.5f, c.mz * 2.6f + c.lz * 0.8f);
+            }
             flesh.sever(pieces, holds(pieces[0]), r.figure.pivot(pieces[0]).clone(), wide, along ? new float[]{0, 0, part == TAIL ? -s : s} : new float[]{0, s, 0}, false, fresh);
             flesh.level(part, 3);
             c.severed = true;
         } else {
-            Hide.Trace left = flesh.mark(c, r.at[joint], fresh, c.spot.colour() < 0 ? 0x808080 : coat()[c.spot.colour()], Touch.lies(r.figure, c.spot));
+            Hide.Trace left = Hide.Trace.NONE;
+            if (c.chunk(hide) > 0) {
+                flesh.bites(c, r.at[joint], c.chunk(hide));
+            } else {
+                left = flesh.mark(c, r.at[joint], fresh, c.spot.colour() < 0 ? 0x808080 : coat()[c.spot.colour()], Touch.lies(r.figure, c.spot));
+            }
             if (left == Hide.Trace.OPEN) {
                 c.glanced = false; // it gave way
                 pit.bits.burst(c.x, c.y, c.z, crumbs(), 9, 2.2f, random);
@@ -872,6 +961,12 @@ abstract class Mob implements Hurtable {
     void gnaws(boolean does) {
     }
 
+    /** Pulled along the ground at that speed, whatever it weighs. */
+    final void drawn(float dx, float dz) {
+        kickX = dx;
+        kickZ = dz;
+    }
+
     /** Is pushed without being hurt, so many blocks a second. */
     void pushed(double dx, double dz, float how) {
         double d = Math.max(1e-3, Math.hypot(dx, dz));
@@ -902,8 +997,11 @@ abstract class Mob implements Hurtable {
      * @param dark what share of that it keeps in the dark
      */
     boolean sees(Quarry q, double far, float dark) {
+        if (blind > 0) {
+            return false;
+        }
         double d = away(q);
-        if (q.hidden() && d > 1.8) {
+        if (q.hidden() && d > 1.8 || q.disguised() && d > 1.2) {
             return false;
         }
         double most = Math.max(far * com.example.abyss.life.Senses.seen(q.lit(), dark), pit.day < 0.5f ? q.glare() * 0.8 : 0);
@@ -953,7 +1051,7 @@ abstract class Mob implements Hurtable {
         }
         Rig r = pose(cx, cy, cz, alpha);
         harmed(r);
-        stage.add(r.figure, coat(), lod, r.at, open, px, py, pz, reach());
+        stage.add(flesh == null ? r.figure : flesh.left(r.figure), flesh == null ? coat() : flesh.left(coat()), lod, r.at, open, px, py, pz, reach());
         if (flesh != null) {
             flesh.show(stage, r.figure, r.at, lod, open, px, py, pz);
         }

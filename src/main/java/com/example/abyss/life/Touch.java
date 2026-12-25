@@ -1,8 +1,8 @@
 package com.example.abyss.life;
 
 import java.util.Arrays;
-import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Where a line first meets a figure as it stands at that moment: which piece of it, and where on it. What is hit is what was seen to be in the way. */
 public final class Touch {
@@ -16,7 +16,7 @@ public final class Touch {
     }
 
     /** Per figure and piece its faces, seven numbers each: which axis they are square to, where on it, their two sides, and which colour. */
-    private static final Map<Figure, float[][]> FACES = new IdentityHashMap<>();
+    private static final Map<Figure, float[][]> FACES = new WeakHashMap<>(); // no longer than there is somebody who looks like that
 
     private static final int SIDES = 7;
 
@@ -129,6 +129,12 @@ public final class Touch {
             }
         }
         return high < low ? 1.5f : Math.max(0.8f, (high - low) / 2);
+    }
+
+    /** Half how thick the end of a limb is that was cut off there. What has grown on an arm doesn't count: it is the arm that was cut. */
+    public static float stump(Figure f, int joint, boolean arm) {
+        float t = thick(f, joint, 1);
+        return arm ? Math.min(t, 2.7f) : Math.min(t, 3.6f);
     }
 
     /**

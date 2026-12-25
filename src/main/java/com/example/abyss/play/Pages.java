@@ -66,7 +66,7 @@ final class Pages {
 
     private static final int UNDER = 3;
     private static final int NOTES = 9;
-    static final String ARTIFACTS = "artifacts", UTILITY = "utility", AUGMENTS = "augments", TOOLS = "tools", LIGHTS = Journal.LIGHTS, TOWN = Journal.TOWN;
+    static final String ARTIFACTS = "artifacts", UTILITY = "utility", SMALL = "small", AUGMENTS = "augments", TOOLS = "tools", LIGHTS = Journal.LIGHTS, TOWN = Journal.TOWN;
 
     private Pages() {
     }
@@ -81,7 +81,7 @@ final class Pages {
         if (!all.isEmpty() || lights) {
             out.add(new Slip(ARTIFACTS, "Artifacts", false));
         }
-        if (all.stream().anyMatch(k -> k.sort == Kind.Sort.UTILITY)) {
+        if (all.stream().anyMatch(k -> k.sort == Kind.Sort.UTILITY || k.small())) {
             out.add(new Slip(UTILITY, "Utility", true));
         }
         if (all.stream().anyMatch(k -> k.sort == Kind.Sort.AUGMENT)) {
@@ -130,6 +130,10 @@ final class Pages {
                             case LEGENDARY -> "Legendary ";
                         } + (at.equals(UTILITY) ? "utility artifacts" : "augments"), r, 7, 5, rows));
                     }
+                }
+                List<Row> small = at.equals(UTILITY) ? j.artifacts().stream().filter(Kind::small).map(k -> row(j, k)).toList() : List.of();
+                if (!small.isEmpty()) {
+                    out.add(group(j, SMALL, "Small finds", null, 7, 5, small));
                 }
             }
             case TOOLS -> out.add(group(j, TOOLS, "Tools", null, 7, 5, j.tools().stream().map(k -> row(j, k)).toList()));

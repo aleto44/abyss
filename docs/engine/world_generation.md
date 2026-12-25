@@ -649,7 +649,8 @@ ground (`ground`), then `Places.build` puts in what of a place is in that chunk,
 in caves and cracks, on Oceania's shorelines and sea bed, on the Drain's ledges and the Boiler's floor. Each `Spot` has its `Lie` (what sort it is), which
 way is open, and a hash that all chance there comes from. `Shelters.wanted` puts a layer's shelter on the best of them that takes it, 24 to 72 tries at most.
 `Rates.share` says how many of the rest have something, none nearer another than 110 blocks or a shelter than 130, and `Rates.choices` what: up to
-three guesses, the next used when the ground won't take the one before. All rates are in `Rates`; a layer's spots are worked out once, the first time
+three guesses, the next used when the ground won't take the one before. Last of all come the old hut's doors and the deep puddles (`Elsewhere.wants`), so many in a layer whatever the rates say, on spots nothing else took;
+they are asked for with `Elsewhere.huts` and `puddles`, and `Places.in` and `some` leave them out. All rates are in `Rates`; a layer's spots are worked out once, the first time
 anything in it is asked for.
 
 **Out of sight.** Nobody stays where the whole shaft can see them ([why](../game/shelters.md#nobody-builds-in-the-open)). So a kind says in `Kind` what it wants

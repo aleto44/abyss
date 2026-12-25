@@ -84,6 +84,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private static final int MAX_TICKS_PER_FRAME = 5;
     private static final float REACH = 7f;
     private static final float MOUSE_SENSITIVITY = 0.12f;
+    /** How much of that is gone while they aim at something far off, seen from outside. */
+    private static final float SLOWED = 0.42f;
     /** Through one's own eyes a roll takes the view so far down, in blocks, and has it nod so far, in degrees. */
     private static final float ROLL_DIPS = 0.4f;
     private static final float ROLL_NODS = 24;
@@ -103,6 +105,10 @@ public final class AbyssGame extends ApplicationAdapter {
     private TownScenes townScenes;
     private BaseScenes baseScenes;
     private WildScenes wildScenes;
+    private LampScenes lampScenes;
+    private HandyScenes handyScenes;
+    private GrownScenes grownScenes;
+    private AroundScenes aroundScenes;
     private Scenes scenes;
     private DistantCapture distant;
     /** Set when recording a scripted clip ({@link #forClip}). */
@@ -234,6 +240,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private final Course course = new Course();
     private long flySpeedShownAt = System.nanoTime() - FLY_SPEED_SHOWN_NANOS;
     private static final long FLY_SPEED_SHOWN_NANOS = 2_000_000_000L;
+    /** The longest a frame waits for the lamps round somebody who has just come through a door that leads somewhere else, in nanoseconds. */
+    private static final long ARRIVES = 60_000_000L;
     private BlockRaycast.Hit target;
 
     private final float[] startPose;
@@ -526,11 +534,7 @@ public final class AbyssGame extends ApplicationAdapter {
         com.example.abyss.mob.Pit.shapes();
         hands.play.meets(new com.example.abyss.mob.Pit(seed, sound.noises()));
         powers.setHeard(sound::struck, sound::dug);
-        powers.setCrash((what, type, x, y, z, big) -> {
-            if (what != com.example.abyss.world.power.Crash.What.BLAST || !hands.play.swallows(x, y, z)) {
-                sound.crash().heard(what, type, x, y, z, big);
-            }
-        });
+        powers.setCrash((what, type, x, y, z, big) -> sound.crash().heard(what, type, x, y, z, big));
         // What lives near by hears it too: whatever is louder than a step makes it run, from a third of as far as we would hear it.
         sound.tell((x, y, z, carries) -> {
             if (carries > 20) {
@@ -545,6 +549,7 @@ public final class AbyssGame extends ApplicationAdapter {
             case UNCORKS -> com.example.abyss.sound.Sound.NOON_OPENS;
             case DARKENS -> com.example.abyss.sound.Sound.DARK_FALLS;
             case LIES -> com.example.abyss.sound.Sound.LIE_DOWN;
+            case WHISTLES -> com.example.abyss.sound.Sound.TAKE_CLOTH;
         }, x, y, z));
         hands.play.ears = sound::heard;
         boolean fresh = saver == null || saver.isNew(); // asked now: once it is restored, it says it is
@@ -595,6 +600,9 @@ public final class AbyssGame extends ApplicationAdapter {
                     return true;
                 }
                 boolean other = Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT);
+                if (!other && hands.play.grown.wheel(step)) {
+                    return true;
+                }
                 if (!other && !hands.play.builds()) {
                     zoom(step);
                     return true;
@@ -672,6 +680,7 @@ public final class AbyssGame extends ApplicationAdapter {
         float dt = beat > 0 ? beat : Math.min(Gdx.graphics.getDeltaTime(), 0.25f);
         if (clip != null) {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
+            hands.view.dressed();
             clip.beforeFrame(player, air, player.ground,
                     streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready(), world, hands.play);
             clip.acts(world, air, player, hands.play, powers, life);
@@ -806,10 +815,19 @@ public final class AbyssGame extends ApplicationAdapter {
 
         streamScope.begin();
         Part.STREAM_NEAR.begins();
-        streamer.update((float) player.x, (float) player.y, (float) player.z, player.vx, player.vy, player.vz,
+        // Behind a door that leads somewhere else, the world stays loaded round the door; and near one, what is behind it is there already.
+        var ways = capture == null ? hands.play.ways : null;
+        double[] middle = ways == null ? new double[]{player.x, player.y, player.z} : ways.middle();
+        int[] also = ways == null ? null : ways.also();
+        streamer.also(also);
+        lodStreamer.layout().also(also);
+        streamer.update((float) middle[0], (float) middle[1], (float) middle[2], player.vx, player.vy, player.vz,
                 course.from(player));
+        if (clip != null) {
+            streamer.awaitChanges();
+        }
         Part.STREAM_FAR.begins();
-        lodStreamer.update((float) player.x, (float) player.y, (float) player.z, player.vx, player.vy, player.vz,
+        lodStreamer.update((float) middle[0], (float) middle[1], (float) middle[2], player.vx, player.vy, player.vz,
                 radiusH, radiusV);
         streamScope.end();
 
@@ -830,11 +848,15 @@ public final class AbyssGame extends ApplicationAdapter {
         lights.begin();
         hands.play.lights(lights, accumulator / TICK_SECONDS);
         hands.play.darkness(atmosphere.dark, accumulator / TICK_SECONDS);
+        atmosphere.glasses = hands.play.glass(atmosphere.glass, accumulator / TICK_SECONDS);
         below.lights(lights);
         hands.play.pit().lights(lights);
         life.lights(world, lights);
         life.sparks(lights, camera.position);
         atmosphere.lamps.update(camera.position.x, camera.position.y, camera.position.z);
+        if (hands.play.ways != null && hands.play.ways.passed()) {
+            arrives();
+        }
         Part.OTHER.begins();
         // GPU time from the shadow pass to the end of post-processing.
         gpuTimer.begin();
@@ -902,6 +924,18 @@ public final class AbyssGame extends ApplicationAdapter {
             }
         }
         return true;
+    }
+
+    /**
+     * They have gone through a door that leads somewhere else. What burns there is worked out before they see it, or for as long as nobody notices, and not
+     * lit a few frames later.
+     */
+    private void arrives() {
+        long until = System.nanoTime() + ARRIVES;
+        while (!lights.settled() && System.nanoTime() < until) {
+            Thread.yield();
+            atmosphere.lamps.update(camera.position.x, camera.position.y, camera.position.z);
+        }
     }
 
     /** Hands the world's time to the sea (the world renderer reads it from {@code air} itself). */
@@ -1006,12 +1040,16 @@ public final class AbyssGame extends ApplicationAdapter {
                 townScenes = new TownScenes(world, air, player, hands.play, powers, life);
                 baseScenes = new BaseScenes(player, hands.play);
                 wildScenes = new WildScenes(world, air, player, hands.play, sound.noises());
+                lampScenes = new LampScenes(world, air, player, hands.play);
+                handyScenes = new HandyScenes(world, air, player, hands.play);
+                grownScenes = new GrownScenes(world, air, player, hands.play, powers);
+                aroundScenes = new AroundScenes(world, air, player, hands.play);
             }
-            scenes = meets.name().startsWith("base-") ? baseScenes : meets.name().startsWith("wild-") ? wildScenes : townScenes;
+            scenes = meets.name().startsWith("base-") ? baseScenes : meets.name().startsWith("wild-") ? wildScenes : LampScenes.has(meets.name()) ? lampScenes : HandyScenes.has(meets.name()) ? handyScenes : GrownScenes.has(meets.name()) ? grownScenes : AroundScenes.has(meets.name()) ? aroundScenes : townScenes;
             capture.put(capture.gone() ? scenes.play(meets) : scenes.approach(meets));
             loaded = false;
         }
-        if (!capture.shouldCapture(dt, loaded && meets == null)) {
+        if (!capture.shouldCapture(meets != null && !life.ready() ? 0 : dt, loaded && meets == null)) {
             try {
                 Thread.sleep(2); // leave the CPU to the workers
             } catch (InterruptedException e) {
@@ -1041,6 +1079,7 @@ public final class AbyssGame extends ApplicationAdapter {
             } else if (scenes.behind()) {
                 standBehind();
             }
+            scenes.again();
             life.frame(world, camera.position, renderer.movingModels(), now, age, 0, player.x, player.y, player.z, 1);
         } else {
             life.frame(world, camera.position, renderer.movingModels(), capture.time(), capture.time(), 0, player.x, player.y, player.z);
@@ -1080,12 +1119,15 @@ public final class AbyssGame extends ApplicationAdapter {
             hands.show(life.stage(), camera, 10, eye, player, 1, 0, outside, outside && !before ? rig.fade : 0);
         }
         lights.begin();
+        atmosphere.glasses = 0;
         if (capture.lantern()) {
             lights.moving(camera.position.x, camera.position.y - 0.6, camera.position.z, 1.05f, 0.7f, 0.36f, 22, player);
         }
         if (capture.words() || scene != null) {
             hands.play.lights(lights, 1);
             hands.play.darkness(atmosphere.dark, 1);
+            hands.play.settleGlass();
+            atmosphere.glasses = hands.play.glass(atmosphere.glass, 1);
         }
         below.lights(lights);
         hands.play.pit().lights(lights);
@@ -1189,11 +1231,12 @@ public final class AbyssGame extends ApplicationAdapter {
         camera.yawDegrees = player.yaw;
         camera.pitchDegrees = player.pitch;
         float yaw = player.yaw * MathUtils.degreesToRadians;
-        if (clip != null && !behind) {
+        if (clip != null && !behind && !clip.firstPerson()) {
             boolean airborne = !player.onGround && player.submerged < 0.25f;
             double feet = followHeight.update(player.lerpY(alpha), airborne, player.flying || player.noclip, dt);
             clip.placeCamera(new Vector3(eye.x, (float) (feet + Player.EYE_HEIGHT), eye.z), camera);
         } else if (behind) {
+            rig.aims(hands.play.aims());
             rig.update(world, player, alpha, dt);
             camera.position.set((float) rig.x, (float) rig.y, (float) rig.z);
             camera.fovYDegrees = rig.fov;
@@ -1211,6 +1254,9 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if (!behind) {
             camera.pitchDegrees -= opening.jolt();
+            if (headBob) {
+                camera.pitchDegrees += hands.play.arts.jolts();
+            }
             float rolled = capture == null && clip == null ? player.rolled(alpha) : -1;
             if (rolled >= 0) {
                 // Head down and over: as much of it as an eye can take.
@@ -1265,8 +1311,9 @@ public final class AbyssGame extends ApplicationAdapter {
         } else if (captured && unmoved > 0) {
             unmoved--;
         } else if (captured) {
-            player.yaw += Gdx.input.getDeltaX() * MOUSE_SENSITIVITY;
-            player.pitch = MathUtils.clamp(player.pitch - Gdx.input.getDeltaY() * MOUSE_SENSITIVITY, -89.5f, 89.5f);
+            float turns = MOUSE_SENSITIVITY * (behind ? 1 - SLOWED * rig.aimed() : 1);
+            player.yaw += Gdx.input.getDeltaX() * turns;
+            player.pitch = MathUtils.clamp(player.pitch - Gdx.input.getDeltaY() * turns, -89.5f, 89.5f);
         }
         if (Gdx.input.isCursorCatched() || open || hands.play.choosing()) {
             hands.keys(eye, aim);
@@ -1810,6 +1857,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         hands.play.finds.close();
         hands.view.dispose();
+        hands.dispose();
         life.close();
         below.close();
         sound.dispose();

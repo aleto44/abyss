@@ -445,7 +445,7 @@ public final class Life {
         if (d < CLOSE) {
             p.posed(actor.at, camera.x, camera.y, camera.z, ticks());
         }
-        stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
+        stage.add(p.flesh == null ? p.figure : p.flesh.left(p.figure), p.flesh == null ? p.colours : p.flesh.left(p.colours), lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
         if (p.flesh != null) {
             p.flesh.show(stage, p.figure, actor.at, lod, p.open, x, y + 0.9f, z);
         }

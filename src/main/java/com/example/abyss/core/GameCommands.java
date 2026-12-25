@@ -157,7 +157,7 @@ final class GameCommands {
                     out.info("Render distance " + game.renderDistance() + " chunks.");
                 }, null);
 
-        commands.add("block", List.of("give"), "/block [name]",
+        commands.add("block", List.of(), "/block [name]",
                 "Shows or sets the block in your hand (replaces the selected slot).",
                 (args, out) -> {
                     if (!args.isEmpty()) {
@@ -241,7 +241,7 @@ final class GameCommands {
                             : "Left click " + p.does + ".");
                 }, before -> before.isEmpty() ? List.of("cut", "blast", "dissolve", "lift", "grow", "off") : List.of());
 
-        commands.add("item", List.of(), "/item [name]",
+        commands.add("item", List.of("give"), "/item [name]",
                 "Puts something in your hands (what you held goes into the bag, or on the ground); alone, lists what there is.",
                 (args, out) -> {
                     if (args.isEmpty()) {
@@ -255,6 +255,37 @@ final class GameCommands {
                     out.info("In hand: " + i.kind().label + (i.kind().works ? "." : ". It does nothing yet."));
                 }, before -> before.isEmpty() ? kinds(k -> true) : List.of());
 
+        commands.add("artifacts", List.of("relics"), "/artifacts [all|weapons|utility|augments|small] [know]",
+                "Lays one of each out on the ground before you, in rows; know: you know what they all are, and how they are used.",
+                (args, out) -> {
+                    var play = game.hands().play;
+                    List<String> want = args.stream().map(a -> a.toLowerCase(Locale.ROOT)).toList();
+                    String which = want.stream().filter(a -> !a.equals("know")).findFirst().orElse(want.isEmpty() ? "all" : "");
+                    if (want.contains("know")) {
+                        for (Kind k : Kind.values()) {
+                            play.own.learn(k);
+                        }
+                    }
+                    java.util.function.Predicate<Kind> weapon = k -> k.sort == Kind.Sort.UTILITY && k.ordinal() >= Kind.THIN_EDGE.ordinal() && k.ordinal() <= Kind.LAST_WORD.ordinal();
+                    java.util.function.Predicate<Kind> of = switch (which) {
+                        case "" -> k -> false;
+                        case "all" -> k -> k.artifact() || k.small() && k != Kind.FIND;
+                        case "weapons" -> weapon;
+                        case "utility" -> k -> k.sort == Kind.Sort.UTILITY && !weapon.test(k);
+                        case "augments" -> k -> k.sort == Kind.Sort.AUGMENT;
+                        case "small", "trinkets" -> k -> k.small() && k != Kind.FIND;
+                        default -> throw new UsageException("all, weapons, utility, augments or small.");
+                    };
+                    int n = 0;
+                    for (Kind k : Kind.values()) {
+                        if (of.test(k)) {
+                            play.lays(new Item(k), 1.6 + n / 9 * 1.3, (n % 9 - 4) * 1.25);
+                            n++;
+                        }
+                    }
+                    out.info((n == 0 ? "" : n + " of them lie before you. ") + (want.contains("know") ? "You know them all." : "Point at one and press E to take it."));
+                }, before -> before.isEmpty() ? List.of("all", "weapons", "utility", "augments", "small", "know") : List.of("know"));
+
         commands.add("spar", List.of(), "/spar [person|fight|gang|delver|guard|guards|cat|crab|goats|oxen|none] [your weapon|fists] [against their weapon|fists] [still]",
                 "Puts a weapon in your hand and somebody before you to try it on: a person or a guard in plates who lets you, one who fights back (fight, guards), three at once (gang), a delver who knows how to (delver), or a creature (still: it stands there until the first blow). Again for a fresh one.",
                 (args, out) -> {
@@ -265,6 +296,8 @@ final class GameCommands {
                     Kind theirs = Kind.SWORD;
                     boolean still = false;
                     boolean against = false;
+                    List<String> hers = new java.util.ArrayList<>(); // a name may be of several words
+                    List<String> his = new java.util.ArrayList<>();
                     for (int i = 0; i < args.size(); i++) {
                         String a = args.get(i).toLowerCase(Locale.ROOT);
                         if (a.equals("still")) {
@@ -272,14 +305,24 @@ final class GameCommands {
                         } else if (a.equals("against")) {
                             against = true;
                         } else if (against) {
-                            theirs = a.equals("fists") ? null : kind(args.subList(i, i + 1));
+                            if (a.equals("fists")) {
+                                theirs = null;
+                            } else {
+                                his.add(a);
+                            }
                         } else if (i == 0) {
                             who = a;
                         } else if (a.equals("fists")) {
                             fists = true;
                         } else {
-                            mine = kind(args.subList(i, i + 1));
+                            hers.add(a);
                         }
+                    }
+                    if (!hers.isEmpty()) {
+                        mine = kind(hers);
+                    }
+                    if (!his.isEmpty()) {
+                        theirs = kind(his);
                     }
                     if (who.equals("none")) {
                         play.spar(who, still, theirs);
@@ -396,6 +439,30 @@ final class GameCommands {
                     out.info(String.format(Locale.ROOT, "%s, %s   /tp %.0f %.0f %.0f", f.kind().label, f.kind().rarity.says, f.x(), f.y() + 1, f.z()));
                 }, before -> before.isEmpty() ? List.of("go", "gold") : List.of());
 
+        for (boolean hut : new boolean[]{true, false}) {
+            String name = hut ? "hut" : "puddle";
+            commands.add(name, List.of(), "/" + name + " [number]", hut ? "Goes to the nearest door of the old hut, or to the one that is so many from the top."
+                    : "Goes to the nearest deep puddle, or to the one that is so many from the top.", (args, out) -> {
+                var ways = game.hands().play.ways;
+                if (ways == null) {
+                    out.info("There are none in this run.");
+                    return;
+                }
+                out.info("Looking for it.");
+                ways.find(hut, args.isEmpty() ? 0 : Math.max(1, parseInt(args.getFirst())), at -> {
+                    if (at == null) {
+                        out.info("There is none.");
+                        return;
+                    }
+                    Player p = game.player();
+                    p.teleport(at[0], at[1], at[2]);
+                    p.yaw = (float) at[3];
+                    p.pitch = hut ? -5 : -50;
+                    out.info(String.format(Locale.ROOT, "At %.0f %.0f %.0f. %s", at[0], at[1], at[2], hut ? "Walk in through the hide." : "Step in."));
+                });
+            }, before -> List.of());
+        }
+
         commands.add("save", "/save", "Saves the world now (it also saves every minute and on closing).",
                 (args, out) -> out.info(game.save() ? "Saving." : "This run keeps no save."));
 
@@ -413,11 +480,20 @@ final class GameCommands {
                 return k;
             }
         }
-        List<Kind> close = java.util.Arrays.stream(Kind.values()).filter(k -> k.name().contains(want)).toList();
+        // As it is called, or run together, or a piece of it.
+        String bare = bare(want);
+        List<Kind> close = java.util.Arrays.stream(Kind.values()).filter(k -> bare(k.name()).equals(bare) || bare(k.label).equals(bare) || bare(k.label).equals("THE" + bare)).toList();
+        if (close.isEmpty()) {
+            close = java.util.Arrays.stream(Kind.values()).filter(k -> !bare.isEmpty() && (bare(k.name()).contains(bare) || bare(k.label).contains(bare))).toList();
+        }
         if (close.size() == 1) {
             return close.getFirst();
         }
         throw new UsageException("Nothing called \"" + String.join(" ", words) + "\". /item lists what there is.");
+    }
+
+    private static String bare(String name) {
+        return name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z]", "");
     }
 
     private static void breath(Air air, Player p, List<String> args, Commands.Output out) {

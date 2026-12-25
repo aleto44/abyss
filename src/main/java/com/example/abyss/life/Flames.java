@@ -55,6 +55,12 @@ public final class Flames {
         }
     }
 
+    /** A fire on something that burns, there, so many times as big as a torch's. */
+    public static void fire(Stage stage, float x, float y, float z, float size, int salt) {
+        lick(stage, x, y, z, Look.UNIT * size, 0.5, 5, 9, 2.6f, OUTER, salt);
+        lick(stage, x, y, z, Look.UNIT * size, 0.36, 2.6f, 6, 2.2f, INNER, salt + 5);
+    }
+
     /** The end of a lamplighter's pole, in the hand of whoever is put there. */
     static void taper(Stage stage, Affine elbow, Figure who, float wide, int salt) {
         float[] p = who.pivot(Look.ELBOW_L);

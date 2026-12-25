@@ -151,6 +151,12 @@ public final class Pit {
         trails.put(q, new Trail(q));
     }
 
+    /** And from now on there is nothing there any more. */
+    public void leaves(Quarry q) {
+        quarries.remove(q);
+        trails.remove(q);
+    }
+
     // ------------------------------------------------------------------ time
 
     /** A tick. @param now the time of day, @param age the world's own seconds */
@@ -176,7 +182,9 @@ public final class Pit {
         lately = noises.since(age, 0.6);
         wiles.tick(dt);
         for (int i = 0; i < all.size(); i++) {
-            all.get(i).tick(dt);
+            Mob m = all.get(i);
+            m.tick(dt * pace.at(m, m.x, m.y + m.tall() / 2, m.z, m.went(dt)));
+            m.held(dt);
         }
         if (!gone.isEmpty()) {
             for (Mob m : gone) {
@@ -186,6 +194,10 @@ public final class Pit {
                 out(m);
             }
             gone.clear();
+        }
+        if (!nowhere.isEmpty()) {
+            all.removeAll(nowhere);
+            nowhere.clear();
         }
         for (Quarry q : quarries) {
             q.dimmed(moths(q));
@@ -407,6 +419,14 @@ public final class Pit {
         return world == null ? 1 : Life.open(world, x, y, z);
     }
 
+    /** What sounds like something of their own, and isn't: they know that sound, and go and see all the same. */
+    private Noises.Noise echo;
+
+    /** Something makes a sound there that it is not itself. */
+    public void echoes(Sound s, double x, double y, double z) {
+        echo = new Noises.Noise(s, x, y, z, s.far, age);
+    }
+
     /**
      * The latest noise that reached one of them, or null.
      *
@@ -421,7 +441,8 @@ public final class Pit {
             double dx = n.x() - m.x;
             double dy = n.y() - m.y;
             double dz = n.z() - m.z;
-            if (n.carries() < least || n.carries() > 2000 || dx * dx + dy * dy + dz * dz > far * far || WILD.contains(n.sound())) {
+            boolean own = WILD.contains(n.sound()) && (echo == null || age - echo.at() > 1.5 || n.sound() != echo.sound() || Math.abs(n.x() - echo.x()) + Math.abs(n.z() - echo.z()) > 0.5);
+            if (n.carries() < least || n.carries() > 2000 || dx * dx + dy * dy + dz * dz > far * far || own) {
                 continue;
             }
             boolean hushed = false;
@@ -489,6 +510,17 @@ public final class Pit {
     void died(Mob m) {
         died.put(slot(m), age);
     }
+
+    /** There is nothing left of it, and nothing of it falls down at its home either. */
+    void vanished(Mob m) {
+        List<Mob> there = byHome.get(m.home.key());
+        if (there != null) {
+            there.remove(m);
+        }
+        nowhere.add(m);
+    }
+
+    private final List<Mob> nowhere = new ArrayList<>();
 
     /** It fell to where nobody will find it. */
     void lost(Mob m) {
@@ -600,6 +632,30 @@ public final class Pit {
         return best;
     }
 
+    private com.example.abyss.life.Pace pace = com.example.abyss.life.Pace.EVEN;
+
+    /** Told how fast time goes for them where they are. */
+    public void paces(com.example.abyss.life.Pace by) {
+        pace = by;
+    }
+
+    /** All of them near a place, dead or not. */
+    public List<Wild> around(double x, double y, double z, double within) {
+        List<Wild> out = new ArrayList<>(0);
+        for (Mob m : all) {
+            double r = within + m.wide();
+            if (!m.gone() && m.solid() && Math.abs(m.x - x) < r && Math.abs(m.y + m.tall() / 2 - y) < within + m.tall() / 2 && Math.abs(m.z - z) < r) {
+                out.add(new Wild(m));
+            }
+        }
+        return out;
+    }
+
+    /** One of them that something met. */
+    public static Wild wild(Object what) {
+        return new Wild((Mob) what);
+    }
+
     /** Where a blade's line meets one of them, and which; {@code met} are those it has been through. */
     public record Met(Object what, com.example.abyss.life.Touch.Spot spot) {
     }
@@ -622,6 +678,18 @@ public final class Pit {
 
     public void cut(Met m, com.example.abyss.life.Cut c, Quarry by) {
         ((Mob) m.what()).cut(c, by);
+    }
+
+    /** Something hangs on to it with its teeth and shakes it, to the left or, below 0, to the right. */
+    public void worried(Met m, float left) {
+        Mob on = (Mob) m.what();
+        on.rocked(left, -0.2f, 0.9f / (float) Math.sqrt(Math.max(0.6f, on.weight())));
+    }
+
+    /** How many times something was bitten out of it. */
+    public int bitten(Met m) {
+        Mob on = (Mob) m.what();
+        return on.flesh == null ? 0 : on.flesh.bitten();
     }
 
     /** What can be done with what somebody looks at: a dead one, or a pack that isn't one. */
@@ -658,14 +726,14 @@ public final class Pit {
         wiles.thrown(l, by);
     }
 
-    /** What was swallowed is let out, along a direction of length one. */
-    public void thunder(double x, double y, double z, double dx, double dy, double dz) {
-        wiles.thunder(x, y, z, dx, dy, dz);
-    }
-
     /** How fast somebody gets on at a place, of how fast they would: less among thorns. */
     public float pace(double x, double y, double z) {
         return wiles.pace(x, y, z);
+    }
+
+    /** What has been heard lately, and where. */
+    public Noises noises() {
+        return noises;
     }
 
     /** Whether the bottom of the abyss blew just now. */

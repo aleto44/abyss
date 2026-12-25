@@ -43,7 +43,7 @@ final class DebrisRenderer {
                 vec3 n = NORMALS[gl_VertexID / 6];
                 vec2 c = SQUARE[gl_VertexID % 6];
                 // Both ways round on the far sides, so every face is wound to be seen from outside.
-                vec3 corner = n + n.yzx * c.x + abs(n.zxy) * c.y;
+                vec3 corner = n + n.yzx * c.y + abs(n.zxy) * c.x;
                 vec3 turned = corner + 2.0 * cross(i_turn.xyz, cross(i_turn.xyz, corner) + i_turn.w * corner);
                 vec3 rel = i_place.xyz + turned * i_place.w;
                 gl_Position = u_viewProj * vec4(rel, 1.0);
@@ -134,6 +134,9 @@ final class DebrisRenderer {
         List<Powers.Carried> carried = powers.carried();
         List<Debris.Piece> beyond = powers.debris().beyond();
         int count = pieces.size() + beyond.size() + carried.size();
+        for (com.example.abyss.world.power.Fell f : powers.fell()) {
+            count += f.seen().size();
+        }
         if (count == 0) {
             return;
         }
@@ -149,6 +152,9 @@ final class DebrisRenderer {
                     .put(powers.heldZ() + c.dz() - camera.position.z).put(c.cubes() == null ? 0.5f : 0.3f);
             data.put(0f).put(0f).put(0f).put(1f);
             data.put(c.type().id()).put(16f).put(k++).put(1f);
+        }
+        for (com.example.abyss.world.power.Fell f : powers.fell()) {
+            put(f, camera);
         }
         data.flip();
         shader.use();
@@ -169,6 +175,23 @@ final class DebrisRenderer {
                     .put((float) (p.z - camera.position.z)).put(p.half);
             data.put(p.qx).put(p.qy).put(p.qz).put(p.qw);
             data.put(p.type.id()).put(p.texels).put(p.seed).put(p.open);
+        }
+    }
+
+    /** What comes down in one piece: all of it turned the same way, round the same point. */
+    private void put(com.example.abyss.world.power.Fell f, Camera camera) {
+        float[] q = f.turn();
+        float ox = (float) (f.x - camera.position.x);
+        float oy = (float) (f.y - camera.position.y);
+        float oz = (float) (f.z - camera.position.z);
+        for (com.example.abyss.world.power.Fell.Seen s : f.seen()) {
+            // v + 2 q x (q x v + w v)
+            float cx = q[1] * s.z() - q[2] * s.y() + q[3] * s.x();
+            float cy = q[2] * s.x() - q[0] * s.z() + q[3] * s.y();
+            float cz = q[0] * s.y() - q[1] * s.x() + q[3] * s.z();
+            data.put(ox + s.x() + 2 * (q[1] * cz - q[2] * cy)).put(oy + s.y() + 2 * (q[2] * cx - q[0] * cz)).put(oz + s.z() + 2 * (q[0] * cy - q[1] * cx)).put(s.half());
+            data.put(q[0]).put(q[1]).put(q[2]).put(q[3]);
+            data.put(s.type().id()).put(s.half() * 32).put(s.seed()).put(1f);
         }
     }
 

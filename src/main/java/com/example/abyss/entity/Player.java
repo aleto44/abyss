@@ -142,6 +142,7 @@ public final class Player extends Body {
     /** Ground that moves on its own (Oceania's floating logs), to stand on and ride; null for none. */
     public MovingGround ground;
     private final Riding riding = new Riding();
+    private final Anchor anchor = new Anchor();
     /** What the artifacts they have let them do; {@code play/Play} keeps it up to date. */
     public final Gifts gifts = new Gifts();
     /** Falling with sacs grown in, and gliding: how fast down, how fast on, and climbing, in blocks per second. */
@@ -150,10 +151,28 @@ public final class Player extends Body {
     private static final float GLIDE_SPEED = 13.5f;
     private static final float CLIMB_SPEED = 3f;
     private static final float CLING_SPEED = 2.1f;
+    /** Seconds until springs are pressed all the way together, and up to where that is only a jump like anybody's. */
+    static final float COILS = 0.75f;
+    private static final float TAP = 0.16f;
+    /** Running head first: how fast, and how far round they can still turn, radians a second. */
+    static final float RAMS = 11.5f;
+    private static final float RAM_TURNS = 1.1f;
+    /** On a line: how hard they can swing themselves, blocks a second squared, and up to how fast. */
+    private static final float PUMPS = 9;
+    private static final float SWINGS = 19;
+    /** Falling faster than this no hand holds on to an edge; and with ground nearer than this below none tries to. */
+    private static final float TEARS_OFF = 26;
+    private static final double DEEP = 5;
+    /** How high the edge is that a hand of theirs holds, or NaN; and seconds since they let go of one, and for which they still pull themselves over one. */
+    private double edge = Double.NaN;
+    private float sinceEdge = 99;
+    private float hoists;
     /** The wind at the body, x, y, z. */
     private final float[] wind = new float[3];
     /** How much of the body is in water: 0 to 1. */
     public float submerged;
+    /** Whether they swim up, of their own will. */
+    public boolean strokes;
     private final Swimming.Water water = new Swimming.Water();
     private final float[] blast = new float[4];
     /** How fast the eruption's push takes hold of the body, per second, at full strength. */
@@ -189,9 +208,13 @@ public final class Player extends Body {
             return;
         }
         spent &= input.jump;
+        gifts.sprang = 0;
+        sinceEdge += dt;
         sinceRoll += dt;
         sinceJump += dt;
         gifts.way = Gifts.Way.FOOT;
+        boolean fast = gifts.anchored && !flying && !noclip && !gifts.streaming && !gifts.stone;
+        anchor.begins(this, fast);
         if (gifts.streaming) {
             // As a swarm: through whatever is in the way.
             gifts.way = Gifts.Way.STREAM;
@@ -219,24 +242,53 @@ public final class Player extends Body {
         boolean wet = feelsWater && Swimming.find(world, air, x, y, z, HEIGHT, water);
         submerged = wet ? Swimming.submersion(water.surface, y, HEIGHT) : 0f;
         boolean swims = submerged > 0.25f;
-        if (swims || flying || noclip) {
+        strokes = swims && input.jump && !spent;
+        boolean free = flying || noclip;
+        gifts.stone &= !free;
+        gifts.thrown &= !onGround && !swims && !free;
+        if (swims || free || gifts.stone) {
             rolling = false;
         } else if (input.roll) {
             roll(input);
         }
-        if (swims) {
+        if (swims || free || gifts.stone || rolling || !input.jump && !onGround) {
+            gifts.coil = 0;
+        }
+        if (swims || free || gifts.stone || !gifts.catches) {
+            edge = Double.NaN;
+        }
+        if (gifts.stone) {
+            lies(world, dt);
+        } else if (swims) {
             swim(input, dt);
         } else if (rolling) {
             tumble(dt);
+        } else if (!Double.isNaN(edge)) {
+            hangs(world, input, dt);
+        } else if (gifts.rams > 0 && !free) {
+            rams(dt);
+        } else if (gifts.line && !onGround && !free) {
+            swings(world, input, dt);
         } else {
             applyInput(input, dt);
-            if (!flying && !noclip) {
+            if (!free) {
                 takeHold(world, input, dt);
+                if (gifts.umbrella && !gifts.anchored && (gifts.way == Gifts.Way.FOOT || gifts.way == Gifts.Way.FLOAT)) {
+                    drifts(input, dt);
+                }
             }
         }
+        if (gifts.line && !free) {
+            tether(dt);
+        }
+        if (hoists > 0) {
+            hoists -= dt;
+            vx += gifts.wallX * 14 * dt;
+            vz += gifts.wallZ * 14 * dt;
+        }
         // Anywhere but on their feet Ctrl is down, and not crouching.
-        crouch(world, rolling || input.descend && !swims && !flying && !noclip && gifts.way == Gifts.Way.FOOT, collides, dt);
-        if (feelsWater && water.falling) {
+        crouch(world, rolling || gifts.stone || input.descend && !swims && !flying && !noclip && gifts.way == Gifts.Way.FOOT, collides, dt);
+        if (feelsWater && water.falling && !fast) {
             vy = Math.min(vy, -FALL_PUSH);
         }
         if (collides && air != null && !gifts.anchored && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
@@ -249,10 +301,19 @@ public final class Player extends Body {
                 onGround = false;
             }
         }
+        boolean hung = anchor.hangs();
+        if (anchor.holds(world, this, fast, !onGround && !swims && !rolling && Double.isNaN(edge) && gifts.way != Gifts.Way.CLING && (gifts.way != Gifts.Way.CLIMB || gifts.rope[4] > 0))) {
+            if (!hung) {
+                landed = (float) Math.sqrt(vx * vx + vy * vy + vz * vz); // to stop is to land
+            }
+            vx = vy = vz = 0;
+            gifts.way = Gifts.Way.HELD;
+        }
         if (collides) {
             brakeBeforeUnloaded(world);
         }
-        move(world, dt, collides, !flying);
+        move(world, dt, collides, !flying && !gifts.stone);
+        anchor.ends(this, fast);
         if (rides) {
             riding.settle(world, this, ground, seconds, dt, wasOnGround);
         }
@@ -262,7 +323,7 @@ public final class Player extends Body {
 
     /** Goes down, or gets up again as far as there is room. */
     private void crouch(World world, boolean down, boolean collides, float dt) {
-        float to = down || gifts.crawls && onGround ? 1 : 0;
+        float to = down || gifts.crawls && onGround ? 1 : 0.75f * gifts.coil;
         float next = low + (to - low) * (1f - (float) Math.exp(-dt * LOWERS));
         if (Math.abs(to - next) < 0.01f) {
             next = to;
@@ -309,7 +370,7 @@ public final class Player extends Body {
         float blend = 1f - (float) Math.exp(-dt * 25);
         vx += (rollX * speed - vx) * blend;
         vz += (rollZ * speed - vz) * blend;
-        fall(dt);
+        drops(dt);
         if (through >= 1) {
             rolling = false;
             sinceRoll = 0;
@@ -318,6 +379,192 @@ public final class Player extends Body {
 
     private float rollLasts() {
         return (stumbles ? STUMBLE : ROLL) * (1 + 0.25f * gifts.heavy);
+    }
+
+    // ------------------------------------------------------------------ what has grown into them
+
+    /** Gravity, by what they weigh now. */
+    private void drops(float dt) {
+        float w = gifts.weight;
+        if (w == 1) {
+            fall(dt);
+            return;
+        }
+        float least = w < 1 ? -(6 + (TERMINAL_VELOCITY - 6) * w * w) : -TERMINAL_VELOCITY;
+        float to = Math.max(vy - GRAVITY * w * dt, least);
+        vy = vy < least ? Math.min(vy + GRAVITY * dt, least) : to;
+    }
+
+    /** How fast springs throw them that are pressed so far together, 0 to 1: up to a tap a jump like anybody's. */
+    private float springs(float coil) {
+        float high = (float) Math.sqrt(2 * GRAVITY * gifts.springs);
+        return coil <= TAP ? JUMP_VELOCITY : MathUtils.lerp(JUMP_VELOCITY, Math.max(JUMP_VELOCITY, high), (coil - TAP) / (1 - TAP));
+    }
+
+    /** A boulder: it lies where it lies, but where the ground goes down under it, it rolls, and faster and faster. */
+    private void lies(World world, float dt) {
+        steers = false;
+        fall(dt);
+        if (submerged > 0.25f) {
+            vy = Math.max(vy, -7);
+            float drag = (float) Math.exp(-dt * 2.5f);
+            vx *= drag;
+            vz *= drag;
+        }
+        double fast = Math.hypot(vx, vz);
+        if (onGround) {
+            double east = rise(world, 0.7, 0) - rise(world, -0.7, 0);
+            double south = rise(world, 0, 0.7) - rise(world, 0, -0.7);
+            double steep = Math.hypot(east, south) / 1.4;
+            boolean rolls = steep > (fast > 1 ? 0.15 : 0.5);
+            if (rolls) {
+                vx -= (float) (east / 1.4 * GRAVITY * 0.42 * dt);
+                vz -= (float) (south / 1.4 * GRAVITY * 0.42 * dt);
+            }
+            float drag = (float) Math.exp(-dt * (rolls ? 0.25 : fast > 1 ? 1.1 : 6));
+            vx *= drag;
+            vz *= drag;
+            fast = Math.hypot(vx, vz);
+            if (fast > 21) {
+                vx *= (float) (21 / fast);
+                vz *= (float) (21 / fast);
+            }
+        }
+        gifts.turned += (float) (fast * dt / 0.68);
+    }
+
+    /** How high the ground is beside them against their feet, in blocks: no more than one up, and two down. */
+    private double rise(World world, double dx, double dz) {
+        for (double up = 1; up > -2; up -= 0.25) {
+            if (overlapsSolid(world, x + dx - 0.1, y + up - 0.25, z + dz - 0.1, x + dx + 0.1, y + up - 0.02, z + dz + 0.1)) {
+                return up;
+            }
+        }
+        return -2;
+    }
+
+    /** Head down and on: whatever is there had better not be. They hardly turn. */
+    private void rams(float dt) {
+        steers = false;
+        running = true;
+        gifts.rams -= dt;
+        float off = shortWay(yaw - MathUtils.atan2(gifts.ramZ, gifts.ramX) * MathUtils.radiansToDegrees) * MathUtils.degreesToRadians;
+        float a = MathUtils.atan2(gifts.ramZ, gifts.ramX) + MathUtils.clamp(off, -RAM_TURNS * dt, RAM_TURNS * dt);
+        gifts.ramX = MathUtils.cos(a);
+        gifts.ramZ = MathUtils.sin(a);
+        float blend = 1f - (float) Math.exp(-dt * 9);
+        vx += (gifts.ramX * RAMS * gifts.pace - vx) * blend;
+        vz += (gifts.ramZ * RAMS * gifts.pace - vz) * blend;
+        drops(dt);
+    }
+
+    /** On a line, off the ground: they swing on it, pump with their legs the way they steer, reel themselves in with a jump and let out line with Ctrl. */
+    private void swings(World world, PlayerInput input, float dt) {
+        steers = false;
+        gifts.way = Gifts.Way.SWING;
+        drops(dt);
+        float yawRad = yaw * MathUtils.degreesToRadians;
+        float mx = MathUtils.cos(yawRad) * input.forward - MathUtils.sin(yawRad) * input.strafe;
+        float mz = MathUtils.sin(yawRad) * input.forward + MathUtils.cos(yawRad) * input.strafe;
+        float n = Math.max(1, (float) Math.hypot(mx, mz));
+        mx /= n;
+        mz /= n;
+        if (vx * mx + vz * mz < SWINGS) {
+            vx += mx * PUMPS * dt;
+            vz += mz * PUMPS * dt;
+        }
+        float drag = (float) Math.exp(-dt * (mx == 0 && mz == 0 ? 0.35f : 0.05f));
+        vx *= drag;
+        vz *= drag;
+        climbing = false;
+        if (input.jump && !spent && gifts.climb > 0) {
+            gifts.lineLong = Math.max(0.6, gifts.lineLong - gifts.reels * gifts.climb * dt);
+            if (gifts.lineLong < 2.4 && input.forward > 0) {
+                double top = gifts.edge(world, this, 1.2, 2.9);
+                if (!Double.isNaN(top)) {
+                    hoist(top); // it ends at an edge: over they go
+                }
+            }
+        }
+        if (input.descend) {
+            gifts.lineLong = Math.min(gifts.lineMost, gifts.lineLong + gifts.reels * 1.3 * dt);
+        }
+        gifts.thrown = true;
+    }
+
+    /** The line lets them go no further than it is long, and draws them in as it gets shorter. */
+    private void tether(float dt) {
+        double dx = gifts.lineX - x;
+        double dy = gifts.lineY - y - HEIGHT * 0.86;
+        double dz = gifts.lineZ - z;
+        double far = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (far <= gifts.lineLong || far < 0.05) {
+            return;
+        }
+        dx /= far;
+        dy /= far;
+        dz /= far;
+        double in = vx * dx + vy * dy + vz * dz;
+        double wants = Math.min(14, (far - gifts.lineLong) * 10);
+        if (in < wants) {
+            vx += (float) (dx * (wants - in));
+            vy += (float) (dy * (wants - in));
+            vz += (float) (dz * (wants - in));
+            if (vy > 0.5f) {
+                onGround = false;
+            }
+        }
+    }
+
+    /** They hang from an edge by a hand that caught it: up with a jump, down with Ctrl or by going away from it. */
+    private void hangs(World world, PlayerInput input, float dt) {
+        steers = false;
+        gifts.way = Gifts.Way.HANG;
+        float yawRad = yaw * MathUtils.degreesToRadians;
+        float mx = MathUtils.cos(yawRad) * input.forward - MathUtils.sin(yawRad) * input.strafe;
+        float mz = MathUtils.sin(yawRad) * input.forward + MathUtils.cos(yawRad) * input.strafe;
+        double at = gifts.edge(world, this, 1.5, 2.6);
+        if (Double.isNaN(at) || input.descend || mx * gifts.wallX + mz * gifts.wallZ < -0.6f || onGround) {
+            edge = Double.NaN;
+            sinceEdge = 0;
+            return;
+        }
+        edge = at;
+        if (input.jump && !spent) {
+            hoist(at);
+            return;
+        }
+        vx = gifts.wallX * 0.4f;
+        vz = gifts.wallZ * 0.4f;
+        vy = (float) ((edge - Gifts.HANDS - y) * 12);
+    }
+
+    /** Over an edge that is so high, by their arms. */
+    private void hoist(double top) {
+        vy = (float) Math.sqrt(2 * GRAVITY * gifts.weight * Math.max(0.5, top - y + 0.35));
+        hoists = 0.75f;
+        gifts.line = false;
+        gifts.thrown = false;
+        edge = Double.NaN;
+        sinceEdge = 0;
+        spent = true;
+        onGround = false;
+    }
+
+    /** A hand that is free catches the edge they fall past, if it is deep below it. */
+    private boolean catches(World world, PlayerInput input) {
+        if (!gifts.catches || input.descend || vy > -3.5f || vy < -TEARS_OFF || sinceEdge < 1) {
+            return false;
+        }
+        double at = gifts.edge(world, this, 1.5, 2.6);
+        if (Double.isNaN(at) || overlapsSolid(world, x - 0.3, y - DEEP, z - 0.3, x + 0.3, y, z + 0.3)) {
+            return false;
+        }
+        edge = at;
+        gifts.way = Gifts.Way.HANG;
+        vx = vz = 0;
+        vy *= 0.2f;
+        return true;
     }
 
     /** Whether they are in a roll, and so can do nothing else. */
@@ -376,7 +623,14 @@ public final class Player extends Body {
             to = MathUtils.atan2(gifts.streamZ, gifts.streamX) * MathUtils.radiansToDegrees;
         } else if (gifts.way == Gifts.Way.GLIDE) {
             to = yaw; // it steers with the look
-        } else if (gifts.way == Gifts.Way.CLING) {
+        } else if (gifts.way == Gifts.Way.SWING) {
+            if (vx * vx + vz * vz < 4) {
+                return;
+            }
+            to = MathUtils.atan2(vz, vx) * MathUtils.radiansToDegrees;
+        } else if (gifts.stone) {
+            return;
+        } else if (gifts.way == Gifts.Way.CLING || gifts.way == Gifts.Way.HANG) {
             if (gifts.wallX == 0 && gifts.wallZ == 0) {
                 return; // from a branch overhead
             }
@@ -457,6 +711,10 @@ public final class Player extends Body {
         if (riding != null) { // null while the constructor runs
             riding.clear();
             rolling = false;
+            edge = Double.NaN;
+            hoists = 0;
+            gifts.line = gifts.stone = gifts.thrown = false;
+            gifts.rams = gifts.coil = 0;
         }
     }
 
@@ -466,7 +724,7 @@ public final class Player extends Body {
         prevStrideAmount = strideAmount;
         airborne = onGround ? 0 : airborne + dt;
         boolean steps = onGround || airborne < STEPS_DOWN && vy < 2 && gifts.way == Gifts.Way.FOOT;
-        boolean walking = steps && !flying && !noclip && !rolling && (submerged < 0.5f || gifts.sinks > 0);
+        boolean walking = steps && !flying && !noclip && !rolling && !gifts.stone && (submerged < 0.5f || gifts.sinks > 0);
         // What carries it takes no steps.
         double dx = x - carriedX;
         double dz = z - carriedZ;
@@ -566,13 +824,16 @@ public final class Player extends Body {
         running = input.sprint && gifts.runs && length > 0;
         float speed = (running ? SWIM_FAST_SPEED : SWIM_SPEED) * gifts.pace * (1 - 0.5f * gifts.sinks) * (1 - 0.32f * gifts.drags);
         float blend = 1f - (float) Math.exp(-dt * 4f);
-        vx += (moveX * speed + water.cx * submerged - vx) * blend;
-        vz += (moveZ * speed + water.cz * submerged - vz) * blend;
+        float along = gifts.anchored ? 0 : submerged;
+        vx += (moveX * speed + water.cx * along - vx) * blend;
+        vz += (moveZ * speed + water.cz * along - vz) * blend;
         boolean up = input.jump && !spent;
         if (up != input.descend) {
             // A stroke up or down beats floating.
             float target = up ? MathUtils.lerp(SWIM_UP_SPEED * (1 - 0.45f * gifts.drags), STILL_SINKS, Math.min(1, gifts.sinks / SINKS)) : -SWIM_UP_SPEED;
             vy += (target - vy) * blend;
+        } else if (gifts.anchored) {
+            vy -= vy * blend;
         } else {
             vy = Swimming.vertical(vy, submerged, 1 - Math.max(gifts.sinks, 0.3f * gifts.drags), dt);
         }
@@ -606,16 +867,35 @@ public final class Player extends Body {
             return;
         }
         steers = false;
-        soft = onGround && (input.descend || low > STOOPS);
+        soft = onGround && (input.descend || low > STOOPS && gifts.coil <= 0);
         running = input.sprint && gifts.runs && length > 0 && !soft;
         float speed = (running ? SPRINT_SPEED : soft ? WALK_SPEED * SOFT : WALK_SPEED) * gifts.pace;
-        float responsiveness = !onGround ? 3f : length > 0 ? 20f / (1 + gifts.stiff) : 20f;
+        float responsiveness = !onGround ? gifts.thrown ? length > 0 ? 0.9f : 0.12f : 3f : length > 0 ? 20f / (1 + gifts.stiff) : 20f;
         float blend = 1f - (float) Math.exp(-dt * responsiveness);
         vx += (moveX * speed - vx) * blend;
         vz += (moveZ * speed - vz) * blend;
-        fall(dt);
-        if (input.jump && !spent && onGround && gifts.leap > 0) {
-            vy = riding.groundVy() + JUMP_VELOCITY * gifts.leap; // off a rising log, higher
+        drops(dt);
+        // The breath carries them, or holds them down.
+        float lifts = gifts.leap * (gifts.weight < 1 ? 1 + 0.45f * (1 - gifts.weight) : 1 - 0.35f * Math.min(1, gifts.weight - 1));
+        boolean jumps = input.jump && !spent && onGround && gifts.leap > 0;
+        if (gifts.springs > 0 && !gifts.line) {
+            // What is a spring is pressed first, and let go.
+            if (jumps) {
+                gifts.coil = Math.min(1, gifts.coil + dt / COILS);
+            } else if (gifts.coil > 0 && onGround) {
+                vy = riding.groundVy() + springs(gifts.coil) * lifts;
+                gifts.sprang = gifts.coil > TAP ? gifts.coil : 0;
+                if (gifts.sprang > 0 && length > 0) {
+                    vx += moveX * 5 * gifts.sprang;
+                    vz += moveZ * 5 * gifts.sprang;
+                    gifts.thrown = true;
+                }
+                gifts.coil = 0;
+                onGround = false;
+                sinceJump = 0;
+            }
+        } else if (jumps) {
+            vy = riding.groundVy() + JUMP_VELOCITY * lifts; // off a rising log, higher
             onGround = false;
             sinceJump = 0;
         }
@@ -645,6 +925,9 @@ public final class Player extends Body {
                 onGround = false;
                 return;
             }
+        }
+        if (!onGround && catches(world, input)) {
+            return;
         }
         if (onGround || !input.jump || spent) {
             floating(dt);
@@ -691,6 +974,43 @@ public final class Player extends Body {
             gifts.way = Gifts.Way.FLOAT;
             vy += (down - vy) * (1 - (float) Math.exp(-dt * 6));
         }
+    }
+
+    /** Falls no faster than this under an umbrella, blocks a second, with no wind; on the ground a wind slower than {@code LEANS} doesn't move them. */
+    private static final float UMBRELLA_FALL = 2.6f;
+    private static final float LEANS = 7;
+
+    /** Under an umbrella: slowly down, and wherever the wind goes, also up. */
+    private void drifts(PlayerInput input, float dt) {
+        breeze();
+        if (air != null && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
+            for (int i = 0; i < 3; i++) {
+                wind[i] += blast[i] * blast[3];
+            }
+        }
+        float up = wind[1] - UMBRELLA_FALL * (float) Math.sqrt(gifts.weight) * (1 + 0.7f * gifts.heavy);
+        float blows = (float) Math.sqrt(wind[0] * wind[0] + wind[2] * wind[2]);
+        if (onGround && up < 0.8f) {
+            if (blows > LEANS) {
+                float k = 7 * dt * (blows - LEANS) / blows;
+                vx += wind[0] * k;
+                vz += wind[2] * k;
+            }
+            return;
+        }
+        onGround = false;
+        gifts.thrown = true; // the air has them: they steer a little, and no more
+        if (vy < up || vy < 0) {
+            gifts.way = Gifts.Way.FLOAT;
+            float before = vy + GRAVITY * gifts.weight * dt; // it hangs from the cloth, whatever it weighs
+            vy = up + (before - up) * (float) Math.exp(-dt * 6);
+        }
+        float yawRad = yaw * MathUtils.degreesToRadians;
+        float fx = MathUtils.cos(yawRad);
+        float fz = MathUtils.sin(yawRad);
+        float grip = 1 - (float) Math.exp(-dt * (0.9f + 0.12f * blows));
+        vx += (wind[0] + (fx * input.forward - fz * input.strafe) * 3.2f - vx) * grip;
+        vz += (wind[2] + (fz * input.forward + fx * input.strafe) * 3.2f - vz) * grip;
     }
 
     private void breeze() {

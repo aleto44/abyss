@@ -93,8 +93,8 @@ public final class Overgrowth {
 
     private static boolean grows(Work w) {
         return switch (w.sort) {
-            case GROWTH, LIFT, LAMP, BANNER, CHEST, SHELF -> false;
-            default -> true;
+            case GROWTH, LIFT, LAMP, BANNER, CHEST, SHELF, STAIR -> false;
+            default -> !com.example.abyss.world.gen.places.Elsewhere.in(w.ax); // nothing comes in where the old hut's doors lead
         };
     }
 
@@ -114,9 +114,32 @@ public final class Overgrowth {
         return g != null && g.cubes.size() > door.cubes.size() * HOLDS;
     }
 
-    /** Lets it grow to how far it would be by now. */
-    public void grow(Work host, double age) {
+    /** What will have grown on something by an age of the world, if it is left alone: only what isn't there yet. Null if nothing does, or not all of it is there. */
+    public Cubes ahead(Work host, double age) {
+        Cubes all = grows(host) ? covers(host, far(host, age)) : null;
+        Work g = on(host);
+        if (all == null || g == null) {
+            return all;
+        }
+        Cubes out = new Cubes();
+        for (int i = 0; i < all.size(); i++) {
+            long k = all.at.get(i);
+            if (!g.cubes.has(k)) {
+                out.put(k, all.what.get(i));
+            }
+        }
+        return out;
+    }
+
+    /** Whether it will have carried a beam off by then. */
+    public boolean carries(Work host, double age) {
         double far = far(host, age);
+        return far > CARRIES && host.sort == Work.Sort.BEAM && !host.carried && Layer.forY((int) Math.floor(host.ay)) != Layer.UPSIDE_DOWN_FOREST
+                && Shapes.hash(host.id, (int) Math.floor(host.ax), 77) < CARRIED * Math.min(1, (far - CARRIES) / 3);
+    }
+
+    /** All that lies on something when it has got so far, or null if not all of the place is there to see. */
+    private Cubes covers(Work host, double far) {
         Cubes c = host.cubes;
         VoxelType[] kinds = kinds(host.ay);
         Cubes got = new Cubes();
@@ -140,7 +163,7 @@ public final class Overgrowth {
                     boolean own = o != null && o.sort == Work.Sort.GROWTH && o.in == host.id;
                     int id = works.world(n);
                     if (id == World.UNLOADED) {
-                        return; // when all of it is there
+                        return null;
                     }
                     if (own || works.free(x, y, z) && !inside.at(n) && !works.events().inTheWay((x + 0.5) / 4, (y + 0.5) / 4, (z + 0.5) / 4)) {
                         got.put(x, y, z, skin == 0 || Shapes.hash(x, y, z) < 0.35 ? kinds[0] : kinds[1]);
@@ -149,6 +172,16 @@ public final class Overgrowth {
                 }
             }
             from = now;
+        }
+        return got;
+    }
+
+    /** Lets it grow to how far it would be by now. */
+    public void grow(Work host, double age) {
+        double far = far(host, age);
+        Cubes got = covers(host, far);
+        if (got == null) {
+            return; // when all of it is there
         }
         host.grown = far;
         if (got.size() > 0) {
@@ -167,8 +200,7 @@ public final class Overgrowth {
                 g.whole = got.size();
             }
         }
-        if (far > CARRIES && host.sort == Work.Sort.BEAM && !host.carried && Layer.forY((int) Math.floor(host.ay)) != Layer.UPSIDE_DOWN_FOREST
-                && Shapes.hash(host.id, (int) Math.floor(host.ax), 77) < CARRIED * Math.min(1, (far - CARRIES) / 3)) {
+        if (carries(host, age)) {
             host.carried = true;
             works.loosen(host);
         }

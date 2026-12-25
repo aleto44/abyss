@@ -98,6 +98,14 @@ public final class Affine {
         return this;
     }
 
+    /** Makes it so many times as long along its own z. */
+    public Affine stretch(float s) {
+        cx *= s;
+        cy *= s;
+        cz *= s;
+        return this;
+    }
+
     public Affine scale(float s) {
         ax *= s;
         ay *= s;

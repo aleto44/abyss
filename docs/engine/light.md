@@ -55,7 +55,12 @@ models such as carts and cars. K turns these shadows off with the others.
 
 **Flames in the blocks.** Glass and flames are `LAMP` blocks. They glow only while the lamp they belong to burns (`Lamp.glows`, `lampBurns` in the shader); otherwise they are dark glass. In a shelter whatever is within half of a lamp's reach burns with it.
 
-**Darkness.** `Atmosphere.dark` is a pool that swallows light: a place, how far, and how much. One at a time, for the Dark Lantern.
+**Darkness.** `Atmosphere.dark` is a pool of dusk: a place, and how far. One at a time, for the Dark Lantern. In it a point has a tenth of the light it would have and a dim blue of its own (`inDark` in
+`WorldShaders`), so it is dusk in there by day and in a cave. What lies outside is untouched, so its bearer sees out. Seen from outside, `render/DarkBall` puts tiny dark cubes at its edge, at places fixed in the world,
+none of them while the camera is in it (as it is behind its bearer) and none between it and the bearer.
+
+**Rock as glass.** `Atmosphere.glass` are the Rock-sight Lanterns that burn near: a place each, and how far (four at most). See
+[`architecture.md`](architecture.md#rock-that-turns-to-glass-renderglassrock).
 
 **Night in the picture.** `PostProcess` takes a little of the colour out of what is very dark (`u_night`), as eyes do.
 

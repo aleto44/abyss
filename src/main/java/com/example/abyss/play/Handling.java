@@ -311,6 +311,8 @@ final class Handling {
                 say(Sound.SWARMS, x, y, z, 1, 1);
             } else if (to == Gifts.Way.GLIDE) {
                 say(Sound.MEMBRANE_FILLS, x, y + 0.5, z, 1, vary());
+            } else if (to == Gifts.Way.HELD) {
+                say(Sound.NAIL_HOLDS, x, y + 1, z, 0.8f, 0.7f);
             } else if (to == Gifts.Way.CLING && play.player.gifts.grip > 0 && clock - clung > 0.4) {
                 clung = clock;
                 say(Sound.SUCKERS, x, y, z, 1, vary());
@@ -334,7 +336,7 @@ final class Handling {
             if (d.kind() == Kind.POWDER) {
                 to.goes(Sound.FUSE, 9000 + i, d.x, d.y + 0.6, d.z);
             } else if (d.kind() == Kind.UPWARD_BUCKET) {
-                to.goes(Sound.WATER_RISES, 9000, d.x, Math.clamp(play.player.y + 1, d.y, Math.max(d.y, d.extent)), d.z);
+                to.goes(Sound.WATER_RISES, 9000 + i, d.x, Math.clamp(play.player.y + 1, d.y, Math.max(d.y, d.extent)), d.z);
             }
         }
         for (Work w : play.works.all()) {

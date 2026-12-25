@@ -49,11 +49,11 @@ final class Clothes {
 
     /** The colour somebody in this is in when they sit, and how far down it reaches. */
     static int cloth(Kind body, int coat) {
-        return body == Kind.GREATCOAT ? COAT : body == Kind.ROBE ? ROBE : coat;
+        return body == Kind.GREATCOAT ? COAT : body == Kind.OTHERS_COAT ? RelicsCoat.FUR : body == Kind.ROBE ? ROBE : coat;
     }
 
     static float hem(Kind body) {
-        return body == Kind.GREATCOAT ? 6 : body == Kind.ROBE ? 1.5f : 11.5f; // under iron it is their own
+        return body == Kind.GREATCOAT || body == Kind.OTHERS_COAT ? 6 : body == Kind.ROBE ? 1.5f : 11.5f; // under iron it is their own
     }
 
     /** How much further out than on somebody's own coat something at their side hangs, by side: to the right (-1) or left (1); and at their back. */
@@ -62,7 +62,7 @@ final class Clothes {
     }
 
     static float behind(Kind body) {
-        return body == null ? 0 : body == Kind.GREATCOAT || body == Kind.PLATES || body == Kind.BOILED || body == Kind.QUILT ? 2 : 3.4f;
+        return body == null ? 0 : body == Kind.GREATCOAT || body == Kind.OTHERS_COAT || body == Kind.PLATES || body == Kind.BOILED || body == Kind.QUILT ? 2 : 3.4f;
     }
 
     /** How far down an armor reaches. */
@@ -152,6 +152,8 @@ final class Clothes {
     static void arms(Sculpt q, Outfit o) {
         if (o.body == Kind.GREATCOAT || o.body == Kind.ROBE) {
             sleeves(q, o.body, 0.78f);
+        } else if (o.body == Kind.OTHERS_COAT) {
+            Relics.coat(q, true);
         } else if (o.body == Kind.PLATES || o.body == Kind.QUILT || o.body == Kind.BOILED) {
             for (int s = -1; s <= 1; s += 2) {
                 if (o.body == Kind.PLATES) {
@@ -167,7 +169,7 @@ final class Clothes {
 
     /** The colour of its sleeves. */
     static int sleeve(Kind k) {
-        return k == Kind.GREATCOAT ? COAT : ROBELIGHT;
+        return k == Kind.GREATCOAT ? COAT : k == Kind.OTHERS_COAT ? RelicsCoat.FUR : ROBELIGHT;
     }
 
     /** The colour of what glows under there, or -1. */
@@ -178,15 +180,15 @@ final class Clothes {
     // ------------------------------------------------------------------ over the body
 
     private static void body(Sculpt q, Kind k, int leak, Runnable pack) {
-        Form shape = k == Kind.GREATCOAT ? COATED : k == Kind.ROBE ? ROBED : k == Kind.MANTLE ? MANTLED : CAPED;
+        Form shape = k == Kind.GREATCOAT || k == Kind.OTHERS_COAT ? COATED : k == Kind.ROBE ? ROBED : k == Kind.MANTLE ? MANTLED : CAPED;
         Where hides = switch (k) {
-            case GREATCOAT -> (x, y, z) -> y > 4 && (y < 46 || Math.hypot(x, z) > 6.4);
+            case GREATCOAT, OTHERS_COAT -> (x, y, z) -> y > 4 && (y < 46 || Math.hypot(x, z) > 6.4);
             case ROBE -> (x, y, z) -> y < 46 || Math.hypot(x, z) > 6.4;
             case MANTLE -> (x, y, z) -> y > 14 && (y < 46 || Math.hypot(x, z) > 6.4) && !(z > 3 && Math.abs(x) < 4);
             default -> (x, y, z) -> x < -1 && y > 7 && (y < 46 || Math.hypot(x, z) > 6.4);
         };
         for (int j : UNDER) {
-            q.on(j).cut(field(-20, 0, -20, 20, 64, 14, (x, y, z) -> hides.at(x, y, z) && (y > 46.4f || shape.solid().at(x, y, z) > -0.6f)));
+            q.on(j).cut(field(-20, 0, -20, 20, j == NECK ? 57 : 64, 14, (x, y, z) -> hides.at(x, y, z) && (y > 46.4f || shape.solid().at(x, y, z) > -0.6f)));
         }
         if (k == Kind.ROBE) {
             for (int j : new int[]{HIP_L, HIP_R, KNEE_L, KNEE_R, CALF_L, CALF_R}) {
@@ -198,6 +200,10 @@ final class Clothes {
         Paint seam = (x, y, z) -> leak != -1 && y > 12 && y < 44 && noise(x * 0.16f + 9, y * 0.12f, z * 0.16f) > 0.6f && slit.at(x, y, z) ? leak : -1;
         switch (k) {
             case GREATCOAT -> greatcoat(q, seam, pack);
+            case OTHERS_COAT -> {
+                Relics.coat(q, false);
+                pack.run();
+            }
             case ROBE -> robe(q, seam);
             case MANTLE -> mantle(q, seam);
             default -> cape(q, seam);

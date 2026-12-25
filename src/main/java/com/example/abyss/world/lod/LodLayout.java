@@ -2,6 +2,8 @@ package com.example.abyss.world.lod;
 
 import com.example.abyss.world.chunk.Chunk;
 
+import java.util.Arrays;
+
 /**
  * Where each level of detail lives around the player.
  * <p>
@@ -36,6 +38,8 @@ public final class LodLayout {
     private final float[] yScale = new float[LEVELS + 1];
     private boolean initialised;
     private int version;
+    /** The chunks that are drawn near though they are far from the middle, from the first of x, y and z to the last; or null. */
+    private int[] also;
     private final int[] versions = new int[LEVELS + 1];
 
     /** Chunk edge length in blocks at a level. */
@@ -87,6 +91,21 @@ public final class LodLayout {
         return changed;
     }
 
+    /** From now on these chunks are drawn near wherever the middle is: what is behind a door that leads somewhere else. Null for none. */
+    public void also(int[] chunks) {
+        if (!Arrays.equals(also, chunks)) {
+            also = chunks;
+            version++;
+            versions[0]++;
+        }
+    }
+
+    /** Whether a chunk is one of those. */
+    public boolean isAlso(int x, int y, int z) {
+        int[] a = also;
+        return a != null && x >= a[0] && x <= a[3] && y >= a[1] && y <= a[4] && z >= a[2] && z <= a[5];
+    }
+
     /** Another number whenever a level's centre or radius has changed. */
     public int version() {
         return version;
@@ -122,7 +141,7 @@ public final class LodLayout {
      * streamer's render range.
      */
     public boolean inRegion(int level, int x, int y, int z) {
-        return inRegion(level, x, y, z, 0);
+        return inRegion(level, x, y, z, 0) || level == 0 && isAlso(x, y, z);
     }
 
     /** {@link #inRegion} with the radius grown by {@code margin} chunks. */

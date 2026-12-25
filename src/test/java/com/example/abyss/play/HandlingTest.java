@@ -18,6 +18,7 @@ import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -63,6 +64,12 @@ class HandlingTest {
         player = new Player(-4.5, TOP, 0.5);
         player.yaw = 0;
         play = new Play(world, player, air, powers, 42);
+    }
+
+    /** Nobody looks for what lies about there any more. */
+    @AfterEach
+    void leave() {
+        play.finds.close();
     }
 
     private void run(double seconds) {

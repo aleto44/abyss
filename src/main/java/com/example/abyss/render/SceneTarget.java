@@ -128,6 +128,19 @@ public final class SceneTarget {
         return depthCopy;
     }
 
+    /** Draws into the scene again, after something was drawn elsewhere. */
+    void again() {
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    }
+
+    int width() {
+        return width;
+    }
+
+    int height() {
+        return height;
+    }
+
     /**
      * Copies the scene's colour so far into a texture and returns it (the target stays bound),
      * or 0 when drawing straight to the window: water shows what is behind it from this.

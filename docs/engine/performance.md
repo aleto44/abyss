@@ -966,6 +966,24 @@ A saved world with a million changes, loaded, with a change every 20 frames and 
 
 A program that saved 150,000 changed blocks over and over was killed 25 times at any moment, 23 of them in the middle of writing: the save was whole and of one moment every time.
 
+### Artifacts, augments and the doors that lead elsewhere (2026-12-25)
+
+`--hidden --flythrough=square,walk,edge,forest,base,bag,wild-forest` on the desktop, `4e47d0b` and the version with all of them in turn, two runs each. Hidden, so only to be held
+against each other. What the main thread works, ms a frame:
+
+| Scene | Before | With all of them |
+|---|---|---|
+| `square` | 1.93, 1.95 | 1.94, 1.95 |
+| `walk` | 1.49, 1.50 | 1.51, 1.49 |
+| `edge` | 1.20, 1.21 | 1.21, 1.20 |
+| `forest` | 1.77, 1.76 | 1.77, 1.77 |
+| `base` | 1.75, 1.75 | 1.76, 1.76 |
+| `bag` | 1.75, 1.77 | 1.77, 1.77 |
+| `wild-forest` | 2.60, 2.62 | 2.62, 2.63 |
+
+The card took the same to within 0.02 ms. So they cost nothing worth the name while nobody uses them. **What one costs in use wasn't measured this way**: no scene of the flythrough has a Rock-sight Lantern, First Light, the
+Last Word's beam or somebody with everything grown in. Rough numbers while it was built: the Rock-sight Lantern about 1 ms on the main thread and 1 to 3 on the card.
+
 ## Open work
 
 - **Near chunks in fast flights**: diving through the Hanging Gardens and crossing and climbing at the Cloud Floor (`swaps`), 7 to 12% fewer arrive since the audit (2026-12-23; three runs,

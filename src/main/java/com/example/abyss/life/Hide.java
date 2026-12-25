@@ -66,6 +66,18 @@ public enum Hide {
      * @param heft how much weight an edge has behind it, 0 to 1
      */
     public Answer answer(Way way, boolean heavy, float heft) {
+        if (way.through()) {
+            return new Answer(false, 1, switch (this) {
+                case PLATE, BOILED -> Trace.SPLIT;
+                case SHELL -> Trace.CRACK;
+                case QUILT, CLOTH -> Trace.TEAR;
+                default -> way == Way.KEEN ? Trace.GASH : Trace.SCRATCH;
+            });
+        }
+        if (way == Way.JOINT) {
+            // Where two plates meet there is always a way in, and it opens them there.
+            return this == SHELL ? new Answer(false, 1, Trace.OPEN) : this == PLATE || this == BOILED ? new Answer(false, 1, Trace.SPLIT) : answer(Way.PICK, heavy, heft);
+        }
         return switch (this) {
             case PLATE -> switch (way) {
                 case EDGE -> new Answer(true, 0.12f + 0.38f * heft, Trace.SCRATCH);
@@ -73,14 +85,14 @@ public enum Hide {
                 case AXE -> heavy ? new Answer(false, 0.55f, Trace.SPLIT) : new Answer(true, 0.4f, Trace.DENT);
                 case PICK -> new Answer(false, 1, Trace.PUNCHED);
                 case WEIGHT -> new Answer(true, heavy ? 0.92f : 0.75f, Trace.DENT);
-                case BLUNT -> new Answer(true, 0.2f, Trace.NONE);
+                default -> new Answer(true, 0.2f, Trace.NONE);
             };
             case QUILT -> switch (way) {
                 case EDGE -> new Answer(false, (heavy ? 0.65f : 0.5f) + 0.15f * heft, Trace.TEAR);
                 case AXE -> new Answer(false, heavy ? 0.85f : 0.7f, Trace.TEAR);
                 case POINT, PICK -> new Answer(false, 1, Trace.TEAR);
                 case WEIGHT -> new Answer(false, heavy ? 0.6f : 0.45f, Trace.NONE);
-                case BLUNT -> new Answer(false, 0.35f, Trace.NONE);
+                default -> new Answer(false, 0.35f, Trace.NONE);
             };
             case BOILED -> switch (way) {
                 case EDGE -> new Answer(false, (heavy ? 0.45f : 0.3f) + 0.2f * heft, heavy ? Trace.SPLIT : Trace.SCRATCH);
@@ -88,7 +100,7 @@ public enum Hide {
                 case POINT -> heavy ? new Answer(false, 1, Trace.PUNCHED) : new Answer(true, 0.3f, Trace.SCRATCH);
                 case PICK -> new Answer(false, 1, Trace.PUNCHED);
                 case WEIGHT -> new Answer(false, heavy ? 0.85f : 0.7f, heavy ? Trace.SPLIT : Trace.NONE);
-                case BLUNT -> new Answer(false, 0.45f, Trace.NONE);
+                default -> new Answer(false, 0.45f, Trace.NONE);
             };
             case SHELL -> switch (way) {
                 case EDGE -> new Answer(true, 0.06f + 0.32f * heft, Trace.SCRATCH);
@@ -96,7 +108,7 @@ public enum Hide {
                 case AXE -> heavy ? new Answer(false, 0.6f, Trace.CRACK) : new Answer(true, 0.4f, Trace.SCRATCH);
                 case PICK -> new Answer(false, 0.95f, Trace.PUNCHED);
                 case WEIGHT -> new Answer(true, heavy ? 1 : 0.8f, Trace.CRACK);
-                case BLUNT -> new Answer(true, 0.06f, Trace.NONE);
+                default -> new Answer(true, 0.06f, Trace.NONE);
             };
             case HORN -> switch (way) {
                 case EDGE -> new Answer(false, 0.5f + 0.4f * heft, Trace.SCRATCH);
@@ -104,20 +116,20 @@ public enum Hide {
                 case AXE -> new Answer(false, 0.95f, Trace.GASH);
                 case PICK -> new Answer(false, 1, Trace.HOLE);
                 case WEIGHT -> new Answer(false, 0.9f, Trace.BRUISE);
-                case BLUNT -> new Answer(false, 0.35f, Trace.NONE);
+                default -> new Answer(false, 0.35f, Trace.NONE);
             };
             case THICK -> switch (way) {
                 case EDGE -> new Answer(false, 0.85f, Trace.GASH);
                 case POINT, PICK -> new Answer(false, 1, Trace.HOLE);
                 case AXE -> new Answer(false, 1, Trace.GASH);
                 case WEIGHT -> new Answer(false, 0.5f, Trace.BRUISE);
-                case BLUNT -> new Answer(false, 0.2f, Trace.NONE);
+                default -> new Answer(false, 0.2f, Trace.NONE);
             };
             case CLOTH -> new Answer(false, 0.3f, way == Way.EDGE || way == Way.AXE ? Trace.TEAR : way == Way.WEIGHT || way == Way.BLUNT ? Trace.NONE : Trace.TEAR);
             case FLESH, FUR, FEATHERS -> switch (way) {
                 case EDGE, AXE -> new Answer(false, 1, Trace.GASH);
                 case POINT, PICK -> new Answer(false, 1, Trace.HOLE);
-                case WEIGHT, BLUNT -> new Answer(false, 1, this == FLESH ? Trace.BRUISE : Trace.NONE);
+                default -> new Answer(false, 1, this == FLESH ? Trace.BRUISE : Trace.NONE);
             };
         };
     }

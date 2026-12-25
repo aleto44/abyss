@@ -299,10 +299,12 @@ final class ClipRecorder {
                 .or(() -> WildClips.of(name))
                 .or(() -> SoundClips.of(name))
                 .or(() -> ColdClips.of(name))
+                .or(() -> WayClips.of(name))
                 .or(() -> SwordClips.of(name))
                 .or(() -> FightClips.of(name))
+                .or(() -> ArtClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES + " and " + FightClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES + " and " + FightClips.NAMES + " and " + WayClips.NAMES + " and " + ArtClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -376,16 +378,19 @@ final class ClipRecorder {
         NightClips.act(clip, recording ? frame : -1, play, player, air);
         WildClips.act(clip, recording ? frame : -1, play, player, air, world);
         ColdClips.act(clip, recording ? frame : -1, play, player, air, world);
+        WayClips.act(clip, recording ? frame : -1, play, air);
         SwordClips.act(clip, recording ? frame : -1, play, player);
         FightClips.act(clip, recording ? frame : -1, play, player, air);
+        ArtClips.act(clip, recording ? frame : -1, play, player);
         if (recording) {
             return;
         }
         if (clip.site != null) {
-            if (clip.filmed && loaded && !prepared) {
+            if ((clip.filmed || ArtClips.ours(clip)) && loaded && !prepared) {
                 MoveClips.prepare(clip, world, play);
                 SwordClips.prepare(clip, world);
                 FightClips.prepare(clip, world);
+                ArtClips.prepare(clip, world);
                 prepared = true;
                 return; // what was built loads first
             }
@@ -394,7 +399,7 @@ final class ClipRecorder {
             player.yaw = clip.site[3];
             player.pitch = clip.site[4];
             settled = loaded ? settled + 1 : 0;
-            recording = settled >= SETTLE_FRAMES && (prepared || !clip.filmed);
+            recording = settled >= SETTLE_FRAMES && (prepared || !clip.filmed && !ArtClips.ours(clip));
             player.flying = !recording || clip.site.length < 6;
             player.setTurnsWithMoves(recording && (clip.behind || clip.filmed)); // facing the way they look until it begins
             air.setTime(clip.startTime);
@@ -449,6 +454,7 @@ final class ClipRecorder {
                 }
                 player.yaw += step.turn * dt;
                 player.pitch += step.tilt * dt;
+                ArtClips.keys(clip, input);
                 return;
             }
             t -= step.seconds;
@@ -469,7 +475,7 @@ final class ClipRecorder {
 
     /** Whether what they feel is part of the film: the edges of the view, and the words. */
     boolean feels() {
-        return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes");
+        return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes") || ArtClips.ours(clip) && !clip.filmed || ArtClips.own(clip);
     }
 
     private static final int PACKS = 4;
@@ -486,7 +492,7 @@ final class ClipRecorder {
 
     /** Whether the clip is seen through the player's eyes, so they aren't drawn. */
     boolean firstPerson() {
-        return clip.site != null && !clip.behind && (!clip.filmed || SwordClips.own(clip) || FightClips.own(clip));
+        return clip.site != null && !clip.behind && (!clip.filmed || SwordClips.own(clip) || FightClips.own(clip) || ArtClips.own(clip));
     }
 
     /** Whether the clip is seen with the game's own third-person camera. */
@@ -503,6 +509,7 @@ final class ClipRecorder {
         float t = frame * FRAME;
         SwordClips.between(clip, eye);
         FightClips.between(clip, eye);
+        ArtClips.between(clip, eye);
         float yaw = (clip.filmed ? clip.site[3] : (float) Math.toDegrees(log.angle())) + clip.cameraBearing + clip.cameraSpin * t;
         float yr = yaw * MathUtils.degreesToRadians;
         float pr = clip.cameraPitch * MathUtils.degreesToRadians;

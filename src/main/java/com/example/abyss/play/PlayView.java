@@ -133,8 +133,14 @@ public final class PlayView {
     public void show(Stage stage, Camera from, double time, Vector3 eye, double feetX, double feetY, double feetZ, float alpha, float dt, boolean third, float fade) {
         Vector3 camera = from.position;
         seconds += dt;
+        moved = dt;
+        eyeX = camera.x;
+        eyeY = camera.y;
+        eyeZ = camera.z;
         this.third = third;
+        later = true; // what hangs from their hand is drawn once that is
         world(stage, camera, time);
+        later = false;
         hall.show(stage, book.pages, camera, time, dt == 0);
         names.show(book.pages, camera);
         opening.show(stage, from, eye, alpha, third);
@@ -146,9 +152,15 @@ public final class PlayView {
         }
         close += ((play.examining && play.own.hand != null ? 1 : 0) - close) * Math.min(1, dt * 12);
         if (!play.body.shown()) {
+            arts(stage, camera, time);
             return; // there is nobody
         }
-        if (third) {
+        if (play.grown.closed() > 0) {
+            stage.fade(third ? fade : 0);
+        }
+        if (play.grown.boulder(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), third, open)) {
+            stage.fade(0); // they are in there
+        } else if (third) {
             stage.fade(fade);
             outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), new double[]{feetX, feetY, feetZ}, alpha, dt);
             stage.fade(0);
@@ -156,6 +168,7 @@ public final class PlayView {
             stance.forget();
             inside(stage, alpha, eye);
         }
+        arts(stage, camera, time);
         // Seen from outside, it comes out where their head is turned to.
         chill.show(stage, marks, camera, eye, third ? stance.yaw - stance.head : (float) Math.toRadians(play.player.yaw), third ? -stance.nod : (float) Math.toRadians(play.player.pitch),
                 (float) (eye.y - feetY), third, time, open);
@@ -181,6 +194,14 @@ public final class PlayView {
         puppet.show(stage, s, play.own.hand, play.own.hooks, (float) (x - camera.x), (float) (y - camera.y), (float) (z - camera.z), Life.open(play.world, x, y, z));
     }
 
+    private boolean later;
+
+    /** What artifacts have going on in the world. */
+    private void arts(Stage stage, Vector3 camera, double time) {
+        play.arts.art.show(stage, camera.x, camera.y, camera.z, time);
+        play.arts.marks(stage, camera.x, camera.y, camera.z);
+    }
+
     /** What lies about and is set up. */
     public void world(Stage stage, Vector3 camera, double time) {
         book.pages.clear();
@@ -193,22 +214,25 @@ public final class PlayView {
                 stuck(stage, l, x, y, z);
                 continue;
             }
-            lying(stage, l.item.kind(), x, y, z, l.yaw, time, System.identityHashCode(l) & 0xFFF, l.x, l.y, l.z);
+            lying(stage, l.item, x, y, z, l.yaw, time, System.identityHashCode(l) & 0xFFF, l.x, l.y, l.z);
             if (play.burns(l)) {
                 Flames.flare(stage, x, y, z, 31);
             }
         }
         for (Finds.Find f : play.near) {
-            lying(stage, f.kind(), (float) (f.x() - camera.x), (float) (f.y() - camera.y), (float) (f.z() - camera.z), f.yaw(), time, (int) f.key() & 0xFFF, f.x(), f.y(), f.z());
+            lying(stage, plain(f.kind()), (float) (f.x() - camera.x), (float) (f.y() - camera.y), (float) (f.z() - camera.z), f.yaw(), time, (int) f.key() & 0xFFF, f.x(), f.y(), f.z());
         }
         if (play.town != null) {
             for (Town.Laid l : play.town.laid()) {
-                lying(stage, l.item().kind(), (float) (l.x() - camera.x), (float) (l.y() - camera.y), (float) (l.z() - camera.z), l.yaw(), time, l.nr() * 97, l.x(), l.y(), l.z());
+                lying(stage, l.item(), (float) (l.x() - camera.x), (float) (l.y() - camera.y), (float) (l.z() - camera.z), l.yaw(), time, l.nr() * 97, l.x(), l.y(), l.z());
             }
         }
         fittings(stage, camera, time);
         well.show(stage, marks, camera, time);
         play.aiming.shots.show(stage, camera.x, camera.y, camera.z, 1);
+        if (!later) {
+            arts(stage, camera, time);
+        }
         play.blade.strewn.show(stage, camera.x, camera.y, camera.z, (x, y, z) -> Life.open(play.world, x, y, z));
         for (Remains r : play.fallen) {
             fallen(stage, r, (float) (r.lerpX(1) - camera.x), (float) (r.lerpY(1) - camera.y), (float) (r.lerpZ(1) - camera.z));
@@ -256,7 +280,10 @@ public final class PlayView {
                         stage.add(t.figure(), t.figure().colours(), lod(away), one, open(d.x, d.y + 0.3, d.z), x, y, z, 0.5f);
                     }
                 }
-                case UPWARD_BUCKET -> Water.column(stage, x, (float) (d.extent - camera.y), y, z, time, 1);
+                case UPWARD_BUCKET -> {
+                    Water.bucket(stage, x, y, z, d.yaw, lod(away), open(d.x, d.y + 0.3, d.z));
+                    Water.column(stage, x, (float) (d.extent - camera.y), y + (float) com.example.abyss.art.Jet.OPENS, z, time, 1);
+                }
                 case NAIL -> {
                     if (away < SEEN) {
                         // Its head out, its point in.
@@ -293,7 +320,7 @@ public final class PlayView {
                 case BANNER -> Fittings.banner(stage, w.colour, Furnish.RGB[w.colour], x, y, z, w.yaw, time + w.id(), open(w.ax, w.ay - 1, w.az));
                 case SHELF -> {
                     if (w.shown != null) {
-                        lying(stage, w.shown.kind(), x, y + 0.01f, z, w.yaw, time, w.id() * 131, w.ax, w.ay, w.az);
+                        lying(stage, w.shown, x, y + 0.01f, z, w.yaw, time, w.id() * 131, w.ax, w.ay, w.az);
                     }
                 }
                 case LIFT -> {
@@ -338,7 +365,7 @@ public final class PlayView {
     /** What flew there and sticks in something. */
     private void stuck(Stage stage, Loose l, float x, float y, float z) {
         float d2 = x * x + y * y + z * z;
-        Things.Thing t = Things.of(l.item.kind());
+        Things.Thing t = Things.of(l.item);
         if (d2 > SEEN * SEEN || d2 > t.reach() * DOT * t.reach() * DOT) {
             return;
         }
@@ -346,18 +373,27 @@ public final class PlayView {
         stage.add(t.figure(), t.figure().colours(), lod((float) Math.sqrt(d2)), one, open(l.x, l.y, l.z), x, y, z, t.reach() * 2 + 0.1f);
     }
 
-    private void lying(Stage stage, Kind k, float x, float y, float z, float yaw, double time, int salt, double wx, double wy, double wz) {
+    private static final Item[] PLAIN = new Item[Kind.values().length];
+
+    /** One of a kind, as anybody would find it. */
+    private static Item plain(Kind k) {
+        return PLAIN[k.ordinal()] == null ? PLAIN[k.ordinal()] = new Item(k) : PLAIN[k.ordinal()];
+    }
+
+    private void lying(Stage stage, Item i, float x, float y, float z, float yaw, double time, int salt, double wx, double wy, double wz) {
         float d2 = x * x + y * y + z * z;
         if (d2 > SEEN * SEEN) {
             return;
         }
         float away = (float) Math.sqrt(d2);
-        Things.Thing t = Things.of(k);
+        Kind k = i.kind();
+        Things.Thing t = Things.of(i);
         float light = away < MARKED ? open(wx, wy, wz) : 1;
         if (away < t.reach() * DOT) {
             t.lie(one[0], x, y, z, yaw, 1);
             stage.add(t.figure(), t.figure().colours(), lod(away), one, light, x, y, z, t.reach() * 2 + 0.1f);
             Flames.of(stage, k, one[0], t, salt);
+            com.example.abyss.life.RelicsHeld.lies(stage, i, one[0], light, salt);
         }
         if (away < MARKED) {
             marks.show(stage, k, play.own.knows(k), time, salt, x, y, z, (float) t.size()[1], light, 1);
@@ -384,6 +420,12 @@ public final class PlayView {
     /** Them as they are to be seen now: with their injuries, while they go through their own bag. */
     private Puppet seen() {
         return play.spread != null && play.spread.of == Spread.Of.OWN && play.own.injuries.any() ? felt : puppet;
+    }
+
+    /** The same for a film, before every picture of it: it goes faster or slower than the clock. */
+    public void dressed() {
+        dress();
+        puppet.now();
     }
 
     /** Makes sure the player looks as they should at once: for pictures. */
@@ -437,17 +479,25 @@ public final class PlayView {
         stance.swing = play.blade.swing();
         stance.alpha = alpha;
         stance.goesFor(from[0], from[1], from[2]);
+        if (play.arts.brace.speaks()) {
+            stance.yaw = play.arts.brace.yaw; // it isn't to be turned any more
+        }
         stance.draws = play.aiming.draw();
         stance.leftly = play.leftly();
         stance.flesh = puppet.maim(play.own.injuries);
-        stance.aims = (float) Math.toRadians(play.aiming.draw() >= 0 ? p.pitch : play.blade.pitch());
+        stance.brace = play.arts.brace;
+        stance.coils = play.arts.coils;
+        stance.effort = play.arts.effort;
+        stance.aims = (float) Math.toRadians(play.aiming.draw() >= 0 || play.arts.brace.how > 0 || !play.blade.swing().on() ? p.pitch : play.blade.pitch());
         stance.chest = Math.min(1, play.putting * 1.6f);
         stance.close = close;
         stance.way = switch (p.gifts.way) {
             case CLIMB -> Stance.Way.CLIMB;
             case CLING -> p.gifts.wallX == 0 && p.gifts.wallZ == 0 ? Stance.Way.HANG : Stance.Way.CLING;
             case GLIDE -> Stance.Way.GLIDE;
-            case FLOAT, STREAM -> Stance.Way.FLY;
+            case HANG, HELD, SWING -> Stance.Way.HANG;
+            case FLOAT -> p.gifts.umbrella ? Stance.Way.AIR : Stance.Way.FLY;
+            case STREAM -> Stance.Way.FLY;
             case FOOT -> p.flying || p.noclip ? p.onGround && Math.hypot(p.wentX, p.wentZ) < 6 ? Stance.Way.FOOT : Stance.Way.FLY
                     : p.gifts.sinks > 0 && p.submerged > 0.45f && p.onGround ? Stance.Way.FOOT : p.submerged > 0.45f || p.submerged > 0.01f && !p.onGround && Math.abs(p.vy) < 1.5f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
         };
@@ -469,6 +519,8 @@ public final class PlayView {
         stance.fallen = play.sleep.lies();
         stance.seat = play.opening.seat();
         play.drop.hands(stance);
+        play.grown.shows(stance, (float) seconds, alpha);
+        stance.hauls = play.grown.hauls(eyeX + x, eyeY + y, eyeZ + z);
         float made = play.body.made();
         if (made < 1) {
             stage.made(made);
@@ -477,9 +529,19 @@ public final class PlayView {
         if (play.reading.open) {
             stance.close = 1;
         }
-        seen().show(stage, stance, play.reading.open ? READ : play.aiming.stone() ? com.example.abyss.life.Things.PEBBLE : play.own.hand, play.own.hooks, x, y, z, open);
+        stance.ties = play.arts.around.tied.on();
+        com.example.abyss.life.Puppet.LEFT[3] = 0;
+        com.example.abyss.life.Jaws.shown = play.arts.jaws();
+        seen().show(stage, stance, play.reading.open ? READ : play.aiming.stone() ? com.example.abyss.life.Things.PEBBLE : play.arts.seen(), play.own.hooks, x, y, z, open);
         stage.fade(0);
+        if (!play.reading.open) {
+            tip();
+        }
+        play.grown.wrist(eyeX, eyeY, eyeZ, com.example.abyss.life.Puppet.LEFT);
     }
+
+    private float hangs;
+    private float whirls;
 
     private void inside(Stage stage, float alpha, Vector3 eye) {
         Player p = play.player;
@@ -487,7 +549,11 @@ public final class PlayView {
             return; // both are at the book
         }
         puppet.maim(play.own.injuries);
+        puppet.ties = play.arts.around.tied.on();
         puppet.draws(play.aiming.draw());
+        puppet.brace = play.arts.brace;
+        puppet.coils = play.arts.coils;
+        puppet.effort = play.arts.effort;
         puppet.swings(play.blade.swing(), alpha, (float) Math.toRadians(play.blade.yaw()), (float) Math.toRadians(play.blade.pitch()));
         Injuries.Part at = play.mender.at();
         if (at != null && blow() < 0) {
@@ -495,9 +561,33 @@ public final class PlayView {
                     play.mender.there(), (float) seconds, open);
             return;
         }
-        puppet.arms(stage, play.aiming.stone() ? com.example.abyss.life.Things.PEBBLE : play.own.hand, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), p.bobSide(alpha) * 0.5f, -p.bobUp(alpha) * 0.4f,
+        puppet.hauls(play.grown.hauls(eyeX, eyeY - Player.HEIGHT * 0.7, eyeZ));
+        hangs = Math.clamp(hangs + (p.gifts.way == com.example.abyss.entity.Gifts.Way.HELD ? moved / 0.12f : -moved / 0.25f), 0, 1);
+        puppet.hangs = hangs * hangs * (3 - 2 * hangs);
+        whirls = Math.clamp(whirls + (play.blade.swing().whirling() ? moved / 0.2f : -moved / 0.12f), 0, 1);
+        puppet.whirls = whirls * whirls * (3 - 2 * whirls);
+        com.example.abyss.life.Jaws.shown = play.arts.jaws();
+        puppet.arms(stage, play.aiming.stone() ? com.example.abyss.life.Things.PEBBLE : play.arts.seen(), (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), p.bobSide(alpha) * 0.5f, -p.bobUp(alpha) * 0.4f,
                 blow(), Math.min(1, play.putting * 1.6f), close, (float) seconds * 0.7f, play.aiming.draw() >= 0 ? play.aiming.shakes() : play.body.chill.shakes(), (float) seconds, open);
+        tip();
+        play.grown.wrist(eyeX, eyeY, eyeZ, com.example.abyss.life.Puppet.LEFT);
+        if (close < 0.5f) {
+            puppet.grown(stage, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), play.grown.doing((float) seconds, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), alpha), open);
+        }
     }
+
+    /** Tells where the hand is that holds something, for what flies out of it or hangs from it. */
+    private void tip() {
+        if (play.arts.seen() != null) {
+            float[] t = com.example.abyss.life.Puppet.TIP;
+            play.arts.held(eyeX + t[0], eyeY + t[1], eyeZ + t[2]);
+        }
+    }
+
+    /** Where the camera is, for this frame. */
+    private double eyeX;
+    private double eyeY;
+    private double eyeZ;
 
     /** A drift of pale cubes all round somebody. */
     private void mist(Stage stage, float x, float y, float z, double time) {
@@ -777,9 +867,11 @@ public final class PlayView {
                 case HOOK -> p.nr() > 0 ? "" : p.own() ? "On hooks" : "On their hooks";
                 case PURSE -> "";
                 case HANDS -> p.own() ? "In your hands" : "In their hands";
+                case SPARE -> p.nr() > 0 ? "" : "In the spare hands";
+                case LITTLE -> "It holds";
                 case PART -> "";
             };
-            label(batch, font, width, height, what, p.u() + (p.what() == Spread.Beside.HOOK ? 1.3 : p.wide() / 2), p.v() - 0.45, 0.7f);
+            label(batch, font, width, height, what, p.u() + (p.what() == Spread.Beside.HOOK || p.what() == Spread.Beside.SPARE ? 1.3 : p.wide() / 2), p.v() - 0.45, 0.7f);
             if (p.what() == Spread.Beside.PURSE) {
                 label(batch, font, width, height, Item.coins(play.own.bag.coins()).name(true), p.u() + p.wide() + 1.6, p.v() + p.high() / 2, 0.85f);
             }
@@ -853,35 +945,9 @@ public final class PlayView {
 
     // ------------------------------------------------------------------ on the screen
 
-    /** Marks through the rock what the lantern's light shows: small cubes, over everything. */
-    public void through(ShapeRenderer shapes, Vector3 camera) {
-        if (!play.sees()) {
-            return;
-        }
-        for (Finds.Find f : play.near) {
-            float x = (float) (f.x() - camera.x);
-            float y = (float) (f.y() + 0.25 - camera.y);
-            float z = (float) (f.z() - camera.z);
-            float away = (float) Math.sqrt(x * x + y * y + z * z);
-            if (away < Play.LANTERN_SEES) {
-                float beat = 0.75f + 0.25f * (float) Math.sin(seconds * 3 + f.x());
-                float near = 1 - away / Play.LANTERN_SEES;
-                shapes.setColor(1f, 0.88f, 0.54f, (0.25f + 0.55f * near) * beat);
-                float r = 0.05f + 0.004f * away;
-                for (int k = 0; k < 7; k++) {
-                    float ox = k == 0 ? 0 : k == 1 ? r * 2 : k == 2 ? -r * 2 : 0;
-                    float oy = k == 3 ? r * 2 : k == 4 ? -r * 2 : 0;
-                    float oz = k == 5 ? r * 2 : k == 6 ? -r * 2 : 0;
-                    shapes.box(x + ox - r * 0.7f, y + oy - r * 0.7f, z + oz + r * 0.7f, r * 1.4f, r * 1.4f, r * 1.4f);
-                }
-            }
-        }
-    }
-
-    /** Whether there is anything to mark through the rock. */
-    public boolean lit() {
-        return play.sees();
-    }
+    private final Ring ring = new Ring();
+    /** Seconds the last frame took, 0 in a picture. */
+    private float moved;
 
     /** Bars and boxes: before the text. */
     public void bars(ShapeRenderer shapes, int width, int height) {
@@ -891,13 +957,7 @@ public final class PlayView {
             shapes.setColor(0.02f, 0.01f, 0.02f, dark);
             shapes.rect(0, 0, width, height);
         }
-        if (play.putting > 0.15f) {
-            float full = 120;
-            shapes.setColor(0.08f, 0.05f, 0.05f, 0.55f);
-            shapes.rect(width / 2f - full / 2 - 2, height / 2f - 46, full + 4, 8);
-            shapes.setColor(0.95f, 0.75f, 0.4f, 0.95f);
-            shapes.rect(width / 2f - full / 2, height / 2f - 44, full * Math.min(1, play.putting / Play.PUT_ON), 4);
-        }
+        ring.draw(shapes, width, height, dark < 0.5f ? Ring.of(play) : null, moved);
     }
 
     /** Heat and want of air close in from the edges, in squares; and a cracked glass is cracked, for whoever looks through it. */
@@ -1105,9 +1165,14 @@ public final class PlayView {
             building.text(batch, font, width, height);
         } else {
             if (!play.opening.seated()) { // whoever sits there has nothing to be told about their hands
-                middle(batch, font, hand == null ? "Empty hands" : play.title(hand), width, 48);
+                Kind out = hand == null ? play.arts.afield() : null;
+                List<String> lines = lines(font, out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : "")
+                        : hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width - 20);
+                middle(batch, font, out != null ? out.label + ", out of your hand" : hand == null ? "Empty hands" : play.title(hand), width, 26 + 22 * lines.size());
                 font.setColor(1, 1, 1, 0.6f);
-                middle(batch, font, hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width, 26);
+                for (int i = 0; i < lines.size(); i++) {
+                    middle(batch, font, lines.get(i), width, 26 + 22 * (lines.size() - 1 - i));
+                }
                 font.setColor(1, 1, 1, 1);
             }
             if (play.town != null && play.town.talk != null) {
@@ -1133,7 +1198,14 @@ public final class PlayView {
         font.setColor(1, 1, 1, 1);
         String note = play.note();
         if (!note.isEmpty()) {
-            middle(batch, font, note, width, s == null ? from : 48);
+            layout.setText(font, note);
+            if (layout.width > width - 40) { // too long for one line
+                float wide = Math.min(width - 40, layout.width * 0.6f);
+                layout.setText(font, note, font.getColor(), wide, Align.center, true);
+                font.draw(batch, layout, (width - wide) / 2, s == null ? from : 48 + layout.height);
+            } else {
+                middle(batch, font, note, width, s == null ? from : 48);
+            }
         }
         String depth = play.depth();
         if (!depth.isEmpty() && s == null) {
@@ -1186,20 +1258,10 @@ public final class PlayView {
         String use = switch (k.sort) {
             case AUGMENT -> "hold right click: hold it to your chest";
             case UTILITY -> !known ? "right click: try it" : switch (k) {
-                case ENDLESS_ROPE -> "right click by an edge: throw it over   Space, Ctrl: climb";
-                case HALF_DOOR -> "right click: stand it there";
-                case NAIL -> play.powers.carried().isEmpty() ? "right click a rock: take it along" : "right click: nail it there   G: let it fall";
-                case JOINT_PICK -> "right click: open the rock";
-                case JAR_OF_QUIET -> "right click: open or close";
-                case UPWARD_BUCKET -> "right click: pour it";
-                case BOTTLED_NOON -> "right click: uncork it, or put the cork back";
-                case DARK_LANTERN -> "right click: light it, or put it out";
-                case QUICKTHORN, SKIPSTONE, BONE_OF_CONTENTION -> "right click: throw it";
-                case MENDING_THREAD -> "right click: wind it round what is hurt worst, or lay it on a part in your bag";
-                case SWALLOWED_THUNDER -> play.prey.thunder ? "right click: let it out" : "it wants something loud";
-                case ROCKSIGHT_LANTERN -> "in your hand it works   T: cover it";
-                default -> "in your hand it works";
+                case NAIL -> play.powers.carried().isEmpty() ? "right click a rock: take it along   left click a foot, a wing: nail it" : "right click: nail it there   G: let it fall";
+                default -> com.example.abyss.item.Uses.hint(k);
             };
+            case CURIO -> k.small() ? com.example.abyss.item.Uses.hint(k) : "right click: set it down";
             case CLOTHES -> "right click: put it on" + (k == Kind.CAP_LAMP ? "   T: cover it" : "");
             default -> switch (k) {
                 case POWDER -> "right click: set it down and light it";
@@ -1215,10 +1277,29 @@ public final class PlayView {
                 case STUMP_FEATHER -> "right click: tie them on your shoes";
                 case PALE_SKIN -> "right click: pull it over you";
                 case GLOWCAP -> "right click: throw it, and it sticks";
+                case BOW -> "hold left click: draw it   right click: tie a torch, a rope or a Quickthorn to the arrow";
                 default -> "right click: set it down";
             };
         };
-        return use + "   left click: strike   G: drop   X: look closely";
+        return use + (use.contains("left click") ? "" : "   left click: strike") + "   G: drop   X: look closely";
+    }
+
+    /** What the keys do, on as many lines as it needs: broken between one key and the next. */
+    private List<String> lines(BitmapFont font, String text, float wide) {
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String one : text.split(" {3}")) {
+            String longer = line.isEmpty() ? one : line + "   " + one;
+            layout.setText(font, longer);
+            if (layout.width > wide && !line.isEmpty()) {
+                lines.add(line);
+                line = one;
+            } else {
+                line = longer;
+            }
+        }
+        lines.add(line);
+        return lines;
     }
 
     private void middle(SpriteBatch batch, BitmapFont font, String text, int width, float y) {

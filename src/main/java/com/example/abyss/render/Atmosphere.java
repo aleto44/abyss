@@ -105,6 +105,11 @@ public final class Atmosphere {
     public LampTextures lamps;
     /** A dark that somebody carries about: where its middle is and how far it goes, in blocks; nothing for 0. */
     public final float[] dark = new float[4];
+    /** Most lanterns that turn rock to glass at once ({@link GlassRock}). */
+    public static final int GLASSES = 4;
+    /** Those lanterns: where each is and how far it reaches, four numbers each; and how many there are. */
+    public final float[] glass = new float[4 * GLASSES];
+    public int glasses;
     /** With the camera under water, the height of the surface over it. */
     public float waterSurface;
     /** What terrain far above the camera fades into: the shaft's light seen through the field. */

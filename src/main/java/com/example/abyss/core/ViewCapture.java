@@ -180,6 +180,9 @@ final class ViewCapture {
                 new View("book-copied-tools", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-trips", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-many", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-arms", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-small", 0, -436, 870, 30, -14, Kind.HANDS),
+                new View("book-grown", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-rare", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-tools", 0, -436, 870, 30, -14, Kind.HANDS),
                 new View("book-layer", 0, -436, 870, 30, -14, Kind.HANDS),
@@ -269,10 +272,15 @@ final class ViewCapture {
                 new View("source-core", 0, -12520, -240, 90, -12)));
         waterViews(views);
         PlaceViews.add(views);
+        PlaceViews.ways(views);
         views.addAll(townViews());
         views.addAll(TownScenes.views());
         views.addAll(BaseScenes.views());
         views.addAll(WildScenes.views());
+        views.addAll(LampScenes.views());
+        views.addAll(HandyScenes.views());
+        views.addAll(GrownScenes.views());
+        views.addAll(AroundScenes.views());
         return views;
     }
 
@@ -801,7 +809,10 @@ final class ViewCapture {
     /** Whether what is drawn over the scene belongs in the picture. */
     /** Whether somebody holds a lantern where it is taken from: to see what shines back. */
     boolean lantern() {
-        return views.get(index).name().startsWith("eyes-");
+        String name = views.get(index).name();
+        // Whoever stands before a hut or a puddle in a dark cave has their lamp with them, and so does who has gone down to the bottom of a pool.
+        boolean dark = (name.startsWith("hut-") || name.startsWith("puddle-")) && !name.contains("inside") && !name.endsWith("-mouth");
+        return name.startsWith("eyes-") || name.equals("puddle-inside-floor") || dark;
     }
 
     boolean words() {

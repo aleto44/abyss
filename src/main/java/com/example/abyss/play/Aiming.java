@@ -116,7 +116,7 @@ public final class Aiming {
         if (arrow == null) {
             return;
         }
-        fly(arrow, Shots.BOW * (0.3f + 0.7f * power), Math.max(0.35f, power), 0.55);
+        play.arts.around.tied.goes(fly(arrow, Shots.BOW * (0.3f + 0.7f * power), Math.max(0.35f, power), 0.55));
         play.heard(Sound.BOW_LOOSE, play.player.x, play.player.y + 1.4, play.player.z, 0.5f + 0.4f * power, 1);
     }
 
@@ -181,7 +181,12 @@ public final class Aiming {
             if (play.own.hand == null) {
                 return;
             }
-            i = play.own.part(play.own.hand, 1);
+            if (play.arts.throwsIt(play.own.hand)) {
+                play.body.spends(Numbers.HEAVY_BREATH);
+                play.heard(Sound.SWISH, play.player.x, play.player.y + 1.5, play.player.z, 0.6f, 1.1f);
+                return;
+            }
+            i = play.arts.leaves(play.own.part(play.own.hand, 1));
         }
         if (i == null) {
             return;
@@ -225,7 +230,7 @@ public final class Aiming {
             if (!play.fights() || !bow()) {
                 draw = -1;
             } else {
-                float slow = play.own.injuries.work() * play.body.chill.slows() * (play.body.winded() ? Numbers.WINDED : 1);
+                float slow = play.own.injuries.work() * play.body.chill.hands() * (play.body.winded() ? Numbers.WINDED : 1);
                 draw = Math.min(1, draw + dt / (float) Folk.DRAWS * slow);
                 held += dt;
                 play.player.faceAim(0.3f);
@@ -244,13 +249,20 @@ public final class Aiming {
         shots.tick(dt, way);
     }
 
+    /** How far it is along a line to the first wall or door. */
+    double free(double x, double y, double z, double dx, double dy, double dz, double far) {
+        return way.free(x, y, z, dx, dy, dz, far);
+    }
+
     private final Set<Object> nobody = new HashSet<>();
 
     private final Shots.Way way = new Shots.Way() {
         @Override
         public double free(double x, double y, double z, double dx, double dy, double dz, double far) {
             BlockRaycast.Hit h = BlockRaycast.cast(play.world, x, y, z, (float) dx, (float) dy, (float) dz, (float) far);
-            double to = h == null || !VoxelType.isSolid(h.blockId()) ? far : Math.min(far, Play.meets(h, x, y, z, (float) dx, (float) dy, (float) dz));
+            boolean cubes = h != null && h.blockId() == VoxelType.FINE.id();
+            double to = cubes ? BlockRaycast.distance(play.world, x, y, z, (float) dx, (float) dy, (float) dz, (float) far)
+                    : h == null || !VoxelType.isSolid(h.blockId()) ? far : Math.min(far, Play.meets(h, x, y, z, (float) dx, (float) dy, (float) dz));
             return play.town == null ? to : play.town.free(x, y, z, dx, dy, dz, to);
         }
 
@@ -276,28 +288,36 @@ public final class Aiming {
 
     /** Something that flew has come to a wall or the ground: a point stays in what is soft enough, and the rest falls down there. */
     void lands(Shots.Shot s, double x, double y, double z) {
-        double v = Math.max(1e-6, s.speed());
-        int id = play.world.getBlock((int) Math.floor(x + s.vx / v * 0.1), (int) Math.floor(y + s.vy / v * 0.1), (int) Math.floor(z + s.vz / v * 0.1));
+        play.arts.around.tied.lands(s, x, y, z, lands(s.item, s.straight(), s.force, s.vx, s.vy, s.vz, x, y, z));
+    }
+
+    /** Whether it stays in what it met. */
+    boolean lands(Item item, boolean straight, double force, double vx, double vy, double vz, double x, double y, double z) {
+        double v = Math.max(1e-6, Math.sqrt(vx * vx + vy * vy + vz * vz));
+        int id = play.world.getBlock((int) Math.floor(x + vx / v * 0.1), (int) Math.floor(y + vy / v * 0.1), (int) Math.floor(z + vz / v * 0.1));
         VoxelType type = id > 0 ? VoxelType.byId(id) : null;
-        Weapon w = Weapon.of(s.kind());
-        boolean point = s.straight() || w == Weapon.KNIFE || w == Weapon.AXE || w == Weapon.SWORD || w == Weapon.PICK;
-        if (s.item == com.example.abyss.life.Things.PEBBLE) {
+        Weapon w = Weapon.of(item);
+        boolean point = straight || w == Weapon.KNIFE || w == Weapon.AXE || w == Weapon.SWORD || w == Weapon.PICK || w == Weapon.CRESCENT || w.eats() || w == Weapon.STANDING_CUT
+                || w == Weapon.BACKBONE;
+        if (item == com.example.abyss.life.Things.PEBBLE) {
             play.heard(Sound.ROCK_HIT, x, y, z, 0.6f, 1.6f);
-            play.powers.spark((int) Math.floor(x + s.vx / v * 0.1), (int) Math.floor(y + s.vy / v * 0.1), (int) Math.floor(z + s.vz / v * 0.1), (float) x, (float) y, (float) z);
-            return; // one of many again
+            play.powers.spark((int) Math.floor(x + vx / v * 0.1), (int) Math.floor(y + vy / v * 0.1), (int) Math.floor(z + vz / v * 0.1), (float) x, (float) y, (float) z);
+            return false; // one of many again
         }
         double back = 0.06;
-        x -= s.vx / v * back;
-        y -= s.vy / v * back;
-        z -= s.vz / v * back;
-        float yaw = (float) Math.atan2(s.vz, s.vx);
-        if (point && v > 9 && s.force > 0 && soft(type)) {
-            Loose l = play.lying.drop(s.item, x, y, z, yaw, 0, 0, 0, play.air.age());
-            l.stick(yaw, (float) -Math.atan2(s.vy, Math.hypot(s.vx, s.vz)));
+        x -= vx / v * back;
+        y -= vy / v * back;
+        z -= vz / v * back;
+        float yaw = (float) Math.atan2(vz, vx);
+        if (point && v > 9 && force > 0 && soft(type)) {
+            Loose l = play.lying.drop(item, x, y, z, yaw, 0, 0, 0, play.air.age());
+            l.stick(yaw, (float) -Math.atan2(vy, Math.hypot(vx, vz)));
             play.heard(Sound.ARROW_STICKS, x, y, z, 0.7f, w == Weapon.ARROW ? 1.1f : 0.8f);
+            return true;
         } else {
-            play.lying.drop(s.item, x, y, z, yaw, (float) (-s.vx * 0.12), (float) Math.max(0.8, Math.abs(s.vy) * 0.15), (float) (-s.vz * 0.12), play.air.age());
+            play.lying.drop(item, x, y, z, yaw, (float) (-vx * 0.12), (float) Math.max(0.8, Math.abs(vy) * 0.15), (float) (-vz * 0.12), play.air.age());
             play.heard(Sound.ARROW_CLATTERS, x, y, z, 0.6f, 1);
+            return false;
         }
     }
 

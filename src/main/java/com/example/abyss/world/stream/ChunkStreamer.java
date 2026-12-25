@@ -93,6 +93,8 @@ public final class ChunkStreamer {
     private final LongMap<Step> steps = new LongMap<>();
     /** What is loaded though it is out of reach: chunks on the path, and for a moment longer than they are on it. */
     private final Array<Entry> strays = new Array<>(false, 64);
+    /** The chunks that are loaded and drawn though they are out of reach, from the first of x, y and z to the last: {@link #also}. */
+    private int[] also;
     private int genCursor;
     private int centerX = Integer.MIN_VALUE;
     private int centerY;
@@ -107,6 +109,9 @@ public final class ChunkStreamer {
 
     private int genInFlight;
     private int meshInFlight;
+    /** Of those, the ones for changes close by: they don't wait behind what comes in from afar. */
+    private int changing;
+    private static final int NEAR_AT_ONCE = 1;
     private int meshedCount;
     private final AtomicLong genNanos = new AtomicLong();
     private final AtomicLong genCount = new AtomicLong();
@@ -193,7 +198,7 @@ public final class ChunkStreamer {
             if (entry == null || entry.genJob != job) {
                 continue; // finished or unloaded
             }
-            if (job.onPath && !job.isStarted() && !onPath.containsKey(job.pos)) {
+            if (job.onPath && !job.isStarted() && !onPath.containsKey(job.pos) && !isAlso(job.pos, 1)) {
                 job.cancel();
                 entries.remove(job.pos);
                 genInFlight--;
@@ -215,6 +220,8 @@ public final class ChunkStreamer {
         boolean inRenderRange;
         boolean meshCandidate;
         boolean forceRemesh;
+        /** Whether somebody changed it by hand, so that it must look right at once. */
+        boolean urgent;
         int meshedVersion = -1;
         /** When it was last on the path, or 0. */
         long onPathAt;
@@ -292,6 +299,45 @@ public final class ChunkStreamer {
         return entry != null && entry.inRenderRange && entry.meshedVersion >= 0;
     }
 
+    /**
+     * From now on these chunks, and one more to each side for their light, are there wherever the player is: what is behind a door that leads somewhere else,
+     * so that whoever goes through it finds it there. Null for none.
+     */
+    public void also(int[] chunks) {
+        if (Arrays.equals(also, chunks)) {
+            return;
+        }
+        also = chunks;
+        for (LongMap.Entry<Entry> e : entries) {
+            boolean near = withinRange(ChunkPos.x(e.key) - centerX, ChunkPos.y(e.key) - centerY, ChunkPos.z(e.key) - centerZ, 0);
+            updateRenderRange(e.value, near || isAlso(e.key, 0));
+        }
+        unloadStrays();
+    }
+
+    private boolean isAlso(long pos, int margin) {
+        int[] a = also;
+        return a != null && ChunkPos.x(pos) >= a[0] - margin && ChunkPos.x(pos) <= a[3] + margin && ChunkPos.y(pos) >= a[1] - margin && ChunkPos.y(pos) <= a[4] + margin
+                && ChunkPos.z(pos) >= a[2] - margin && ChunkPos.z(pos) <= a[5] + margin;
+    }
+
+    /** Submits what of those isn't there yet, ahead of the scenery. */
+    private void submitAlso() {
+        if (also == null) {
+            return;
+        }
+        for (int cy = also[1] - 1; cy <= also[4] + 1; cy++) {
+            for (int cz = also[2] - 1; cz <= also[5] + 1; cz++) {
+                for (int cx = also[0] - 1; cx <= also[3] + 1; cx++) {
+                    long pos = ChunkPos.pack(cx, cy, cz);
+                    if (!entries.containsKey(pos)) {
+                        submitGeneration(pos, 1, true);
+                    }
+                }
+            }
+        }
+    }
+
     /** Advances streaming round a player who stands still, or is moved about by a check. */
     public void update(float px, float py, float pz) {
         update(px, py, pz, 0f, 0f, 0f);
@@ -337,6 +383,7 @@ public final class ChunkStreamer {
         drainFinishedGeneration();
         drainFinishedMeshes();
         submitPath();
+        submitAlso();
         submitGeneration();
         submitMeshing();
     }
@@ -406,7 +453,7 @@ public final class ChunkStreamer {
             int dy = ChunkPos.y(e.key) - centerY;
             int dz = ChunkPos.z(e.key) - centerZ;
             if (!withinRange(dx, dy, dz, 0)) {
-                e.value.inRenderRange = false;
+                e.value.inRenderRange = isAlso(e.key, 0);
             }
             if (!withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN)) {
                 strays.add(e.value);
@@ -430,7 +477,7 @@ public final class ChunkStreamer {
         for (long offset : step.out) {
             Entry entry = entries.get(at(offset));
             if (entry != null) {
-                entry.inRenderRange = false;
+                entry.inRenderRange = isAlso(entry.pos, 0);
             }
         }
         // Up to the first that is missing.
@@ -540,7 +587,7 @@ public final class ChunkStreamer {
             if (entry == null || entry.genJob != job) {
                 continue; // finished or unloaded
             }
-            if (job.isStarted() || job.onPath && onPath.containsKey(job.pos)) {
+            if (job.isStarted() || job.onPath && (onPath.containsKey(job.pos) || isAlso(job.pos, 1))) {
                 submittedGen.set(kept++, job);
                 continue;
             }
@@ -569,7 +616,7 @@ public final class ChunkStreamer {
             long pos = entry.pos;
             if (entries.get(pos) == entry
                     && !withinRange(ChunkPos.x(pos) - centerX, ChunkPos.y(pos) - centerY, ChunkPos.z(pos) - centerZ, 1 + UNLOAD_MARGIN)) {
-                if (onPath.containsKey(pos) || entry.chunk != null && entry.onPathAt != 0 && now - entry.onPathAt < LINGER_NANOS) {
+                if (isAlso(pos, 1) || onPath.containsKey(pos) || entry.chunk != null && entry.onPathAt != 0 && now - entry.onPathAt < LINGER_NANOS) {
                     continue;
                 }
                 unload(pos);
@@ -590,6 +637,7 @@ public final class ChunkStreamer {
         if (entry.meshJob != null) {
             entry.meshJob.cancel();
             meshInFlight--;
+            changing -= entry.meshJob.atOnce ? 1 : 0;
         }
         if (entry.chunk != null) {
             world.removeChunk(pos);
@@ -628,7 +676,7 @@ public final class ChunkStreamer {
         int dx = ChunkPos.x(pos) - centerX;
         int dy = ChunkPos.y(pos) - centerY;
         int dz = ChunkPos.z(pos) - centerZ;
-        entry.inRenderRange = withinRange(dx, dy, dz, 0);
+        entry.inRenderRange = withinRange(dx, dy, dz, 0) || isAlso(pos, 0);
         if (!withinRange(dx, dy, dz, 1 + UNLOAD_MARGIN)) {
             strays.add(entry);
         }
@@ -754,6 +802,7 @@ public final class ChunkStreamer {
                     Entry entry = entries.get(ChunkPos.pack(cx + dx, cy + dy, cz + dz));
                     if (entry != null && entry.chunk != null) {
                         entry.forceRemesh = true;
+                        entry.urgent = Math.max(Math.abs(cx - centerX), Math.max(Math.abs(cy - centerY), Math.abs(cz - centerZ))) <= NEAR_AT_ONCE;
                         addMeshCandidate(entry);
                     }
                 }
@@ -820,7 +869,7 @@ public final class ChunkStreamer {
             long pos = readyScratch.get(i);
             Entry entry = entries.get(pos);
             boolean hasCapacity = meshInFlight < maxMeshInFlight();
-            if (hasCapacity) {
+            if (hasCapacity || entry.urgent) {
                 submitMeshJob(entry);
                 entry.meshCandidate = false;
             } else {
@@ -868,7 +917,24 @@ public final class ChunkStreamer {
         entry.meshJob = job;
         entry.forceRemesh = false;
         meshInFlight++;
-        jobs.submit(job);
+        job.atOnce = entry.urgent;
+        entry.urgent = false;
+        if (job.atOnce) {
+            changing++;
+            jobs.submitUrgent(job);
+        } else {
+            jobs.submit(job);
+        }
+    }
+
+    /** Waits until what was changed close by looks that way, but not for long: for films, whose frames don't take as long as they last. */
+    public void awaitChanges() {
+        long until = System.nanoTime() + 300_000_000L;
+        while (changing > 0 && System.nanoTime() < until) {
+            drainFinishedMeshes();
+            submitMeshing();
+            Thread.onSpinWait();
+        }
     }
 
     private void drainFinishedMeshes() {
@@ -881,6 +947,7 @@ public final class ChunkStreamer {
             }
             entry.meshJob = null;
             meshInFlight--;
+            changing -= job.atOnce ? 1 : 0;
             if (entry.meshedVersion < 0) {
                 meshedCount++;
             }
@@ -901,6 +968,7 @@ public final class ChunkStreamer {
         final int version;
         volatile ChunkMeshData result;
         volatile Short connectivity;
+        boolean atOnce;
 
         final DistantEdits.Patch patch;
 

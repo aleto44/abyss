@@ -253,6 +253,9 @@ public final class Works {
         all.put(w.id, w);
         enter(w, touched(w));
         bars();
+        if (w.sort == Work.Sort.STAIR && w.wants != w.swing) {
+            swinging.add(w);
+        }
         return w;
     }
 
@@ -411,11 +414,38 @@ public final class Works {
         if (u != null && world.getBlock(x, y, z) != World.UNLOADED) {
             blocks.remove(block);
             changes++;
+            // What is still there of it stays part of it: a thin cut through a wall is a cut, and not a hole as big as a block.
+            byte[] now = cubes(block);
+            List<Work> still = new ArrayList<>();
             for (Work w : List.copyOf(u.works)) {
+                boolean some = false;
                 for (int s = 0; s < 64; s++) {
-                    w.cubes.remove(cube(block, s));
+                    long k = cube(block, s);
+                    if (!w.cubes.has(k)) {
+                        continue;
+                    }
+                    if (now[s] != 0 && now[s] == w.cubes.type(k)) {
+                        some = true;
+                    } else {
+                        w.cubes.remove(k);
+                    }
+                }
+                if (some) {
+                    still.add(w);
                 }
                 loose.add(w);
+            }
+            if (!still.isEmpty()) {
+                for (int s = 0; s < 64; s++) {
+                    for (Work w : still) {
+                        if (w.cubes.has(cube(block, s))) {
+                            now[s] = 0; // that isn't what was there before it
+                        }
+                    }
+                }
+                Under left = new Under(now);
+                left.works.addAll(still);
+                blocks.put(block, left);
             }
         }
         for (int k = 0; k < 27; k++) {
@@ -580,6 +610,12 @@ public final class Works {
         return t;
     }
 
+    /** Whether something can be tied to what is at a cube, built or not. */
+    boolean bearing(long cube) {
+        int id = world(cube);
+        return id != World.UNLOADED && bears(id);
+    }
+
     /** Whether something can be tied to what isn't built. */
     private static boolean bears(int id) {
         return VoxelType.isSolid(id) && switch (VoxelType.byId(id)) {
@@ -646,10 +682,17 @@ public final class Works {
         for (int i = swinging.size() - 1; i >= 0; i--) {
             Work w = swinging.get(i);
             w.swings += dt;
-            if (w.swings < (w.sort == Work.Sort.LIFT ? CRANKS : SWINGS)) {
+            if (w.swings < (w.sort == Work.Sort.LIFT ? CRANKS : w.sort == Work.Sort.STAIR ? Stair.UNFOLDS : SWINGS)) {
                 continue;
             }
             w.swings = 0;
+            if (w.sort == Work.Sort.STAIR) {
+                if (!Stair.unfolds(this, w)) {
+                    w.wants = w.swing;
+                    swinging.remove(i);
+                }
+                continue;
+            }
             if (w.sort == Work.Sort.LIFT) {
                 lifts(w);
                 continue;

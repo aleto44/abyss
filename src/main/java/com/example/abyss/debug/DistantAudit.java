@@ -7,6 +7,7 @@ import com.example.abyss.world.gen.island.IslandShape;
 import com.example.abyss.world.gen.island.Lift;
 import com.example.abyss.world.gen.island.Town;
 import com.example.abyss.world.gen.island.TownPlan;
+import com.example.abyss.world.gen.places.Elsewhere;
 import com.example.abyss.world.gen.places.Place;
 import com.example.abyss.world.gen.places.Places;
 import com.example.abyss.world.voxel.FineBlocks;
@@ -277,6 +278,12 @@ public final class DistantAudit {
         for (Place p : Places.of(seed).some(new ProceduralGenerator(seed), 8)) {
             spots.add(new Spot(p.name.toLowerCase(Locale.ROOT), (int) p.x, (int) p.y, (int) p.z));
         }
+        // The old hut under turf and under boards, and a deep puddle: what is inside them is nowhere that one sees from afar.
+        ProceduralGenerator generator = new ProceduralGenerator(seed);
+        for (Layer layer : List.of(Layer.FOREST_DEPTHS, Layer.THE_THROAT)) {
+            Elsewhere.huts(seed, layer, generator).stream().limit(1).forEach(p -> spots.add(new Spot(p.name.toLowerCase(Locale.ROOT), (int) p.x, (int) p.y, (int) p.z)));
+        }
+        Elsewhere.puddles(seed, Layer.FOREST_DEPTHS, generator).forEach(p -> spots.add(new Spot(p.name.toLowerCase(Locale.ROOT), (int) p.x, (int) p.y, (int) p.z)));
         return spots;
     }
 

@@ -72,6 +72,11 @@ final class LifeRenderer {
             uniform sampler2D u_colours;
             out vec4 fragColor;
             void main() {
+            #ifdef PEEL
+                if (!behindGlass(v_rel)) {
+                    discard;
+                }
+            #endif
                 vec4 c = texelFetch(u_colours, v_colour, 0);
                 vec3 albedo = c.rgb * (0.82 + 0.3 * c.rgb); // about as bright as the blocks' colours
                 // Each cube a shade of its own, until they are too small to tell apart.
@@ -80,7 +85,7 @@ final class LifeRenderer {
                 float ao = mix(0.55, 1.0, v_ao);
                 vec3 light = lightAt(v_world, normalize(v_normal), ao, v_open, shadowsAt(v_rel, v_normal, v_dist));
                 light = max(light, vec3(v_least * ao * (0.45 + 0.55 * abs(dot(normalize(v_normal), normalize(v_rel))))));
-                vec3 colour = albedo * mix(light, vec3(2.2), c.a);
+                vec3 colour = albedo * mix(light, vec3(2.2 - 1.8 * inDark(v_world)), c.a); // what glows is dim in a Dark Lantern's dark too
                 fragColor = vec4(throughAir(colour, v_world, v_rel, v_dist), 1.0);
             }
             """;
@@ -284,6 +289,26 @@ final class LifeRenderer {
         }
     }
 
+    /** Draws the whole ones in view once more, but only what lies behind rock that has turned to glass. */
+    void drawBehind(Camera camera, Atmosphere atmosphere, float seconds, ShadowMap shadows, boolean shadowsDrawn, GlassRock glass) {
+        if (solidFrom == fadingFrom) {
+            return;
+        }
+        behind.shader.use();
+        glUniformMatrix4fv(behind.viewProj, false, camera.viewProjection.val);
+        glUniform3f(behind.camera, camera.position.x, camera.position.y, camera.position.z);
+        behind.uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
+        glass.say(behind, camera);
+        glUniform1i(behind.shader.uniform("u_colours"), COLOUR_UNIT);
+        glActiveTexture(GL_TEXTURE0 + COLOUR_UNIT);
+        glBindTexture(GL_TEXTURE_2D, colourTexture);
+        glActiveTexture(GL_TEXTURE0);
+        movers.draw(solidFrom, fadingFrom);
+    }
+
+    /** Draws only what lies behind rock that has turned to glass. */
+    private final GlassRock.Program behind = new GlassRock.Program(VERTEX, GlassRock.peeled(FRAGMENT));
+
     private interface Seen {
         boolean test(Stage.Batch batch, int at);
     }
@@ -323,5 +348,6 @@ final class LifeRenderer {
         glDeleteTextures(colourTexture);
         solid.shader.dispose();
         fading.shader.dispose();
+        behind.shader.dispose();
     }
 }

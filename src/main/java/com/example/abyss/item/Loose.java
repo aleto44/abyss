@@ -30,6 +30,11 @@ public final class Loose extends Body {
         return rests;
     }
 
+    /** Something moves it: it falls and flies again as anything does. */
+    public void wakes() {
+        rests = checked = sticks = false;
+    }
+
     /** It stays where it is, as it flew. */
     public void stick(float yaw, float pitch) {
         this.yaw = yaw;

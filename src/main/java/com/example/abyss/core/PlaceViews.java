@@ -4,6 +4,7 @@ import com.example.abyss.core.ViewCapture.Kind;
 import com.example.abyss.core.ViewCapture.View;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.gen.places.Elsewhere;
 import com.example.abyss.world.gen.places.Place;
 import com.example.abyss.world.gen.places.Places;
 
@@ -55,12 +56,93 @@ final class PlaceViews {
         }
     }
 
+    /** The old hut's doors and its room, and the deep puddles and what is under them ({@link Elsewhere}). */
+    static void ways(List<View> views) {
+        for (String s : List.of("edge", "forest", "gardens", "throat", "cloud", "splinters", "upside", "oceania", "drain", "boiler")) {
+            views.add(of("hut-" + s, 10));
+            views.add(of("hut-" + s + "-mouth", 10));
+        }
+        for (String s : List.of("hut-inside", "hut-inside-door", "hut-inside-hearth", "hut-inside-bed", "puddle-1", "puddle-2", "puddle-3", "puddle-4", "puddle-1-mouth", "puddle-inside-up",
+                "puddle-inside-floor", "puddle-inside-neck")) {
+            views.add(of(s, 10));
+        }
+    }
+
+    private View elsewhere(View view) {
+        String[] name = view.place().split("-");
+        boolean hut = name[0].equals("hut");
+        if (name[1].equals("inside")) {
+            Place in = hut ? Elsewhere.room(AbyssGame.SEED, generator) : Elsewhere.pool(AbyssGame.SEED, 0, generator);
+            Place.Moving m = Elsewhere.gate(in);
+            if (view.place().endsWith("-floor")) {
+                // From over one of the things that lie there, a little towards the middle.
+                Place.Loose l = in.loose.getFirst();
+                double off = Math.max(1, Math.hypot(l.x() - m.x(), l.z() - m.z()));
+                return towards(view, l.x() - 5 * (l.x() - m.x()) / off, l.y() + 3.5, l.z() - 5 * (l.z() - m.z()) / off, l.x(), l.y(), l.z());
+            }
+            // So far in, to the right of the way in and up, and what is looked at from there.
+            double[] a = switch (name.length < 3 ? "" : name[2]) {
+                case "door" -> new double[]{5.6, -1.4, 1.75, 0, 0.2, 1.2};
+                case "hearth" -> new double[]{3.6, -2.9, 1.7, 3.6, 4, 1};
+                case "bed" -> new double[]{1.7, 2.9, 1.8, 5, -4, 0.6};
+                case "up" -> new double[]{2.5, 1.5, -26, 0, 0, 0};
+                case "neck" -> new double[]{0.1, 0, -4.5, 0, 0.1, 0};
+                default -> new double[]{0.9, 0.5, 1.7, 5, -0.8, 1.1};
+            };
+            double c = Math.cos(m.facing());
+            double s = Math.sin(m.facing());
+            return towards(view, m.x() - a[0] * c + a[1] * s, m.y() + a[2], m.z() - a[0] * s - a[1] * c, m.x() - a[3] * c + a[4] * s, m.y() + a[5], m.z() - a[3] * s - a[4] * c);
+        }
+        List<Place> all = new ArrayList<>();
+        for (Layer l : Layer.values()) {
+            if (!hut) {
+                all.addAll(Elsewhere.puddles(AbyssGame.SEED, l, generator));
+            } else if (l.displayName().toLowerCase(Locale.ROOT).contains(name[1])) {
+                all.addAll(Elsewhere.huts(AbyssGame.SEED, l, generator));
+            }
+        }
+        int which = hut ? 0 : name[1].charAt(0) - '1';
+        if (which >= all.size()) {
+            System.out.printf("[capture] %s: there is none%n", view.name());
+            return new View(view.name(), 0, 200, 0, 0, 0);
+        }
+        Place place = all.get(which);
+        System.out.printf(Locale.ROOT, "[capture] %s: %s at %.0f %.0f %.0f%n", view.name(), place.name, place.x, place.y, place.z);
+        if (name.length > 2) {
+            return outside(view, place);
+        }
+        Place.Moving m = Elsewhere.gate(place);
+        return hut ? before(view, m) : best(view, place.x, place.y + 0.2, place.z, place.facing, 3.2, 2, place).view;
+    }
+
+    /** From before a door, as far back as one can go in whichever direction there is most room. */
+    private View before(View view, Place.Moving door) {
+        double most = 0;
+        double way = door.facing();
+        for (double turn = -0.6; turn <= 0.61; turn += 0.1) {
+            double a = door.facing() + turn;
+            double out = 0.5;
+            while (out < 5.5 && !solid.at((int) Math.floor(door.x() + (out + 0.4) * Math.cos(a)), (int) Math.floor(door.y() + 1.8), (int) Math.floor(door.z() + (out + 0.4) * Math.sin(a)))) {
+                out += 0.1;
+            }
+            if (out - Math.abs(turn) > most) {
+                most = out - Math.abs(turn);
+                way = a;
+            }
+        }
+        double out = most + Math.abs(way - door.facing());
+        return towards(view, door.x() + out * Math.cos(way), door.y() + 1.8, door.z() + out * Math.sin(way), door.x(), door.y() + 1.2, door.z());
+    }
+
     private static View of(String name, float time) {
         return new View(name, 0, 0, 0, 0, 0, Kind.PLACE, time);
     }
 
     /** The same view with somewhere to stand. */
     View find(View view) {
+        if (view.name().startsWith("hut-") || view.name().startsWith("puddle-")) {
+            return elsewhere(view);
+        }
         boolean kept = view.place().startsWith("shelter-");
         String what = view.place().substring(view.place().indexOf('-') + 1);
         Place place = kept ? shelter(what) : left(view, what);

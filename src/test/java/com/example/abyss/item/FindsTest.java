@@ -25,8 +25,12 @@ class FindsTest {
     @Test
     void thePlaceSaysWhatLiesThereOnEverySeed() {
         for (long seed : new long[]{42, 7, 991}) {
-            Finds.Find a = new Finds(seed).nearest(300, -2000, 0, 7, f -> f.kind().artifact());
-            Finds.Find b = new Finds(seed).nearest(300, -2000, 0, 7, f -> f.kind().artifact());
+            Finds one = new Finds(seed);
+            Finds other = new Finds(seed);
+            Finds.Find a = one.nearest(300, -2000, 0, 7, f -> f.kind().artifact());
+            Finds.Find b = other.nearest(300, -2000, 0, 7, f -> f.kind().artifact());
+            one.close();
+            other.close();
             assertNotNull(a, "seed " + seed);
             assertEquals(a, b);
             assertTrue(a.kind().rarity != Rarity.LEGENDARY, "those aren't left to the cells");
@@ -64,6 +68,8 @@ class FindsTest {
         again.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
         Finds.Find next = again.nearest(300, -2000, 0, 7, i -> true);
         assertTrue(next == null || next.key() != f.key());
+        finds.close();
+        again.close();
     }
 
     /** What lies in the cells of a layer, a slab of it, for a party. */
@@ -127,5 +133,6 @@ class FindsTest {
         assertFalse(finds.take(nail));
         assertFalse(finds.near(nail.x(), nail.y(), nail.z(), 0).contains(nail));
         assertEquals(all - 1, finds.gold().size());
+        finds.close();
     }
 }
