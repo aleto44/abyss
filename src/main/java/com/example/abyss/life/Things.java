@@ -697,6 +697,45 @@ public final class Things {
                         (x, y, z) -> Math.abs(x) < 0.4f ? 0xd8c8a8 : noise(x * 0.7f, y * 0.35f, 2) > 0.5f ? 0x6d5a48 : 0x40352c);
                 yield done(s, Grip.HAFT, true);
             }
+            case KNUCKLE -> {
+                // One bone with a head on it like a cobble, and what it hung on.
+                s.joint(0, 0, 0);
+                s.put(rod(0, 2.6f, -4.4f, 0, 2.4f, 1, 1.5f, 1.9f), 0xcfc3ae);
+                s.put(egg(0, 3, 3.4f, 3.4f, 3, 3), (x, y, z) -> z > 4.6f || noise(x * 0.7f, y * 0.7f, z * 0.7f) > 0.6f ? 0x8f8a80 : 0xb9b0a0);
+                s.put(rod(0, 2.4f, -5.6f, 0.6f, 1.6f, -7, 1.3f, 0.5f), 0x7a4a44);
+                yield done(s, Grip.PALM, false);
+            }
+            case KNUCKLE_PICK -> {
+                s.joint(0, 6, 0);
+                s.put(rod(0, 0, 0, 0, 23, 0, 0.8f), Look.WOOD);
+                s.put(rod(0, 22.6f, 0, 0, 20.4f, -7, 1.3f, 0.5f), Look.IRON);
+                s.put(rod(0, 22.8f, 0, 0, 22, 4, 1.4f, 1.5f), 0xcfc3ae);
+                s.put(egg(0, 21.4f, 6.4f, 2.4f, 2.6f, 2.8f), (x, y, z) -> z > 7.6f || noise(x * 0.7f, y * 0.7f, z * 0.7f) > 0.6f ? 0x8f8a80 : 0xb9b0a0);
+                for (int i = 0; i < 4; i++) {
+                    s.put(rod(-1.5f, 21.4f + i * 0.9f, 1 - i * 0.4f, 1.5f, 21.7f + i * 0.9f, 1 - i * 0.4f, 0.5f), Look.ROPE);
+                }
+                yield done(s, Grip.HAFT, true);
+            }
+            case SHED_GLASS -> {
+                s.joint(0, 0, 0);
+                s.put(egg(0, 0.6f, 0, 6, 5, 5).shell(0.8f).where((x, y, z) -> y > 0 && !(x > 2 && z > 1)), (x, y, z) -> noise(x * 0.6f, y * 0.6f, z * 0.6f) > 0.62f ? 0x9fc7d8 : noise(x * 0.4f, y * 0.4f, 7) > 0.5f ? 0x3a3346 : 0x2b2633);
+                for (int i = 0; i < 9; i++) {
+                    double a = i * 2.4;
+                    float r = 1 + (i % 4);
+                    float x = (float) Math.cos(a) * r;
+                    float z = (float) Math.sin(a) * r;
+                    s.put(rod(x, 3.6f, z, x * 1.7f, 6.4f + hash(i, 2, 5) * 3, z * 1.7f, 1.1f, 0.4f), i % 3 == 0 ? 0x4a4258 : 0x2b2633);
+                }
+                yield done(s, Grip.PALM, false);
+            }
+            case GLASS_BLADE -> {
+                s.joint(0, 1, 0);
+                s.put(rod(0, 1, -3, 0, 1, 2.4f, 0.95f), 0x8f7a5e);
+                s.put(box(-1, 0.2f, 0, 1, 1.8f, 0.8f), 0x6a5842);
+                s.put(field(-0.4f, -1, 2, 0.4f, 4, 15, (x, y, z) -> y > -0.2f + 0.06f * (z - 8) * (z - 8) * 0.12f && y < 2.6f - Math.max(0, z - 9) * 0.34f + (Math.floorMod((int) Math.floor(z * 1.5f), 5) == 0 ? -0.6f : 0)),
+                        (x, y, z) -> y < 0.6f ? 0x9fc7d8 : noise(z * 0.5f, y, 3) > 0.55f ? 0x3a3346 : 0x2b2633);
+                yield done(s, Grip.HAFT, false);
+            }
             case PALE_SKIN -> {
                 s.joint(0, 0, 0);
                 s.put(box(-4, 0, -3, 4, 1.2f, 3), (x, y, z) -> noise(x * 0.4f, y, z * 0.4f) > 0.56f ? 0xb9a9a4 : 0xd9cdc6);

@@ -24,8 +24,8 @@ public final class DrainGenerator extends GridGenerator {
     /** The shaft's radius; the whirlpool above narrows to it and the Boiler's ceiling opens at it. */
     public static final float RADIUS = 48f;
     /** One turn of each ledge: steeper than in a wider shaft would look, so the screw stays a screw. */
-    static final float PITCH = 140f;
-    static final float LEDGE_REACH = 11f;
+    public static final float PITCH = 140f;
+    public static final float LEDGE_REACH = 11f;
     /** Coarsest distant terrain with the water; coarser, a voxel is as big as the ledge. */
     static final int WATER_MAX_STRIDE = 8;
 

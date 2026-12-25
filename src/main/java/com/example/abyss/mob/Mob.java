@@ -72,6 +72,8 @@ abstract class Mob implements Hurtable {
     float over;
     /** Whether what it leaves was taken. */
     boolean stripped;
+    /** How much of it is left for whatever eats of the dead, 1 for all. */
+    float meat = 1;
 
     // Where it wants to go.
     private boolean goes;
@@ -144,6 +146,10 @@ abstract class Mob implements Hurtable {
 
     /** Somebody hit it, and it lives. */
     void struck(Quarry by, float harm) {
+    }
+
+    /** Something that eats its kind is near, and it has noticed: for those who don't look about for that themselves. */
+    void startled(Mob by) {
     }
 
     /** What can be taken from it, dead. */
@@ -221,12 +227,13 @@ abstract class Mob implements Hurtable {
             holds--; // what hit it is still on it
             return;
         }
+        steps(dt);
         flinch = Math.max(0, flinch - dt);
         settles(dt);
         opens -= dt;
         if (opens <= 0) {
             opens = 0.6f + random.nextFloat() * 0.3f;
-            open = pit.open(x, y, z);
+            open = skyward();
         }
         if (dead) {
             over = Math.min(1, over + dt * 2.2f);
@@ -242,7 +249,7 @@ abstract class Mob implements Hurtable {
         } else {
             live(dt);
         }
-        if (!wings || dead) {
+        if ((!wings || dead) && !drifts(dt)) {
             moves(dt);
         }
         follows(dt);
@@ -253,8 +260,28 @@ abstract class Mob implements Hurtable {
         }
     }
 
+    /** Before anything of it has moved. */
+    void steps(float dt) {
+    }
+
     /** After it has moved. */
     void follows(float dt) {
+    }
+
+    /** Whether something else than the ground moves it when it doesn't: water that holds up a dead one, a wall it stays fast on. */
+    boolean drifts(float dt) {
+        return false;
+    }
+
+    /** What blows have given it since it was last asked, for one that moves by rules of its own. */
+    final float kickTaken(boolean along) {
+        float k = along ? kickX : kickZ;
+        if (along) {
+            kickX = 0;
+        } else {
+            kickZ = 0;
+        }
+        return k;
     }
 
     /** Goes there, so many blocks a second, round what is in the way. */
@@ -354,7 +381,7 @@ abstract class Mob implements Hurtable {
                 }
             }
         }
-        float k = Math.min(1, dt * 7 / Math.max(0.5f, weight()));
+        float k = Math.min(1, dt * 7 / Math.clamp(weight(), 0.5f, 14));
         vx += (float) (wx - vx) * k;
         vz += (float) (wz - vz) * k;
         kickX -= kickX * Math.min(1, dt * 5);
@@ -369,12 +396,13 @@ abstract class Mob implements Hurtable {
             eases(dt);
             return; // stands: what is under it is looked at now and then
         }
-        double g = Footing.ground(pit.world, nx, on, nz, steps(), 1);
-        if (!Double.isNaN(g) && tall() > 1 && pit.blocked(nx, g + 1.1, nz) && !pit.blocked(x, on + 1.1, z)) {
-            g = Double.NaN; // too low for it to go under
+        double g = ground(nx, on, nz, 1);
+        boolean low = false; // too low for it to go under
+        for (double h = 1.1; h < tall() && !Double.isNaN(g) && !low; h++) {
+            low = pit.blocked(nx, g + h, nz) && !pit.blocked(x, on + h, z);
         }
-        if (Double.isNaN(g)) {
-            boolean wall = pit.blocked(nx, on + 0.6, nz) || tall() > 1 && pit.blocked(nx, on + 1.1, nz);
+        if (Double.isNaN(g) || low) {
+            boolean wall = low || pit.blocked(nx, on + 0.6, nz) || tall() > 1 && pit.blocked(nx, on + 1.1, nz);
             if (pit.missing(nx, on, nz)) {
                 return;
             }
@@ -507,6 +535,15 @@ abstract class Mob implements Hurtable {
     }
 
     /** Whether it can go so far that way: ground all along, room over it, and allowed there. */
+    /** The ground it can step on to at a place: as high up as it steps, or less where a roof is in the way of that. */
+    private double ground(double px, double py, double pz, int down) {
+        double g = Double.NaN;
+        for (int up = steps(); up >= 0 && Double.isNaN(g); up--) {
+            g = Footing.ground(pit.world, px, py, pz, up, down);
+        }
+        return g;
+    }
+
     boolean free(double a, double ahead) {
         double c = Math.cos(a);
         double s = Math.sin(a);
@@ -514,7 +551,7 @@ abstract class Mob implements Hurtable {
         for (double d = Math.min(0.7, ahead); ; d = Math.min(ahead, d + 0.7)) {
             double px = x + c * d;
             double pz = z + s * d;
-            g = Footing.ground(pit.world, px, g, pz, steps(), drops());
+            g = ground(px, g, pz, drops());
             if (Double.isNaN(g) || g > pit.top() || !may(px, g, pz)) {
                 return false;
             }
@@ -539,6 +576,16 @@ abstract class Mob implements Hurtable {
     }
 
     /** Stands it on the ground near a place; false if there is none, or it isn't loaded. */
+    /** Whether it could take a step from where it is, in some direction at least: big ones fit into places they can't get out of again. */
+    final boolean canStep() {
+        for (int k = 0; k < 8; k++) {
+            if (free(k * Math.PI / 4, wide() + 0.8)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     boolean settle(double px, double py, double pz, int up, int down) {
         double g = Footing.ground(pit.world, px, py, pz, up, down);
         if (Double.isNaN(g)) {
@@ -1034,6 +1081,39 @@ abstract class Mob implements Hurtable {
         return false;
     }
 
+    /** Whether somebody can stand on it. */
+    boolean carries() {
+        return !Double.isNaN(back(0, 0));
+    }
+
+    /** How high over its feet its back is, so far to its left and ahead of its middle, all in blocks; NaN beside it, and for whatever nobody stands on. */
+    double back(double left, double ahead) {
+        return Double.NaN;
+    }
+
+    /** Whether something on its back, a tree, is in the way of who stands there: how far it puts them to its left and ahead, into out. */
+    boolean trunk(double left, double up, double ahead, double halfWidth, double[] out) {
+        return false;
+    }
+
+    /** Adds what it carries about that is made of the world's own blocks. */
+    void carries(java.util.List<com.example.abyss.render.ModelRenderer.Instance> to, double cx, double cy, double cz, float alpha) {
+    }
+
+    /** Adds the small plants that grow on it. */
+    void tufts(com.example.abyss.render.Planting to, double cx, double cy, double cz, float alpha) {
+    }
+
+    /** And how high over its feet the underside of that. */
+    double belly() {
+        return 0;
+    }
+
+    /** How open it is over it, for the light on it. */
+    float skyward() {
+        return pit.open(x, y, z);
+    }
+
     /** Puts itself on the stage, from a camera. */
     void show(Stage stage, double cx, double cy, double cz, float alpha, boolean shines) {
         float px = (float) (mix(wasX, x, alpha) - cx);
@@ -1044,7 +1124,8 @@ abstract class Mob implements Hurtable {
         if (gone() || d2 > seen * seen) {
             return;
         }
-        int lod = d2 < 15 * 15 ? 0 : d2 < 45 * 45 ? 1 : 2;
+        float large = Math.max(1, reach() * reach() / 16); // what is large is seen well from further off
+        int lod = d2 < 15 * 15 * large ? 0 : d2 < 45 * 45 * large ? 1 : 2;
         Figure f = figure();
         if (!stage.sees(f, lod, px, py, pz, reach())) {
             return;

@@ -249,6 +249,13 @@ final class Goat extends Beast {
         }
     }
 
+    @Override
+    void startled(Mob by) {
+        if (does != Does.FLEE && does != Does.BUTT) {
+            flee(by.x, by.z, null);
+        }
+    }
+
     /** Off, along the ledge, whichever way leads off from there; and the others with it. */
     void flee(double fx, double fz, Quarry q) {
         boolean first = does != Does.FLEE;

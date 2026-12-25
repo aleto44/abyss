@@ -164,6 +164,11 @@ public final class PlayView {
             stage.fade(fade);
             outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), new double[]{feetX, feetY, feetZ}, alpha, dt);
             stage.fade(0);
+        } else if (play.laid() > 0.12f) {
+            // Bound and on their back, they look down along themselves.
+            stance.headless = true;
+            outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), new double[]{feetX, feetY, feetZ}, alpha, dt);
+            stance.headless = false;
         } else {
             stance.forget();
             inside(stage, alpha, eye);
@@ -513,6 +518,23 @@ public final class PlayView {
         stance.leftHeld = hurt.of(Injuries.Part.LEFT_ARM) == Injuries.State.BROKEN;
         stance.rightHeld = hurt.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN && (play.leftly() || play.own.hand == null && stance.blow < 0);
         stance.shiver = play.body.chill.shakes();
+        stance.wound = play.prey == null ? 0 : play.prey.swathed();
+        stance.twists = play.twists();
+        stance.laid = play.laid();
+        if (stance.laid > 0) {
+            // They lie the way they went over, whichever way they look.
+            float lies = (float) play.prey.along();
+            float by = lies - stance.yaw;
+            by -= 6.2832f * Math.round(by / 6.2832f);
+            float k = Math.min(1, stance.laid * 3);
+            stance.yaw += by * k;
+            stance.head = Math.clamp(stance.head - by * k, -1, 1) * 0.6f;
+            stance.nod *= 1 - 0.5f * k;
+            stance.pace = 0;
+            stance.vx = stance.vy = stance.vz = 0;
+            stance.way = Stance.Way.FOOT;
+            stance.slung = play.prey.slung();
+        }
         stance.tends = play.mender.there();
         stance.tended = play.mender.at();
         stance.bent = 0.5f * hurt.of(Injuries.Part.BODY).ordinal();
@@ -1276,6 +1298,8 @@ public final class PlayView {
                 case FLARE -> "right click: light it and throw it";
                 case STUMP_FEATHER -> "right click: tie them on your shoes";
                 case PALE_SKIN -> "right click: pull it over you";
+                case KNUCKLE -> "right click: lash it to a pick you have with you";
+                case SHED_GLASS -> "right click: make a blade of it";
                 case GLOWCAP -> "right click: throw it, and it sticks";
                 case BOW -> "hold left click: draw it   right click: tie a torch, a rope or a Quickthorn to the arrow";
                 default -> "right click: set it down";

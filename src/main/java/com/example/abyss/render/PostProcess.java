@@ -50,6 +50,10 @@ final class PostProcess {
                         + texture(u_src, v_uv + u_texel * vec2(-1, 1)).rgb
                         + texture(u_src, v_uv + u_texel * vec2(1, 1)).rgb);
                 if (u_first > 0.5) {
+                    // One broken pixel would be smeared over a square of the picture.
+                    if (any(isnan(c)) || any(isinf(c))) {
+                        c = vec3(0.0);
+                    }
                     float lum = max(c.r, max(c.g, c.b));
                     // Soft knee: what is just over the threshold glows a little.
                     float soft = clamp(lum - %s + 0.25, 0.0, 0.5);

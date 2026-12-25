@@ -287,7 +287,7 @@ final class GameCommands {
                 }, before -> before.isEmpty() ? List.of("all", "weapons", "utility", "augments", "small", "know") : List.of("know"));
 
         commands.add("spar", List.of(), "/spar [person|fight|gang|delver|guard|guards|cat|crab|goats|oxen|none] [your weapon|fists] [against their weapon|fists] [still]",
-                "Puts a weapon in your hand and somebody before you to try it on: a person or a guard in plates who lets you, one who fights back (fight, guards), three at once (gang), a delver who knows how to (delver), or a creature (still: it stands there until the first blow). Again for a fresh one.",
+                "Puts a weapon in your hand and somebody before you to try it on: a person or a guard in plates who lets you, one who fights back (fight, guards), three at once (gang), a delver who knows how to (delver), or any creature by the name /creature has for it (still: it stands there until the first blow). Again for a fresh one.",
                 (args, out) -> {
                     var play = game.hands().play;
                     String who = "person";
@@ -345,8 +345,10 @@ final class GameCommands {
                     }
                     out.info(play.own.hand != null && play.own.hand.kind() == Kind.BOW ? "Hold the left button to draw, and let go."
                             : "Move the mouse as you click: the blow goes that way. Keep still for its own way, hold and let go for a heavy one. Hold the right button to guard, F shoves, hold G and let go to throw.");
-                }, before -> before.isEmpty() ? List.of("person", "fight", "gang", "delver", "guard", "guards", "cat", "crab", "goats", "oxen", "none")
+                }, before -> before.isEmpty() ? List.of("person", "fight", "gang", "delver", "guard", "guards", "cat", "crab", "goats", "oxen", "knocker", "heeler", "seamsnake", "kettleback", "glass-crab", "listener", "none")
                         : java.util.stream.Stream.concat(java.util.stream.Stream.of("still", "against", "fists"), java.util.Arrays.stream(com.example.abyss.life.Weapon.values()).filter(w -> w.kind != null).map(w -> w.kind.name().toLowerCase(Locale.ROOT))).toList());
+
+        CreatureCommand.add(commands, game);
 
         commands.add("wear", List.of(), "/wear [augment|all|none] [how far grown, 0 to 100]",
                 "Puts an augment into your body, grown so far (fully if you don't say).",
@@ -574,7 +576,7 @@ final class GameCommands {
         out.info(String.format(Locale.ROOT, "Now at y %.0f (%s).", y, Layer.forY((int) Math.floor(y)).displayName()));
     }
 
-    private static void go(AbyssGame game, Spot spot) {
+    static void go(AbyssGame game, Spot spot) {
         Player p = game.player();
         p.teleport(spot.x(), spot.y(), spot.z());
         p.yaw = spot.yaw();

@@ -52,6 +52,25 @@ public final class Rafts {
         }
     }
 
+    /** Something so large that the logs in its way go aside for it. */
+    public interface Wake {
+        /** How far a log is off its place at a time of the sea, into out: x, z, and how far it is turned; false where it lies as ever. */
+        boolean moves(Log log, float seconds, double[] out);
+    }
+
+    /** What goes about on that sea, if anything does. */
+    public Wake wake;
+    private final double[] off = new double[3];
+
+    /** Where a floating log lies now: its place, or as far aside as something has pushed it. */
+    public Log now(Log log, float seconds) {
+        return wake == null || !wake.moves(log, seconds, off) ? log
+                : new Log((float) (log.x() + off[0]), (float) (log.z() + off[1]), (float) (log.angle() + off[2]), log.length(), log.radius(), false, log.hash());
+    }
+
+    /** The most a wake moves a log. */
+    public static final float ASIDE = 140f;
+
     private final int seed;
 
     /** For the world's seed: the same rafts the generator places. */

@@ -25,6 +25,10 @@ public enum Weapon {
     HAMMER(Kind.HAMMER, Way.WEIGHT, Way.BLUNT, 2.1f, 0.6f, 1.2f, 0.45f, 1, Grip.HAND, Still.FALLS, Flies.TURNING),
     PICK(Kind.PICK, Way.PICK, Way.BLUNT, 2.5f, 0.85f, 1.5f, 0.85f, 1, Grip.both(2, -9), Still.FALLS, Flies.TURNING),
     JOINT_PICK(Kind.JOINT_PICK, Way.JOINT, Way.BLUNT, 2.3f, 0.85f, 1.5f, 0.85f, 1, Grip.both(0, -5.5f), Still.FALLS, Flies.TURNING),
+    /** With a knocker's knuckle for a point. */
+    KNUCKLE_PICK(Kind.KNUCKLE_PICK, Way.PICK, Way.BLUNT, 2.3f, 0.85f, 1.5f, 0.85f, 1, Grip.both(0, -5.5f), Still.FALLS, Flies.TURNING),
+    /** A glass crab's, and a hand longer than a knife. */
+    GLASS_BLADE(Kind.GLASS_BLADE, Way.EDGE, Way.POINT, 2.2f, 0.42f, 0.85f, -0.35f, 0, Grip.HAND, Still.STABS, Flies.TURNING),
     NAIL(Kind.NAIL, Way.PICK, Way.PICK, 1.9f, 0.6f, 1.15f, 0.1f, 0, Grip.HAND, Still.STABS, Flies.STRAIGHT),
     FLAIL(Kind.FLAIL, Way.WEIGHT, Way.BLUNT, 2.4f, 0.9f, 1.5f, 0.55f, 1, Grip.both(6, -10), Still.FALLS, Flies.TURNING),
     SPEAR(Kind.SPEAR, Way.BLUNT, Way.POINT, 3.5f, 0.65f, 1.25f, 0.1f, 0, Grip.both(4, 14).pushed(11), Still.STABS, Flies.STRAIGHT),

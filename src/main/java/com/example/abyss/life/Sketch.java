@@ -34,8 +34,7 @@ public final class Sketch {
         return switch (c) {
             case GOAT -> draw(Beasts.goat().figure(), 0.9f, 0.2f, 0, width, height);
             case BONEDROPPER -> draw(Beasts.bonedropper().figure(), 0.9f, 0.75f, 0, width, height);
-            case STAIRGOAT, CLIFF_TERN, SNUFFER, PACKWEARER, GLIM, MOSS_OX, CURTAIN_CAT, LAMPMOTH, STUMP, FOLLOWER -> draw(com.example.abyss.mob.Bodies.of(c), Drawn.yaw(c), Drawn.pitch(c), 0, width, height);
-            default -> draw(Drawn.figure(c), Drawn.yaw(c), Drawn.pitch(c), 0, width, height);
+            default -> draw(com.example.abyss.mob.Bodies.of(c), Drawn.yaw(c), Drawn.pitch(c), 0, width, height);
         };
     }
 

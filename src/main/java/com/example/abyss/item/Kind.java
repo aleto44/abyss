@@ -147,6 +147,10 @@ public enum Kind {
     CURTAIN_PELT(TOOL, 3, 2, "Curtain-cat pelt", "Hangs like a vine, and is as green. The town pays for it, to hang it on a wall."),
     STUMP_FEATHER(TOOL, 1, 2, 4, "Stump feather", "Edged like a comb. Tied under your boots, they take the sound out of your steps, until they wear down."),
     PALE_SKIN(TOOL, 2, 2, "Pale skin", "It smells of nothing at all. Rubbed over with it, for a while neither do you."),
+    KNUCKLE(TOOL, 2, 2, "Knocker's knuckle", "Harder than what it lived in. Lashed to a pick, it goes through granite."),
+    KNUCKLE_PICK(TOOL, 2, 5, "Knuckled pick", "A pick with somebody else's knuckle on it."),
+    SHED_GLASS(TOOL, 2, 2, "Shed glass", "A crab has grown out of it. There is no sharper edge down here; wind something round one end."),
+    GLASS_BLADE(TOOL, 1, 4, "Glass blade", "Black, light, and so sharp that it is through before it is felt."),
 
     // ------------------------------------------------------------------ worn over the rest
 

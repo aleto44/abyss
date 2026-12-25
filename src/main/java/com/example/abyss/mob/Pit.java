@@ -12,7 +12,9 @@ import com.example.abyss.light.Lights;
 import com.example.abyss.sound.Noises;
 import com.example.abyss.sound.Sound;
 import com.example.abyss.world.World;
+import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.air.Day;
+import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.voxel.VoxelType;
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -34,7 +36,7 @@ public final class Pit {
     static final double TOP = -14;
     /** Between here and there somebody has to be for any of this to be about. */
     private static final double HIGHEST = 30;
-    private static final double LOWEST = -1560;
+    private static final double LOWEST = -12320;
     /** From how far off a home is filled, and from how far off it is left; and how far up and down. */
     private static final double COMES = 112;
     private static final double GOES = 150;
@@ -54,12 +56,27 @@ public final class Pit {
     final Bits bits = new Bits();
     final List<Quarry> quarries = new ArrayList<>();
     double age;
+    private double clock;
     double hour;
     boolean night;
     /** How light the day is, 0 to 1. */
     float day;
 
     private final Homes homes;
+    final Dens dens;
+    final Nets nets;
+    private final Swarms swarms;
+    private Backs backs;
+    private final Parting parting;
+    /** How far between two ticks the last frame was. */
+    private float shown;
+    final java.util.Random random = new java.util.Random();
+    /** What those below the forest heard of each other lately: who, how far it carries, and when. */
+    private final List<Cry> cries = new ArrayList<>();
+
+    private record Cry(Mob who, double x, double y, double z, float carries, double at) {
+    }
+
     private final Noises noises;
     private List<Noises.Noise> lately = List.of();
     private final List<Mob> all = new ArrayList<>();
@@ -91,13 +108,19 @@ public final class Pit {
 
     public Pit(long seed, Noises noises) {
         homes = new Homes(seed);
+        dens = new Dens(seed);
+        nets = new Nets(this, seed);
+        swarms = new Swarms(this, seed);
+        backs = new Backs(this, null);
+        parting = new Parting(this);
+        swarms.wheels.old = by -> parting.at(by + age - breathed());
         this.noises = noises;
     }
 
     /** Works out the shapes of all of them on a thread of its own, so that none is made in the frame that first shows one. */
     public static void shapes() {
         Thread.ofPlatform().name("creatures").daemon().priority(Thread.MIN_PRIORITY).start(() -> {
-            for (Class<?> c : List.of(Goat.class, Tern.class, Snuffer.class, Packwearer.class, Glim.class, Ox.class, Moth.class, Cat.class, Stump.class, Follower.class)) {
+            for (Class<?> c : List.of(Goat.class, Tern.class, Snuffer.class, Packwearer.class, Glim.class, Ox.class, Moth.class, Cat.class, Stump.class, Follower.class, ThroatBodies.class, Limpet.class, Glider.class, Kite.class, Spinner.class, Risers.class, Sweeps.class)) {
                 try {
                     Class.forName(c.getName(), true, c.getClassLoader()); // each keeps its figure
                 } catch (ClassNotFoundException e) {
@@ -105,6 +128,7 @@ public final class Pit {
                 }
             }
             Wiles.all();
+            Grove.all();
         });
     }
 
@@ -112,6 +136,7 @@ public final class Pit {
     public void keep(World world, Keeper keeper) {
         this.world = world;
         this.keeper = keeper;
+        nets.watch(world);
     }
 
     /** Those that are there were put there to be fought: none of them waits for a back to be turned. */
@@ -145,6 +170,11 @@ public final class Pit {
         return pictured ? Double.MAX_VALUE : TOP;
     }
 
+    /** An edge goes along a line of a length: how many strands of a net it cuts. */
+    public int slashes(double x, double y, double z, double dx, double dy, double dz, double far) {
+        return nets.slashes(x, y, z, dx, dy, dz, far);
+    }
+
     /** One more who comes down. */
     public void joins(Quarry q) {
         quarries.add(q);
@@ -159,18 +189,58 @@ public final class Pit {
 
     // ------------------------------------------------------------------ time
 
+    /** The age of the world by its breath: the same, but for a breath that was moved on by a command. What goes with the wind goes by it. */
+    double breathed() {
+        return age + off;
+    }
+
+    /** How far the breath is ahead of the world's age. */
+    private double off;
+
+    private void breathes() {
+        double o = keeper.seconds() % Breath.PERIOD - age % Breath.PERIOD;
+        o -= Breath.PERIOD * Math.rint(o / Breath.PERIOD);
+        off = Math.abs(o) < 0.05 ? 0 : o;
+    }
+
+    private final Strewn strewn = new Strewn(this);
+    private double spooked = -9;
+
+    /** Those of the ledges and the forest look about for whoever hunts them out of the rock; the deeper ones do that by themselves. */
+    private void spooks() {
+        for (Mob by : all) {
+            if (!(by instanceof Deep d) || by.dead || by.gone()) {
+                continue;
+            }
+            for (Mob m : all) {
+                double far = Math.hypot(m.x - by.x, m.z - by.z);
+                if (!(m instanceof Deep) && !m.dead && far < 14 && Math.abs(m.y - by.y) < 6 && Web.eats(by.creature(), m.creature()) && far < Math.max(4 + 10 * d.loud(), 13 * day)
+                        && clear(m.x, m.y + m.tall() * 0.7, m.z, by.x, by.y + by.tall() * 0.6, by.z)) {
+                    m.startled(by);
+                }
+            }
+        }
+    }
+
     /** A tick. @param now the time of day, @param age the world's own seconds */
     public void tick(float dt, double now, double age) {
         this.age = age;
+        dens.age = age;
+        breathes();
+        clock = now;
         hour = Day.hourOf(now);
         night = Day.isNight(now);
         day = Day.light(now);
         bits.tick(dt);
+        if (keeper != null) {
+            parting.at(keeper.seconds(), age);
+        }
         boolean near = false;
         for (Quarry q : quarries) {
             near |= q.y() < HIGHEST && q.y() > LOWEST;
             trails.get(q).tick(age);
         }
+        swarms.tick(dt, now);
         if (!near && all.isEmpty()) {
             wiles.tick(dt);
             return;
@@ -180,11 +250,22 @@ public final class Pit {
             about(near);
         }
         lately = noises.since(age, 0.6);
+        cries.removeIf(c -> age - c.at > 0.6 || c.at > age);
+        for (Noises.Noise n : lately) {
+            if (n.carries() > 500 && age - n.at() < dt * 1.5) {
+                swarms.blast(n.x(), n.y(), n.z());
+            }
+        }
+        nets.tick(dt);
         wiles.tick(dt);
         for (int i = 0; i < all.size(); i++) {
             Mob m = all.get(i);
             m.tick(dt * pace.at(m, m.x, m.y + m.tall() / 2, m.z, m.went(dt)));
             m.held(dt);
+        }
+        if (age - spooked > 0.45 || age < spooked) {
+            spooked = age;
+            spooks();
         }
         if (!gone.isEmpty()) {
             for (Mob m : gone) {
@@ -202,6 +283,17 @@ public final class Pit {
         for (Quarry q : quarries) {
             q.dimmed(moths(q));
         }
+        backs.moved(dt, keeper.seconds());
+    }
+
+    /** The ground there is, and with it the backs of those that are large enough to stand on. */
+    public com.example.abyss.world.MovingGround ground(com.example.abyss.world.MovingGround other) {
+        backs = new Backs(this, other);
+        return backs;
+    }
+
+    com.example.abyss.world.MovingGround ground() {
+        return backs;
     }
 
     static long slot(Mob m) {
@@ -231,7 +323,7 @@ public final class Pit {
             boolean stays = pictured;
             Home h = there.isEmpty() ? null : there.getFirst().home;
             for (Quarry q : quarries) {
-                stays |= h != null && Math.hypot(q.x() - h.x(), q.z() - h.z()) < GOES && Math.abs(q.y() - h.y()) < HIGH + 25;
+                stays |= h != null && (h.kind().deep() ? dens.stays(h, q.x(), q.y(), q.z()) : Math.hypot(q.x() - h.x(), q.z() - h.z()) < GOES && Math.abs(q.y() - h.y()) < HIGH + 25);
                 for (Mob m : there) {
                     stays |= m.away(q) < 60 || m.busy() && m.away(q) < 190;
                 }
@@ -249,7 +341,7 @@ public final class Pit {
         }
         for (int i = all.size() - 1; i >= 0; i--) {
             Mob m = all.get(i);
-            if (m.dead && (age - m.diedAt > Mob.LIES || m.stripped && age - m.diedAt > 90) && !watched(m)) {
+            if (m.dead && (age - m.diedAt > Mob.LIES || m.stripped && age - m.diedAt > 90 || m.meat <= 0) && (m.meat <= 0 || !watched(m))) {
                 out(m);
             }
         }
@@ -260,6 +352,13 @@ public final class Pit {
             for (Home h : homes.near(q.x(), q.y(), q.z(), COMES, HIGH)) {
                 if (!byHome.containsKey(h.key())) {
                     fill(h);
+                }
+            }
+            if (q.y() < Layer.FOREST_DEPTHS.getYStart() + 60) {
+                for (Home h : dens.near(q.x(), q.y(), q.z())) {
+                    if (!byHome.containsKey(h.key())) {
+                        fill(h);
+                    }
                 }
             }
         }
@@ -279,6 +378,14 @@ public final class Pit {
         if (missing(h.x(), h.y(), h.z())) {
             return;
         }
+        if (h.kind().deep()) {
+            List<Mob> there = new ArrayList<>();
+            byHome.put(h.key(), there);
+            if (!keeper.kept(h.x(), h.y(), h.z())) {
+                put(h, there);
+            }
+            return;
+        }
         double g = Footing.ground(world, h.x(), h.y(), h.z(), 9, 22);
         List<Mob> there = new ArrayList<>();
         byHome.put(h.key(), there);
@@ -291,7 +398,7 @@ public final class Pit {
     private void put(Home h, List<Mob> there) {
         for (int i = 0; i < h.many(); i++) {
             Double when = died.get(h.key() * 32 + i);
-            if (when != null && age - when < BACK && age >= when) {
+            if (h.key() >= 0 && when != null && age - when < BACK && age >= when) { // somebody that was brought is there
                 continue;
             }
             Mob m = make(h, i);
@@ -309,6 +416,10 @@ public final class Pit {
 
     /** One of those who live somewhere, in its place; or null if there is none for it. */
     private Mob make(Home h, int i) {
+        if (h.kind().deep()) {
+            Deep d = Deep.of(this, h, i);
+            return d.place() ? d : null;
+        }
         Mob m = switch (h.kind()) {
             case GOATS -> new Goat(this, h, i);
             case OXEN -> new Ox(this, h, i);
@@ -320,6 +431,7 @@ public final class Pit {
             case TERNS -> new Tern(this, h, i);
             case MOTHS -> new Moth(this, h, i);
             case GLIMS -> new Glim(this, h, i);
+            default -> throw new IllegalArgumentException(h.kind().name());
         };
         double r = switch (h.kind()) {
             case GOATS -> 5;
@@ -454,6 +566,66 @@ public final class Pit {
             }
         }
         return null;
+    }
+
+    /** One of them makes a noise that others there may come to, or run from. */
+    void cry(Mob m, float carries) {
+        cries.add(new Cry(m, m.x, m.y + m.tall() * 0.6, m.z, carries, age));
+    }
+
+    /** The last noise of certain sorts within so many blocks, whatever is between: for what feels a thing through what it lies in. */
+    Heard felt(Mob m, java.util.Set<Sound> sorts, double within) {
+        for (int i = lately.size() - 1; i >= 0; i--) {
+            Noises.Noise n = lately.get(i);
+            if (sorts.contains(n.sound()) && Deep.far(n.x() - m.x, n.y() - m.y, n.z() - m.z) < within) {
+                return new Heard(n.x(), n.y(), n.z(), n.carries(), n.at());
+            }
+        }
+        return null;
+    }
+
+    /** The latest that one of them heard, of what comes from above and of what lives there itself. */
+    Heard din(Mob m, float ears, float least) {
+        Heard best = heard(m, ears, least);
+        for (Cry c : cries) {
+            if (c.who != m && c.who.creature() != m.creature() && c.carries >= least && Deep.far(c.x - m.x, c.y - m.y, c.z - m.z) < c.carries * ears && (best == null || c.at > best.at)) {
+                best = new Heard(c.x, c.y, c.z, c.carries, c.at);
+            }
+        }
+        return best;
+    }
+
+    /** How much of what is small and goes by in its thousands is at a place. */
+    float shoal(double x, double y, double z) {
+        return swarms.shoal(x, y, z);
+    }
+
+    /** How old the world is, for whoever asks where something is before any time has passed. */
+    public void since(double age) {
+        this.age = age;
+        dens.age = age;
+    }
+
+    /** What the giants push aside on the sea. */
+    public com.example.abyss.world.water.Rafts.Wake wake() {
+        return parting;
+    }
+
+    /** When the Old One next swims into a crowd of logs. */
+    public double logs(double from) {
+        return parting.busiest(from);
+    }
+
+    Parting parting() {
+        return parting;
+    }
+
+    public Swarms swarms() {
+        return swarms;
+    }
+
+    boolean pictured() {
+        return pictured;
     }
 
     /** Whether something there shines that isn't a lamp. */
@@ -728,13 +900,43 @@ public final class Pit {
 
     /** How fast somebody gets on at a place, of how fast they would: less among thorns. */
     public float pace(double x, double y, double z) {
-        return wiles.pace(x, y, z);
+        return wiles.pace(x, y, z) * nets.pace(x, y, z);
     }
 
     /** What has been heard lately, and where. */
     public Noises noises() {
         return noises;
     }
+
+    /** Whether a net has hold of somebody, so that they don't get on. */
+    public boolean held(Quarry q) {
+        Nets.Grip g = nets.grip(q);
+        return g != null && g.caught;
+    }
+
+    /** The flights of small birds there are near by. */
+    List<Sweeps.Stream> flocks() {
+        return swarms.near();
+    }
+
+    /** Something came down on a flock out of the air. */
+    void stooped(int flock, double dx, double dy, double dz) {
+        swarms.stooped(flock, dx, dy, dz);
+    }
+
+    /** Whether somebody who stood there would have one of the strands that stick across them. */
+    public boolean sticks(double x, double y, double z) {
+        return nets.sticks(x, y, z);
+    }
+
+    /** A turn of silk goes that was round somebody. */
+    public void snaps(double x, double y, double z) {
+        bits.burst(x, y, z, Nets.SILK, 5, 1.1f, random);
+        keeper.sound(Sound.NET_TWANG, x, y, z, 0.35f, 1.7f + 0.3f * random.nextFloat());
+    }
+
+    /** For a film: what a spinner does once it lets somebody hang, from 0, off up the wall, to 1, back to the middle; below 0 for whatever it likes. */
+    public float likes = -1;
 
     /** Whether the bottom of the abyss blew just now. */
     public boolean erupts() {
@@ -748,6 +950,7 @@ public final class Pit {
 
     /** Something went off there. */
     public void blast(double x, double y, double z, float radius) {
+        swarms.blast(x, y, z);
         for (Mob m : List.copyOf(all)) {
             double d = Math.sqrt((m.x - x) * (m.x - x) + (m.y + 0.6 - y) * (m.y + 0.6 - y) + (m.z - z) * (m.z - z));
             double far = radius * 2.1;
@@ -777,13 +980,26 @@ public final class Pit {
     // ------------------------------------------------------------------ being seen
 
     /** @param glare how far a light shines that whoever looks holds, for eyes that give it back */
-    public void frame(double cx, double cy, double cz, Stage stage, float alpha, float glare) {
+    public void frame(double cx, double cy, double cz, Stage stage, List<com.example.abyss.render.ModelRenderer.Instance> models, float alpha, float glare) {
+        shown = alpha;
+        for (Mob m : all) {
+            m.carries(models, cx, cy, cz, alpha);
+        }
         for (Mob m : all) {
             boolean shines = day < 0.4f && glare > 0 && Math.abs(m.x - cx) + Math.abs(m.z - cz) < glare * 1.2 && Math.cos(Math.atan2(cz - m.z, cx - m.x) - m.yaw) > 0.3;
             m.show(stage, cx, cy, cz, alpha, shines);
         }
+        swarms.frame(cx, cy, cz, breathed(), clock, stage);
         wiles.show(stage, cx, cy, cz);
+        nets.show(stage, cx, cy, cz);
         bits.show(stage, cx, cy, cz);
+    }
+
+    /** The small plants on those that carry some, near a place. */
+    public void tufts(com.example.abyss.render.Planting to, double cx, double cy, double cz) {
+        for (Mob m : all) {
+            m.tufts(to, cx, cy, cz, shown);
+        }
     }
 
     public void lights(Lights to) {
@@ -895,15 +1111,70 @@ public final class Pit {
         return all.stream().map(m -> new Seen(m.home.kind().name(), m.home.key(), m.slot, m.x, m.y, m.z, m.yaw, m.dead, m.doing(), m.hurt)).toList();
     }
 
+    /**
+     * For films: one more kite, at home so high over the net somebody hangs near.
+     *
+     * @param at    where it is now, x, y, z
+     * @param dives where it comes down, without a look at the net, or null
+     */
+    public Seen kite(double up, double[] at, double[] dives, int slot) {
+        com.example.abyss.world.gen.throat.Weave net = nets.of(new Home(0, Home.Kind.NETSPINNER, 0, at[1], 0, 0, 0));
+        double a = Math.atan2(at[2], at[0]);
+        double r = com.example.abyss.world.gen.throat.ThroatGenerator.wallAt((int) (net.rim + up), (float) a) - 1.5;
+        Kite k = new Kite(this, new Home(990_001, Home.Kind.KITES, Math.cos(a) * r, net.rim + up, Math.sin(a) * r, a, 17), slot);
+        k.place();
+        k.x = k.wasX = at[0];
+        k.y = k.wasY = at[1];
+        k.z = k.wasZ = at[2];
+        k.loosed();
+        if (dives != null) {
+            k.dives(dives[0], dives[1], dives[2]);
+            k.yaw = k.wasYaw = Math.atan2(dives[2] - at[2], dives[0] - at[0]);
+        }
+        all.add(k);
+        return new Seen(k.home.kind().name(), k.home.key(), k.slot, k.x, k.y, k.z, k.yaw, false, k.doing(), 0);
+    }
+
+    /** For pictures and films: those of a kind are hungry from now on. */
+    public void starve(String kind) {
+        for (Mob m : all) {
+            if (m instanceof Deep d && m.home.kind().name().equals(kind)) {
+                d.food = 0.2f;
+            }
+        }
+    }
+
     /** Where homes of each kind are near a place. */
     public List<Seen> homes(double x, double y, double z, double within, double high) {
-        return homes.near(x, y, z, within, high).stream().map(h -> new Seen(h.kind().name(), h.key(), 0, h.x(), h.y(), h.z(), h.along(), false, "", 0)).toList();
+        List<Home> all = new ArrayList<>(homes.near(x, y, z, within, high));
+        for (Home there : dens.all(x, y, z)) {
+            Home h = dens.now(there); // some of them go round
+            if (Math.abs(h.y() - y) < high && Math.hypot(h.x() - x, h.z() - z) < within) {
+                all.add(h);
+            }
+        }
+        return all.stream().map(h -> new Seen(h.kind().name(), h.key(), 0, h.x(), h.y(), h.z(), h.along(), false, "", 0)).toList();
     }
 
     /** Turns one round, for a picture. */
     public void turn(int nr, double yaw) {
         Mob m = all.get(nr);
         m.yaw = m.wasYaw = yaw;
+    }
+
+    /** What they have left lying near a place, and what else does: the same list as long as nothing changes. */
+    public List<com.example.abyss.item.Finds.Find> lying(double x, double y, double z, List<com.example.abyss.item.Finds.Find> more) {
+        return strewn.near(x, y, z, more);
+    }
+
+    /** What of them somebody can hold on to that goes up a wall: where, and how fast it lifts them, as {@code Play.climbs} has it. */
+    public boolean grip(double x, double y, double z, double[] out) {
+        for (Mob m : mobs()) {
+            if (m instanceof Climber c && c.holds(x, y, z, out)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Hurts one, whoever did it. */

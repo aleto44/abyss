@@ -50,7 +50,7 @@ public final class Life {
     /** Ground that moves; filled when it is known, and asked by the player's ticks from then on. */
     private final List<Mover> movers = new CopyOnWriteArrayList<>();
     private final Clock clock = new Clock();
-    private final Decks decks = new Decks(movers, clock);
+    private final Decks decks = new Decks(movers, clock, 0);
     private Day day;
     private TownLamps lamps;
     private final Map<Mover, Map<FineModel, ModelRenderer.Instance>> drawn = new IdentityHashMap<>();

@@ -62,6 +62,9 @@ public final class Numbers {
             case CURTAIN_PELT -> 65;
             case STUMP_FEATHER -> 12;
             case PALE_SKIN -> 40;
+            case KNUCKLE -> 30;
+            case KNUCKLE_PICK, GLASS_BLADE -> 55;
+            case SHED_GLASS -> 20;
             case CHEST -> 60;
             case CASE -> 150;
             case CRATE -> 40;
@@ -356,8 +359,9 @@ public final class Numbers {
         return k == null ? BARE_HANDS : switch (k) {
             case DOWNSTROKE -> 46;
             case FIRST_LIGHT -> 38;
-            case SWORD, THIN_EDGE, STANDING_CUT, BACKBONE, MANTIS_ARMS -> 34;
+            case SWORD, GLASS_BLADE, THIN_EDGE, STANDING_CUT, BACKBONE, MANTIS_ARMS -> 34;
             case AXE, CLEAVER, SPEAR, GIVE_AND_TAKE, SMALL_MOON, FAR_FIST, RAM_BROW -> 30;
+            case KNUCKLE_PICK -> 29;
             case PICK, JOINT_PICK, SICKLE, GLUTTON, CRESCENT, STING -> 26;
             case KNIFE, PATIENT_HAMMER -> 24;
             case HAMMER, NAIL, FLAIL -> 22;
@@ -378,7 +382,7 @@ public final class Numbers {
         return switch (k) {
             case SPEAR, CRESCENT -> 21;
             case GIVE_AND_TAKE -> 26;
-            case KNIFE, ARROW, NAIL, HOUND_KNIVES, THIN_EDGE -> 19;
+            case KNIFE, GLASS_BLADE, ARROW, NAIL, HOUND_KNIVES, THIN_EDGE -> 19;
             case AXE, SICKLE, CLEAVER, HAMMER, GLUTTON, GRUDGE -> 16;
             case STONE -> 23; // a small one
             default -> Math.max(7, 17 - k.slots() * 0.5f);

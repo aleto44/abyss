@@ -60,7 +60,7 @@ public final class Below {
 
     /** What moves and can be stood on or is in the way, together with some other moving ground. */
     public MovingGround ground(MovingGround other) {
-        return new Decks.Both(other, new Decks(movers, new Clock()));
+        return new Decks.Both(other, new Decks(movers, new Clock(), 1));
     }
 
     /** They are here now, this fast, in blocks a second: what is near is looked up as they go. */

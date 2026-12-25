@@ -364,6 +364,11 @@ public final class DistantAudit {
         return waived;
     }
 
+    /** Strands of a net, at sizes no net is drawn in any more (see its waiver): where a net was near by there is nothing, which is as it should be. */
+    private static boolean undrawn(byte type, int stride) {
+        return VoxelType.byId(type) == VoxelType.SILK && waived(VoxelType.SILK, stride, 0, 1);
+    }
+
     /** What there is to say about a spot that wouldn't be said of the bare ground there as well. That goes in the table only. */
     private Report changed(Spot spot) {
         Report built = look(spot);
@@ -803,7 +808,7 @@ public final class DistantAudit {
                         for (int v = pv; v < pv + size; v++) {
                             for (int u = pu; u < pu + size; u++) {
                                 int d = depth[dir][v * BOX + u];
-                                if (d == NOTHING) {
+                                if (d == NOTHING || undrawn(material[dir][v * BOX + u], stride)) {
                                     continue;
                                 }
                                 hit++;

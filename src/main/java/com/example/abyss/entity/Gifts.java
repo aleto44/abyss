@@ -35,6 +35,8 @@ public final class Gifts {
     public float streamY;
     public float streamZ;
     public Climbs climbs;
+    /** What of that is alive and takes them along: also through water. */
+    public Climbs grips;
     /** How far their steps are heard, of what they would be. */
     public float tread = 1;
 

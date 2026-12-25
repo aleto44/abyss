@@ -24,6 +24,14 @@ public final class Stance {
     /** How far up they hold what they have, so that it isn't in the ground, in blocks. */
     float lifts;
     public float y;
+    /** How far they are wound in, 0 to 1, and how far over they throw themselves against that, -1 to their left to 1. */
+    public float wound;
+    public float twists;
+    /** How far they have gone over and lie, bound, in whatever holds them, 0 to 1; and how much higher than on the ground, in blocks. */
+    public float laid;
+    public float slung;
+    /** Whether they see themselves so, down along their own body: without a head. */
+    public boolean headless;
     /** How far under the water's surface their feet are, in blocks. */
     public float depth;
     /** They go down in water, whatever they do. */

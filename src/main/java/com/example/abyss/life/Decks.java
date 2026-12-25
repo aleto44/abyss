@@ -12,8 +12,8 @@ import java.util.List;
  */
 final class Decks implements MovingGround {
 
-    /** What one stands on: the mover, and which layer of its cubes. */
-    private record Deck(Mover mover, int level) {
+    /** What one stands on: whose, the mover, and which layer of its cubes. */
+    private record Deck(Decks of, Mover mover, int level) {
     }
 
     /** Lower than this over the feet is stepped onto, not walked into. */
@@ -22,6 +22,7 @@ final class Decks implements MovingGround {
 
     private final List<Mover> movers;
     private final Clock clock;
+    private final int which;
     private final Mover.Pose pose = new Mover.Pose();
     private final Mover.Pose then = new Mover.Pose();
     // A box seen from a mover, in its cubes.
@@ -29,7 +30,9 @@ final class Decks implements MovingGround {
     private double v;
     private double half;
 
-    Decks(List<Mover> movers, Clock clock) {
+    /** @param which a number of its own among those there are, 0 or 1 */
+    Decks(List<Mover> movers, Clock clock, int which) {
+        this.which = which;
         this.movers = movers;
         this.clock = clock;
     }
@@ -85,7 +88,7 @@ final class Decks implements MovingGround {
         if (best == null) {
             return false;
         }
-        out.piece = new Deck(best, level);
+        out.piece = new Deck(this, best, level);
         out.top = top;
         return true;
     }
@@ -123,6 +126,50 @@ final class Decks implements MovingGround {
         double dz = z - pose.z;
         out[0] = then.x + dx * c - dz * s - x;
         out[1] = then.z + dx * s + dz * c - z;
+    }
+
+    @Override
+    public long name(Object piece) {
+        return piece instanceof Deck d && d.of == this ? ((long) movers.indexOf(d.mover) << 9 | d.level) << 3 | which << 2 | 3 : 0;
+    }
+
+    @Override
+    public Object named(long name, double x, double z) {
+        int i = (int) (name >> 12);
+        return (name & 3) == 3 && (name >> 2 & 1) == which && i < movers.size() ? new Deck(this, movers.get(i), (int) (name >> 3 & 511)) : null;
+    }
+
+    @Override
+    public boolean spot(Object piece, double x, double z, float seconds, double[] out) {
+        if (!(piece instanceof Deck d)) {
+            return false;
+        }
+        d.mover.now(seconds + clock.ahead, pose);
+        see(d.mover, x, z, 0);
+        out[0] = u;
+        out[1] = v;
+        out[2] = pose.yaw;
+        return true;
+    }
+
+    @Override
+    public boolean place(Object piece, double a, double b, double halfWidth, float seconds, double[] out) {
+        if (!(piece instanceof Deck d)) {
+            return false;
+        }
+        d.mover.now(seconds + clock.ahead, pose);
+        if (pose.gone || !Mover.solid(pose.model, (int) Math.floor(a), d.level, (int) Math.floor(b))) {
+            return false;
+        }
+        double c = Math.cos(pose.yaw);
+        double s = Math.sin(pose.yaw);
+        double du = (a - d.mover.pivotX) / 4;
+        double dv = (b - d.mover.pivotZ) / 4;
+        out[0] = pose.x + du * c - dv * s;
+        out[1] = pose.y + (d.level + 1 - d.mover.pivotY) / 4;
+        out[2] = pose.z + du * s + dv * c;
+        out[3] = pose.yaw;
+        return true;
     }
 
     @Override
@@ -214,13 +261,37 @@ final class Decks implements MovingGround {
 
         @Override
         public double top(Object piece, double x, double z, double halfWidth, float seconds) {
-            double t = a.top(piece, x, z, halfWidth, seconds);
-            return Double.isNaN(t) ? b.top(piece, x, z, halfWidth, seconds) : t;
+            return whose(piece).top(piece, x, z, halfWidth, seconds);
         }
 
         @Override
         public void carried(Object piece, double x, double z, float from, float to, double[] out) {
-            (piece instanceof Deck ? b : a).carried(piece, x, z, from, to, out);
+            whose(piece).carried(piece, x, z, from, to, out);
+        }
+
+        private MovingGround whose(Object piece) {
+            return piece instanceof Deck d ? d.of : a;
+        }
+
+        @Override
+        public long name(Object piece) {
+            return whose(piece).name(piece);
+        }
+
+        @Override
+        public Object named(long name, double x, double z) {
+            Object piece = a.named(name, x, z);
+            return piece != null ? piece : b.named(name, x, z);
+        }
+
+        @Override
+        public boolean spot(Object piece, double x, double z, float seconds, double[] out) {
+            return whose(piece).spot(piece, x, z, seconds, out);
+        }
+
+        @Override
+        public boolean place(Object piece, double u, double v, double halfWidth, float seconds, double[] out) {
+            return whose(piece).place(piece, u, v, halfWidth, seconds, out);
         }
 
         @Override

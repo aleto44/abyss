@@ -826,6 +826,19 @@ final class Actor extends Pose {
             bend += 0.14f * hugs;
             nod += 0.16f * hugs;
         }
+        if (s.wound > 0.3f && s.blow < 0) {
+            // Their arms are fast to their sides, and their legs one to the other.
+            float fast = Math.min(1, (s.wound - 0.3f) * 2.2f);
+            toward(left, 6.2f, 27, 1.2f, fast);
+            toward(right, -6.2f, 27, 1.2f, fast);
+            toward(footL, 2.1f, 0, 0, fast);
+            toward(footR, -2.1f, 0, 0, fast);
+        }
+        if (s.twists != 0) {
+            lean += 0.2f * s.twists;
+            bend += 0.1f * Math.abs(s.twists);
+            this.look -= 0.35f * s.twists;
+        }
         float sinks = drop;
         s.motion.blend(this, s);
         if (way == Stance.Way.FOOT && s.seat == 0 && s.down == 0) {
@@ -843,12 +856,17 @@ final class Actor extends Pose {
             this.look += 0.03f * s.shiver * Stance.tremble(s.t, 9);
             lean += 0.012f * s.shiver * Stance.tremble(s.t, 11);
         }
-        fallen = s.fallen;
+        fallen = Math.max(s.fallen, s.laid * s.laid * (3 - 2 * s.laid) * 0.95f);
         fallsTo = s.over;
+        writhes = 0.5f * s.twists * s.laid;
+        y += s.slung * fallen;
         over = way == Stance.Way.ROLL && !s.stumbles ? 2 * (float) Math.PI * ease(Math.clamp((s.rolled - 0.06f) / 0.76f, 0f, 1f)) : 0;
         solve(look, x, y, z, s.turned());
-        fallen = over = fallsTo = 0;
+        fallen = over = fallsTo = writhes = 0;
         hold(look, null);
+        if (s.headless) {
+            at[NECK].hide();
+        }
     }
 
     /** Lays a hand on a part of theirs, the other one if it is an arm; for a leg they bend down. */
@@ -902,6 +920,8 @@ final class Actor extends Pose {
     private static final float BALL = 14;
     /** How far over onto their back, while a figure is worked out. */
     private float fallen;
+    /** And how far round about themselves, as they lie. */
+    private float writhes;
 
     /**
      * Works out every joint of somebody who won't get up again. Their pack is on them still if they lie on their side, in their arms or beside them otherwise.
@@ -1576,7 +1596,7 @@ final class Actor extends Pose {
         if (fallen > 0) {
             // Over backwards, down to lie on the ground.
             float aside = Math.abs(sin(fallsTo));
-            body.move(0, 28 - drop - (24 - 3.5f * aside - drop) * fallen, 0).turn(fallsTo).pitch(-fallen * 1.5f).turn(-fallsTo).move(0, drop - 28, 0);
+            body.move(0, 28 - drop - (24 - 3.5f * aside - drop) * fallen, 0).turn(fallsTo).pitch(-fallen * 1.5f).turn(-fallsTo + writhes).move(0, drop - 28, 0);
         }
         boolean askew = hipTurn != 0 || hipRoll != 0 || hipPitch != 0;
         Affine root = at[HIPS].set(body).move(swayX, 28 - drop, swayZ);

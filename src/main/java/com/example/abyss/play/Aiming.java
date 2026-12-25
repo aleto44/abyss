@@ -230,7 +230,7 @@ public final class Aiming {
             if (!play.fights() || !bow()) {
                 draw = -1;
             } else {
-                float slow = play.own.injuries.work() * play.body.chill.hands() * (play.body.winded() ? Numbers.WINDED : 1);
+                float slow = play.arms() * play.body.chill.hands() * (play.body.winded() ? Numbers.WINDED : 1);
                 draw = Math.min(1, draw + dt / (float) Folk.DRAWS * slow);
                 held += dt;
                 play.player.faceAim(0.3f);
@@ -297,7 +297,7 @@ public final class Aiming {
         int id = play.world.getBlock((int) Math.floor(x + vx / v * 0.1), (int) Math.floor(y + vy / v * 0.1), (int) Math.floor(z + vz / v * 0.1));
         VoxelType type = id > 0 ? VoxelType.byId(id) : null;
         Weapon w = Weapon.of(item);
-        boolean point = straight || w == Weapon.KNIFE || w == Weapon.AXE || w == Weapon.SWORD || w == Weapon.PICK || w == Weapon.CRESCENT || w.eats() || w == Weapon.STANDING_CUT
+        boolean point = straight || w == Weapon.KNIFE || w == Weapon.AXE || w == Weapon.SWORD || w == Weapon.PICK || w == Weapon.KNUCKLE_PICK || w == Weapon.GLASS_BLADE || w == Weapon.CRESCENT || w.eats() || w == Weapon.STANDING_CUT
                 || w == Weapon.BACKBONE;
         if (item == com.example.abyss.life.Things.PEBBLE) {
             play.heard(Sound.ROCK_HIT, x, y, z, 0.6f, 1.6f);

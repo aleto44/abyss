@@ -400,6 +400,9 @@ public final class Regrowth {
             return null;
         }
         WorldEdits.Edit edit = edits.get(x, y, z);
+        if (edit != null && edit.was == VoxelType.FINE.id() && Layer.forY(y) == Layer.THE_THROAT) {
+            return null; // a strand of a net, out in the air: only who spun it mends it
+        }
         if (habit.has(Trait.REWRITES)) {
             return edit == null || !edit.wasOpen() || !VoxelType.isSolid(edit.now) ? null : rewrite(habit, edit, x, y, z);
         }

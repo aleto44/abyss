@@ -29,7 +29,7 @@ design doc (or a section of one) in `docs/game/`.
 | Workshop | Questions | Feeds |
 |---|---|---|
 | **Artifacts and balancing** (started, [`artifacts.md`](artifacts.md): marking and knowledge settled) | The artifact list per layer and rarity; which ones open which obstacles (the gates between layers, the heat at the bottom); utility artifacts vs augments and what augments cost the body; how fast a player should get from one layer to the next, first time and with the right finds; what selling one is worth against keeping it | Phases 0 (placement), 4, 7 |
-| **Ecology and creatures** (started, [`ecology.md`](ecology.md): how frightening each depth is, and the first two layers, are settled and built; proposals for every other layer, with the workshop page [`mockups/mobs.html`](mockups/mobs.html)) | For each layer: what lives there, what it eats, what eats it, how it fits that layer's one impossible thing (the lore's layer table already names some life); which creatures are harmless, useful or dangerous, and how a player avoids or uses them rather than fights them | Phase 8 |
+| **Ecology and creatures** (built down to the Boiler, 2026-12-25, [`ecology.md`](ecology.md), with the workshop page [`mockups/mobs.html`](mockups/mobs.html)) | For each layer: what lives there, what it eats, what eats it, how it fits that layer's one impossible thing (the lore's layer table already names some life); which creatures are harmless, useful or dangerous, and how a player avoids or uses them rather than fights them | Phase 8 |
 | **Survival** (mostly settled 2026-12-22) | No food, no water, no weight: the helmet and the bag take care of them ([`lore.md`](lore.md#what-every-delver-is-given)). What hurts, and that the bag screen shows where: [`injuries.md`](injuries.md), the rest of it proposed. Left open: how far a fall has to be, how long rest takes | Phases 2, 3 |
 | **Bases** (settled 2026-12-22, [`bases.md`](bases.md)) | Left open: who can get in; whether stretching beams feels right, which only playing can tell | Phase 3 |
 | **Pace** (settled 2026-12-22, [`concept.md`](concept.md#how-long-things-take)) | Left open: tuning regrowth, a relic's rooting, augments growing in and prices to it | All |
@@ -77,7 +77,7 @@ design doc (or a section of one) in `docs/game/`.
 
 ## Phase 6 – The Knowledge Book
 - Built: the book itself, players' own notes, noticing what a player has seen and witnessed, and the master book ([`knowledge.md`](knowledge.md#built)).
-- Built: the layers' creatures, by seeing them on the first two layers and out of the ledger for the rest.
+- Built: the layers' creatures, by seeing them, and out of the ledger.
 - Notes and knowledge going to friends nearby, with multiplayer.
 - Milestone: A player can look up what they have met, and never has to.
 
@@ -90,11 +90,12 @@ design doc (or a section of one) in `docs/game/`.
 ## Phase 8 – Ecology & Wildlife
 - Built: fighting with every weapon, bow and throwing among them, that goes the way the mouse does and hurts by what it is and where it lands, on people and creatures alike ([`fighting.md`](fighting.md#built)). Armor for the player: quilted coat, boiled hide, iron plates. People who fight with sense: they use ledges, go for the light, get behind you, call for help and give up. Left: artifacts for it, hostile delvers ([list](fighting.md#to-be-built)).
 - Each layer's ecology from the ecology workshop: species with fixed layer ranges, what they eat, where they live and how they fit their layer.
-- Built: the Edge and the Forest Depths, each creature with its own ways, tells to learn, and more than one answer; the senses and the machinery the deeper layers will use ([`../engine/creatures.md`](../engine/creatures.md)).
+- Built: the Edge and the Forest Depths, each creature with its own ways, tells to learn, and more than one answer; the senses and the machinery ([`../engine/creatures.md`](../engine/creatures.md)).
+- Built: the 29 creatures below the forest, from the Hanging Gardens to the Boiler, among them the Risers, Sweeps and Knockers that belong to the whole shaft. They eat, fear and follow each other whether anybody is there or not ([`ecology.md`](ecology.md#below-the-forest)).
 - Built: day and night, on every layer; lamps, torches and whatever else is carried; the town's day and night shifts; how the surface's animals and the guards take to the dark and to a light ([`ecology.md`](ecology.md#night-and-light)).
 - Built: hunters that come to a noise or a light or follow a trail, animals that hide from them, going softly, and fights a player can win ([`ecology.md`](ecology.md#going-softly-and-fighting)).
-- Left: the creatures of the nine layers below, harsher the deeper they live ([the rule](ecology.md#how-frightening)).
-- What creatures are useful for: materials, routes they make or reveal.
+- Built: the Old One carries a real wood and pushes the rafts in its way aside. Left: that it moves shallows and currents.
+- Built: what creatures are useful for: routes they make or show, backs to ride on, a knuckle pick and blades of shed glass ([list](ecology.md#what-you-can-do-with-them)).
 - Milestone: Every layer feels inhabited, and knowing its creatures matters more than fighting them.
 
 ## Phase 9 – Diegetic UI & Polish

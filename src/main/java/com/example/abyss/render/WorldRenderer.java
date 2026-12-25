@@ -111,6 +111,11 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
     /** Oceania's moving sea surface, made the first time the camera is near it. */
     private OceaniaRenderer oceania;
     private SteamRenderer steam;
+    /** What goes up and down the shaft in its thousands; null for none. */
+    public com.example.abyss.mob.Swarms swarms;
+    /** Whether they are drawn: not in a scene that is measured without them. */
+    public boolean swarming = true;
+    private SwarmRenderer swarm;
     private RaftRenderer rafts;
     /** People, animals and what they carry; null until {@link #setStage}. */
     private com.example.abyss.life.Stage stage;
@@ -724,6 +729,13 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         shadows.setIsles(seed);
     }
 
+    /** What pushes the floating logs about. */
+    public void wake(com.example.abyss.world.water.Rafts.Wake wake) {
+        if (rafts != null) {
+            rafts.wake(wake);
+        }
+    }
+
     /** Oceania's floating rafts for the world with this seed, riding the waves ({@link RaftRenderer}). */
     public void setRafts(long seed) {
         rafts = new RaftRenderer(seed, movers);
@@ -881,6 +893,13 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         Part.FADES.begins();
         if (powers != null && air != null) {
             debris.draw(camera, atmosphere, air, powers, shadows, shadowsDrawn);
+            shader.use();
+        }
+        if (swarms != null && air != null && swarming) {
+            if (swarm == null) {
+                swarm = new SwarmRenderer();
+            }
+            swarm.draw(camera, atmosphere, air, swarms, shadows, shadowsDrawn);
             shader.use();
         }
         drawFades(camera, atmosphere, layout, drawLod, false);
@@ -1112,6 +1131,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         glUniform1f(p.scale, 1f);
     }
 
+    /** Asked each frame for the plants that grow on what moves. */
+    public java.util.function.Consumer<Planting> sown;
+
     /** Gathers the plants of visible chunks within reach and draws them. */
     private void drawPlants(Camera camera, Atmosphere atmosphere) {
         plants.beginGather();
@@ -1132,6 +1154,10 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
                     plants.gather(chunk.plants, ox, oy, oz);
                 }
             }
+        }
+        if (sown != null) {
+            sown.accept((x, y, z, kind, dark, seed) ->
+                    plants.gather((float) (x - camera.position.x), (float) (y - camera.position.y), (float) (z - camera.position.z), kind, dark, seed));
         }
         plants.draw(camera, atmosphere, time, windX, windZ, shadows, shadowsDrawn);
     }
@@ -1370,6 +1396,9 @@ public final class WorldRenderer implements ChunkMeshSink, LodStreamer.Sink {
         }
         if (steam != null) {
             steam.dispose();
+        }
+        if (swarm != null) {
+            swarm.dispose();
         }
         if (life != null) {
             life.dispose();

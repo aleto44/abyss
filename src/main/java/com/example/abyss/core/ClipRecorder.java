@@ -239,6 +239,8 @@ final class ClipRecorder {
     private static final float CLUMP_CLEARANCE = Rafts.CLUMP_HALF + 3f;
 
     private final Clip clip;
+    /** What is heard, for a film that makes a noise. */
+    com.example.abyss.sound.Noises noises;
     private final Path dir;
     private Rafts.Log log;
     private float startAlong;
@@ -297,6 +299,7 @@ final class ClipRecorder {
                 .or(() -> MoveClips.of(name))
                 .or(() -> NightClips.of(name))
                 .or(() -> WildClips.of(name))
+                .or(() -> DeepClips.of(name))
                 .or(() -> SoundClips.of(name))
                 .or(() -> ColdClips.of(name))
                 .or(() -> WayClips.of(name))
@@ -304,7 +307,7 @@ final class ClipRecorder {
                 .or(() -> FightClips.of(name))
                 .or(() -> ArtClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES + " and " + FightClips.NAMES + " and " + WayClips.NAMES + " and " + ArtClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + DeepClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES + " and " + FightClips.NAMES + " and " + WayClips.NAMES + " and " + ArtClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -377,6 +380,7 @@ final class ClipRecorder {
     void beforeFrame(Player player, Air air, MovingGround ground, boolean loaded, World world, Play play) {
         NightClips.act(clip, recording ? frame : -1, play, player, air);
         WildClips.act(clip, recording ? frame : -1, play, player, air, world);
+        DeepClips.act(clip, recording ? frame : -1, play, player, air, world, noises);
         ColdClips.act(clip, recording ? frame : -1, play, player, air, world);
         WayClips.act(clip, recording ? frame : -1, play, air);
         SwordClips.act(clip, recording ? frame : -1, play, player);
@@ -475,7 +479,7 @@ final class ClipRecorder {
 
     /** Whether what they feel is part of the film: the edges of the view, and the words. */
     boolean feels() {
-        return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes") || ArtClips.ours(clip) && !clip.filmed || ArtClips.own(clip);
+        return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes") || ArtClips.ours(clip) && !clip.filmed || ArtClips.own(clip) || DeepClips.eyes(clip);
     }
 
     private static final int PACKS = 4;
@@ -492,7 +496,12 @@ final class ClipRecorder {
 
     /** Whether the clip is seen through the player's eyes, so they aren't drawn. */
     boolean firstPerson() {
-        return clip.site != null && !clip.behind && (!clip.filmed || SwordClips.own(clip) || FightClips.own(clip) || ArtClips.own(clip));
+        return clip.site != null && !clip.behind && !(DeepClips.own(clip) && !DeepClips.alone(clip) && !DeepClips.eyes(clip)) && (!clip.filmed || SwordClips.own(clip) || FightClips.own(clip) || ArtClips.own(clip));
+    }
+
+    /** Whether a camera of its own films whoever meets one of those below the forest. */
+    boolean fromOutside() {
+        return DeepClips.own(clip) && !DeepClips.eyes(clip);
     }
 
     /** Whether the clip is seen with the game's own third-person camera. */
@@ -502,6 +511,9 @@ final class ClipRecorder {
 
     /** The film camera for this frame: circling the player's eyes, looking at them. */
     void placeCamera(Vector3 eye, com.example.abyss.render.Camera camera) {
+        if (DeepClips.sees(clip, camera)) {
+            return;
+        }
         if (firstPerson()) {
             camera.position.set(eye);
             return;

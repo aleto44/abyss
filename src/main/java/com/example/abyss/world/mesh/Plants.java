@@ -65,7 +65,7 @@ public final class Plants {
      * kind, or -1 for nothing. Grass grows a tuft on most blocks and a flower on a few, in
      * patches, so flowers come in drifts; moss grows its own tufts on about half.
      */
-    static int kindFor(int block, int x, int y, int z) {
+    public static int kindFor(int block, int x, int y, int z) {
         int h = hash(x, y, z);
         int pick = h & 1023;
         if (block == VoxelType.MOSS.ordinal()) {
@@ -88,7 +88,7 @@ public final class Plants {
         return pick < 800 ? GRASS_SHORT : GRASS_TALL;
     }
 
-    static int seedFor(int x, int y, int z) {
+    public static int seedFor(int x, int y, int z) {
         return hash(x * 7 + 3, y, z * 5 + 1) >>> 8;
     }
 

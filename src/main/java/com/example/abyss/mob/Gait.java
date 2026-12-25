@@ -29,6 +29,9 @@ final class Gait {
     private final float[] step;
     private float takes = 0.3f;
     private boolean placed;
+    /** The longest a step takes, and how far up and down a foot finds ground: more for what is large. */
+    float longest = 0.42f;
+    int climbs = 1;
     /** Feet put down since somebody last asked. */
     private int down;
 
@@ -95,8 +98,8 @@ final class Gait {
         return along ? s * side[i] + c * ahead[i] : -c * side[i] + s * ahead[i];
     }
 
-    private static double ground(World world, double x, double y, double z) {
-        double g = world == null ? y : Footing.ground(world, x, y, z, 1, 1);
+    private double ground(World world, double x, double y, double z) {
+        double g = world == null ? y : Footing.ground(world, x, y, z, climbs, climbs);
         return Double.isNaN(g) ? y : g;
     }
 
@@ -108,12 +111,12 @@ final class Gait {
      * @param lift   how high a foot comes up
      */
     void tick(World world, double cx, double cy, double cz, double yaw, double vx, double vz, float dt, float stride, float lift) {
-        if (!placed || Math.abs(x[0] - cx) + Math.abs(z[0] - cz) > 8) {
+        if (!placed || Math.abs(x[0] - cx - home(0, yaw, true)) + Math.abs(z[0] - cz - home(0, yaw, false)) > 8 * climbs) {
             place(world, cx, cy, cz, yaw);
         }
         remember();
         double speed = Math.hypot(vx, vz);
-        takes = (float) Math.clamp(stride / groups / Math.max(0.2, speed), 0.09, 0.42);
+        takes = (float) Math.clamp(stride / groups / Math.max(0.2, speed), 0.09, longest);
         int stepping = -1;
         for (int i = 0; i < x.length; i++) {
             if (step[i] >= 0) {
@@ -195,6 +198,11 @@ final class Gait {
             }
         }
         return false;
+    }
+
+    /** Whether one foot is in the air. */
+    boolean up(int i) {
+        return step[i] >= 0;
     }
 
     /** How many feet came down since the last time. */

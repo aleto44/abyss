@@ -81,7 +81,8 @@ com.example.abyss
 │                            the code some classes run, to notice that it was changed)
 ├── world/
 │   ├── World                chunk map (LongMap) + block get/set + edit listener
-│   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride
+│   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride, and for things to lie on
+│   │                        (each piece has a name, and a place on it stays the same: `name`, `spot`, `place`)
 │   ├── air/                 Day (the hour, the sun and the moon), Air (the world's clock for water, waves, plants and the breath), Breath
 │   │                        (the eruption cycle), Wind (the air's movement anywhere), Eruption
 │   │                        (the blast's push); see air.md
@@ -126,6 +127,7 @@ com.example.abyss
 │   ├── IslandShadeTexture   the shade of the Hanging Gardens' floating islands, near and far
 │   ├── PlantRenderer        grass tufts, flowers and moss: instanced models of sixteenth-block cubes
 │   ├── LifeRenderer         people and animals: jointed figures of tiny cubes, drawn instanced
+│   ├── SwarmRenderer        Risers and Sweeps: thousands of them, each placed by a formula of the time, drawn instanced
 │   ├── ModelRenderer        models placed in the world, turned about their feet
 │   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
 │   ├── Heavens              what the sky gives at an hour: sun, moon, colours
@@ -160,7 +162,7 @@ com.example.abyss
 ├── light/                   Lights: every light that isn't the sky's, for drawing and for asking (light.md)
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
 │                            to them (Folk); Below (what moves in the shelters, and those who died below); see below
-├── mob/                     what lives on the ledges below: Pit runs it (creatures.md)
+├── mob/                     what lives below the town, down to the Boiler: Pit runs it (creatures.md)
 ├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
 │                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds, CrashSounds; see sound.md
 ├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
@@ -635,7 +637,7 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   so a book in the hand of somebody dead stays in their hand.
 - **The shelf** knows nothing of files: `Shelf` says what was chosen to a `Keeper`, which is `Start`. It is drawn with the figures and paper of the game on a stage of its own (`render/Tableau`), without a world behind it. While somebody looks at a book, `Start` works its island and town out on other threads, so
   that most of the wait is over when they go in.
-- **Creatures of the first two layers** are drawn from their own figures (`mob/`). **Those that aren't in the world yet** are drawn from `resources/creatures/*.vox` (`life/Drawn`): cube grids taken from the mock-up, only ever sketched for the book.
+- **Creatures** are drawn into the book from their own figures (`mob/Bodies.of`, and `mob/Portraits` for those below the forest); how each is turned is in `life/Drawn`.
 - **What goes into the book** is noticed by `play/Witness`, six times a second, from what is there anyway: the air, the heat, `Regrowth`'s listener, the animals of `Life.beasts`. Nothing in the game asks the book anything.
 - **Being hurt.** `Injuries` is what is hurt and what that does, with no clock. `Condition` ticks what hurts: falls (from `Player.landed`), `Debris.strikes`, heat, air, rest, and the way from dying to standing up again
   (`ALIVE`, `DYING`, `CHOOSING`, `MAKING`, `STEPPING`; `GONE` for whoever nothing makes again). Speeds, jumps and climbing are read from `Injuries` by `Gifts`. While dead the camera is third person whatever the player chose (`Play.outside`).

@@ -109,6 +109,7 @@ public final class AbyssGame extends ApplicationAdapter {
     private HandyScenes handyScenes;
     private GrownScenes grownScenes;
     private AroundScenes aroundScenes;
+    private DeepScenes deepScenes;
     private Scenes scenes;
     private DistantCapture distant;
     /** Set when recording a scripted clip ({@link #forClip}). */
@@ -517,7 +518,8 @@ public final class AbyssGame extends ApplicationAdapter {
         Gdx.app.log("Abyss", "Depth: " + (camera.reversedZ ? "reversed float (clip control)" : "standard"));
         player = new Player(SPAWN_X, SPAWN_Y, SPAWN_Z);
         player.air = air;
-        player.ground = below.ground(life.ground(new com.example.abyss.world.water.RaftGround(new com.example.abyss.world.water.Rafts(seed), air.wind)));
+        com.example.abyss.world.water.Rafts rafts = new com.example.abyss.world.water.Rafts(seed);
+        player.ground = below.ground(life.ground(new com.example.abyss.world.water.RaftGround(rafts, air.wind)));
         player.yaw = 180f;
         player.flying = true; // start in fly mode for exploring; a double tap of Space or F toggles walking
         hands = new PlayMode(new Play(world, player, air, powers, seed, party));
@@ -533,6 +535,11 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         com.example.abyss.mob.Pit.shapes();
         hands.play.meets(new com.example.abyss.mob.Pit(seed, sound.noises()));
+        renderer.swarms = hands.play.pit().swarms();
+        rafts.wake = hands.play.pit().wake();
+        renderer.wake(rafts.wake);
+        renderer.sown = to -> hands.play.pit().tufts(to, camera.position.x, camera.position.y, camera.position.z);
+        player.ground = hands.play.pit().ground(player.ground);
         powers.setHeard(sound::struck, sound::dug);
         powers.setCrash((what, type, x, y, z, big) -> sound.crash().heard(what, type, x, y, z, big));
         // What lives near by hears it too: whatever is louder than a step makes it run, from a third of as far as we would hear it.
@@ -681,6 +688,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (clip != null) {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
             hands.view.dressed();
+            clip.noises = sound.noises();
             clip.beforeFrame(player, air, player.ground,
                     streamer.isSettled() && lodStreamer.isSettled() && !renderer.hasPendingUploads() && life.ready(), world, hands.play);
             clip.acts(world, air, player, hands.play, powers, life);
@@ -771,7 +779,7 @@ public final class AbyssGame extends ApplicationAdapter {
             life.frame(world, camera.position, renderer.movingModels(), air.drawTime(), air.age(), dt, player.lerpX(a), player.lerpY(a), player.lerpZ(a), a);
             below.at(player.x, player.y, player.z, Math.hypot(Math.hypot(player.vx, player.vz), player.vy));
             below.frame(world, camera.position, life.stage(), renderer.movingModels(), air.drawTime());
-            hands.play.pit().frame(camera.position.x, camera.position.y, camera.position.z, life.stage(), a, hands.play.glare());
+            hands.play.pit().frame(camera.position.x, camera.position.y, camera.position.z, life.stage(), renderer.movingModels(), a, hands.play.glare());
         } else if (capture == null) {
             life.stage().clear();
         }
@@ -843,6 +851,7 @@ public final class AbyssGame extends ApplicationAdapter {
         renderScope.begin();
         Part.OTHER.begins();
         applyAir();
+        atmosphere.risers = renderer.swarms.light();
         atmosphere.update(air.now(), camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         Part.LIGHTS.begins();
         lights.begin();
@@ -1044,8 +1053,9 @@ public final class AbyssGame extends ApplicationAdapter {
                 handyScenes = new HandyScenes(world, air, player, hands.play);
                 grownScenes = new GrownScenes(world, air, player, hands.play, powers);
                 aroundScenes = new AroundScenes(world, air, player, hands.play);
+                deepScenes = new DeepScenes(world, air, player, hands.play, sound.noises());
             }
-            scenes = meets.name().startsWith("base-") ? baseScenes : meets.name().startsWith("wild-") ? wildScenes : LampScenes.has(meets.name()) ? lampScenes : HandyScenes.has(meets.name()) ? handyScenes : GrownScenes.has(meets.name()) ? grownScenes : AroundScenes.has(meets.name()) ? aroundScenes : townScenes;
+            scenes = meets.name().startsWith("base-") ? baseScenes : DeepScenes.has(meets.name()) ? deepScenes : meets.name().startsWith("wild-") ? wildScenes : LampScenes.has(meets.name()) ? lampScenes : HandyScenes.has(meets.name()) ? handyScenes : GrownScenes.has(meets.name()) ? grownScenes : AroundScenes.has(meets.name()) ? aroundScenes : townScenes;
             capture.put(capture.gone() ? scenes.play(meets) : scenes.approach(meets));
             loaded = false;
         }
@@ -1063,6 +1073,7 @@ public final class AbyssGame extends ApplicationAdapter {
         double age = air.age();
         air.setTime(10f); // the same waves, water and plants in every run, so pictures can be compared
         applyAir();
+        atmosphere.risers = renderer.swarms.light();
         atmosphere.update(air.now(), camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
         renderer.models().clear();
         boolean stepsBack = capture.behind() || capture.scene() != null && (capture.scene().endsWith("-behind") || capture.scene().endsWith("-before")); // once all are in their places
@@ -1085,7 +1096,7 @@ public final class AbyssGame extends ApplicationAdapter {
             life.frame(world, camera.position, renderer.movingModels(), capture.time(), capture.time(), 0, player.x, player.y, player.z);
         }
         below.frame(world, camera.position, life.stage(), renderer.movingModels(), capture.time());
-        hands.play.pit().frame(camera.position.x, camera.position.y, camera.position.z, life.stage(), 1, hands.play.glare());
+        hands.play.pit().frame(camera.position.x, camera.position.y, camera.position.z, life.stage(), renderer.movingModels(), 1, hands.play.glare());
         float[] model = capture.model();
         if (model != null) {
             renderer.models().add(new ModelRenderer.Instance(Models.mushroomWalker(), model[0], model[1], model[2], model[3]));
@@ -1196,6 +1207,8 @@ public final class AbyssGame extends ApplicationAdapter {
      * bobs with their stride; third person, it stands behind them ({@link CameraRig}). Then
      * works out what they aim at.
      */
+    private final double[] laidEyes = new double[3];
+
     private void updateCamera(float alpha, float dt) {
         eye.set((float) player.lerpX(alpha),
                 (float) (player.lerpY(alpha) + player.eyes(alpha)
@@ -1204,6 +1217,10 @@ public final class AbyssGame extends ApplicationAdapter {
         com.example.abyss.play.Opening opening = hands.play.opening;
         if (opening.seat() > 0) {
             eye.add((float) opening.seatX(), (float) opening.seatY(), (float) opening.seatZ());
+        }
+        if (hands.play.laid() > 0) {
+            hands.play.laidEyes(laidEyes);
+            eye.add((float) laidEyes[0], (float) laidEyes[1], (float) laidEyes[2]);
         }
         if (opening.sat() && thirdPerson) {
             setThirdPerson(false); // somebody new, seen through their own eyes
@@ -1234,7 +1251,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (clip != null && !behind && !clip.firstPerson()) {
             boolean airborne = !player.onGround && player.submerged < 0.25f;
             double feet = followHeight.update(player.lerpY(alpha), airborne, player.flying || player.noclip, dt);
-            clip.placeCamera(new Vector3(eye.x, (float) (feet + Player.EYE_HEIGHT), eye.z), camera);
+            clip.placeCamera(new Vector3(eye.x, (float) (feet + Player.EYE_HEIGHT + (hands.play.laid() > 0 ? laidEyes[1] : 0)), eye.z), camera);
         } else if (behind) {
             rig.aims(hands.play.aims());
             rig.update(world, player, alpha, dt);
@@ -1264,6 +1281,15 @@ public final class AbyssGame extends ApplicationAdapter {
                 camera.position.y -= ROLL_DIPS * over;
                 camera.pitchDegrees -= (headBob ? ROLL_NODS : 0) * over;
             }
+        }
+        boolean watched = clip != null && clip.fromOutside(); // the camera isn't their head
+        float twists = capture == null && !behind && !watched ? hands.play.twists() : 0;
+        if (Math.abs(twists) > 0.01f) {
+            float a = camera.yawDegrees * MathUtils.degreesToRadians;
+            camera.position.x -= MathUtils.sin(a) * 0.09f * twists;
+            camera.position.z += MathUtils.cos(a) * 0.09f * twists;
+            camera.yawDegrees += 3.2f * twists;
+            camera.pitchDegrees -= 1.2f * Math.abs(twists);
         }
         float sways = capture == null && !behind ? hands.play.sways() : 0;
         if (sways > 0) {

@@ -238,6 +238,7 @@ public final class Tour extends ApplicationAdapter {
             if (frame < 10 || !arrived(game) && within(s.name + ": its terrain")) {
                 return;
             }
+            game.renderer().swarming = true;
             s.begin(game);
             begun = true;
             frame = 0;

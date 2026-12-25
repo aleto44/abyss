@@ -37,6 +37,8 @@ public enum Matter {
             case EARLY_MAP, LEDGER, BOOK, LETTER, QUILL, STUMP_FEATHER -> PAPER;
             case BONE_OF_CONTENTION, QUILLS, FIND -> BONE;
             case GLOWCAP, PALE_SKIN, CANDLE, GAME -> SOFT;
+            case KNUCKLE, SHED_GLASS -> STONE;
+            case GLASS_BLADE -> CLAY;
             case BARS -> METAL;
             default -> switch (k.sort) {
                 case UTILITY, TOOL, MONEY -> METAL;
