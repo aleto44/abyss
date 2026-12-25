@@ -47,6 +47,7 @@ public final class Arena implements Keeper {
             }
         }
         one.y = floor;
+        one.pit = pit;
         pit.keep(world, this);
         pit.joins(one);
         pit.empty();
@@ -135,6 +136,10 @@ public final class Arena implements Keeper {
 
     /** Somebody who stands where they are put. */
     public static final class Somebody implements Quarry {
+        /** Where they stand, if it is to be looked whether what hurts them is on them. */
+        private Pit pit;
+        /** What hurt them without any of it touching them. */
+        public final List<String> apart = new ArrayList<>();
         public double x = 0.5;
         public double y;
         public double z = 0.5;
@@ -151,6 +156,8 @@ public final class Arena implements Keeper {
         public Item hand;
         public float quills;
         public float hurt;
+        /** What they hold in the way of everything, or null. */
+        public Ward ward;
         public int hits;
         public final Map<Creature, Boolean> met = new EnumMap<>(Creature.class);
 
@@ -225,10 +232,33 @@ public final class Arena implements Keeper {
         }
 
         @Override
-        public float struck(float steps, boolean high, double fromX, double fromZ, float push, String words) {
-            hurt += steps;
+        public float struck(Attack a, float how, double fromX, double fromZ, float push) {
+            hurt += a.steps() * how;
             hits++;
+            looks(a);
             return quills;
+        }
+
+        /** Whoever has that attack and is nearest did it: some of it has to be on them. */
+        private void looks(Attack a) {
+            Mob by = pit == null ? null : pit.mobs().stream().filter(m -> m.attacks().contains(a) || a == Mob.QUARREL).min(java.util.Comparator.comparingDouble(m -> Math.hypot(m.x - x, m.z - z))).orElse(null);
+            if (by == null) {
+                return;
+            }
+            Rig r = by.pose(0, 0, 0, 1);
+            double least = 99;
+            for (int j = 0; j < r.at.length; j++) {
+                float[] miss = com.example.abyss.life.Touch.missing(r.figure, r.at[j], j, x, y, z, 0.2, 1.8);
+                least = Math.min(least, Math.sqrt(miss[0] * miss[0] + miss[1] * miss[1] + miss[2] * miss[2]));
+            }
+            if (least > 0.2) {
+                apart.add(String.format(java.util.Locale.ROOT, "%s %s from %.2f away", by.creature(), a.name(), least));
+            }
+        }
+
+        @Override
+        public Ward wards(Attack a, double fromX, double fromY, double fromZ) {
+            return ward;
         }
 
         @Override

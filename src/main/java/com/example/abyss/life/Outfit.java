@@ -76,7 +76,7 @@ public final class Outfit {
             thread[p.ordinal()] = (int) Math.ceil(4 * i.thread(p));
         }
         this.felt = felt && i.any();
-        if (this.felt) {
+        if (this.felt || i.arms(Injuries.State.GONE) + i.legs(Injuries.State.GONE) > 0) {
             wounds = Wounds.levels(i);
         }
         return this;

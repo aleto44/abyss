@@ -1,5 +1,8 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Cut;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
@@ -193,9 +196,9 @@ final class Cat extends Beast {
             }
             case DROP, POUNCE -> {
                 hangs = Math.max(0, hangs - dt * 3.5f);
-                if (!hit && prey != null && prey.there() && bites()) {
+                if (!hit && prey != null && prey.there() && (bites() || does == Does.POUNCE && prey.braces(POUNCE, x, z) > 0 && gets(prey, POUNCE, 0))) {
                     hit = true;
-                    pit.hit(this, prey, does == Does.DROP ? 1.05f : 0.9f, true, 3.5f, "Something green came out of the leaves, and you never got up.");
+                    pit.hit(this, prey, does == Does.DROP ? DROP : POUNCE);
                 }
                 if (!falls) {
                     does = Does.CROUCH;
@@ -328,7 +331,8 @@ final class Cat extends Beast {
         }
         double d = away(prey);
         boolean seen = !pit.bold && watched(prey, 0.5);
-        double behind = prey.yaw() + Math.PI + side() * (seen ? 0.9 : 0.2);
+        // For practice it comes from wherever it is.
+        double behind = pit.bold ? Math.atan2(z - prey.z(), x - prey.x()) + side() * 0.3 : prey.yaw() + Math.PI + side() * (seen ? 0.9 : 0.2);
         double far = seen ? 9 : 5;
         go(prey.x() + Math.cos(behind) * far, prey.z() + Math.sin(behind) * far, seen ? 4.6f : 5.2f);
         wantsLies = 0.22f;
@@ -429,7 +433,7 @@ final class Cat extends Beast {
     }
 
     @Override
-    void maimed(Quarry by) {
+    public void maimed(Quarry by) {
         // It has had enough, for good.
         prey = by;
         tried = 99;
@@ -437,23 +441,23 @@ final class Cat extends Beast {
     }
 
     @Override
-    int part(int joint) {
+    public int part(int joint) {
         return joint >= Bodies.TAIL2 ? TAIL : super.part(joint);
     }
 
     @Override
-    int[] hangs(int joint) {
+    public int[] hangs(int joint) {
         return joint == Bodies.TAIL ? new int[]{Bodies.TAIL, Bodies.TAIL2, Bodies.TAIL3} : joint == Bodies.TAIL2 ? new int[]{Bodies.TAIL2, Bodies.TAIL3}
                 : joint == Bodies.TAIL3 ? new int[]{Bodies.TAIL3} : super.hangs(joint);
     }
 
     @Override
-    int holds(int joint) {
+    public int holds(int joint) {
         return joint == Bodies.TAIL2 ? Bodies.TAIL : joint == Bodies.TAIL3 ? Bodies.TAIL2 : super.holds(joint);
     }
 
     @Override
-    void dies(Quarry by) {
+    public void dies(Quarry by) {
         perched = wings = false;
         hangs = 0;
     }
@@ -549,5 +553,25 @@ final class Cat extends Beast {
         float[] a = r.where(Bodies.HEAD, 3.1f, 29.4f, 35);
         float[] b = r.where(Bodies.HEAD, -3.1f, 29.4f, 35);
         return new float[]{a[0], a[1], a[2], b[0], b[1], b[2]};
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    private static final Attack DROP = new Attack("drop", Cut.Way.EDGE, false, Bodies.HEAD, 1.05f, true, 3.5f, Attack.Stopped.TURNED, true, "Something green came out of the leaves, and you never got up.");
+    private static final Attack POUNCE = new Attack("pounce", Cut.Way.EDGE, false, Bodies.HEAD, 0.9f, true, 3.5f, Attack.Stopped.TURNED, true, "Something green came out of the leaves, and you never got up.");
+
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return Hide.FUR;
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return prey == q && does != Does.SLEEP;
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of(DROP, POUNCE);
     }
 }

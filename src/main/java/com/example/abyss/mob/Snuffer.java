@@ -1,5 +1,7 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
@@ -73,12 +75,12 @@ final class Snuffer extends Beast {
     }
 
     @Override
-    int part(int joint) {
+    public int part(int joint) {
         return joint > Bodies.SNUFF_TAIL && joint < Bodies.SNUFF_LEG ? HEAD : super.part(joint);
     }
 
     @Override
-    int[] hangs(int joint) {
+    public int[] hangs(int joint) {
         return part(joint) == HEAD ? null : super.hangs(joint); // its head is all of its front
     }
 
@@ -369,7 +371,7 @@ final class Snuffer extends Beast {
     }
 
     @Override
-    void dies(Quarry by) {
+    public void dies(Quarry by) {
         coughs(by);
     }
 
@@ -463,5 +465,28 @@ final class Snuffer extends Beast {
         float[] a = r.where(Bodies.LID, 12.6f, 32.4f, 19);
         float[] b = r.where(Bodies.LID + 1, -12.6f, 32.4f, 19);
         return new float[]{a[0], a[1], a[2], b[0], b[1], b[2]};
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return part(s.joint()) == TRUNK ? Hide.THICK : Hide.FLESH;
+    }
+
+    @Override
+    public void maimed(Quarry by) {
+        struck(by, 0);
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return does != Does.SLEEPS && does != Does.SITS;
+    }
+
+    /** It wants the light, and nobody's flesh. */
+    @Override
+    public List<Attack> attacks() {
+        return List.of();
     }
 }

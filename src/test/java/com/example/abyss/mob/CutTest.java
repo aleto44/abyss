@@ -89,24 +89,23 @@ class CutTest {
     }
 
     @Test
-    void aShellThrowsABladeBackButNotAHammerOrAPick() {
+    void aShellThrowsEverythingBackButAPickAndAHammerIsFeltThroughIt() {
         float[] claw = {14, 15, 22};
         float all = 0;
         for (Kind k : new Kind[]{Kind.SWORD, Kind.SPEAR, Kind.AXE, Kind.HAMMER, Kind.PICK}) {
             Mob crab = put("PACKWEARER");
             float hurt = crab.hurt;
             Cut c = lands(crab, k, Bodies.CLAW + 1, claw, false);
-            assertEquals(k != Kind.HAMMER && k != Kind.PICK, c.glanced, k + " bounces");
+            assertEquals(k != Kind.PICK, c.glanced, k + " bounces");
             assertFalse(c.severed);
             float felt = (crab.hurt - hurt) / com.example.abyss.item.Numbers.harm(k);
-            assertTrue(c.glanced ? felt < 0.6f : felt > 0.9f, k + " is felt: " + felt);
+            assertTrue(k != Kind.HAMMER && k != Kind.PICK ? felt < 0.6f : felt > 0.75f, k + " is felt: " + felt);
             all += felt;
         }
         assertTrue(all > 0);
         assertTrue(lands(put("PACKWEARER"), Kind.SWORD, Bodies.CRAB_LEG + 1, new float[]{19, 12, 8}, true).severed, "its legs are thin");
         Mob crab = put("PACKWEARER");
-        lands(crab, Kind.SWORD, Bodies.PACK, new float[]{0, 25, -14}, true);
-        assertFalse(crab.flesh != null && crab.flesh.marked(), "a pack doesn't bleed");
+        assertFalse(lands(crab, Kind.SWORD, Bodies.PACK, new float[]{0, 25, -14}, true).opens(), "a pack tears, and doesn't bleed");
     }
 
     @Test

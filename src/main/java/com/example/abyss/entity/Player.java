@@ -257,7 +257,7 @@ public final class Player extends Body {
 
     /** Goes down, or gets up again as far as there is room. */
     private void crouch(World world, boolean down, boolean collides, float dt) {
-        float to = down ? 1 : 0;
+        float to = down || gifts.crawls && onGround ? 1 : 0;
         float next = low + (to - low) * (1f - (float) Math.exp(-dt * LOWERS));
         if (Math.abs(to - next) < 0.01f) {
             next = to;

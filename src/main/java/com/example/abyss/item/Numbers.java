@@ -356,6 +356,23 @@ public final class Numbers {
         };
     }
 
+    /** Breath that a heavy blow takes, a shove, and stopping a heavy blow with what one holds: in seconds of running, for whoever has only so much. */
+    public static final float HEAVY_BREATH = 1.2f;
+    public static final float SHOVE_BREATH = 1;
+    /** How slow the blows of somebody are who has no breath left, of what they were. */
+    public static final float WINDED = 0.7f;
+
+    /** How fast something leaves the hand of somebody who throws it with all they have, in blocks a second. */
+    public static float thrown(Kind k) {
+        return switch (k) {
+            case SPEAR -> 21;
+            case KNIFE, ARROW, NAIL -> 19;
+            case AXE, SICKLE, CLEAVER, HAMMER -> 16;
+            case STONE -> 23; // a small one
+            default -> Math.max(7, 17 - k.slots() * 0.5f);
+        };
+    }
+
     /** Seconds from one blow to the next: longer with something big. */
     public static float swing(Kind k) {
         return k == null ? 0.45f : 0.42f + Math.min(0.55f, k.slots() * 0.02f);

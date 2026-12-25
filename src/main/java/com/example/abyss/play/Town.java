@@ -128,7 +128,18 @@ public final class Town implements Visitor {
                 return play.player.intersectsBlock(x, y, z) || play.fills(x, y, z);
             }
         });
-        folk.litter = (i, x, y, z) -> play.lying.drop(i, x, y, z, (float) (x * 7 % 6), 0, 0.5f, 0, play.air.age());
+        folk.litter = new Folk.Litter() {
+            @Override
+            public void drop(Item i, double x, double y, double z) {
+                play.lying.drop(i, x, y, z, (float) (x * 7 % 6), 0, 0.5f, 0, play.air.age());
+            }
+
+            @Override
+            public void sticks(com.example.abyss.life.Shots.Shot s, double x, double y, double z) {
+                play.aiming.lands(s, x, y, z);
+            }
+        };
+        folk.heard((what, x, y, z) -> play.aiming.heard(what, x, y, z));
     }
 
     private static long cell(double x, double z) {
@@ -614,8 +625,8 @@ public final class Town implements Visitor {
     }
 
     /** Somebody comes to be practised on, right before them; false if nobody can. */
-    boolean spars(double x, double y, double z, boolean fights, boolean plated) {
-        return folk.spar(this, x, y, z, fights, plated) != null;
+    boolean spars(double x, double y, double z, boolean fights, boolean plated, Kind with) {
+        return folk.spar(this, x, y, z, fights, plated, with) != null;
     }
 
     Person sparring() {
@@ -653,18 +664,32 @@ public final class Town implements Visitor {
 
     /** The first weapon in somebody's hand along a line, or null. */
     Clash clash(double x, double y, double z, float dx, float dy, float dz, double free, double wide) {
+        return clash(x, y, z, dx, dy, dz, free, wide, 0.4);
+    }
+
+    /** @param from how near it doesn't count */
+    Clash clash(double x, double y, double z, float dx, float dy, float dz, double free, double wide, double from) {
         Clash best = null;
         for (Person p : folk.near()) {
             if (Math.abs(p.x() - x) > free + 1.5 || Math.abs(p.z() - z) > free + 1.5) {
                 continue;
             }
-            double t = com.example.abyss.life.Steel.meets(folk.steel(p), x, y, z, dx, dy, dz, free, wide);
-            if (t > 0.4 && t < free) {
+            double t = com.example.abyss.life.Steel.meets(folk.steel(p), x, y, z, dx, dy, dz, free, wide * (folk.wards(p) ? 2.4 : 1));
+            if (t > from && t < free) {
                 free = t;
                 best = new Clash(p, t);
             }
         }
         return best;
+    }
+
+    /** They push somebody, that way and so hard; how much of it comes back to them, in blocks a second. */
+    float shoves(Person p, float dx, float dz, float how) {
+        if (talk != null && talk.who == p) {
+            leave();
+        }
+        play.opening.hits(p);
+        return folk.shoves(this, p, dx, dz, how);
     }
 
     /** A blow met what somebody holds. */
@@ -682,8 +707,13 @@ public final class Town implements Visitor {
     }
 
     @Override
-    public void stopped(double x, double y, double z, Person by) {
-        play.stopped(x, y, z);
+    public void stopped(double x, double y, double z, boolean heavy, Person by) {
+        play.blade.stopped(x, y, z, heavy);
+    }
+
+    @Override
+    public boolean strikes() {
+        return play.blade.swing().coming() && play.blade.swing().aimed();
     }
 
     /** A blade meets somebody. */
@@ -695,32 +725,6 @@ public final class Town implements Visitor {
             play.opening.hits(m.who);
         }
         folk.cut(this, m.who, c);
-    }
-
-    /** A blow falls on whoever stands there. */
-    boolean strike(double x, double y, double z, float dx, float dy, float dz, double free, Kind with) {
-        Person hit = null;
-        double least = Math.min(free(x, y, z, dx, dy, dz, free), with == Kind.SPEAR ? 3.6 : 2.7);
-        for (Person p : folk.near()) {
-            if (p.dead()) {
-                continue;
-            }
-            double r = p.wide() + 0.09;
-            double t = box(x - p.x(), y - p.y(), z - p.z(), dx, dy, dz, -r, 0, -r, r, Math.max(1.95, p.tall()), r);
-            if (t < least) {
-                least = t;
-                hit = p;
-            }
-        }
-        if (hit == null) {
-            return false;
-        }
-        double n = Math.max(0.05, Math.hypot(dx, dz));
-        if (talk != null && talk.who == hit) {
-            leave();
-        }
-        play.opening.hits(hit);
-        return folk.strike(this, hit, Numbers.harm(with), dx / n, dz / n);
     }
 
     void take(Heap h) {
@@ -1140,7 +1144,10 @@ public final class Town implements Visitor {
     }
 
     @Override
-    public void hurt(float much, double fromX, double fromZ, Person by) {
+    public void hurt(com.example.abyss.life.Hit h) {
+        float much = h.much();
+        double fromX = h.fromX();
+        double fromZ = h.fromZ();
         if (down() || untouchable()) {
             return;
         }
@@ -1149,7 +1156,8 @@ public final class Town implements Visitor {
         play.player.vz += (float) ((z() - fromZ) / n * 3.2);
         unhurt = 0;
         beaten += much;
-        play.body.blow(much);
+        play.heard(com.example.abyss.sound.Sound.STRIKE, x(), y() + 1.2, z(), Math.min(1, 0.4f + much / 40), h.way().opens() ? 1.1f : 0.8f);
+        play.body.blow(h);
         if (beaten >= Numbers.HEALTH) {
             down = DOWN;
             leave();

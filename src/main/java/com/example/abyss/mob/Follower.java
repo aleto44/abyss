@@ -1,5 +1,8 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Cut;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
@@ -65,19 +68,19 @@ final class Follower extends Beast {
     }
 
     @Override
-    int part(int joint) {
+    public int part(int joint) {
         return joint >= Bodies.HAND ? LEGS + joint - Bodies.HAND : super.part(joint);
     }
 
     @Override
-    int[] hangs(int joint) {
+    public int[] hangs(int joint) {
         int part = part(joint);
         int hand = Bodies.HAND + part - LEGS;
         return part < LEGS ? super.hangs(joint) : joint == hand ? new int[]{hand} : holds(joint) == 0 ? new int[]{joint, joint + 1, hand} : new int[]{joint, hand};
     }
 
     @Override
-    int holds(int joint) {
+    public int holds(int joint) {
         return joint >= Bodies.HAND ? firstLeg() + (joint - Bodies.HAND) * 2 + 1 : super.holds(joint);
     }
 
@@ -237,9 +240,9 @@ final class Follower extends Beast {
                 }
             }
             case SWIPES -> {
-                if (!met && prey != null && prey.there() && away(prey) < 1.95 && Math.cos(Math.atan2(prey.z() - z, prey.x() - x) - yaw) > 0.2) {
+                if (!met && prey != null && prey.there() && away(prey) < 4 && gets(prey, SWIPE, 0.8) && Math.cos(Math.atan2(prey.z() - z, prey.x() - x) - yaw) > 0.2) {
                     met = true;
-                    pit.hit(this, prey, 1, true, 4, "It had followed you a long way.");
+                    pit.hit(this, prey, SWIPE);
                 }
                 if (left <= 0) {
                     cools = met ? 1.1f : 1.7f;
@@ -403,7 +406,7 @@ final class Follower extends Beast {
         if (prey != null && prey.there() && prey.way() == Quarry.Way.ROPE && away(prey) < 1.9 && cools <= 0) {
             cools = 1.8f;
             pit.sound(Sound.FOLLOWER_HISS, this, 1, 1.1f);
-            pit.hit(this, prey, 0.7f, false, 0, "It had followed you a long way.");
+            pit.hit(this, prey, CLAWS);
         }
         if (prey != null && prey.there() && prey.way() == Quarry.Way.GROUND && away(prey) < 3 && !Double.isNaN(com.example.abyss.life.Footing.ground(pit.world, x, y, z, 1, 1))) {
             wings = false;
@@ -518,7 +521,7 @@ final class Follower extends Beast {
     }
 
     @Override
-    void dies(Quarry by) {
+    public void dies(Quarry by) {
         wings = false;
     }
 
@@ -612,5 +615,31 @@ final class Follower extends Beast {
         float[] a = r.where(Bodies.HEAD, 5.8f, 26.3f, 45.4f);
         float[] b = r.where(Bodies.HEAD, -5.8f, 26.3f, 45.4f);
         return new float[]{a[0], a[1], a[2], b[0], b[1], b[2]};
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    private static final Attack SWIPE = new Attack("swipe", Cut.Way.EDGE, false, Bodies.HAND, 1, true, 4, Attack.Stopped.TURNED, true, "It had followed you a long way.");
+    private static final Attack CLAWS = new Attack("claws", Cut.Way.EDGE, false, Bodies.HAND + 1, 0.7f, false, 0, Attack.Stopped.TURNED, false, "It had followed you a long way.");
+
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return Hide.FLESH;
+    }
+
+    @Override
+    public void maimed(Quarry by) {
+        falls |= does == Does.CLIMBS;
+        off(false);
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return prey == q && does != Does.SLEEPS && does != Does.EATS;
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of(SWIPE, CLAWS);
     }
 }

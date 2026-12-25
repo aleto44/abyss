@@ -19,21 +19,45 @@ public final class Steel {
         return k != null && Things.of(k).grip() == Things.Grip.HAFT && Things.of(k).reach() > SHORT;
     }
 
-    /** How far a thing goes on ahead of the hand, and back behind it, in units. */
-    private static float[] ends(Things.Thing t) {
+    /** How far a thing goes on ahead of the hand, and back behind it, in units: {@code k} of the way from how it is carried to how it is swung, and {@code push} to how it is thrust. */
+    static float[] ends(Things.Thing t, Weapon w, float k, float push) {
+        float slide = (w.grip.slide() + w.grip.push() * push) * k;
         float[] p = t.figure().pivot(0);
-        return along(t) ? new float[]{t.y0() - p[1], t.y1() - p[1]} : new float[]{t.z0() - p[2], t.z1() - p[2]};
+        boolean up = Wield.along(t);
+        float back = up ? t.y0() - p[1] : t.z0() - p[2];
+        float on = up ? t.y1() - p[1] : t.z1() - p[2];
+        if (w.grip.turned() && k > 0.5f) {
+            float b = back;
+            back = -on;
+            on = -b;
+        }
+        return new float[]{back + slide, on + slide};
     }
 
-    /** Whether it was made standing up. */
-    private static boolean along(Things.Thing t) {
-        return t.y1() - t.y0() > t.z1() - t.z0();
+    /**
+     * How far from the hand along what it holds the part is that does the harm, in units: at the nearest, where it is best, and at the furthest.
+     *
+     * @param stops whether whatever it lands on lets nothing in
+     */
+    static float[] strikes(Kind kind, Weapon w, Swing s, boolean stops) {
+        if (kind == null || s.shoves() || Things.of(kind).grip() != Things.Grip.HAFT) {
+            return new float[]{2, 2, 2}; // the hand itself, or what fills it
+        }
+        float on = ends(Things.of(kind), w, 1, s.stabs() ? 1 : 0)[1];
+        if (s.stabs()) {
+            return w.thrust.opens() && !stops ? new float[]{on - 7, on - 4, on - 1} : new float[]{on, on, on};
+        }
+        return switch (w.swung) {
+            case WEIGHT, AXE, PICK -> new float[]{on - 4, on - 2.2f, on - 1}; // all of it is in its head
+            default -> new float[]{0.4f * on, 0.75f * on, on - 1.5f}; // an edge or a stick is one all along
+        };
     }
 
     /** As it was drawn: {@code a} is how the thing was put there, from a place in the world. */
     static double[] drawn(Affine a, Things.Thing t, double x, double y, double z) {
-        float[] e = ends(t);
-        boolean up = along(t);
+        float[] p = t.figure().pivot(0);
+        boolean up = Wield.along(t);
+        float[] e = up ? new float[]{t.y0() - p[1], t.y1() - p[1]} : new float[]{t.z0() - p[2], t.z1() - p[2]};
         double dx = up ? a.bx : a.cx;
         double dy = up ? a.by : a.cy;
         double dz = up ? a.bz : a.cz;
@@ -47,15 +71,22 @@ public final class Steel {
      * @param s    their blow, or null
      * @param tall how large they are, 1 for anybody
      */
-    public static double[] held(double x, double y, double z, double yaw, double aims, Swing s, Kind k, float tall) {
-        if (!is(k)) {
+    public static double[] held(double x, double y, double z, double yaw, double aims, Swing s, Kind kind, float tall) {
+        if (!is(kind)) {
             return null;
         }
         float[] hand = {-9, 27, 8};
         float[] way = {0.08f, 0.15f, 0.98f};
+        float k = 0;
+        float push = 0;
         if (s != null && s.on()) {
             float[] p = new float[Swing.SIZE];
             s.pose(1, p);
+            k = p[Swing.SHARE];
+            push = p[Swing.PUSH];
+            if (s.leftly()) {
+                hand[0] = -hand[0];
+            }
             float c = (float) Math.cos(aims);
             float n = (float) Math.sin(aims);
             for (int i = 0; i < 3; i++) {
@@ -68,7 +99,7 @@ public final class Steel {
         }
         double cos = Math.cos(yaw);
         double sin = Math.sin(yaw);
-        float[] e = ends(Things.of(k));
+        float[] e = ends(Things.of(kind), Weapon.of(kind), k, push);
         double[] out = new double[6];
         for (int i = 0; i < 2; i++) {
             double left = (hand[0] + way[0] * e[i]) * Look.UNIT * tall;

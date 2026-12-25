@@ -7,12 +7,18 @@ import java.util.Map;
 /** Where a line first meets a figure as it stands at that moment: which piece of it, and where on it. What is hit is what was seen to be in the way. */
 public final class Touch {
 
-    /** The piece, how far along the line, and where in the figure as it was made; and the line's way there, in the piece's own space. */
-    public record Spot(int joint, float far, float x, float y, float z) {
+    /** The piece, how far along the line, and where in the figure as it was made; and which of the figure's colours it has there, or -1. */
+    public record Spot(int joint, float far, float x, float y, float z, int colour) {
+        /** With no colour of its own to go by. */
+        public Spot(int joint, float far, float x, float y, float z) {
+            this(joint, far, x, y, z, -1);
+        }
     }
 
-    /** Per figure and piece its faces, six numbers each: which axis they are square to, where on it, and their two sides. */
+    /** Per figure and piece its faces, seven numbers each: which axis they are square to, where on it, their two sides, and which colour. */
     private static final Map<Figure, float[][]> FACES = new IdentityHashMap<>();
+
+    private static final int SIDES = 7;
 
     private Touch() {
     }
@@ -38,7 +44,7 @@ public final class Touch {
             float[] from = {(a.ax * ox + a.ay * oy + a.az * oz) / n + p[0], (a.bx * ox + a.by * oy + a.bz * oz) / n + p[1], (a.cx * ox + a.cy * oy + a.cz * oz) / n + p[2]};
             float[] way = {(a.ax * dx + a.ay * dy + a.az * dz) / n, (a.bx * dx + a.by * dy + a.bz * dz) / n, (a.cx * dx + a.cy * dy + a.cz * dz) / n};
             float[] all = faces[j];
-            for (int i = 0; i < all.length; i += 6) {
+            for (int i = 0; i < all.length; i += SIDES) {
                 int k = (int) all[i];
                 if (Math.abs(way[k]) < 1e-6f) {
                     continue;
@@ -51,11 +57,54 @@ public final class Touch {
                 float v = from[(k + 2) % 3] + way[(k + 2) % 3] * t;
                 if (u >= all[i + 2] && u <= all[i + 3] && v >= all[i + 4] && v <= all[i + 5]) {
                     far = t;
-                    best = new Spot(j, t, from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t);
+                    best = new Spot(j, t, from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t, (int) all[i + 6]);
                 }
             }
         }
         return best;
+    }
+
+    /**
+     * How a mark lies on a piece at a spot: half how wide the piece is there, across whichever way it is long, for what is larger than that doesn't lie on it any more;
+     * and the way out of it there, from its middle.
+     */
+    public static float[] lies(Figure f, Spot s) {
+        float[] at = {s.x(), s.y(), s.z()};
+        float[] all = faces(f)[s.joint()];
+        float[] out = {Float.MAX_VALUE, 0, 0, 0};
+        for (int along = 0; along < 3; along++) {
+            float[] low = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
+            float[] high = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+            for (int i = 0; i < all.length; i += SIDES) {
+                int k = (int) all[i];
+                float[] from = new float[3];
+                float[] to = new float[3];
+                from[k] = to[k] = all[i + 1];
+                from[(k + 1) % 3] = all[i + 2];
+                to[(k + 1) % 3] = all[i + 3];
+                from[(k + 2) % 3] = all[i + 4];
+                to[(k + 2) % 3] = all[i + 5];
+                if (from[along] < at[along] + 0.7f && to[along] > at[along] - 0.7f) {
+                    for (int a = 0; a < 3; a++) {
+                        low[a] = Math.min(low[a], from[a]);
+                        high[a] = Math.max(high[a], to[a]);
+                    }
+                }
+            }
+            int a = (along + 1) % 3;
+            int b = (along + 2) % 3;
+            float wide = Math.max(high[a] - low[a], high[b] - low[b]) / 2;
+            float da = at[a] - (high[a] + low[a]) / 2;
+            float db = at[b] - (high[b] + low[b]) / 2;
+            float n = (float) Math.hypot(da, db);
+            if (wide > 0 && wide < out[0] && n > 1e-3f) {
+                out[0] = wide;
+                out[1 + along] = 0;
+                out[1 + a] = da / n;
+                out[1 + b] = db / n;
+            }
+        }
+        return out;
     }
 
     /** Half how thick a piece is where it hangs on the next, across the way it is long: 1 for up and down, 2 for before and behind. */
@@ -65,7 +114,7 @@ public final class Touch {
         float low = Float.MAX_VALUE;
         float high = -Float.MAX_VALUE;
         int across = along == 1 ? 2 : 1;
-        for (int i = 0; i < all.length; i += 6) {
+        for (int i = 0; i < all.length; i += SIDES) {
             int k = (int) all[i];
             float[] from = new float[3];
             float[] to = new float[3];
@@ -80,6 +129,40 @@ public final class Touch {
             }
         }
         return high < low ? 1.5f : Math.max(0.8f, (high - low) / 2);
+    }
+
+    /**
+     * What is missing between a piece of a figure and somebody who stands there: which way it would have to go to touch them, nothing if it does.
+     *
+     * @param a    how the piece stands, and {@code x}, {@code y}, {@code z} the feet of who it goes for, in the same space
+     * @param wide how far from their middle they begin, and {@code tall} how high they are
+     */
+    public static float[] missing(Figure f, Affine a, int joint, double x, double y, double z, double wide, double tall) {
+        float[] p = f.pivot(joint);
+        float[] all = faces(f)[joint];
+        float[] best = new float[3];
+        double least = Double.MAX_VALUE;
+        for (int i = 0; i < all.length; i += SIDES) {
+            int k = (int) all[i];
+            float[] q = new float[3];
+            q[k] = all[i + 1] - p[k];
+            q[(k + 1) % 3] = (all[i + 2] + all[i + 3]) / 2 - p[(k + 1) % 3];
+            q[(k + 2) % 3] = (all[i + 4] + all[i + 5]) / 2 - p[(k + 2) % 3];
+            double dx = x - (a.x + a.ax * q[0] + a.bx * q[1] + a.cx * q[2]);
+            double dy = y - (a.y + a.ay * q[0] + a.by * q[1] + a.cy * q[2]);
+            double dz = z - (a.z + a.az * q[0] + a.bz * q[1] + a.cz * q[2]);
+            double far = Math.hypot(dx, dz);
+            double level = Math.max(0, far - wide);
+            double up = dy > 0 ? dy : Math.min(0, dy + tall);
+            double miss = level * level + up * up;
+            if (miss < least) {
+                least = miss;
+                best[0] = (float) (dx / Math.max(1e-6, far) * level);
+                best[1] = (float) up;
+                best[2] = (float) (dz / Math.max(1e-6, far) * level);
+            }
+        }
+        return best;
     }
 
     private static synchronized float[][] faces(Figure f) {
@@ -101,14 +184,14 @@ public final class Touch {
                     }
                 }
                 int axis = high[0] - low[0] < 1e-4f ? 0 : high[1] - low[1] < 1e-4f ? 1 : 2;
-                if (count[j] + 6 > out[j].length) {
-                    out[j] = Arrays.copyOf(out[j], Math.max(96, out[j].length * 2));
+                if (count[j] + SIDES > out[j].length) {
+                    out[j] = Arrays.copyOf(out[j], Math.max(112, out[j].length * 2));
                 }
                 int b = (axis + 1) % 3;
                 int d = (axis + 2) % 3;
-                float[] put = {axis, low[axis], low[b], high[b], low[d], high[d]};
-                System.arraycopy(put, 0, out[j], count[j], 6);
-                count[j] += 6;
+                float[] put = {axis, low[axis], low[b], high[b], low[d], high[d], v[q + 1] & 255};
+                System.arraycopy(put, 0, out[j], count[j], SIDES);
+                count[j] += SIDES;
             }
             for (int j = 0; j < out.length; j++) {
                 out[j] = Arrays.copyOf(out[j], count[j]);

@@ -12,6 +12,9 @@ public final class Loose extends Body {
     boolean rests;
     /** Whether it was seen to be clear of the ground since something near it changed. */
     boolean checked;
+    /** It flew there and sticks, its point in what it met: how steeply down it points, in radians. */
+    public boolean sticks;
+    public float pitch;
     /** The world's age when it was put there. */
     public final double since;
 
@@ -25,6 +28,14 @@ public final class Loose extends Body {
     /** Whether it has come to lie still. */
     public boolean rests() {
         return rests;
+    }
+
+    /** It stays where it is, as it flew. */
+    public void stick(float yaw, float pitch) {
+        this.yaw = yaw;
+        this.pitch = pitch;
+        sticks = rests = checked = true;
+        vx = vy = vz = 0;
     }
 
     /** Something came up under it: it lies on that now. */

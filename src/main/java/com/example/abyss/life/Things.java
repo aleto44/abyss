@@ -143,6 +143,25 @@ public final class Things {
     }
 
     /** The shape of a kind. Whoever asks first makes it, a few milliseconds' work, and nobody waits for anybody else's. */
+    /** A stone picked up from the ground to be thrown: there is always one, and nobody carries it about. */
+    public static final com.example.abyss.item.Item PEBBLE = new com.example.abyss.item.Item(Kind.STONE);
+    private static Thing pebble;
+
+    /** How that very thing looks. */
+    public static synchronized Thing of(com.example.abyss.item.Item i) {
+        if (i != PEBBLE) {
+            return of(i.kind());
+        }
+        if (pebble == null) {
+            Sculpt s = new Sculpt();
+            s.joint(0, 1, 1);
+            s.put(ball(0, 1, 1.2f, 2.1f), 0x7d7a74);
+            s.put(ball(0.8f, 1.5f, 0.2f, 1.5f), 0x8b8880);
+            pebble = done(s, Grip.HAFT, false);
+        }
+        return pebble;
+    }
+
     public static Thing of(Kind k) {
         Thing t = MADE.get(k.ordinal());
         if (t == null) {
@@ -450,10 +469,13 @@ public final class Things {
                 yield done(s, Grip.HAFT, false);
             }
             case ARROW -> {
-                s.joint(0, 0.7f, 0);
-                s.put(rod(0, 0.7f, -9, 0, 0.7f, 8, 0.45f), Look.WOOD);
-                s.put(box(-1.1f, 0.4f, -9, 1.1f, 1, -5.5f), Look.WHITE);
-                s.put(box(-0.4f, 0.2f, 8, 0.4f, 1.3f, 10.5f), STEEL);
+                // One cube thick, so it has to lie where there is one.
+                s.joint(0.33f, 1, 0);
+                s.put(box(0, 0.7f, -9, 0.65f, 1.3f, 8), Look.WOOD);
+                s.put(box(0, 0, -9, 0.65f, 1.9f, -5.5f), Look.WHITE);
+                s.put(box(-0.6f, 0.7f, -9, 1.3f, 1.3f, -5.5f), Look.WHITE);
+                s.put(box(-0.6f, 0.7f, 8, 1.3f, 1.3f, 9.3f), STEEL);
+                s.put(box(0, 0.7f, 9.3f, 0.65f, 1.3f, 10.6f), STEEL);
                 yield done(s, Grip.HAFT, false);
             }
             case SWORD -> {

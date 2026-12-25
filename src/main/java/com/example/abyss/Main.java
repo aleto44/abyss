@@ -45,7 +45,8 @@ import java.util.List;
  *       {@code --only=word,...} keeps the standard views whose names contain one of the words.</li>
  *   <li>{@code --clip=NAME [--clips-dir=DIR]}: records a scripted clip of play, every frame a
  *       picture in DIR/NAME (default build/clips), in a hidden window, and exits; see
- *       {@code core/ClipRecorder}. {@code --size} sets the picture size.</li>
+ *       {@code core/ClipRecorder}. {@code --size} sets the picture size; {@code --near} leaves out all that is far off, which starts
+ *       in a few seconds and does for looking at how somebody moves.</li>
  *   <li>{@code --hour=H}: it is always this hour, 0 to 24, with a full moon at night; with -1 time goes on in a timing as well. Without it pictures, clips and timings are of a late
  *       afternoon. A view's name may have its own: {@code crater@22}, or {@code crater@22n} for a night without a moon.</li>
  * </ul>
@@ -84,6 +85,7 @@ public final class Main {
         List<String[]> views = null;
         List<String> only = null;
         String clip = null;
+        boolean near = false;
         String worldName = null;
         double hour = Double.NaN;
         Party party = Party.ALONE;
@@ -134,6 +136,8 @@ public final class Main {
                 home = Path.of(arg.substring("--home=".length()));
             } else if (arg.startsWith("--clip=")) {
                 clip = arg.substring("--clip=".length());
+            } else if (arg.equals("--near")) {
+                near = true;
             } else if (arg.startsWith("--clips-dir=")) {
                 clipDir = Path.of(arg.substring("--clips-dir=".length()));
             } else if (arg.startsWith("--hour=")) {
@@ -177,7 +181,7 @@ public final class Main {
         if (clip != null) {
             config.setInitialVisible(false);
             config.setResizable(false);
-            new Lwjgl3Application(AbyssGame.forClip(clip, clipDir).atHour(hour), config);
+            new Lwjgl3Application(AbyssGame.forClip(clip, clipDir, near).atHour(hour), config);
             return;
         }
         if (flythrough != null) {

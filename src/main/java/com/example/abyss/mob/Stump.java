@@ -1,5 +1,8 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Cut;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
@@ -184,9 +187,9 @@ final class Stump extends Mob {
             }
             case BITES -> {
                 gapes = Math.max(0, gapes - dt * 9);
-                if (!met && prey != null && prey.there() && away(prey) < 1.75 && Math.cos(Math.atan2(prey.z() - z, prey.x() - x) - yaw) > 0.4) {
+                if (!met && prey != null && prey.there() && away(prey) < 4 && gets(prey, BITE, 0.7) && Math.cos(Math.atan2(prey.z() - z, prey.x() - x) - yaw) > 0.4) {
                     met = true;
-                    pit.hit(this, prey, 1.1f, true, 5, "That wasn't a stump.");
+                    pit.hit(this, prey, BITE);
                 }
                 if (left <= 0) {
                     cools = 1.5f;
@@ -274,12 +277,8 @@ final class Stump extends Mob {
 
     @Override
     void struck(Quarry by, float harm) {
-        if (shut > 0.8f && does == Does.STANDS) {
-            // It hadn't thought that anybody could tell: that one went in.
-            hurt += harm;
-            if (by != null) {
-                by.meets(Creature.STUMP, true);
-            }
+        if (shut > 0.8f && does == Does.STANDS && by != null) {
+            by.meets(Creature.STUMP, true);
         }
         shut = Math.min(shut, 0.5f);
         if (lit || hurt > tough() * 0.6f) {
@@ -311,7 +310,7 @@ final class Stump extends Mob {
     }
 
     @Override
-    void dies(Quarry by) {
+    public void dies(Quarry by) {
         shut = 0.3f;
     }
 
@@ -400,5 +399,68 @@ final class Stump extends Mob {
     @Override
     float[] eyes(Rig r) {
         return null; // they shine by themselves, and only when it is open
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    private static final Attack BITE = new Attack("bite", Cut.Way.POINT, true, Bodies.STUMP_JAW, 1.1f, true, 5, Attack.Stopped.TURNED, true, "That wasn't a stump.");
+
+    /** Bark, but for what it keeps between it: a head, and legs like a bird's. */
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return part(s.joint()) == TRUNK || s.joint() >= Bodies.WING && s.joint() < Bodies.STUMP_LEG ? Hide.HORN : Hide.FLESH;
+    }
+
+    @Override
+    public int part(int joint) {
+        return joint == Bodies.STUMP_HEAD || joint == Bodies.STUMP_JAW ? HEAD : joint >= Bodies.STUMP_LEG ? LEGS + (joint - Bodies.STUMP_LEG) / 2
+                : joint >= Bodies.WING ? WINGS + joint - Bodies.WING : TRUNK;
+    }
+
+    @Override
+    public int[] hangs(int joint) {
+        int part = part(joint);
+        return part == TRUNK ? null : part == HEAD ? new int[]{Bodies.STUMP_HEAD, Bodies.STUMP_JAW} : part >= WINGS ? new int[]{joint}
+                : holds(joint) == 0 ? new int[]{joint, joint + 1} : new int[]{joint};
+    }
+
+    @Override
+    public int holds(int joint) {
+        return joint == Bodies.STUMP_JAW ? Bodies.STUMP_HEAD : joint > Bodies.STUMP_LEG && (joint - Bodies.STUMP_LEG) % 2 == 1 ? joint - 1 : 0;
+    }
+
+    @Override
+    public void thrown(int part, float left, float ahead, float how) {
+        rocked(left, ahead, how);
+    }
+
+    @Override
+    public void reels() {
+        gapes = 0.25f + 0.2f * (float) Math.sin(t * 6);
+        rocked((float) Math.sin(t * 5), 0.2f, 0.05f);
+    }
+
+    @Override
+    public float lame() {
+        return limps(2, 0.5f);
+    }
+
+    /** With one leg it stands, and is a stump. It has no choice. */
+    @Override
+    public void maimed(Quarry by) {
+        prey = null;
+        does = flesh.level(LEGS) > 2 || flesh.level(LEGS + 1) > 2 ? Does.STANDS : Does.OFF;
+        left = 9;
+        stuckFor = 0;
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return shut < 0.8f || does != Does.STANDS || prey == q; // else it hadn't thought that anybody could tell
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of(BITE);
     }
 }

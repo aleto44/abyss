@@ -8,6 +8,7 @@ import com.example.abyss.life.Cut;
 import com.example.abyss.life.Figure;
 import com.example.abyss.life.Flesh;
 import com.example.abyss.life.Footing;
+import com.example.abyss.life.Hide;
 import com.example.abyss.life.Stage;
 import com.example.abyss.life.Touch;
 import com.example.abyss.sound.Sound;
@@ -19,7 +20,7 @@ import java.util.Random;
  * Something that lives in the upper layers: where it is, how it gets about on the blocks as they are, how it is hurt and falls. What it wants is with each
  * kind of them. All of them live in ticks; nothing here knows of "the player", only of whoever is near ({@link Quarry}).
  */
-abstract class Mob {
+abstract class Mob implements Hurtable {
 
     /** How fast things fall, in blocks per second squared, as for bodies. */
     private static final double GRAVITY = 22;
@@ -63,6 +64,8 @@ abstract class Mob {
     /** What it was hurt so far, in the measure of {@link com.example.abyss.item.Numbers#harm}. */
     float hurt;
     float flinch;
+    /** Ticks it stands as it stood when something hit it. */
+    private int holds;
     boolean dead;
     double diedAt;
     /** How far it has gone over on its side, dead, 0 to 1. */
@@ -143,10 +146,6 @@ abstract class Mob {
     void struck(Quarry by, float harm) {
     }
 
-    /** It dies. */
-    void dies(Quarry by) {
-    }
-
     /** What can be taken from it, dead. */
     List<Item> leaves() {
         return List.of();
@@ -218,7 +217,12 @@ abstract class Mob {
         wasY = y;
         wasZ = z;
         wasYaw = yaw;
+        if (holds > 0) {
+            holds--; // what hit it is still on it
+            return;
+        }
         flinch = Math.max(0, flinch - dt);
+        settles(dt);
         opens -= dt;
         if (opens <= 0) {
             opens = 0.6f + random.nextFloat() * 0.3f;
@@ -242,6 +246,11 @@ abstract class Mob {
             moves(dt);
         }
         follows(dt);
+        if (flesh != null) {
+            for (Item i : flesh.sheds(dt, !dead)) {
+                pit.keeper.drop(i, x, y + tall() * 0.5, z, 0, 0.5f, 0);
+            }
+        }
     }
 
     /** After it has moved. */
@@ -577,7 +586,10 @@ abstract class Mob {
             return;
         }
         bone = null;
-        dazed = seconds;
+        dazed = Math.max(dazed, seconds);
+        if (px == 0 && py == 0 && pz == 0) {
+            return; // it stays where it is, and sways
+        }
         float k = 1 / Math.max(0.8f, (float) Math.sqrt(weight()));
         leap(px * k, py * k, pz * k);
     }
@@ -587,83 +599,98 @@ abstract class Mob {
         return !wings;
     }
 
-    /** How it looks while it can't find its feet. */
-    void reels() {
-    }
-
     /** What blades have done to it, or null. */
     Flesh flesh;
 
-    /** The parts a blow tells apart: the first leg is {@code LEGS}, and the others come after it. */
-    static final int HEAD = 0, TRUNK = 1, TAIL = 2, LEGS = 3;
-
-    /** Which part of it a joint is. */
-    int part(int joint) {
-        return TRUNK;
+    /** Whether it is of that colour where a blow meets it: horns are told from a head by that. */
+    final boolean looks(Touch.Spot s, int colour) {
+        return s.colour() >= 0 && (coat()[s.colour()] & 0xFFFFFF) == colour;
     }
 
-    /** What comes off with a joint, itself first; or null for what doesn't come off. */
-    int[] hangs(int joint) {
-        return null;
+    /** How far it is rocked over to its left and forward by a blow, and how fast that goes: for whatever has no body of its own that gives ({@link Beast}). */
+    private float rocks;
+    private float rocking;
+    private float nods;
+    private float nodding;
+
+    final void rocked(float left, float ahead, float how) {
+        rocking += 5 * left * Math.min(2, how);
+        nodding += 5 * ahead * Math.min(2, how);
     }
 
-    /** Whether that is only something it wears: there is nothing in it to bleed, and little to hurt. */
-    boolean worn(Touch.Spot s) {
-        return false;
+    private void settles(float dt) {
+        rocking += (-rocks * 120 - rocking * 9) * dt;
+        rocks += rocking * dt;
+        nodding += (-nods * 120 - nodding * 9) * dt;
+        nods += nodding * dt;
     }
 
-    /** Whether it is shell or the like where a blow meets it: that throws a blade back. */
-    boolean hard(Touch.Spot s) {
-        return false;
+    /** How fast something on so many legs still gets on, each that is of no use leaving so much of that. */
+    final float limps(int legs, float each) {
+        float k = 1;
+        for (int i = 0; flesh != null && i < legs; i++) {
+            int level = flesh.level(LEGS + i);
+            k *= level == 0 ? 1 : level == 1 ? (1 + each) / 2 : each;
+        }
+        return k;
     }
 
-    /** Which joint one hangs on. */
-    int holds(int joint) {
-        return 0;
+    /** What it was doing is stopped short, by something it ran onto. */
+    void halted(Quarry by) {
+        vx = vz = 0;
     }
 
-    /** How fast it still gets on, of how fast it would. */
-    float lame() {
-        return 1;
+    /** Whether that is the lower end of a limb. */
+    private boolean lower(int joint) {
+        return part(joint) >= LEGS && holds(joint) != 0;
     }
 
-    /** It lost a limb, and lives. */
-    void maimed(Quarry by) {
+    /** What hangs on a lower piece and goes along when that is broken. */
+    private int[] along(int joint) {
+        int[] all = hangs(joint);
+        return all == null ? new int[]{joint} : all;
     }
 
-    /** A blow throws the part it met: to its left and ahead, and how hard. */
-    void thrown(int part, float left, float ahead, float how) {
+    /** Puts on a pose what blows have done to it: what is broken hangs loose, and what is gone is gone. */
+    final void harmed(Rig r) {
+        if (flesh != null) {
+            flesh.bends(r.at, this::along);
+            flesh.hide(r.at);
+        }
     }
 
     /** Where a line meets it, as it stands now. */
     final Touch.Spot touch(double ex, double ey, double ez, float dx, float dy, float dz, float far) {
         Rig r = pose(ex, ey, ez, 1);
-        if (flesh != null) {
-            flesh.hide(r.at);
-        }
+        harmed(r);
         return Touch.of(r.figure, r.at, r.at.length, 0, 0, 0, dx, dy, dz, far);
     }
 
-    /** A blade meets it, and does to it what it would there. */
+    /** A blow meets it, and does to it what it would there: by the weapon, by what it is made of at that spot, and by how hard it was. */
     final void cut(Cut c, Quarry by) {
         int joint = c.spot.joint();
         int part = part(joint);
         boolean limb = part >= TAIL;
         float fresh = dead ? com.example.abyss.life.Folk.fresh(pit.age - diedAt) : 1;
-        boolean shell = hard(c.spot);
-        c.glanced = shell && c.way.bounces();
-        boolean worn = worn(c.spot);
-        float harm = com.example.abyss.item.Numbers.harm(c.with) * c.harder() * (part == HEAD ? 1.5f : limb ? 0.45f : c.stab ? 1.2f : 1) * (shell ? c.way.through() : worn ? 0.35f : 1);
-        if (limb) {
-            harm = Math.min(harm, Math.max(0, tough() - hurt - 1)); // nothing dies of a leg
-        }
         if (flesh == null) {
             flesh = new Flesh();
         }
+        Hide hide = hide(c.spot);
+        if (hide == Hide.SHELL && flesh.open(c.spot)) {
+            hide = Hide.FLESH; // broken open: there it is as soft as anybody
+        }
+        c.unseen = !dead && by != null && hurt == 0 && !pit.still && !knows(by);
+        Hide.Answer answer = c.meets(hide);
+        boolean worn = hide == Hide.CLOTH;
+        float harm = com.example.abyss.item.Numbers.harm(c.with) * c.harder() * (part == HEAD ? 1.5f : limb ? 0.45f : c.stab ? 1.2f : 1) * answer.felt();
+        if (limb) {
+            harm = Math.min(harm, Math.max(0, tough() - hurt - 1)); // nothing dies of a leg
+        }
         Rig r = pose(c.x, c.y, c.z, 1);
+        harmed(r);
         int had = flesh.level(part);
         int[] pieces = c.glanced ? null : hangs(joint);
-        boolean thin = part == TAIL || part >= LEGS && holds(joint) != 0;
+        boolean thin = part == TAIL || lower(joint);
         boolean big = weight() >= 3; // that takes one more
         boolean off = pieces != null && !flesh.gone(joint)
                 && (part == HEAD && !dead ? c.heavy && hurt + harm >= tough() && c.severs(1, true, false) : c.severs(big ? had - 1 : had, thin && !big, dead && !(big && had == 0)));
@@ -681,14 +708,27 @@ abstract class Mob {
             flesh.sever(pieces, holds(pieces[0]), r.figure.pivot(pieces[0]).clone(), wide, along ? new float[]{0, 0, part == TAIL ? -s : s} : new float[]{0, s, 0}, false, fresh);
             flesh.level(part, 3);
             c.severed = true;
-        } else if (!c.glanced && !worn) {
-            if (c.way.opens()) {
-                flesh.mark(c, r.at[joint], c.force <= 0.7f, fresh);
+        } else {
+            Hide.Trace left = flesh.mark(c, r.at[joint], fresh, c.spot.colour() < 0 ? 0x808080 : coat()[c.spot.colour()], Touch.lies(r.figure, c.spot));
+            if (left == Hide.Trace.OPEN) {
+                c.glanced = false; // it gave way
+                pit.bits.burst(c.x, c.y, c.z, crumbs(), 9, 2.2f, random);
             }
-            flesh.level(part, limb || dead ? Math.min(2, had + (c.heavy ? 2 : 1)) : 1);
+            if (!worn) {
+                flesh.level(part, limb || dead ? big && !dead ? Math.min(c.worsens(had), had + 1) : c.worsens(had) : answer.felt() > 0.35f ? 1 : 0);
+                if (c.broke && part >= LEGS && flesh.level(part) == 2) {
+                    int low = lower(joint) ? joint : hangs(joint) != null && hangs(joint).length > 1 ? hangs(joint)[1] : joint;
+                    flesh.breaks(low, (joint % 2 == 0 ? 1 : -1) * 0.55f);
+                }
+            }
         }
-        int many = c.glanced || worn || !c.way.opens() ? 0 : Math.round((c.heavy ? 12 : 6) * fresh);
+        int many = c.opens() && !worn ? Math.round((c.heavy ? 12 : 6) * fresh * (c.stab ? 0.6f : 1)) : 0;
         c.strewn.drips(c.x, c.y, c.z, c.stab ? -c.lx : c.mx * 0.8f - c.lx * 0.4f, c.stab ? 0.2f : c.my * 0.8f + 0.1f, c.stab ? -c.lz : c.mz * 0.8f - c.lz * 0.4f, many, 2.6f);
+        if (c.stays(hide)) {
+            flesh.sticks(c.thrown, c.spot, r.at[joint], c.lx, c.ly, c.lz);
+            c.stuck = true;
+        }
+        holds = c.flew ? 0 : com.example.abyss.life.Swing.HOLDS;
         if (dead) {
             return;
         }
@@ -697,14 +737,66 @@ abstract class Mob {
         double sin = Math.sin(yaw);
         float ahead = (float) (push[0] * cos + push[1] * sin);
         float left = (float) (push[0] * sin - push[1] * cos);
-        thrown(part, left, ahead, c.harder() / (float) Math.sqrt(Math.max(0.6f, weight())));
+        // Weight throws what an edge only cuts.
+        float throws_ = c.way == Cut.Way.WEIGHT ? 1.5f : c.way == Cut.Way.BLUNT ? 1.15f : 1;
+        thrown(part, left, ahead, throws_ * c.force * (c.heavy ? 1.9f : 1) / (float) Math.sqrt(Math.max(0.6f, weight())));
         if (hurt + harm >= tough()) {
             side = left > 0 ? -1 : 1; // over, the way the blow went
         }
         hurt(harm, push[0], push[1], by);
         c.killed = dead;
-        if (c.severed && !dead) {
+        if (dead) {
+            return;
+        }
+        if (c.severed || flesh.level(part) == 2 && had < 2 && limb) {
             maimed(by);
+        }
+        // A blow on the head, or so heavy a one that it goes over.
+        if (part == HEAD && c.heavy && c.way.breaks() && answer.felt() > 0.3f) {
+            dazes(1.6f / (float) Math.sqrt(Math.max(0.6f, weight())), 0, 0, 0);
+        } else if (c.fells(part >= LEGS, weight())) {
+            c.felled = true;
+            dazes(1.1f, push[0] * 2.5f, 1.6f, push[1] * 2.5f);
+        }
+    }
+
+    /**
+     * Whether what it attacks with has got to somebody, or to the point they hold out: it hurts when it is seen to touch, and not from a step away.
+     *
+     * @param sure so near it is on them in any case, whatever it does with its head
+     */
+    final boolean gets(Quarry q, Attack a, double sure) {
+        if (away(q) < sure) {
+            return true;
+        }
+        Rig r = pose(0, 0, 0, 1);
+        float[] miss = com.example.abyss.life.Touch.missing(r.figure, r.at[a.joint()], a.joint(), q.x(), q.y(), q.z(), 0.2, 1.8);
+        // A point that is held out is met first, and goes in a hand's breadth before it is felt.
+        float[] p = r.figure.pivot(a.joint());
+        float[] mouth = r.where(a.joint(), p[0], p[1], p[2]);
+        double point = q.braces(a, mouth[0], mouth[2]);
+        return point > 0 && Math.hypot(miss[0], miss[2]) + 0.2 < point - 0.15 || miss[0] * miss[0] + miss[1] * miss[1] + miss[2] * miss[2] < 0.15 * 0.15;
+    }
+
+    /** Its own attack met a weapon: what it did it with is thrown back and takes some of that, and it has to gather itself. */
+    void turned(Attack a, double fromX, double fromZ, Cut c, Quarry by) {
+        double dx = x - fromX;
+        double dz = z - fromZ;
+        double d = Math.max(1e-3, Math.hypot(dx, dz));
+        double cos = Math.cos(yaw);
+        double sin = Math.sin(yaw);
+        thrown(part(a.joint()), (float) (dx / d * sin - dz / d * cos), (float) (dx / d * cos + dz / d * sin), 1.4f / (float) Math.sqrt(Math.max(0.6f, weight())));
+        if (Math.hypot(vx, vz) > 3) {
+            // What came flying goes back the way it came.
+            dx = -vx;
+            dz = -vz;
+            vx *= -0.25;
+            vz *= -0.25;
+        }
+        pushed(dx, dz, 5);
+        flinch = 0.4f;
+        if (c != null) {
+            cut(c, by);
         }
     }
 
@@ -722,6 +814,9 @@ abstract class Mob {
             stuckFor = 0;
         }
     }
+
+    /** Whatever has teeth uses them on whoever reaches in between. */
+    static final Attack QUARREL = new Attack("quarrel", Cut.Way.POINT, false, Bodies.HEAD, 0.5f, false, 3, Attack.Stopped.TURNED, false, "You came between them.");
 
     private void quarrels(float dt) {
         bites -= dt;
@@ -746,7 +841,8 @@ abstract class Mob {
             // Whoever reaches in between is bitten as well.
             bites = 1.4f;
             face(q.x(), q.z(), 1, 9);
-            pit.hit(this, q, 0.5f, false, 3, "You came between them.");
+            pushed(q.x() - x, q.z() - z, (float) (Math.max(0, away(q) - 0.6 - wide()) * 6 * weight()));
+            pit.hit(this, q, QUARREL);
         } else if (other != null) {
             gnaws(false);
             face(other.x, other.z, dt, 6);
@@ -856,9 +952,7 @@ abstract class Mob {
             return;
         }
         Rig r = pose(cx, cy, cz, alpha);
-        if (flesh != null) {
-            flesh.hide(r.at);
-        }
+        harmed(r);
         stage.add(r.figure, coat(), lod, r.at, open, px, py, pz, reach());
         if (flesh != null) {
             flesh.show(stage, r.figure, r.at, lod, open, px, py, pz);
@@ -881,7 +975,7 @@ abstract class Mob {
             float o = over * over * (3 - 2 * over);
             at.roll(o * 1.45f * side).move(side * half * o * 0.4f, -half * 0.35f * o, 0); // it lies on the ground, not in it
         }
-        return at;
+        return at.roll(-rocks).pitch(nods);
     }
 
     int side() {

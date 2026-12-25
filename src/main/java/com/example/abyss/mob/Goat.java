@@ -1,5 +1,8 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Cut;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
@@ -154,8 +157,8 @@ final class Goat extends Beast {
             case BUTT -> {
                 wantsDown = 0.8f;
                 go(butX, butZ, 7.5f);
-                if (from != null && from.there() && away(from) < 1.15 + wide()) {
-                    pit.hit(this, from, 0.45f, false, 4.5f, "A cornered goat finished you.");
+                if (from != null && from.there() && away(from) < 1.15 + wide() && gets(from, BUTT, 0.6 + wide())) {
+                    pit.hit(this, from, BUTT);
                     left = 0;
                 }
                 if (left <= 0) {
@@ -350,5 +353,34 @@ final class Goat extends Beast {
         float[] a = r.where(Bodies.HEAD, 3.6f, 42.8f, 21.4f);
         float[] b = r.where(Bodies.HEAD, -3.6f, 42.8f, 21.4f);
         return new float[]{a[0], a[1], a[2], b[0], b[1], b[2]};
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    private static final Attack BUTT = new Attack("butt", Cut.Way.WEIGHT, false, Bodies.HEAD, 0.45f, false, 4.5f, Attack.Stopped.SLOWED, false, "A cornered goat finished you.");
+
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return looks(s, Bodies.HORN) ? Hide.HORN : Hide.FUR;
+    }
+
+    @Override
+    public void maimed(Quarry by) {
+        does = Does.GRAZE; // no more butting
+        flee(by == null ? x : by.x(), by == null ? z : by.z(), by);
+    }
+
+    @Override
+    public void dies(Quarry by) {
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return does != Does.GRAZE && does != Does.WALK && does != Does.REST;
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of(BUTT);
     }
 }

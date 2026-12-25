@@ -33,6 +33,11 @@ public final class Puppet {
     private String key = "";
     private CompletableFuture<Outfit.Body> next;
 
+    /** Where a hand of a blow is as they see it themselves: to the left, up and ahead of their eyes. */
+    private static float[] before(int at, float offYaw, float offPitch) {
+        return new float[]{-0.07f + (BLADE[at] + 4) * 0.033f - 0.55f * offYaw, -0.2f + (BLADE[at + 1] - 40) * 0.0235f + 0.5f * offPitch, 0.3f + 0.024f * BLADE[at + 2]};
+    }
+
     /** From now on they look like this; the old look stays until the new one is made. */
     public void wear(Outfit o) {
         if (next != null && next.isDone()) {
@@ -63,7 +68,7 @@ public final class Puppet {
 
     /** What whoever was put on the stage last had in their hand, as a line in the world, seen from a place in it; or null. */
     static double[] steel(Item hand, double x, double y, double z) {
-        return hand == null || !Steel.is(hand.kind()) ? null : Steel.drawn(HELD, Things.of(hand.kind()), x, y, z);
+        return hand == null || !Steel.is(hand.kind()) ? null : Steel.drawn(HELD, Things.of(hand), x, y, z);
     }
 
     /** How the joints were of whoever was put on the stage last. */
@@ -72,18 +77,25 @@ public final class Puppet {
     }
 
     static void put(Stage stage, Look look, Figure figure, int[] colours, Stance s, Item hand, List<Item> hooks, int lod, float x, float y, float z, float open) {
-        s.hand = hand == null ? null : hand.kind();
+        s.hand = hand == null || hand == Things.PEBBLE ? null : hand.kind();
         ACTOR.free(look, x, y, z, s);
-        if (s.flesh != null) {
-            s.flesh.hide(ACTOR.at);
+        Things.Thing t = hand == null ? null : Things.of(hand);
+        boolean swings = s.swing != null && s.swing.on();
+        boolean bow = s.draws >= 0 && hand != null && hand.kind() == Kind.BOW;
+        Affine a = ONE[0];
+        if (swings || bow) {
+            FACING.stand(0, 0, 0, s.yaw, 1).pitch(-s.aims);
         }
-        stage.add(figure, colours, lod, ACTOR.at, open, x, y + 0.9f, z, 1.8f);
-        if (s.flesh != null) {
-            s.flesh.show(stage, figure, ACTOR.at, lod, open, x, y + 0.9f, z);
+        if (swings) {
+            s.swing.pose(s.alpha, BLADE);
         }
-        if (hand != null) {
-            Things.Thing t = Things.of(hand.kind());
-            Affine a = ONE[0];
+        if (bow) {
+            ACTOR.hand(look, a, true);
+            Wield.aims(a, a.x, a.y, a.z, FACING, Look.UNIT * look.tall, 0.22f);
+            float back = Wield.nock(s.draws) * Look.UNIT * look.tall;
+            ACTOR.grips(look, false, a.x - FACING.cx * back, a.y - FACING.cy * back, a.z - FACING.cz * back, 1);
+        } else if (hand != null) {
+            boolean left = swings ? s.swing.leftly() : s.leftly;
             switch (t.grip()) {
                 case ARMS -> {
                     Look.Held h = Things.held(hand.kind());
@@ -93,28 +105,50 @@ public final class Puppet {
                     }
                 }
                 case HAFT -> {
-                    fist(ACTOR.hand(look, a, false), t);
-                    if (s.swing != null && s.swing.on()) {
-                        s.swing.pose(s.alpha, BLADE);
-                        FACING.stand(0, 0, 0, s.yaw, 1).pitch(-s.aims);
-                        blade(a, FACING, 1);
+                    ACTOR.hand(look, a, left);
+                    if (swings && s.swing.with().grip.both() && !s.leftHeld && !s.rightHeld && !s.leftly && !s.swing.shoves() && !s.swing.pitches()) {
+                        both(look, a, s.swing.with().grip.other(), left);
                     }
+                    Wield.turn(a, t, hand.kind(), swings ? BLADE : null, FACING);
                 }
                 default -> {
-                    ACTOR.hand(look, a, false);
+                    ACTOR.hand(look, a, left);
                     a.stand(a.x, a.y, a.z, s.yaw, Look.UNIT * look.tall);
                     if (t.grip() == Things.Grip.PALM) {
                         a.move(0, 1.4f, 1);
                     }
                 }
             }
+        }
+        Folk.harmed(s.flesh, ACTOR.at);
+        stage.add(figure, colours, lod, ACTOR.at, open, x, y + 0.9f, z, 1.8f);
+        if (hand != null) {
             HELD.set(a);
-            stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f + t.reach());
+            if (bow) {
+                Wield.bow(stage, HELD, s.draws, true, lod, open, x, y + 1, z);
+            } else if (hand.kind() == Kind.FLAIL && swings) {
+                Wield.flail(stage, HELD, t, s.swing.trails(s.alpha), BLADE[Swing.SHARE], lod, open, x, y + 1, z);
+            } else {
+                stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f + t.reach());
+            }
             if (lod == 0) {
-                Flames.of(stage, hand.kind(), a, t, 11);
+                Flames.of(stage, hand.kind(), HELD, t, 11);
             }
         }
+        if (s.flesh != null) {
+            s.flesh.show(stage, figure, ACTOR.at, lod, open, x, y + 0.9f, z); // it uses ONE of its own
+        }
         hang(stage, ACTOR, look, hooks, s.step, s.pace, lod, x, y, z, open);
+    }
+
+    /** The other hand takes hold of what is swung: where it belongs, or nearer to the first one if their arm is too short for that. */
+    private static void both(Look look, Affine fist, float other, boolean left) {
+        for (float k = 1; k > 0.3f; k -= 0.15f) {
+            float[] p = Wield.other(fist, BLADE, FACING, other * k);
+            if (ACTOR.grips(look, !left, p[0], p[1], p[2], BLADE[Swing.SHARE]) < 0.6f) {
+                return;
+            }
+        }
     }
 
     /** What hangs on somebody: at their hips, and what is long across their back; outside whatever they wear. */
@@ -151,49 +185,6 @@ public final class Puppet {
     private static final float[] BLADE = new float[Swing.SIZE];
     private static final Affine FACING = new Affine();
 
-    /** Turns a blade from how it lies in the hand to where its swing has it. {@code facing}: which way the body that swings it looks. */
-    private static void blade(Affine a, Affine facing, float share) {
-        float k = BLADE[Swing.SHARE] * share;
-        float scale = (float) Math.sqrt(a.bx * a.bx + a.by * a.by + a.bz * a.bz);
-        float[] z = {a.cx / scale, a.cy / scale, a.cz / scale};
-        float[] y = {a.bx / scale, a.by / scale, a.bz / scale};
-        toward(z, facing, Swing.BLADE, k);
-        toward(y, facing, Swing.SPINE, k);
-        float dot = z[0] * y[0] + z[1] * y[1] + z[2] * y[2];
-        for (int i = 0; i < 3; i++) {
-            y[i] -= dot * z[i];
-        }
-        float n = (float) Math.sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]);
-        if (n < 1e-3f) {
-            return;
-        }
-        for (int i = 0; i < 3; i++) {
-            y[i] /= n;
-        }
-        a.ax = (y[1] * z[2] - y[2] * z[1]) * scale;
-        a.ay = (y[2] * z[0] - y[0] * z[2]) * scale;
-        a.az = (y[0] * z[1] - y[1] * z[0]) * scale;
-        a.bx = y[0] * scale;
-        a.by = y[1] * scale;
-        a.bz = y[2] * scale;
-        a.cx = z[0] * scale;
-        a.cy = z[1] * scale;
-        a.cz = z[2] * scale;
-    }
-
-    private static void toward(float[] v, Affine f, int at, float k) {
-        float l = BLADE[at];
-        float u = BLADE[at + 1];
-        float h = BLADE[at + 2];
-        v[0] += (f.ax * l + f.bx * u + f.cx * h - v[0]) * k;
-        v[1] += (f.ay * l + f.by * u + f.cy * h - v[1]) * k;
-        v[2] += (f.az * l + f.bz * u + f.cz * h - v[2]) * k;
-        float n = Math.max(1e-3f, (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
-        for (int i = 0; i < 3; i++) {
-            v[i] /= n;
-        }
-    }
-
     private Swing swing;
     private float swingAlpha;
     private float aimYaw;
@@ -207,12 +198,66 @@ public final class Puppet {
         aimPitch = pitch;
     }
 
-    /** Turns something with a handle so that it stands out of the fist. */
-    private static void fist(Affine a, Things.Thing t) {
-        a.pitch(0.35f);
-        if (t.upright()) {
-            a.pitch((float) Math.PI / 2);
+    private Flesh lost;
+    private String without = "";
+    private boolean leftHanded;
+    private boolean oneArmed;
+
+    /** What of them is gone, and which hand they use. */
+    public Flesh maim(Injuries i) {
+        String now = java.util.Arrays.toString(Wounds.levels(i)) + java.util.Arrays.toString(Wounds.bound(i));
+        if (body != null && !now.equals(without)) {
+            without = now;
+            lost = Flesh.lost(body.figure, i);
         }
+        boolean right = i.of(Injuries.Part.RIGHT_ARM).compareTo(Injuries.State.BROKEN) >= 0;
+        boolean left = i.of(Injuries.Part.LEFT_ARM).compareTo(Injuries.State.BROKEN) >= 0;
+        leftHanded = right && !left;
+        oneArmed = right || left;
+        return lost;
+    }
+
+    private float draws = -1;
+    /** How far a bow hangs, that isn't drawn. */
+    private float low = 1;
+
+    /** They hold a bow up, drawn so far, in what {@link #arms} shows next; below 0 for none. */
+    public void draws(float draw) {
+        draws = draw;
+    }
+
+    /** So far to the left, up and ahead of the eyes a point is that is given from them as the world has it: the other way round from {@link #at}. */
+    private static float[] seen(float yaw, float pitch, float[] p) {
+        float[] l = at(yaw, pitch, 1, 0, 0);
+        float[] u = at(yaw, pitch, 0, 1, 0);
+        float[] f = at(yaw, pitch, 0, 0, 1);
+        return new float[]{p[0] * l[0] + p[1] * l[1] + p[2] * l[2], p[0] * u[0] + p[1] * u[1] + p[2] * u[2], p[0] * f[0] + p[1] * f[1] + p[2] * f[2]};
+    }
+
+    /** Their arms behind a bow. */
+    private void archer(Stage stage, float yaw, float pitch, float side, float up, float shiver, float seconds, float open) {
+        boolean rests = draws < 0; // it hangs from their left hand, with nothing on it
+        float d = Math.max(0, draws);
+        low += (((rests ? 1 : 0) - low)) * 0.16f;
+        float sx = 0.004f * shiver * Stance.tremble(seconds, 5) - side;
+        float sy = 0.005f * shiver * Stance.tremble(seconds, 6) + up - 0.2f * low;
+        // Held out before them, lower than their eye and to the left of what they aim at, which they see past it.
+        float bx = 0.15f + 0.1f * low + sx;
+        float by = -0.17f + sy;
+        float bz = 0.7f;
+        float back = Wield.nock(d) * Look.UNIT;
+        reach(TWO[0], yaw, pitch, 0.36f, -0.5f, 0.1f, bx, by, bz, 1);
+        if (rests) {
+            TWO[1].stand(0, -5, 0, 0, 0);
+        } else {
+            reach(TWO[1], yaw, pitch, -0.42f, -0.36f, -0.15f, bx - 0.03f, by - 0.02f, bz - back, -1);
+        }
+        stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+        uppers(stage, yaw, pitch, true, !rests, open);
+        FACING.stand(0, 0, 0, yaw, 1).pitch(-pitch);
+        float[] p = at(yaw, pitch, bx, by, bz);
+        Wield.aims(HELD, p[0], p[1], p[2], FACING, Look.UNIT, -0.06f - 0.5f * low);
+        Wield.bow(stage, HELD, d, !rests, 0, open, 0, 0, 0);
     }
 
     /**
@@ -229,15 +274,23 @@ public final class Puppet {
         if (body == null) {
             return;
         }
-        boolean arms = hand != null && Things.of(hand.kind()).grip() == Things.Grip.ARMS;
-        if (hand == null && blow < 0 && chest <= 0) {
+        boolean arms = hand != null && Things.of(hand).grip() == Things.Grip.ARMS;
+        boolean swings = swing != null && swing.on() && !arms;
+        if (hand != null && hand.kind() == Kind.BOW && (draws >= 0 || !swings && blow < 0 && chest <= 0 && close <= 0 && !leftHanded)) {
+            archer(stage, yaw, pitch, side, up, shiver, seconds, open);
+            return;
+        }
+        if (hand == null && blow < 0 && chest <= 0 && !swings) {
             return;
         }
         // Where the right hand is: to the left, up and ahead of the eyes, in blocks.
         float px = -0.25f - side;
         float py = -0.27f + up;
         float pz = 0.5f;
-        if (hand != null && Things.of(hand.kind()).grip() == Things.Grip.HANG) {
+        float ox = 0;
+        float oy = 0;
+        float oz = 0;
+        if (hand != null && Things.of(hand).grip() == Things.Grip.HANG) {
             px += 0.02f;
             py += 0.22f;
             pz += 0.14f;
@@ -249,7 +302,9 @@ public final class Puppet {
             py += 0.24f * back - 0.02f * on;
             pz += -0.14f * back + 0.2f * on;
         }
-        boolean swings = swing != null && swing.on() && hand != null && Things.of(hand.kind()).grip() == Things.Grip.HAFT;
+        if (swings ? swing.leftly() : leftHanded && !arms) {
+            px = -px; // it comes up on that side
+        }
         if (swings) {
             // It goes through what they aimed at, though their look has gone on; but never out of sight.
             swing.pose(swingAlpha, BLADE);
@@ -257,26 +312,49 @@ public final class Puppet {
             float offYaw = Math.clamp((float) Math.IEEEremainder(aimYaw - yaw, 2 * Math.PI), -0.45f, 0.45f);
             float offPitch = Math.clamp(aimPitch - pitch, -0.35f, 0.35f);
             FACING.stand(0, 0, 0, yaw + offYaw, 1).pitch(-pitch - offPitch);
-            float hx = -0.07f + (BLADE[Swing.HAND] + 4) * 0.033f - 0.55f * offYaw;
-            float hy = -0.2f + (BLADE[Swing.HAND + 1] - 40) * 0.0235f + 0.5f * offPitch;
-            float hz = 0.3f + 0.024f * BLADE[Swing.HAND + 2];
-            px += (hx - px) * k;
-            py += (hy - py) * k;
-            pz += (hz - pz) * k;
+            float[] h = before(Swing.HAND, offYaw, offPitch);
+            px += (h[0] - px) * k;
+            py += (h[1] - py) * k;
+            pz += (h[2] - pz) * k;
+            float[] o = before(Swing.OTHER, offYaw, offPitch);
+            float s = swing.leftly() ? -1 : 1;
+            ox = s * 0.34f + (o[0] - s * 0.34f) * k;
+            oy = -0.6f + (o[1] + 0.6f) * k;
+            oz = 0.3f + (o[2] - 0.3f) * k;
         }
         px += (0.02f - px) * chest;
         py += (-0.3f - py) * chest;
         pz += (0.4f - pz) * chest;
-        Affine right = TWO[1];
-        Affine left = TWO[0];
+        boolean leftly = swings ? swing.leftly() : leftHanded && !arms;
+        Affine right = TWO[leftly ? 0 : 1];
+        Affine left = TWO[leftly ? 1 : 0];
+        int s = leftly ? 1 : -1;
         float sx = 0.004f * shiver * Stance.tremble(seconds, 5);
         float sy = 0.005f * shiver * Stance.tremble(seconds, 6);
         px += sx;
         py += sy;
-        reach(right, yaw, pitch, -0.36f, -0.6f, 0.1f, px, py, pz, -1);
-        if (arms || chest > 0) {
-            reach(left, yaw, pitch, 0.36f, -0.6f, 0.1f, arms ? 0.2f + sx : px + 0.1f, arms ? -0.36f - sy : py, pz, 1);
+        reach(right, yaw, pitch, s * 0.36f, -0.6f, 0.1f, px, py, pz, s);
+        boolean other = arms || chest > 0;
+        if (swings && !oneArmed && (swing.with().grip.both() || hand == null && swing.with() == Weapon.FISTS || swing.shoves() || swing.pitches())) {
+            other = true;
+            if (hand != null && swing.with().grip.both() && !swing.shoves() && !swing.pitches()) {
+                // Where the haft is, that hand is.
+                HELD.set(right).move(s * 0.8f, -10.2f, 1.6f);
+                float[] p = null;
+                for (float near = 1; near > 0.2f && (p == null || p[2] < 0.3f); near -= 0.2f) {
+                    p = seen(yaw, pitch, Wield.other(HELD, BLADE, FACING, swing.with().grip.other() * near)); // never up against their own eyes
+                }
+                p[2] = Math.max(p[2], 0.3f);
+                float k = BLADE[Swing.SHARE];
+                ox = -s * 0.34f + (p[0] + s * 0.34f) * k;
+                oy = -0.6f + (p[1] + 0.6f) * k;
+                oz = 0.3f + (p[2] - 0.3f) * k;
+            }
+            reach(left, yaw, pitch, -s * 0.36f, -0.6f, 0.1f, ox, oy, oz, -s);
+        } else if (arms || chest > 0 && !oneArmed) {
+            reach(left, yaw, pitch, -s * 0.36f, -0.6f, 0.1f, arms ? 0.2f + sx : px - s * 0.1f, arms ? -0.36f - sy : py, pz, -s);
         } else {
+            other = false;
             left.stand(0, -5, 0, 0, 0);
         }
         if (arms) {
@@ -284,12 +362,12 @@ public final class Puppet {
         }
         if (close < 0.5f) {
             stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
-            uppers(stage, yaw, pitch, arms || chest > 0, true, open);
+            uppers(stage, yaw, pitch, leftly || other, !leftly || other, open);
         }
         if (hand == null) {
             return;
         }
-        Things.Thing t = Things.of(hand.kind());
+        Things.Thing t = Things.of(hand);
         Affine a = ONE[0];
         if (close > 0) {
             float[] p = at(yaw, pitch, 0, -0.01f, 0.52f);
@@ -300,14 +378,16 @@ public final class Puppet {
             float[] p = at(yaw, pitch, 0, -0.42f, 0.72f);
             t.float_(a, p[0], p[1], p[2], yaw, 0, Math.min(1, 0.42f / t.reach()));
         } else {
-            a.set(right).move(-0.8f, -10.2f, 1.6f);
-            if (hand.kind() == Kind.TORCH) {
+            a.set(right).move(s * 0.8f, -10.2f, 1.6f);
+            if (hand.kind() == Kind.TORCH && !swings) {
                 // Upright and a little to the side, so that they see past the flame.
                 a.stand(a.x, a.y, a.z, yaw, Look.UNIT).move(-1.5f, -5, 1).pitch(0.22f);
             } else if (t.grip() == Things.Grip.HAFT) {
-                fist(a, t);
-                if (swings) {
-                    blade(a, FACING, 1);
+                Wield.turn(a, t, hand.kind(), swings ? BLADE : null, FACING);
+                if (swings && hand.kind() == Kind.FLAIL) {
+                    HELD.set(a);
+                    Wield.flail(stage, HELD, t, swing.trails(swingAlpha), BLADE[Swing.SHARE], 0, open, 0, 0, 0);
+                    return;
                 }
             } else {
                 a.stand(a.x, a.y, a.z, yaw, Look.UNIT);

@@ -150,7 +150,7 @@ public final class PlayView {
         }
         if (third) {
             stage.fade(fade);
-            outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), alpha, dt);
+            outside(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), new double[]{feetX, feetY, feetZ}, alpha, dt);
             stage.fade(0);
         } else {
             stance.forget();
@@ -189,6 +189,10 @@ public final class PlayView {
             float x = (float) (l.lerpX(1) - camera.x);
             float y = (float) (l.lerpY(1) - camera.y);
             float z = (float) (l.lerpZ(1) - camera.z);
+            if (l.sticks) {
+                stuck(stage, l, x, y, z);
+                continue;
+            }
             lying(stage, l.item.kind(), x, y, z, l.yaw, time, System.identityHashCode(l) & 0xFFF, l.x, l.y, l.z);
             if (play.burns(l)) {
                 Flames.flare(stage, x, y, z, 31);
@@ -204,6 +208,7 @@ public final class PlayView {
         }
         fittings(stage, camera, time);
         well.show(stage, marks, camera, time);
+        play.aiming.shots.show(stage, camera.x, camera.y, camera.z, 1);
         play.blade.strewn.show(stage, camera.x, camera.y, camera.z, (x, y, z) -> Life.open(play.world, x, y, z));
         for (Remains r : play.fallen) {
             fallen(stage, r, (float) (r.lerpX(1) - camera.x), (float) (r.lerpY(1) - camera.y), (float) (r.lerpZ(1) - camera.z));
@@ -330,6 +335,17 @@ public final class PlayView {
         return away < 8 ? 0 : away < 24 ? 1 : 2;
     }
 
+    /** What flew there and sticks in something. */
+    private void stuck(Stage stage, Loose l, float x, float y, float z) {
+        float d2 = x * x + y * y + z * z;
+        Things.Thing t = Things.of(l.item.kind());
+        if (d2 > SEEN * SEEN || d2 > t.reach() * DOT * t.reach() * DOT) {
+            return;
+        }
+        com.example.abyss.life.Shots.lie(one[0], t, x, y, z, l.yaw, l.pitch, t.y1() - t.y0() < 0.1 || com.example.abyss.life.Weapon.of(l.item.kind()).flies == com.example.abyss.life.Weapon.Flies.STRAIGHT);
+        stage.add(t.figure(), t.figure().colours(), lod((float) Math.sqrt(d2)), one, open(l.x, l.y, l.z), x, y, z, t.reach() * 2 + 0.1f);
+    }
+
     private void lying(Stage stage, Kind k, float x, float y, float z, float yaw, double time, int salt, double wx, double wy, double wz) {
         float d2 = x * x + y * y + z * z;
         if (d2 > SEEN * SEEN) {
@@ -395,7 +411,7 @@ public final class PlayView {
         return play.bounced < 0 ? play.swung / play.swing : 0.42f * (1 - (play.swung - play.bounced) / (play.swing - play.bounced));
     }
 
-    private void outside(Stage stage, float x, float y, float z, float alpha, float dt) {
+    private void outside(Stage stage, float x, float y, float z, double[] from, float alpha, float dt) {
         Player p = play.player;
         float facing = p.facing(alpha);
         stance.yaw = (float) Math.toRadians(facing);
@@ -419,7 +435,11 @@ public final class PlayView {
         stance.blow = blow();
         stance.swing = play.blade.swing();
         stance.alpha = alpha;
-        stance.aims = (float) Math.toRadians(play.blade.pitch());
+        stance.goesFor(from[0], from[1], from[2]);
+        stance.draws = play.aiming.draw();
+        stance.leftly = play.leftly();
+        stance.flesh = puppet.maim(play.own.injuries);
+        stance.aims = (float) Math.toRadians(play.aiming.draw() >= 0 ? p.pitch : play.blade.pitch());
         stance.chest = Math.min(1, play.putting * 1.6f);
         stance.close = close;
         stance.way = switch (p.gifts.way) {
@@ -440,7 +460,7 @@ public final class PlayView {
         stance.limpLeft = 0.5f * hurt.of(Injuries.Part.LEFT_LEG).ordinal();
         stance.limpRight = 0.5f * hurt.of(Injuries.Part.RIGHT_LEG).ordinal();
         stance.leftHeld = hurt.of(Injuries.Part.LEFT_ARM) == Injuries.State.BROKEN;
-        stance.rightHeld = hurt.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN && play.own.hand == null && stance.blow < 0;
+        stance.rightHeld = hurt.of(Injuries.Part.RIGHT_ARM) == Injuries.State.BROKEN && (play.leftly() || play.own.hand == null && stance.blow < 0);
         stance.shiver = play.body.chill.shakes();
         stance.tends = play.mender.there();
         stance.tended = play.mender.at();
@@ -456,7 +476,7 @@ public final class PlayView {
         if (play.reading.open) {
             stance.close = 1;
         }
-        seen().show(stage, stance, play.reading.open ? READ : play.own.hand, play.own.hooks, x, y, z, open);
+        seen().show(stage, stance, play.reading.open ? READ : play.aiming.stone() ? com.example.abyss.life.Things.PEBBLE : play.own.hand, play.own.hooks, x, y, z, open);
         stage.fade(0);
     }
 
@@ -465,6 +485,8 @@ public final class PlayView {
         if (book.out()) {
             return; // both are at the book
         }
+        puppet.maim(play.own.injuries);
+        puppet.draws(play.aiming.draw());
         puppet.swings(play.blade.swing(), alpha, (float) Math.toRadians(play.blade.yaw()), (float) Math.toRadians(play.blade.pitch()));
         Injuries.Part at = play.mender.at();
         if (at != null && blow() < 0) {
@@ -472,8 +494,8 @@ public final class PlayView {
                     play.mender.there(), (float) seconds, open);
             return;
         }
-        puppet.arms(stage, play.own.hand, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), p.bobSide(alpha) * 0.5f, -p.bobUp(alpha) * 0.4f,
-                blow(), Math.min(1, play.putting * 1.6f), close, (float) seconds * 0.7f, play.body.chill.shakes(), (float) seconds, open);
+        puppet.arms(stage, play.aiming.stone() ? com.example.abyss.life.Things.PEBBLE : play.own.hand, (float) Math.toRadians(p.yaw), (float) Math.toRadians(p.pitch), p.bobSide(alpha) * 0.5f, -p.bobUp(alpha) * 0.4f,
+                blow(), Math.min(1, play.putting * 1.6f), close, (float) seconds * 0.7f, play.aiming.draw() >= 0 ? play.aiming.shakes() : play.body.chill.shakes(), (float) seconds, open);
     }
 
     /** A drift of pale cubes all round somebody. */
@@ -764,11 +786,11 @@ public final class PlayView {
         if (s.of == Spread.Of.OWN) {
             // What is wrong with them, over their head, the worst first.
             double v = -6.6;
-            for (Injuries.State state : new Injuries.State[]{Injuries.State.HURT, Injuries.State.BROKEN}) {
+            for (Injuries.State state : new Injuries.State[]{Injuries.State.HURT, Injuries.State.BROKEN, Injuries.State.GONE}) {
                 for (Injuries.Part p : Injuries.Part.values()) {
                     if (play.own.injuries.of(p) == state) {
-                        boolean broken = state == Injuries.State.BROKEN;
-                        label(batch, font, width, height, p.label + (broken ? ": broken" : play.own.injuries.bound(p) ? ": bound up" : ": hurt") + (play.own.injuries.thread(p) > 0 ? ", mending" : ""), 0, v, broken ? 1 : 0.75f);
+                        boolean broken = state != Injuries.State.HURT;
+                        label(batch, font, width, height, p.label + (state == Injuries.State.GONE ? play.own.injuries.bound(p) ? ": gone, bandaged" : ": gone" : broken ? ": broken" : play.own.injuries.bound(p) ? ": bound up" : ": hurt") + (play.own.injuries.thread(p) > 0 ? ", mending" : ""), 0, v, broken ? 1 : 0.75f);
                         v -= 0.62;
                     }
                 }

@@ -86,7 +86,7 @@ On the first ledge there are only goats, glims and, seldom, a pack.
 
 - **Left Ctrl on the ground: crouch.** Lower, less than half as fast, and heard from about 3 blocks instead of 14. Running is heard from further.
 - **What you do is heard as far as it is loud:** blows on rock, landings, a flare, a blast. A thing thrown away from you is a noise over there. In the Jar of Quiet nobody hears you.
-- **Blows** land where you look, and what you hold counts as it does against people: bare hands do little, an axe or a sword the most. What is hit flinches; small things are thrown, off a ledge too. Beasts turn on you, flee or call the herd, each by its nature.
+- **Blows** go the way the mouse does and do what they would to people, by what a creature is made of where they land: a sword skids off the packwearer's shell, and a hammer cracks it ([`fighting.md`](fighting.md#built)). Bites and claws are stopped by a weapon held in their way, an ox by a spear. What is hit flinches; small things are thrown, off a ledge too. How a new creature gets all that: [`adding.md`](../engine/adding.md). Beasts turn on you, flee or call the herd, each by its nature.
 - **The kill is seldom the point.** An ox isn't worth the arm, a cat's pelt may be, the stump's feathers are, and the follower had better be lost than fought.
 - **Things that help** are among the artifacts ([`artifacts.md`](artifacts.md#for-a-fight)) and belong to no creature.
 

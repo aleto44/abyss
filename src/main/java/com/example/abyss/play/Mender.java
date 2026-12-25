@@ -108,7 +108,7 @@ final class Mender {
         State was = whose.of(part);
         whose.heal(part, steps);
         if (whose.of(part) != was) {
-            play.say(part.label + (whose.of(part) == State.FINE ? ": whole again." : ": not broken any more. It still hurts."));
+            play.say(part.label + (whose.of(part) == State.FINE ? ": whole again." : was == State.GONE ? ": it has grown back, and is as good as broken." : ": not broken any more. It still hurts."));
         }
         return true;
     }

@@ -39,8 +39,16 @@ public final class Stance {
     public Swing swing;
     public float alpha = 1;
     public float aims;
+    /** Whether that blow goes for something, where that is from their feet along the world's axes, in blocks, and what it takes them to get there ({@link Actor}). */
+    boolean meets;
+    final float[] spot = new float[3];
+    final float[] goes = new float[6];
+    /** Whether they hold things in their left hand, because the other one can't. */
+    public boolean leftly;
+    /** How far a bow is drawn that they hold up, 0 to 1; below 0 for none. */
+    public float draws = -1;
     /** What is wrong with them as blows left it, or null. */
-    Flesh flesh;
+    public Flesh flesh;
     /** What a blow just did: which part it threw, how hard, which way (to their left, and ahead), and how many seconds ago. */
     com.example.abyss.item.Injuries.Part jolted;
     float joltBy;
@@ -93,6 +101,17 @@ public final class Stance {
     static float tremble(float t, int salt) {
         double fits = 0.55 + 0.45 * Math.sin(t * 2.3 + salt * 0.2) * Math.sin(t * 0.9 + 1);
         return (float) (fits * (0.6 * Math.sin(t * 57 + salt * 1.7) + 0.4 * Math.sin(t * 83 + salt * 2.9)));
+    }
+
+    /** Has them go for what their blow is going to land on. {@code x}: where their feet are in the world, as they are shown. */
+    public void goesFor(double x, double y, double z) {
+        double[] g = swing == null || !swing.on() ? null : swing.goal();
+        meets = g != null;
+        if (meets) {
+            spot[0] = (float) (g[0] - x);
+            spot[1] = (float) (g[1] - y);
+            spot[2] = (float) (g[2] - z);
+        }
     }
 
     /** They were out of sight: how they held themselves until then is of no matter any more. */

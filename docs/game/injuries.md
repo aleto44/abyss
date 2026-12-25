@@ -91,6 +91,9 @@ A blast or falling rock hurts by the same rule whoever caused it, so a player's 
 
 Since 2026-12-23, for one player. The numbers are first guesses, all in `item/Numbers`.
 
+- **Blows, bites, arrows** (2026-12-24): by the same rules as for everybody ([`fighting.md`](fighting.md#built)). They hurt the part they land on, throw you about, and can knock down. People's blows break arms and legs, never the head or the body. The guards want you alive.
+- **Arms and legs can be gone** (2026-12-24). It takes one that was broken already, and an axe, a heavy edge, jaws that close on it, or a blast right beside it. Never on the Edge, and never by a guard. It drips until it is bandaged, and never kills. Without an arm: no climbing, no bow, nothing that takes two hands; what it held lies on the ground, and the other hand does the rest. Without a leg: hopping on a staff or a spear, or crawling.
+  A right click on the stump in the bag bandages it, for what a splint costs. Rest grows it back by the same steps, gone, broken, hurt, fine, with its augments. Mending Thread does it at once; Mending Hands once they have grown in.
 - **Six parts, three states,** with the effects in the table above. The delver on the bag screen shows them, with words beside each; the health bar is gone. Outside it there is the limp, the arm held close,
   the cracked glass, breath that runs out, a view that sways, and moments of black. A broken arm still lets you hang on a rope and slide down it.
 - **Falls,** by how far you fell: nothing up to 5.6 blocks, a leg hurt from there, more from 9.6, broken from 15.6, legs and body from 24.6, and nobody lives through 36.6. Landing in water does nothing.
@@ -112,7 +115,7 @@ Since 2026-12-23, for one player. The numbers are first guesses, all in `item/Nu
 - **Mending Hands** (unique). Hold R and stand still: a hand lies on the worst part and threads run across it. A step takes 3 minutes on one's own body (90 seconds on somebody else's, once there is anybody). Whoever walks on or lets go has only stopped: what is mended stays. Broken parts only once the hands have grown in.
 - **A hurt head** dulls everything one hears, a broken one more, on top of what a cave or water does.
 
-`/hurt PART [break]`, `/mend`, `/die` and `/cold [how cold] [how wet]` (0 to 100) are for trying it out, with `/item mending_thread` and `/wear mending_hands`.
+`/hurt PART [break|lose]`, `/mend`, `/die` and `/cold [how cold] [how wet]` (0 to 100) are for trying it out, with `/item mending_thread` and `/wear mending_hands`.
 
 Not built: others' injuries, being helped by a friend.
 
@@ -121,4 +124,3 @@ Not built: others' injuries, being helped by a friend.
 - Whether rest can be cut short. So far sleeping a night in a room of your own counts as having rested for as long.
 - Whether an augmented arm or leg breaks like any other. (What armor does is in [`fighting.md`](fighting.md#armor).)
 - Whether a friend's damage can be turned off when a world is made.
-- Whether creatures and people have the same six parts. It would let a trap or a blow to the leg slow a guard down.

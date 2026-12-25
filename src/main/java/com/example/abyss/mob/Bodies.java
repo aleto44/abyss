@@ -24,7 +24,8 @@ public final class Bodies {
     static final float UNIT = 1.8f / 58;
     private static final float CUBE = 1 / 48f / UNIT;
 
-    private static final int DARK = 0x17130f, EYE = 0x1b1512, HORN = 0xcbb78f, HOOF = 0x3a3029;
+    static final int HORN = 0xcbb78f;
+    private static final int DARK = 0x17130f, EYE = 0x1b1512, HOOF = 0x3a3029;
 
     private Bodies() {
     }

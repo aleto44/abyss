@@ -35,7 +35,8 @@ public final class Injuries {
         }
     }
 
-    public enum State {FINE, HURT, BROKEN}
+    /** Only an arm or a leg can be gone. It grows back a step at a time as everything heals: from gone to broken, to hurt, to fine. */
+    public enum State {FINE, HURT, BROKEN, GONE}
 
     private static final Part[] PARTS = Part.values();
     /** Which part is worst to go on with: what a bandage goes to first. */
@@ -96,7 +97,7 @@ public final class Injuries {
         knocks[i] += Math.max(0, steps);
         while (knocks[i] >= 1) {
             knocks[i]--;
-            if (level[i] == 2) {
+            if (level[i] >= 2) {
                 knocks[i] = 0;
                 return p.vital();
             }
@@ -105,6 +106,22 @@ public final class Injuries {
             bound[i] = false;
         }
         return false;
+    }
+
+    /** An arm or a leg comes off. False if it can't, or is gone already. */
+    public boolean lose(Part p) {
+        int i = p.ordinal();
+        if (p.vital() || level[i] == 3) {
+            return false;
+        }
+        level[i] = 3;
+        knocks[i] = mended[i] = thread[i] = 0;
+        bound[i] = false;
+        return true;
+    }
+
+    public boolean gone(Part p) {
+        return level[p.ordinal()] == 3;
     }
 
     /**
@@ -141,7 +158,7 @@ public final class Injuries {
 
     /** A leg takes what it can, and the body the rest. */
     private boolean leg(Part leg, int steps) {
-        int takes = Math.min(steps, 2 - level[leg.ordinal()]);
+        int takes = Math.max(0, Math.min(steps, 2 - level[leg.ordinal()]));
         harm(leg, takes);
         // Half of it: a second fall on broken legs hurts, and only then breaks something in them.
         return steps > takes && harm(Part.BODY, (steps - takes) * 0.5f);
@@ -172,6 +189,7 @@ public final class Injuries {
             mended[i]--;
             level[i]--;
             knocks[i] = 0;
+            bound[i] &= level[i] < 2; // a splint is for what is there
         }
         if (level[i] == 0) {
             mended[i] = 0;
@@ -207,7 +225,8 @@ public final class Injuries {
 
     /** What is worst to go on with of all that is hurt, the broken first, and hasn't got thread in it; or null. */
     public Part needs(boolean broken) {
-        Part p = broken ? first(State.BROKEN) : null;
+        Part p = broken ? first(State.GONE) : null;
+        p = p == null && broken ? first(State.BROKEN) : p;
         return p != null ? p : first(State.HURT);
     }
 
@@ -227,21 +246,25 @@ public final class Injuries {
         }
     }
 
-    /** The part a splint or a bandage is needed for most, or null: only a broken one. */
+    /** The part a splint or a bandage is needed for most, or null: a broken one, or a stump that is still open. */
     public Part worst() {
         for (Part p : FIRST) {
-            if (of(p) == State.BROKEN) {
+            if (of(p) == State.BROKEN || of(p) == State.GONE && !bound(p)) {
                 return p;
             }
         }
         return null;
     }
 
-    /** Splints or bandages a part: broken, it is only hurt from now on. False if it isn't broken. */
+    /** Splints or bandages a part: broken, it is only hurt from now on, and a stump is closed, which grows nothing. False if there is nothing to bind. */
     public boolean bind(Part p) {
         int i = p.ordinal();
-        if (level[i] < 2) {
+        if (level[i] < 2 || level[i] == 3 && bound[i]) {
             return false;
+        }
+        if (level[i] == 3) {
+            bound[i] = true;
+            return true;
         }
         level[i] = 1;
         mended[i] = 0;
@@ -267,6 +290,10 @@ public final class Injuries {
         if (s == State.FINE) {
             return "";
         }
+        if (s == State.GONE) {
+            return p.label + (bound(p) ? ": gone, and bandaged. " : ": gone. ") + (thread(p) > 0 ? "Thread is growing it back. " : "")
+                    + (p.arm() ? "No climbing, no bow, and nothing that takes two hands. It grows back, somewhere safe." : "You hop with something to lean on, or crawl. It grows back, somewhere safe.");
+        }
         boolean broken = s == State.BROKEN;
         return p.label + (broken ? ": broken. " : bound(p) ? ": bound up, still hurt. " : ": hurt. ") + (thread(p) > 0 ? "Thread is sewing it together. " : "") + switch (p) {
             case HEAD -> broken ? "Everything sways, and you black out for moments." : "Your glass is cracked, and everything sounds dull.";
@@ -276,7 +303,7 @@ public final class Injuries {
         };
     }
 
-    /** How fast they walk, of what they could. */
+    /** How fast they walk, of what they could. Without a leg it is a hop, or a crawl: {@link #hops}. */
     public float pace() {
         return factor(Part.LEFT_LEG, 0.86f, 0.62f) * factor(Part.RIGHT_LEG, 0.86f, 0.62f);
     }
@@ -301,7 +328,7 @@ public final class Injuries {
         return switch (of(Part.HEAD)) {
             case FINE -> 0;
             case HURT -> 0.4f;
-            case BROKEN -> 0.7f;
+            case BROKEN, GONE -> 0.7f;
         };
     }
 
@@ -310,7 +337,7 @@ public final class Injuries {
         return switch (of(Part.BODY)) {
             case FINE -> Float.POSITIVE_INFINITY;
             case HURT -> Numbers.BREATH_HURT;
-            case BROKEN -> Numbers.BREATH_BROKEN;
+            case BROKEN, GONE -> Numbers.BREATH_BROKEN;
         };
     }
 
@@ -319,6 +346,7 @@ public final class Injuries {
             case FINE -> 1;
             case HURT -> hurt;
             case BROKEN -> broken;
+            case GONE -> p.leg() ? broken * 0.6f : broken;
         };
     }
 
@@ -338,7 +366,7 @@ public final class Injuries {
         clear();
         int n = in.readInt();
         for (int i = 0; i < n; i++) {
-            int l = Math.clamp(in.readByte(), 0, 2);
+            int l = Math.clamp(in.readByte(), 0, i < PARTS.length && !PARTS[i].vital() ? 3 : 2);
             float k = in.readFloat();
             float m = in.readFloat();
             boolean b = in.readBoolean();

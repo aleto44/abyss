@@ -194,16 +194,176 @@ final class Actor extends Pose {
     /** Which way over they fall: to their left from backwards, radians. */
     private float fallsTo;
 
-    /** With all of their body, from the feet up. */
-    private void swings(Stance s, Stance.Way way) {
+    /** How long an arm is that isn't quite straight, from the shoulder to the fist, in units; and how near to the shoulder a fist is that still does something. */
+    private static final float ARM = 18.6f;
+    private static final float NEAR = 9;
+    /** How far they go for something at most, or back from it, in units. */
+    private static final float LUNGE = 31;
+    private static final float FAR_LUNGE = 36;
+    private static final float BACKS = 7;
+
+    private final float[] before = new float[SIZE];
+    private final float[] want = new float[6];
+    private final Affine aims = new Affine();
+
+    /**
+     * A blow is meant for a spot, and there it is seen to land. How somebody swings is the same wherever that is; what is still missing from there to the spot at
+     * the moment they hit it they go for it: as far as the arm goes with the hand, and beyond that with a step, or down on their knees. That is worked out here from
+     * where the end of what they hold would be, and {@link #goes} has them do it by and by.
+     */
+    private void meets(Look l, Stance s, Stance.Way way) {
+        Swing w = s.swing;
+        if (w.over()) {
+            return; // what they did for it they undo
+        }
+        if (!s.meets) {
+            float k = (float) Math.exp(-14 * s.dt);
+            for (int i = 0; i < 6; i++) {
+                s.goes[i] *= k;
+            }
+            return;
+        }
+        read(before);
+        java.util.Arrays.fill(want, 0);
+        float u = Look.UNIT * l.tall;
+        float n = 1 / (u * u);
+        float[] part = Steel.strikes(s.hand, w.with(), w, w.bounced());
+        boolean flail = w.with().roundabout() && !w.stabs();
+        for (int i = 0; i < 7; i++) {
+            write(before);
+            w.contact(blade);
+            swings(s, way, blade);
+            goes(s, way, want, 1);
+            solve(l, 0, 0, 0, s.yaw);
+            hand(l, fist, w.leftly());
+            aims.stand(0, 0, 0, s.yaw, 1).pitch(-s.aims);
+            // Where the hand has to be for what it holds to be on the spot.
+            float[] d = along(blade[Swing.BLADE], blade[Swing.BLADE + 1], blade[Swing.BLADE + 2]);
+            float x = s.spot[0];
+            float y = s.spot[1];
+            float z = s.spot[2];
+            if (flail) {
+                float[] e = w.loose();
+                e = along(e[0], e[1], e[2]);
+                x -= e[0] * Wield.LOOSE * u;
+                y -= e[1] * Wield.LOOSE * u;
+                z -= e[2] * Wield.LOOSE * u;
+                part = new float[]{Wield.TIED + 6, Wield.TIED + 6, Wield.TIED + 6};
+            } else if (w.shoves()) {
+                x += body.ax * blade[Swing.HAND];
+                y += body.ay * blade[Swing.HAND];
+                z += body.az * blade[Swing.HAND]; // one hand on either side of it
+            }
+            Affine from = at[w.leftly() ? SHOULDER_L : SHOULDER_R];
+            float best = Float.MAX_VALUE;
+            float bx = 0;
+            float by = 0;
+            float bz = 0;
+            float hx = 0;
+            float hy = 0;
+            float hz = 0;
+            for (int k = 0; k < 5; k++) {
+                float on = k == 0 ? part[1] : k == 1 ? (part[1] + part[2]) / 2 : k == 2 ? part[2] : k == 3 ? (part[1] + part[0]) / 2 : part[0];
+                float px = x - d[0] * on * u;
+                float py = y - d[1] * on * u;
+                float pz = z - d[2] * on * u;
+                float far = length(px - from.x, py - from.y, pz - from.z) / u;
+                float miss = far > ARM ? 1 - ARM / far : far < NEAR ? 1 - NEAR / Math.max(1, far) : 0;
+                if (Math.abs(miss) * far < best - 0.3f) {
+                    best = Math.abs(miss) * far;
+                    bx = (px - from.x) * miss;
+                    by = (py - from.y) * miss;
+                    bz = (pz - from.z) * miss;
+                    hx = px - fist.x;
+                    hy = py - fist.y;
+                    hz = pz - fist.z;
+                }
+            }
+            float left = Math.clamp(want[3] + (body.ax * bx + body.ay * by + body.az * bz) * n, -9, 9) - want[3];
+            float down = Math.clamp(want[4] - (body.bx * bx + body.by * by + body.bz * bz) * n, -3, 14) - want[4];
+            float on = Math.clamp(want[5] + (body.cx * bx + body.cy * by + body.cz * bz) * n, -BACKS, w.heavy() ? FAR_LUNGE : LUNGE) - want[5];
+            want[3] += left;
+            want[4] += down;
+            want[5] += on;
+            // The rest the hand does, as the chest has it.
+            hx -= body.ax * left - body.bx * down + body.cx * on;
+            hy -= body.ay * left - body.by * down + body.cy * on;
+            hz -= body.az * left - body.bz * down + body.cz * on;
+            Affine chest = at[WAIST];
+            float[] hand = w.leftly() ? this.left : right;
+            float side = (w.leftly() ? 6.8f : -6.8f) * l.wide;
+            float tx = hand[0] + (chest.ax * hx + chest.ay * hy + chest.az * hz) * n - side;
+            float ty = hand[1] + (chest.bx * hx + chest.by * hy + chest.bz * hz) * n - 43;
+            float tz = hand[2] + (chest.cx * hx + chest.cy * hy + chest.cz * hz) * n;
+            float most = Math.min(1, 17.7f / Math.max(1, length(tx, ty, tz)));
+            want[0] += tx * most + side - hand[0];
+            want[1] += ty * most + 43 - hand[1];
+            want[2] += tz * most - hand[2];
+        }
+        write(before);
+        // Whoever they go for moves; but when it lands it is there.
         s.swing.pose(s.alpha, blade);
+        float k = s.dt <= 0 || !w.coming() || w.stands() || blade[Swing.INTO] < 0.06f ? 1 : 1 - (float) Math.exp(-30 * s.dt);
+        for (int i = 0; i < 6; i++) {
+            s.goes[i] += (want[i] - s.goes[i]) * k;
+        }
+    }
+
+    /** What is so far to the left, up and ahead of where they aim. */
+    private float[] along(float x, float y, float z) {
+        return new float[]{aims.ax * x + aims.bx * y + aims.cx * z, aims.ay * x + aims.by * y + aims.cy * z, aims.az * x + aims.bz * y + aims.cz * z};
+    }
+
+    /** They go for what they hit, {@code k} of the way: with the hand, and with all of them. */
+    private void goes(Stance s, Stance.Way way, float[] go, float k) {
+        if (k <= 0) {
+            return;
+        }
+        float[] hand = s.swing.leftly() ? left : right;
+        float[] other = s.swing.leftly() ? right : left;
+        for (int i = 0; i < 3; i++) {
+            hand[i] += go[i] * k;
+            if (s.swing.shoves()) {
+                other[i] += go[i] * k;
+            }
+        }
+        float on = go[5] * k;
+        swayX += go[3] * k;
+        if (way != Stance.Way.FOOT) {
+            ahead += on;
+            return;
+        }
+        drop += go[4] * k;
+        if (s.motion.goes()) {
+            ahead += on; // in their stride
+            return;
+        }
+        // The one foot goes with them, and if it is far the other one comes after.
+        swayZ += on;
+        float step = Math.max(0, on);
+        float trails = Math.max(0, step - 6);
+        float lifts = 4 * k * (1 - k);
+        footL[2] += 1.12f * step;
+        footL[1] += lifts * Math.min(2.5f, 0.2f * step);
+        footR[2] += 0.9f * trails;
+        footR[1] += lifts * Math.min(1.5f, 0.1f * trails) + Math.min(1.6f, 0.2f * step);
+        toeR += Math.min(0.45f, 0.05f * step);
+        footL[0] += 0.7f * go[3] * k;
+        footR[0] += 0.4f * go[3] * k;
+        reach(1, 1);
+    }
+
+    /** With all of their body, from the feet up. */
+    private void swings(Stance s, Stance.Way way, float[] blade) {
         float k = blade[Swing.SHARE];
         boolean foot = way == Stance.Way.FOOT;
         // Aimed low they go for it with their back and their knees, and not with the arm alone.
         float low = -s.aims;
-        toward(right, blade[Swing.HAND], blade[Swing.HAND + 1] - 9 * low, blade[Swing.HAND + 2] - 1.5f * Math.abs(low), k);
-        if (!s.leftHeld) {
-            toward(left, blade[Swing.OTHER], blade[Swing.OTHER + 1], blade[Swing.OTHER + 2], 0.85f * k);
+        float[] hand = s.swing.leftly() ? left : right;
+        float[] other = s.swing.leftly() ? right : left;
+        toward(hand, blade[Swing.HAND], blade[Swing.HAND + 1] - 9 * low, blade[Swing.HAND + 2] - 1.5f * Math.abs(low), k);
+        if (!(s.swing.leftly() ? s.rightHeld : s.leftHeld)) {
+            toward(other, blade[Swing.OTHER], blade[Swing.OTHER + 1], blade[Swing.OTHER + 2], 0.85f * k);
         }
         twist += (blade[Swing.TWIST] - twist) * k;
         bend += (blade[Swing.BEND] + 0.45f * Math.max(0, low)) * k;
@@ -223,6 +383,23 @@ final class Actor extends Pose {
                 footR[2] -= 3 * k * step;
                 reach(1, 1);
             }
+        }
+    }
+
+    /** They stand sideways behind a bow, that arm out before them, and the other hand comes back to their cheek as they draw it. */
+    private void draws(Stance s) {
+        float k = Math.min(1, s.draws * 4 + 0.35f);
+        twist += (-0.85f - twist) * k;
+        look += 0.75f * k;
+        bend += (0.04f - bend) * k;
+        // It is meant for where they look, whichever way their chest is turned.
+        float up = Pose.sin(s.aims);
+        toward(left, 8, 44 + 17 * up, 17 * Pose.cos(s.aims), k);
+        toward(right, -6, 45 + 4 * up, 6, k);
+        if (!s.motion.goes() && s.way == Stance.Way.FOOT) {
+            footL[2] += 5 * k;
+            footR[2] -= 3 * k;
+            drop += 0.8f * k;
         }
     }
 
@@ -371,8 +548,35 @@ final class Actor extends Pose {
             twist -= 0.35f * back - 0.18f * (1 - back) * (1 - after);
             bend += 0.16f * (1 - back) * (1 - after);
         }
+        if (s.leftly && load == null && grip != null) {
+            // All of that with the other hand.
+            for (int k = 0; k < 3; k++) {
+                float l = left[k];
+                left[k] = k == 0 ? -right[k] : right[k];
+                right[k] = k == 0 ? -l : l;
+            }
+        }
+        if (s.draws >= 0) {
+            draws(s);
+        }
+        if (s.bent > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
+            bend += 0.24f * s.bent;
+            nod += 0.1f * s.bent;
+        }
+        if (s.low > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
+            // Down on bent knees, their weight over their feet and their eyes ahead.
+            drop += 11.5f * s.low;
+            bend += 0.72f * s.low;
+            nod -= 0.5f * s.low;
+            swayZ -= 4.5f * s.low;
+            toward(left, 7.5f, 33, 9, 0.6f * s.low);
+            toward(right, -7.5f, 33, 9, 0.6f * s.low);
+        }
         if (s.swing != null && s.swing.on()) {
-            swings(s, way);
+            meets(look, s, way);
+            s.swing.pose(s.alpha, blade);
+            swings(s, way, blade);
+            goes(s, way, s.goes, blade[Swing.INTO]);
         }
         if (s.chest > 0) {
             toward(right, -1, 38, 7, s.chest);
@@ -391,19 +595,6 @@ final class Actor extends Pose {
             lean += 0.16f * (r - l) + 0.05f * (s.limpLeft - s.limpRight);
             bend += 0.1f * (l + r);
         }
-        if (s.bent > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
-            bend += 0.24f * s.bent;
-            nod += 0.1f * s.bent;
-        }
-        if (s.low > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
-            // Down on bent knees, their weight over their feet and their eyes ahead.
-            drop += 11.5f * s.low;
-            bend += 0.72f * s.low;
-            nod -= 0.5f * s.low;
-            swayZ -= 4.5f * s.low;
-            toward(left, 7.5f, 33, 9, 0.6f * s.low);
-            toward(right, -7.5f, 33, 9, 0.6f * s.low);
-        }
         if (s.seat > 0 && way == Stance.Way.FOOT) {
             drop += (seated - drop) * s.seat;
             toward(footL, 4, 3, 11.5f, s.seat);
@@ -418,7 +609,7 @@ final class Actor extends Pose {
             toward(right, s.toRight[0], s.toRight[1], s.toRight[2], s.reach);
             this.grip = Math.max(this.grip, s.reach);
         }
-        if (load == null && s.leftHeld) {
+        if (load == null && s.leftHeld && !(s.leftly && s.hand != null)) {
             set(left, 1.6f, 36, 6.6f);
         }
         if (load == null && s.rightHeld) {
@@ -589,6 +780,43 @@ final class Actor extends Pose {
     Affine hand(Look l, Affine a, boolean leftHand) {
         float s = leftHand ? 1 : -1;
         return a.set(at[leftHand ? ELBOW_L : ELBOW_R]).move(s * (9.4f - 8.6f) * l.wide, 23.8f - 34, 2 - 0.4f);
+    }
+
+    private final Affine fist = new Affine();
+
+    /**
+     * Brings a hand to a place, as those of the camera are, once everything else is where it is: what it holds there belongs to the other hand.
+     *
+     * @return how far short of it the arm is, in units
+     */
+    float grips(Look l, boolean leftHand, float x, float y, float z, float k) {
+        Affine on = at[WAIST];
+        float n = 1 / (on.bx * on.bx + on.by * on.by + on.bz * on.bz);
+        hand(l, fist, leftHand);
+        x = fist.x + (x - fist.x) * k;
+        y = fist.y + (y - fist.y) * k;
+        z = fist.z + (z - fist.z) * k;
+        float s = leftHand ? 1 : -1;
+        float w = l.wide;
+        float dx = x - on.x;
+        float dy = y - on.y;
+        float dz = z - on.z;
+        float tx = (on.ax * dx + on.ay * dy + on.az * dz) * n;
+        float ty = (on.bx * dx + on.by * dy + on.bz * dz) * n;
+        float tz = (on.cx * dx + on.cy * dy + on.cz * dz) * n;
+        float gap = 0;
+        for (int i = 0; i < 3; i++) {
+            limb(on, leftHand ? SHOULDER_L : SHOULDER_R, leftHand ? ELBOW_L : ELBOW_R, s * 6.8f * w, 13, 0, s * 8.6f * w, 4, 0.4f, s * 9.2f * w, -4.4f, 1.6f, tx, ty, tz, s, -0.6f, -0.35f);
+            hand(l, fist, leftHand);
+            dx = x - fist.x;
+            dy = y - fist.y;
+            dz = z - fist.z;
+            tx += (on.ax * dx + on.ay * dy + on.az * dz) * n;
+            ty += (on.bx * dx + on.by * dy + on.bz * dz) * n;
+            tz += (on.cx * dx + on.cy * dy + on.cz * dz) * n;
+            gap = length(dx, dy, dz) * (float) Math.sqrt(n);
+        }
+        return gap;
     }
 
     private void want(Look look, Timeline.Moment m, Doing doing, float t, float step, float pace) {

@@ -55,7 +55,6 @@ public final class Life {
     private TownLamps lamps;
     private final Map<Mover, Map<FineModel, ModelRenderer.Instance>> drawn = new IdentityHashMap<>();
     private final Mover.Pose pose = new Mover.Pose();
-    private final Affine[] arrow = {new Affine()};
     /** Tells whoever listens what all of it sounds like. */
     public final Din din = new Din();
     private volatile Made made;
@@ -272,7 +271,7 @@ public final class Life {
             }
         }
         if (folk != null) {
-            arrows(camera, dt);
+            folk.shots.show(stage, camera.x, camera.y, camera.z, alpha);
         }
         eyes(camera, t, dt, px, py, pz);
         Wild.Around a = made.wild.around;
@@ -441,7 +440,7 @@ public final class Life {
         int lod = d < FINE ? 0 : d < MIDDLE ? 1 : 2;
         if (p.flesh != null) {
             p.flesh.pegs = true; // they are on their feet again, one way or another
-            p.flesh.hide(actor.at);
+            Folk.harmed(p.flesh, actor.at);
         }
         if (d < CLOSE) {
             p.posed(actor.at, camera.x, camera.y, camera.z, ticks());
@@ -539,13 +538,14 @@ public final class Life {
         s.stance.y = (float) wy;
         s.stance.dt = dt;
         s.stance.alpha = alpha;
+        s.stance.goesFor(wx, wy, wz);
         s.stance.flesh = p.flesh;
         if (p.flesh != null) {
             p.flesh.pegs = !p.dead() && (!p.lamed() || s.stance.down == 0);
         }
         s.stance.yaw = (float) (s.wasYaw + Math.IEEEremainder(s.yaw - s.wasYaw, 2 * Math.PI) * alpha);
-        Item hand = s.mode == Soul.Mode.DEAD || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
-                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.SPAR || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && s.weapon != null ? new Item(s.weapon)
+        Item hand = s.mode == Soul.Mode.DEAD || s.mode == Soul.Mode.OUT || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
+                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.SPAR || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && (s.weapon != null || s.stance.draws >= 0) ? new Item(s.stance.draws >= 0 ? Kind.BOW : s.weapon)
                 : s.carried == null ? null : new Item(Things.kind(s.carried));
         boolean lit = s.mode != Soul.Mode.DEAD && lit(p, Doing.STAND, wy);
         if (lit) {
@@ -599,17 +599,6 @@ public final class Life {
             wide[i] = dt == 0 ? to : wide[i] + (to - wide[i]) * Math.min(1, dt * (1.2f + i % 3));
             boolean blinks = (t + i * 1.7) % (4.1 + i) < 0.18;
             Leader.eye(stage, i, x, y, z, (float) tx, (float) ty, (float) tz, blinks ? 0 : wide[i], 0.62f);
-        }
-    }
-
-    private void arrows(Vector3 camera, float dt) {
-        for (Folk.Arrow a : folk.arrows) {
-            Things.Thing t = Things.of(Kind.ARROW);
-            float x = (float) (a.x - camera.x);
-            float y = (float) (a.y - camera.y);
-            float z = (float) (a.z - camera.z);
-            arrow[0].stand(x, y, z, (float) Math.atan2(a.vz, a.vx), Look.UNIT * 1.6f).pitch((float) -Math.atan2(a.vy, Math.hypot(a.vx, a.vz)));
-            stage.add(t.figure(), t.figure().colours(), 0, arrow, 1, x, y, z, 1);
         }
     }
 

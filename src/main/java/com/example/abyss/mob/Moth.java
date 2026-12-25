@@ -1,5 +1,8 @@
 package com.example.abyss.mob;
 
+import java.util.List;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.life.Affine;
 import com.example.abyss.life.Figure;
@@ -211,7 +214,7 @@ final class Moth extends Mob {
     }
 
     @Override
-    void dies(Quarry by) {
+    public void dies(Quarry by) {
         wings = false;
         falls = true;
     }
@@ -256,5 +259,55 @@ final class Moth extends Mob {
         rig.joint(1).roll(open);
         rig.joint(2).roll(-open);
         return rig;
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return Hide.FEATHERS;
+    }
+
+    @Override
+    public int part(int joint) {
+        return TRUNK;
+    }
+
+    /** Any blow is the end of it: there is nothing left to come off. */
+    @Override
+    public int[] hangs(int joint) {
+        return null;
+    }
+
+    @Override
+    public int holds(int joint) {
+        return 0;
+    }
+
+    @Override
+    public void thrown(int part, float left, float ahead, float how) {
+    }
+
+    @Override
+    public void reels() {
+    }
+
+    @Override
+    public float lame() {
+        return 1;
+    }
+
+    @Override
+    public void maimed(Quarry by) {
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return at == q;
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of();
     }
 }
