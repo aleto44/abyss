@@ -106,25 +106,25 @@ Two `test` runs in the
 same clone at the same time overwrite each other's results, and one fails with an `EOFException` though no test did: run it again
 once the other is done.
 
-## Where each check runs
+## How long each check takes
 
-| Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
-|---|---|---|
-| `test` | yes, ~30 s; `-Pall` about four minutes | yes, slower |
-| `bench` | yes | yes; compare runs from the same machine only |
-| `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `sites` | yes, ~4 s a seed | yes, same pictures |
-| `places` | yes, ~30 s a seed to count (`-Pmost=0`), ~1 s more for every one drawn | yes, same pictures |
-| `distant` | yes, ~70 s | yes, same numbers |
-| `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 782 (about 50 min for all of them), so name what you need | `xvfb-run -a ./gradlew captureViews`, ~1 h for all (estimated: 7 took ~1 min) |
-| `tour` | yes, 3–4 min | `xvfb-run -a ./gradlew tour`, slow (not tried) |
-| `shelfViews`, `worldsRun` | yes, ~20 s and ~1 min | under `xvfb-run -a`, slow (not tried) |
-| `openingRun` | yes, 30 s to 2 min a way, in real time | under `xvfb-run -a` (not tried; it needs about 60 frames a second to look right) |
-| `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
-| `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
-| flythrough | yes, ~30 s to load the town, then 12 to 30 s a scene | no: software-rendered frame times mean nothing |
-| playing | yes | no |
+| Check | How long it takes |
+|---|---|
+| `test` | ~30 s; `-Pall` about four minutes |
+| `bench` | compare runs from the same machine only |
+| `slice` | ~13 s for the standard set, ~2 s a crop |
+| `sites` | ~4 s a seed |
+| `places` | ~30 s a seed to count (`-Pmost=0`), ~1 s more for every one drawn |
+| `distant` | ~70 s |
+| `distantViews` | ~5–15 s a place |
+| `captureViews` | 2–25 s a view, the deep layers slowest; there are 782 (about 50 min for all of them), so name what you need |
+| `tour` | 3–4 min |
+| `shelfViews`, `worldsRun` | ~20 s and ~1 min |
+| `openingRun` | 30 s to 2 min a way, in real time |
+| `recordClip` | ~3 min a clip |
+| `swaps` | ~1.5 min |
+| flythrough | ~30 s to load the town, then 12 to 30 s a scene |
+| playing | – |
 
 Performance claims need the flythrough on the desktop. Record the numbers in
 [`performance.md`](performance.md).
@@ -305,8 +305,8 @@ adding something to the world or changing how distant terrain is drawn or lit. O
 
 ## Picture checks (`captureViews`)
 
-This is how to check rendering on a machine nobody is looking at (the laptop server, or an
-agent). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
+This is how to check rendering without anybody looking at the screen (an
+agent does). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
 island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
 waterfalls (`waterfall-*`), the lakes and their vales (`lake-*`; these two are placed by the seed's water, so they follow it when it changes), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
 shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
@@ -341,10 +341,7 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
   in a channel. The exit code is 1 on a failure or a load timeout.
 - For a rendering change, capture a baseline from the commit before it (copy `build/captures`
   somewhere outside `build/`), then compare after. Look at the pictures, not just the verdict.
-- The desktop's GPU and the server's software renderer gave matching pictures (2026-12-15), so
-  a baseline from one worked on the other. Since 2026-12-17 faces carry per-texel patterns from
-  hashes, shadows are filtered and bloom is blurred, which may differ slightly between drivers:
-  this has not been rechecked, so prefer a baseline from the same machine. Plants sway with the
+- Pictures may differ slightly between graphics drivers, so use a baseline from the same machine. Plants sway with the
   water's clock, which captures hold still.
 - On Linux without a display, Mesa's software renderer (llvmpipe) gives OpenGL 4.5, so clip
   control and reversed depth work. Capture mode draws only the finished frame of each view,
