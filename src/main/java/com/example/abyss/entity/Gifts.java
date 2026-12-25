@@ -48,6 +48,8 @@ public final class Gifts {
     /** Whether they can run, and whether they have the breath left to go on climbing. */
     public boolean runs = true;
     public boolean breathless;
+    /** They have lost a leg and have nothing to lean on: they go on the ground, or not at all. */
+    public boolean crawls;
 
     /** What they are at, for whoever draws them. */
     public enum Way {FOOT, CLIMB, CLING, GLIDE, FLOAT, STREAM}

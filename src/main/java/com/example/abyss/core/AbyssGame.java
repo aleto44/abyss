@@ -107,6 +107,8 @@ public final class AbyssGame extends ApplicationAdapter {
     private DistantCapture distant;
     /** Set when recording a scripted clip ({@link #forClip}). */
     private ClipRecorder clip;
+    /** The clip goes without what is far off. */
+    private boolean near;
     /** Where its sound goes, or null for a silent one. */
     private com.example.abyss.sound.SoundFilm film;
 
@@ -319,9 +321,10 @@ public final class AbyssGame extends ApplicationAdapter {
      * A game that plays a scripted clip at a fixed step and saves every frame to
      * {@code outDir/<name>/}, then exits; see {@link ClipRecorder}.
      */
-    public static AbyssGame forClip(String name, java.nio.file.Path outDir) {
+    public static AbyssGame forClip(String name, java.nio.file.Path outDir, boolean near) {
         AbyssGame game = new AbyssGame(null, null, null);
         game.clip = new ClipRecorder(name, outDir);
+        game.near = near;
         return game;
     }
 
@@ -619,6 +622,10 @@ public final class AbyssGame extends ApplicationAdapter {
             Gdx.graphics.setVSync(false);
             showDebug = false;
             thirdPerson = !clip.firstPerson(); // the figure is drawn in third person
+            if (near) {
+                setRenderDistance(4);
+                lodStreamer.setEnabled(false);
+            }
         }
         if (capture != null) {
             showDebug = false;
@@ -1249,9 +1256,6 @@ public final class AbyssGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
             setThirdPerson(!thirdPerson);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
-            player.flying = !player.flying;
-        }
         if ((Gdx.input.isCursorCatched() || pointing) && Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
                 && spaceTap.press(System.nanoTime() * 1e-9)) {
             rolls = true;
@@ -1752,7 +1756,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (target != null) {
             lines.add(String.format("Target %d %d %d  %s", target.x(), target.y(), target.z(), VoxelType.byId(target.blockId())));
         }
-        lines.add("WASD move  Space jump/up  Ctrl crouch/down  Shift sprint  Space x2 roll  F fly  Wheel camera distance  Alt+wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
+        lines.add("WASD move  Space jump/up  Ctrl crouch/down  Shift sprint  Space x2 roll  F shove  Hold right guard  Hold G throw  Wheel camera distance  Alt+wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
         lines.add("E take  Tab bag  Alt+wheel in hand  LMB strike  RMB use  G drop  T cover light  Z sleep  X look closely  R gifts  H hands or blocks (then LMB mine, RMB place)");
         lines.add("L distant terrain  C cave culling  K shadows  B bloom  P plants  M model  V vsync  F3 overlay  Enter or / console  Esc release mouse");
         return lines;

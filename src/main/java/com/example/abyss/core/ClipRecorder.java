@@ -300,8 +300,9 @@ final class ClipRecorder {
                 .or(() -> SoundClips.of(name))
                 .or(() -> ColdClips.of(name))
                 .or(() -> SwordClips.of(name))
+                .or(() -> FightClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES + " and " + FightClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -376,6 +377,7 @@ final class ClipRecorder {
         WildClips.act(clip, recording ? frame : -1, play, player, air, world);
         ColdClips.act(clip, recording ? frame : -1, play, player, air, world);
         SwordClips.act(clip, recording ? frame : -1, play, player);
+        FightClips.act(clip, recording ? frame : -1, play, player);
         if (recording) {
             return;
         }
@@ -383,6 +385,7 @@ final class ClipRecorder {
             if (clip.filmed && loaded && !prepared) {
                 MoveClips.prepare(clip, world, play);
                 SwordClips.prepare(clip, world);
+                FightClips.prepare(clip, world);
                 prepared = true;
                 return; // what was built loads first
             }
@@ -469,13 +472,21 @@ final class ClipRecorder {
         return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes");
     }
 
+    private static final int PACKS = 4;
+    private final java.util.concurrent.ExecutorService packs = java.util.concurrent.Executors.newFixedThreadPool(PACKS, r -> {
+        Thread t = new Thread(r, "packs pictures");
+        t.setDaemon(true); // a clip that fails ends at once; one that is done waits for them
+        return t;
+    });
+    private final java.util.concurrent.Semaphore room = new java.util.concurrent.Semaphore(PACKS * 2);
+
     int frame() {
         return frame;
     }
 
     /** Whether the clip is seen through the player's eyes, so they aren't drawn. */
     boolean firstPerson() {
-        return clip.site != null && !clip.behind && (!clip.filmed || SwordClips.own(clip));
+        return clip.site != null && !clip.behind && (!clip.filmed || SwordClips.own(clip) || FightClips.own(clip));
     }
 
     /** Whether the clip is seen with the game's own third-person camera. */
@@ -491,6 +502,7 @@ final class ClipRecorder {
         }
         float t = frame * FRAME;
         SwordClips.between(clip, eye);
+        FightClips.between(clip, eye);
         float yaw = (clip.filmed ? clip.site[3] : (float) Math.toDegrees(log.angle())) + clip.cameraBearing + clip.cameraSpin * t;
         float yr = yaw * MathUtils.degreesToRadians;
         float pr = clip.cameraPitch * MathUtils.degreesToRadians;
@@ -506,15 +518,21 @@ final class ClipRecorder {
     /** Saves the drawn frame; returns true once the clip is over. */
     boolean save(int width, int height) {
         Pixmap pixmap = ViewCapture.readFrame(width, height);
-        try {
-            PixmapIO.writePNG(Gdx.files.absolute(dir.resolve(String.format(Locale.ROOT, "%05d.png", frame)).toString()),
-                    pixmap, -1, false);
-        } finally {
-            pixmap.dispose();
-        }
+        com.badlogic.gdx.files.FileHandle to = Gdx.files.absolute(dir.resolve(String.format(Locale.ROOT, "%05d.png", frame)).toString());
+        // Packing a picture takes longer than drawing it: a few at a time beside the game.
+        room.acquireUninterruptibly();
+        packs.execute(() -> {
+            try {
+                PixmapIO.writePNG(to, pixmap, 1, false);
+            } finally {
+                pixmap.dispose();
+                room.release();
+            }
+        });
         frame++;
         boolean done = frame * FRAME >= clip.seconds();
         if (done) {
+            packs.close(); // waits for the last of them
             Gdx.app.log("Clip", clip.name + ": " + frame + " frames in " + dir);
         }
         return done;

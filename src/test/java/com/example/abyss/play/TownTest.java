@@ -848,6 +848,7 @@ class TownTest {
         } else {
             assertNull(play.spar("person", false));
         }
+        play.own.hand = new com.example.abyss.item.Item(Kind.SWORD);
         return town.sparring();
     }
 
@@ -948,8 +949,11 @@ class TownTest {
         assertTrue(lands(p, Kind.SWORD, WAIST, new float[]{0, 38, 5}, true).glanced);
         assertTrue(before - p.health() < 0.1f, "hardly felt");
         assertEquals(0, p.wound(Injuries.Part.BODY));
-        assertFalse(lands(p, Kind.HAMMER, WAIST, new float[]{0, 38, 5}, false).glanced, "weight goes through");
-        assertTrue(p.health() < before - 0.1f);
+        float edge = p.health();
+        Cut weight = lands(p, Kind.HAMMER, WAIST, new float[]{0, 38, 5}, false);
+        assertTrue(weight.glanced, "it bounces as well");
+        assertEquals(com.example.abyss.life.Hide.Trace.DENT, weight.answer.trace(), "and leaves a dent, and they feel it");
+        assertTrue(edge - p.health() > 1.4f * (before - edge), "a quick one with a hammer more than a heavy one with a blade");
         Cut leg = lands(p, Kind.SWORD, KNEE_R, new float[]{-3, 9, 1}, false);
         assertFalse(leg.glanced, "the legs are bare");
         assertTrue(p.wound(Injuries.Part.RIGHT_LEG) > 0);

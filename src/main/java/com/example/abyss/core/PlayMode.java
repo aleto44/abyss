@@ -127,8 +127,9 @@ final class PlayMode {
                 }
             }
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
-            play.drop();
+        play.aiming.key(Gdx.input.isKeyPressed(Input.Keys.G));
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
+            play.shoves();
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
             play.cover();

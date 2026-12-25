@@ -49,6 +49,7 @@ public final class Lying {
             if (Math.abs(l.x - x) < 3 && Math.abs(l.z - z) < 3 && l.y - y > -2 && l.y - y < 4) {
                 l.rests = false;
                 l.checked = false;
+                l.sticks = false;
             }
         }
     }
@@ -85,6 +86,7 @@ public final class Lying {
     }
 
     public void write(DataOutput out) throws IOException {
+        out.writeInt(-2); // older worlds begin with how many there are
         out.writeInt(all.size());
         for (Loose l : all) {
             l.item.write(out);
@@ -93,19 +95,27 @@ public final class Lying {
             out.writeDouble(l.z);
             out.writeFloat(l.yaw);
             out.writeDouble(l.since);
+            out.writeBoolean(l.sticks);
+            out.writeFloat(l.pitch);
         }
     }
 
     public void read(DataInput in) throws IOException {
-        for (int n = in.readInt(); n > 0; n--) {
+        int first = in.readInt();
+        for (int n = first < 0 ? in.readInt() : first; n > 0; n--) {
             Item item = Item.read(in);
             double x = in.readDouble();
             double y = in.readDouble();
             double z = in.readDouble();
             float yaw = in.readFloat();
             double since = in.readDouble();
+            boolean sticks = first < 0 && in.readBoolean();
+            float pitch = first < 0 ? in.readFloat() : 0;
             if (item != null) {
-                drop(item, x, y, z, yaw, 0, 0, 0, since);
+                Loose l = drop(item, x, y, z, yaw, 0, 0, 0, since);
+                if (sticks) {
+                    l.stick(yaw, pitch);
+                }
             }
         }
     }

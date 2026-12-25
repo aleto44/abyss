@@ -1,5 +1,9 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Cut;
+import java.util.List;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.life.Affine;
 import com.example.abyss.life.Figure;
@@ -174,12 +178,12 @@ final class Tern extends Mob {
                 double dx = at.x() - x;
                 double dy = hy - y;
                 double dz = at.z() - z;
-                if (dx * dx + dy * dy + dz * dz < 0.55) {
+                if (dx * dx + dy * dy + dz * dz < 0.55 && (at.covered() || dx * dx + dy * dy + dz * dz < 0.06 || gets(at, PECK, 0))) {
                     if (at.covered()) {
                         pit.sound(Sound.TERN_CLACK, this, 1, 1);
                         pit.bits.burst(x, y, z, Bits.FEATHER, 4, 1.5f, random);
                     } else {
-                        pit.hit(this, at, 0.12f, true, 0.6f, "The terns pecked you to the ground.");
+                        pit.hit(this, at, PECK);
                     }
                     at.meets(Creature.CLIFF_TERN, true);
                     climb();
@@ -284,7 +288,7 @@ final class Tern extends Mob {
     }
 
     @Override
-    void dies(Quarry by) {
+    public void dies(Quarry by) {
         wings = false;
         falls = true;
     }
@@ -353,5 +357,61 @@ final class Tern extends Mob {
             folded.hide();
         }
         return rig;
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    private static final Attack PECK = new Attack("peck", Cut.Way.POINT, false, Bodies.BIRD_HEAD, 0.12f, true, 0.6f, Attack.Stopped.TURNED, false, "The terns pecked you to the ground.");
+
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return Hide.FEATHERS;
+    }
+
+    @Override
+    public int part(int joint) {
+        return joint == Bodies.BIRD_HEAD ? HEAD : joint >= Bodies.ARM && joint < Bodies.FOLDED ? WINGS + (joint - Bodies.ARM) % 2 : TRUNK;
+    }
+
+    /** A wing comes off at the shoulder or in its middle. */
+    @Override
+    public int[] hangs(int joint) {
+        return joint == Bodies.BIRD_HEAD ? new int[]{joint} : joint >= Bodies.ARM && joint < Bodies.TIP ? new int[]{joint, joint + 2} : joint >= Bodies.TIP && joint < Bodies.FOLDED ? new int[]{joint} : null;
+    }
+
+    @Override
+    public int holds(int joint) {
+        return joint >= Bodies.TIP && joint < Bodies.FOLDED ? joint - 2 : 0;
+    }
+
+    @Override
+    public void thrown(int part, float left, float ahead, float how) {
+        rocked(left, ahead, how);
+    }
+
+    @Override
+    public void reels() {
+        rocked((float) Math.sin(t * 8), 0, 0.1f);
+    }
+
+    @Override
+    public float lame() {
+        return 1;
+    }
+
+    /** Nothing so small lives on without a wing. */
+    @Override
+    public void maimed(Quarry by) {
+        hurt(tough(), 0, 0, by);
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return at == q || does != Does.SITS;
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of(PECK);
     }
 }

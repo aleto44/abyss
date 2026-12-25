@@ -136,7 +136,7 @@ class PreyTest {
         assertTrue(play.prey.there());
         player.flying = true;
         assertFalse(play.prey.there());
-        assertEquals(0, play.prey.struck(1, false, 0, 0, 5, "x"));
+        assertEquals(0, play.prey.struck(new com.example.abyss.mob.Attack("test", com.example.abyss.life.Cut.Way.WEIGHT, false, 0, 1, false, 5, com.example.abyss.mob.Attack.Stopped.TURNED, false, "x"), 1, 0, 0, 5));
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.example.abyss.item.Loose;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.sound.Sound;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -14,6 +15,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,8 +28,18 @@ class MobsTest {
 
     private static final int EDGE = -20, FOREST = -60;
 
-    private static Arena arena(int chunk) {
-        return new Arena(chunk, 4);
+    private final List<Arena> arenas = new ArrayList<>();
+
+    private Arena arena(int chunk) {
+        Arena a = new Arena(chunk, 4);
+        arenas.add(a);
+        return a;
+    }
+
+    /** Whatever it was that hurt somebody in any of these, it was on them. */
+    @AfterEach
+    void whatHurtTouched() {
+        assertEquals(List.of(), arenas.stream().flatMap(a -> a.one.apart.stream()).toList());
     }
 
     /** @return its number */

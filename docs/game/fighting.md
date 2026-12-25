@@ -18,10 +18,12 @@ Drawn, with weapons to try on six kinds of target and what a blow does to a body
 - **A bad hit can knock the weapon out of a hand** ([below](#what-knocks-a-weapon-out-of-a-hand)).
 - **Armor** is worn over the body, in the place for a coat. There are only a few kinds, each with its own clear pros and cons, and the game only hints at them. Wearing something that is only for looks is the
   neutral choice, not the worse one.
-- **There are ranged weapons.** The bow and its arrows are to be built: today the hunter sells them, and nobody but a guard can shoot.
+- **There are ranged weapons:** the bow, and whatever can be thrown.
 - **Animals can be hit** like anything else alive, the goats up top included.
 - **Dropping boulders on things isn't a way to fight.** Too odd and too rare to build anything for.
-- **The weapons have to differ** in more than how much they hurt. Today they hardly do.
+- **The weapons have to differ** in more than how much they hurt.
+- **Every weapon goes the way of the mouse,** as the sword does, and bounces off what it can't get through (decided 2026-12-24).
+- **Bouncing and hurting are two things.** A hammer bangs off a plate, dents it, and still hurts whoever wears it.
 - **Spacing matters among friends:** what you swing, throw or shoot hits them too.
 - **Sneak attacks:** who hasn't noticed is hurt far worse. It goes for you as well.
 - **Good offensive artifacts make fights easier.** That is the whole point of finding them.
@@ -30,9 +32,73 @@ Drawn, with weapons to try on six kinds of target and what a blow does to a body
 - **Killing is sometimes worth it,** and never the only way.
 - **It gets harsher with depth.** The Edge forgives and teaches. The Forest Depths are tense but fair. Below that it is open season, up to the truly frightening.
 
-## Proposed: what you can do
+## Built
 
-Decided: F shoves, a double tap of Space rolls, and flying is only for `/fly`. The other keys are first guesses. Digging stays as it is.
+Since 2026-12-24, for every weapon, for players, the town's people and creatures. What the pages below say of it was the plan; where it came out differently, this counts.
+
+**The keys**
+
+| | |
+|---|---|
+| Click | A quick blow, the way the mouse is flicked. With something in both arms, a shove |
+| Hold, let go | A heavy blow. With a bow: draw, and loose |
+| Hold right click | Hold the weapon up before you. Standing still with a spear, that is bracing it. The point goes down and out ahead, the other end to the hip. A short right click does what it always did |
+| F | Shove |
+| G, held and let go | Throw what is in the hand, with all one has. A short G lays it down as ever. With empty hands, a stone from the ground |
+| Space twice | Roll |
+
+- **A blow or work?** If what you hold works on the block you look at and nobody stands before it, a click is work. Otherwise it is a blow. Digging is as it was.
+- **Knives and fists are too short** to hold a blow off with.
+
+**What a weapon does to what it hits** (`life/Hide`):
+
+| | Bare flesh, fur | Plates | A shell | A big thick body |
+|---|---|---|---|---|
+| Edge | Cuts, and heavy takes a forearm or a lower leg off | Skids off, leaves a scratch | Skids off | Cuts |
+| Axe | The same, and bone is no hindrance | Quick: thrown back, and a dent. Heavy: splits it, half is felt | Quick: thrown back. Heavy: cracks it | Cuts deep |
+| Point | A hole, deep, little blood | Glances off. A fifth is felt | Glances off | A hole |
+| Pick | A hole | Punches through | Punches through | A hole |
+| Weight | Bruises and broken bones, no blood | Bangs off, **leaves a dent, and nearly all of it is felt** | Bangs off, cracks it, and in the end breaks it open | Sinks in, half is felt |
+| Staff, fists | Bruises | Next to nothing | Nothing | Little |
+
+- **A shell that is broken open** is as soft there as anybody.
+- **By where:** a blow to the head stuns. A leg that is hurt limps, a broken one gives way. A broken arm hangs, drops what it held, and can't be used. Heavy axes, cleavers and swords take off a limb that was already broken, above the elbow or the knee too.
+- **Who is hit** flinches from where it landed, staggers, and by enough weight, or a staff under the legs, goes down. A sickle's heavy blow pulls a leg away.
+- **It marks them:** gash, hole, bruise, scratch, dent, crack, torn cloth, each where the blow went. Slim, and there until it heals: wounds, stumps and arrows are saved with the world.
+- **The dead** take all of it too, and bleed less the longer they lie there.
+
+**A weapon in the way** stops blows, bites, claws, arrows and thrown things. Something with real weight behind it (an ox, a goat's brow) is only slowed, and half still arrives. A heavy blow knocks a guard aside for a moment. A hoe, a broom, a paddle or a rod breaks
+over it. A flail goes round it. What bites on an edge hurts itself. **A braced spear** stops an ox, which stands there dazed and then runs, and its herd with it. It only holds off what comes from the front: a second one from the side runs you over.
+
+**From afar.** An arrow sticks in whatever isn't hard, glances off plates and shell, and can be pulled out of the dead or taken up from the ground. A spear or an axe stays in the living for a few seconds and then works loose. Drawing takes 1.3 seconds, and holding it for more than three
+tires the arm. A hurt arm, the cold and being out of breath make the aim sway. Nothing on the screen says where it will go. The hunter sells bow and arrows; `/spar person bow` brings twenty.
+
+**Who hasn't noticed you** is hurt more than twice as badly by the first blow, and more than three times by a stab or a knife.
+
+**A weapon goes out of a hand** as decided [below](#what-knocks-a-weapon-out-of-a-hand), and when that arm breaks or comes off.
+
+**The player** is hurt by the same rules ([`injuries.md`](injuries.md#built)). An arm or a leg that was already broken comes off by an axe, a heavy edge, or jaws that close on it, but never on the Edge, and never by a guard: they want you alive. With one arm: no bow, nothing that takes two hands, no climbing. With one leg you
+hop on a staff or a spear, or crawl.
+
+**Under water** a swing does hardly anything. A thrust still works, and what is thrown is slowed at once.
+
+**Everybody else:** guards, thieves and whoever fights back have the blows of what they hold, keep the distance it needs, step back with something long, and hold it up now and then (guards more often). Archers draw, loose, and back away from whoever comes close.
+
+**To try it:** `/spar [person|fight|guard|guards|cat|crab|goats|oxen] [your weapon] [against their weapon] [still]`, `/hurt PART lose`, and `/spar none` to end it.
+
+**Decided while building it, and still to be judged by playing:**
+
+- Breath only counts for blows once the body is hurt; a whole body can swing all day.
+- People's blows never break a player's head or body, only arms and legs. Two of them would be death otherwise.
+- Weapons reach a little less far than when the sword was first tried, so that they are seen to touch. At the end of their reach the step into the blow is long, and only seen from outside.
+- A stone is always there to be thrown, wherever you stand.
+- What fades of a creature's wounds when it goes out of sight: nothing for the time a hurt lasts (it comes back hurt), and a dead one that disappears lets fall what stuck in it.
+
+**Not built:** armor for the player, hostile delvers and reputation, any new artifact, damage down to the cube, a blow that catches friends standing beside you (there are none yet).
+
+## What you can do
+
+Decided: F shoves, a double tap of Space rolls, and flying is only for `/fly`. Digging stays as it is.
 
 | Move | How | What for | What it costs |
 |---|---|---|---|
@@ -63,17 +129,13 @@ Decided 2026-12-24, Alex's idea: the way the mouse moves as you click is the way
 
 Anything between is a slanting cut.
 
-**Built, to try it: the sword** (2026-12-24). Every other weapon still strikes straight at what you look at, but lands by the same rules.
+**Built** for every weapon ([above](#built)). The sword came first, and how it feels is the measure for the others:
 
 - A click is a quick blow. Holding the button for about a quarter of a second makes it a heavy one, which goes on letting go.
 - A cut lands where the blade goes. A quick one hurts an arm or a leg; a heavy one takes the forearm or the lower leg off. Above the elbow or the knee it takes the whole limb, but only if that was hurt before. A heavy blow to the neck that kills takes the head. A stab never takes anything off. Nobody dies of an arm or a leg.
 - Without a forearm they drop what they hold and clutch the stump; without a leg they go down and push themselves away. A creature limps on what it has left. Dying, they fall the way the blow went.
-- Guards and whoever fights back with a sword have the same blows.
-- **A weapon in the way stops a blow,** theirs and yours: it rings, sparks fly, both are thrown back, and nobody is hurt. It goes for every weapon you can hold out.
-- **Plates, iron helmets and the packwearer's shell throw a blade or a point back,** and little is felt through them. The axe is thrown back too, but half of it is felt. A hammer, a flail or a pick goes through. What isn't covered is cut as ever: a guard's legs and the inside of the arm, a packwearer's legs.
+- **A weapon in the way stops a blow,** theirs and yours: it rings, sparks fly, both are thrown back, and nobody is hurt.
 - **The dead come apart where they are hacked at,** more easily than the living. They bleed as if alive at first, less and less over three minutes, and then not at all; late cuts are dry and dark.
-- **To try it:** `/spar person` (stands there), `/spar fight` (hits back), `/spar guard` (in plates), and away from the town `/spar cat`, `crab`, `goats` or `oxen`, with `still` after it for one that waits for the first blow. Again for a fresh one; `/spar none` ends it.
-- **Not yet:** shoving, creatures' bites and claws stopped by a blade, holding a weapon up to guard on purpose, limbs of the player's own, wounds that are still there after loading.
 
 The rest is how it was meant, and playing has to tell:
 
@@ -87,7 +149,9 @@ The rest is how it was meant, and playing has to tell:
 - **Theirs have a side as well,** and you see it coming: roll away from it, or under it.
 - **Digging stays as it is,** whatever the mouse does.
 
-## Proposed: what a blow does
+## What a blow does
+
+The plan; what came of it is under [Built](#built).
 
 **What it hits with**
 
@@ -124,8 +188,6 @@ Decided 2026-12-24:
 - **A hand that is gone can't be used,** and neither can anything that needs it.
 - **A stump can be bandaged, and doesn't have to be.** Left open it never kills. (Proposed: it drips until it is bound, which leaves a trail, and you tire sooner.)
 - **An augment that has grown into the limb grows back with it.** It is never lost that way.
-
-The rest here is proposed.
 
 **What takes one off:** a heavy blow with something sharp that has weight behind it, or jaws and claws big enough. What only cuts, only crushes or only pokes does what that does.
 
@@ -168,11 +230,7 @@ him his club. Nothing in the Edge does it to a player.
 
 ## How it moves
 
-Decided 2026-12-24: fighting gets proper animation, as walking, climbing and flying have. The rest here is proposed.
-
-**Today** there is one blow for everything (`life/Actor`, `life/Puppet`): the arm goes back, comes down and returns, the same with a knife as with a pick. What it can build on is good: bodies whose elbows and knees find
-their own way, feet that stand where they were put, and one movement running into the next without a jump
-([`architecture.md`](../engine/architecture.md#how-bodies-move-lifepose-gait-moves-motion)).
+Decided 2026-12-24: fighting gets proper animation, as walking, climbing and flying have. Built by these rules, except for growing back a cube at a time.
 
 - **The whole body swings.** A step in, the hips, the shoulder, the arm, and the weapon last. A heavy blow begins in the feet.
 - **Each weapon by its weight.** A knife flicks. A sword is carried through in a curve, and the next cut starts where the last one ended. An axe is slow to lift and pulls you after it. A flail's end comes late.
@@ -184,31 +242,33 @@ their own way, feet that stand where they were put, and one movement running int
 - **What falls, falls.** A severed arm drops, tumbles and comes to rest, and so does the sword. The dead go down the way the blow sent them, along the slope they stand on, and over the edge if it is near.
 - **Artifacts and growing back too:** bone, flesh and glove one after another, a cube at a time.
 - **In first person as well,** where it is seen most: the same swing by the same arms, not another one made for the camera. The view gives a little with a heavy blow and is never thrown about.
-- **What it looks like and what it does are one:** the blow lands at the moment and in the place where the blade is seen to be.
-
-**How to get there:** one weapon first, the sword or the axe, quick and heavy, in both views, against one person and one creature, filmed and looked at. The others follow once that one feels right.
+- **What it looks like and what it does are one:** the blow lands at the moment and in the place where the blade is seen to be. Whoever strikes leans and steps in as far as it takes, is stopped there for a twentieth of a second with
+  whoever they hit, and only then does the one who was hit give way.
 
 ## Offense
 
-Ordinary weapons, what is shot or thrown, sneak attacks, and the artifacts that help you win. Everything here is proposed unless it says otherwise.
+Ordinary weapons, what is shot or thrown, sneak attacks, and the artifacts that help you win. The weapons, what is thrown or shot, and sneak attacks are [built](#built). The artifacts are proposed unless it says otherwise.
 
 ### Weapons
+
+`life/Weapon` holds these numbers. Reach is from the eyes, and it is what an arm, the weapon and a step into the blow cover: whatever is hurt is seen to be touched. For that nearly all of them got 0.1 to 0.5 shorter on
+2026-12-24, the sword from 2.7 to 2.5.
 
 Each is good at what the real thing is good at. The better ones may simply be better, and pay for it with their price, their size, or what they can't get through.
 
 | Weapon | Reach, in blocks | Quick blow | Heavy blow | What sets it apart |
 |---|---|---|---|---|
-| **Fists** | 2.0 | 0.4 s | 0.8 s, a swing from the shoulder | Always there. They knock people out and don't kill them |
-| **Knife** | 2.1 | 0.4 s, a slash | 0.8 s, a stab | Quietest and quickest. The best for a sneak attack, and finds the gaps in armor. You have to be right on top of it |
-| **Cleaver** | 2.2 | 0.55 s | 1.1 s, a chop | A short, handy axe with less behind it |
-| **Sickle** | 2.3 | 0.55 s | 1.1 s, a hook round the leg | Pulls a leg away. Poor at anything else |
-| **Sword** | 2.8 | 0.5 s | 1.05 s, a full cut | The best against anything without armor or shell, and useless against both |
-| **Axe** | 2.6 | 0.75 s | 1.35 s, down from above | Takes a leg off, gets through a bit of everything. Can stick |
-| **Hammer** | 2.3 | 0.6 s | 1.2 s, staggers | Shell and plates. Small enough for any bag. Loud |
+| **Fists** | 1.8 | 0.4 s | 0.8 s, a swing from the shoulder | Always there. They knock people out and don't kill them |
+| **Knife** | 1.9 | 0.4 s, a slash | 0.8 s, a stab | Quietest and quickest. The best for a sneak attack, and finds the gaps in armor. You have to be right on top of it |
+| **Cleaver** | 2.0 | 0.55 s | 1.1 s, a chop | A short, handy axe with less behind it |
+| **Sickle** | 2.1 | 0.55 s | 1.1 s, a hook round the leg | Pulls a leg away. Poor at anything else |
+| **Sword** | 2.5 | 0.5 s | 1.05 s, a full cut | The best against anything without armor or shell, and useless against both |
+| **Axe** | 2.4 | 0.75 s | 1.35 s, down from above | Takes a leg off, gets through a bit of everything. Can stick |
+| **Hammer** | 2.1 | 0.6 s | 1.2 s, staggers | Shell and plates. Small enough for any bag. Loud |
 | **Pick** | 2.5 | 0.85 s | 1.5 s, punches through | Gets through whatever there is. The slowest, hits a small spot, and sticks |
-| **Flail** | 2.9 | 0.9 s | 1.5 s, goes round what is held up against it | Can't be blocked. Needs room, and hits friends |
-| **Staff** | 3.4 | 0.5 s, a jab | 1.05 s, a sweep that puts them on their back | Keeps things off you, and doesn't kill people. Does little harm |
-| **Spear** | 3.6 | 0.65 s, a jab | 1.25 s, a lunge half a block further | Longest, stops a charge, can be thrown. Bad once something is past the point |
+| **Flail** | 2.4 | 0.9 s | 1.5 s, goes round what is held up against it | Can't be blocked. Needs room, and hits friends |
+| **Staff** | 3.1, swung 2.9 | 0.5 s, a jab | 1.05 s, a sweep that puts them on their back | Keeps things off you, and doesn't kill people. Does little harm |
+| **Spear** | 3.5, swung 3.2 | 0.65 s, a jab | 1.25 s, a lunge 0.3 further | Longest, stops a charge, can be thrown. Bad once something is past the point |
 | **Bow** | Far | | 1.3 s to draw | An arrow is worth a stab with a knife ([from afar](#from-afar)) |
 
 **How many heavy blows to the body it takes,** and in brackets the least time with either kind of blow. For tuning only, the game never says it:
@@ -241,7 +301,7 @@ Heartwood hits like a staff. The town may still be afraid of somebody with a lot
 
 | Weapon | Good at | Bad at |
 |---|---|---|
-| **Bow** (in the game: guards shoot them) | Quiet, far, right for a sneak attack, wings and eyes | Both hands: no lamp but one on your head. Slow to draw, useless up close, glances off shell. Arrows run out |
+| **Bow** | Quiet, far, right for a sneak attack, wings and eyes | Both hands: no lamp but one on your head. Slow to draw, useless up close, glances off shell. Arrows run out |
 | **Spear, thrown** | One deep hit | Then it is over there, and you are here |
 | **Knife or hatchet, thrown** | Quick, and at hand | You have thrown away what you fight with. A knife does little unless it finds something soft |
 | **A stone** | There is always one. It can kill a small thing, and a noise somewhere else is often worth more than the hit | A big thing hardly feels it, unless it hits an eye |
@@ -323,7 +383,7 @@ One that is as good for defense stands in both lists, marked **↔**. *In the ga
 
 ## Defense
 
-The best defense is not to be hit: rolling and shoving are [moves](#proposed-what-you-can-do) anybody has. Here is what you wear, and the artifacts that keep you alive.
+The best defense is not to be hit: rolling and shoving are [moves](#what-you-can-do) anybody has. Here is what you wear, and the artifacts that keep you alive.
 
 ### Armor
 
@@ -440,9 +500,9 @@ The marks are the same as [above](#offensive-artifacts).
 
 ## People and friends
 
-The town's people have a single count of health (`Numbers.HEALTH`); only a sword wounds the parts of their body. The other weapons are to be moved over to these rules.
+The town's people have a count of health for head and body (`Numbers.HEALTH`), and arms and legs that are fine, hurt, broken or gone.
 
-**Proposed:** people think. They keep their distance, block with what they hold, go for the arm or the lamp, use ledges and shove, call for help, roll if they are any good, and give up or run when it goes badly. Whoever gives up
+**Proposed,** beyond what is [built](#built): people think. They keep their distance, block with what they hold, go for the arm or the lamp, use ledges and shove, call for help, roll if they are any good, and give up or run when it goes badly. Whoever gives up
 drops what is in their hand, and what happens then is up to you.
 
 ## Open
@@ -450,19 +510,16 @@ drops what is in their hand, and what happens then is up to you.
 - How long the untouchable moment is, which only playing can tell.
 - Whether a very big thing can be shoved at all, or only thrown off its blow.
 - Whether something in the other hand can stop a blow.
-- Whether a guard has a side too, now that blows do ([above](#swinging-with-the-mouse)).
+- Whether a guard has a side too, now that blows do ([above](#swinging-with-the-mouse)). So far it is up or down, and stops what comes from the front.
 - Damage down to the cube ([above](#what-comes-off)).
 
 ## To be built
 
-Fighting gets a large session of its own, later. What it has to cover:
+Of the list this began with, the moves, the weapons, what a blow does, bow and thrown things, sneak attacks and their animation are [built](#built). Left:
 
-1. The moves: quick and heavy blow, shove, roll, brace, being out of breath.
-2. Blows by where, with what and how hard, for creatures, animals, people and players. The town's people go over from one count of health to parts of the body.
-   Limbs that come off, lie there, and grow back ([above](#what-comes-off)); how bodies are drawn should leave the way open for damage down to the cube.
-3. The weapons as above, and the [offensive](#offensive-artifacts) and [defensive](#defensive-artifacts) artifacts decided on by then.
-4. **Bow and arrows for players**, then thrown spears, knives and stones.
-5. Sneak attacks, and a weapon knocked out of a hand.
-6. Armor, and the cold that goes with it ([`injuries.md`](injuries.md#cold)).
-7. People who fight with sense, and hostile delvers ([`delvers.md`](delvers.md)).
-8. **Animation for all of it** ([above](#how-it-moves)), made along with each move and not added at the end.
+1. **Armor** for players, and the cold that goes with it ([`injuries.md`](injuries.md#cold)). The table of what each weapon does to iron and cloth is there (`life/Hide`).
+2. **The [offensive](#offensive-artifacts) and [defensive](#defensive-artifacts) artifacts,** those decided on by then.
+3. **People who fight with sense:** ledges, calling for help, giving up; hostile delvers ([`delvers.md`](delvers.md)).
+4. **Damage down to the cube,** if it is wanted.
+
+Adding a creature or a weapon: [`adding.md`](../engine/adding.md).

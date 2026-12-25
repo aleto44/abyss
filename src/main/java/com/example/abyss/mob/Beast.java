@@ -62,7 +62,7 @@ abstract class Beast extends Mob {
     abstract void lives(float dt);
 
     @Override
-    void reels() {
+    public void reels() {
         wantsLies = 0.25f;
         wantsDown = 0.8f;
         wantsLooks = (float) Math.sin(t * 5) * 0.5f;
@@ -136,7 +136,7 @@ abstract class Beast extends Mob {
     }
 
     @Override
-    float lame() {
+    public float lame() {
         if (flesh == null) {
             return 1;
         }
@@ -149,26 +149,26 @@ abstract class Beast extends Mob {
     }
 
     @Override
-    int part(int joint) {
+    public int part(int joint) {
         int leg = Math.floorDiv(joint - firstLeg(), 2);
         return joint == Bodies.BODY ? TRUNK : joint < Bodies.TAIL ? HEAD : joint == Bodies.TAIL ? TAIL : leg >= 0 && leg < soles().length ? LEGS + leg : TRUNK;
     }
 
     @Override
-    int[] hangs(int joint) {
+    public int[] hangs(int joint) {
         int part = part(joint);
         return joint == Bodies.HEAD ? new int[]{joint} : part == HEAD ? new int[]{Bodies.NECK, Bodies.HEAD}
                 : part >= LEGS ? holds(joint) == 0 ? new int[]{joint, joint + 1} : new int[]{joint} : null;
     }
 
     @Override
-    int holds(int joint) {
+    public int holds(int joint) {
         return joint == Bodies.HEAD ? Bodies.NECK : joint == Bodies.NECK || joint == Bodies.TAIL ? Bodies.BODY
                 : part(joint) >= LEGS && Math.floorMod(joint - firstLeg(), 2) == 0 ? Bodies.BODY : joint - 1;
     }
 
     @Override
-    void thrown(int part, float left, float ahead, float how) {
+    public void thrown(int part, float left, float ahead, float how) {
         float h = Math.min(2, how);
         if (part == HEAD) {
             looks = Math.clamp(looks + 1.1f * left * h, -1.5f, 1.5f);

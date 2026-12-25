@@ -23,6 +23,8 @@ final class Soul {
         WORK,
         /** Standing up to somebody who asked them to, for practice. */
         SPAR,
+        /** Knocked out: they lie there, and get up again. */
+        OUT,
         DEAD
     }
 
@@ -69,9 +71,22 @@ final class Soul {
     double sets;
     double strikes;
     boolean landed = true;
+    /** Ticks they stand as they stood when something hit them. */
+    int holds;
     /** Seconds they still reel from a blow. */
     float reels;
     double shoots;
+    /** Seconds until they are on their feet again who were thrown off them, and which part of whom their blow is meant for. */
+    float floored;
+    static final float FLOORED = 1.9f;
+    com.example.abyss.item.Injuries.Part aims = com.example.abyss.item.Injuries.Part.BODY;
+    /** How fast they were pushed and still go, in blocks a second; and how high up they were when they lost the ground. */
+    float pushX;
+    float pushZ;
+    double high = Double.NaN;
+    /** Until when they hold up what they have in their hand, and whether they have made up their mind about the blow that is coming. */
+    double wards;
+    boolean minded;
     Errand errand;
     double falls;
     /** Whether all of this is only practice: nobody holds it against anybody. */

@@ -77,7 +77,9 @@ public final class Person {
     float health;
     /** What blades have done to them, or null; and when they last did, by the world's age. */
     Flesh flesh;
-    double cutAt;
+    double cutAt = -999;
+    /** When something last opened them, by the world's age: they drip for a while. */
+    double bledAt = -999;
     /** How their joints were when they were last drawn close by, from where, and at which of the town's ticks. */
     Affine[] posed;
     double posedX;
@@ -222,6 +224,21 @@ public final class Person {
 
     public boolean talking() {
         return talk != null;
+    }
+
+    /** What they have in their hand to fight with, or null. */
+    public com.example.abyss.item.Kind weapon() {
+        return soul == null ? null : soul.weapon;
+    }
+
+    /** Whether they lie there knocked out. */
+    public boolean out() {
+        return soul != null && soul.mode == Soul.Mode.OUT;
+    }
+
+    /** Whether they lie on the ground, for whatever reason. */
+    public boolean floored() {
+        return out() || dead() || soul != null && (soul.floored > 0 || soul.stance.down > 0.5f);
     }
 
     /** Whether they have their hands up. */

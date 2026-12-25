@@ -1,5 +1,8 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Cut;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
@@ -29,6 +32,8 @@ final class Ox extends Beast {
     private Quarry at;
     private double way;
     private boolean met;
+    /** Whose point it ran onto. */
+    private Quarry fears;
     private final boolean calf;
     private final int[] coat;
     /** The other end of their way: where they drink, or rest. */
@@ -68,7 +73,7 @@ final class Ox extends Beast {
 
     @Override
     double apart() {
-        return calf ? 1 : 1.6;
+        return calf ? 1 : 2.1;
     }
 
     @Override
@@ -173,9 +178,9 @@ final class Ox extends Beast {
             case CHARGE -> {
                 wantsDown = 0.66f;
                 go(x + Math.cos(way) * 6, z + Math.sin(way) * 6, 9);
-                if (at != null && at.there() && !met && away(at) < 1.7 + wide() && ahead(at)) {
+                if (at != null && at.there() && !met && away(at) < 5 && ahead(at) && gets(at, CHARGE, 0.9 + wide())) {
                     met = true;
-                    pit.hit(this, at, 1.15f, true, 10, "A moss ox ran you down.");
+                    pit.hit(this, at, CHARGE);
                 }
                 rams();
                 // Something solid ends it, and it needs a moment.
@@ -201,6 +206,11 @@ final class Ox extends Beast {
                     does = Does.GRAZE;
                     regardsNothing();
                     cools = 5;
+                    if (fears != null) {
+                        flees(fears);
+                        cools = 20;
+                        fears = null;
+                    }
                 }
             }
             case STAMPEDE -> {
@@ -208,9 +218,9 @@ final class Ox extends Beast {
                 wantsDown = 0.3f;
                 go(toX, toZ, 7.2f);
                 for (Quarry q : pit.quarries) {
-                    if (q.there() && !met && away(q) < 1.5 + wide() && ahead(q)) {
+                    if (q.there() && !met && away(q) < 1.7 + wide() && ahead(q) && (gets(q, CHARGE, 0.9 + wide()) || gets(q, TRAMPLE, 0))) {
                         met = true;
-                        pit.hit(this, q, 0.8f, true, 7, "You were trampled.");
+                        pit.hit(this, q, TRAMPLE);
                     }
                 }
                 if (left <= 0 || stuckFor > 0 || away(toX, toZ) < 2) {
@@ -274,6 +284,18 @@ final class Ox extends Beast {
         left = 1.9f;
         pit.sound(Sound.OX_SNORT, this, 1, 0.95f);
         q.meets(Creature.MOSS_OX, false);
+    }
+
+    /** Straight away from a spear, where there is ground for it, and never over whoever holds it. */
+    private void flees(Quarry q) {
+        stampede(q.x(), q.z());
+        double a = Math.atan2(z - q.z(), x - q.x());
+        if (free(a, 5)) {
+            toX = x + Math.cos(a) * 24;
+            toZ = z + Math.sin(a) * 24;
+        }
+        met = true;
+        cools = 20;
     }
 
     private void stampede(double fx, double fz) {
@@ -380,5 +402,49 @@ final class Ox extends Beast {
         float[] a = r.where(Bodies.HEAD, 10.4f, 35.4f, 56);
         float[] b = r.where(Bodies.HEAD, -10.4f, 35.4f, 56);
         return new float[]{a[0], a[1], a[2], b[0], b[1], b[2]};
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    private static final Attack CHARGE = new Attack("charge", Cut.Way.WEIGHT, false, Bodies.HEAD, 1.15f, true, 10, Attack.Stopped.SLOWED, true, "A moss ox ran you down.");
+    private static final Attack TRAMPLE = new Attack("trample", Cut.Way.WEIGHT, false, Bodies.BODY, 0.8f, true, 7, Attack.Stopped.SLOWED, true, "You were trampled.");
+
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return looks(s, Bodies.HORN) ? Hide.HORN : part(s.joint()) == TRUNK ? Hide.THICK : Hide.FUR;
+    }
+
+    @Override
+    public void maimed(Quarry by) {
+        // It doesn't charge on three legs: it goes, and the others with it.
+        stampede(by == null ? x : by.x(), by == null ? z : by.z());
+    }
+
+    @Override
+    public void dies(Quarry by) {
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return at == q || does == Does.WARN || does == Does.CHARGE || does == Does.STAMPEDE || does == Does.DAZED;
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of(CHARGE, TRAMPLE);
+    }
+
+    /** It ran onto a point it couldn't run through: for a moment it stands there, and then it wants no more of that, and neither do the others. */
+    @Override
+    void halted(Quarry by) {
+        does = Does.DAZED;
+        left = 1.1f;
+        vx = vz = 0;
+        fears = by;
+        for (Mob m : pit.of(home)) {
+            if (m instanceof Ox o && o != this && !o.dead && o.does != Does.DAZED) {
+                o.flees(by);
+            }
+        }
     }
 }

@@ -106,7 +106,7 @@ final class GameCommands {
                     out.info("Back at spawn.");
                 }, null);
 
-        commands.add("fly", List.of(), "/fly [on|off]", "Flying (F).",
+        commands.add("fly", List.of(), "/fly [on|off]", "Flying.",
                 (args, out) -> {
                     Player p = game.player();
                     p.flying = onOff(args, p.flying);
@@ -255,15 +255,55 @@ final class GameCommands {
                     out.info("In hand: " + i.kind().label + (i.kind().works ? "." : ". It does nothing yet."));
                 }, before -> before.isEmpty() ? kinds(k -> true) : List.of());
 
-        commands.add("spar", List.of(), "/spar [person|fight|guard|cat|crab|goats|oxen|none] [still]",
-                "Puts a sword in your hand and somebody before you to try it on: a person who lets you, one who fights back, or a creature (still: it stands there until the first blow). Again for a fresh one.",
+        commands.add("spar", List.of(), "/spar [person|fight|guard|guards|cat|crab|goats|oxen|none] [your weapon|fists] [against their weapon|fists] [still]",
+                "Puts a weapon in your hand and somebody before you to try it on: a person or a guard in plates who lets you, one who fights back (fight, guards), or a creature (still: it stands there until the first blow). Again for a fresh one.",
                 (args, out) -> {
-                    String wrong = game.hands().play.spar(args.isEmpty() ? "person" : args.getFirst().toLowerCase(Locale.ROOT), args.contains("still"));
+                    var play = game.hands().play;
+                    String who = "person";
+                    Kind mine = null;
+                    boolean fists = false;
+                    Kind theirs = Kind.SWORD;
+                    boolean still = false;
+                    boolean against = false;
+                    for (int i = 0; i < args.size(); i++) {
+                        String a = args.get(i).toLowerCase(Locale.ROOT);
+                        if (a.equals("still")) {
+                            still = true;
+                        } else if (a.equals("against")) {
+                            against = true;
+                        } else if (against) {
+                            theirs = a.equals("fists") ? null : kind(args.subList(i, i + 1));
+                        } else if (i == 0) {
+                            who = a;
+                        } else if (a.equals("fists")) {
+                            fists = true;
+                        } else {
+                            mine = kind(args.subList(i, i + 1));
+                        }
+                    }
+                    if (who.equals("none")) {
+                        play.spar(who, still, theirs);
+                        out.info("They are gone.");
+                        return;
+                    }
+                    if (fists) {
+                        if (play.own.hand != null) {
+                            play.drop();
+                        }
+                    } else if (mine != null || play.own.hand == null) {
+                        play.give(new Item(mine == null ? Kind.SWORD : mine));
+                    }
+                    String wrong = play.spar(who, still, theirs);
                     if (wrong != null) {
                         throw new UsageException(wrong);
                     }
-                    out.info(args.contains("none") ? "They are gone." : "Move the mouse as you click: the sword goes that way. Keep still to stab, hold and let go for a heavy one.");
-                }, before -> before.isEmpty() ? List.of("person", "fight", "guard", "cat", "crab", "goats", "oxen", "none") : List.of("still"));
+                    if (play.own.hand != null && play.own.hand.kind() == Kind.BOW) {
+                        play.own.take(new Item(Kind.ARROW, 20, ""));
+                    }
+                    out.info(play.own.hand != null && play.own.hand.kind() == Kind.BOW ? "Hold the left button to draw, and let go."
+                            : "Move the mouse as you click: the blow goes that way. Keep still for its own way, hold and let go for a heavy one. Hold the right button to guard, F shoves, hold G and let go to throw.");
+                }, before -> before.isEmpty() ? List.of("person", "fight", "guard", "guards", "cat", "crab", "goats", "oxen", "none")
+                        : java.util.stream.Stream.concat(java.util.stream.Stream.of("still", "against", "fists"), java.util.Arrays.stream(com.example.abyss.life.Weapon.values()).filter(w -> w.kind != null).map(w -> w.kind.name().toLowerCase(Locale.ROOT))).toList());
 
         commands.add("wear", List.of(), "/wear [augment|all|none] [how far grown, 0 to 100]",
                 "Puts an augment into your body, grown so far (fully if you don't say).",
@@ -294,8 +334,8 @@ final class GameCommands {
                             + String.join(", ", own.worn().stream().map(k -> String.format(Locale.ROOT, "%s %.0f%%", k.label, 100 * own.growth(k, game.air().age()))).toList()) + ".");
                 }, before -> before.isEmpty() ? java.util.stream.Stream.concat(java.util.stream.Stream.of("all", "none"), kinds(k -> k.sort == Kind.Sort.AUGMENT).stream()).toList() : List.of());
 
-        commands.add("hurt", List.of(), "/hurt [head|body|left_arm|right_arm|left_leg|right_leg] [break]",
-                "Hurts a part of you, or breaks it; alone, says how you are.",
+        commands.add("hurt", List.of(), "/hurt [head|body|left_arm|right_arm|left_leg|right_leg] [break|lose]",
+                "Hurts a part of you, breaks it, or takes an arm or a leg off; alone, says how you are.",
                 (args, out) -> {
                     var play = game.hands().play;
                     if (!args.isEmpty()) {
@@ -305,12 +345,17 @@ final class GameCommands {
                         } catch (IllegalArgumentException e) {
                             throw new UsageException("No part " + args.getFirst() + ".");
                         }
-                        if (play.own.injuries.harm(part, args.size() > 1 ? 2 : 1)) {
+                        if (args.size() > 1 && args.get(1).equals("lose")) {
+                            if (!play.own.injuries.lose(part)) {
+                                throw new UsageException("Only an arm or a leg comes off, and only once.");
+                            }
+                            play.lost(part);
+                        } else if (play.own.injuries.harm(part, args.size() > 1 ? 2 : 1)) {
                             play.kill("You were hurt too badly.");
                         }
                     }
                     out.info(java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.label + ": " + play.own.injuries.of(p).name().toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.joining(", ")) + ".");
-                }, before -> before.isEmpty() ? java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.name().toLowerCase(Locale.ROOT)).toList() : List.of("break"));
+                }, before -> before.isEmpty() ? java.util.Arrays.stream(Injuries.Part.values()).map(p -> p.name().toLowerCase(Locale.ROOT)).toList() : List.of("break", "lose"));
 
         commands.add("cold", List.of(), "/cold [how cold, 0 to 100] [how wet, 0 to 100]",
                 "Makes you so cold, and so wet; alone, says how cold and wet you are. It goes on from there by where you are; nobody who flies gets cold.",

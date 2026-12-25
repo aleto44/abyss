@@ -51,7 +51,11 @@ final class Wounds {
                 red(q, p, levels[i] == State.BROKEN.ordinal());
             }
             if (bound[i]) {
-                binding(q, p);
+                if (levels[i] == State.GONE.ordinal()) {
+                    stump(q, p);
+                } else {
+                    binding(q, p);
+                }
             }
         }
     }
@@ -114,6 +118,16 @@ final class Wounds {
                     q.put(box(s * 3.45f - 3.7f, y - 0.8f, -3.2f, s * 3.45f + 3.7f, y + 0.8f, 4.2f).where((x, yy, z) -> Math.hypot(x - s * 3.45f, z - 0.4f) < 3.45), WRAP);
                 }
             }
+        }
+    }
+
+    /** Linen round what is left of an arm or a leg. */
+    private static void stump(Sculpt q, Part p) {
+        float s = p == Part.LEFT_ARM || p == Part.LEFT_LEG ? 1 : -1;
+        if (p.arm()) {
+            q.on(s > 0 ? SHOULDER_L : SHOULDER_R).put(Sculpt.egg(s * 8.6f, 35, 0.4f, 3.3f, 3, 3.3f), WRAP);
+        } else {
+            q.on(s > 0 ? HIP_L : HIP_R).put(Sculpt.egg(s * 3.45f, 16.6f, 0.6f, 3.8f, 3.2f, 3.8f), WRAP);
         }
     }
 

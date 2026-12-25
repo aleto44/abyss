@@ -9,8 +9,8 @@ import static com.example.abyss.life.Sculpt.disc;
 import static com.example.abyss.life.Sculpt.rod;
 
 /**
- * What blows have done to a body, whoever's it is: cuts and holes where they were made, pieces that are gone, and the flat stumps where they were. It is drawn
- * over the figure, which itself stays as it is; so any figure can be cut anywhere.
+ * What blows have done to a body, whoever's it is: cuts, holes and bruises where they were made, dents in what is worn and cracks in what has grown, arrows that are
+ * still in it, limbs that hang the wrong way, pieces that are gone, and the flat stumps where they were. It is drawn over the figure, which itself stays as it is; so any figure can be cut anywhere.
  */
 public final class Flesh {
 
@@ -23,6 +23,15 @@ public final class Flesh {
 
     private static final Figure GASH = gash();
     private static final Figure HOLE = hole();
+    // These are grey, and take the colour of what they are in.
+    private static final Figure DENT = dent();
+    private static final Figure SCRATCH = scratch();
+    private static final Figure SPLIT = split();
+    private static final Figure PUNCHED = punched();
+    private static final Figure CRACK = crack();
+    private static final Figure OPEN = open();
+    private static final Figure TEAR = tear();
+    private static final Figure BRUISE = bruise();
     private static final Figure STUMP = stump();
     private static final Figure PEG = peg(14.6f);
     private static final Figure LONG_PEG = peg(26.6f);
@@ -32,7 +41,41 @@ public final class Flesh {
 
     /** On which piece and where, as the figure was made; along what it runs, and which way out is; and how large. */
     private record Mark(Figure figure, int joint, float x, float y, float z, float[] along, float[] out, float size, int[] colours) {
+        boolean near(Touch.Spot s, float within) {
+            float dx = x - s.x();
+            float dy = y - s.y();
+            float dz = z - s.z();
+            return joint == s.joint() && dx * dx + dy * dy + dz * dz < within * within;
+        }
     }
+
+    /** Something that flew there and is still in it: which way it went in, on that piece. */
+    private static final class Stuck {
+        final com.example.abyss.item.Item item;
+        final int joint;
+        final float x;
+        final float y;
+        final float z;
+        final float[] way;
+        /** Seconds until it works loose by its own weight, in whoever still moves. Something light stays. */
+        float left;
+
+        Stuck(com.example.abyss.item.Item item, int joint, float x, float y, float z, float[] way) {
+            this.item = item;
+            this.joint = joint;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.way = way;
+            left = item.kind() == com.example.abyss.item.Kind.ARROW || item.kind() == com.example.abyss.item.Kind.KNIFE ? Float.POSITIVE_INFINITY : 3.5f;
+        }
+    }
+
+    private final List<com.example.abyss.item.Item> loose = new ArrayList<>();
+
+    private final List<Stuck> stuck = new ArrayList<>();
+    /** Limbs that are broken, by their lower piece: which way that hangs, in radians. */
+    private final java.util.Map<Integer, Float> bent = new java.util.TreeMap<>();
 
     private final List<Mark> marks = new ArrayList<>();
     private final BitSet gone = new BitSet();
@@ -41,6 +84,93 @@ public final class Flesh {
     /** Whether there is any cut to be seen. */
     public boolean marked() {
         return !marks.isEmpty();
+    }
+
+    /** Whether there is a mark of that sort on a piece: for checks. */
+    boolean shows(Hide.Trace what, int joint) {
+        return marks.stream().anyMatch(m -> m.joint == joint && m.figure == figure(what));
+    }
+
+    public boolean shows(Hide.Trace what) {
+        return marks.stream().anyMatch(m -> m.figure == figure(what));
+    }
+
+    /** Whether a shell is broken open there. */
+    public boolean open(Touch.Spot s) {
+        return marks.stream().anyMatch(m -> m.figure == OPEN && m.near(s, 5));
+    }
+
+    /** Whether it has a crack there already, and gives way with the next blow. */
+    private boolean cracked(Touch.Spot s) {
+        return marks.stream().anyMatch(m -> m.figure == CRACK && m.near(s, 8));
+    }
+
+    /** A limb broke: from now on its lower piece hangs that way. */
+    public void breaks(int lower, float way) {
+        if (!gone.get(lower)) {
+            bent.putIfAbsent(lower, way);
+        }
+    }
+
+    public boolean broken(int lower) {
+        return bent.containsKey(lower);
+    }
+
+    /** Bends what is broken on a figure that was just posed: {@code goes} says which pieces hang on another, itself first. */
+    public void bends(Affine[] at, java.util.function.IntFunction<int[]> goes) {
+        for (java.util.Map.Entry<Integer, Float> e : bent.entrySet()) {
+            Affine a = at[e.getKey()];
+            float way = e.getValue();
+            Affine was = new Affine().set(a);
+            a.roll(way).pitch(-Math.abs(way) * 0.4f);
+            float scale = (float) Math.sqrt(was.bx * was.bx + was.by * was.by + was.bz * was.bz);
+            if (scale < 1e-6f) {
+                continue;
+            }
+            for (int j : goes.apply(e.getKey())) {
+                if (j != e.getKey()) {
+                    at[j].along(was, a, scale);
+                }
+            }
+        }
+    }
+
+    /** Something that flew there stays in it. */
+    public void sticks(com.example.abyss.item.Item i, Touch.Spot s, Affine at, float wx, float wy, float wz) {
+        if (stuck.size() >= 8) {
+            loose.add(stuck.removeFirst().item);
+        }
+        stuck.add(new Stuck(i, s.joint(), s.x(), s.y(), s.z(), turned(at, wx, wy, wz)));
+    }
+
+    public int stuck() {
+        return stuck.size();
+    }
+
+    /** Pulls out what is in it. */
+    public List<com.example.abyss.item.Item> pulls() {
+        List<com.example.abyss.item.Item> out = new ArrayList<>(loose);
+        stuck.forEach(s -> out.add(s.item));
+        stuck.clear();
+        loose.clear();
+        return out;
+    }
+
+    /** What fell out of it since: what is heavy works loose in whoever still moves, and what was in something that came off falls with it. */
+    public List<com.example.abyss.item.Item> sheds(float dt, boolean moves) {
+        if (stuck.isEmpty() && loose.isEmpty()) {
+            return List.of();
+        }
+        stuck.removeIf(s -> {
+            s.left -= moves ? dt : 0;
+            return (s.left <= 0 || gone.get(s.joint)) && loose.add(s.item);
+        });
+        if (loose.isEmpty()) {
+            return List.of();
+        }
+        List<com.example.abyss.item.Item> out = List.copyOf(loose);
+        loose.clear();
+        return out;
     }
 
     /** Whether they stand on a wooden leg where one is gone, because life goes on. */
@@ -64,19 +194,80 @@ public final class Flesh {
         marks.clear();
         gone.clear();
         legs.clear();
+        stuck.clear();
+        bent.clear();
         java.util.Arrays.fill(levels, 0);
         pegs = false;
     }
 
-    /** Leaves a cut or a hole where a blow met them. {@code at}: how that piece stands; {@code fresh}: 1 for the living, 0 for the long dead. */
-    public void mark(Cut c, Affine at, boolean light, float fresh) {
+    /**
+     * Leaves what a blow leaves where it met them. {@code at}: how that piece stands; {@code fresh}: 1 for the living, 0 for the long dead;
+     * {@code tint}: what colour it is there, for a dent or a crack; {@code lies}: how wide it is there and which way is out, for what cracks ({@link Touch#lies}), or null.
+     *
+     * @return what it left: a shell that was cracked there already breaks open
+     */
+    public Hide.Trace mark(Cut c, Affine at, float fresh, int tint, float[] lies) {
+        Hide.Trace what = c.answer.trace();
         Touch.Spot s = c.spot;
+        if (what == Hide.Trace.CRACK && (cracked(s) || c.heavy && c.way == Cut.Way.AXE)) {
+            what = Hide.Trace.OPEN;
+            marks.removeIf(m -> m.figure == CRACK && m.near(s, 8));
+        }
+        Figure f = figure(what);
+        if (f == null) {
+            return what;
+        }
         float[] out = turned(at, -c.lx, -c.ly, -c.lz);
         float[] along = turned(at, c.mx, c.my, c.mz);
         if (marks.size() >= MOST) {
-            marks.removeFirst();
+            for (int i = 0; i < marks.size(); i++) {
+                if (marks.get(i).along != null) { // the oldest, but never the end of what is gone
+                    marks.remove(i);
+                    break;
+                }
+            }
         }
-        marks.add(new Mark(c.stab ? HOLE : GASH, s.joint(), s.x(), s.y(), s.z(), along, out, c.heavy ? 1.25f : light ? 0.7f : 1, colours(c.stab ? HOLE : GASH, fresh)));
+        float size = c.heavy ? 1.25f : c.force <= 0.7f ? 0.7f : 1;
+        if ((f == CRACK || f == OPEN) && lies != null) {
+            size = Math.max(0.3f, Math.min(size, lies[0] / (f == CRACK ? 5.5f : 4.4f))); // it ends where the shell does
+            if (lies[0] < 8) {
+                out = new float[]{lies[1], lies[2], lies[3]}; // and goes round it, however it was hit
+            }
+        }
+        boolean own = f == GASH || f == HOLE || f == BRUISE;
+        marks.add(new Mark(f, s.joint(), s.x(), s.y(), s.z(), along, out, size, own ? colours(f, fresh) : tinted(f, tint)));
+        return what;
+    }
+
+    private static Figure figure(Hide.Trace what) {
+        return switch (what) {
+            case NONE -> null;
+            case GASH -> GASH;
+            case HOLE -> HOLE;
+            case BRUISE -> BRUISE;
+            case SCRATCH -> SCRATCH;
+            case DENT -> DENT;
+            case SPLIT -> SPLIT;
+            case PUNCHED -> PUNCHED;
+            case CRACK -> CRACK;
+            case OPEN -> OPEN;
+            case TEAR -> TEAR;
+        };
+    }
+
+    /** What is grey in a mark takes the colour of what it is in: 0x80 is just that. What isn't grey stays as it is. */
+    private static int[] tinted(Figure f, int tint) {
+        int[] out = f.colours().clone();
+        for (int i = 0; i < out.length; i++) {
+            int r = out[i] >> 16 & 255;
+            int g = out[i] >> 8 & 255;
+            int b = out[i] & 255;
+            if (r == g && g == b) {
+                float k = r / 128f;
+                out[i] = Math.min(255, Math.round((tint >> 16 & 255) * k)) << 16 | Math.min(255, Math.round((tint >> 8 & 255) * k)) << 8 | Math.min(255, Math.round((tint & 255) * k));
+            }
+        }
+        return out;
     }
 
     /**
@@ -90,12 +281,117 @@ public final class Flesh {
         for (int j : pieces) {
             gone.set(j);
         }
+        stuck.removeIf(m -> gone.get(m.joint));
+        bent.keySet().removeIf(gone::get);
         marks.removeIf(m -> gone.get(m.joint) || m.joint == on && m.along == null && Math.abs(m.x - at[0]) + Math.abs(m.y - at[1]) + Math.abs(m.z - at[2]) < 0.1f);
         marks.add(new Mark(STUMP, on, at[0], at[1], at[2], null, away, wide / WIDE, colours(STUMP, fresh)));
         if (leg) {
             Figure peg = at[1] > 20 ? LONG_PEG : PEG;
             legs.removeIf(m -> m.x * at[0] > 0); // one to a side
             legs.add(new Mark(peg, on, at[0], at[1], at[2], null, away, 1, peg.colours()));
+        }
+    }
+
+    /** The arms and legs somebody has lost, on a figure of theirs, and nothing else: from the elbow and the knee on. */
+    public static Flesh lost(Figure f, com.example.abyss.item.Injuries i) {
+        Flesh out = null;
+        for (com.example.abyss.item.Injuries.Part p : com.example.abyss.item.Injuries.Part.values()) {
+            if (!i.gone(p)) {
+                continue;
+            }
+            out = out == null ? new Flesh() : out;
+            boolean left = p == com.example.abyss.item.Injuries.Part.LEFT_ARM || p == com.example.abyss.item.Injuries.Part.LEFT_LEG;
+            int[] pieces = p.arm() ? new int[]{left ? Look.ELBOW_L : Look.ELBOW_R}
+                    : left ? new int[]{Look.KNEE_L, Look.FOOT_L, Look.CALF_L, Look.SHIN_L} : new int[]{Look.KNEE_R, Look.FOOT_R, Look.CALF_R, Look.SHIN_R};
+            float[] at = f.pivot(pieces[0]);
+            int on = p.arm() ? left ? Look.SHOULDER_L : Look.SHOULDER_R : left ? Look.HIP_L : Look.HIP_R;
+            out.sever(pieces, on, new float[]{at[0], at[1], at[2]}, Touch.thick(f, pieces[0], 1), p.arm() ? new float[]{(left ? 1 : -1) * 0.07f, -0.99f, 0.12f} : new float[]{0, -1, 0}, false, i.bound(p) ? 0 : 1);
+            out.level(p.ordinal(), 3);
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ keeping
+
+    private static final Figure[] KEPT = {GASH, HOLE, DENT, SCRATCH, SPLIT, PUNCHED, CRACK, OPEN, TEAR, BRUISE, STUMP, PEG, LONG_PEG};
+
+    /** All of it, for a save. */
+    public void write(java.io.DataOutput out) throws java.io.IOException {
+        for (int l : levels) {
+            out.writeByte(l);
+        }
+        out.writeLong(gone.isEmpty() ? 0 : gone.toLongArray()[0]);
+        out.writeByte(bent.size());
+        for (java.util.Map.Entry<Integer, Float> e : bent.entrySet()) {
+            out.writeByte(e.getKey());
+            out.writeFloat(e.getValue());
+        }
+        out.writeByte(stuck.size());
+        for (Stuck s : stuck) {
+            out.writeUTF(s.item.kind().name());
+            out.writeUTF(s.item.owner());
+            out.writeByte(s.joint);
+            for (float v : new float[]{s.x, s.y, s.z, s.way[0], s.way[1], s.way[2]}) {
+                out.writeFloat(v);
+            }
+        }
+        write(out, marks);
+        write(out, legs);
+    }
+
+    private static void write(java.io.DataOutput out, List<Mark> marks) throws java.io.IOException {
+        out.writeByte(marks.size());
+        for (Mark m : marks) {
+            out.writeByte(java.util.Arrays.asList(KEPT).indexOf(m.figure));
+            out.writeByte(m.joint);
+            out.writeBoolean(m.along != null);
+            float[] a = m.along == null ? new float[3] : m.along;
+            for (float v : new float[]{m.x, m.y, m.z, a[0], a[1], a[2], m.out[0], m.out[1], m.out[2], m.size}) {
+                out.writeFloat(v);
+            }
+            out.writeByte(m.colours.length);
+            for (int c : m.colours) {
+                out.writeInt(c);
+            }
+        }
+    }
+
+    public static Flesh read(java.io.DataInput in) throws java.io.IOException {
+        Flesh f = new Flesh();
+        for (int i = 0; i < f.levels.length; i++) {
+            f.levels[i] = in.readByte();
+        }
+        f.gone.or(BitSet.valueOf(new long[]{in.readLong()}));
+        for (int n = in.readUnsignedByte(); n > 0; n--) {
+            f.bent.put(in.readUnsignedByte(), in.readFloat());
+        }
+        for (int n = in.readUnsignedByte(); n > 0; n--) {
+            com.example.abyss.item.Kind k = com.example.abyss.item.Kind.named(in.readUTF());
+            String owner = in.readUTF();
+            Stuck s = new Stuck(new com.example.abyss.item.Item(k == null ? com.example.abyss.item.Kind.ARROW : k, 1, owner), in.readUnsignedByte(), in.readFloat(), in.readFloat(), in.readFloat(), new float[]{in.readFloat(), in.readFloat(), in.readFloat()});
+            if (k != null) {
+                f.stuck.add(s);
+            }
+        }
+        read(in, f.marks);
+        read(in, f.legs);
+        return f;
+    }
+
+    private static void read(java.io.DataInput in, List<Mark> marks) throws java.io.IOException {
+        for (int n = in.readUnsignedByte(); n > 0; n--) {
+            Figure f = KEPT[in.readUnsignedByte()];
+            int joint = in.readUnsignedByte();
+            boolean runs = in.readBoolean();
+            float[] v = new float[10];
+            for (int i = 0; i < v.length; i++) {
+                v[i] = in.readFloat();
+            }
+            int[] colours = new int[in.readUnsignedByte()];
+            for (int i = 0; i < colours.length; i++) {
+                colours[i] = in.readInt();
+            }
+            marks.add(new Mark(f, joint, v[0], v[1], v[2], runs ? new float[]{v[3], v[4], v[5]} : null, new float[]{v[6], v[7], v[8]}, v[9], colours.length == f.colours().length ? colours : f.colours()));
         }
     }
 
@@ -113,6 +409,27 @@ public final class Flesh {
         }
         for (Mark m : marks) {
             show(stage, f, at, m, lod, open, x, y, z);
+        }
+        for (Stuck m : stuck) {
+            // By its point, so far in.
+            com.example.abyss.item.Kind kind = m.item.kind();
+            Things.Thing t = Things.of(kind);
+            float[] p = f.pivot(m.joint);
+            Affine a = ONE[0].set(at[m.joint]).move(m.x - p[0], m.y - p[1], m.z - p[2]);
+            boolean up = t.y1() - t.y0() > t.z1() - t.z0();
+            float[] q = t.figure().pivot(0);
+            if (Weapon.of(kind).flies != Weapon.Flies.STRAIGHT && Weapon.of(kind).way(false) == Cut.Way.AXE) {
+                // By its edge: the head is in, and the haft hangs out and down.
+                Wield.set(a, new float[]{a.bx, a.by, a.bz}, turned(a, m.way[0], m.way[1], m.way[2]), Wield.scale(a));
+                a.pitch(0.45f);
+                a.move(0, 4 - (t.y1() - q[1]), 2.5f - (t.z1() - q[2]));
+                stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y, z, 2);
+                continue;
+            }
+            a.swing(0, up ? 1 : 0, up ? 0 : 1, m.way[0], m.way[1], m.way[2]);
+            float deep = kind == com.example.abyss.item.Kind.ARROW ? 4.5f : 6;
+            a.move(0, up ? deep - (t.y1() - q[1]) : 0, up ? 0 : deep - (t.z1() - q[2]));
+            stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y, z, 2);
         }
         if (pegs) {
             for (Mark m : legs) {
@@ -207,6 +524,106 @@ public final class Flesh {
         q.joint(0, 0, 0);
         q.put(box(-0.9f, -0.9f, -1.5f, 0.9f, 0.9f, 0.18f).where((x, y, z) -> x * x * 2.2f + y * y < 0.7f), (x, y, z) -> x * x * 2.2f + y * y < 0.25f ? DARK : RED);
         q.put(box(-0.16f, -2.5f, -1, 0.16f, -0.6f, 0.12f), RED2);
+        return q.finish(FINE);
+    }
+
+    private static int grey(double how) {
+        int v = (int) Math.clamp(how * 128, 0, 255);
+        return v << 16 | v << 8 | v;
+    }
+
+    /** Where a hammer met iron: it has gone in, and stands up round that. */
+    private static Figure dent() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        q.put(Sculpt.field(-3.4f, -3.4f, -1.2f, 3.4f, 3.4f, 0.75f, (x, y, z) -> {
+            float r = (float) Math.hypot(x, y * 1.08f) + 0.5f * (Sculpt.noise(x, y, 4) - 0.5f);
+            return r < 3.2f && z < (r > 1.9f ? 0.5f - Math.abs(r - 2.5f) * 0.5f : 0.14f);
+        }), (x, y, z) -> {
+            float r = (float) Math.hypot(x, y * 1.08f);
+            return r < 1.2f ? grey(0.34) : r < 1.95f ? grey(y > 0 ? 0.42 : 0.6) : grey(y > 0 ? 1.3 : 0.92);
+        });
+        return q.finish(FINE);
+    }
+
+    /** All an edge leaves on iron: a bright line. */
+    private static Figure scratch() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        q.put(box(-3.4f, -0.17f, -1, 3.4f, 0.17f, 0.16f), (x, y, z) -> grey(Math.abs(x) > 2.4f ? 1.25 : 1.6));
+        return q.finish(FINE);
+    }
+
+    /** An axe that went through iron: a slit with its lips bent in and out, and red in it. */
+    private static Figure split() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        q.put(Sculpt.field(-4.2f, -1.4f, -1.2f, 4.2f, 1.4f, 0.8f, (x, y, z) -> {
+            float w = 0.55f * (1 - x * x / 18);
+            return Math.abs(y) < w ? z < 0.1f : Math.abs(y) < w + 0.6f && z < 0.5f - x * x * 0.03f;
+        }), (x, y, z) -> Math.abs(y) < 0.55f * (1 - x * x / 18) ? Math.abs(x) < 2.4f ? DARK : grey(0.25) : grey(y > 0 ? 1.45 : 0.7));
+        return q.finish(FINE);
+    }
+
+    private static Figure punched() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        q.put(Sculpt.field(-1.8f, -1.8f, -1.2f, 1.8f, 1.8f, 0.6f, (x, y, z) -> {
+            float r = Math.max(Math.abs(x), Math.abs(y));
+            return r < 0.7f ? z < 0.12f : r < 1.4f && Math.abs(x) + Math.abs(y) < 2.2f && z < 0.38f;
+        }), (x, y, z) -> Math.max(Math.abs(x), Math.abs(y)) < 0.7f ? DARK : grey(y > 0 ? 1.4 : 0.6));
+        return q.finish(FINE);
+    }
+
+    /** Lines that run out from where it was hit, and a few chips gone. */
+    private static Figure crack() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        float[][] arms = {{0.2f, 5.4f}, {1.35f, 4}, {2.5f, 5.8f}, {3.7f, 4.4f}, {5.1f, 5}};
+        for (int i = 0; i < arms.length; i++) {
+            float px = 0;
+            float py = 0;
+            for (int k = 1; k <= 4; k++) {
+                float a = arms[i][0] + 0.42f * (k % 2 == 0 ? 1 : -1) * (i % 2 == 0 ? 1 : -1);
+                float x = px + arms[i][1] / 4 * (float) Math.cos(a);
+                float y = py + arms[i][1] / 4 * (float) Math.sin(a);
+                float sink = 0.02f * (x * x + y * y);
+                q.put(rod(px, py, -0.2f - sink, x, y, -0.2f - sink, 0.42f - 0.05f * k, 0.36f - 0.05f * k), grey(0.22));
+                px = x;
+                py = y;
+            }
+        }
+        q.put(Sculpt.field(-1.6f, -1.6f, -1, 1.6f, 1.6f, 0.2f, (x, y, z) -> Math.hypot(x, y) < 0.9f + 0.8f * Sculpt.noise(x * 1.3f, y * 1.3f, 7)), (x, y, z) -> Sculpt.noise(x * 2, y * 2, 3) > 0.5f ? grey(0.4) : grey(1.5));
+        return q.finish(FINE);
+    }
+
+    /** A shell that has given way: what is soft lies bare. */
+    private static Figure open() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        q.put(Sculpt.field(-4.6f, -4.6f, -2, 4.6f, 4.6f, 0.7f, (x, y, z) -> {
+            float r = (float) Math.hypot(x, y) + 1.5f * (Sculpt.noise(x * 0.7f, y * 0.7f, 5) - 0.5f);
+            return r < 3 ? z < 0.1f - 0.02f * r * r : r < 3.9f && z < 0.45f - 0.03f * r * r;
+        }), (x, y, z) -> {
+            float r = (float) Math.hypot(x, y) + 1.5f * (Sculpt.noise(x * 0.7f, y * 0.7f, 5) - 0.5f);
+            return r < 3 ? Sculpt.noise(x, y, 2) > 0.55f ? 0x9c4a46 : r < 1.4f ? DARK : RED2 : grey(1.5);
+        });
+        return q.finish(FINE);
+    }
+
+    private static Figure tear() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        q.put(Sculpt.field(-3.6f, -0.8f, -1.2f, 3.6f, 0.8f, 0.2f, (x, y, z) -> Math.abs(y) < 0.5f * (1 - x * x / 14) + 0.2f * (Sculpt.noise(x * 2.2f, 1, 1) - 0.5f)), (x, y, z) -> Math.abs(y) < 0.24f ? grey(0.3) : grey(1.35));
+        return q.finish(FINE);
+    }
+
+    /** Under the skin: blue and red, with no edge to it. */
+    private static Figure bruise() {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        q.put(Sculpt.field(-2.6f, -2.4f, -1.4f, 2.6f, 2.4f, 0.12f, (x, y, z) -> Math.hypot(x, y * 1.15f) < 1.5f + 1.5f * Sculpt.noise(x * 0.9f, y * 0.9f, 8) && z < 0.12f - 0.03f * (x * x + y * y)),
+                (x, y, z) -> Math.hypot(x, y) < 1.1f + Sculpt.noise(x * 1.4f, y * 1.4f, 2) * 0.8f ? 0x5e3550 : 0x8a5560);
         return q.finish(FINE);
     }
 

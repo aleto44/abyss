@@ -1,5 +1,7 @@
 package com.example.abyss.play;
 
+import com.example.abyss.life.Cut;
+import com.example.abyss.mob.Attack;
 import com.example.abyss.entity.Gifts;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.Swimming;
@@ -168,16 +170,37 @@ final class Condition {
         g.stiff = Numbers.COLD_STIFFENS * chill.stiff();
         g.runs = b.legs(State.BROKEN) == 0 && !gasping;
         g.breathless = gasping;
+        g.crawls = b.legs(State.GONE) > 0 && !(b.legs(State.GONE) == 1 && play.leans());
+    }
+
+    /** Breath that a blow or a shove took since the last tick, in seconds of running. */
+    private float spent;
+
+    void spends(float seconds) {
+        spent += seconds;
+    }
+
+    /** Whether they have to get their breath back. */
+    boolean winded() {
+        return gasping;
     }
 
     private void breathes(Player p, float dt) {
         float lasts = body().breath();
         if (Float.isInfinite(lasts)) {
             breath = 1;
+            spent = 0;
             gasping = false;
             return;
         }
-        if (p.running || p.climbing || p.tumbled) {
+        if (spent > 0 && !p.running && !p.climbing && !p.tumbled) {
+            breath -= spent / lasts;
+            spent = 0;
+            if (breath <= 0) {
+                breath = 0;
+                gasping = true;
+            }
+        } else if (p.running || p.climbing || p.tumbled) {
             breath -= (p.tumbled ? Numbers.ROLL_BREATH : dt) / lasts;
             if (breath <= 0) {
                 breath = 0;
@@ -237,7 +260,7 @@ final class Condition {
         float steps = near * near * Numbers.BLAST;
         boolean dead = body().harm(Part.BODY, steps);
         Part[] limbs = {Part.LEFT_LEG, Part.RIGHT_ARM, Part.RIGHT_LEG, Part.LEFT_ARM};
-        body().harm(limbs[blows & 3], steps * 0.8f);
+        hits(limbs[blows & 3], steps * 0.8f, near > 0.75f); // close by it has off what was broken
         body().harm(limbs[blows + 1 & 3], steps * 0.4f);
         blows++;
         dead |= body().harm(Part.HEAD, steps * 0.3f);
@@ -248,41 +271,70 @@ final class Condition {
         }
     }
 
-    /** Somebody hits them with a club, meaning to bring them down and not to kill: nothing breaks that would. */
-    void blow(float much) {
+    /** Somebody hits them, meaning to bring them down and not to kill: nothing breaks that would. It hurts them where it landed, by what it was. */
+    void blow(com.example.abyss.life.Hit h) {
         if (away()) {
             return;
         }
         String before = state();
-        Part[] where = {Part.LEFT_ARM, Part.BODY, Part.RIGHT_LEG, Part.HEAD, Part.LEFT_ARM, Part.LEFT_LEG, Part.BODY, Part.RIGHT_ARM};
-        Part p = where[blows++ % where.length];
-        if (!p.vital() || body().of(p) == State.FINE) {
-            body().harm(p, much / Numbers.STEP);
+        Part p = h.at();
+        float steps = h.much() / Numbers.STEP * (h.way() == Cut.Way.WEIGHT && !p.vital() ? 1.25f : 1);
+        if (!p.vital()) {
+            hits(p, steps, h.heavy() && (h.way() == Cut.Way.AXE || h.with() == Kind.CLEAVER || h.with() == Kind.SWORD) && (h.by() == null || h.by().guard() < 0));
+        } else if (body().of(p) == State.FINE) {
+            body().harm(p, steps);
+        }
+        if (h.heavy() && play.player.y <= com.example.abyss.mob.Pit.GENTLE) {
+            knocked(p);
         }
         hurts(before);
+    }
+
+    /** An arm or a leg is hit; what was broken already may come off, if that is something that takes it off. */
+    private void hits(Part p, float steps, boolean takes) {
+        if (takes && body().of(p) == State.BROKEN && body().lose(p)) {
+            play.lost(p);
+            return;
+        }
+        body().harm(p, steps);
+    }
+
+    /** A blow with a lot behind it on the arm that holds something has that out of their hand. */
+    private void knocked(Part p) {
+        if (p == (play.leftly() ? Part.LEFT_ARM : Part.RIGHT_ARM)) {
+            play.knocked();
+        }
     }
 
     /**
      * Something with teeth or horns.
      *
-     * @param high   whether it goes for what is above the hips
-     * @param gentle whether nobody dies of it here, however often: it is a place to learn in
+     * @param left   how far to their left it came from, -1 to 1
+     * @param gentle whether nobody dies of it here, however often, or loses anything: it is a place to learn in
      */
-    void struck(float steps, boolean high, boolean gentle, String words) {
+    void struck(Attack a, float steps, float left, boolean gentle) {
         if (away()) {
             return;
         }
         String before = state();
-        Part[] where = high ? new Part[]{Part.BODY, Part.LEFT_ARM, Part.HEAD, Part.BODY, Part.RIGHT_ARM, Part.BODY} : new Part[]{Part.LEFT_LEG, Part.RIGHT_LEG, Part.BODY, Part.RIGHT_LEG};
+        // What comes from one side gets them on that side.
+        Part arm = left > 0 ? Part.LEFT_ARM : Part.RIGHT_ARM;
+        Part leg = left > 0 ? Part.LEFT_LEG : Part.RIGHT_LEG;
+        Part[] where = a.high() ? new Part[]{Part.BODY, arm, Part.HEAD, arm, Part.BODY, arm} : new Part[]{leg, leg, Part.BODY, leg};
         Part p = where[blows++ % where.length];
         if (gentle && p.vital() && body().of(p) == State.BROKEN) {
-            p = high ? Part.RIGHT_ARM : Part.LEFT_LEG;
+            p = a.high() ? arm : leg;
         }
-        if (body().harm(p, steps)) {
-            die(words);
-        } else {
-            hurts(before);
+        if (!p.vital()) {
+            hits(p, steps, a.takes() && !gentle);
+        } else if (body().harm(p, steps)) {
+            die(a.words());
+            return;
         }
+        if (a.big() && !gentle) {
+            knocked(p);
+        }
+        hurts(before);
     }
 
     private String state() {

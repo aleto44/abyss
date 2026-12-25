@@ -57,14 +57,19 @@ public interface Visitor {
     }
 
     /** Somebody's blow met their weapon there, and not them. */
-    default void stopped(double x, double y, double z, Person by) {
+    default void stopped(double x, double y, double z, boolean heavy, Person by) {
+    }
+
+    /** Whether a blow of theirs is on its way: whoever sees it coming may hold something up. */
+    default boolean strikes() {
+        return false;
     }
 
     /** Whether they lie on the ground. */
     boolean down();
 
     /** Somebody hit them, from somewhere. */
-    void hurt(float much, double fromX, double fromZ, Person by);
+    void hurt(Hit h);
 
     /** A guard has a hand on their shoulder. */
     void caught(Person by);

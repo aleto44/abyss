@@ -51,13 +51,32 @@ public interface Quarry {
     /**
      * They are hit.
      *
-     * @param steps how much, in steps of an injury
-     * @param high  whether on the head, the arms or the body, or low
-     * @param push  how hard it throws them, in blocks a second, away from where it comes from
-     * @param words what is said should it kill them
+     * @param a    with what, and how
+     * @param how  how much of that is left, 1 for all
+     * @param push how hard it throws them, in blocks a second, away from where it comes from
      * @return how much of it comes back to whoever did it, in the same measure as blows
      */
-    float struck(float steps, boolean high, double fromX, double fromZ, float push, String words);
+    float struck(Attack a, float how, double fromX, double fromZ, float push);
+
+    /**
+     * What they hold in the way of something that comes at them.
+     *
+     * @param with    what it is
+     * @param braced  whether they stand still and hold a point out against it: what comes running runs onto that
+     * @param strewn  where what drips and flies about goes
+     */
+    record Ward(com.example.abyss.item.Kind with, boolean braced, com.example.abyss.life.Strewn strewn) {
+    }
+
+    /** Whether what they hold is in the way of an attack that comes from there; or null. */
+    default Ward wards(Attack a, double fromX, double fromY, double fromZ) {
+        return null;
+    }
+
+    /** How far before them, in blocks, the point stands that something big would run onto if it came at them from there; 0 if they hold out none. */
+    default double braces(Attack a, double fromX, double fromZ) {
+        return 0;
+    }
 
     /** The light they hold in their hand is taken from them: what it is, or null if there is none. */
     com.example.abyss.item.Item snuffed();

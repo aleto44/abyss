@@ -1000,7 +1000,8 @@ class PlayTest {
         assertTrue(play.swung > play.swing);
         play.press(false);
         play.press(true);
-        assertEquals(0, play.swung);
+        run(0.05);
+        assertTrue(play.blade.swing().on());
     }
 
     @Test

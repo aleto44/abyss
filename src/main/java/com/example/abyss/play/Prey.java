@@ -12,6 +12,7 @@ import com.example.abyss.item.Numbers;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Senses;
 import com.example.abyss.mob.Keeper;
+import com.example.abyss.mob.Attack;
 import com.example.abyss.mob.Pit;
 import com.example.abyss.mob.Quarry;
 import com.example.abyss.sound.Sound;
@@ -273,7 +274,7 @@ final class Prey implements Quarry, Keeper {
     }
 
     @Override
-    public float struck(float steps, boolean high, double fromX, double fromZ, float push, String words) {
+    public float struck(Attack a, float how, double fromX, double fromZ, float push) {
         Player p = play.player;
         if (!there() || p.untouchable()) {
             return 0;
@@ -286,9 +287,21 @@ final class Prey implements Quarry, Keeper {
         if (push > 1) {
             p.vy += Math.min(6, push * 0.4f);
         }
+        float steps = a.steps() * how;
+        double yaw = Math.toRadians(p.yaw);
         play.heard(Sound.STRIKE, p.x, p.y + 1.2, p.z, Math.min(1, 0.4f + steps * 0.5f), 0.8f);
-        play.body.struck(steps, high, p.y > Pit.GENTLE, words);
+        play.body.struck(a, steps, (float) ((-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d), p.y > Pit.GENTLE);
         return Numbers.QUILLS_HARM * play.own.growth(Kind.QUILLS, play.air.age());
+    }
+
+    @Override
+    public Ward wards(Attack a, double fromX, double fromY, double fromZ) {
+        return there() && !play.player.untouchable() ? play.blade.wards(a, fromX, fromY, fromZ) : null;
+    }
+
+    @Override
+    public double braces(Attack a, double fromX, double fromZ) {
+        return there() && !play.player.untouchable() ? play.blade.braces(a, fromX, fromZ) : 0;
     }
 
     @Override

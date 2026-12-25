@@ -201,6 +201,21 @@ public enum Sound {
     DROP(event(0.5, 0.40f, 14), all(notes(2, 420, 760, 1.5, 0.09, 0.6f), hit(180, 300, 1200, 0.3f, 0.03))),
     CHISEL(event(0.3, 0.45f, 40), all(ring(0.03, 1180, 1790), bursts(5, 1400, 3400, 0.02, 0.4f))),
 
+    // ---- Fighting: what goes through the air, and what it meets.
+    SWISH(event(0.5, 0.36f, 22), s -> s.fade(s.noise(260, 1100), 0.16, 0.1)),
+    HIT_FLESH(event(0.3, 0.55f, 34), all(hit(72, 110, 520, 0.7f, 0.04), s -> Synth.scaled(s.fade(s.noise(320, 1300), 0.03, 0.09), 0.55f))),
+    HIT_BONE(event(0.35, 0.60f, 40), all(hit(210, 500, 2100, 0.6f, 0.02), bursts(5, 900, 2600, 0.018, 0.6f))),
+    HIT_SHELL(event(0.35, 0.55f, 60), all(hit(310, 500, 1900, 0.6f, 0.03), hit(140, 200, 900, 0.5f, 0.05))),
+    SHELL_CRACKS(event(0.6, 0.65f, 70), all(hit(240, 500, 2400, 0.7f, 0.03), bursts(14, 900, 3200, 0.028, 0.9f))),
+    HIT_PLATE(event(0.9, 0.60f, 95), all(ring(0.16, 420, 1015), ring(0.07, 1570, 2290), hit(110, 200, 1200, 0.7f, 0.05))),
+    HIT_WOOD(event(0.3, 0.50f, 40), all(hit(430, 500, 1900, 0.5f, 0.025), hit(190, 300, 1100, 0.5f, 0.04))),
+    WOOD_BREAKS(event(0.6, 0.60f, 50), all(hit(260, 400, 2200, 0.7f, 0.03), bursts(10, 600, 2600, 0.03, 0.8f))),
+    ROCK_HIT(event(0.3, 0.45f, 44), all(hit(520, 800, 2800, 0.5f, 0.02), bursts(4, 1200, 3000, 0.02, 0.4f))),
+    BOW_DRAW(event(0.9, 0.18f, 9), turning(5, 260, 1.5, 300, 1000, 0.4f)),
+    BOW_LOOSE(event(0.35, 0.45f, 32), all(ring(0.03, 185, 262), hit(320, 600, 2400, 0.4f, 0.014))),
+    ARROW_STICKS(event(0.3, 0.45f, 34), all(hit(260, 400, 1700, 0.7f, 0.02), ring(0.03, 340, 455))),
+    ARROW_CLATTERS(event(0.5, 0.35f, 28), all(hit(760, 900, 2900, 0.4f, 0.014), bursts(4, 700, 2200, 0.05, 0.6f))),
+
     // ---- The town.
     TOWN_BELL(event(5, 0.60f, 420), all(ring(1.1, 392, 588, 941), s -> {
         float[] out = s.silence();

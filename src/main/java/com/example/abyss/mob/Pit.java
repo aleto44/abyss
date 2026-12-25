@@ -4,6 +4,7 @@ import com.example.abyss.entity.BlockRaycast;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Numbers;
+import com.example.abyss.life.Cut;
 import com.example.abyss.life.Footing;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Stage;
@@ -70,6 +71,18 @@ public final class Pit {
     private final Map<Long, Double> died = new HashMap<>();
     private final Map<Long, Double> robbed = new HashMap<>();
     private final Map<Long, Double> turns = new HashMap<>();
+    /** What was done to one that went out of sight, and when: it comes back with it. By home and slot. */
+    private final Map<Long, Hurt> hurts = new HashMap<>();
+
+    private record Hurt(double when, float hurt, com.example.abyss.life.Flesh flesh) {
+    }
+
+    /** Remembers how one is that lives and was hurt. */
+    private void minds(Mob m) {
+        if (!m.dead && !pictured && m.flesh != null && m.hurt > 0) {
+            hurts.put(slot(m), new Hurt(age, m.hurt, m.flesh));
+        }
+    }
     private final List<Mob> gone = new ArrayList<>();
     private final Map<Quarry, Trail> trails = new java.util.IdentityHashMap<>();
     Trail lastTrail;
@@ -105,6 +118,17 @@ public final class Pit {
     boolean bold;
     /** And whether they stand there until the first blow. */
     boolean still;
+
+    /** Only the first of them stays, and stands there, for a scene with one. */
+    public void alone(double x, double z) {
+        while (all.size() > 1) {
+            out(all.getLast());
+        }
+        if (!all.isEmpty()) {
+            all.getFirst().x = x;
+            all.getFirst().z = z;
+        }
+    }
 
     public void bold(boolean still) {
         bold = true;
@@ -181,6 +205,11 @@ public final class Pit {
         for (Item i : m.keeps()) {
             keeper.drop(i, m.home.x(), m.home.y() + 0.5, m.home.z(), 0, 0, 0);
         }
+        if (m.flesh != null) {
+            for (Item i : m.flesh.pulls()) {
+                keeper.drop(i, m.x, m.y + 0.2, m.z, 0, 0, 0); // it rots away round them
+            }
+        }
     }
 
     /** Who is about: those come whose home somebody nears, those go that nobody is near any more. */
@@ -197,6 +226,7 @@ public final class Pit {
             }
             if (!stays) {
                 for (Mob m : there) {
+                    minds(m);
                     all.remove(m);
                     for (Item i : m.keeps()) {
                         keeper.drop(i, m.home.x(), m.home.y() + 0.5, m.home.z(), 0, 0, 0);
@@ -254,6 +284,11 @@ public final class Pit {
             }
             Mob m = make(h, i);
             if (m != null) {
+                Hurt was = hurts.remove(slot(m));
+                if (was != null && age - was.when < BACK && age >= was.when) {
+                    m.hurt = was.hurt;
+                    m.flesh = was.flesh;
+                }
                 there.add(m);
                 all.add(m);
             }
@@ -464,10 +499,38 @@ public final class Pit {
         keeper.sound(s, m.x, m.y + m.tall() * 0.6, m.z, loud, pitch);
     }
 
-    /** One of them hits somebody. On The Edge nobody is thrown over it. */
-    void hit(Mob m, Quarry q, float steps, boolean high, float push, String words) {
+    /**
+     * One of them hits somebody, unless what it does that with is gone, or a weapon is in its way. On The Edge nobody is thrown over it.
+     *
+     * @return whether it got through
+     */
+    boolean hit(Mob m, Quarry q, Attack a) {
+        float how = 1;
+        if (m.flesh != null) {
+            if (m.flesh.gone(a.joint())) {
+                return false;
+            }
+            how = m.flesh.level(m.part(a.joint())) >= 2 ? 0.5f : 1;
+        }
         double fx = m.x;
         double fz = m.z;
+        float push = a.push();
+        Rig r = m.pose(0, 0, 0, 1);
+        float[] mouth = r.where(a.joint(), r.figure.pivot(a.joint())[0], r.figure.pivot(a.joint())[1], r.figure.pivot(a.joint())[2]);
+        Quarry.Ward w = q.wards(a, mouth[0], mouth[1], mouth[2]);
+        q.meets(m.creature(), true);
+        if (w != null) {
+            boolean stops = w.braced() || a.stopped() == Attack.Stopped.TURNED;
+            m.turned(a, q.x(), q.z(), wards(m, q, a, w, mouth), q);
+            if (stops) {
+                if (w.braced()) {
+                    m.halted(q);
+                }
+                return false;
+            }
+            how *= 0.45f;
+            push *= 0.7f;
+        }
         if (m.y > GENTLE && push > 1) {
             double d = Math.max(0.1, Math.hypot(q.x() - fx, q.z() - fz));
             for (double far = 1; far < 4; far++) {
@@ -476,11 +539,39 @@ public final class Pit {
                 }
             }
         }
-        float back = q.struck(steps, high, fx, fz, push, words);
-        q.meets(m.creature(), true);
+        float back = q.struck(a, how, fx, fz, push);
         if (back > 0) {
             m.hurt(back, fx - q.x(), fz - q.z(), q);
         }
+        return true;
+    }
+
+    /** Somebody pushes one of them with both hands; how much of that comes back to them, in blocks a second. */
+    public float shoves(Met m, float dx, float dz, float how, Quarry by) {
+        Mob mob = (Mob) m.what();
+        if (mob.dead) {
+            return 0;
+        }
+        float k = how / Math.max(0.5f, mob.weight());
+        if (k > 0.45f) {
+            mob.dazes(0.35f + 0.25f * Math.min(1.5f, k), dx * 7 * Math.min(1.6f, k), 1.5f * Math.min(1, k), dz * 7 * Math.min(1.6f, k));
+        } else {
+            mob.pushed(dx, dz, 3 * k);
+        }
+        mob.struck(by, 0);
+        return Math.min(5, 2.2f / k * 0.5f);
+    }
+
+    /** What the weapon that was in the way does to what it stopped: a braced point goes deep, by the weight of whatever ran onto it. */
+    private static Cut wards(Mob m, Quarry q, Attack a, Quarry.Ward w, float[] mouth) {
+        double dx = m.x - q.x();
+        double dz = m.z - q.z();
+        double d = Math.max(1e-3, Math.hypot(dx, dz));
+        float[] on = {(float) (dx / d), 0, (float) (dz / d)};
+        int joint = w.braced() ? 0 : a.joint();
+        float[] p = m.figure().pivot(joint);
+        return new Cut(w.with(), w.braced(), true, w.braced() ? 0.9f + 0.5f * Math.min(4, m.weight()) : 0.3f, on, on, mouth[0], mouth[1], mouth[2],
+                new com.example.abyss.life.Touch.Spot(joint, 0, p[0], p[1], p[2]), w.strewn());
     }
 
     // ------------------------------------------------------------------ what is done to them
@@ -507,16 +598,6 @@ public final class Pit {
             }
         }
         return best;
-    }
-
-    /** Somebody strikes along a line. Whether it met one of them. */
-    public boolean strike(double x, double y, double z, float dx, float dy, float dz, double free, float harm, Quarry by) {
-        Mob m = along(x, y, z, dx, dy, dz, free, true);
-        if (m == null) {
-            return false;
-        }
-        m.hurt(harm, dx, dz, by);
-        return true;
     }
 
     /** Where a blade's line meets one of them, and which; {@code met} are those it has been through. */
@@ -550,7 +631,7 @@ public final class Pit {
     public Found look(double x, double y, double z, float dx, float dy, float dz, double free, java.util.function.Predicate<Creature> known) {
         Mob m = along(x, y, z, dx, dy, dz, free, false);
         if (m != null) {
-            return new Found(m, m.x, m.y, m.z, known.test(m.creature()) ? "Dead " + m.creature().label.toLowerCase(java.util.Locale.ROOT) : "Something dead", m.stripped || m.leaves().isEmpty() ? null : m.taking());
+            return new Found(m, m.x, m.y, m.z, known.test(m.creature()) ? "Dead " + m.creature().label.toLowerCase(java.util.Locale.ROOT) : "Something dead", m.stripped || m.leaves().isEmpty() ? m.flesh != null && m.flesh.stuck() > 0 ? "pull out what is in it" : null : m.taking());
         }
         return along(x, y, z, dx, dy, dz, free, true) instanceof Packwearer p && p.shut() ? new Found(p, p.x, p.y, p.z, "Somebody's pack", "open it") : null;
     }
@@ -562,12 +643,14 @@ public final class Pit {
             p.touched(by);
             return List.of();
         }
+        List<Item> out = new ArrayList<>(m.flesh == null ? List.of() : m.flesh.pulls());
         if (m.stripped) {
-            return List.of();
+            return out;
         }
         m.stripped = true;
         bits.burst(m.x, m.y + 0.3, m.z, m.crumbs(), 8, 1, m.random);
-        return m.leaves();
+        out.addAll(m.leaves());
+        return out;
     }
 
     /** Somebody threw something that does more than fall. */
@@ -644,7 +727,7 @@ public final class Pit {
     // ------------------------------------------------------------------ keeping it
 
     public void write(DataOutput out) throws IOException {
-        out.writeInt(1);
+        out.writeInt(2);
         for (Map<Long, Double> map : List.of(died, robbed)) {
             map.values().removeIf(when -> age - when > BACK);
             out.writeInt(map.size());
@@ -664,10 +747,24 @@ public final class Pit {
                 i.write(out);
             }
         }
+        hurts.values().removeIf(h -> age - h.when > BACK);
+        Map<Long, Hurt> now = new HashMap<>(hurts);
+        for (Mob m : all) {
+            if (!m.dead && !pictured && m.flesh != null && m.hurt > 0) {
+                now.put(slot(m), new Hurt(age, m.hurt, m.flesh));
+            }
+        }
+        out.writeInt(now.size());
+        for (Map.Entry<Long, Hurt> e : now.entrySet()) {
+            out.writeLong(e.getKey());
+            out.writeDouble(e.getValue().when);
+            out.writeFloat(e.getValue().hurt);
+            e.getValue().flesh.write(out);
+        }
     }
 
     public void read(DataInput in) throws IOException {
-        in.readInt();
+        int saved = in.readInt();
         for (Map<Long, Double> map : List.of(died, robbed)) {
             map.clear();
             for (int n = in.readInt(); n > 0; n--) {
@@ -682,6 +779,10 @@ public final class Pit {
             if (i != null) {
                 keeper.drop(i, x, y, z, 0, 0, 0);
             }
+        }
+        hurts.clear();
+        for (int n = saved > 1 ? in.readInt() : 0; n > 0; n--) {
+            hurts.put(in.readLong(), new Hurt(in.readDouble(), in.readFloat(), com.example.abyss.life.Flesh.read(in)));
         }
     }
 

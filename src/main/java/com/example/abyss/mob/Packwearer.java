@@ -1,5 +1,8 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.life.Cut;
+import com.example.abyss.life.Touch;
+import com.example.abyss.life.Hide;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
@@ -32,6 +35,7 @@ final class Packwearer extends Mob {
     private double toZ;
     private Loose wants;
     private float snaps;
+    private Quarry pinched;
     private float cools;
     final List<Item> has = new ArrayList<>();
     /** What it picked up off the ground since: that is somebody's, and doesn't go away with it. */
@@ -109,6 +113,7 @@ final class Packwearer extends Mob {
         asks -= dt;
         cools -= dt;
         snaps = Math.max(0, snaps - dt);
+        nips();
         up += Math.clamp((does == Does.SHUT ? 0 : 1) - up, -dt * 1.6f, dt * 3.4f);
         Quarry q = nearest(14);
         switch (does) {
@@ -203,8 +208,23 @@ final class Packwearer extends Mob {
     private void pinches(Quarry q) {
         cools = 2;
         snaps = 0.3f;
+        pinched = q;
         pit.sound(Sound.CRAB_PINCH, this, 1, 1);
-        pit.hit(this, q, 0.3f, false, 2, "The pack had claws, and you were hurt already.");
+        pushed(q.x() - x, q.z() - z, (float) (away(q) * 6 * weight())); // it darts at them
+    }
+
+    /** Its claw closes on them if it gets there. */
+    private void nips() {
+        if (pinched == null) {
+            return;
+        }
+        if (snaps <= 0 || !pinched.there()) {
+            pinched = null;
+        } else if (gets(pinched, PINCH, 0.45)) {
+            Quarry q = pinched;
+            pinched = null;
+            pit.hit(this, q, PINCH);
+        }
     }
 
     private void fetches() {
@@ -236,29 +256,18 @@ final class Packwearer extends Mob {
         }
     }
 
-    /** Its body and its claws are shell all round, but for the mouth below in front. What it wears is only a pack. */
     @Override
-    boolean hard(com.example.abyss.life.Touch.Spot s) {
-        return s.joint() == Bodies.BODY && !(s.z() > 9 && s.y() < 12.8f) || s.joint() >= Bodies.CLAW && s.joint() < Bodies.CRAB_LEG;
-    }
-
-    @Override
-    boolean worn(com.example.abyss.life.Touch.Spot s) {
-        return s.joint() == Bodies.PACK;
-    }
-
-    @Override
-    int part(int joint) {
+    public int part(int joint) {
         return joint == Bodies.STALKS ? HEAD : joint >= Bodies.CRAB_LEG && joint < Bodies.STALKS ? LEGS + (joint - Bodies.CRAB_LEG) / 2 : TRUNK;
     }
 
     @Override
-    int[] hangs(int joint) {
+    public int[] hangs(int joint) {
         return part(joint) < LEGS ? null : holds(joint) == 0 ? new int[]{joint, joint + 1} : new int[]{joint};
     }
 
     @Override
-    int holds(int joint) {
+    public int holds(int joint) {
         return part(joint) >= LEGS && (joint - Bodies.CRAB_LEG) % 2 == 1 ? joint - 1 : 0;
     }
 
@@ -272,7 +281,7 @@ final class Packwearer extends Mob {
     }
 
     @Override
-    void dies(Quarry by) {
+    public void dies(Quarry by) {
         drops(2 * MOST);
     }
 
@@ -380,5 +389,46 @@ final class Packwearer extends Mob {
             rig.reach(Bodies.CRAB_LEG + k * 2, Bodies.CRAB_LEG + k * 2 + 1, sole, tx, ty, tz, s * 0.6f, e < 0.3f && !dead ? 0.2f : 1, 0);
         }
         return rig;
+    }
+
+    // ------------------------------------------------------------------ being fought: see Hurtable
+
+    private static final Attack PINCH = new Attack("pinch", Cut.Way.EDGE, true, Bodies.CLAW + 1, 0.3f, false, 2, Attack.Stopped.TURNED, false, "The pack had claws, and you were hurt already.");
+
+    /** Its body and its claws are shell all round, but for the mouth below in front. What it wears is only a pack. Its legs are thin, and give way to an edge. */
+    @Override
+    public Hide hide(Touch.Spot s) {
+        return s.joint() == Bodies.PACK ? Hide.CLOTH : s.joint() == Bodies.BODY && !(s.z() > 9 && s.y() < 12.8f) || s.joint() >= Bodies.CLAW && s.joint() < Bodies.CRAB_LEG ? Hide.SHELL : Hide.FLESH;
+    }
+
+    @Override
+    public void thrown(int part, float left, float ahead, float how) {
+        rocked(left, ahead, how);
+    }
+
+    @Override
+    public void reels() {
+        rocked((float) Math.sin(t * 6), 0.3f, 0.06f);
+    }
+
+    @Override
+    public float lame() {
+        return limps(6, 0.86f);
+    }
+
+    /** One leg of six is hardly missed. It runs all the same. */
+    @Override
+    public void maimed(Quarry by) {
+        struck(by, 0);
+    }
+
+    @Override
+    public boolean knows(Quarry q) {
+        return does != Does.SHUT;
+    }
+
+    @Override
+    public List<Attack> attacks() {
+        return List.of(PINCH);
     }
 }
