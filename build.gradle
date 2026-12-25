@@ -112,6 +112,17 @@ tasks.register('worldsRun', JavaExec) {
     }
 }
 
+// Everywhere once, to see that nothing breaks: ./gradlew tour [-Pscenes=town,bag,source]
+// Hidden window, a folder of saves of its own. Breaks the game on purpose at the end, and fails if the world isn't saved then, or anything broke before.
+tasks.register('tour', JavaExec) {
+    group = 'verification'
+    description = 'Plays through every layer and piece of play once and fails if anything breaks.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.core.Tour'
+    jvmArgs = ['-Xms1g', '-Xmx3g', '-XX:+UseZGC', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow']
+    args = [layout.buildDirectory.dir('tour').get().asFile] + (project.hasProperty('scenes') ? [project.property('scenes')] : [])
+}
+
 // The first minutes of a new world, played one way after the other: ./gradlew openingRun [-Pways=sits,angry] [-Pseed=42] [-Pfilms=30] [-Phour=23]
 // Pictures and what is said go to build/opening (hidden window, a folder of saves of its own). With -Pfilms every other tick is saved as a film's frame.
 tasks.register('openingRun', JavaExec) {

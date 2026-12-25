@@ -16,6 +16,8 @@ go down for artifacts, survive, and climb back up with what you found.
 ./gradlew captureViews -Pbaseline=DIR  # ...and fail if a picture changed from DIR/*.png
 ```
 
+If the game crashes it saves the world and writes what happened to `~/.abyss/crashes`.
+
 Needs JDK 27 (Gradle's toolchain finds it; Gradle itself runs on 17 or newer). On a Linux
 machine with no monitor, run `captureViews` under `xvfb-run -a` with Mesa installed.
 

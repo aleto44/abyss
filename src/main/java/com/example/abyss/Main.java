@@ -6,6 +6,7 @@ import com.example.abyss.core.AbyssGame;
 import com.example.abyss.core.Start;
 import com.example.abyss.core.Window;
 import com.example.abyss.debug.BusyComputer;
+import com.example.abyss.engine.Failures;
 import com.example.abyss.engine.FirstTurn;
 import com.example.abyss.engine.ReadAhead;
 import com.example.abyss.item.Party;
@@ -198,7 +199,20 @@ public final class Main {
             if (!looks && !sized && Window.filled(home)) {
                 config.setFullscreenMode(Lwjgl3ApplicationConfiguration.getDisplayMode());
             }
-            new Lwjgl3Application(looks ? new AbyssGame(pose).at(home).atHour(hour) : new Start(home, worldName, party, pose, hour), config);
+            Failures.in(home.resolve("crashes"), List::of);
+            Thread.setDefaultUncaughtExceptionHandler((thread, t) -> Failures.inBackground("The thread \"" + thread.getName() + "\"", t));
+            Start start = looks ? null : new Start(home, worldName, party, pose, hour);
+            try {
+                new Lwjgl3Application(looks ? new AbyssGame(pose).at(home).atHour(hour) : start, config);
+            } catch (Throwable t) {
+                if (looks) {
+                    Failures.crashed(t, List.of());
+                } else {
+                    start.crashed(t); // has been told already, unless it broke outside a frame
+                }
+                t.printStackTrace();
+                System.exit(1); // or a thread that is still at something keeps it running without a window
+            }
             return;
         }
         if (views == null && poseText != null) {

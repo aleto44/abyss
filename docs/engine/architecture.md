@@ -22,6 +22,10 @@ engine rebuild are in [`performance.md`](performance.md).
    What is heard is worked out from the same moment (`sound/Soundscape`, see [`sound.md`](sound.md)).
    What is due grows back (`world/edit/Regrowth`, see [`regrowth.md`](regrowth.md)), what a
    power threw into the air moves on (`world/power/Powers`), and the world is saved every minute.
+   If anything breaks on the main thread, `Start` saves the world once more before the game ends, and `engine/Failures` writes a report to `crashes` in the game's folder: what broke, where the player was, and what became of
+   the world. That save is written beside the last one and read again before it takes its place, and the last one stays as `NAME.abyss.before-crash`. A world that had been open for less than a minute is left as it
+   was, since the fault may be in it. Jobs that fail on other threads are reported too (3 a run), and the game goes on. A crash of the graphics driver or of Java itself isn't caught: Java leaves an `hs_err_pid` file
+   where the game was started, and the last save is at most about a minute old.
 4. **Stream**: `ChunkStreamer.update(playerPos)`, then `LodStreamer.update(playerPos)`.
 5. **Upload**: `WorldRenderer.uploadPending()`: near chunks capped at 2 ms, distant ones at 1.5 ms.
 6. **Render**: `Atmosphere` picks haze, light and veil colours for the camera depth (and the underwater
@@ -61,11 +65,13 @@ com.example.abyss
 │   ├── BenchmarkScenes      the scenes: the descent, the town, on foot, flying, layers, a base, powers, a book
 │   ├── GameCommands         the console's commands and /tp's arrival spot per layer
 │   ├── PlayMode             playing with hands: keys to play/, what is drawn of it, what is saved
-│   ├── WorldSaver           loads the world being played and keeps it saved
+│   ├── WorldSaver           loads the world being played and keeps it saved, once more when the game crashes
+│   ├── Tour                 goes everywhere once and fails if anything breaks (`tour`)
 │   ├── ViewCapture          renders fixed views to PNG once loaded, compares with a baseline
 │   ├── PlaceViews           where to look at shelters and abandoned places from, for ViewCapture
 │   └── TownScenes           scenes with people in them for ViewCapture, played out before the picture
 ├── engine/
+│   ├── Failures             reports of crashes and of jobs that failed, in the game's folder
 │   ├── jobs/JobSystem       one worker pool, one priority queue, cancellable jobs
 │   ├── ReadAhead            reads the game's classes from the disk before a frame needs them
 │   ├── FirstTurn            puts the thread that draws first in line on a full computer

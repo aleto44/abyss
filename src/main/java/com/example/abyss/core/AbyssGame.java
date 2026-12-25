@@ -423,6 +423,18 @@ public final class AbyssGame extends ApplicationAdapter {
         return loaded() && life.ready();
     }
 
+    /** The game has crashed: saves the world if it can still be saved, and says what became of it. */
+    String rescue() {
+        return saver == null ? "This run keeps no save." : saver.rescue(this::save);
+    }
+
+    /** How things stand, for the report of something that went wrong. */
+    List<String> stands() {
+        return List.of(String.format(java.util.Locale.ROOT, "World: seed %d%s, %.0f s old, the hour %.1f", seed, hard ? ", hard" : "", air.age(), air.day.hour(air.age())),
+                String.format(java.util.Locale.ROOT, "Player: /tp %.1f %.1f %.1f, turned %.1f, looking %.1f up, %s, in %s, %s", player.x, player.y, player.z, player.yaw, player.pitch,
+                        player.flying ? "flying" : "on foot", com.example.abyss.world.gen.Layer.forY((int) Math.floor(player.y)).name(), thirdPerson ? "seen from behind" : "through their eyes"));
+    }
+
     /** For checks: where they are, and what is round them. */
     String told() {
         com.example.abyss.world.gen.island.TownMap map = com.example.abyss.world.gen.island.TownMap.of(seed);
@@ -875,7 +887,7 @@ public final class AbyssGame extends ApplicationAdapter {
     }
 
     /** Whether what is round the player can be seen: two chunks to each side, one over and one under them. */
-    private boolean built() {
+    boolean built() {
         int cx = Math.floorDiv((int) Math.floor(player.x), WorldConstants.CHUNK_SIZE);
         int cy = Math.floorDiv((int) Math.floor(player.y), WorldConstants.CHUNK_SIZE);
         int cz = Math.floorDiv((int) Math.floor(player.z), WorldConstants.CHUNK_SIZE);
@@ -1395,6 +1407,10 @@ public final class AbyssGame extends ApplicationAdapter {
             setThirdPerson(true);
             rig.near();
         }
+    }
+
+    void setDebug(boolean on) {
+        showDebug = on;
     }
 
     void setThirdPerson(boolean on) {

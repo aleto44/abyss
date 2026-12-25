@@ -44,6 +44,7 @@ Which checks are possible depends on the machine:
 | `./gradlew test --tests '*NameTest'` (only the tests named, slow ones included) | yes, ~3 s plus the tests | yes |
 | `./gradlew test` (every test not tagged `slow`) | yes, ~30 s | yes |
 | `./gradlew test -Pall` (every test) | yes, about four minutes | yes, slower |
+| `./gradlew tour` (everywhere once, in a hidden window: fails if anything breaks) | yes, 3–4 min | `xvfb-run -a ./gradlew tour`, slow |
 | `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | yes | yes, compare runs on the same machine only |
 | `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
 | `./gradlew distantViews [-Ponly=word,...]` (the same places drawn in blocks and in distant terrain, side by side, differences boxed) | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
@@ -61,6 +62,7 @@ Which checks are possible depends on the machine:
   - `./gradlew test`: once, when a change to code is finished and reaches past one package.
   - `./gradlew test -Pall`: once, before committing a change to world generation, `world/voxel` or `life`. Not while working on it,
     and not for anything else unless Alex asks. Nothing changed since the last pass means no rerun.
+  - `./gradlew tour`: once, before a change to code is merged into `main`. The tests hardly touch what runs the game and draws it.
   - Tests run side by side and share what is worked out per seed. How to write one that fits:
     [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run).
 - A rendering change: capture a baseline from the commit before it (copy `build/captures` somewhere outside

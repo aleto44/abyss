@@ -19,6 +19,7 @@
 ./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
 ./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
 ./gradlew shelfViews [-Ponly=open,new] # the shelf of worlds the game opens with, to build/shelf, ~20 s
+./gradlew tour [-Pscenes=town,bag,source]  # everywhere once in a hidden window, some 25 places: fails if anything breaks
 ./gradlew worldsRun [-Pseeds=42,7,fog -Pstays=8]  # in and out of several worlds in one run: how long the page waits and it stays dark, memory held, a picture of each
 ./gradlew openingRun [-Pways=sits,angry -Pseed=42 -Pfilms=30 -Phour=23]  # the first minutes played in several ways, to build/opening
 ./gradlew run --args=--home=DIR        # play with worlds and settings in another folder than ~/.abyss
@@ -38,7 +39,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 |---|---|
 | what is kept in files between starts (`Kept`, `CodePrint`, `KeptWalks`), or a new field in what a town is made of | `--tests '*Kept*Test' --tests '*CodePrintTest'` (~1 min) |
 | `console`, `core` | `--tests '*.console.*'`, and `--tests '*.play.*'` for what a player does with their hands |
-| worlds and what is saved (`Worlds`, `Start`, `WorldSaver`, `PlayMode`) | `--tests '*WorldsTest' --tests '*PlayModeTest' --tests '*BelowSavedTest'` (~5 s), and `worldsRun` |
+| worlds and what is saved (`Worlds`, `Start`, `WorldSaver`, `PlayMode`) | `--tests '*WorldsTest' --tests '*WorldSaverTest' --tests '*PlayModeTest' --tests '*BelowSavedTest'` (~5 s), and `worldsRun` |
 | the first minutes, dying for good (`Opening`, `Fitter`, `Fate`) | `--tests '*FateTest' --tests '*OpeningTest'` (~20 s), and `openingRun` with the ways it touches |
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
 | `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
@@ -67,6 +68,7 @@ A change to one value or method usually needs one class out of its row. Then:
 
 - `./gradlew test` once, when a finished change reaches past one package.
 - `./gradlew test -Pall` once, before committing a change to world generation, `world/voxel` or `life`.
+- `./gradlew tour` once, before a change to code is merged into `main`: the tests cover next to nothing of `core` and `render` ([below](#nothing-breaks-tour)).
 
 **Slow tests** carry `@Tag("slow")`, on the class or the method: those that take more than about 3 seconds,
 which build whole towns, forests or layers on several seeds. Tag a new one that does. What `@BeforeAll` takes counts too, though the
@@ -106,6 +108,7 @@ once the other is done.
 | `distant` | yes, ~70 s | yes, same numbers |
 | `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
 | `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 510, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
+| `tour` | yes, 3–4 min | `xvfb-run -a ./gradlew tour`, slow (not tried) |
 | `shelfViews`, `worldsRun` | yes, ~20 s and ~1 min | under `xvfb-run -a`, slow (not tried) |
 | `openingRun` | yes, 30 s to 2 min a way, in real time | under `xvfb-run -a` (not tried; it needs about 60 frames a second to look right) |
 | `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
@@ -115,6 +118,15 @@ once the other is done.
 
 Performance claims need the flythrough on the desktop. Record the numbers in
 [`performance.md`](performance.md).
+
+## Nothing breaks (`tour`)
+
+Goes everywhere once, in a hidden window and with saves of its own in `build/tour`, and fails if the game crashes, a job on another thread fails, the graphics driver complains, what is near a place doesn't load
+within 90 s or a picture is empty. It plays the game as `Start` starts it: the shelf, the first minute of a new world (looking at one's feet while the helmet is buckled), then 2.5 s in each of some 25 of the
+flythrough's scenes, looking straight up and down, from behind and with F3. It leaves the world and comes back to it. Then it breaks the game on purpose, and checks that the world was saved, the
+save from before kept and a report written. Last it takes a few pictures as `captureViews` does, whose scenes of people and play are made in ways of their own.
+
+It says nothing of how things look or how fast they are. A new layer, or a new piece of play with a scene in `BenchmarkScenes`, goes into `Tour.SCENES`; a new kind of picture into `Tour.VIEWS`.
 
 ## Frame times: the flythrough
 

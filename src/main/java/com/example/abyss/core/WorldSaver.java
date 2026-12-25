@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +47,20 @@ final class WorldSaver {
     /** The sections of the save by name; those nobody here knows are written back as they were. */
     private final Map<String, byte[]> sections = new LinkedHashMap<>();
     private float sinceSave;
+    /** Whether this run has saved it. */
+    private boolean saved;
+    /** Where the next save is written: beside the file while the game crashes. */
+    private Path to;
 
     WorldSaver(Path file, boolean readOnly) {
         this.readOnly = readOnly;
         this.file = file;
+        to = file;
+    }
+
+    /** What was saved before the game crashed, kept beside a world's save. */
+    static Path beforeCrash(Path file) {
+        return file.resolveSibling(file.getFileName() + ".before-crash");
     }
 
     /**
@@ -140,6 +151,7 @@ final class WorldSaver {
     void save(long seed, Air air, Player player, WaterFlow water, WorldEdits edits, List<SaveFile.Lying> lying,
               Powers powers, Map<String, byte[]> kept) {
         sinceSave = 0;
+        saved = true;
         if (readOnly) {
             return;
         }
@@ -148,13 +160,49 @@ final class WorldSaver {
         SaveFile.Encoded save = SaveFile.encode(new SaveFile.State(seed, air.age(), air.time(), player.x, player.y,
                 player.z, player.yaw, player.pitch, player.flying), edits, water.levels(), lying,
                 powers.falling(), sections);
+        Path where = to;
         writer.execute(() -> {
             try {
-                SaveFile.write(file, save);
+                SaveFile.write(where, save);
             } catch (IOException e) {
-                Gdx.app.error("Abyss", "Couldn't save the world to " + file, e);
+                Gdx.app.error("Abyss", "Couldn't save the world to " + where, e);
             }
         });
+    }
+
+    /**
+     * The game has crashed: saves the world once more, and says what became of it. Whatever broke may have left it in pieces, so that save is written beside
+     * the last one and read again before it takes its place, and the last one is kept ({@link #beforeCrash}). Nothing can be saved after this.
+     *
+     * @param saves calls {@link #save}
+     */
+    String rescue(Runnable saves) {
+        try {
+            if (readOnly) {
+                return "The world was only looked at, and isn't saved.";
+            }
+            writer.submit(() -> { }).get(30, TimeUnit.SECONDS); // a save may be on its way
+            boolean before = Files.exists(file);
+            if (before && !saved && sinceSave < EVERY_SECONDS) {
+                // What broke may be in the save itself, and come again each time it is opened.
+                return "The world was left as it was saved before, since it had been open for less than a minute: " + file;
+            }
+            to = file.resolveSibling(file.getFileName() + ".rescued");
+            Files.deleteIfExists(to);
+            saves.run();
+            close();
+            SaveFile.read(to);
+            if (before) {
+                Files.copy(file, beforeCrash(file), StandardCopyOption.REPLACE_EXISTING); // copied, so that there is a save by its name at every moment
+            }
+            Files.move(to, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return "The world was saved as it was at that moment: " + file
+                    + (before ? "\nIf it crashes again when it is opened, the save from before is " + beforeCrash(file).getFileName() + " beside it: rename that to " + file.getFileName() + "." : "");
+        } catch (Throwable e) { // the game is ending: what broke first is what matters
+            return "The world couldn't be saved at that moment (" + e + "). It is as it was saved last, at most about a minute before: " + file;
+        } finally {
+            close(); // or its thread would keep the game running without a window
+        }
     }
 
     /** Waits for the last save to reach the disk. */
