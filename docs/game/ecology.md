@@ -1,7 +1,7 @@
 # Ecology
 
 What lives on each layer, what feeds it, and what it tells a player who watches. Design proposals from the
-2026-12-21 workshop. Built: the surface's animals, [night and light](#night-and-light), and what lives on [the Edge and in the Forest Depths](#the-edge-and-the-forest-depths). The rest isn't settled; those creatures are drawn in the knowledge book already ([`knowledge.md`](knowledge.md#built)). The layers themselves are in
+2026-12-21 workshop. Built: the surface's animals, [night and light](#night-and-light), what lives on [the Edge and in the Forest Depths](#the-edge-and-the-forest-depths), and [everything below that](#below-the-forest) down to the Boiler. The layers themselves are in
 [`lore.md`](lore.md#the-layers). Every creature and shelter here is drawn in
 [`mockups/delver.html`](mockups/delver.html), "Life, layer by layer".
 
@@ -33,9 +33,9 @@ What lives on each layer, what feeds it, and what it tells a player who watches.
 
 The rule for every creature, on every layer:
 
-| | The Edge | Forest Depths | Deeper (to come) |
+| | The Edge | Forest Depths | Deeper |
 |---|---|---|---|
-| **Warning** | Early, loud and plain: a scream before the dive, a gape before the bite | There, but it has to be noticed: tracks, a creak overhead, birds that stop, a vine that hangs too still | Shorter, and sometimes only the place itself |
+| **Warning** | Early, loud and plain: a scream before the dive, a gape before the bite | There, but it has to be noticed: tracks, a creak overhead, birds that stop, a vine that hangs too still | Shorter, and sometimes only the place itself: a bare shelf, a light that is missing, knocking that stops |
 | **What a mistake costs** | A bruise, a lamp, something out of the bag. Nothing there kills by a blow or throws anybody off a ledge | A broken arm. Two or three mistakes in a row can kill | A trip |
 | **Does it give up?** | Soon, and by itself | When you do the right thing: cover the lamp, cross water, get a wall between you, hurt it | Not always |
 | **At night** | One more thing is about | It is another place | |
@@ -45,11 +45,7 @@ The rule for every creature, on every layer:
 - **There is never only one answer:** go round, wait, hide, mislead, run or fight.
 - **Fear comes from what it does, what is heard and what is half seen.** Nothing jumps at the screen, no sound is louder than what makes it, and nothing bleeds.
 
-**All creatures, built or proposed,** are in the mob workshop, [`mockups/mobs.html`](mockups/mobs.html), one card each. There Alex marks each keep or cut and leaves notes. What is decided there goes into this document.
-
-**Proposed for the night:** each layer changes in its own way after dark (the page has a list), and what still shows makes its own light:
-lava, mushrooms on real shelves, the sea where something swims. At dusk small glowing animals (Risers) climb the shaft to feed, hunters follow
-them, and at dawn all of them sink again. So the Cloud Floor is quieter at night, and the Throat is busiest at dusk and dawn.
+**All creatures** are in the mob workshop, [`mockups/mobs.html`](mockups/mobs.html), one card each. Alex marked every one of them keep (2026-12-24), and all but the Undecided are in the game. What is decided there goes into this document.
 
 ## The Edge and the Forest Depths
 
@@ -90,6 +86,136 @@ On the first ledge there are only goats, glims and, seldom, a pack.
 - **The kill is seldom the point.** An ox isn't worth the arm, a cat's pelt may be, the stump's feathers are, and the follower had better be lost than fought.
 - **Things that help** are among the artifacts ([`artifacts.md`](artifacts.md#for-a-fight)) and belong to no creature.
 
+## Below the forest
+
+Built on 2026-12-25 (`mob/Deep` and the classes beside it, [`creatures.md`](../engine/creatures.md#below-the-forest)): 29 kinds, each as its card in the workshop says, changed since by what Alex saw in the films. Where each lives comes from the seed *and* from what it needs: a kettleback has
+a vent within reach, a false shelf sits in a row of real ones, a net hangs where the Throat is narrowest, eels lie where the brine meets the shore.
+
+### What they do about each other
+
+A few rules hold for all of them, so that any two that meet know what to do (`mob/Web` says who eats what):
+
+- **Hungry, full, and in between.** A hunter hunts when it is hungry and lets be when it is full. It takes what is easiest: near, hurt, or young. Whoever has eaten or sleeps is let much nearer than one that is looking for something.
+- **Whatever eats you is a reason to be elsewhere,** as far off as you can see, hear or feel it, and so is anything very much bigger that comes fast. A herd passes it on.
+- **Nobody hears with ears it hasn't got.** The listener has no eyes and doesn't know about whoever keeps still. The net-spinner has only its net. The undershadow sees shapes against the light. The podfall knows what goes by beneath it.
+- **Those with wings know what a net is.** Gliders, kites, listeners and floaters keep some blocks over it or under it, and get to its other side only out by the wall, between the lines that hold it. None goes after what is caught in one or right behind one. It takes a fright, a blast, or a hunger that makes one forget it. Small birds fit through.
+- **What they do is heard** like what you do: a heavy step, a landing, a call, a strike. A knocker goes to an ox as it does to you, and a listener to the glider that has just taken a bird.
+- **The dead are eaten** by whoever eats the dead: heelers, eels, glass crabs, false shelves, listeners, gliders, kites, floaters, knockers. A carcass is the best way past most of them.
+- **A blast is felt in the body,** ears or none. Most run. A floater draws itself together and sinks. A pod stays shut for a minute or so. The undershadow goes down into the dark. The net-spinner leaves its net. A logback dives. The two biggest only turn their heads. Climbers and lilies take no notice.
+- **An eruption throws** whatever is in its way, them as well as you.
+- **What is killed** stays dead for 50 minutes of play, as above.
+
+### Who is where, and when
+
+Everything in the shaft goes by two clocks: the breath, five minutes long, and the day. **At dusk** the Risers climb from the Cloud Floor as far as the forest, and what eats them comes behind: listeners and floaters up into the Throat, and half of every pack of heelers. So the Throat is busiest
+at dusk and the Cloud Floor quietest at night. At dawn all of them sink again. **With the breath** the Sweeps pour up and down past the ledges, and leave the wall just before the wind turns. A dark patch in either is something large.
+
+**Other flocks stay where they live:** four in the Throat, one above the other; nine under the clouds, over the Splinters' crags; some sixteen over the sea, and one of them in the wood on the Old One's back. A flock is a handful of parties, and it is one flock only now and then. For a while all of it wheels, draws out and bunches up; then
+one party goes off to sit on a crag, another turns about by itself, a dozen birds leave and come back, and a few always straggle. Sometimes all of them come down together, on a face of the wall, a hilltop, a row of logs, and there they hop about and flutter for a minute or two. Whoever comes near puts them up, sooner if they run, and those beside
+them go as well. By evening they are all together, high up, and at dusk they pour down to where they sleep. A blast nearby and they are away, and only slowly back. In the clouds it is too cold for them: there they only come through, down when it gets light and up before it gets dark.
+
+**Several layers**
+
+| | Eats | Keeps away from | A noise | A light | At night |
+|---|---|---|---|---|---|
+| **Knocker** (Forest Depths to the Splinters) | Whatever walks over its rock: goats, islehoppers, heelers, packs, snuffers, seamsnakes, limpets, and the dead | Nothing | Digs to it, from furthest away; stops knocking when it has it | Won't leave the rock while a lamp is on the hole | Comes right out of the wall |
+| **Risers** (whole shaft) | What drifts in the shaft | Go dark round anything large | Nothing | Leave a hole round it, with you in the middle | Up at dusk, down at dawn |
+| **Sweeps** (whole shaft) | Moths, and what the wind brings | Gliders, floaters, listeners, cats: they part round them | A blast puts them all up | Nothing, they steer by the wind | Those of the shaft's mouth go out over the island at dusk, home at dawn; those below sleep |
+
+**The Hanging Gardens**
+
+| | Eats | Keeps away from | A noise | A light | At night |
+|---|---|---|---|---|---|
+| **Islehopper** | Grass; when it is short they cross | Knockers, cats, whoever comes near: one calls, and all leap after the first | The next island | In its eyes it leaps blind, and may miss | The herd lies asleep on one island |
+| **Tumblers** | Whatever grows on the island they have bumped into | Nothing. Heelers, gliders and nets take one now and then | Nothing gets through wool | Nothing | Drift in their sleep |
+
+**The Throat**
+
+| | Eats | Keeps away from | A noise | A light | The breath |
+|---|---|---|---|---|---|
+| **Throat limpet** | What the wind leaves on the rock | Knockers, gliders: shuts | Shuts | Nothing | Shuts half a minute before the wind turns, all of the wall one after another |
+| **Throat glider** | Sweeps, Risers, moths, tumblers, a limpet it can turn over | Floaters, nets, listeners | Swoops at it | Comes, for the moths | Flies on the out-breath, clings in a hollow for the rest |
+| **Throat kite** | Sweeps, and whatever is dead | Flies round nets; it flees from whoever hurts it | Nothing | Nothing | It uses the air that rises by the wall all day, and sits on the wall at night |
+| **Net-spinner** | What is in the net: Sweeps, Risers, tumblers, a glider; limpets off the wall beside it | Nothing, but it leaves the net at a blast | Only what shakes the net | Nothing | Its harvest: the wind |
+
+**Its net** is a wheel of cables and rungs close enough together that each of its eight feet stands on a strand. It isn't always in it: it goes along the rim, mends what is torn, takes limpets off the wall, or spins the next net somewhere else, and one can come upon that half done. A net that nobody keeps comes apart by itself: the rungs go first,
+then loose ends hang, then only the cables are left.
+
+Silk **sticks**, but only to what touches it. Whoever brushes a strand is slowed by it, and free again a moment after they step away, with a thread or two still pulling. Whoever goes on leaning on it, or falls into it, is caught. Cutting gets them loose, or fire, or twisting one way and then the other, which also shakes the net.
+
+The spinner comes to that. It feels for what it has, turns its back, and goes round it close by while its hind legs draw the silk out and over, legs first, then arms. Once their legs are bound they go over, and from then on they lie in the net, slung from its strands. As long as an arm is free it can be fought, or the silk cut. While it winds, twisting is no use. Then it bites, and perhaps drinks.
+
+After that it does as it pleases, and comes back to drink when it is hungry. It may wander off up the wall for a minute, where it feels nothing of the net: that is luck. It may mend torn strands close by, or sit right beside them, or go back to the middle.
+
+**Getting out of that** is left, right, left, right (A and D). It takes about 15 seconds: the arms come free after 11, the legs a little later. The silk shows how far they are: one turn after the other frays, stands off and tears, its ends hang from them, and the threads that hold them to the net part one by one. But the spinner feels every tug, unless it is up on the wall. Beside them it is back at the first torn turns, from the middle once a good third is off, and while it mends sooner or later. So it is worth looking where it is before starting, and knowing what to do with free arms: cut, burn, strike, or drop.
+
+**A bird in a net** hangs by its wings and beats, rests, beats again, and gets further into it. Left alone it may tear itself loose in the better part of a minute; whoever cuts the strands sets it free. But the net-spinner feels every beat. It feels the bird over and winds it in like anybody else, its wings laid to its sides turn by turn, then bites and drinks, and leaves the rest hanging for when it is hungry. While it is at that, it isn't at you. Old silk only tears under a bird, and so it does under something as heavy as a listener.
+
+**Kites** are three and a half to five blocks from wing to wing and hardly beat them. A dozen or two of them turn one over the other in a column of rising air, pale from below, until it stops; then they slide across, one after another, to where it rises next. When they are hungry they drop with half-shut wings through a flock, which parts round them. They harm nobody, and hang over what is dead or about to be, so three of them turning over one spot is worth a look, and whoever is stuck in a net has them overhead.
+
+**The Cloud Floor**
+
+| | Eats | Keeps away from | A noise | A light | At night |
+|---|---|---|---|---|---|
+| **Listener** | Heelers, gliders, floaters, Risers, Sweeps | Nothing, but thunder and falling rock deafen it for a while | Strikes at the last one | No eyes | Up into the Throat |
+| **Heelers** | Trundlers, once they are cracked; Risers, tumblers, a listener that is down, the dead, and whatever else they have driven over the edge | Knockers, listeners; one killed or half of them badly hurt and the pack goes | Nothing | See it from very far | Half the pack goes up |
+| **Trundler** | Moss and roots | Heelers: rolls itself up, and nothing gets in | Rolls up | Nothing | The same |
+| **Stiltwalker** | Treetops | Nothing | Looks round at a blast | Nothing | Walks on |
+| **Cloud floater** | Whatever touches its threads: Risers, Sweeps, gliders | Listeners eat it, and it doesn't know | Nothing | Nothing, it has its own | Up among the Risers |
+
+**Why heelers herd.** What they live on is the trundler, and a trundler rolled up is a ball of plates that nothing down there can bite open. But it rolls. So for longer than anybody can say, those packs have eaten that got one to the gorge: a pack leans on the ball from behind, keeps it from turning aside, and
+kicks it off, and what a tooth can't open the fall does. Then they sail down after it on their fans. They do it to whatever moves near an edge, you among them, and they mean it. First they come round behind you and wait for you to go. Whoever doesn't is barked at, then pecked, then kicked, two of them at a time, as long as they stand there.
+Walk the way they want and they only follow; turn on them, and one dead or half of them badly hurt ends it.
+
+**The Splinters**
+
+| | Eats | Keeps away from | A noise | A light | At night |
+|---|---|---|---|---|---|
+| **Seamsnake** | False shelves, borers, Sweeps that roost | Knockers, which come through the same rock | Digging, through the stone; a blast brings them out of every crack | Stays in the crack | Lies along the way through |
+| **False shelf** | What sits down on it: Sweeps, a borer that has come through | Seamsnakes. When it has been found out it climbs somewhere else | Waits for weight | Nothing | Dark among shelves that glow |
+| **Borers** | Dead wood | False shelves and seamsnakes at the hole; it draws back | Knocking on wood, and only that | Turns and chews somewhere else | The same |
+
+**The Upside-Down Forest**
+
+| | Eats | Keeps away from | A noise | A light | At night |
+|---|---|---|---|---|---|
+| **Underswinger** | Seeds and leaves | Podfalls that have opened, the undershadow: one shrieks and all of them go | Comes to look | Comes, and takes the lantern | Sleep in chains |
+| **Podfall** | Underswingers, and whoever passes beneath | Nothing | Nothing; a blast shuts it | Nothing | Shut |
+| **Undershadow** | Underswingers, Sweeps, whatever falls | Nothing, but a blast sends it down | Nothing | Makes you the easiest shape there is | Sinks and sleeps |
+
+**Oceania and the Drain**
+
+| | Eats | Keeps away from | A noise | A light | The eruption |
+|---|---|---|---|---|---|
+| **Logback** | Weed | Nothing; the Old One is let pass | Sleeps; a blast close by and it dives | Asleep | Wakes, groans and dives before it |
+| **Leafwhale** | Leaves, and what lives among them | For the calf's sake the eels: it goes to her far side | A blast and they are gone for three minutes | The calf comes to a lamp on the water, and then she does | Nothing: they feed far from the middle |
+| **Brine eels** | Climbers at the top of the Drain, calves, a hurt logback, the dead | The whales, when they are at home | They go by taste, but when the whales have fled they are there within a minute | None. Nothing was ever lit down there | Those at the top of the Drain keep to the rim |
+| **The Old One** | The sea | Nothing | Looks round at a blast | It has its own | Goes on, and shoves the rafts in its way aside; what floats in it is moved, big logs too |
+| **Holdfast lily** | Climbers that come over the rim beside it | Nothing | Nothing | Nothing | Folds before it, the lowest first |
+| **Climbers** | Nothing on the way | Nothing: they are going home | Too loud in there | Nothing | Hold on |
+
+The eels at night: with the whales up feeding on what lights up, they breathe higher above the line, some thirty blocks. By day they come over it only for blood.
+
+**The Boiler**
+
+| | Eats | Keeps away from | A noise | A light | The vents |
+|---|---|---|---|---|---|
+| **Vent worms** | What the vent brings | Glass crabs and kettlebacks: in, when one walks up | Pull in, exactly as before the vent blows | No eyes | Pull in three seconds before |
+| **Glass crab** | Vent worms, the dead | Kettlebacks | Folds up into a lump of glass | Nothing | Bathes in lava when its coat is worn, and leaves the old one lying |
+| **Kettleback** | Vent worms, glass crabs | Nothing | It is louder than you; a blast makes it walk off, spilling | Nothing | Drinks at them; when it is full it whistles for seven seconds and lets everything go |
+
+A kettleback is some twenty-eight blocks long and eleven high. There is room to walk through under it, between its feet; but it doesn't look where it puts them. What it lets go reaches twenty blocks, and nearly thirty if somebody has hit it while it was full. It steps over what others walk round, and turns slowly.
+
+### What you can do with them
+
+- **Ride** the Stiltwalker, a logback, the Old One and a climber, and sleep on the first three. Where it goes is where you wake.
+- **Follow** an islehopper: it only lands where it holds. **Follow** a knocker's or a borer's tunnel: it stays, until the abyss has grown over it.
+- **Read** the limpets, the birds, the plumes, the lilies, the shelves and the light of the Risers. None of them is ever wrong.
+- **Get away from** any of them, once you know how. A seamsnake hisses and draws its head back before it strikes, and strikes only as far as you stood: one step back is enough. The undershadow loses whoever has a broad branch under them; a rope or a plank hides nobody.
+  An underswinger that is looked at leaves your lantern alone. A net that is kept has gaps a careful diver fits through, and an old one has holes.
+- **Set them on each other.** A stone in the net, a noise by the listener, meat before the heelers, a blast over the whales.
+- **Take** a knocker's knuckle (hafted, it is a pick that goes through granite) and a glass crab's shed coat (the sharpest edge there is). Coats lie about near most crabs; nobody has to die for one. At the foot of the gorge below a pack of heelers lies what they have ever driven over it.
+
 ## Night and light
 
 Built on 2026-12-24, for every animal and guard there is. The rules are written so that a new creature only needs a row in a table.
@@ -120,20 +246,7 @@ Built on 2026-12-24, for every animal and guard there is. The rules are written 
 - **A bang** (a blow on rock, a flare that catches, a hard landing) makes them run, further the louder it was.
 - **Guards in the dark** see you as far as you are lit or your light shows. In the Dark Lantern's pool nobody sees you from more than 2 blocks. They hear you running.
 
-**For the creatures still to come** (proposed; from [`mockups/mobs.html`](mockups/mobs.html)):
-
-| | At night | A light |
-|---|---|---|
-| Bonedropper | less, roosts at dusk | none |
-| Seamsnake | more | hides |
-| Glider | more | comes |
-| Net-spinner | more | none |
-| Underswinger | less | comes |
-| Islehopper | less | hides |
-| Leafwhale | more | comes |
-| Vent worms, false shelf, kettleback | the same | none |
-| Podfall | less | none |
-| Floater | more | none |
+What those below the forest do at night and about a light is [in their own tables](#who-is-where-and-when).
 
 ## Food webs
 
@@ -141,17 +254,17 @@ Built on 2026-12-24, for every animal and guard there is. The rules are written 
 |---|---|---|---|---|
 | The Edge | Sunlight, seabird droppings | Stairgoats, glims (on what grows in the damp of the caves) | Terns (out at sea), snuffers (glims, and by mistake lamps). Falling does most of the killing | Bonedroppers, packwearers |
 | Forest Depths | Dim sun, falls, fallen scraps | Moss oxen, lampmoths | Curtain cats (moths, and what looks at them), the stump (whatever it hears), the follower (whatever walked there) | Beetles, fungus |
-| Hanging Gardens | The shaft's glow, mist, dust | Islehoppers, tumblers | Curtain cats that learned to glide | Roots that catch what drifts |
-| The Throat | What the wind carries past | Limpets, net-spinners | Gliders | The wind |
-| Cloud Floor | Rain, the shaft's light, rotting roots | Stiltwalkers | Listeners | Floaters |
-| The Splinters | Dead wood, steam | Snails, beetles | Seamsnakes, false shelves | Bracket fungus |
-| Upside-Down Forest | The shaft's daylight, rain through the stone | Underswingers | Podfalls | The sea below |
+| Hanging Gardens | The shaft's glow, mist, dust | Islehoppers, tumblers | Knockers, and heelers that come up at night | Roots that catch what drifts |
+| The Throat | What the wind carries past | Limpets, net-spinners | Gliders, kites | The wind, kites |
+| Cloud Floor | Rain, the shaft's light, rotting roots, Risers | Stiltwalkers, floaters | Listeners | Heelers |
+| The Splinters | Dead wood, steam | Borers | Seamsnakes, false shelves | Bracket fungus |
+| Upside-Down Forest | The shaft's daylight, rain through the stone | Underswingers | Podfalls, the undershadow | The sea below |
 | Oceania | Falling leaves, minerals from the brine | Leafwhales, logbacks, mussels | Brine eels | Everything |
-| The Drain | The sea pouring past | Holdfast lilies | None stay | The eruption |
+| The Drain | The sea pouring past | Holdfast lilies, climbers | Eels at the top | The eruption |
 | The Boiler | Sulphur and minerals from the vents | Vent worms, glass crabs | Kettlebacks | Heat |
 | The Source | The core | The Undecided (an idea) | | |
 
-**Built so far:** [the first two layers](#the-edge-and-the-forest-depths), the harmless ones of the surface (goats, sheep, hares, hens, dogs, cats, crabs, gulls, swallows) and the
+**Built:** [the first two layers](#the-edge-and-the-forest-depths), [the seven below](#below-the-forest), the harmless ones of the surface (goats, sheep, hares, hens, dogs, cats, crabs, gulls, swallows) and the
 bonedroppers that circle off the gate ([`town.md`](town.md#people)). Those of the surface and the bonedroppers keep away from the player and can't be hurt yet.
 
 ## What a player can learn, and what blasting does
@@ -162,7 +275,7 @@ bonedroppers that circle off the gate ([`town.md`](town.md#people)). Those of th
 | Forest Depths | Ox paths are open ground and lead to water. A vine that doesn't sway is a curtain cat | Oxen run downhill along their paths |
 | Hanging Gardens | Islehoppers only leap to islands that hold | Rock drifts instead of falling: stepping stones, or shot |
 | The Throat | Limpets click shut half a minute before the wind turns | Loose rock goes with the wind |
-| Cloud Floor | Listeners strike at the last sound. Stand still, or make one elsewhere | Every listener comes to look |
+| Cloud Floor | Listeners strike at the last sound. Stand still, or make one elsewhere | Listeners near it flee, and all are deaf for a few seconds: the best moment to walk |
 | The Splinters | Real shelves have small mushrooms on them; a false one is bare | Snakes come out of every crack |
 | Upside-Down Forest | A pod that turns as you pass isn't a pod | What you break falls 1,500 blocks |
 | Oceania | A log raft that goes against the current is a logback, and knows the shallows. It dives before an eruption | The whales leave, and the eels notice |
@@ -208,9 +321,10 @@ a shelter somewhere it makes no sense: leave it out instead.
 
 ## Open
 
-- Which of these stay, and what is missing. The Edge has no shelter of its own yet.
+- The Edge has no shelter of its own yet.
+- The Old One is to move shallows and currents as it passes. It goes round, carries whoever and whatever is on it and pushes the rafts aside, but the sea floor stays as it is.
 - Whether a day of 40 minutes, a third of it night, is right, and the moon as it is: a full moon shows the way, at a new one it is black without a lamp. Built so, and one setting each ([`light.md`](../engine/light.md#the-clock-day)).
-- Whether a hunter follows you between layers. Those there are stay on their own stretch of it, but for the follower, which goes as far as the trail does within the forest.
+- Whether a hunter follows you between layers. Those there are stay on their own stretch of it, but for the follower, which goes as far as the trail does within the forest, and those that go up behind the Risers every night.
 - Whether a base is always safe. Now it is, once it is closed; one with a wall missing isn't.
 - Whether the young delvers on the ledges should meet any of this. They keep to within sight of their station, where nothing lives.
 - What each is useful for: materials, riding, a way to somewhere. Not food: delvers don't eat ([`lore.md`](lore.md#what-every-delver-is-given)).

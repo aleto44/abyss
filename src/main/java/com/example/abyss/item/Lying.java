@@ -1,6 +1,7 @@
 package com.example.abyss.item;
 
 import com.example.abyss.entity.Body;
+import com.example.abyss.world.MovingGround;
 import com.example.abyss.world.World;
 
 import java.io.DataInput;
@@ -46,7 +47,7 @@ public final class Lying {
     /** Something changed at a block: what lies near it may fall. */
     public void wake(int x, int y, int z) {
         for (Loose l : all) {
-            if (Math.abs(l.x - x) < 3 && Math.abs(l.z - z) < 3 && l.y - y > -2 && l.y - y < 4) {
+            if (!l.rides() && Math.abs(l.x - x) < 3 && Math.abs(l.z - z) < 3 && l.y - y > -2 && l.y - y < 4) {
                 l.rests = false;
                 l.checked = false;
                 l.sticks = false;
@@ -54,8 +55,15 @@ public final class Lying {
         }
     }
 
-    public void tick(World world, float dt, double px, double py, double pz) {
+    /** @param ground what moves and can be lain on, at so many seconds of the world's air; or null */
+    public void tick(World world, float dt, double px, double py, double pz, MovingGround ground, float seconds) {
         for (Loose l : all) {
+            if (l.rides()) {
+                if (ground != null) {
+                    l.ride(ground, seconds, dt, Math.abs(l.x - px) < 60 && Math.abs(l.y - py) < 60 && Math.abs(l.z - pz) < 60);
+                }
+                continue;
+            }
             if (l.rests) {
                 l.prevX = l.x;
                 l.prevY = l.y;
@@ -75,7 +83,10 @@ public final class Lying {
             double y = l.y;
             double flew = Math.abs(l.vx) + Math.abs(l.vz);
             double rose = l.vy;
-            l.tick(world, dt);
+            l.tick(world, dt, ground, seconds);
+            if (l.rides()) {
+                continue;
+            }
             if (l.item.kind() == Kind.GLOWCAP && (flew > 1 && Math.abs(l.vx) + Math.abs(l.vz) < flew * 0.6 || rose > 1 && l.vy <= 0)) {
                 l.vx = l.vy = l.vz = 0; // it sticks
                 l.rests = true;
@@ -86,7 +97,7 @@ public final class Lying {
     }
 
     public void write(DataOutput out) throws IOException {
-        out.writeInt(-2); // older worlds begin with how many there are
+        out.writeInt(-3); // older worlds begin with how many there are
         out.writeInt(all.size());
         for (Loose l : all) {
             l.item.write(out);
@@ -97,6 +108,12 @@ public final class Lying {
             out.writeDouble(l.since);
             out.writeBoolean(l.sticks);
             out.writeFloat(l.pitch);
+            out.writeLong(l.name);
+            if (l.name != 0) {
+                out.writeDouble(l.a);
+                out.writeDouble(l.b);
+                out.writeFloat(l.turned);
+            }
         }
     }
 
@@ -111,8 +128,17 @@ public final class Lying {
             double since = in.readDouble();
             boolean sticks = first < 0 && in.readBoolean();
             float pitch = first < 0 ? in.readFloat() : 0;
+            long name = first < -2 ? in.readLong() : 0;
+            double a = name != 0 ? in.readDouble() : 0;
+            double b = name != 0 ? in.readDouble() : 0;
+            float turned = name != 0 ? in.readFloat() : 0;
             if (item != null) {
                 Loose l = drop(item, x, y, z, yaw, 0, 0, 0, since);
+                l.name = name;
+                l.a = a;
+                l.b = b;
+                l.turned = turned;
+                l.rests = name != 0;
                 if (sticks) {
                     l.stick(yaw, pitch);
                 }

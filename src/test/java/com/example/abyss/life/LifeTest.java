@@ -123,7 +123,7 @@ class LifeTest {
 
     /** Looked at all through two days and a half: something under their feet, and nothing where their chest and head are. */
     private static void people(Cast cast, List<Mover> movers, List<String> out) {
-        Decks decks = new Decks(movers, new Clock());
+        Decks decks = new Decks(movers, new Clock(), 0);
         MovingGround.Contact contact = new MovingGround.Contact();
         Timeline.Moment m = new Timeline.Moment();
         Map<String, int[]> wrong = new TreeMap<>();
@@ -528,7 +528,7 @@ class LifeTest {
         double side = Lift.side(0) - 0.55;
         Player p = new Player(l.x(s, side), l.topY + 0.02, l.z(s, side));
         p.air = air;
-        p.ground = new Decks(movers, new Clock());
+        p.ground = new Decks(movers, new Clock(), 0);
         PlayerInput still = new PlayerInput();
         double ends = t + l.pause() + l.trip() + l.pause() * 0.5;
         while (t < ends) {

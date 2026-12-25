@@ -241,6 +241,10 @@ public final class DomeGenerator extends GridGenerator {
         float bedY = colBed[col];
         if (y <= bedY) {
             float d = bedY - y;
+            // On level ground a coarse voxel is higher than the band is wide: there the bed's own height counts, or it would be far too broad from afar.
+            if (d < Math.max(2f, stride) && (stride > 2 ? mussels(x, (int) Math.floor(bedY), z, colHalo[col], 1) : mussels(x, y, z, colHalo[col], stride))) {
+                return VoxelType.SHELL;
+            }
             if (d < Math.max(1f, stride)) {
                 if (y < colHalo[col]) {
                     return VoxelType.SALT;
@@ -271,6 +275,12 @@ public final class DomeGenerator extends GridGenerator {
             return VoxelType.VINE;
         }
         return VoxelType.AIR;
+    }
+
+    /** Along the line where the sea lies on the brine, wherever there is something to hold on to: as neat as a tide line, but for a gap here and there. */
+    private boolean mussels(int x, int y, int z, float line, int stride) {
+        float d = y - line;
+        return d > -Math.max(2.5f, stride * 0.5f) && d < Math.max(1.5f, stride * 0.5f) && (stride > 2 || rough.GetNoise(x * 3f, z * 3f) > -0.42f);
     }
 
     /** The wall's rock, its old shorelines and their ruins; or null where it is open. */

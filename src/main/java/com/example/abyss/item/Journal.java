@@ -364,6 +364,10 @@ public final class Journal {
             case CURTAIN_PELT -> "Sells.";
             case STUMP_FEATHER -> "Under the boots: no steps to hear.";
             case PALE_SKIN -> "Rub it on: nothing to smell.";
+            case KNUCKLE -> "Lash it to a pick.";
+            case KNUCKLE_PICK -> "Goes through granite.";
+            case SHED_GLASS -> "Wind cloth round one end: a blade.";
+            case GLASS_BLADE -> "Sharper than steel. Glances off iron.";
             case EMBER_HEART -> "Stand more and more heat.";
             case FLOATER_SACS -> "Fall slower. Grown: hang in an updraft.";
             case GLIDER_MEMBRANE -> "Hold to glide. Out-breath: further.";

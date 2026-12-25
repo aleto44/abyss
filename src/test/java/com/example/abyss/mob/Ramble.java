@@ -188,7 +188,7 @@ public final class Ramble implements Keeper {
             }
             one.glare = one.hand == null ? 0 : one.glare;
             float was = one.hurt;
-            lying.tick(world, 1 / 60f, one.x, one.y, one.z);
+            lying.tick(world, 1 / 60f, one.x, one.y, one.z, null, 0);
             long t0 = System.nanoTime();
             pit.tick(1 / 60f, now, age);
             worked += (System.nanoTime() - t0) / 1e6;

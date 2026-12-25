@@ -163,4 +163,40 @@ class PreyTest {
         assertTrue(play.prey.thunder);
         assertFalse(play.prey.leavesTrail());
     }
+
+    /** Seconds until less than so much of the silk is left, twisting left and right in turn or only pulling one way; or -1. */
+    private double loose(float until, boolean turns) {
+        for (int i = 0; i < 90 * 60; i++) {
+            input.strafe = turns && i / 25 % 2 == 0 ? -1 : 1;
+            run(0.01); // one tick
+            if (play.prey.swathed() < until) {
+                return i / 60.0;
+            }
+        }
+        return -1;
+    }
+
+    @Test
+    void leftAndRightInTurnGetsThemOutOfTheSilkAndNothingElseDoes() {
+        play.prey.swathe(1);
+        assertEquals(-1, loose(0.99f, false), "it came off by itself");
+        double arms = loose(Prey.ARMS, true);
+        assertFalse(play.bound(), "their arms are out");
+        assertTrue(play.laid() > 0.9f, "they still lie there");
+        double all = arms + loose(0.001f, true);
+        System.out.printf("[silk] arms out after %.0f s, all off after %.0f s%n", arms, all);
+        assertTrue(arms > 7 && arms < 13, "arms after " + arms);
+        assertTrue(all > 12 && all < 18, "all after " + all);
+    }
+
+    @Test
+    void whileItIsWoundRoundThemTwistingIsNoUse() {
+        play.prey.swathe(0.5f);
+        for (int i = 0; i < 180; i++) {
+            input.strafe = i / 25 % 2 == 0 ? -1 : 1;
+            play.prey.swathe(1 / 510f);
+            run(0.01); // one tick
+        }
+        assertEquals(0.5f + 180 / 510f, play.prey.swathed(), 0.01f);
+    }
 }

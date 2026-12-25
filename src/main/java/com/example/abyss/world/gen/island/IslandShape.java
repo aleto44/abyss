@@ -44,7 +44,7 @@ public final class IslandShape {
     /** Ledges: the first top, the spacing between ledge levels, and how many there are. */
     static final int LEDGE_FIRST = -55;
     static final int LEDGE_SPACING = 80;
-    static final int LEDGES = (LEDGE_FIRST - FLOOR_Y - 60) / LEDGE_SPACING + 1;
+    public static final int LEDGES = (LEDGE_FIRST - FLOOR_Y - 60) / LEDGE_SPACING + 1;
     /** Furthest a ledge reaches out from the wall, before the funnel limit. */
     static final float LEDGE_MAX_REACH = 230f;
     /** Ledge tops vary this much up and down around the pit. */
@@ -339,7 +339,7 @@ public final class IslandShape {
      * a ramp down to the next level's, which carries on round the pit from there. At the top
      * each staircase starts with a ramp down from the town slope at the pit's lip.
      */
-    static int ledgeLevel(int k) {
+    public static int ledgeLevel(int k) {
         return LEDGE_FIRST - k * LEDGE_SPACING;
     }
 

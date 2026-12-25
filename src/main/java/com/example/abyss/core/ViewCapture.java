@@ -273,6 +273,7 @@ final class ViewCapture {
         views.addAll(TownScenes.views());
         views.addAll(BaseScenes.views());
         views.addAll(WildScenes.views());
+        views.addAll(DeepScenes.views());
         return views;
     }
 

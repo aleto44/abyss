@@ -49,7 +49,13 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | what the player wears against it (`Armor`) | `--tests '*ArmorTest' --tests '*FightTest' --tests '*SwimmingTest' --tests '*PlayerPhysicsTest'` |
 | a new creature's or weapon's place in a fight ([`adding.md`](adding.md)) | `--tests '*WeaponTest' --tests '*ContactTest' --tests '*WeaponInteractionTest'`: every creature against every weapon, whether each weapon touches what it hurts, and what is missing by name |
 | `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
-| `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s) |
+| `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s, `*DeepLifeTest` alone ~25 s: those below the forest, who hunts whom, whether each tell is true, and 150 rounds of rough handling that none may break under) |
+| nets and their spinners (with `play/Prey`: silk on somebody, twisting free), heelers and trundlers | `--tests '*NetsTest' --tests '*PreyTest'`, `--tests '*HeelersTest'` |
+| a Stiltwalker's walk or round | `--tests '*StiltTest' --tests '*RidesTest'` (~10 s) |
+| large birds and nets | `--tests '*SnareTest' --tests '*KiteTest' --tests '*NetsTest'` (~20 s) |
+| flocks, kites | `--tests '*WheelsTest' --tests '*KiteTest'` (~15 s) |
+| what the Old One pushes, what lies on a back or a log | `--tests '*PartingTest' --tests '*RidesTest'` |
+| where those below the forest live (`Dens`, `Grounds`, `Roams`) | `--tests '*DeepHomesTest'` (slow: a layer and a seed at a time, side by side) and `--tests '*CreatureCommandTest'` |
 | `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town, `--tests '*CallsTest'` of its animals, `--tests '*HandlingTest'` of a player's things, `--tests '*PowersTest'` of rubble |
 | `item`, `play` | `--tests '*.item.*' --tests '*.play.*'` (~30 s, most of it `TownTest`) |
 | `build` | `--tests '*.build.*' --tests '*PlayTest'`, and `captureViews -Ponly=base-` for how it stands on real rock |
@@ -142,6 +148,7 @@ then timed for 12 to 30 seconds, with vsync off. It doesn't touch the saved worl
 | `places` | looking round at a `shelter` (the Tide House, whose hammer moves) and a `ruin` (a rock room in the Splinters, with its dead) |
 | `play` | `base` (many lamps), `rubble` (powers), `eruption`, `bag` and `book` (open) |
 | `wild` | `wild-edge`, `wild-forest`: a ledge with whole homes of creatures round one (28 and 42 of them, more than twice what came together in simulated walks), by day and at night; `wild-forest-empty`: the same place with none |
+| `deep` | `deep-throat` (at dusk), `deep-cloud-floor`, `deep-oceania`, `deep-boiler`: where most homes of those below the forest lie close together in a layer, with whoever lives there; each with an `-empty` twin, which has no Risers and Sweeps either |
 | `all` | all of these |
 
 `start` is the first minute of a new game, from the first frame on. Name it alone.
@@ -340,7 +347,7 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
   which keeps software rendering fast enough. The 4 samples a pixel for smooth edges (since 2026-12-24) must make it slower; by how much hasn't been measured.
 
 - **Creatures** (`wild-*`, `core/WildScenes`): each view finds where some of a kind live, stands a player there, and lets time run until it does what the view is named after (`wild-ox-warns`, `wild-stump-gapes`, `wild-cat-pounces`, ...).
-  A view that can't get it to says so in the log.
+  A view that can't get it to says so in the log. Those below the forest are in `core/DeepScenes` and are named the same way (`wild-hoppers-leap`, `wild-limpets-shut`, `wild-undershadow-rises`, `wild-ventworms-in`, ...), some with a second person who holds a lamp beside it, where nothing else gives light.
 
 ## Clips of play (`recordClip`)
 
@@ -375,6 +382,8 @@ first frame. It has the game's sound, worked out frame by frame like the picture
   `-arrows` (each of throws and arrows with `-eyes` too), `-archer`, `-axemen`, `-spearmen` (what others do with theirs), `-one-arm`. People who think: `fight-ledge` (pushed off one), `fight-lamp`, `fight-gang` (three; these with `-eyes` too), `fight-gives-up`, `-gives-up-leg`, `fight-delver` (one who rolls). Faster while working on one: the program argument `--near` loads only what is near, so the horizon looks bare.
 - `sword-ways`, `sword-eyes` (every blow with the sword, from outside and through their own eyes), `sword-arm`, `sword-leg`, `sword-death`, `sword-fight`, `sword-cat`: what a cut does to somebody and to a creature; `sword-clash`, `sword-axe` (a blow that meets the sword they hold out), `sword-plate` (a guard's plates), `sword-dead` (hacking at somebody dead) (`core/SwordClips`).
 - `wild-goats`, `wild-terns`, `wild-snuffer`, `wild-pack`, `wild-ox`, `wild-cat`, `wild-stump`, `wild-follower`, `wild-fight`: meeting each of them, from behind the player (`core/WildClips`): how it moves, how it hunts, a lamp covered and uncovered before the stump, a follower stopped with meat, and a fight with one (10 to 23 s).
+- `deep-NAME` (`core/DeepClips`), for those below the forest: `throat-dusk`, `gliders`, `kites`, `kites-net` (home round a net), `kite-caught`, `spinner`, `spinner-mends`, `spinner-spins`, `limpets`, `sweeps`, `sweeps-ledge`, `flock-throat`, `flock-old`, `flock-splits`, `flock-lands`, `flock-crag`, `risers`, `hoppers`, `tumblers`, `knocker`, `listener`, `heelers`, `trundler`, `stilt`, `stilt-ridge`, `stilt-rough`, `stilt-feet`, `stilt-under`, `stilt-back`, `floaters`, `seamsnake`, `falseshelf`, `borers`, `swingers`, `podfall`, `undershadow`, `logback`, `leafwhale`, `eels`, `oldone`, `oldone-back`, `oldone-logs`, `lilies`, `climbers`, `climbers-leap`, `climbers-ride`, `ventworms`, `crab`, `kettleback`.
+  Some are watched by nobody (the creatures don't know of the camera), in the others somebody meets them; with `-eyes` after the name (`deep-spinner-eyes`) those are seen through that person's eyes. The camera finds its own way round whoever it is about, and stands nearer where there is no room (~1 min each).
 - `book`: the knowledge book taken out, leafed through, written in and put away, by the mouse on what is on the page (15 s).
 - `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).
 - `meadow-wind`: grass by the pit's lip in the wind (8 s), and `waterfall`: a cascade over the lip (6 s).

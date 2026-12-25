@@ -225,7 +225,7 @@ public final class Aiming {
             if (!play.fights() || !bow()) {
                 draw = -1;
             } else {
-                float slow = play.own.injuries.work() * play.body.chill.slows() * (play.body.winded() ? Numbers.WINDED : 1);
+                float slow = play.arms() * play.body.chill.slows() * (play.body.winded() ? Numbers.WINDED : 1);
                 draw = Math.min(1, draw + dt / (float) Folk.DRAWS * slow);
                 held += dt;
                 play.player.faceAim(0.3f);
@@ -280,7 +280,7 @@ public final class Aiming {
         int id = play.world.getBlock((int) Math.floor(x + s.vx / v * 0.1), (int) Math.floor(y + s.vy / v * 0.1), (int) Math.floor(z + s.vz / v * 0.1));
         VoxelType type = id > 0 ? VoxelType.byId(id) : null;
         Weapon w = Weapon.of(s.kind());
-        boolean point = s.straight() || w == Weapon.KNIFE || w == Weapon.AXE || w == Weapon.SWORD || w == Weapon.PICK;
+        boolean point = s.straight() || w == Weapon.KNIFE || w == Weapon.AXE || w == Weapon.SWORD || w == Weapon.PICK || w == Weapon.KNUCKLE_PICK || w == Weapon.GLASS_BLADE;
         if (s.item == com.example.abyss.life.Things.PEBBLE) {
             play.heard(Sound.ROCK_HIT, x, y, z, 0.6f, 1.6f);
             play.powers.spark((int) Math.floor(x + s.vx / v * 0.1), (int) Math.floor(y + s.vy / v * 0.1), (int) Math.floor(z + s.vz / v * 0.1), (float) x, (float) y, (float) z);

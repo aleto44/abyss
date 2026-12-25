@@ -8,7 +8,7 @@ Two questions are kept apart everywhere. **Is the weapon thrown back?** And **ho
 
 ## Adding a creature
 
-Its figure, its home and what it does come first: [`creatures.md`](creatures.md#adding-one). Then `mob/Hurtable`, which every `Mob` implements and which has no defaults:
+Its figure, its home and what it does come first: [`creatures.md`](creatures.md#adding-one), and [below the forest](creatures.md#adding-one-down-there) with who eats it and whom it eats. Then `mob/Hurtable`, which every `Mob` implements and which has no defaults (a `Deep` answers the first four with its `Anatomy`):
 
 | Method | The question |
 |---|---|
@@ -30,10 +30,11 @@ enough to knock somebody down or a weapon out of a hand. It has to land through 
 - `weight()` decides how far it is thrown, by a shove too. Something of 6 hardly moves, and whoever pushes it goes back themselves.
 - If running onto a braced spear should do more to it than stop it, override `halted(by)` (`Ox`: it stands dazed, then the whole herd is off).
 - It hurts when it touches, not when it is near: ask `gets(q, ATTACK, sure)` before `Pit.hit`, and let it dart or lunge at them (`pushed`) if it wouldn't get there. `MobsTest` looks at every hit in it, and fails if nothing of the creature was on whoever was hurt.
+- Put a new `Home.Kind` at the **end** of that list. Where all the others live, and what each of them is like, is drawn from their place in it; one put in the middle changes every creature after it.
 - What it does before an attack has to be seen. Nothing lands without a posture that says so.
 
 **Then:** `--tests '*WeaponInteractionTest'` (~10 s). It takes every `Home.Kind`, hits every piece of it with every weapon, quick, heavy and thrust, sends every attack against a weapon held up, and says which creature, which piece and what is
-missing. In the game: a `case` in `GameCommands` for `/spar NAME`. On film: a scene in `core/FightClips`, with the weapon that should matter most to it.
+missing. In the game: its name in `mob/Called`, for `/spar NAME` and `/creature NAME`. On film: a scene in `core/FightClips`, with the weapon that should matter most to it.
 
 ## Adding a weapon
 

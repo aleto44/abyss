@@ -39,6 +39,26 @@ public interface MovingGround {
         out[1] = 0;
     }
 
+    /** A number by which a piece is found again, also in another sitting; 0 for one that isn't. */
+    default long name(Object piece) {
+        return 0;
+    }
+
+    /** The piece of that name, last seen near (x, z), or null while there is none. */
+    default Object named(long name, double x, double z) {
+        return null;
+    }
+
+    /** Where on a piece the spot (x, z) of the world is, in the piece's own directions, into out[0] and out[1], and which way the piece is turned, in radians, into out[2]. */
+    default boolean spot(Object piece, double x, double z, float seconds, double[] out) {
+        return false;
+    }
+
+    /** Where such a spot of a piece is in the world, on top of it: x, y, z and how the piece is turned, into out; false where nothing lies on it any more. */
+    default boolean place(Object piece, double a, double b, double halfWidth, float seconds, double[] out) {
+        return false;
+    }
+
     /**
      * The move that takes a box (feet at y, {@code height} tall) out of every piece it overlaps,
      * but the one it stands on ({@code standing}, or null), into out[0..2] (x, y, z): out of a

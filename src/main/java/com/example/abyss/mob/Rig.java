@@ -12,7 +12,7 @@ final class Rig {
     final Figure figure;
     final Affine[] at;
     /** Per joint what it hangs on; -1 for the first. */
-    private final int[] on;
+    final int[] on;
 
     Rig(Figure figure, int... on) {
         this.figure = figure;

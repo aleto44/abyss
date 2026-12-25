@@ -342,6 +342,13 @@ final class Snuffer extends Beast {
         pit.bits.burst(x + Math.cos(yaw) * 1.1, y + 0.7, z + Math.sin(yaw) * 1.1, Bits.SLIME, 9, 1.8f, random);
     }
 
+    @Override
+    void startled(Mob by) {
+        if (does != Does.OFF && does != Does.GAPES) {
+            flees(by.x, by.z);
+        }
+    }
+
     private void flees(double fx, double fz) {
         does = Does.OFF;
         left = 5;

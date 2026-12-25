@@ -33,6 +33,26 @@ public interface Keeper {
 
     boolean take(Loose l);
 
+    /** The clock all wind and water go by, in seconds ({@code world/air/Air}). */
+    default float seconds() {
+        return 0;
+    }
+
+    /** What blows at a place, in blocks a second, into the first three; and what an eruption drives through there. */
+    default void wind(double x, double y, double z, float[] out) {
+        out[0] = out[1] = out[2] = 0;
+    }
+
+    /** Something digs a block away; false if it can't be dug, or somebody has a claim to it. */
+    default boolean dig(int x, int y, int z) {
+        return false;
+    }
+
+    /** Something spins there, or takes that away: a block of so many small cubes, or none at all. False where people are. */
+    default boolean weave(int x, int y, int z, byte[] cubes) {
+        return false;
+    }
+
     /** The lights that lie or stand about near a place. */
     List<Bait> burning(double x, double y, double z, double within);
 }

@@ -966,6 +966,41 @@ A saved world with a million changes, loaded, with a change every 20 frames and 
 
 A program that saved 150,000 changed blocks over and over was killed 25 times at any moment, 23 of them in the middle of writing: the save was whole and of one moment every time.
 
+### Creatures all the way down (2026-12-25)
+
+`--hidden --flythrough=deep` on the desktop: in four layers the spot where most homes of those [below the forest](creatures.md#below-the-forest) lie close together, with whoever lives there, next to the same spot with nobody. Hidden, and other sessions kept every processor busy, so only to be held against
+each other. Two runs, ms a frame:
+
+| Scene | Creatures, and within 30 blocks | The main thread works | 1 in 100 | A frame | The worst frame |
+|---|---|---|---|---|---|
+| `deep-throat`, at dusk | 97, 5 | 1.13, 1.35 | 1.83, 2.58 | 1.17, 1.41 | 5.35, 7.23 |
+| `deep-throat-empty` | 0 | 1.17, 1.13 | 1.87, 1.82 | 1.22, 1.20 | 5.82, 7.08 |
+| `deep-cloud-floor` | 8, 7 | 2.47, 2.47 | 3.27, 3.40 | 2.53, 2.63 | 5.60, 9.21 |
+| `deep-cloud-floor-empty` | 0 | 2.37, 2.42 | 3.14, 3.29 | 2.43, 2.48 | 7.29, 10.18 |
+| `deep-oceania` | 8, 5 | 1.73, 1.76 | 2.29, 2.15 | 1.80, 1.80 | 3.29, 3.50 |
+| `deep-oceania-empty` | 0 | 1.72, 1.69 | 2.29, 2.12 | 1.79, 1.73 | 6.02, 4.39 |
+| `deep-boiler` | 15, 4 | 2.11, 1.52 | 3.33, 2.20 | 2.19, 1.59 | 6.49, 4.43 |
+| `deep-boiler-empty` | 0 | 2.02, 1.44 | 3.51, 1.93 | 2.09, 1.50 | 4.18, 3.17 |
+
+In these runs the Risers and Sweeps were drawn in the empty twins too. Without them there (`WorldRenderer.swarming`), the Throat at dusk, the busiest place there is, was measured twice more, turn about: 1.12 and 1.18 ms a frame against 1.04 and 1.05. So a hundred creatures and both swarms together cost
+about **0.1 ms** there, as much on the main thread as on the graphics card. The other layers are the same within what two runs differ by.
+
+What that took:
+
+- **A swarm is a formula.** Where each of thousands of Risers and Sweeps is follows from the hour, the breath and its number, on the graphics card. The processor only knows how thick they are somewhere.
+- **The ways of the flocks are found a breath ahead,** on a thread of their own (`Sweeps.ways`). All flocks leave in the same moment, and before this the tick in which the wind turned took up to 28 ms, a frame of 47 that could have come every two and a half minutes. The worst is 5 to 7 now. `DeepLifeTest` holds it there.
+- **A layer's homes are worked out once** (`Dens`), on a thread of their own, when somebody first comes near it. Filling one takes under 1 ms.
+
+**Measured again the same day,** after the nets, the heelers, the Old One's wood, the flocks that stay and the larger kettleback had been built, with another session at work on the PC. Half the frames under, with creatures and without, in ms: Throat 1.05 and 0.95, Cloud Floor 2.24 and 2.17, Oceania 1.65 and 1.62, Boiler 1.37 and 1.29. So all of it costs about 0.1 ms still.
+In the first run the Cloud Floor had 40 frames over 7 ms, nearly all of them waiting for the picture to be swapped, and one of 25 in which `play` took 22. In a second run of that place alone there were none, and the longest was 3.1. What the 22 ms were wasn't found.
+
+**And after the flocks split and sit, and the kites came,** with other programs at work on the PC again (average ms a frame, with creatures and without): Throat 1.28 and 1.13, with 164 creatures there, most of them kites; Oceania 1.82 and 1.78; Cloud Floor 2.75 and 2.42; Boiler 1.45 and 1.38. The last two were measured before the change below.
+At first Oceania took 2.61 and 2.55, 0.8 of that for flocks alone: a flock is six parties now, and all sixteen over the sea were worked out every frame, however far off. Now `Wheels.flying` leaves out those more than 1,500 blocks away, works out those over 450 away five times a second (in between they fly on along the ways they have, `Sweeps.Stream.flown`), and asks for a party's plan once a round instead of at every point of its way. That also took the garbage from 363 KB a frame to 30. After the birds were drawn with their wings further off, so that none grows or vanishes in a jump: Throat 1.04 and 0.95, Oceania 1.70 and 1.67.
+
+**And after the birds got to know the nets, and the Stiltwalkers a new gait** (half the frames under, with creatures and without, one run each with other programs at work): Throat 1.05 and 0.97, Cloud Floor 2.24 and 2.20. A walker takes 0.002 to 0.007 ms a tick. Finding its first footholds as it appears takes 0.4 to 10 ms, once. One frame at the Cloud Floor took 23 ms, 21 of it in `play`; that is probably this, but it wasn't traced.
+
+Not measured: a visible window, a quiet PC, and a fight with a whole pack.
+
 ## Open work
 
 - **Near chunks in fast flights**: diving through the Hanging Gardens and crossing and climbing at the Cloud Floor (`swaps`), 7 to 12% fewer arrive since the audit (2026-12-23; three runs,

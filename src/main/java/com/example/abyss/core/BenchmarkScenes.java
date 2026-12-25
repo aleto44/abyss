@@ -13,6 +13,7 @@ import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
 
+import com.example.abyss.world.gen.Layer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -126,12 +127,21 @@ final class BenchmarkScenes {
         put("wild-forest", () -> new Wilds("wild-forest", "OXEN", 22, true));
         put("wild-forest-empty", () -> new Wilds("wild-forest-empty", "OXEN", 22, false));
         GROUPS.put("wild", List.of("wild-edge", "wild-forest", "wild-forest-empty"));
+        List<String> deep = new ArrayList<>();
+        for (Layer l : List.of(Layer.THE_THROAT, Layer.CLOUD_FLOOR, Layer.OCEANIA, Layer.THE_BOILER)) {
+            String name = "deep-" + l.name().toLowerCase(java.util.Locale.ROOT).replace("the_", "").replace('_', '-');
+            put(name, () -> new Deeps(name, l, true));
+            put(name + "-empty", () -> new Deeps(name + "-empty", l, false));
+            deep.add(name);
+            deep.add(name + "-empty");
+        }
+        GROUPS.put("deep", deep);
         GROUPS.put("foot", List.of("stand", "walk"));
         GROUPS.put("fly", List.of("fall", "over-island", "fast", "fast-rock"));
         GROUPS.put("layers", List.of("sky", "rim", "edge", "forest", "gardens", "throat", "clouds", "splinters", "giants", "oceania", "drain", "boiler", "source"));
         GROUPS.put("places", List.of("shelter", "ruin"));
         GROUPS.put("play", List.of("base", "rubble", "eruption", "bag", "book"));
-        GROUPS.put("all", List.of("town", "foot", "fly", "layers", "places", "play", "wild"));
+        GROUPS.put("all", List.of("town", "foot", "fly", "layers", "places", "play", "wild", "deep"));
     }
 
     private static void put(String name, Supplier<Scene> scene) {
@@ -300,6 +310,63 @@ final class BenchmarkScenes {
                 if (!Double.isNaN(g)) {
                     pit.put(all.get(i), x, g, z, a, i);
                 }
+            }
+        }
+    }
+
+    /** Among those who live below the forest, where most of them live close together in a layer, and the same place without them: the Throat at dusk, the rest at noon. */
+    private static final class Deeps extends Spot {
+        private final double hour;
+        private final boolean lives;
+        private boolean set;
+
+        Deeps(String name, Layer l, boolean lives) {
+            this(name, l == Layer.THE_THROAT ? 20.8 : 12, lives, busiest(l));
+        }
+
+        private Deeps(String name, double hour, boolean lives, double[] at) {
+            super(name, at[0], at[1], at[2], 0, -10, false);
+            this.hour = hour;
+            this.lives = lives;
+        }
+
+        /** Before the home in a layer that has the most others round it, on the side the shaft is on. */
+        private static double[] busiest(Layer l) {
+            Pit pit = new Pit(AbyssGame.SEED, new Noises());
+            List<Pit.Seen> all = pit.homes(0, (l.getYStart() + l.getYEnd()) / 2.0, 0, 9000, (l.getYStart() - l.getYEnd()) / 2.0);
+            double[] best = {0, 0, 0};
+            int most = 0;
+            for (Pit.Seen s : all) {
+                List<Pit.Seen> near = all.stream().filter(o -> Math.hypot(o.x() - s.x(), o.z() - s.z()) < 90 && Math.abs(o.y() - s.y()) < 45).toList();
+                if (near.size() > most) {
+                    most = near.size();
+                    double r = Math.max(1, Math.hypot(s.x(), s.z()));
+                    double in = Math.max(0, 1 - 6 / r);
+                    best = new double[]{s.x() * in, s.y() + 3, s.z() * in};
+                }
+            }
+            return best;
+        }
+
+        /** While it loads already: the birds' ways at that time are found then, as they are long before in a world that runs. */
+        @Override
+        void hold(AbyssGame game) {
+            super.hold(game);
+            if (!set) {
+                set = true;
+                game.air().day.hold(hour, false);
+                game.air().setAge(300 * 40 + 10);
+            }
+        }
+
+        @Override
+        void begin(AbyssGame game) {
+            super.begin(game);
+            game.renderer().swarming = lives;
+            Pit pit = game.play().pit();
+            pit.empty();
+            if (lives) {
+                pit.natural();
             }
         }
     }

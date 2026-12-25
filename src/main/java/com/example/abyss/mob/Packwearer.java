@@ -198,6 +198,14 @@ final class Packwearer extends Mob {
         }
     }
 
+    /** It trusts in looking like a pack, until that is no use. */
+    @Override
+    void startled(Mob by) {
+        if (does == Does.SHUT && Math.hypot(by.x - x, by.z - z) < 5) {
+            rises(null);
+        }
+    }
+
     private void runs(Quarry q) {
         double a = q == null ? random.nextDouble() * 6.28 : Math.atan2(z - q.z(), x - q.x()) + (random.nextDouble() - 0.5) * 1.3;
         toX = x + Math.cos(a) * 9;

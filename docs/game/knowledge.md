@@ -132,12 +132,12 @@ Since 2026-12-23. J takes the book out and puts it away.
   | The Boiler: the heat | It got to you |
   | The Source | A few seconds in it |
   | Goats and bonedroppers | You saw one with nothing in between, once you have been in the Edge |
-  | The creatures of the Edge and the Forest Depths | The drawing and the name when you have seen one plainly: near enough for the light there is, or in front of your lamp. The note when it has done to you, or before you, what the note says. A stump gets its entry when it has moved, not before |
-  | The deeper layers' creatures | You copied them from the ledger. It only gives those of layers you have been in |
+  | The creatures of the layers | The drawing and the name when you have seen one plainly: near enough for the light there is, or in front of your lamp. The note when it has done to you, or before you, what the note says. A stump gets its entry when it has moved, not before |
+  | Any of them | You copied the drawing and the name from the ledger. It only gives those of layers you have been in |
 
 - **The master ledger** lies open in the delvers' house ([`town.md`](town.md#the-delvers-house)). E at it does both at once: what you know goes in, what you didn't know comes out, and its pages turn. Copying also teaches you what the artifacts in it do.
-- **The ledger has creatures from the start,** as delvers before you wrote them down. Those of the first two layers are in the world ([`ecology.md`](ecology.md#the-edge-and-the-forest-depths)) and are drawn from the very bodies you meet; for each of them the ledger gives only the drawing and the name. The note is for you to earn.
-  **Two aren't in it: the stump and the follower.** Nobody who met one was in a state to draw it afterwards. The deeper layers' aren't in the world yet, and are drawn from the models in the mock-up. The Undecided is left out until the bottom is worked out.
+- **The ledger has creatures from the start,** as delvers before you wrote them down. They are in the world ([`ecology.md`](ecology.md#below-the-forest)) and are drawn from the very bodies you meet; for each of them the ledger gives only the drawing and the name. The note is for you to earn.
+  **Two aren't in it: the stump and the follower.** Nobody who met one was in a state to draw it afterwards. The Undecided is left out until the bottom is worked out.
 - **In a book from before 2026-12-24** the entries for pairs are gone; what somebody had written beside one now stands on the augments' pages.
 - **The book of somebody who is dead for good** lies with their body. Reading it (E) puts all of it into yours, their notes in their hand ([`modes_and_death.md`](modes_and_death.md#built)).
 - **In an older save** the book begins with the artifacts you know and the layers you have been in.

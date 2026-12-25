@@ -62,6 +62,9 @@ public final class Numbers {
             case CURTAIN_PELT -> 65;
             case STUMP_FEATHER -> 12;
             case PALE_SKIN -> 40;
+            case KNUCKLE -> 30;
+            case KNUCKLE_PICK, GLASS_BLADE -> 55;
+            case SHED_GLASS -> 20;
             case CHEST -> 60;
             case CASE -> 150;
             case CRATE -> 40;
@@ -356,8 +359,9 @@ public final class Numbers {
     /** What one blow takes off someone's health. */
     public static float harm(Kind k) {
         return k == null ? BARE_HANDS : switch (k) {
-            case SWORD -> 34;
+            case SWORD, GLASS_BLADE -> 34;
             case AXE, CLEAVER, SPEAR -> 30;
+            case KNUCKLE_PICK -> 29;
             case PICK, JOINT_PICK, SICKLE -> 26;
             case KNIFE -> 24;
             case HAMMER, NAIL, FLAIL -> 22;
@@ -376,7 +380,7 @@ public final class Numbers {
     public static float thrown(Kind k) {
         return switch (k) {
             case SPEAR -> 21;
-            case KNIFE, ARROW, NAIL -> 19;
+            case KNIFE, GLASS_BLADE, ARROW, NAIL -> 19;
             case AXE, SICKLE, CLEAVER, HAMMER -> 16;
             case STONE -> 23; // a small one
             default -> Math.max(7, 17 - k.slots() * 0.5f);

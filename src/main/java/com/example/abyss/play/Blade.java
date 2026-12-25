@@ -264,7 +264,7 @@ public final class Blade {
         }
         minds();
         boolean cuts = swing.cuts();
-        swing.tick(dt * play.own.injuries.work() * play.body.chill.slows() * (play.body.winded() ? Numbers.WINDED : 1) * (under() ? swing.stabs() ? 0.85f : 0.55f : 1));
+        swing.tick(dt * play.arms() * play.body.chill.slows() * (play.body.winded() ? Numbers.WINDED : 1) * (under() ? swing.stabs() ? 0.85f : 0.55f : 1));
         if (swing.cuts() && !cuts) {
             // It is heard going through the air: what is light whistles, and what is heavy hums.
             float loud = swing.heavy() ? 0.75f : 0.5f;
@@ -288,6 +288,7 @@ public final class Blade {
         if (swing.pitches()) {
             return; // it leaves the hand: Aiming
         }
+        silk();
         float from = swing.from();
         float to = swing.to();
         float[][] axes = axes();
@@ -314,6 +315,29 @@ public final class Blade {
             if (a + STEP > 0 && a <= 0 && !cut) {
                 hews(f);
             }
+        }
+    }
+
+    /** An edge goes through every strand on its way, and takes something off what they are wound in themselves. */
+    private void silk() {
+        if (play.prey == null || swing.shoves() || !swing.with().way(swing.stabs()).opens()) {
+            return;
+        }
+        double x = play.player.x;
+        double y = play.player.y + play.player.eyes();
+        double z = play.player.z;
+        float[][] axes = axes();
+        if (swing.stabs()) {
+            if (swing.from() < -0.25f && swing.to() >= -0.25f) {
+                play.prey.slashes(x, y, z, axes[0], reach());
+            }
+            return;
+        }
+        for (float a = Math.max(swing.from(), -WIDE); a < Math.min(swing.to(), WIDE); a += STEP) {
+            play.prey.slashes(x, y, z, round(axes[0], axes[1], a), reach());
+        }
+        if (swing.from() < 0 && swing.to() >= 0 && play.prey.swathed() > 0) {
+            play.prey.swathe(-0.07f);
         }
     }
 

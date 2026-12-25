@@ -219,6 +219,7 @@ public final class Play {
         fate = new Fate(seed);
         opening = new Opening(this);
         player.gifts.climbs = this::climbs;
+        player.gifts.grips = (x, y, z, out) -> prey != null && prey.pit.grip(x, y, z, out);
         Ledger.begin(master, false);
         own.bag.put(Item.coins(Numbers.FIRST_COINS));
         own.bag.put(new Item(Kind.LAMP));
@@ -274,13 +275,20 @@ public final class Play {
     /** From now on what is in the shelters and abandoned places below can be opened and taken. */
     public void below(Below below) {
         ruins = new Ruins(this, below);
-        finds.also(ruins::lying);
+        finds.also(this::lying);
         powers.keepOff(below.near::keeps);
     }
 
     /** From now on creatures live down there, and meet them. */
     public void meets(Pit pit) {
         prey = new Prey(this, pit);
+        finds.also(this::lying);
+    }
+
+    /** What lies about that wasn't scattered: in what people have left down there, and where creatures live. */
+    private List<Finds.Find> lying() {
+        List<Finds.Find> left = ruins == null ? List.of() : ruins.lying();
+        return prey == null ? left : prey.pit.lying(player.x, player.y, player.z, left);
     }
 
     /** What lives below; null before {@link #meets}. */
@@ -512,6 +520,20 @@ public final class Play {
         body.heat = body.drowning = 0;
         body.chill.clear();
         fallen.clear();
+    }
+
+    /** How far over they throw themselves against what holds them, -1 to their left to 1. */
+    public float twists() {
+        return prey == null ? 0 : prey.sway();
+    }
+
+    /** How far they lie, bound in silk, 0 to 1; and how far their eyes are then from where they would be. */
+    public float laid() {
+        return prey == null ? 0 : prey.laid();
+    }
+
+    public void laidEyes(double[] out) {
+        prey.eyes(out);
     }
 
     /** How much the view sways with a broken head, 0 to 1. */
@@ -809,7 +831,7 @@ public final class Play {
         }
         blade.tick(dt);
         aiming.tick(dt);
-        lying.tick(world, dt, player.x, player.y, player.z);
+        lying.tick(world, dt, player.x, player.y, player.z, player.ground, air.time());
         if (prey != null) {
             prey.tick(dt);
         }
@@ -2002,7 +2024,7 @@ public final class Play {
      * @param dt   seconds it has been down since the last call
      */
     public void use(boolean held, boolean just, double x, double y, double z, float dx, float dy, float dz, float dt) {
-        if (down() || player.rolling()) {
+        if (down() || player.rolling() || bound()) {
             putting = 0;
             blade.wards(false);
             return;
@@ -2713,7 +2735,7 @@ public final class Play {
                 return true;
             }
         }
-        return false;
+        return player.gifts.grips.at(x, y, z, out);
     }
 
     // ------------------------------------------------------------------ what augments do at the press of a key
@@ -2908,6 +2930,16 @@ public final class Play {
         };
     }
 
+    /** Whether their arms are wound so fast to them that they can't move them. */
+    boolean bound() {
+        return prey != null && prey.fast();
+    }
+
+    /** How quickly their arms do anything, of how quickly they would: what is hurt and what is wound round them slows them. */
+    float arms() {
+        return own.injuries.work() * (prey == null ? 1 : 1 - 0.6f * prey.swathed());
+    }
+
     /** Whether they carry something in both arms. */
     private boolean loaded() {
         return own.hand != null && Things.of(own.hand.kind()).grip() == Things.Grip.ARMS;
@@ -2930,7 +2962,7 @@ public final class Play {
             return false;
         }
         Works.Look grown = works.look(player.x, y, player.z, dx, dy, dz, REACH + 0.6);
-        boolean work = bite(k, h.blockId()) > 0 || grown != null && grown.work() != null && grown.work().sort == Work.Sort.GROWTH;
+        boolean work = bite(k, made(h)) > 0 || grown != null && grown.work() != null && grown.work().sort == Work.Sort.GROWTH;
         return work && !blade.faces();
     }
 
@@ -3006,7 +3038,7 @@ public final class Play {
 
     /** Whether they are in a state to strike. */
     boolean fights() {
-        return spread == null && !down() && !player.rolling() && !body.away();
+        return !bound() && spread == null && !down() && !player.rolling() && !body.away();
     }
 
     public String spar(String what, boolean still) {
@@ -3070,11 +3102,17 @@ public final class Play {
                 case "ox", "oxen" -> "OXEN";
                 case "cat" -> "CAT";
                 case "crab" -> "PACKWEARER";
-                default -> what.toUpperCase(java.util.Locale.ROOT);
+                default -> com.example.abyss.mob.Called.kind(what);
             };
+            if (kind == null) {
+                return "There is no such creature.";
+            }
             prey.pit.empty();
             try {
-                prey.pit.put(kind, x, y, z, yaw + Math.PI, 7);
+                if (prey.pit.put(kind, x, y, z, yaw + Math.PI, 7) == 0) {
+                    prey.pit.natural();
+                    return "There is no place for one here. /creature takes you to where they live.";
+                }
                 prey.pit.turn(0, yaw + Math.PI / 2);
                 prey.pit.bold(still);
             } catch (IllegalArgumentException e) {
@@ -3123,7 +3161,7 @@ public final class Play {
     private void blow(float seconds) {
         swung = 0;
         bounced = -1;
-        swing = seconds / own.injuries.work() / body.chill.slows();
+        swing = seconds / arms() / body.chill.slows();
         player.faceAim(seconds);
     }
 
@@ -3142,7 +3180,7 @@ public final class Play {
         Blade.Landed l = blade.lands(k, new float[]{dx, dy, dz}, h == null ? 9 : distance(h, x, y, z, dx, dy, dz) + 0.05);
         if (l == Blade.Landed.BOUNCED) {
             bounced = swung;
-            swing = Math.max(swing, swung + 0.45f / own.injuries.work() / body.chill.slows());
+            swing = Math.max(swing, swung + 0.45f / arms() / body.chill.slows());
         }
         if (l != Blade.Landed.NOBODY) {
             return;
@@ -3166,7 +3204,7 @@ public final class Play {
             cut(grown.work(), grown.cube(), k != null && (cuts(k) || bite(k, VoxelType.BARK.id()) > 0) ? CUTS : TEARS);
             return;
         }
-        float bite = bite(k, h.blockId()) * own.injuries.work();
+        float bite = bite(k, made(h)) * arms();
         double t = meets(h, x, y, z, dx, dy, dz) - 0.05;
         if (bite <= 0) {
             return;
@@ -3203,11 +3241,26 @@ public final class Play {
 
     /** What goes through leaves and vines. */
     private static boolean cuts(Kind k) {
-        return k == Kind.KNIFE || k == Kind.SICKLE || k == Kind.SWORD || k == Kind.CLEAVER;
+        return k == Kind.KNIFE || k == Kind.GLASS_BLADE || k == Kind.SICKLE || k == Kind.SWORD || k == Kind.CLEAVER;
+    }
+
+    /** What a block is made of that was hit: of a fine one it matters whether that is silk. */
+    private int made(BlockRaycast.Hit h) {
+        if (h.blockId() == VoxelType.FINE.id()) {
+            for (int s = 0; s < 64; s++) {
+                if (world.getCube(h.x(), h.y(), h.z(), s) == VoxelType.SILK.id()) {
+                    return VoxelType.SILK.id();
+                }
+            }
+        }
+        return h.blockId();
     }
 
     /** How much of a block one blow takes off. */
     static float bite(Kind k, int block) {
+        if (block == VoxelType.SILK.id()) {
+            return k == null ? 0.2f : cuts(k) || k == Kind.JOINT_PICK ? 1 : k == Kind.AXE || k == Kind.SAW ? 0.6f : 0.25f; // hands tear at it, an edge goes through
+        }
         if (k == null || block < 0 || block == VoxelType.CORE.id()) {
             return 0;
         }
@@ -3215,11 +3268,12 @@ public final class Play {
         boolean wood = t == VoxelType.WOOD || t == VoxelType.BARK || t == VoxelType.DEADWOOD || t == VoxelType.ROTWOOD || t == VoxelType.LEAVES || t == VoxelType.VINE || t == VoxelType.FINE;
         return switch (k) {
             case JOINT_PICK -> 1;
+            case KNUCKLE_PICK -> t == VoxelType.OBSIDIAN || t == VoxelType.BASALT ? 0.5f : 0.6f;
             case PICK -> t == VoxelType.OBSIDIAN || t == VoxelType.BASALT ? 0.17f : 0.34f;
             case HAMMER, NAIL -> 0.2f;
             case AXE -> wood ? 0.5f : 0.05f;
             case SAW, CLEAVER -> wood ? 0.25f : 0;
-            case KNIFE, SICKLE, SWORD -> t == VoxelType.LEAVES || t == VoxelType.VINE || t == VoxelType.CROP || t == VoxelType.SILK ? 0.5f : 0;
+            case KNIFE, GLASS_BLADE, SICKLE, SWORD -> t == VoxelType.LEAVES || t == VoxelType.VINE || t == VoxelType.CROP || t == VoxelType.SILK ? 0.5f : 0;
             case HOE -> t == VoxelType.DIRT || t == VoxelType.GRASS || t == VoxelType.SAND ? 0.4f : 0;
             default -> 0;
         };

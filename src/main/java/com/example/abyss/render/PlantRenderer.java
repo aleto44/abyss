@@ -246,6 +246,14 @@ final class PlantRenderer {
         }
     }
 
+    /** Adds one that grows on something that moves; its place is from the camera. */
+    void gather(float x, float y, float z, int kind, int dark, int seed) {
+        if (x * x + y * y + z * z <= RADIUS * RADIUS) {
+            instances[kind].add(x, y, z, seed);
+            instances[kind].add(dark);
+        }
+    }
+
     /**
      * Moves the wind on to this frame's time: eases it towards the wind at the camera and carries
      * the gusts along with it. After a jump (first frame, the clock set, a teleport) it starts

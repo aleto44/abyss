@@ -230,6 +230,9 @@ final class WorldShaders {
             const int LAVA = %d;
             const int CORE = %d;
             const int DIRT = %d;
+            const int FUNGUS = %d;
+            const int STEM = %d;
+            const int CAP = %d;
             const int CLOUD = %d;
             const float TEXELS = %d.0;
             // Sunlight on terrain, of the sun's colour: past white on faces turned to it, which the
@@ -454,6 +457,7 @@ final class WorldShaders {
                     Float.toString(ShaftLight.FADE_BASE), Float.toString(ShaftLight.FADE_SLOPE),
                     VoxelType.WATER.ordinal(), VoxelType.FALLING_WATER.ordinal(),
                     VoxelType.LAMP.ordinal(), VoxelType.GLASS.ordinal(), VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
+                    VoxelType.FUNGUS.ordinal(), VoxelType.STEM.ordinal(), VoxelType.CAP.ordinal(),
                     VoxelType.CLOUD.ordinal(), TEXELS,
                     ShadowMap.CASCADES, ShadowMap.SIZE,
                     IslandShade.FROM, IslandShade.BOTTOM, IslandShade.FROM,
@@ -838,6 +842,10 @@ final class WorldShaders {
                     float burns = v_material == LAMP && u_model == 0 ? lampBurns(world - n * 0.03) : 1.0;
                     // Sooty glass with a wick in it.
                     color = mix(vec3(0.42, 0.36, 0.28) * grain * light, glows, burns);
+                }
+                if (world.y < -5000.0 && (v_material == FUNGUS || v_material == STEM || v_material == CAP)) {
+                    // Foxfire: what grows on dead wood has a light of its own, too faint to be seen by day. False shelves have none.
+                    color += vec3(0.10, 0.34, 0.24) * u_night * u_night * (0.45 + 0.75 * grain) * (v_material == CAP ? 1.6 : 0.62);
                 }
                 // Only a top face seen from above: behind a side face, or the surface seen from below,
                 // is often open air, not water.

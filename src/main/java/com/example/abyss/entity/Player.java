@@ -166,6 +166,10 @@ public final class Player extends Body {
     public float prevStrideAmount;
     /** How fast it went in the last tick by itself, over whatever it stands on, in blocks a second. */
     public float wentX;
+    /** Whether they try to get anywhere, whatever comes of it. */
+    public boolean tries;
+    /** Which way aside they want to go: 1 to their right, -1 to their left; what holds them they twist against with that. */
+    public float twists;
     public float wentZ;
     private double carriedX;
     private double carriedZ;
@@ -189,6 +193,8 @@ public final class Player extends Body {
             return;
         }
         spent &= input.jump;
+        tries = input.forward != 0 || input.strafe != 0 || input.jump;
+        twists = Math.signum(input.strafe);
         sinceRoll += dt;
         sinceJump += dt;
         gifts.way = Gifts.Way.FOOT;
@@ -218,7 +224,8 @@ public final class Player extends Body {
         boolean feelsWater = collides && !flying;
         boolean wet = feelsWater && Swimming.find(world, air, x, y, z, HEIGHT, water);
         submerged = wet ? Swimming.submersion(water.surface, y, HEIGHT) : 0f;
-        boolean swims = submerged > 0.25f;
+        boolean held = !flying && !noclip && gifts.grips != null && gifts.grips.at(x, y + HEIGHT * 0.5, z, gifts.rope);
+        boolean swims = submerged > 0.25f && !held;
         if (swims || flying || noclip) {
             rolling = false;
         } else if (input.roll) {
@@ -236,7 +243,7 @@ public final class Player extends Body {
         }
         // Anywhere but on their feet Ctrl is down, and not crouching.
         crouch(world, rolling || input.descend && !swims && !flying && !noclip && gifts.way == Gifts.Way.FOOT, collides, dt);
-        if (feelsWater && water.falling) {
+        if (feelsWater && water.falling && !held) {
             vy = Math.min(vy, -FALL_PUSH);
         }
         if (collides && air != null && !gifts.anchored && air.push((float) x, (float) (y + HEIGHT * 0.5), (float) z, blast)) {
