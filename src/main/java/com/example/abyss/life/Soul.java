@@ -67,6 +67,8 @@ final class Soul {
     double lastY;
     double lastZ;
     double seen;
+    /** What they went after because of the noise it makes, and found to be only that. */
+    Object fooled;
     /** When they set out, if somebody called them from afar. */
     double sets;
     double strikes;
@@ -84,6 +86,15 @@ final class Soul {
     float pushX;
     float pushZ;
     double high = Double.NaN;
+    /** Thrown through the air, and how fast they go there. */
+    boolean flung;
+    float vx;
+    float vy;
+    float vz;
+    /** Where something holds them fast by a foot or a sleeve, and how far they get from there; null for nowhere. */
+    double[] nailed;
+    /** Until when they see nothing but light. */
+    double blind;
     /** Until when they hold up what they have in their hand, and whether they have made up their mind about the blow that is coming. */
     double wards;
     boolean minded;

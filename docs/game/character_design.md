@@ -90,15 +90,15 @@ one sits and has it put on ([`first_minutes.md`](first_minutes.md)), and never o
 
 When two augments in one body have both grown far enough, they grow into each other where they meet: a surface changes, a part is added, something glows.
 **It is for the eye only** (decided 2026-12-24), with two exceptions [below](#synergies). A pair does nothing its two augments don't do alone, the game never says a word about it, and the knowledge
-book has no entry for one. Four are built ([below](#the-first-augments)), from the time both are grown in by a third (`life/Delver`).
+book has no entry for one. The first four ([below](#the-first-augments)) and 21 more are built, from the time both are grown in by a third (`life/Delver`, `life/PairsLooks`).
 
-Alex asked for more on 2026-12-24. 21 are drawn, moving, at the top of the [artifact workshop](mockups/artifacts.html), and he kept 20 of them the same day, some with changes, which the table has. Drifting Isles he didn't like: it is drawn anew as Loose Stone. None is built. Every augment is in at least one.
+Alex asked for more on 2026-12-24. 21 were drawn, moving, at the top of the [artifact workshop](mockups/artifacts.html), and 20 of them kept, some with changes, which the table has. Drifting Isles was turned down, so it is drawn anew as Loose Stone. All 21 have been in the game since 2026-12-25. Every augment is in at least one.
 
 - **Two may do something:** the Back-seat Driver's passenger holds one thing more, and the Lodger stops the whistling.
 - **No pair may look as if it could do more than it does:** no extra arms on the Weaver, nothing like wings on the Jellyfish.
 - **None may get in the way,** or be too big.
 
-| Kept, not built | From | What it looks like |
+| Pair, built 2026-12-25 | From | What it looks like |
 |---|---|---|
 | Thunderhead | Small Weather + Storm Vein | The cloud round your shoulders goes dark and towers up behind your head. The more you have charged up, the more lightning there is in it: a flicker now and then, or bolts all the way down your arms. |
 | Cooling Crust | Ember Heart + Boulder | The stone cools to black basalt and splits, and lava shows in every crack. It drips from your fingers and goes hard before it lands. |
@@ -112,14 +112,14 @@ Alex asked for more on 2026-12-24. 21 are drawn, moving, at the top of the [arti
 | Back-seat Driver | Passenger + Spare Hands | Your passenger grows small arms of its own. One has you by the helmet and steers. The other can hold anything you give it: one more hand slot. |
 | Aquarium | Tidal Blood + Brine Gills | The sea in you clears. Weed and coral grow in it, and small fish swim round inside your arm, and sometimes round the outside. |
 | Tide Rock | Boulder + Limpet Grip | You look like something the sea has just left. There are barnacles and mussels in every hollow, weed on your arms and a starfish on your coat. |
-| Loose Stone (drawn anew, open) | Boulder + Floater Sacs | The stone lets go of you. Every slab hangs a hand's width off your body and follows a moment late when you move. Crumbs drift up out of the cracks. |
+| Loose Stone (drawn anew, not yet seen by Alex) | Boulder + Floater Sacs | The stone lets go of you. Every slab hangs a hand's width off your body and follows a moment late when you move. Crumbs drift up out of the cracks. |
 | Billy Goat | Spring Shins + Ram Brow | The coat stops where the fur starts. You have shaggy legs down to the hooves, a mane on your shoulders, a beard under the grille and a short tail that won't keep still. |
 | Gossamer | Spinneret + Glider Membrane | The wings thin out until only the web is left. In fog and in the morning it hangs full of drops. |
 | Undertow | Swarm + Hollow Chest | The bits that come loose at your cuffs and hem don't trail behind you. They drift up your coat, turn once round the hole in your chest, and go in. |
 | Golden Seams | Mending Hands + Boulder | The stone has been broken often and mended every time. Gold runs in all the old cracks, and a few stitches hold the newest. |
 | Patchwork | Mending Hands + Moult | The threads sew every old skin onto the next, and no two pieces are the same age. You can still step out of the whole thing: it goes on standing there, and the first new patch is already on you. |
 | Jellyfish | Floater Sacs + Brine Gills | The sacs turn into clear bells that open and close as you breathe. Thin threads hang straight down your back from them, with a light at each tip. |
-| Rain Garden | Small Weather + Heartwood | It rains on the bark all day, so things grow there. Mushrooms, ferns and flowers come up on your shoulders, and moss creeps down to your belt. |
+| Rain Garden | Small Weather + Heartwood | The cloud keeps the bark damp, so things grow there. Mushrooms, ferns and flowers come up on your shoulders, and moss creeps down to your belt. |
 | Cinders | Ember Heart + Swarm | You are burning at the edges and never burn up. The bits that come loose glow, and stream out behind you as sparks. |
 
 ## Tools and utility artifacts
@@ -142,7 +142,7 @@ The augments in the [artifact workshop](mockups/artifacts.html), with their syne
 | Hollow Chest | A hole right through chest and pack, its wall dark with stars in it |
 | Swarm | Hands, hem and hood coming apart, loose voxels trailing behind |
 | Passenger | A small hooded head on the shoulder, holding on to the strap |
-| Small Weather | A collar of cloud round the shoulders, raining |
+| Small Weather | A collar of cloud round the shoulders. It only rains while the key is held |
 
 | Synergy | From | What happens |
 |---|---|---|
@@ -151,7 +151,24 @@ The augments in the [artifact workshop](mockups/artifacts.html), with their syne
 | Smouldering Bark | Ember Heart + Heartwood | The bark glows from inside and sheds embers |
 | Root Grip | Limpet Grip + Heartwood | Roots grow out of the suckers and knees |
 
-Utility artifacts: Endless Rope, Rock-sight Lantern, Depth Meter, Breath Anchor, Joint Pick.
+The useful ones, the weapons and the trinkets are in [`artifacts.md`](artifacts.md).
+
+Built on 2026-12-25, after the drawings in the workshop with Alex's changes to them:
+
+| Augment | What it looks like grown in |
+|---|---|
+| Spare Hands | The coat swells over a seam at each side of the chest, opens, and lets out a second pair of thin arms. They hold what is in them |
+| Bell Throat | The throat opens into a horn of ribbed bone, braced across the chest |
+| Boulder | Cracked stone in two shades that spreads in patches and joins, with moss where rain would lie. Curled up, a round rock |
+| Spring Shins | The boots go. Under the knee the leg bends back on itself, with a coil of tendon behind it, and stands on a hoof |
+| Spinneret | Silk winds round the forearms, a spinner opens at each wrist, and there are more eyes in the helmet than there were |
+| Tidal Blood | One side of the body turns clear, with a sea in it |
+| Ram Brow | A plate of horn over the brow, two horns that curl back round the ears, and more of it over the shoulders |
+| Storm Vein | Forked veins of light, brighter and further the more charge there is |
+| Feelers | Two long feelers from the brow, never quite still |
+| Moult | Dry sheets of skin that lift off the back and the shoulders, always half shed |
+| Mantis Arms | Folded blades along the forearms, that snap open with a blow |
+| Sting | A jointed tail with a sting, over the shoulder |
 
 Many more artifacts and creatures will be added, so adding one must stay cheap: a set of shapes
 with growth values. A look for two of them together is an extra, and most pairs have none.
@@ -168,6 +185,9 @@ with growth values. A look for two of them together is an extra, and most pairs 
   Flying they hang upright and at ease, tip over the faster they go until they lie stretched out along their way with an arm ahead, bank into turns, and rear up to stop. The parts are still stiff blocks that turn at the joints.
   How: [`architecture.md`](../engine/architecture.md#how-bodies-move-lifepose-gait-moves-motion).
 - **Things** (`life/Things`) are drawn at the same size, and the same one lies on the ground, hangs on a hook, sits in a hand and is laid out from the bag.
+
+- **Two together** (2026-12-25): 21 more pairs have a look of their own (`life/PairsLooks`), on top of the four above. They are looks only, with two exceptions: whoever has the Back-seat Driver has a slot more, since the little one holds
+  a thing for you, and the Lodger doesn't whistle any more. `./gradlew models` draws any of them from four sides ([`checking.md`](../engine/checking.md)).
 
 Left: parts that swing on springs (the coat's hem and the pack lag a little; what hangs from hooks doesn't), and faces of older delvers' gear beyond the outfit.
 

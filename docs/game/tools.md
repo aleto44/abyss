@@ -45,6 +45,17 @@ Since 2026-12-23. The outfitter in town sells these, and they are in the bag lik
 
 Not built: the grapnel, the spade.
 
+## A bow, and what you tie to an arrow
+
+Since 2026-12-25, instead of an artifact that did it (Alex: "a normal bow should just already be able to do this?").
+
+- **Right click with a bow in hand** ties on what you carry: a torch, a rope's end, a Quickthorn, one after the other, and then nothing again. It is seen on the arrow. With another thing in the hand it is untied by itself.
+- **It flies along, slower and in a deeper arc:** the rope most of all, the Quickthorn least.
+- **A torch** burns on its way, lights the place it lands, and sets fire to wood and cloth. In water it goes out.
+- **A rope** hangs down from where the arrow sticks, in wood, a wall or a beam, as if it were tied to a peg there. Off stone the arrow glances, and both lie there.
+- **A Quickthorn** grows where it comes down.
+- **Shot into somebody,** the arrow does what an arrow does, and what was tied to it falls off beside them.
+
 ## Light
 
 Built on 2026-12-24. At night every layer is dark, and caves always were. Each light is good at something and bad at something else. None is needed: a full moon shows the way, and being dark is a way to go too.
@@ -70,5 +81,4 @@ shelter below where somebody keeps a lamp. In an abandoned place nobody sleeps. 
 
 ## Open
 
-- Whether tools wear out.
 - Which of them a new delver starts with, besides the pouch.

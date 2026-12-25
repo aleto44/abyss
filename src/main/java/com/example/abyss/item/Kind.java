@@ -13,34 +13,57 @@ public enum Kind {
 
     // ------------------------------------------------------------------ artifacts: utility, carried and used
 
-    ENDLESS_ROPE(UTILITY, 2, 2, COMMON, "Endless Rope", "Throw it over an edge and it hangs down to the next floor, however far that is. Climb it, and pull it to have it back."),
-    ROCKSIGHT_LANTERN(UTILITY, 1, 2, RARE, "Rock-sight Lantern", "In its light you see what lies hidden through the rock: finds, and whoever is alive."),
+    ENDLESS_ROPE(UTILITY, 2, 2, RARE, "Endless Rope", "Throw it over an edge and it hangs down to the next floor, however far that is. Climb it, and pull it to have it back."),
+    ROCKSIGHT_LANTERN(UTILITY, 1, 2, RARE, "Rock-sight Lantern", "In its light rock turns to glass, ten blocks deep: caves, water, lava, finds, and whoever is alive."),
     DEPTH_METER(UTILITY, 1, 1, COMMON, "Depth Meter", "Reads how deep you are, and how long until the abyss breathes out hard."),
-    BREATH_ANCHOR(UTILITY, 1, 4, COMMON, "Breath Anchor", "Hold it fast and the breath can't move you, not even an eruption."),
-    JOINT_PICK(UTILITY, 1, 4, RARE, "Joint Pick", "Finds the joint in a rock and opens it: one blow, and there is a clean way through."),
-    NAIL(UTILITY, 1, 1, LEGENDARY, "The Nail", "Nail a boulder and it hangs exactly there, even in the air. Pull the nail and carry it off."),
-    HALF_DOOR(UTILITY, 3, 6, UNIQUE, "Half a Door", "Stand one half somewhere and carry the other down. Walk into one, and you walk out of the other."),
+    BREATH_ANCHOR(UTILITY, 1, 4, COMMON, "Breath Anchor", "Hold it and nothing moves you, in the air either. If you were falling too fast, stopping is a landing."),
+    JOINT_PICK(UTILITY, 1, 4, RARE, "Joint Pick", "Finds the joint in a rock, a shell or a plate and opens it: one blow, and there is a way through."),
+    NAIL(UTILITY, 1, 1, UNIQUE, "The Nail", "What you nail stays exactly there: a boulder, even in the air, a foot, a wing, a sleeve. Pull the nail to free it."),
+    HALF_DOOR(UTILITY, 3, 6, LEGENDARY, "Half a Door", "Stand one half somewhere and carry the other down. Walk into one, and you walk out of the other."),
     JAR_OF_QUIET(UTILITY, 1, 2, RARE, "Jar of Quiet", "Open it, and nothing near it makes a sound, you included."),
-    EARLY_MAP(UTILITY, 2, 1, RARE, "The Early Map", "Draws a place as it will be after the next regrowth or tide.", false),
-    UPWARD_BUCKET(UTILITY, 2, 2, RARE, "Upward Bucket", "Pour it, and the water falls up. Swim in the column."),
-    BOTTLED_NOON(UTILITY, 1, 2, RARE, "Bottled Noon", "It fills with daylight while the sun shines on it. Uncork it, and for a moment it is noon round you."),
-    DARK_LANTERN(UTILITY, 1, 2, RARE, "Dark Lantern", "Lit, it gives off dark. Nothing outside sees into it, and you hardly see out."),
+    EARLY_MAP(UTILITY, 2, 1, RARE, "The Early Map", "Unroll it, and the place as it will be stands over the real one: roots, rubble, the water line."),
+    UPWARD_BUCKET(UTILITY, 2, 2, RARE, "Upward Bucket", "Pour it, and the water falls up, and takes whatever stands in it along. Swim in the column."),
+    BOTTLED_NOON(UTILITY, 1, 2, RARE, "Bottled Noon", "It fills with daylight while the sun shines on it. Uncork it, and it is noon round you. Eyes used to the dark see nothing else."),
+    DARK_LANTERN(UTILITY, 1, 2, RARE, "Dark Lantern", "Lit, it gives off dark. Nothing outside sees into it. You see out, and inside as at dusk."),
 
     QUICKTHORN(UTILITY, 1, 1, COMMON, "Quickthorn", "Thrown, it grows into a thicket where it lands, for half a minute. Nothing gets through it quickly, you included."),
     SKIPSTONE(UTILITY, 1, 1, COMMON, "Skipping Stone", "Thrown, it skips off whatever it meets, seven times, and hits harder each time. You can hear it all the way."),
     BONE_OF_CONTENTION(UTILITY, 2, 1, RARE, "Bone of Contention", "Whatever has teeth and sees it lie there wants it more than anything, and nobody else to have it."),
-    /** Blue: it is as loud as it was. */
-    SWALLOWED_THUNDER(UTILITY, 2, 2, UNIQUE, "Swallowed Thunder", "Open while something goes off near by, it swallows that. Let it out, and it throws back all that stands before you. Everything hears it.", true, true),
-
     MENDING_THREAD(UTILITY, 1, 2, RARE, "Mending Thread", "Wind it round one hurt or broken part. It sews itself in, and within a minute the part is whole. Then the spool is empty."),
+
+    UMBRELLA(UTILITY, 1, 4, RARE, "Open Umbrella", "Open it in a fall, and you float down and land unhurt. The wind takes it, up or sideways. Nothing falling gets past it."),
+    PATIENT_HAMMER(UTILITY, 2, 4, UNIQUE, "Patient Hammer", "Its blows do nothing. Hold it until the ring is full, and all of them land at once."),
+    FAR_FIST(UTILITY, 2, 2, UNIQUE, "Far Fist", "Punch the air, and the blow lands where you are looking, up to twenty blocks off."),
+    THICK_AIR(UTILITY, 2, 2, UNIQUE, "Thick Air", "Hold up the ring, and whatever comes at you fast comes as if through honey. What walks up slowly doesn't."),
+    OTHERS_COAT(UTILITY, 3, 3, UNIQUE, "Somebody Else's Coat", "Whatever looks at you sees one of its own. It fools eyes, and nothing else.", BODY),
+    SLOW_CANDLE(UTILITY, 1, 2, UNIQUE, "Slow Candle", "Everything in its light but you takes four times as long. It burns down only while it is lit."),
+    BOTTLE_OF_BREATH(UTILITY, 1, 2, RARE, "Bottle of Breath", "Uncork it in the wind and it fills. Uncork it again, and all of that wind comes out at once."),
+    ECHO_SHELL(UTILITY, 2, 1, COMMON, "Echo Shell", "Turn it to choose a sound you have heard. Set it down or throw it, and it makes that sound there until you pick it up."),
+    FOLDING_STAIR(UTILITY, 2, 2, RARE, "Folding Stair", "Throw it down and it unfolds into twenty steps. Pull the last one, and it folds up."),
+    HOMESICK_COMPASS(UTILITY, 1, 1, COMMON, "Homesick Compass", "Set it down somewhere, and from then on it points there."),
+
+    // ------------------------------------------------------------------ artifacts: weapons
+
+    THIN_EDGE(UTILITY, 1, 4, UNIQUE, "The Thin Edge", "It goes through anything: shell, plates, stone, another sword. It weighs nothing, so it staggers nobody. Mind where you lay it down."),
+    HOUND_KNIVES(UTILITY, 1, 2, 6, RARE, "Hound Knives", "Throw one and it hovers by you. They go for whatever you fight, or point at with an empty hand. Hold to call them back; hold longer, and they come into it."),
+    SMALL_MOON(UTILITY, 2, 4, LEGENDARY, "Small Moon", "Hold, and it circles you, faster and faster. Let go, and it flies where you look."),
+    FIRST_LIGHT(UTILITY, 1, 2, LEGENDARY, "First Light", "A handle, and a ray of the morning. It goes through shields, plates and swords, and harms no wall. Light can't stop a blow, though."),
+    STANDING_CUT(UTILITY, 1, 4, UNIQUE, "The Standing Cut", "Its cuts stay in the air for five seconds, and cut whoever walks into them. You as well."),
+    GLUTTON(UTILITY, 2, 2, UNIQUE, "The Glutton", "It eats what it kills, and grows. In the bag it sleeps, curled up small."),
+    BACKBONE(UTILITY, 1, 4, RARE, "The Backbone", "A sword, or a whip six blocks long that goes round shields and corners: it is whichever you tell it to be. As a whip it is alive, and winds itself round your arm and leg."),
+    GIVE_AND_TAKE(UTILITY, 1, 6, RARE, "Give and Take", "Throw it, then hold: whichever is lighter, you or what it stuck in, is pulled to the other."),
+    CRESCENT(UTILITY, 2, 3, RARE, "Crescent", "Throw it with a flick. It flies in a curve to where you look, cuts there and back, and finds your hand."),
+    GRUDGE(UTILITY, 3, 3, RARE, "The Grudge", "It remembers every blow it stops, for a minute. Shove, and it gives them all back at once."),
+    DOWNSTROKE(UTILITY, 3, 6, UNIQUE, "The Downstroke", "Light to lift, and terribly heavy when it falls. Swung sideways it does next to nothing."),
+    LAST_WORD(UTILITY, 3, 5, LEGENDARY, "The Last Word", "Hold until the ring is full, and let go. What was in front of you is gone for good."),
 
     // ------------------------------------------------------------------ artifacts: augments
 
-    EMBER_HEART(AUGMENT, 2, 2, LEGENDARY, "Ember Heart", "A heart that bears heat, more as it grows. Grown in, you can stand by the lava."),
+    EMBER_HEART(AUGMENT, 2, 2, UNIQUE, "Ember Heart", "A heart that bears heat, more as it grows. Grown in, you can stand by the lava."),
     FLOATER_SACS(AUGMENT, 2, 2, RARE, "Floater Sacs", "You fall slower. Grown in, you can hang in an updraft."),
     GLIDER_MEMBRANE(AUGMENT, 3, 2, RARE, "Glider Membrane", "Hold jump in the air to glide. The out-breath carries you further."),
     LIMPET_GRIP(AUGMENT, 2, 2, COMMON, "Limpet Grip", "Hold jump against a wall to cling to it, polished stone included, and to climb."),
-    HEARTWOOD(AUGMENT, 2, 2, RARE, "Heartwood", "Grip wood and roots, and hang under them. You heal slowly by yourself."),
+    HEARTWOOD(AUGMENT, 2, 2, RARE, "Heartwood", "Grip wood and roots, and hang under them. You heal slowly by yourself, and your fist hits like a staff."),
     BRINE_GILLS(AUGMENT, 2, 2, RARE, "Brine Gills", "You breathe under water. Grown in, you can dive into the brine."),
     SWARM(AUGMENT, 2, 3, UNIQUE, "Swarm", "Look at a thin wall and hold the key: you stream through it, pack and all."),
     /** Blue: the breath whistles through it. */
@@ -48,12 +71,35 @@ public enum Kind {
     PASSENGER(AUGMENT, 2, 3, RARE, "Passenger", "The head on your shoulder turns to look at artifacts nearby."),
     /** Blue: they rattle. */
     QUILLS(AUGMENT, 2, 2, RARE, "Quills", "Whatever hits you is sorry. They rattle when you run.", true, true),
-    SMALL_WEATHER(AUGMENT, 2, 2, COMMON, "Small Weather", "Hold the key and mist gathers round you to hide in."),
+    SMALL_WEATHER(AUGMENT, 2, 2, COMMON, "Small Weather", "Mist gathers round you to hide in, and its rain washes your scent away."),
 
     MENDING_HANDS(AUGMENT, 2, 2, UNIQUE, "Mending Hands", "Hold the key and stay still, and what is hurt slowly heals under your hand. Grown in, it mends broken bones."),
 
-    /** What the first ranks bring up: a light grown round with bone. */
+    SPARE_HANDS(AUGMENT, 2, 2, UNIQUE, "Spare Hands", "Two more hands, for anything but weapons. What they hold works. An empty one grabs the edge you slip off."),
+    /** Blue: whatever listens hears the call. */
+    BELL_THROAT(AUGMENT, 2, 2, RARE, "Bell Throat", "Call, and the echo draws the walls round you for a few seconds. Whatever hunts by ear has heard it.", true, true),
+    BOULDER(AUGMENT, 1, 1, UNIQUE, "Boulder", "Hold the key and you are stone: nothing hurts you, nothing moves you, and you weigh what a boulder weighs."),
+    SPRING_SHINS(AUGMENT, 2, 2, RARE, "Spring Shins", "Hold jump and let go: higher the more they have grown, and they land as well as they leap."),
+    SPINNERET(AUGMENT, 1, 2, UNIQUE, "Spinneret", "Hold the key at a wall or a ceiling, and a line runs to it from your wrist and holds you."),
+    /** Blue: heavy half of the time. */
+    TIDAL_BLOOD(AUGMENT, 2, 2, RARE, "Tidal Blood", "When the abyss breathes out you are light, and when it breathes in you are heavy.", true, true),
+    RAM_BROW(AUGMENT, 2, 2, RARE, "Ram Brow", "Run and hold the key: head first, and whatever is there goes down. Grown in, a block of rock does as well."),
+    STORM_VEIN(AUGMENT, 1, 3, UNIQUE, "Storm Vein", "Moving fast through the air charges you. The next thing you touch gets all of it, a ladder or a friend included."),
+    FEELERS(AUGMENT, 1, 2, COMMON, "Feelers", "They bend toward whatever lives nearest, through rock and in the dark."),
+    MOULT(AUGMENT, 2, 3, RARE, "Moult", "Tap the key and step out of your skin. What hunts you goes for that. A new one takes minutes."),
+    MANTIS_ARMS(AUGMENT, 2, 2, RARE, "Mantis Arms", "Strike with an empty hand, and a blade of bone folds out of your forearm. Nobody can knock it out of your hand."),
+    STING(AUGMENT, 2, 2, UNIQUE, "Sting", "A tail that strikes by itself at whatever attacks you from behind."),
+
+    /** What the first ranks brought up before the {@link #trinket trinkets}: it lies in older worlds, and the town's own chests. */
     FIND(CURIO, 1, 1, 5, COMMON, "Small find", "A light with bone grown round it. It does nothing anyone has found, and the hall pays for it."),
+
+    /** Trinkets: what the first ranks bring up. Each is good for one small thing, and the hall pays for them ({@link #trinket}). */
+    WARM_SPOON(CURIO, 1, 1, 5, COMMON, "Warm Spoon", "It never cools down. Hold it, and your hands don't go stiff in the cold."),
+    DOWNHILL_MARBLE(CURIO, 1, 1, 5, COMMON, "Downhill Marble", "Set it down, and it rolls the way that leads deepest, over any edge."),
+    WET_MATCH(CURIO, 1, 1, 5, COMMON, "Wet Match", "It burns only when it is wet, and never burns down."),
+    LOYAL_COIN(CURIO, 1, 1, 5, COMMON, "Loyal Coin", "It clinks where you throw it, and a moment later it is back in your pocket."),
+    DRY_SOCK(CURIO, 1, 1, 5, COMMON, "Dry Sock", "Never wet. Rub yourself down with it, and neither are you."),
+    FRIENDS_WHISTLE(CURIO, 1, 1, 5, COMMON, "Friends' Whistle", "Only who has shared a fire with you hears it, however far off, and they know from where."),
 
     // ------------------------------------------------------------------ tools: ordinary things, the same for everyone
 
@@ -76,7 +122,7 @@ public enum Kind {
     AXE(TOOL, 1, 4, "Axe", "A lumberjack's."),
     SICKLE(TOOL, 2, 2, "Sickle", "For grain."),
     CLEAVER(TOOL, 1, 2, "Cleaver", "A butcher's."),
-    BOW(TOOL, 2, 4, "Bow", "A hunter's."),
+    BOW(TOOL, 2, 4, "Bow", "A hunter's. An arrow takes a torch, a rope's end or a Quickthorn along, if you tie it on."),
     ARROW(TOOL, 1, 3, 20, "Arrow", "Somebody meant it for you."),
     SPEAR(TOOL, 1, 9, "Guard's spear", "Keeps you at the other end of it."),
     STAFF(TOOL, 1, 8, "Staff", "Long, hard, and good for keeping someone off."),
@@ -101,6 +147,10 @@ public enum Kind {
     CURTAIN_PELT(TOOL, 3, 2, "Curtain-cat pelt", "Hangs like a vine, and is as green. The town pays for it, to hang it on a wall."),
     STUMP_FEATHER(TOOL, 1, 2, 4, "Stump feather", "Edged like a comb. Tied under your boots, they take the sound out of your steps, until they wear down."),
     PALE_SKIN(TOOL, 2, 2, "Pale skin", "It smells of nothing at all. Rubbed over with it, for a while neither do you."),
+    KNUCKLE(TOOL, 2, 2, "Knocker's knuckle", "Harder than what it lived in. Lashed to a pick, it goes through granite."),
+    KNUCKLE_PICK(TOOL, 2, 5, "Knuckled pick", "A pick with somebody else's knuckle on it."),
+    SHED_GLASS(TOOL, 2, 2, "Shed glass", "A crab has grown out of it. There is no sharper edge down here; wind something round one end."),
+    GLASS_BLADE(TOOL, 1, 4, "Glass blade", "Black, light, and so sharp that it is through before it is felt."),
 
     // ------------------------------------------------------------------ worn over the rest
 
@@ -222,6 +272,10 @@ public enum Kind {
         this(sort, wide, high, stack, null, label, does, true, false, null);
     }
 
+    Kind(Sort sort, int wide, int high, Rarity rarity, String label, String does, Part part) {
+        this(sort, wide, high, 1, rarity, label, does, true, false, part);
+    }
+
     Kind(Sort sort, int wide, int high, String label, String does, Part part) {
         this(sort, wide, high, 1, null, label, does, true, false, part);
     }
@@ -234,6 +288,29 @@ public enum Kind {
     /** Whether it came out of the abyss and does something: what is a "?" until it is known. */
     public boolean artifact() {
         return sort == UTILITY || sort == AUGMENT;
+    }
+
+    private static final Kind[] TRINKETS = {WARM_SPOON, DOWNHILL_MARBLE, WET_MATCH, LOYAL_COIN, DRY_SOCK, FRIENDS_WHISTLE};
+
+    /** One of the small finds that are good for one small thing each, by any number. */
+    public static Kind trinket(long nr) {
+        return TRINKETS[(int) Math.floorMod(nr, (long) TRINKETS.length)];
+    }
+
+    /** Whether it is one of those, or the light in its bone that was all there was before. */
+    public boolean small() {
+        return sort == CURIO && this != TRAY;
+    }
+
+    /**
+     * Whether a thing of this kind has something of its own to remember, in the two notes an {@link Item} has: how much an axe has eaten, what is in a bottle, how far a
+     * candle has burnt down, which sound a shell makes, where a compass points, whether a blade is out of its sheath.
+     */
+    public boolean keeps() {
+        return switch (this) {
+            case GLUTTON, BOTTLE_OF_BREATH, SLOW_CANDLE, ECHO_SHELL, HOMESICK_COMPASS, LAST_WORD, THIN_EDGE -> true;
+            default -> false;
+        };
     }
 
     /** Whether it is worn against blows. */

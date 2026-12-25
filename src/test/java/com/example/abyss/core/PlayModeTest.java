@@ -35,7 +35,9 @@ class PlayModeTest {
         WorldEdits edits = new WorldEdits();
         world.keepEdits(edits, air::age);
         Regrowth regrowth = new Regrowth(world, edits, (x, y, z) -> false, (x, y, z) -> { });
-        return new PlayMode(new Play(world, new Player(0, 10, 0), air, new Powers(world, air, regrowth, (x, y, z) -> false, regrowth::changed), 42, party));
+        PlayMode m = new PlayMode(new Play(world, new Player(0, 10, 0), air, new Powers(world, air, regrowth, (x, y, z) -> false, regrowth::changed), 42, party));
+        m.play.finds.close();
+        return m;
     }
 
     /** Who a world was made for is in its save, and a world from before that was asked is for one. */

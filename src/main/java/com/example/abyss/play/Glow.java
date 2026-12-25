@@ -29,11 +29,13 @@ final class Glow {
     final Map<Loose, Double> flares = new IdentityHashMap<>();
     final Charge noon = new Charge(Numbers.NOON_LASTS, Float.POSITIVE_INFINITY);
     boolean dark;
+    final Rocksight rocksight;
     private double clock;
     private int ticks;
 
     Glow(Play play) {
         this.play = play;
+        rocksight = new Rocksight(play);
         noon.left = 0; // whoever finds one has to fill it
     }
 
@@ -118,7 +120,7 @@ final class Glow {
     private boolean any() {
         Item hand = play.own.hand;
         boolean any = hand != null && shutter(hand.kind()) || play.own.clothed(Kind.Part.HEAD) != null && play.own.clothed(Kind.Part.HEAD).kind() == Kind.CAP_LAMP;
-        for (Item i : play.own.hooks) {
+        for (Item i : play.own.working()) {
             any |= shutter(i.kind());
         }
         return any;
@@ -191,7 +193,7 @@ final class Glow {
     Item lost() {
         Item hand = play.own.hand;
         Item best = hand != null && shines(hand) ? hand : null;
-        for (Item i : play.own.hooks) {
+        for (Item i : play.own.working()) {
             if (shines(i) && (best == null || Numbers.lights(i.kind()) > Numbers.lights(best.kind()))) {
                 best = i;
             }
@@ -232,7 +234,7 @@ final class Glow {
         play.relay();
     }
 
-    private double burnt() {
+    double burnt() {
         return play.air.age() - (Numbers.TORCH_BURNS - torch);
     }
 
@@ -259,6 +261,7 @@ final class Glow {
             noon.on = false;
         }
         noon.tick(dt);
+        rocksight.tick(dt);
         if (!noon.on && has(Kind.BOTTLED_NOON) && Day.light(play.air.now()) > 0.7f && play.body.sunlit()) {
             boolean full = noon.left >= noon.most;
             noon.left = Math.min(noon.most, noon.left + dt * noon.most / Numbers.NOON_FILLS);
@@ -292,7 +295,7 @@ final class Glow {
         if (play.own.hand != null && play.own.hand.kind() == k) {
             return true;
         }
-        for (Item i : play.own.hooks) {
+        for (Item i : play.own.working()) {
             if (i.kind() == k) {
                 return true;
             }
@@ -334,7 +337,7 @@ final class Glow {
             shine(to, k, far(k), x + c * 0.42 - s * 0.24, y + (k == Kind.TORCH ? 1.75 : 1.2), z + s * 0.42 + c * 0.24);
         }
         Kind best = null;
-        for (Item i : play.own.hooks) {
+        for (Item i : play.own.working()) {
             best = best == null || far(i.kind()) > far(best) ? i.kind() : best;
         }
         if (best != null) {
@@ -352,7 +355,7 @@ final class Glow {
             return 0;
         }
         float most = noon.on ? Numbers.NOON_FAR : play.own.hand == null ? 0 : far(play.own.hand.kind());
-        for (Item i : play.own.hooks) {
+        for (Item i : play.own.working()) {
             most = Math.max(most, far(i.kind()));
         }
         Item head = play.own.clothed(Kind.Part.HEAD);
@@ -409,7 +412,7 @@ final class Glow {
 
     void burning(Play.Burns to) {
         Player p = play.player;
-        if (play.own.hand != null && play.own.hand.kind() == Kind.TORCH) {
+        if (play.own.hand != null && play.own.hand.kind() == Kind.TORCH || play.own.held(Kind.TORCH) != null) {
             to.burns(false, 0, p.x, p.y + 1.7, p.z);
         }
         int n = 1;

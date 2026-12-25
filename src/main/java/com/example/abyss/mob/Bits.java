@@ -11,18 +11,19 @@ import java.util.Random;
 final class Bits {
 
     private static final int MOST = 160;
+    private static final int STEAM = 2200;
 
     static final int[] FUR = {0xcfc3aa, 0x8a7763, 0x6d4a35};
     static final int[] FEATHER = {0xe9ebe6, 0xa9b3b8, 0x1d1b22};
     static final int[] BARK = {0x8a7763, 0x6f5d4b, 0x533728};
     static final int[] SLIME = {0x4d6470, 0x2c3440, 0x6d8890};
+    static final int[] PLATES = {0x71828b, 0x55656f, 0xc5cfd0};
     static final int[] SHELL = {0x8a4f33, 0x6a2f2f, 0x7d6e50};
     static final int[] SKIN = {0xb3a79d, 0x988b84, 0x6d605c};
     static final int[] LEAF = {0x557330, 0x6b8c3b, 0x3e692c};
     static final int[] DUST = {0x9a8a72, 0x8a7b66, 0xa89a80};
     static final int[] SPARK = {Sculpt.glow(0xffd98a, 1), Sculpt.glow(0xffb04a, 1), Sculpt.glow(0xfff0c0, 1)};
     static final int[] THORN = {0x5c3b25, 0x6b8c3b, 0xcbb78f};
-    static final int[] STORM = {Sculpt.glow(0xbfe4ff, 1), Sculpt.glow(0x9cc9e6, 0.8f), 0x6d7f8c};
     private static final int[] SHINE = {Sculpt.glow(0xd8f0a0, 1)};
 
     private static final class Bit {
@@ -40,6 +41,7 @@ final class Bits {
 
     private static Figure cube;
     private final ArrayDeque<Bit> all = new ArrayDeque<>();
+    private final ArrayDeque<Bit> steam = new ArrayDeque<>();
     private final Affine[] at = {new Affine()};
     private static final java.util.Map<Integer, int[]> COLOURS = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -77,6 +79,21 @@ final class Bits {
         b.sinks = 0;
     }
 
+    /** What a boiler lets out: it shoots off, slows down and comes apart into larger and larger cubes; seen from far. */
+    void puff(double x, double y, double z, double tx, double ty, double tz, float seconds, int colour, float size) {
+        Bit b = steam.size() >= STEAM ? steam.removeFirst() : new Bit();
+        b.x = x;
+        b.y = y;
+        b.z = z;
+        b.vx = (float) (tx - x) / seconds * 2;
+        b.vy = (float) (ty - y) / seconds * 2;
+        b.vz = (float) (tz - z) / seconds * 2;
+        b.left = b.sinks = seconds;
+        b.size = size;
+        b.colour = COLOURS.computeIfAbsent(colour, c -> new int[]{c});
+        steam.add(b);
+    }
+
     private Bit add(double x, double y, double z, int colour) {
         Bit b = all.size() >= MOST ? all.removeFirst() : new Bit();
         b.x = x;
@@ -88,6 +105,15 @@ final class Bits {
     }
 
     void tick(float dt) {
+        for (Bit b : steam) {
+            // Its whole way in the time it has, slower and slower.
+            float k = Math.max(0, b.left / b.sinks);
+            b.left -= dt;
+            b.x += b.vx * k * dt;
+            b.y += b.vy * k * dt;
+            b.z += b.vz * k * dt;
+        }
+        steam.removeIf(b -> b.left <= 0);
         if (all.isEmpty()) {
             return;
         }
@@ -105,6 +131,16 @@ final class Bits {
     }
 
     void show(Stage stage, double cx, double cy, double cz) {
+        for (Bit b : steam) {
+            float x = (float) (b.x - cx);
+            float y = (float) (b.y - cy);
+            float z = (float) (b.z - cz);
+            float k = b.left / b.sinks;
+            if (x * x + y * y + z * z < 320 * 320) {
+                at[0].stand(x, y, z, b.sinks * 40, b.size * (1.5f - k) * Math.min(1, k * 5));
+                stage.add(cube(), b.colour, 0, at, 1, x, y, z, 0.3f);
+            }
+        }
         for (Bit b : all) {
             float x = (float) (b.x - cx);
             float y = (float) (b.y - cy);

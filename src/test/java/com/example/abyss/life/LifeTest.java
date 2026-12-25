@@ -123,7 +123,7 @@ class LifeTest {
 
     /** Looked at all through two days and a half: something under their feet, and nothing where their chest and head are. */
     private static void people(Cast cast, List<Mover> movers, List<String> out) {
-        Decks decks = new Decks(movers, new Clock());
+        Decks decks = new Decks(movers, new Clock(), 0);
         MovingGround.Contact contact = new MovingGround.Contact();
         Timeline.Moment m = new Timeline.Moment();
         Map<String, int[]> wrong = new TreeMap<>();
@@ -314,8 +314,9 @@ class LifeTest {
                         in.merge(joint, 1, Integer::sum);
                     }
                 }
-                // The hem of a coat, or a thick boot, may brush the leg of a table.
-                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? 80 : 6)) {
+                // The hem of a coat, or a thick boot, may brush the leg of a table; and shins that bend backwards the bench.
+                int brushes = p.look.outfit != null && p.look.outfit.grown(com.example.abyss.item.Kind.SPRING_SHINS) > 0 ? 130 : 80;
+                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? brushes : 6)) {
                     out.add(String.format("%s sits in something at %.1f, %.1f, %.1f, %s: joints %s", p.role, m.x, m.y, m.z, m.doing, in));
                 }
             }
@@ -528,7 +529,7 @@ class LifeTest {
         double side = Lift.side(0) - 0.55;
         Player p = new Player(l.x(s, side), l.topY + 0.02, l.z(s, side));
         p.air = air;
-        p.ground = new Decks(movers, new Clock());
+        p.ground = new Decks(movers, new Clock(), 0);
         PlayerInput still = new PlayerInput();
         double ends = t + l.pause() + l.trip() + l.pause() * 0.5;
         while (t < ends) {

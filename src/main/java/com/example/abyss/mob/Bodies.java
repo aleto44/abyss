@@ -64,7 +64,7 @@ public final class Bodies {
             case LAMPMOTH -> moth();
             case STUMP -> stump();
             case FOLLOWER -> follower();
-            default -> throw new IllegalArgumentException("not one of these: " + c);
+            default -> Portraits.of(c);
         };
     }
 

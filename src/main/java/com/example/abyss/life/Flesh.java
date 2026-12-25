@@ -33,6 +33,8 @@ public final class Flesh {
     private static final Figure TEAR = tear();
     private static final Figure BRUISE = bruise();
     private static final Figure STUMP = stump();
+    /** Something was bitten out there. It isn't put on the figure like the others: the figure itself is without it ({@link Bitten}). */
+    private static final Figure BITE = scratch();
     private static final Figure PEG = peg(14.6f);
     private static final Figure LONG_PEG = peg(26.6f);
     /** Half how wide a stump is as it was made. */
@@ -100,9 +102,9 @@ public final class Flesh {
         return marks.stream().anyMatch(m -> m.figure == figure(what));
     }
 
-    /** Whether a shell is broken open there. */
+    /** Whether a shell is broken open there, or a plate has come apart: what hits it there again goes in. */
     public boolean open(Touch.Spot s) {
-        return marks.stream().anyMatch(m -> m.figure == OPEN && m.near(s, 5));
+        return marks.stream().anyMatch(m -> m.figure == OPEN && m.near(s, 5) || m.figure == SPLIT && m.near(s, 3.2f));
     }
 
     /** Whether it has a crack there already, and gives way with the next blow. */
@@ -248,7 +250,7 @@ public final class Flesh {
         }
         boolean own = f == GASH || f == HOLE || f == BRUISE;
         Mark now = new Mark(f, s.joint(), s.x(), s.y(), s.z(), along, out, size, own ? colours(f, fresh) : tinted(f, tint));
-        List<Mark> same = marks.stream().filter(m -> m.along != null && m.worn() == now.worn()).toList();
+        List<Mark> same = marks.stream().filter(m -> m.along != null && m.figure != BITE && m.worn() == now.worn()).toList();
         if (same.size() >= MOST) {
             if (now.worn()) {
                 return what; // what they wear is battered all over, and none of that goes away
@@ -257,6 +259,68 @@ public final class Flesh {
         }
         marks.add(now);
         return what;
+    }
+
+    private final List<Bitten.Bite> bites = new ArrayList<>();
+    private Figure whole;
+    private Figure bitten;
+    private int[] own;
+    private int[] raw;
+
+    /**
+     * Teeth close there, and what was between them is gone.
+     *
+     * @param blocks how far round the spot, in the world
+     */
+    public void bites(Cut c, Affine at, float blocks) {
+        Touch.Spot s = c.spot;
+        float r = blocks / Math.max(1e-4f, Wield.scale(at));
+        c.bitten = true;
+        c.chunk = blocks;
+        float[] from = turned(at, -c.lx, -c.ly, -c.lz);
+        // In it rather than on it: a mouth closes round something.
+        float in = r * 0.25f;
+        marks.add(new Mark(BITE, s.joint(), s.x() - from[0] * in, s.y() - from[1] * in, s.z() - from[2] * in, from, from, r, BITE.colours()));
+        bitten = null;
+    }
+
+    /** How many times something was bitten out of it. */
+    public int bitten() {
+        return (int) marks.stream().filter(m -> m.figure == BITE).count();
+    }
+
+    /** Whether something else that was done to it is where it was bitten since, and so is gone. */
+    private boolean eaten(Mark m) {
+        return !bites.isEmpty() && m.along != null && bites.stream().anyMatch(b -> b.joint() == m.joint && Math.hypot(Math.hypot(b.x() - m.x, b.y() - m.y), b.z() - m.z) < b.r());
+    }
+
+    /** What is left of a figure: itself, if nothing was bitten out of it. */
+    public Figure left(Figure f) {
+        int n = bitten();
+        if (n == 0) {
+            bites.clear();
+            whole = bitten = null;
+            return f;
+        }
+        if (bitten == null || whole != f || bites.size() != n) {
+            bites.clear();
+            marks.stream().filter(m -> m.figure == BITE).forEach(m -> bites.add(new Bitten.Bite(m.joint, m.x, m.y, m.z, m.size, m.along)));
+            whole = f;
+            bitten = Bitten.of(f, bites);
+        }
+        return bitten;
+    }
+
+    /** The colours that go with that. */
+    public int[] left(int[] colours) {
+        if (bitten() == 0) {
+            return colours;
+        }
+        if (own != colours) {
+            own = colours;
+            raw = Bitten.colours(colours);
+        }
+        return raw;
     }
 
     private static Figure figure(Hide.Trace what) {
@@ -325,7 +389,7 @@ public final class Flesh {
                     : left ? new int[]{Look.KNEE_L, Look.FOOT_L, Look.CALF_L, Look.SHIN_L} : new int[]{Look.KNEE_R, Look.FOOT_R, Look.CALF_R, Look.SHIN_R};
             float[] at = f.pivot(pieces[0]);
             int on = p.arm() ? left ? Look.SHOULDER_L : Look.SHOULDER_R : left ? Look.HIP_L : Look.HIP_R;
-            out.sever(pieces, on, new float[]{at[0], at[1], at[2]}, Touch.thick(f, pieces[0], 1), p.arm() ? new float[]{(left ? 1 : -1) * 0.07f, -0.99f, 0.12f} : new float[]{0, -1, 0}, false, i.bound(p) ? 0 : 1);
+            out.sever(pieces, on, new float[]{at[0], at[1], at[2]}, Touch.stump(f, pieces[0], p.arm()), p.arm() ? new float[]{(left ? 1 : -1) * 0.07f, -0.99f, 0.12f} : new float[]{0, -1, 0}, false, i.bound(p) ? 0 : 1);
             out.level(p.ordinal(), 3);
         }
         return out;
@@ -333,7 +397,7 @@ public final class Flesh {
 
     // ------------------------------------------------------------------ keeping
 
-    private static final Figure[] KEPT = {GASH, HOLE, DENT, SCRATCH, SPLIT, PUNCHED, CRACK, OPEN, TEAR, BRUISE, STUMP, PEG, LONG_PEG};
+    private static final Figure[] KEPT = {GASH, HOLE, DENT, SCRATCH, SPLIT, PUNCHED, CRACK, OPEN, TEAR, BRUISE, STUMP, PEG, LONG_PEG, BITE};
 
     /** All of it, for a save. */
     public void write(java.io.DataOutput out) throws java.io.IOException {
@@ -428,7 +492,9 @@ public final class Flesh {
             return;
         }
         for (Mark m : marks) {
-            show(stage, f, at, m, lod, open, x, y, z);
+            if (m.figure != BITE && !eaten(m)) {
+                show(stage, f, at, m, lod, open, x, y, z);
+            }
         }
         for (Stuck m : stuck) {
             // By its point, so far in.

@@ -13,6 +13,7 @@ import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -61,6 +62,12 @@ class PreyTest {
         play.meets(new Pit(42, new Noises()));
     }
 
+    /** Nobody looks for what lies about there any more. */
+    @AfterEach
+    void leave() {
+        play.finds.close();
+    }
+
     private void run(double seconds) {
         for (int i = 0; i < seconds * 60; i++) {
             air.tick(TICK);
@@ -76,26 +83,6 @@ class PreyTest {
 
     private void press() {
         play.use(true, true, player.x, player.y + Player.EYE_HEIGHT, player.z, 1, 0, 0, TICK);
-    }
-
-    @Test
-    void theJarSwallowsABlastWhenItIsOutAndGivesItBackOnce() {
-        play.prey.blast(player.x + 6, player.y, player.z, 4);
-        assertFalse(play.prey.thunder, "they had no jar");
-        play.own.hand = new Item(Kind.SWALLOWED_THUNDER);
-        run(0.1);
-        play.prey.blast(player.x + 200, player.y, player.z, 4);
-        assertFalse(play.prey.thunder, "too far off");
-        play.prey.blast(player.x + 6, player.y, player.z, 4);
-        assertTrue(play.prey.thunder);
-        float was = player.vx;
-        press();
-        assertFalse(play.prey.thunder);
-        assertTrue(player.vx < was - 3, "it pushes them back as well");
-        assertEquals(Kind.SWALLOWED_THUNDER, play.own.hand.kind());
-        was = player.vx;
-        press();
-        assertEquals(was, player.vx, 1e-3, "it is empty");
     }
 
     @Test
@@ -154,13 +141,49 @@ class PreyTest {
 
     @Test
     void itIsAllKept() throws IOException {
-        play.prey.thunder = true;
+        run(0.2);
         use(Kind.PALE_SKIN);
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         play.writePit(new DataOutputStream(b));
-        play.prey.thunder = false;
+        play.prey.unsmelt(-1);
+        assertTrue(play.prey.leavesTrail());
         play.readPit(new DataInputStream(new ByteArrayInputStream(b.toByteArray())));
-        assertTrue(play.prey.thunder);
         assertFalse(play.prey.leavesTrail());
+    }
+
+    /** Seconds until less than so much of the silk is left, twisting left and right in turn or only pulling one way; or -1. */
+    private double loose(float until, boolean turns) {
+        for (int i = 0; i < 90 * 60; i++) {
+            input.strafe = turns && i / 25 % 2 == 0 ? -1 : 1;
+            run(0.01); // one tick
+            if (play.prey.swathed() < until) {
+                return i / 60.0;
+            }
+        }
+        return -1;
+    }
+
+    @Test
+    void leftAndRightInTurnGetsThemOutOfTheSilkAndNothingElseDoes() {
+        play.prey.swathe(1);
+        assertEquals(-1, loose(0.99f, false), "it came off by itself");
+        double arms = loose(Prey.ARMS, true);
+        assertFalse(play.bound(), "their arms are out");
+        assertTrue(play.laid() > 0.9f, "they still lie there");
+        double all = arms + loose(0.001f, true);
+        System.out.printf("[silk] arms out after %.0f s, all off after %.0f s%n", arms, all);
+        assertTrue(arms > 7 && arms < 13, "arms after " + arms);
+        assertTrue(all > 12 && all < 18, "all after " + all);
+    }
+
+    @Test
+    void whileItIsWoundRoundThemTwistingIsNoUse() {
+        play.prey.swathe(0.5f);
+        for (int i = 0; i < 180; i++) {
+            input.strafe = i / 25 % 2 == 0 ? -1 : 1;
+            play.prey.swathe(1 / 510f);
+            run(0.01); // one tick
+        }
+        assertEquals(0.5f + 180 / 510f, play.prey.swathed(), 0.01f);
     }
 }

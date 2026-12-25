@@ -25,7 +25,7 @@ public final class Steel {
         float[] p = t.figure().pivot(0);
         boolean up = Wield.along(t);
         float back = up ? t.y0() - p[1] : t.z0() - p[2];
-        float on = up ? t.y1() - p[1] : t.z1() - p[2];
+        float on = w == Weapon.FIRST_LIGHT ? 5.4f + RelicsHeld.LIGHT / Look.UNIT - p[2] : up ? t.y1() - p[1] : t.z1() - p[2]; // a blade of light is longer than what it comes from
         if (w.grip.turned() && k > 0.5f) {
             float b = back;
             back = -on;
@@ -40,10 +40,16 @@ public final class Steel {
      * @param stops whether whatever it lands on lets nothing in
      */
     static float[] strikes(Kind kind, Weapon w, Swing s, boolean stops) {
-        if (kind == null || s.shoves() || Things.of(kind).grip() != Things.Grip.HAFT) {
+        if (w == Weapon.MANTIS && !s.shoves()) {
+            return new float[]{4, 9, 13}; // on from the hand, beside which they come out of the forearm
+        }
+        if (kind == null || s.shoves() || w.worn() || w.grown() || Things.of(kind).grip() != Things.Grip.HAFT) {
             return new float[]{2, 2, 2}; // the hand itself, or what fills it
         }
-        float on = ends(Things.of(kind), w, 1, s.stabs() ? 1 : 0)[1];
+        float on = ends(w.eats() ? Things.of(w.item()) : Things.of(kind), w, 1, s.stabs() ? 1 : 0)[1];
+        if (w.through()) {
+            return new float[]{0.3f * on, s.stabs() ? on - 5 : 0.75f * on, on - 1.5f}; // it goes on through whatever it met
+        }
         if (s.stabs()) {
             return w.thrust.opens() && !stops ? new float[]{on - 7, on - 4, on - 1} : new float[]{on, on, on};
         }

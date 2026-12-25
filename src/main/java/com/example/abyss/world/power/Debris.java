@@ -139,12 +139,44 @@ public final class Debris {
         this.settler = settler;
     }
 
+    /** Something held up that rubble glances off, open like an umbrella: the middle of its edge, and how wide it is from there; 0 for none. */
+    public final double[] lid = new double[4];
+
+    private void glances(Piece p, float dt) {
+        if (lid[3] <= 0 || p.vy >= 0 || p.kind == Kind.DUST || p.y - p.half > lid[1] + 0.25 || p.y - p.half - p.vy * dt < lid[1] - 0.2) {
+            return;
+        }
+        double dx = p.x - lid[0];
+        double dz = p.z - lid[2];
+        double off = Math.sqrt(dx * dx + dz * dz);
+        if (off < lid[3] + p.half) {
+            p.vy = 0.6f - 0.18f * p.vy;
+            p.vx += (float) (dx / Math.max(0.1, off) * 2.4);
+            p.vz += (float) (dz / Math.max(0.1, off) * 2.4);
+        }
+    }
+
     /** How fast the fastest rubble comes down that meets a body right now, in blocks per second; 0 if none does. */
     public float strikes(com.example.abyss.entity.Body b) {
+        return strikes(b.x, b.y, b.z, b.halfWidth, b.height);
+    }
+
+    /** Whether there is any rubble in the air. */
+    public boolean falls() {
+        for (Piece p : pieces) {
+            if (p.kind == Kind.RUBBLE && p.settling < 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The same for anybody who stands there, so wide from their middle and so tall. */
+    public float strikes(double x, double y, double z, double wide, double tall) {
         float most = 0;
         for (Piece p : pieces) {
-            if (p.kind == Kind.RUBBLE && -p.vy > most && p.settling < 0 && Math.abs(p.x - b.x) < b.halfWidth + p.half && Math.abs(p.z - b.z) < b.halfWidth + p.half
-                    && p.y + p.half > b.y && p.y - p.half < b.y + b.height) {
+            if (p.kind == Kind.RUBBLE && -p.vy > most && p.settling < 0 && Math.abs(p.x - x) < wide + p.half && Math.abs(p.z - z) < wide + p.half
+                    && p.y + p.half > y && p.y - p.half < y + tall) {
                 most = -p.vy;
             }
         }
@@ -201,6 +233,10 @@ public final class Debris {
             p.time = f.time();
             beyond.add(p);
         }
+    }
+
+    int dice(int n) {
+        return random.nextInt(n);
     }
 
     /** Sets how open the place is that the next pieces come from, 0..1. */
@@ -280,10 +316,13 @@ public final class Debris {
                 ? 1f - 0.98f * Floaters.lift((float) y) : 1f;
     }
 
+    /** How fast time goes by for a piece. */
+    Powers.Paced paced = (who, x, y, z, fast) -> 1;
+
     void tick(float dt) {
         for (int i = pieces.size() - 1; i >= 0; i--) {
             Piece p = pieces.get(i);
-            if (!move(p, dt)) {
+            if (!move(p, dt * paced.at(p, p.x, p.y, p.z, 0))) {
                 remove(pieces, i);
                 if (p.kind == Kind.RUBBLE && far != null && !loaded(p)) {
                     p.time = world.age();
@@ -406,6 +445,7 @@ public final class Debris {
         p.vz += (wind[2] * blown - p.vz) * k;
         float falls = p.kind == Kind.DUST ? 0.05f + 0.07f * (p.seed & 7) / 7f : 1f;
         p.vy = Math.max(p.vy - Body.GRAVITY * weight * falls * dt, -Body.TERMINAL_VELOCITY);
+        glances(p, dt);
         if (p.kind == Kind.DUST) {
             // Eddies, so it curls instead of coming down in sheets.
             p.vx += 3f * dt * (float) Math.sin(1.7 * p.y + 2.1 * p.age + p.seed);

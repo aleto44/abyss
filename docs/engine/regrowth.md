@@ -86,6 +86,9 @@ player or a model stands.
 
 `/grow DAYS` makes the world older, to see it work. F3 shows the age, the edits and how many blocks wait.
 
+**Looking ahead** (`Foresight`). For the Early Map a copy of the chunks round a place, with their edits, is taken on the main thread, and the same `Regrowth` runs on the copy on a thread of its own, up to 12 of these days
+times the layer's pace. The world is never written to. Since growth depends only on what is there and when it changed, what is foreseen is what comes (`ForesightTest`), as long as nobody changes anything or stands in the way.
+
 **Shapes** (`GrowthShapes`). Young growth is a `FINE` block of quarter-block cubes, thin and then thick:
 a mat of moss with bushes of leaves in it and vines under a roof, a crust on the sides that touch something, or
 crystal shards. Plants and crusts follow smooth noise over the world, not chance cube by cube, so they come in clumps

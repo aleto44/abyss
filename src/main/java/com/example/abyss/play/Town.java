@@ -222,8 +222,28 @@ public final class Town implements Visitor {
     }
 
     @Override
+    public double lid(double x, double y, double z, double dx, double dy, double dz, double far) {
+        return play.arts.handy.lid(x, y, z, dx, dy, dz, far);
+    }
+
+    @Override
+    public boolean disguised() {
+        return play.arts.handy.disguised();
+    }
+
+    @Override
     public boolean hidden() {
         return play.hidden();
+    }
+
+    @Override
+    public double[] stead() {
+        return play.grown.stead();
+    }
+
+    @Override
+    public void unmasked(Person by) {
+        play.grown.unmasked();
     }
 
     @Override
@@ -713,6 +733,11 @@ public final class Town implements Visitor {
     }
 
     @Override
+    public boolean parted(double x, double y, double z, Person by) {
+        return play.arts.parted(x, y, z);
+    }
+
+    @Override
     public boolean wards() {
         return play.blade.swing().wards();
     }
@@ -720,6 +745,10 @@ public final class Town implements Visitor {
     @Override
     public void shoved(double dx, double dz, float how, Person by) {
         if (down() || untouchable()) {
+            return;
+        }
+        play.grown.touched(by == null ? x() - dx : by.x(), by == null ? z() - dz : by.z());
+        if (play.grown.stone()) {
             return;
         }
         com.example.abyss.life.Armor worn = com.example.abyss.life.Armor.of(play.own.clothed(Kind.Part.BODY));
@@ -1174,10 +1203,18 @@ public final class Town implements Visitor {
 
     @Override
     public boolean hurt(com.example.abyss.life.Hit h) {
+        play.arts.hurtBy(h.by());
         double fromX = h.fromX();
         double fromZ = h.fromZ();
         if (down() || untouchable()) {
             return false;
+        }
+        if (h.with() != Kind.ARROW) {
+            play.grown.touched(fromX, fromZ);
+        }
+        if (play.grown.stone()) {
+            play.grown.rings(fromX, fromZ, h.heavy());
+            return true;
         }
         com.example.abyss.life.Armor.Met met = play.body.blow(h);
         float much = h.much() * (met == null ? 1 : met.felt());
@@ -1198,6 +1235,11 @@ public final class Town implements Visitor {
             }
         }
         return met != null && met.bounces();
+    }
+
+    /** How badly beaten they are, against what they can take. For checks. */
+    float beaten() {
+        return beaten;
     }
 
     /** How dark it is before their eyes, from 0 to 1. */

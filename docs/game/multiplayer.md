@@ -212,8 +212,8 @@ host's. `/tp`, `/fly`, `/noclip`, `/block` and `/power` are cheats: the host all
 **A risk to test early: does every computer make the same terrain?** The generators call `Math.sin`,
 `Math.exp` and the like in about 200 places, and Java allows those to differ in the last digit between
 machines. A difference that small would only rarely move a block, but a player could then fall through
-ground that the host thinks is solid. The check: make the same chunks on the desktop and the laptop
-server and compare fingerprints, and later on a Mac, where a difference is likelier. If they differ,
+ground that the host thinks is solid. The check: make the same chunks on the desktop and another
+computer and compare fingerprints, and later on a Mac, where a difference is likelier. If they differ,
 use `StrictMath`, which is the same everywhere but slower, so measure it.
 
 ## Rules until then
@@ -238,7 +238,7 @@ These cost little now and save rewriting later:
 | Step | When | Done when |
 |---|---|---|
 | Rubble that goes on falling out of sight | Done 2026-12-21 | Rubble blasted off the Throat's wall is found on the Cloud Floor, also after saving and loading (`FallingRubbleTest`) |
-| Compare terrain between machines | Any time, it is small | The desktop and the laptop server give the same fingerprints |
+| Compare terrain between machines | Any time, it is small | The desktop and another computer give the same fingerprints |
 | A seed per world | With a menu for making worlds | Two worlds differ |
 | One clock counted in ticks, and a sea that doesn't jump on the hour | Any time, it is small | Someone on a log rides through the hour without a bump |
 | Flowing water that carries on across loaded edges and saves | Next work on water | A stream let into the Throat keeps falling as the player follows it down, also after saving and loading midway |

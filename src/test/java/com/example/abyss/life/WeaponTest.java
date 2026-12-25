@@ -34,7 +34,7 @@ class WeaponTest {
             assertTrue(w.reach >= 1.7f && w.reach <= 3.7f, w + " reaches " + w.reach);
             assertTrue(w.quick >= 0.35f && w.heavy > w.quick * 1.5f, w + ": a heavy blow takes longer than a quick one");
             assertTrue(Numbers.harm(w.kind) > 0, w + " does something");
-            assertTrue(!w.guards() || w.kind != null && Steel.is(w.kind), w + " is held up, so it has to be in the way of something");
+            assertTrue(!w.guards() || w.grown() || w.item() != null && Steel.is(w.item().kind()), w + " is held up, so it has to be in the way of something");
             assertTrue(w.ways().length >= 3, w + " has more than one blow");
             assertTrue(w.spares() || w.swung != Cut.Way.BLUNT || w.thrust != Cut.Way.BLUNT, w + " kills or spares");
         }

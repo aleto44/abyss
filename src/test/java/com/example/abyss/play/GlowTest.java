@@ -15,6 +15,7 @@ import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +60,12 @@ class GlowTest {
         play.hears((cue, x, y, z) -> heard.add(cue));
         lights = new Lights(world, null, null);
         run(0.2);
+    }
+
+    /** Nobody looks for what lies about there any more. */
+    @AfterEach
+    void leave() {
+        play.finds.close();
     }
 
     private void fill(int cy, VoxelType what) {

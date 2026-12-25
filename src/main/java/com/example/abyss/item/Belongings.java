@@ -28,6 +28,17 @@ public final class Belongings {
     public final List<Item> hooks = new ArrayList<>();
     /** What is in the hands, or null. */
     public Item hand;
+    /** What the two {@link Kind#SPARE_HANDS} hold, the left one first; and what a passenger with arms of its own holds. Null for nothing. All of it works as if it were in the hand. */
+    public final Item[] spare = new Item[2];
+    public Item little;
+    /** Who has sat by a fire with them long enough to be a friend ({@link com.example.abyss.life.Person#who}), and from where those have heard them whistle since they were seen. */
+    public final java.util.Map<String, String> friends = new java.util.LinkedHashMap<>();
+    /** The sounds they have heard that a shell can make, the latest first. */
+    public final List<String> sounds = new ArrayList<>();
+    /** Whether the umbrella in their hand is up. */
+    public boolean open;
+    /** What of the gifts that share a key they chose last, or null. */
+    public Kind gift;
     /** What is on the pointer while the bag is open, on its way from one place to another; or null. */
     public Item lifted;
     /** Whether what is in the hands belongs on a hook, and where in the bag it was, or null. */
@@ -143,6 +154,10 @@ public final class Belongings {
                 return item.times(n);
             }
         }
+        if (held(item)) {
+            holds(item, rest);
+            return item.times(n);
+        }
         return bag.split(item, n);
     }
 
@@ -164,6 +179,9 @@ public final class Belongings {
         if (lifted == item) {
             lifted = null;
             return true;
+        }
+        if (item != null && held(item)) {
+            return holds(item, null);
         }
         for (int i = 0; i < hooks.size(); i++) {
             if (hooks.get(i) == item) {
@@ -231,6 +249,11 @@ public final class Belongings {
         }
         if (lifted != null) {
             out.add(lifted);
+        }
+        for (Item i : new Item[]{spare[0], spare[1], little}) {
+            if (i != null) {
+                out.add(i);
+            }
         }
         out.addAll(hooks);
         out.addAll(bag.items());
@@ -301,7 +324,85 @@ public final class Belongings {
 
     /** Whether they have one of a kind in their hands or on a hook, where it works. */
     public boolean ready(Kind k) {
-        return hand != null && hand.kind() == k || hooks.stream().anyMatch(i -> i.kind() == k);
+        return hand != null && hand.kind() == k || held(k) != null || hooks.stream().anyMatch(i -> i.kind() == k);
+    }
+
+    // ------------------------------------------------------------------ hands that have grown into them
+
+    /** From when on spare hands are big enough to hold anything. */
+    public static final float SPARES = 0.35f;
+
+    /** Whether such hands take one of these: anything that goes into one hand and isn't there to fight with. They hold still; they don't swing. */
+    public static boolean spares(Kind k) {
+        return switch (k) {
+            case HALF_DOOR, BLOOD_RELIC, COINS, KNIFE, SWORD, PICK, HAMMER, AXE, SICKLE, CLEAVER, BOW, ARROW, SPEAR, STAFF, SAW, HOE, FLAIL, ROD, PAILS, YOKE, BREATH_ANCHOR, JOINT_PICK, NAIL,
+                 PATIENT_HAMMER, FAR_FIST, THIN_EDGE, HOUND_KNIVES, SMALL_MOON, FIRST_LIGHT, STANDING_CUT, GLUTTON, BACKBONE, GIVE_AND_TAKE, CRESCENT, GRUDGE, DOWNSTROKE, LAST_WORD -> false;
+            default -> k.sort != Kind.Sort.AUGMENT && k.part == null && k.wide <= 3;
+        };
+    }
+
+    /** The one of a kind that spare hands hold, or the passenger; or null. */
+    public Item held(Kind k) {
+        for (Item i : new Item[]{spare[0], spare[1], little}) {
+            if (i != null && i.kind() == k) {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    /** Whether that very thing is in one of those. */
+    public boolean held(Item i) {
+        return i != null && (spare[0] == i || spare[1] == i || little == i);
+    }
+
+    /** That hand holds something else from now on, or nothing. False if none held it. */
+    public boolean holds(Item was, Item now) {
+        if (was == null) {
+            return false;
+        }
+        if (spare[0] == was) {
+            spare[0] = now;
+        } else if (spare[1] == was) {
+            spare[1] = now;
+        } else if (little == was) {
+            little = now;
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    /** Something they have is another from now on, wherever they have it: burnt down further, or fuller. False if they haven't got it. */
+    public boolean becomes(Item was, Item now) {
+        if (hand == was) {
+            hand = now;
+        } else if (lifted == was) {
+            lifted = now;
+        } else if (!holds(was, now)) {
+            int hook = hooks.indexOf(was);
+            Bag.Place p = hook < 0 ? bag.where(was) : null;
+            if (hook >= 0) {
+                hooks.set(hook, now);
+            } else if (p == null || !bag.remove(was) || !bag.add(now, p.x(), p.y(), p.turned())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** What works from where it is, without being in their own hand: what hangs on the hooks, and what is in hands that have grown into them. */
+    public List<Item> working() {
+        if (spare[0] == null && spare[1] == null && little == null) {
+            return hooks;
+        }
+        List<Item> out = new ArrayList<>(hooks);
+        for (Item i : new Item[]{spare[0], spare[1], little}) {
+            if (i != null) {
+                out.add(i);
+            }
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ what grows into them
@@ -325,6 +426,11 @@ public final class Belongings {
         hooks.clear();
         clothes.clear();
         hand = lifted = null;
+        spare[0] = spare[1] = little = null;
+        gift = null;
+        friends.clear();
+        sounds.clear();
+        open = false;
         hooked = false;
         home = null;
         pouch.into(new Pouch());
@@ -423,6 +529,31 @@ public final class Belongings {
             more(out, "bagless", o -> {
             });
         }
+        if (spare[0] != null || spare[1] != null || little != null || gift != null) {
+            more(out, "spare", o -> {
+                for (Item i : new Item[]{spare[0], spare[1], little}) {
+                    o.writeBoolean(i != null);
+                    if (i != null) {
+                        i.write(o);
+                    }
+                }
+                o.writeUTF(gift == null ? "" : gift.name());
+            });
+        }
+        if (!friends.isEmpty() || !sounds.isEmpty() || open) {
+            more(out, "handy", o -> {
+                o.writeInt(friends.size());
+                for (Map.Entry<String, String> e : friends.entrySet()) {
+                    o.writeUTF(e.getKey());
+                    o.writeUTF(e.getValue());
+                }
+                o.writeInt(sounds.size());
+                for (String s : sounds) {
+                    o.writeUTF(s);
+                }
+                o.writeBoolean(open);
+            });
+        }
         out.writeUTF("");
     }
 
@@ -452,6 +583,19 @@ public final class Belongings {
                 }
             } else if (name.equals("pouch")) {
                 pouch.read(in);
+            } else if (name.equals("handy")) {
+                for (int n = in.readInt(); n > 0; n--) {
+                    friends.put(in.readUTF(), in.readUTF());
+                }
+                for (int n = in.readInt(); n > 0; n--) {
+                    sounds.add(in.readUTF());
+                }
+                open = in.readBoolean();
+            } else if (name.equals("spare")) {
+                spare[0] = in.readBoolean() ? Item.read(in) : null;
+                spare[1] = in.readBoolean() ? Item.read(in) : null;
+                little = in.readBoolean() ? Item.read(in) : null;
+                gift = Kind.named(in.readUTF());
             } else if (name.equals("bagless")) {
                 bagless(true);
             }
@@ -481,6 +625,11 @@ public final class Belongings {
         hooks.clear();
         clothes.clear();
         lifted = null;
+        spare[0] = spare[1] = little = null;
+        gift = null;
+        friends.clear();
+        sounds.clear();
+        open = false;
         if (first != WRITTEN && first != HEALTHY) {
             List<Item> loose = items(in, first);
             hooks.addAll(items(in, in.readInt()));

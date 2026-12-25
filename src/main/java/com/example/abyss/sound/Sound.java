@@ -202,6 +202,8 @@ public enum Sound {
     CHISEL(event(0.3, 0.45f, 40), all(ring(0.03, 1180, 1790), bursts(5, 1400, 3400, 0.02, 0.4f))),
 
     // ---- Fighting: what goes through the air, and what it meets.
+    /** A sudden wind out of something small; softly, a breath. */
+    GUST(event(1.6, 0.5f, 40), all(s -> s.fade(s.noise(120, 800), 0.2, 0.45), s -> Synth.scaled(s.fade(s.noise(900, 2600), 0.12, 0.25), 0.3f))),
     SWISH(event(0.5, 0.36f, 22), s -> s.fade(s.noise(260, 1100), 0.16, 0.1)),
     HIT_FLESH(event(0.3, 0.55f, 34), all(hit(72, 110, 520, 0.7f, 0.04), s -> Synth.scaled(s.fade(s.noise(320, 1300), 0.03, 0.09), 0.55f))),
     HIT_BONE(event(0.35, 0.60f, 40), all(hit(210, 500, 2100, 0.6f, 0.02), bursts(5, 900, 2600, 0.018, 0.6f))),
@@ -308,6 +310,52 @@ public enum Sound {
     /** Off the ground in a hurry. */
     WINGS_CLAP(event(0.8, 0.28f, 26)),
     GLIM_SHUTS(event(0.12, 0.25f, 14), hit(1900, 2200, 4200, 0.3f, 0.01)),
+    // Below the forest. What goes up and down the whole shaft, and what lives in the Throat.
+    SWEEPS_PASS(event(0.7, 0.34f, 130), all(s -> s.fade(s.noise(260, 1500), 0.22, 0.24), bursts(16, 900, 2600, 0.02, 0.5f), s -> Synth.scaled(s.fade(shaken(s, 2100, 37, 0.7f), 0.15, 0.2), 0.12f))),
+    LIMPET_CLICK(event(0.12, 0.42f, 34), all(hit(840, 900, 2900, 0.5f, 0.012), hit(1500, 1700, 3900, 0.3f, 0.006))),
+    GLIDER_CRY(event(0.9, 0.42f, 80), all(s -> s.fade(shaken(s, 940, 13, 0.7f), 0.1, 0.3), s -> Synth.scaled(s.fade(shaken(s, 1420, 17, 0.6f), 0.05, 0.2), 0.35f))),
+    KITE_CRY(event(1.4, 0.30f, 170), all(s -> s.fade(shaken(s, 2250, 10, 0.45f), 0.06, 0.8), s -> Synth.scaled(s.fade(shaken(s, 2790, 12, 0.5f), 0.03, 0.35), 0.3f))),
+    NET_TWANG(event(0.9, 0.45f, 46), all(ring(0.28, 131, 196, 262), hit(170, 200, 900, 0.3f, 0.05))),
+    // Under the clouds.
+    LISTENER_CLICKS(event(0.7, 0.45f, 60), all(bursts(9, 1200, 3600, 0.02, 0.7f), s -> Synth.scaled(s.fade(shaken(s, 70, 3, 0.2f), 0.2, 0.3), 0.55f))),
+    LISTENER_STRIKES(event(0.8, 0.75f, 60), all(s -> s.fade(s.noise(300, 2600), 0.25, 0.4), s -> Synth.scaled(s.fade(shaken(s, 120, 22, 0.6f), 0.05, 0.4), 0.6f))),
+    HEELER_CALL(event(0.7, 0.55f, 110), all(s -> s.fade(shaken(s, 240, 18, 0.5f), 0.04, 0.35), s -> Synth.scaled(s.fade(s.noise(500, 2400), 0.03, 0.4), 0.35f))),
+    HEELER_RATTLE(event(0.9, 0.45f, 50), all(bursts(40, 1300, 3400, 0.03, 0.6f), s -> Synth.scaled(s.fade(s.noise(900, 2800), 0.08, 0.3), 0.3f))),
+    FLOATER_HISS(event(1.2, 0.26f, 26), all(s -> s.fade(s.noise(900, 3400), 0.3, 0.7))),
+    FLOATER_STING(event(0.5, 0.50f, 30), all(bursts(14, 2600, 8000, 0.01, 0.9f), s -> Synth.scaled(s.fade(shaken(s, 900, 40, 0.7f), 0.01, 0.3), 0.3f))),
+    STILT_STEPS(event(3.2, 0.95f, 700), all(hit(28, 34, 260, 0.9f, 0.7), hit(52, 60, 700, 0.6f, 0.3), s -> Synth.scaled(s.fade(s.noise(60, 420), 0.1, 2.4), 0.4f))),
+    // Between the slabs, and in the great dead tree.
+    SNAKE_SLIDES(event(1.0, 0.5f, 40), all(s -> s.fade(s.noise(500, 2800), 0.3, 0.5), bursts(12, 900, 3000, 0.02, 0.35f))),
+    SNAKE_HISSES(event(0.7, 0.6f, 36), all(s -> s.fade(s.noise(1000, 2900), 0.05, 0.5))),
+    BORER_CHEWS(event(0.45, 0.55f, 44), all(bursts(5, 300, 1500, 0.035, 0.95f), s -> Synth.scaled(s.fade(shaken(s, 85, 14, 0.6f), 0.03, 0.2), 0.45f))),
+    // In the sea, up the Drain, and on the floor of the Boiler.
+    LOGBACK_GROANS(event(2.6, 0.75f, 110), all(s -> s.fade(shaken(s, 58, 3, 0.25f), 0.4, 0.9), s -> Synth.scaled(s.fade(shaken(s, 87, 5, 0.3f), 0.6, 0.8), 0.45f), s -> Synth.scaled(s.fade(s.noise(80, 320), 0.3, 1.2), 0.3f))),
+    WHALE_SINGS(event(3.4, 0.6f, 220), all(notes(3, 118, 236, 1.6, 0.8, 0.7f), s -> Synth.scaled(s.fade(shaken(s, 77, 2, 0.2f), 0.9, 1.4), 0.5f))),
+    WHALE_BREACHES(event(2.4, 0.9f, 160), all(hit(46, 50, 600, 0.8f, 0.3), s -> s.fade(s.noise(200, 2400), 0.1, 1.9), s -> Synth.scaled(s.fade(s.noise(60, 260), 0.05, 1.2), 0.8f))),
+    EEL_GULPS(event(0.4, 0.4f, 26), all(hit(150, 120, 700, 0.5f, 0.05), bursts(3, 200, 900, 0.05, 0.6f))),
+    EEL_BITES(event(0.35, 0.7f, 34), all(hit(210, 300, 2200, 0.6f, 0.03), s -> Synth.scaled(s.fade(s.noise(300, 2600), 0.01, 0.2), 0.5f))),
+    OLD_BREATHES(event(5.2, 0.85f, 420), all(s -> s.fade(s.noise(90, 700), 1.1, 3.4), s -> Synth.scaled(s.fade(shaken(s, 38, 1, 0.2f), 1.4, 2.6), 0.6f))),
+    CLIMBER_LEAPS(event(0.6, 0.45f, 40), all(hit(120, 200, 1500, 0.4f, 0.05), s -> s.fade(s.noise(400, 3200), 0.02, 0.45))),
+    LILY_FOLDS(event(0.9, 0.5f, 44), all(bursts(7, 240, 1300, 0.07, 0.7f), s -> Synth.scaled(s.fade(s.noise(160, 700), 0.1, 0.6), 0.5f))),
+    WORMS_PULL(event(0.3, 0.55f, 40), all(bursts(6, 500, 2600, 0.03, 0.8f), hit(260, 200, 1200, 0.3f, 0.04))),
+    VENT_BLOWS(event(4.6, 0.85f, 110), all(s -> s.fade(s.noise(300, 5200), 0.15, 2.2), s -> Synth.scaled(s.fade(s.noise(50, 240), 0.1, 2.6), 0.8f))),
+    CRAB_CLINKS(event(0.5, 0.45f, 30), all(notes(4, 1900, 3300, 0.4, 0.06, 0.5f), hit(900, 1400, 5200, 0.3f, 0.02))),
+    KETTLE_STEPS(event(0.45, 0.7f, 60), all(hit(48, 60, 420, 0.8f, 0.12), bursts(4, 200, 1600, 0.05, 0.4f))),
+    KETTLE_WHISTLES(event(5.8, 0.85f, 170), all(s -> s.fade(shaken(s, 1180, 14, 0.12f), 1.8, 0.4), s -> Synth.scaled(s.fade(shaken(s, 1766, 11, 0.12f), 3, 0.4), 0.5f), s -> Synth.scaled(s.fade(s.noise(2000, 6000), 2.4, 0.3), 0.35f))),
+    KETTLE_BLOWS(event(3.6, 1f, 200), all(hit(52, 60, 900, 0.8f, 0.2), s -> s.fade(s.noise(250, 6000), 0.03, 2.4), s -> Synth.scaled(s.fade(s.noise(40, 200), 0.03, 1.8), 0.8f))),
+    // In the forest that hangs.
+    SWINGER_CALL(event(0.6, 0.55f, 80), all(notes(3, 420, 900, 0.5, 0.09, 0.8f), s -> Synth.scaled(s.fade(shaken(s, 520, 30, 0.3f), 0.03, 0.2), 0.3f))),
+    POD_OPENS(event(0.5, 0.65f, 34), all(bursts(5, 400, 2600, 0.03, 0.9f), s -> Synth.scaled(s.fade(s.noise(300, 1800), 0.02, 0.3), 0.5f))),
+    POD_SHUTS(event(0.4, 0.75f, 40), all(hit(140, 90, 1400, 0.6f, 0.08), bursts(4, 900, 3600, 0.012, 0.6f))),
+    UNDERSHADOW_SNAPS(event(0.9, 0.8f, 70), all(hit(62, 60, 900, 0.7f, 0.16), s -> Synth.scaled(s.fade(s.noise(120, 900), 0.08, 0.7), 0.6f))),
+    // Among the floating islands, and in the rock.
+    HOPPER_CALL(event(0.8, 0.40f, 70), all(s -> s.fade(shaken(s, 330, 6, 0.3f), 0.12, 0.25), s -> Synth.scaled(s.fade(shaken(s, 495, 6, 0.3f), 0.2, 0.2), 0.3f))),
+    HOPPER_LANDS(event(0.35, 0.40f, 30), all(hit(130, 200, 900, 0.4f, 0.05), hit(420, 700, 2000, 0.3f, 0.015))),
+    TUMBLER_HUM(event(1.1, 0.24f, 20), all(s -> s.fade(shaken(s, 174, 4, 0.2f), 0.3, 0.35), s -> Synth.scaled(s.fade(s.noise(200, 900), 0.15, 0.2), 0.3f))),
+    KNOCKER_TAP(event(0.25, 0.55f, 70), all(hit(310, 360, 1500, 0.5f, 0.02), hit(92, 120, 500, 0.4f, 0.07))),
+    KNOCKER_GRUNT(event(0.9, 0.60f, 46), all(s -> s.fade(shaken(s, 96, 14, 0.5f), 0.12, 0.3), s -> Synth.scaled(s.fade(s.noise(140, 900), 0.08, 0.25), 0.4f))),
+    KNOCKER_HAMMER(event(0.6, 0.90f, 90), all(hit(74, 100, 900, 0.8f, 0.12), hit(620, 700, 2600, 0.5f, 0.03))),
+    KNOCKER_BREAKS(event(1.4, 0.90f, 100), all(hit(60, 80, 800, 0.9f, 0.16), bursts(22, 260, 1800, 0.05, 0.8f))),
     HURT_SMALL(event(0.4, 0.45f, 30), s -> s.fade(shaken(s, 640, 24, 0.5f), 0.02, 0.1)),
     THUD(event(0.6, 0.70f, 60), hit(52, 70, 700, 0.8f, 0.12));
 
@@ -319,7 +367,7 @@ public enum Sound {
     final float level;
     /** Up to where it is as loud as that, and where it can no longer be heard, in blocks. */
     final float near;
-    final float far;
+    public final float far;
     /** Seconds it takes to come and to go. */
     final float fade;
     /** Seconds its placeholder lasts, and how that is made. */

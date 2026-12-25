@@ -38,6 +38,8 @@ import com.example.abyss.world.gen.island.TownPlan;
 import com.example.abyss.world.voxel.VoxelType;
 import com.example.abyss.world.power.Powers;
 import com.example.abyss.world.voxel.VoxelData;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
@@ -115,6 +117,17 @@ class TownTest {
         play.arrive(folk, SEED);
         town = play.town;
         town.standing().settle();
+    }
+
+    /** Nobody looks for what lies about there any more. */
+    @AfterEach
+    void leave() {
+        play.finds.close();
+    }
+
+    @AfterAll
+    void sleep() {
+        life.close();
     }
 
     /** Who is too far off to be drawn isn't worked out for every picture; whoever has come near is there all the same, as if everybody were looked for each time. */
@@ -215,12 +228,24 @@ class TownTest {
             double x = p.x() + Math.cos(k * Math.PI / 8) * off;
             double z = p.z() + Math.sin(k * Math.PI / 8) * off;
             double y = p.y();
-            if (!Body.overlapsSolid(world, x - 0.3, y + 0.05, z - 0.3, x + 0.3, y + 1.8, z + 0.3) && Body.overlapsSolid(world, x - 0.3, y - 0.6, z - 0.3, x + 0.3, y, z + 0.3)) {
+            if (!Body.overlapsSolid(world, x - 0.3, y + 0.05, z - 0.3, x + 0.3, y + 1.8, z + 0.3) && Body.overlapsSolid(world, x - 0.3, y - 0.6, z - 0.3, x + 0.3, y, z + 0.3) && !walled(x, y + 1.1, z, p)) {
                 go(x, y + 0.02, z, p.x(), p.z());
                 return;
             }
         }
         go(p.x() + off, p.y(), p.z(), p.x(), p.z());
+    }
+
+    /** Whether there is a wall between there and somebody. */
+    private boolean walled(double x, double y, double z, Person p) {
+        for (double t = 0; t < 1; t += 0.1) {
+            double qx = x + (p.x() - x) * t;
+            double qz = z + (p.z() - z) * t;
+            if (Body.overlapsSolid(world, qx - 0.05, y - 0.05, qz - 0.05, qx + 0.05, y + 0.05, qz + 0.05)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void lookAt(Person p) {

@@ -78,6 +78,44 @@ public interface Quarry {
         return 0;
     }
 
+    /**
+     * Something has hold of them, or sweeps them along: they go as fast as it does.
+     *
+     * @param firm how much of what they do themselves it leaves them no choice in: 1 for all
+     */
+    default void hauled(float vx, float vy, float vz, float firm) {
+    }
+
+    /** How far they are wound in silk: 0 for not at all, from 0.8 on they can't move their arms, and at 1 nothing. */
+    default float swathed() {
+        return 0;
+    }
+
+    /** More silk goes round them, by so much. */
+    default void swathe(float by) {
+    }
+
+    /** How far they lie, bound hand and foot, in the net that has hold of them, 0 to 1; which way their feet are then, in radians, and how high the middle of them is over where they would stand. */
+    default float laid() {
+        return 0;
+    }
+
+    default double along() {
+        return yaw();
+    }
+
+    double LIES = 0.62;
+
+    /** How hard they twist and pull to get loose of what holds them: 0 for not at all, 1 for all they have. */
+    default float struggles() {
+        return 0;
+    }
+
+    /** Whether they hold something in their hand that burns with an open flame. */
+    default boolean flame() {
+        return false;
+    }
+
     /** The light they hold in their hand is taken from them: what it is, or null if there is none. */
     com.example.abyss.item.Item snuffed();
 
@@ -86,6 +124,11 @@ public interface Quarry {
 
     /** They have one before them; or see it do what it does. */
     void meets(Creature c, boolean does);
+
+    /** Whether whatever looks at them sees one of its own. */
+    default boolean disguised() {
+        return false;
+    }
 
     /** Something is said, as they would say it to themselves. */
     void notes(String words);

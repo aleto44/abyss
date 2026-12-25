@@ -54,6 +54,11 @@ public final class Riding {
         return piece != null;
     }
 
+    /** What it stands on, or null. */
+    public Object piece() {
+        return piece;
+    }
+
     /** The upward speed of the ground under the body: 0 off moving ground. */
     public float groundVy() {
         return groundVy;

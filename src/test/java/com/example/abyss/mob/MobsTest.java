@@ -380,16 +380,17 @@ class MobsTest {
     }
 
     @Test
-    void thunderThrowsWhatIsBeforeItAndNotWhatIsBehind() {
+    void whatIsFlungFliesAndIsNotHurtByThat() {
         Arena a = arena(FOREST);
         a.one.there = false;
         put(a, "CAT", 5, 0);
         put(a, "CAT", -5, 0);
         a.run(1);
-        a.pit.thunder(0, a.floor + 1.6, 0, 1, 0, 0);
+        a.pit.around(a.seen(0).x(), a.floor + 0.5, a.seen(0).z(), 1).forEach(w -> w.flings(12, 3, 0, 1)); // as a Bottle of Breath does
         a.run(1.5);
         assertTrue(a.seen(0).x() > 8, a.seen(0).toString());
-        assertTrue(a.seen(0).hurt() > 0);
+        assertTrue(a.seen(1).x() > -8, "the other one is left alone");
+        assertEquals(0, a.seen(0).hurt());
         assertEquals(0, a.seen(1).hurt());
     }
 

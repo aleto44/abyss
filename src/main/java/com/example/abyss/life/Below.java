@@ -36,6 +36,8 @@ public final class Below {
 
     /** Works out what is near on a thread of its own. */
     public final Nearby near;
+    /** What hangs in the doors that lead somewhere else. */
+    public final Curtains curtains = new Curtains();
     private final Bones bones = new Bones();
     private final Actor actor = new Actor();
     private final Mover.Pose pose = new Mover.Pose();
@@ -58,17 +60,19 @@ public final class Below {
 
     /** What moves and can be stood on or is in the way, together with some other moving ground. */
     public MovingGround ground(MovingGround other) {
-        return new Decks.Both(other, new Decks(movers, new Clock()));
+        return new Decks.Both(other, new Decks(movers, new Clock(), 1));
     }
 
     /** They are here now, this fast, in blocks a second: what is near is looked up as they go. */
     public void at(double x, double y, double z, double speed) {
         near.at(x, y, z, speed);
+        curtains.at(x, y, z);
         List<Place> now = near.all();
         if (now == all) {
             return;
         }
         all = now;
+        curtains.of(now);
         works.keySet().retainAll(now);
         List<Mover> moving = new ArrayList<>();
         for (Place p : now) {
@@ -102,6 +106,7 @@ public final class Below {
 
     /** Says which flames burn near by in what is kept. */
     public void lights(Lights to) {
+        curtains.lights(to);
         for (Place p : all) {
             for (Place.Lit l : p.lit) {
                 float strong = (float) Math.min(1, l.far() / 24); // a small flame in a small room
@@ -129,6 +134,7 @@ public final class Below {
                 models.add(instance(m));
             }
         }
+        curtains.frame(world, camera, models, time);
         if (!bones.ready()) {
             return;
         }
@@ -218,7 +224,7 @@ public final class Below {
                 case WIND_DOOR -> out.add(new Disc(m));
                 case TIDE_HAMMER -> out.add(new Hammer(m));
                 case BELL -> out.add(new Bell(m, !tide));
-                case PULL -> {
+                case PULL, HIDE, DEEP -> {
                 }
             }
         }

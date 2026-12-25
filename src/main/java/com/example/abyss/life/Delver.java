@@ -42,7 +42,7 @@ final class Delver {
     private static final int SOLE = 0x19130f, CANVAS = 0x7d6e50, PACKDARK = 0x5e523a, BEDROLL = 0x9b5b3b, GLOVE = 0x4a3426, GLASS = 0xa9e7ee, FADED = 0x8c8474,
             EMBER = glow(0xfff0b8, 1), VEIN = glow(0xff7a22, 0.8f), CHAR = 0x2b1a14, GILL = glow(0x46e6cf, 0.45f), STEAM = glow(0xf4fff8, 0.8f), SHELL = 0x8d9088, RIDGE = 0xc9c3b1,
             SUCKER = 0xd98d8f, BARK = 0x6a4a2f, BARKDARK = 0x4b3320, ROOT = 0xdcd1b6, MOSS = 0x6f8f3d, LEAF = 0x8fb24a, BONE = 0xeadfc8, SAC = glow(0xdccaf2, 0.2f), SACVEIN = 0x9f78c9,
-            MEMBRANE = 0xf0b39a, MEMBVEIN = 0xc8806a, FIN = 0x2f7480, VOID = 0x1d1836, STAR = glow(0xe6e0ff, 0.9f), OLDHOOD = 0x7a6470, MIST = 0xcdd8de, RAIN = 0x7fb6d8, EYEGLOW = glow(0xffe9a8, 1),
+            MEMBRANE = 0xf0b39a, MEMBVEIN = 0xc8806a, FIN = 0x2f7480, VOID = 0x1d1836, STAR = glow(0xe6e0ff, 0.9f), OLDHOOD = 0x7a6470, MIST = 0xcdd8de, EYEGLOW = glow(0xffe9a8, 1),
             HELM = 0x7d7a68, HELMSEAM = 0x5a594d, HELMTRIM = 0xa98b4c, HELMDARK = 0x25241f, HOSE = 0x2e2a27, HELMGLOW = glow(0xc9f5cf, 0.7f);
 
     private static final int[] ALL = {HIPS, WAIST, NECK, SHOULDER_L, ELBOW_L, SHOULDER_R, ELBOW_R, HIP_L, KNEE_L, HIP_R, KNEE_R, SKIRT, PACK, CALF_L, CALF_R, FOOT_L, FOOT_R};
@@ -129,7 +129,7 @@ final class Delver {
             }
         }
         for (int s = -1; upper && s <= 1; s += 2) {
-            q.on(s > 0 ? 0 : 1).put(rod(s * 6.8f, 43, 0, s * 5, 52, -0.4f, 2.3f), l.outfit.body == Kind.GREATCOAT || l.outfit.body == Kind.ROBE ? Clothes.sleeve(l.outfit.body) : d.coat);
+            q.on(s > 0 ? 0 : 1).put(rod(s * 6.8f, 43, 0, s * 5, 52, -0.4f, 2.3f), l.outfit.body == Kind.GREATCOAT || l.outfit.body == Kind.ROBE || l.outfit.body == Kind.OTHERS_COAT ? Clothes.sleeve(l.outfit.body) : d.coat);
         }
         return q.finish(Look.CUBE);
     }
@@ -348,7 +348,7 @@ final class Delver {
         return f.where((x, y, z) -> g.at(x, y, z) <= how);
     }
 
-    private static float len(float x, float y, float z) {
+    static float len(float x, float y, float z) {
         return (float) Math.sqrt(x * x + y * y + z * z);
     }
 
@@ -373,18 +373,11 @@ final class Delver {
     private void grown() {
         float ember = o.grown(Kind.EMBER_HEART);
         float sacs = o.grown(Kind.FLOATER_SACS);
-        float glide = o.grown(Kind.GLIDER_MEMBRANE);
         float grip = o.grown(Kind.LIMPET_GRIP);
         float wood = o.grown(Kind.HEARTWOOD);
         float gills = o.grown(Kind.BRINE_GILLS);
         if (wood > 0) {
             wood(wood);
-        }
-        if (grip > 0) {
-            grip(grip);
-        }
-        if (glide > 0) {
-            glide(glide);
         }
         if (sacs > 0) {
             sacs(sacs);
@@ -396,9 +389,6 @@ final class Delver {
             ember(ember);
         }
         // What grows where two meet.
-        if (joined(sacs, glide) > 0) {
-            sails(joined(sacs, glide));
-        }
         if (joined(ember, wood) > 0) {
             smoulder(joined(ember, wood));
         }
@@ -420,6 +410,8 @@ final class Delver {
         if (o.grown(Kind.MENDING_HANDS) > 0) {
             mending(o.grown(Kind.MENDING_HANDS));
         }
+        Growths.over(q, o, coat, scarf, near);
+        Pairs.over(q, o, coat, scarf, near);
         if (o.grown(Kind.SWARM) > 0) {
             swarm(o.grown(Kind.SWARM));
         }
@@ -496,77 +488,6 @@ final class Delver {
         }
     }
 
-    /** Skin from wrist to hip on spars, on the forearm and the upper arm each its part. */
-    private void glide(float g) {
-        for (int k = -1; k <= 1; k += 2) {
-            int s = k;
-            q.on(s > 0 ? ELBOW_L : ELBOW_R);
-            q.fill(upTo(rod(s * 8.6f, 34, 0.4f, s * 15.5f, 31, -0.5f, 0.65f, 0.3f), g, (x, y, z) -> Math.max(0, Math.abs(x) - 8.6f) / 7.5f * 0.85f), BONE);
-            q.fill(upTo(rod(s * 9.2f, 25.6f, 1.6f, s * 15, 22.5f, 0.5f, 0.6f, 0.3f), g, (x, y, z) -> Math.max(0, Math.abs(x) - 9.2f) / 6.5f * 0.85f), BONE);
-            q.fill(upTo(wing(s, false, true), g, (x, y, z) -> Math.max(0, Math.abs(x) - 7.2f) / 8.6f + noise(x * 0.4f, y * 0.4f, 1) * 0.08f), MEMBRANE);
-            q.paint(wing(s, false, true).where((x, y, z) -> Math.abs(Math.atan2(y - 29, Math.abs(x) - 8.6f) * 5 / Math.PI % 1) < 0.14), MEMBVEIN);
-            q.on(s > 0 ? SHOULDER_L : SHOULDER_R).fill(upTo(wing(s, false, false), g, (x, y, z) -> 0.2f), MEMBRANE);
-        }
-    }
-
-    private static final float[][] WING = {{6.8f, 43}, {8.6f, 34}, {15.5f, 31}, {15, 22.5f}, {9.2f, 25.6f}, {6, 28}};
-    private static final float[][] SAIL = {{6, 28}, {9.2f, 25.6f}, {15, 22.5f}, {12.5f, 13}, {5.6f, 17}};
-
-    private static Form wing(int s, boolean sail, boolean lower) {
-        float[][] pts = sail ? SAIL : WING;
-        return field(s > 0 ? 5 : -17, 12, -1, s > 0 ? 17 : -5, 44, 1, (x, y, z) -> {
-            if (Math.abs(z - 0.3f) >= 0.6f || !sail && lower != y < 34.5f) {
-                return false;
-            }
-            float ax = Math.abs(x);
-            boolean in = false;
-            for (int i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-                if (pts[i][1] > y != pts[j][1] > y && ax < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) {
-                    in = !in;
-                }
-            }
-            return in;
-        });
-    }
-
-    private void sails(float g) {
-        for (int s = -1; s <= 1; s += 2) {
-            q.on(s > 0 ? ELBOW_L : ELBOW_R).paint(wing(s, false, true), SAC);
-            q.on(SKIRT).fill(upTo(wing(s, true, false), g, (x, y, z) -> 0.45f + Math.max(0, Math.abs(x) - 6) / 9 * 0.5f), SAC);
-            q.paint(wing(s, true, false).where((x, y, z) -> Math.floorMod((int) Math.floor(y), 4) == 0), SACVEIN);
-        }
-    }
-
-    private void grip(float g) {
-        for (int k = -1; k <= 1; k += 2) {
-            int s = k;
-            q.on(s > 0 ? ELBOW_L : ELBOW_R);
-            for (int i = 0; i < 4 && i * 0.2f <= g; i++) {
-                float t = 0.12f + i * 0.23f;
-                float px = s * (8.6f + 0.6f * t);
-                float py = 34 - 8.4f * t;
-                float pz = 0.4f + 1.2f * t;
-                q.put(egg(px + s * 1.1f, py, pz - 0.3f, 1.7f, 2.1f, 2.2f).where((x, y, z) -> s * (x - px) > -0.2f),
-                        (x, y, z) -> Math.floorMod((int) Math.floor(y * 1.4f), 3) == 0 ? RIDGE : SHELL);
-            }
-            int i = 0;
-            for (float dy = -1.3f; dy < 1.4f; dy += 1.3f) {
-                for (float dz = -0.8f; dz < 1; dz += 1.6f) {
-                    if (0.1f + i++ * 0.07f <= g) {
-                        q.fill(ball(s * 8, 23.4f + dy, 2 + dz, 0.7f), SUCKER);
-                    }
-                }
-            }
-            if (g > 0.5f) {
-                q.fill(ball(s * 9.4f, 21.1f, 2.2f, 0.85f), SUCKER);
-            }
-            if (g > 0.62f) {
-                q.on(s > 0 ? KNEE_L : KNEE_R).put(egg(s * 3.5f, 15.5f, 2.7f, 2.2f, 2.6f, 1.5f).where((x, y, z) -> z > 2.2f),
-                        (x, y, z) -> Math.floorMod((int) Math.floor(y * 1.4f), 3) == 0 ? RIDGE : SHELL);
-            }
-        }
-    }
-
     private void wood(float g) {
         Where root = lines(0.3f, 0.06f, 0.3f, 0.55f);
         everywhere((x, y, z) -> Math.min(len(x - 7, y - 44, z), len(x + 7, y - 44, z)) / 36 + 0.12f + noise(x * 0.2f, y * 0.2f, z * 0.2f) * 0.1f <= g && root.at(x, y, z), ROOT);
@@ -578,10 +499,11 @@ final class Delver {
             q.on(s > 0 ? SHOULDER_L : SHOULDER_R).put(upTo(egg(cx, 44, 0, 3.4f, 2.8f, 3.5f), g, from), bark);
             q.on(WAIST);
             if (g > 0.8f) {
-                q.put(rod(s * 7.6f, 46, -0.5f, s * 9.6f, 51.5f, -1.5f, 0.6f, 0.3f), BARK);
+                q.put(rod(s * 7.6f, 45.6f, -0.8f, s * 9.3f, 49.2f, -1.6f, 0.8f, 0.62f), BARK); // a twig on the shoulder, clear of the head
             }
             if (g > 0.88f) {
-                q.fill(egg(s * 9.9f, 52.2f, -1.6f, 1.6f, 1, 1.6f), LEAF);
+                q.fill(egg(s * 10.1f, 49.9f, -1.6f, 1.6f, 0.9f, 1.3f), LEAF);
+                q.fill(egg(s * 8.6f, 48.4f, -2.7f, 1.1f, 0.8f, 1.3f), LEAF);
             }
             q.on(NECK);
             if (g > 0.9f) {
@@ -679,23 +601,13 @@ final class Delver {
                 q.on(c[2] < -5 ? PACK : WAIST).fill(ball(c[0], c[1], c[2], c[3] + 0.4f).where((x, y, z) -> len(x - c[0], y - c[1], z - c[2]) < (c[3] - 0.6f + noise(x * 0.7f, y * 0.7f, z * 0.7f) * 1.3f) * how), MIST);
             }
         }
-        if (g > 0.55f) {
-            // It holds off under a roof, over a table.
-            q.on(PACK).fill(field(-13, 20, -13, 13, 43, 8, (x, y, z) -> {
-                int cx = Math.round(x * 1.5f);
-                int cy = Math.round(y * 1.5f);
-                int cz = Math.round(z * 1.5f);
-                return Math.hypot(x / 12, (z + 2) / 10) < 1 && Math.hypot(x / 9, (z + 2) / 7) > 1 && 0.55f + (43 - y) / 27 * 0.4f <= g && hash(cx, 3, cz) < 0.07f
-                        && Math.floorMod(cy + (int) (hash(cx, 5, cz) * 30), 15) < 3;
-            }), RAIN);
-        }
     }
 
     /** So far two of them have to have grown in for it to show that they grow into each other. */
     private static final float JOINS = 0.35f;
 
     /** How far two that have an affinity have grown together, 0 to 1. It only shows; it does nothing. */
-    private static float joined(float a, float b) {
+    static float joined(float a, float b) {
         return a > JOINS && b > JOINS ? Math.min(a, b) : 0;
     }
 

@@ -230,6 +230,9 @@ final class WorldShaders {
             const int LAVA = %d;
             const int CORE = %d;
             const int DIRT = %d;
+            const int FUNGUS = %d;
+            const int STEM = %d;
+            const int CAP = %d;
             const int CLOUD = %d;
             const float TEXELS = %d.0;
             // Sunlight on terrain, of the sun's colour: past white on faces turned to it, which the
@@ -252,7 +255,7 @@ final class WorldShaders {
             // The light of the sky at this hour, against that of the afternoon the colours were made for; and how much night it is.
             uniform vec3 u_daylight;
             uniform float u_night;
-            // A dark that gives off dark: where, and how far; and how little is seen out of it.
+            // A lantern that gives off dark: where, and how far it goes.
             uniform vec4 u_dark;
             uniform vec3 u_groundAmbient;
             uniform float u_shaftRadius[SHAFT_TABLE];
@@ -274,7 +277,7 @@ final class WorldShaders {
             const vec3 ISLES_FROM = vec3(%d.0, %d.0, %d.0);
             const vec3 ISLES_SIZE = vec3(%d.0, %d.0, %d.0);
 
-            """ + WATER_HAZE + LampTextures.GLSL + """
+            """ + WATER_HAZE + LampTextures.GLSL + "#ifdef PEEL\n" + GlassRock.GLSL + "#endif\n" + """
             float hash2(vec2 p) {
                 p = fract(p * vec2(0.1031, 0.1030));
                 p += dot(p, p.yx + 33.33);
@@ -344,6 +347,13 @@ final class WorldShaders {
                         * smoothstep(260.0, 320.0, length(world.xz));
             }
 
+            // How far a point is in the dark of a Dark Lantern: 1 well inside, 0 outside. Its edge is ragged, a texel at a time.
+            float inDark(vec3 world) {
+                vec3 at = floor(world * 8.0);
+                float far = distance(at / 8.0, u_dark.xyz) + 0.35 * sin(dot(at, vec3(1.7, 2.3, 1.1)));
+                return u_dark.w > 0.0 ? 1.0 - smoothstep(0.80 * u_dark.w, u_dark.w, far) : 0.0;
+            }
+
             // The light on a point: the sun near the surface, the shaft's light below, the deck's
             // under the Cloud Floor. shadow holds how much of each one's key light gets there
             // (x sun, y shaft, z deck).
@@ -363,10 +373,13 @@ final class WorldShaders {
                 }
                 light *= u_light;
                 light += lampLight(world, n) * mix(0.5, 1.0, ao) * (1.0 - 0.8 * min(1.0, light.g));
+            #ifdef PEEL
+                light = max(light, glassLight(world, n) * mix(0.5, 1.0, ao));
+            #endif
                 if (u_dark.w > 0.0) {
-                    // Its edge is ragged, a texel at a time.
-                    float far = distance(floor(world * 8.0) / 8.0, u_dark.xyz) + 0.35 * sin(dot(floor(world * 8.0), vec3(1.7, 2.3, 1.1)));
-                    light *= mix(0.025, 1.0, smoothstep(0.62 * u_dark.w, u_dark.w, far));
+                    // In it there is dusk, however bright or dark it is outside: a little of what light there was, and a dim blue of its own.
+                    vec3 dusk = 0.10 * light + vec3(0.165, 0.200, 0.265) * (0.60 + 0.40 * n.y) * mix(0.45, 1.0, ao);
+                    light = mix(light, dusk, inDark(world));
                 }
                 return light;
             }
@@ -454,6 +467,7 @@ final class WorldShaders {
                     Float.toString(ShaftLight.FADE_BASE), Float.toString(ShaftLight.FADE_SLOPE),
                     VoxelType.WATER.ordinal(), VoxelType.FALLING_WATER.ordinal(),
                     VoxelType.LAMP.ordinal(), VoxelType.GLASS.ordinal(), VoxelType.LAVA.ordinal(), VoxelType.CORE.ordinal(), VoxelType.DIRT.ordinal(),
+                    VoxelType.FUNGUS.ordinal(), VoxelType.STEM.ordinal(), VoxelType.CAP.ordinal(),
                     VoxelType.CLOUD.ordinal(), TEXELS,
                     ShadowMap.CASCADES, ShadowMap.SIZE,
                     IslandShade.FROM, IslandShade.BOTTOM, IslandShade.FROM,
@@ -717,6 +731,11 @@ final class WorldShaders {
                     discard;
                 }
             #endif
+            #ifdef PEEL
+                if (!behindGlass(v_rel)) {
+                    discard;
+                }
+            #endif
                 // See-through blocks are drawn without culling, for water seen from below. The far
                 // sides of solid ones (vines) would cover their near sides, lit as facing away: dark from
                 // one side of the world, bright from the other. Blended away, not discarded: a
@@ -838,6 +857,10 @@ final class WorldShaders {
                     float burns = v_material == LAMP && u_model == 0 ? lampBurns(world - n * 0.03) : 1.0;
                     // Sooty glass with a wick in it.
                     color = mix(vec3(0.42, 0.36, 0.28) * grain * light, glows, burns);
+                }
+                if (world.y < -5000.0 && (v_material == FUNGUS || v_material == STEM || v_material == CAP)) {
+                    // Foxfire: what grows on dead wood has a light of its own, too faint to be seen by day. False shelves have none.
+                    color += vec3(0.10, 0.34, 0.24) * u_night * u_night * (0.45 + 0.75 * grain) * (v_material == CAP ? 1.6 : 0.62);
                 }
                 // Only a top face seen from above: behind a side face, or the surface seen from below,
                 // is often open air, not water.

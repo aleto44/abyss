@@ -129,7 +129,7 @@ public final class Leavings {
             case COIL, NET, HIDE, GREATCOAT, MANTLE, CHEESE -> 0.55;
             case CANDLE, POWDER, ARROW, BOW, CREST -> 0.4;
             case STAFF, SPEAR, PADDLE, ROD -> 0.25;
-            case BOTTLE, FIND, COINS -> 0;
+            case BOTTLE, FIND, WARM_SPOON, DOWNHILL_MARBLE, WET_MATCH, LOYAL_COIN, DRY_SOCK, FRIENDS_WHISTLE, COINS -> 0;
             default -> 0.1;
         };
     }
@@ -210,7 +210,7 @@ public final class Leavings {
                 bag.put(Item.coins(3 + d.below(20)));
             }
         } else if (by == Maker.ELDER && d.chance(0.2 + 0.3 * depth)) {
-            bag.put(new Item(FIND));
+            bag.put(new Item(Kind.trinket(d.below(64))));
         }
         return bag;
     }
@@ -263,7 +263,7 @@ public final class Leavings {
             Kind k = pick(d, there(of, p.layer)).kind();
             return lasted(d, k, p.story, false) ? k : null;
         }
-        return l.role() == Place.Role.PRIZE && d.chance(prize(depth) * party.more) ? artifact(d.fork(2), depth) : l.role() == Place.Role.TOOL && by == Maker.ELDER ? null : FIND;
+        return l.role() == Place.Role.PRIZE && d.chance(prize(depth) * party.more) ? artifact(d.fork(2), depth) : l.role() == Place.Role.TOOL && by == Maker.ELDER ? null : Kind.trinket(d.below(64));
     }
 
     /** Whose the things in a house below are, as people say it. */
@@ -327,8 +327,8 @@ public final class Leavings {
     private static void finds(Bag bag, Dice d, double about) {
         int n = (int) (about * d.between(0.3, 1.7) + d.unit());
         while (n > 0) {
-            int some = Math.min(n, FIND.stack);
-            bag.add(new Item(FIND, some, Item.NOBODY));
+            int some = Math.min(n, 1 + d.below(2));
+            bag.add(new Item(Kind.trinket(d.below(64)), some, Item.NOBODY));
             n -= some;
         }
     }

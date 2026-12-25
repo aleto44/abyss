@@ -87,12 +87,13 @@ final class Chill {
     private void soaks(Player p, float blows, float warmth, float ember, float dt) {
         float to = Math.min(1, p.submerged * 1.4f);
         float in = 2;
-        if (to < 1 && (falls(p, 0.3) || falls(p, 1.2) || falls(p, 1.7))) {
+        boolean over = play.arts.handy.covered(); // an umbrella keeps off what comes from above
+        if (to < 1 && !over && (falls(p, 0.3) || falls(p, 1.2) || falls(p, 1.7))) {
             to = 1;
             in = 1.5f;
-        } else if (to == 0 && play.mist.on) {
-            to = 0.6f;
-            in = 12; // it rains on them
+        } else if (to < 1 && play.grown.rains() && !over) {
+            to = 1;
+            in = 4; // it rains on them
         } else if (to == 0 && fog > 0.3f) {
             to = Numbers.FOG_WETS * fog;
             in = Numbers.FOG_SOAKS;
@@ -162,7 +163,7 @@ final class Chill {
     }
 
     private float fires(double x, double y, double z) {
-        float most = play.own.hand != null && play.own.hand.kind() == Kind.TORCH ? Numbers.TORCH_WARMS : 0;
+        float most = play.own.hand != null && play.own.hand.kind() == Kind.TORCH || play.own.held(Kind.TORCH) != null ? Numbers.TORCH_WARMS : 0;
         for (Loose l : play.lying.all()) {
             if (l.item.kind() == Kind.TORCH || play.burns(l)) {
                 most = Math.max(most, (float) (0.8 * near(x, y, z, l.x, l.y + 0.4, l.z, TORCH)));
@@ -208,6 +209,16 @@ final class Chill {
         return 1 - Numbers.COLD_SLOWS * stiff();
     }
 
+    /** The same for what they do with their hands: something warm in them is enough for those. */
+    float hands() {
+        return play.arts.handy.warmHands() ? 1 : slows();
+    }
+
+    /** How much of the wind gets to where they are, 0 to 1. */
+    float open() {
+        return open;
+    }
+
     /** How stiff they are, 0 to 1. */
     float stiff() {
         return Math.clamp((cold - 0.25f) / 0.7f, 0, 1);
@@ -215,7 +226,7 @@ final class Chill {
 
     /** How much they tremble, 0 to 1. */
     float shakes() {
-        return Math.clamp((cold - Numbers.SHAKES) / 0.45f, 0, 1);
+        return play.arts.handy.warmHands() ? 0 : Math.clamp((cold - Numbers.SHAKES) / 0.45f, 0, 1);
     }
 
     /** How much breath shows, 0 to 1. */

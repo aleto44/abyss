@@ -68,7 +68,7 @@ final class Packwearer extends Mob {
         if (pit.robbed(home)) {
             return;
         }
-        Kind[] common = {Kind.TORCH, Kind.DRESSING, Kind.PEG, Kind.CANDLE, Kind.FLARE, Kind.GLOWCAP, Kind.BREAD, Kind.COIL, Kind.HAMMER, Kind.KNIFE, Kind.FIND};
+        Kind[] common = {Kind.TORCH, Kind.DRESSING, Kind.PEG, Kind.CANDLE, Kind.FLARE, Kind.GLOWCAP, Kind.BREAD, Kind.COIL, Kind.HAMMER, Kind.KNIFE, Kind.WARM_SPOON, Kind.LOYAL_COIN, Kind.DRY_SOCK};
         int n = 2 + (int) (home.dice(6) * 3);
         for (int i = 0; i < n; i++) {
             Kind k = common[(int) (home.dice(50 + i) * common.length)];
@@ -195,6 +195,14 @@ final class Packwearer extends Mob {
         pit.sound(Sound.CRAB_CLATTER, this, 1, 1);
         if (q != null) {
             q.meets(Creature.PACKWEARER, true);
+        }
+    }
+
+    /** It trusts in looking like a pack, until that is no use. */
+    @Override
+    void startled(Mob by) {
+        if (does == Does.SHUT && Math.hypot(by.x - x, by.z - z) < 5) {
+            rises(null);
         }
     }
 

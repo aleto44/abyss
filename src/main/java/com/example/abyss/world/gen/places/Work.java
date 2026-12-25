@@ -53,6 +53,8 @@ final class Work {
     Refuge main;
     /** Nobody walks there: it is got to on a rope, or from the air. */
     boolean climbed;
+    /** Nobody walks there either, for there is rock all round it: one is taken there from somewhere else ({@link Elsewhere}). */
+    boolean sealed;
     /** What its layer does to it, beyond the usual ({@link Reclaim}): 0 for nothing. */
     double reclaim = 1;
     /** The hollow that was cut out for it; null in a cave that was there, and in the open. */

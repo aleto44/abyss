@@ -98,14 +98,14 @@ public final class BalanceData {
         for (Rarity r : Rarity.values()) {
             for (Kind k : Kind.values()) {
                 if (k.artifact() && k.rarity == r) {
-                    worth.add(Integer.toString(Numbers.worth(k)));
+                    worth.add(Integer.toString(Numbers.leaderPays(new Item(k), false)));
                     one = k;
                     break;
                 }
             }
         }
         Item dear = new Item(one);
-        double whole = Numbers.worth(one);
+        double whole = Numbers.leaderPays(dear, false);
         return """
                 {
                   "layers": [
@@ -177,7 +177,7 @@ public final class BalanceData {
             Kind k = i.kind();
             if (k.artifact()) {
                 artifacts += i.count();
-            } else if (k == Kind.FIND) {
+            } else if (k.small()) {
                 finds += i.count();
             } else if (k == Kind.COINS) {
                 coins += i.count();

@@ -74,13 +74,11 @@ public final class Play {
     private static final double FUSE = 4;
     private static final float KEG_BLAST = 5.2f;
     /** How long poured water stands, and how high at most. */
-    private static final double COLUMN_LASTS = 45;
     private static final int COLUMN_TALL = 48;
-    private static final double COLUMN_WIDE = 1.35;
+    static final double COLUMN_WIDE = 1.35;
     /** How far a rope gets down in a tick, in blocks. */
     private static final int ROPE_FALLS = 3;
     private static final double ROPE_REACH = 0.8;
-    static final float LANTERN_SEES = 48;
     /** Whose blood is in a relic; there is one player so far. */
     static final String ME = "delver";
     /** How wide a portable relic is, from its middle, and how far before it they are made again. */
@@ -152,6 +150,9 @@ public final class Play {
     public final Blade blade = new Blade(this);
     /** What they shoot and throw. */
     public final Aiming aiming = new Aiming(this);
+    /** What they do with artifacts, and what goes on because of it. */
+    public final Arts arts;
+    public final Grown grown = new Grown(this);
     /** The left button has done its work: it has to be let go of before it does anything else. */
     private boolean spent;
     /** How long an augment has been held to the chest. */
@@ -162,6 +163,7 @@ public final class Play {
     final Charge quiet = new Charge(60, 90);
     /** Their lights, and how they sleep. */
     final Glow glow = new Glow(this);
+    final EarlyMap map = new EarlyMap(this);
     final Sleep sleep = new Sleep(this);
     /** What is heard of their things. */
     private final Handling handling = new Handling(this);
@@ -180,6 +182,8 @@ public final class Play {
     Town town;
     /** What people left below, and they with it; null until it is known what there is. */
     Ruins ruins;
+    /** The doors down there that lead somewhere else, and they through them; null as long. */
+    public Doorways ways;
     /** They, as what lives below meets them; null until there is anything. */
     Prey prey;
     /** Whether what is on the pointer is turned a quarter round, to go into the bag so. */
@@ -213,12 +217,14 @@ public final class Play {
         this.party = party;
         this.world = world;
         this.player = player;
+        arts = new Arts(this); // it takes the player as they are
         this.air = air;
         this.powers = powers;
         finds = new Finds(seed, party);
         fate = new Fate(seed);
         opening = new Opening(this);
         player.gifts.climbs = this::climbs;
+        player.gifts.grips = (x, y, z, out) -> prey != null && prey.pit.grip(x, y, z, out);
         Ledger.begin(master, false);
         own.bag.put(Item.coins(Numbers.FIRST_COINS));
         own.bag.put(new Item(Kind.LAMP));
@@ -248,6 +254,7 @@ public final class Play {
             }
         });
         homes = new Homes(world, works);
+        arts.begins();
         overgrowth = new Overgrowth(works, c -> homes.at(Cubes.x(c), Cubes.y(c), Cubes.z(c)));
     }
 
@@ -263,6 +270,7 @@ public final class Play {
     /** The people of the town are there. */
     public void arrive(Folk folk, long seed) {
         town = new Town(this, folk, seed);
+        arts.meets(folk);
         folk.strews(blade.strewn);
         folk.gates(new Gates(works, overgrowth, (s, x, y, z, loud) -> heard(s, x, y, z, loud, 1)));
     }
@@ -274,13 +282,23 @@ public final class Play {
     /** From now on what is in the shelters and abandoned places below can be opened and taken. */
     public void below(Below below) {
         ruins = new Ruins(this, below);
-        finds.also(ruins::lying);
+        finds.also(this::lying);
         powers.keepOff(below.near::keeps);
+        ways = new Doorways(this, below);
+        powers.keepOff((x, y, z) -> com.example.abyss.world.gen.places.Elsewhere.in(x));
     }
 
     /** From now on creatures live down there, and meet them. */
     public void meets(Pit pit) {
         prey = new Prey(this, pit);
+        arts.meets(pit);
+        finds.also(this::lying);
+    }
+
+    /** What lies about that wasn't scattered: in what people have left down there, and where creatures live. */
+    private List<Finds.Find> lying() {
+        List<Finds.Find> left = ruins == null ? List.of() : ruins.lying();
+        return prey == null ? left : prey.pit.lying(player.x, player.y, player.z, left);
     }
 
     /** What lives below; null before {@link #meets}. */
@@ -514,6 +532,20 @@ public final class Play {
         fallen.clear();
     }
 
+    /** How far over they throw themselves against what holds them, -1 to their left to 1. */
+    public float twists() {
+        return prey == null ? 0 : prey.sway();
+    }
+
+    /** How far they lie, bound in silk, 0 to 1; and how far their eyes are then from where they would be. */
+    public float laid() {
+        return prey == null ? 0 : prey.laid();
+    }
+
+    public void laidEyes(double[] out) {
+        prey.eyes(out);
+    }
+
     /** How much the view sways with a broken head, 0 to 1. */
     public float sways() {
         return body.sways();
@@ -596,7 +628,7 @@ public final class Play {
 
     /** They hold the key of what has grown into them; call it for as long as they do. */
     public void holds() {
-        mender.hold();
+        grown.holds();
     }
 
     /** How dull everything sounds to them, 0 to 1. */
@@ -656,14 +688,14 @@ public final class Play {
 
     /** They cover their light, or open it again. */
     public void cover() {
-        if (!down()) {
+        if (!down() && !arts.covers()) {
             glow.cover();
         }
     }
 
     /** Whether nothing outside can make them out: they stand in a dark of their own. */
     public boolean hidden() {
-        return glow.hidden() || mist.on;
+        return glow.hidden() || mist.on || grown.slipped();
     }
 
     /** Frightens whatever lives near a place. */
@@ -685,11 +717,6 @@ public final class Play {
     /** Whether they have the quiet out of its jar. */
     public boolean still() {
         return quiet.on;
-    }
-
-    /** Whether what goes off there now is swallowed: then nobody hears it. */
-    public boolean swallows(double x, double y, double z) {
-        return prey != null && prey.swallows(x, y, z);
     }
 
     /** Told of what they do that is heard. */
@@ -738,7 +765,7 @@ public final class Play {
 
     /** From how far off their light gives them away. */
     public float glare() {
-        return glow.glare();
+        return Math.max(glow.glare(), arts.handy.glare());
     }
 
     /** The dark they carry about, for the picture: where its middle is, and how far it goes; nothing for 0. */
@@ -747,6 +774,31 @@ public final class Play {
         out[1] = (float) player.lerpY(alpha) + 1;
         out[2] = (float) player.lerpZ(alpha);
         out[3] = glow.dark ? Numbers.DARK_FAR : 0;
+    }
+
+    /** Rock-sight Lanterns that burn near, for the picture: where each is and how far it goes, four numbers each. Says how many. */
+    public int glass(float[] out, float alpha) {
+        return glow.rocksight.lanterns(out, alpha);
+    }
+
+    /** What the Early Map shows over the place while it is unrolled, seen from the camera. */
+    public void ahead(com.example.abyss.render.SmallCubes to, double x, double y, double z) {
+        if (map.open()) {
+            map.fill(to, x, y, z, 0.25f + 0.75f * lit());
+        }
+    }
+
+    /** Has the map unrolled, all of it at once, for a picture. */
+    public void unroll() {
+        if (!map.open()) {
+            map.turn();
+        }
+        map.settle();
+    }
+
+    /** Has the light of theirs gone all its way, for a picture. */
+    public void settleGlass() {
+        glow.rocksight.settle();
     }
 
     /** Whether there is water at a place. */
@@ -759,7 +811,14 @@ public final class Play {
         learn(k);
     }
 
-    private void learn(Kind k) {
+    /** Something of theirs is another from now on, and keeps its place among what they have. */
+    void becomes(Item was, Item now) {
+        if (was != now && own.becomes(was, now)) {
+            order.replaceAll(i -> i == was ? now : i);
+        }
+    }
+
+    void learn(Kind k) {
         if (own.learn(k)) {
             say("Now you know: " + k.label + ". " + k.does);
         }
@@ -809,7 +868,9 @@ public final class Play {
         }
         blade.tick(dt);
         aiming.tick(dt);
-        lying.tick(world, dt, player.x, player.y, player.z);
+        arts.tick(dt);
+        grown.tick(dt);
+        lying.tick(world, dt, player.x, player.y, player.z, player.ground, air.time());
         if (prey != null) {
             prey.tick(dt);
         }
@@ -819,19 +880,18 @@ public final class Play {
             switch (d.kind()) {
                 case ENDLESS_ROPE, COIL -> falls(d);
                 case POWDER -> burns(d);
-                case UPWARD_BUCKET -> {
-                    if (air.age() - d.since > COLUMN_LASTS) {
-                        devices.remove(i);
-                    }
-                }
                 default -> {
                 }
             }
         }
         through();
+        if (ways != null) {
+            ways.tick(dt);
+        }
         mist.tick(dt);
         quiet.tick(dt);
         glow.tick(dt);
+        map.tick(dt);
         sleep.tick(dt);
         works.tick(dt);
         homes.tick(player.x, player.y + 1, player.z, dt);
@@ -881,7 +941,8 @@ public final class Play {
         g.membrane = own.growth(Kind.GLIDER_MEMBRANE, age);
         g.grip = own.growth(Kind.LIMPET_GRIP, age);
         g.roots = own.growth(Kind.HEARTWOOD, age);
-        g.anchored = own.hand != null && own.hand.kind() == Kind.BREATH_ANCHOR;
+        g.anchored = (own.hand != null && own.hand.kind() == Kind.BREATH_ANCHOR || own.held(Kind.BREATH_ANCHOR) != null) && !down();
+        grown.gifts();
         if (g.streaming) {
             streams -= dt;
             boolean out = !Body.overlapsSolid(world, player.x - 0.3, player.y, player.z - 0.3, player.x + 0.3, player.y + 1.8, player.z + 0.3);
@@ -966,7 +1027,10 @@ public final class Play {
             if (d.kind() == Kind.ENDLESS_ROPE && s == 0 && Math.hypot(d.x - x, d.z - z) < 1.4 && y < d.y + 1 && y > d.extent && dy > 0.5f) {
                 s = 0.1; // looking up along it
             }
-            if (s > best && d.kind() != Kind.UPWARD_BUCKET && !(d.kind() == Kind.POWDER)) {
+            if (d.kind() == Kind.UPWARD_BUCKET && s == 0 && best == 0 && Math.hypot(d.x - x, d.z - z) < COLUMN_WIDE + 0.7 && y > d.y + 2 && y < d.extent + 3) {
+                s = 0.01; // in its water, or over it: if there is nothing else to put a hand to
+            }
+            if (s > best && !(d.kind() == Kind.POWDER)) {
                 best = s;
                 aim = new Aim(Aim.What.DEVICE, d, d.kind() == Kind.BLOOD_RELIC ? relicTitle(d) : d.kind().name(own.knows(d.kind())), switch (d.kind()) {
                     case BLOOD_RELIC -> d.item.knows(fate.me()) ? "take it up (it has to root again)" : "give it a drop of your blood";
@@ -974,6 +1038,7 @@ public final class Play {
                     case COIL -> "untie it";
                     case PEG -> on(d) != null ? "untie the rope" : "pull it out";
                     case NAIL -> "pull it out";
+                    case UPWARD_BUCKET -> y > d.y + 2.2 ? "draw the bucket up after you" : "take it";
                     default -> "take it";
                 });
             }
@@ -1025,6 +1090,7 @@ public final class Play {
             case SHELF -> w.shown != null ? "take it down" : own.hand != null ? "put up what you hold" : null;
             case LIFT -> works.moves(w) ? "stop it" : Furnish.rides(w, player.x, player.y, player.z) ? w.atTop() ? "crank yourself down" : "crank yourself up" : w.atTop() ? "let it down" : "haul it up";
             case GROWTH -> null;
+            case STAIR -> l != null && com.example.abyss.build.Stair.ends(w, x + dx * l.far(), y + dy * l.far(), z + dz * l.far()) ? "fold it up" : "";
             default -> "";
         };
         if (does == null || !does.isEmpty()) {
@@ -1056,6 +1122,7 @@ public final class Play {
                 heard(w.open() ? com.example.abyss.sound.Sound.DOOR_SHUTS : com.example.abyss.sound.Sound.DOOR_OPENS, w.ax, w.ay, w.az, 1, 1);
                 works.swing(w);
             }
+            case STAIR -> arts.handy.folds(w);
             case CHEST -> lay(open(Spread.Of.CHEST, "Chest", w));
             case SHELF -> {
                 if (w.shown != null) {
@@ -1113,6 +1180,8 @@ public final class Play {
             case HOOK -> s.own() ? "A free hook" : "Nothing on the hook";
             case PURSE -> "No money";
             case HANDS -> s.own() ? "Empty hands" : "Nothing in their hands";
+            case SPARE -> "A free hand, for a thing you only carry";
+            case LITTLE -> "It holds out its hands";
             case PART -> own.injuries.says(Injuries.Part.values()[s.nr()])
                     + (own.injuries.of(Injuries.Part.values()[s.nr()]) == Injuries.State.BROKEN ? " Right click: splint it, with " + splint() + " from your pouch."
                     : open(Injuries.Part.values()[s.nr()]) ? " Right click: bandage it, with " + splint() + " from your pouch." : "");
@@ -1157,7 +1226,7 @@ public final class Play {
 
     /** The interact key: takes, opens or turns to what they look at, and puts away what is open. */
     public void interact() {
-        if (down()) {
+        if (down() || grown.stone()) {
             return;
         }
         if (spread != null) {
@@ -1168,6 +1237,7 @@ public final class Play {
             return;
         }
         player.faceAim(FACES);
+        grown.reaches(aim.what());
         switch (aim.what()) {
             case LOOSE -> {
                 Loose l = (Loose) aim.of();
@@ -1213,6 +1283,18 @@ public final class Play {
         }
         own.hand = i;
         relay();
+    }
+
+    /** Lays something on the ground before them, so far ahead and so far to their right: for a command. */
+    public void lays(Item i, double ahead, double right) {
+        double yaw = Math.toRadians(player.yaw);
+        double x = player.x + Math.cos(yaw) * ahead - Math.sin(yaw) * right;
+        double z = player.z + Math.sin(yaw) * ahead + Math.cos(yaw) * right;
+        double y = player.y + 0.6;
+        for (int k = 0; k < 16 && Body.overlapsSolid(world, x - 0.2, y, z - 0.2, x + 0.2, y + 0.4, z + 0.2); k++) {
+            y += 0.25;
+        }
+        lying.drop(i, x, y, z, (float) (yaw + Math.PI), 0, 0, 0, air.age());
     }
 
     /** Whether they could take something up; tells them if not. */
@@ -1444,6 +1526,8 @@ public final class Play {
             case BODY -> k.part == Kind.Part.BODY ? null : "That isn't worn there.";
             case PURSE -> k.heaps() ? null : "Only money goes in the purse.";
             case HANDS -> holds(k, own.injuries.arms(Injuries.State.BROKEN)) ? null : "You can't hold that as you are.";
+            case SPARE -> Belongings.spares(k) ? null : "Those hands only hold things. They don't swing, and they don't aim.";
+            case LITTLE -> Belongings.spares(k) ? null : "It can't hold that.";
             case PART -> null;
         };
         if (not != null) {
@@ -1473,6 +1557,8 @@ public final class Play {
     private Item there(Spread.Spot s) {
         return switch (s.what()) {
             case HANDS -> own.hand;
+            case SPARE -> own.spare[s.nr()];
+            case LITTLE -> own.little;
             case HOOK -> s.nr() < own.hooks.size() ? own.hooks.get(s.nr()) : null;
             case HEAD -> own.clothed(Kind.Part.HEAD);
             case BODY -> own.clothed(Kind.Part.BODY);
@@ -1484,6 +1570,8 @@ public final class Play {
     private void set(Spread.Spot s, Item i) {
         switch (s.what()) {
             case HANDS -> own.hand = i;
+            case SPARE -> own.spare[s.nr()] = i;
+            case LITTLE -> own.little = i;
             case HOOK -> own.hang(s.nr(), i);
             case HEAD, BODY -> own.clothe(i);
             case PURSE -> own.bag.add(i);
@@ -1620,6 +1708,9 @@ public final class Play {
             }
         } else if (Belongings.hangs(i.kind()) && own.hooks.size() < Numbers.HOOKS) {
             own.hooks.add(own.part(i, i.count()));
+        } else if (Belongings.spares(i.kind()) && grown.hands() && own.hand != null && (own.spare[0] == null || own.spare[1] == null)) {
+            Item got = own.part(i, i.count()); // their own have something in them: the others take it
+            own.spare[own.spare[0] == null ? 0 : 1] = got;
         } else if (!own.hold(i)) {
             say("There is no room in the bag for what you hold.");
         }
@@ -1655,6 +1746,10 @@ public final class Play {
             }
             devices.remove(d);
             own.hand = d.item;
+            if (arts.around.pins.frees(d)) {
+                relay();
+                return;
+            }
             for (double in = 1.8; in > 0; in -= 0.4) {
                 if (powers.liftAt((int) Math.floor(d.x - Math.cos(d.yaw) * in), (int) Math.floor(d.y), (int) Math.floor(d.z - Math.sin(d.yaw) * in))) {
                     break;
@@ -1684,6 +1779,11 @@ public final class Play {
             d.item = d.item.given(fate.me());
             heard(com.example.abyss.sound.Sound.DROP, d.x, d.y + 0.4, d.z, 1, 1);
             say(rooted(d) >= 1 ? "It has your blood. You can wake here." : "It has your blood. Once it is rooted, you can wake here.");
+            return;
+        }
+        if (d.kind() == Kind.UPWARD_BUCKET && player.y > d.y + 1) {
+            devices.remove(d);
+            arts.around.draws(d);
             return;
         }
         if (room(d.item)) {
@@ -1728,6 +1828,9 @@ public final class Play {
             }
             return;
         }
+        if (spread == null && arts.drops()) {
+            return;
+        }
         if (own.hand == null || spread != null && spread.of == Spread.Of.SHOP) {
             return;
         }
@@ -1759,6 +1862,7 @@ public final class Play {
     }
 
     Loose throwing(Item i, float speed, double since) {
+        i = arts.leaves(i);
         double off = AIMS_OFF * body.chill.shakes(); // cold hands
         double yaw = Math.toRadians(player.aimYaw()) + off * (Math.random() - 0.5);
         double pitch = Math.toRadians(player.aimPitch()) + off * (Math.random() - 0.5);
@@ -1959,6 +2063,14 @@ public final class Play {
         for (int k = 0; k < Numbers.HOOKS; k++) {
             spread.spot(new Spread.Spot(Spread.Beside.HOOK, k, true, u + k * 1.4, v + 4.6, 1.2, 3.8), k < own.hooks.size() ? own.hooks.get(k) : null);
         }
+        if (grown.hands()) {
+            for (int k = 0; k < 2; k++) {
+                spread.spot(new Spread.Spot(Spread.Beside.SPARE, k, true, u + k * 1.4, v + 9.2, 1.2, 3.8), own.spare[k]);
+            }
+        }
+        if (grown.driver()) {
+            spread.spot(new Spread.Spot(Spread.Beside.LITTLE, 0, true, u + 3.3, v + 9.2, 1.6, 1.9), own.little);
+        }
     }
 
     /** Where the delver is shown beside their bag, seen through their own eyes: the middle between their feet, in slots; and how tall they are, in slots. */
@@ -2002,7 +2114,7 @@ public final class Play {
      * @param dt   seconds it has been down since the last call
      */
     public void use(boolean held, boolean just, double x, double y, double z, float dx, float dy, float dz, float dt) {
-        if (down() || player.rolling()) {
+        if (down() || player.rolling() || grown.stone() || bound()) {
             putting = 0;
             blade.wards(false);
             return;
@@ -2034,6 +2146,10 @@ public final class Play {
             return;
         }
         putting = 0;
+        if (arts.use(i, held, just)) {
+            blade.wards(false);
+            return;
+        }
         if (guards(i, held, just, dt)) {
             just = true; // it was a short click, and is one now that they let go
         } else if (i != null && defers(i.kind()) && dt > 0) {
@@ -2088,7 +2204,18 @@ public final class Play {
                 }
             }
             case UPWARD_BUCKET -> pour(x, y, z, dx, dy, dz);
-            case DEPTH_METER, ROCKSIGHT_LANTERN, BREATH_ANCHOR -> {
+            case EARLY_MAP -> map.turn();
+            case ROCKSIGHT_LANTERN -> {
+                double[] at = own.knows(k) ? floor(x, y, z, dx, dy, dz) : null;
+                if (at != null) {
+                    own.hand = null;
+                    lying.drop(i, at[0], at[1] + 0.02, at[2], (float) Math.toRadians(player.yaw + 180), 0, 0, 0, air.age());
+                } else {
+                    learn(k);
+                    say(k.does);
+                }
+            }
+            case DEPTH_METER, BREATH_ANCHOR -> {
                 learn(k);
                 say(k.does);
             }
@@ -2136,7 +2263,7 @@ public final class Play {
                 double[] at = floor(x, y, z, dx, dy, dz);
                 if (at != null) {
                     own.hand = null;
-                    lying.drop(i, at[0], at[1] + 0.02, at[2], (float) Math.toRadians(player.yaw + 180), 0, 0, 0, air.age());
+                    lying.drop(arts.leaves(i), at[0], at[1] + 0.02, at[2], (float) Math.toRadians(player.yaw + 180), 0, 0, 0, air.age());
                 }
             }
         }
@@ -2169,7 +2296,7 @@ public final class Play {
     }
 
     /** Where something can be set down that they look at: on top of a block, or before one they look at the side of. */
-    private double[] floor(double x, double y, double z, float dx, float dy, float dz) {
+    double[] floor(double x, double y, double z, float dx, float dy, float dz) {
         BlockRaycast.Hit h = BlockRaycast.cast(world, x, y, z, dx, dy, dz, REACH + 0.6f);
         if (h == null) {
             return null;
@@ -2244,13 +2371,31 @@ public final class Play {
     private void falls(Device d) {
         int bx = (int) Math.floor(d.x);
         int bz = (int) Math.floor(d.z);
-        double end = d.kind() == Kind.COIL ? d.y - Numbers.ROPE_LONG + d.since : Double.NEGATIVE_INFINITY;
+        double end = d.kind() == Kind.COIL ? d.y - ropeLong(d.item) + d.since : Double.NEGATIVE_INFINITY;
         for (int k = 0; k < ROPE_FALLS && d.extent - 1 > end && passes(bx, (int) d.extent - 1, bz); k++) {
             d.extent--;
         }
     }
 
     // ------------------------------------------------------------------ pegs, and a rope that has to be tied to something
+
+    /** Somebody cuts a rope at a height: what hung below that falls. */
+    void cutRope(Device d, double at) {
+        double below = at - d.extent;
+        if (d.kind() == Kind.COIL && below >= 1) {
+            // One long rope is two short ones then.
+            d.item = d.item.keeping("" + Math.max(1, Math.round(d.y - at + d.since)));
+            lying.drop(new Item(Kind.COIL).keeping("" + Math.round(below)), d.x, Math.max(d.extent, at - 1.5), d.z, d.yaw, 0.2f, 0, 0.2f, air.age());
+        }
+        powers.rubble(d.x, at - Math.min(2, below / 2), d.z, VoxelType.VINE, 6, 0.3);
+        d.extent = Math.ceil(at);
+        heard(com.example.abyss.sound.Sound.DIG_LEAVES, d.x, at, d.z, 0.5f, 1.5f);
+    }
+
+    /** How long a coil of rope is, in blocks: what somebody cut is only as long as what was left of it. */
+    private static int ropeLong(Item i) {
+        return i.blood().matches("[0-9]{1,2}") ? Integer.parseInt(i.blood()) : Numbers.ROPE_LONG; // in the words a thing remembers, which every save has
+    }
 
     private static boolean rope(Device d) {
         return d.kind() == Kind.ENDLESS_ROPE || d.kind() == Kind.COIL;
@@ -2479,9 +2624,11 @@ public final class Play {
     /** Says every light that is the player's or near them: what they hold and wear, what lies about, their bases' and their home's. */
     public void lights(Lights to, float alpha) {
         burning = to;
+        arts.art.lights(to);
         if (!down()) {
             glow.lights(to, alpha);
         }
+        arts.handy.lights(to, alpha);
         for (Remains r : fallen) {
             float most = r.hand == null ? 0 : Numbers.lights(r.hand.kind());
             for (Item i : r.hooks) {
@@ -2628,8 +2775,12 @@ public final class Play {
         while (tall < COLUMN_TALL && passes(bx, by + tall, bz)) {
             tall++;
         }
-        devices.removeIf(d -> d.kind() == Kind.UPWARD_BUCKET);
-        devices.add(new Device(own.hand, bx + 0.5, at[1], bz + 0.5, 0, air.age(), by + tall));
+        if (tall < 2) {
+            say("There is no room for it to rise.");
+            return;
+        }
+        devices.add(new Device(own.hand, bx + 0.5, at[1], bz + 0.5, (float) Math.atan2(dz, dx), air.age(), by + tall));
+        own.hand = null;
         cooling = 1;
         learn(Kind.UPWARD_BUCKET);
     }
@@ -2713,16 +2864,24 @@ public final class Play {
                 return true;
             }
         }
-        return false;
+        return player.gifts.grips.at(x, y, z, out);
     }
 
     // ------------------------------------------------------------------ what augments do at the press of a key
 
-    /** The key for what has grown into them: they stream through a thin wall they look at, or call up their weather. */
+    /** The key for what has grown into them goes down: which of it that is, {@link Grown} knows. */
     public void gift(double x, double y, double z, float dx, float dy, float dz) {
-        if (down()) {
-            return;
+        if (!down()) {
+            grown.press(x, y, z, dx, dy, dz);
         }
+    }
+
+    /**
+     * They stream through a thin wall they look at.
+     *
+     * @param asks only whether they could
+     */
+    boolean streams(double x, double y, double z, float dx, float dy, float dz, boolean asks) {
         if (own.wears(Kind.SWARM) && !player.gifts.streaming) {
             BlockRaycast.Hit h = BlockRaycast.cast(world, x, y, z, dx, dy, dz, 2.6f);
             if (h != null) {
@@ -2733,24 +2892,30 @@ public final class Play {
                     double py = y + dy * t - Player.EYE_HEIGHT;
                     double pz = z + dz * t;
                     if (!Body.overlapsSolid(world, px - 0.3, py + 0.02, pz - 0.3, px + 0.3, py + 1.8, pz + 0.3)) {
+                        if (asks) {
+                            return true;
+                        }
                         var g = player.gifts;
                         g.streaming = true;
                         g.streamX = dx * STREAM_SPEED;
                         g.streamY = dy * STREAM_SPEED;
                         g.streamZ = dz * STREAM_SPEED;
                         streams = (float) (t / STREAM_SPEED);
-                        return;
+                        return true;
                     }
                 }
-                if (!own.wears(Kind.SMALL_WEATHER)) {
+                if (!asks) {
                     say("It is too thick to get through.");
                 }
             }
         }
-        if (own.wears(Kind.SMALL_WEATHER)) {
-            if (!mist.set(!mist.on)) {
-                say("The clouds are still gathering.");
-            }
+        return false;
+    }
+
+    /** They call their weather up, or send it off. */
+    void weather() {
+        if (!mist.set(!mist.on)) {
+            say("The clouds are still gathering.");
         }
     }
 
@@ -2766,6 +2931,11 @@ public final class Play {
     }
 
     /** Whether they build. */
+    /** Whether they are at something that has to be aimed from far off. */
+    public boolean aims() {
+        return arts.aims();
+    }
+
     public boolean builds() {
         return building.on;
     }
@@ -2832,6 +3002,45 @@ public final class Play {
         landed = true;
     }
 
+    /** Whatever was built and has something of itself there is gone, with all that was in it: nothing falls out of it. What it held up comes down. */
+    void unbuilt(com.example.abyss.world.power.Slice.Through there) {
+        for (Work w : List.copyOf(works.all())) {
+            boolean hit = false;
+            com.example.abyss.build.Cubes c = w.cubes();
+            for (int k = 0; k < c.size() && !hit; k++) {
+                long at = c.at(k);
+                hit = there.at((com.example.abyss.build.Cubes.x(at) + 0.5) / 4, (com.example.abyss.build.Cubes.y(at) + 0.5) / 4, (com.example.abyss.build.Cubes.z(at) + 0.5) / 4);
+            }
+            if (!hit || works.byId(w.id()) != w) {
+                continue;
+            }
+            for (Work o : works.remove(w)) {
+                handling.built(o, true);
+                if (spread != null && spread.whose == o) {
+                    close();
+                }
+            }
+        }
+    }
+
+    /** Something that stands in a base and isn't a wall is cut through: it falls, and what was in it lies there. */
+    void cutWorks(com.example.abyss.art.Fan f) {
+        for (Work w : List.copyOf(works.all())) {
+            switch (w.sort) {
+                case LAMP, BANNER, CHEST, SHELF, LIFT -> {
+                    if (Math.abs(w.ax - f.x()) < f.far() + 1 && Math.abs(w.az - f.z()) < f.far() + 1
+                            && (f.crosses(w.ax, w.ay - 0.4, w.az, w.ax, w.ay + 0.9, w.az) >= 0 || f.crosses(w.ax - 0.3, w.ay + 0.2, w.az - 0.3, w.ax + 0.3, w.ay + 0.2, w.az + 0.3) >= 0)) {
+                        for (Work o : works.remove(w)) {
+                            fell(o);
+                        }
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+    }
+
     /** Something that was built has lost its hold: it comes down in pieces. */
     private void fell(Work w) {
         powers.crumble(w.cubes());
@@ -2860,6 +3069,7 @@ public final class Play {
         boolean fresh = down && !pressed;
         pressed = down;
         if (!down) {
+            arts.press(false);
             blade.press(false);
             aiming.press(false);
             spent = toils = false;
@@ -2876,13 +3086,16 @@ public final class Play {
             return;
         }
         opening.up();
+        if (arts.press(true)) {
+            return;
+        }
         if (aiming.bow()) {
             aiming.press(true);
             return;
         }
         if (fresh) {
             toils = toils();
-            if (!toils && !loaded() && own.hand != null && com.example.abyss.life.Weapon.of(own.hand.kind()).grip.both() && own.injuries.arms(Injuries.State.BROKEN) > 0) {
+            if (!toils && !loaded() && own.hand != null && arts.weapon().grip.both() && own.injuries.arms(Injuries.State.BROKEN) > 0) {
                 say("That takes both hands.");
                 spent = true;
                 return;
@@ -2908,6 +3121,16 @@ public final class Play {
         };
     }
 
+    /** Whether their arms are wound so fast to them that they can't move them. */
+    boolean bound() {
+        return prey != null && prey.fast();
+    }
+
+    /** How quickly their arms do anything, of how quickly they would: what is hurt and what is wound round them slows them. */
+    float arms() {
+        return own.injuries.work() * (prey == null ? 1 : 1 - 0.6f * prey.swathed());
+    }
+
     /** Whether they carry something in both arms. */
     private boolean loaded() {
         return own.hand != null && Things.of(own.hand.kind()).grip() == Things.Grip.ARMS;
@@ -2916,7 +3139,7 @@ public final class Play {
     /** Whether what they look at is something to work on with what they hold, and nobody is there to fight. */
     private boolean toils() {
         Kind k = own.hand == null ? null : own.hand.kind();
-        if (k == Kind.SWORD) {
+        if (k == Kind.SWORD || arts.fights(k)) {
             return false;
         }
         double yaw = Math.toRadians(player.aimYaw());
@@ -2930,7 +3153,7 @@ public final class Play {
             return false;
         }
         Works.Look grown = works.look(player.x, y, player.z, dx, dy, dz, REACH + 0.6);
-        boolean work = bite(k, h.blockId()) > 0 || grown != null && grown.work() != null && grown.work().sort == Work.Sort.GROWTH;
+        boolean work = bite(k, made(h)) > 0 || grown != null && grown.work() != null && grown.work().sort == Work.Sort.GROWTH;
         return work && !blade.faces();
     }
 
@@ -2986,6 +3209,7 @@ public final class Play {
             return;
         }
         own.hand = null;
+        i = arts.leaves(i);
         double way = Math.toRadians(player.yaw) + 0.9 + 1.2 * Math.sin(clock * 7);
         lying.drop(i, player.x + Math.cos(way) * 0.3, player.y + 1.1, player.z + Math.sin(way) * 0.3, (float) way, (float) Math.cos(way) * 2.6f, 2.4f, (float) Math.sin(way) * 2.6f, air.age());
         say("It is knocked out of your hand.");
@@ -3006,12 +3230,15 @@ public final class Play {
 
     /** Whether they are in a state to strike. */
     boolean fights() {
-        return spread == null && !down() && !player.rolling() && !body.away();
+        return !bound() && spread == null && !down() && !player.rolling() && !body.away() && !grown.stone();
     }
 
     public String spar(String what, boolean still) {
         return spar(what, still, Kind.SWORD);
     }
+
+    /** How many creatures have come to be practised on. */
+    private int sparred;
 
     /**
      * Somebody or something to try a weapon on, a few steps ahead: a person who lets it happen, one who fights back, or a creature by its
@@ -3070,11 +3297,21 @@ public final class Play {
                 case "ox", "oxen" -> "OXEN";
                 case "cat" -> "CAT";
                 case "crab" -> "PACKWEARER";
-                default -> what.toUpperCase(java.util.Locale.ROOT);
+                default -> com.example.abyss.mob.Called.kind(what);
             };
+            if (kind == null) {
+                return "There is no such creature.";
+            }
             prey.pit.empty();
+            if (town != null) {
+                town.rests(); // it comes instead of whoever was there
+            }
             try {
-                prey.pit.put(kind, x, y, z, yaw + Math.PI, 7);
+                // Each has a home of its own, or whoever comes after one that was killed would be as dead.
+                if (prey.pit.put(kind, x, y, z, yaw + Math.PI, 7 + sparred++) == 0) {
+                    prey.pit.natural();
+                    return "There is no place for one here. /creature takes you to where they live.";
+                }
                 prey.pit.turn(0, yaw + Math.PI / 2);
                 prey.pit.bold(still);
             } catch (IllegalArgumentException e) {
@@ -3123,7 +3360,7 @@ public final class Play {
     private void blow(float seconds) {
         swung = 0;
         bounced = -1;
-        swing = seconds / own.injuries.work() / body.chill.slows();
+        swing = seconds / arms() / body.chill.hands();
         player.faceAim(seconds);
     }
 
@@ -3142,7 +3379,7 @@ public final class Play {
         Blade.Landed l = blade.lands(k, new float[]{dx, dy, dz}, h == null ? 9 : distance(h, x, y, z, dx, dy, dz) + 0.05);
         if (l == Blade.Landed.BOUNCED) {
             bounced = swung;
-            swing = Math.max(swing, swung + 0.45f / own.injuries.work() / body.chill.slows());
+            swing = Math.max(swing, swung + 0.45f / arms() / body.chill.hands());
         }
         if (l != Blade.Landed.NOBODY) {
             return;
@@ -3166,7 +3403,7 @@ public final class Play {
             cut(grown.work(), grown.cube(), k != null && (cuts(k) || bite(k, VoxelType.BARK.id()) > 0) ? CUTS : TEARS);
             return;
         }
-        float bite = bite(k, h.blockId()) * own.injuries.work();
+        float bite = bite(k, made(h)) * arms();
         double t = meets(h, x, y, z, dx, dy, dz) - 0.05;
         if (bite <= 0) {
             return;
@@ -3203,11 +3440,26 @@ public final class Play {
 
     /** What goes through leaves and vines. */
     private static boolean cuts(Kind k) {
-        return k == Kind.KNIFE || k == Kind.SICKLE || k == Kind.SWORD || k == Kind.CLEAVER;
+        return k == Kind.KNIFE || k == Kind.GLASS_BLADE || k == Kind.SICKLE || k == Kind.SWORD || k == Kind.CLEAVER;
+    }
+
+    /** What a block is made of that was hit: of a fine one it matters whether that is silk. */
+    private int made(BlockRaycast.Hit h) {
+        if (h.blockId() == VoxelType.FINE.id()) {
+            for (int s = 0; s < 64; s++) {
+                if (world.getCube(h.x(), h.y(), h.z(), s) == VoxelType.SILK.id()) {
+                    return VoxelType.SILK.id();
+                }
+            }
+        }
+        return h.blockId();
     }
 
     /** How much of a block one blow takes off. */
     static float bite(Kind k, int block) {
+        if (block == VoxelType.SILK.id()) {
+            return k == null ? 0.2f : cuts(k) || k == Kind.JOINT_PICK ? 1 : k == Kind.AXE || k == Kind.SAW ? 0.6f : 0.25f; // hands tear at it, an edge goes through
+        }
         if (k == null || block < 0 || block == VoxelType.CORE.id()) {
             return 0;
         }
@@ -3215,11 +3467,12 @@ public final class Play {
         boolean wood = t == VoxelType.WOOD || t == VoxelType.BARK || t == VoxelType.DEADWOOD || t == VoxelType.ROTWOOD || t == VoxelType.LEAVES || t == VoxelType.VINE || t == VoxelType.FINE;
         return switch (k) {
             case JOINT_PICK -> 1;
+            case KNUCKLE_PICK -> t == VoxelType.OBSIDIAN || t == VoxelType.BASALT ? 0.5f : 0.6f;
             case PICK -> t == VoxelType.OBSIDIAN || t == VoxelType.BASALT ? 0.17f : 0.34f;
             case HAMMER, NAIL -> 0.2f;
             case AXE -> wood ? 0.5f : 0.05f;
             case SAW, CLEAVER -> wood ? 0.25f : 0;
-            case KNIFE, SICKLE, SWORD -> t == VoxelType.LEAVES || t == VoxelType.VINE || t == VoxelType.CROP || t == VoxelType.SILK ? 0.5f : 0;
+            case KNIFE, GLASS_BLADE, SICKLE, SWORD -> t == VoxelType.LEAVES || t == VoxelType.VINE || t == VoxelType.CROP || t == VoxelType.SILK ? 0.5f : 0;
             case HOE -> t == VoxelType.DIRT || t == VoxelType.GRASS || t == VoxelType.SAND ? 0.4f : 0;
             default -> 0;
         };
@@ -3288,16 +3541,20 @@ public final class Play {
                 (int) until / 60, (int) until % 60);
     }
 
-    /** Whether they carry a light that shows what the rock hides. */
-    boolean sees() {
-        return own.hand != null && own.hand.kind() == Kind.ROCKSIGHT_LANTERN;
-    }
-
     // ------------------------------------------------------------------ keeping
 
     /** What is the world's: what lies about, what was taken from where it was found, what is set up. */
     public void writeWorld(DataOutput out) throws IOException {
-        lying.write(out);
+        // What hovers, flies or hangs on a line lies at their feet the next time.
+        List<Loose> lent = new java.util.ArrayList<>();
+        for (Item i : arts.out()) {
+            lent.add(lying.drop(i, player.x, player.y + 0.3, player.z, player.yaw, 0, 0, 0, air.age()));
+        }
+        try {
+            lying.write(out);
+        } finally {
+            lying.all().removeAll(lent);
+        }
         finds.write(out);
         out.writeInt(devices.size());
         for (Device d : devices) {

@@ -9,5 +9,7 @@ public enum Cue {
     /** The bottled noon is opened, and shut. The dark lantern is lit, and put out. */
     UNCORKS, DARKENS,
     /** They lie down to sleep, and get up. */
-    LIES
+    LIES,
+    /** They blow a whistle that nobody near hears but by the breath in it. */
+    WHISTLES
 }

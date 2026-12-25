@@ -17,9 +17,9 @@ import com.example.abyss.world.voxel.VoxelType;
  *       of the two ends of the flattened circle, where the wall bends away from the wind, under a
  *       crack that shows where it is: a landing, a passage that turns, and a room with grit
  *       drifted up its walls ({@link #caves}).</li>
- *   <li><b>Nets</b>: spun by animals across the tube to catch falling scraps, about one every
- *       200 blocks: spokes and rings of {@code SILK} sagging in the middle, some torn, built of
- *       quarter-block cubes ({@code FINE} blocks): spokes two cubes thick, rings one. They can
+ *   <li><b>Nets</b> ({@link Weave}): spun by animals across the tube to catch falling scraps, about one every
+ *       200 blocks: spokes and a spiral of {@code SILK} sagging in the middle, kept, left to rot or half made, built of
+ *       quarter-block cubes ({@code FINE} blocks): spokes two cubes thick, the spiral one. They can
  *       be climbed.</li>
  * </ul>
  * At its top and bottom the tube is exactly round, so it meets the gardens' foot and the Cloud
@@ -76,6 +76,9 @@ public final class ThroatGenerator extends GridGenerator {
     private final Cave[] caves = new Cave[CAVES];
     /** The cave the current row goes through, or null. */
     private Cave cave;
+    private final java.util.List<Weave> weaves;
+    /** The net the current row goes through, or null. */
+    private Weave weave;
 
     /** How flat the tube's cross-section is, away from its ends. */
     private static final float FLAT = 0.14f;
@@ -87,6 +90,7 @@ public final class ThroatGenerator extends GridGenerator {
     public ThroatGenerator(long seed) {
         this.seed = (int) (seed ^ 0x7417L);
         polish = noise(seed ^ 0x7418L, 1f / 45f, 2);
+        weaves = weaves(this.seed);
         for (int i = 0; i < CAVES; i++) {
             int h = mix(this.seed, 0xCA7E, i);
             int floor = TOP - 170 - i * CAVE_SPACING - (int) (90 * unit(h, 0));
@@ -117,6 +121,40 @@ public final class ThroatGenerator extends GridGenerator {
         return out;
     }
 
+    /**
+     * The nets across the tube, from the top down. Whoever spins them lives on one of them for years: about half have an older one near by that they have left, which
+     * hangs in rags, and some have only just moved and are still at the new one.
+     */
+    public java.util.List<Weave> nets() {
+        return weaves;
+    }
+
+    private java.util.List<Weave> weaves(int seed) {
+        java.util.List<Weave> out = new java.util.ArrayList<>();
+        for (int j = Math.floorDiv(TOP, NET_CELL); j >= Math.floorDiv(BOTTOM, NET_CELL); j--) {
+            int h = mix(seed, 0x4E7, j);
+            float y = (j + 0.2f + 0.6f * unit(h, 10)) * NET_CELL;
+            int h2 = mix(h, 2);
+            if (unit(h, 0) >= 0.66f || y > TOP - 40 || y < BOTTOM + 40) {
+                continue;
+            }
+            float roll = unit(h2, 0);
+            boolean moves = roll < 0.34f; // it is at a new one still
+            Weave home = new Weave(h2, y, 3f + 5f * unit(h, 20), moves ? 0 : 0.12f + 0.16f * unit(h2, 10), moves ? 0.25f + 0.4f * unit(h2, 20) : 1, true);
+            float off = (unit(mix(h, 3), 0) < 0.5f ? -1 : 1) * (44f + 26f * unit(mix(h, 3), 10));
+            boolean left = roll < 0.62f && y + off < TOP - 40 && y + off > BOTTOM + 40;
+            Weave old = left ? new Weave(mix(h, 4), y + off, 4f + 6f * unit(mix(h, 3), 20), 0.5f + 0.32f * unit(mix(h, 5), 0), 1, false) : null;
+            if (off > 0 && left) {
+                out.add(old);
+            }
+            out.add(home);
+            if (off < 0 && left) {
+                out.add(old);
+            }
+        }
+        return java.util.List.copyOf(out);
+    }
+
     /** How far from the axis the wall is in a direction at some height, about. */
     public static float wallAt(int y, float angle) {
         return RADIUS * (1f + FLAT * shaping(y) * (float) Math.cos(2f * (angle - flatAngle(y))));
@@ -145,6 +183,12 @@ public final class ThroatGenerator extends GridGenerator {
         for (Cave c : caves) {
             if (y >= c.floor && y <= c.floor + CRACK_TOP) {
                 cave = c;
+            }
+        }
+        weave = null;
+        for (Weave w : weaves) {
+            if (y >= w.lowest() - stride && y <= w.highest() + stride) {
+                weave = w;
             }
         }
     }
@@ -246,9 +290,6 @@ public final class ThroatGenerator extends GridGenerator {
         return false;
     }
 
-    /** Radius of a net's spokes and of its rings, in blocks. */
-    private static final float SPOKE = 0.26f;
-    private static final float RING = 0.18f;
     /** How far a block's centre can be from a strand passing through it. */
     private static final float BLOCK_SLACK = 0.87f;
     /** Largest distant voxels nets are drawn in; past that a strand is well under a pixel wide. */
@@ -260,66 +301,18 @@ public final class ThroatGenerator extends GridGenerator {
      * a lattice of voxels several times as thick as its strands.
      */
     private VoxelType net(int x, int y, int z, int stride) {
-        if (stride > NET_MAX_STRIDE) {
+        if (stride > NET_MAX_STRIDE || weave == null) {
             return VoxelType.AIR;
         }
         float middle = stride == 1 ? 0.5f : 0f; // a distant sample is its voxel's middle already
-        return strand(x + middle, y + middle, z + middle, BLOCK_SLACK * stride) ? VoxelType.FINE : VoxelType.AIR;
+        return weave.strand(x + middle, y + middle, z + middle, BLOCK_SLACK * stride) ? VoxelType.FINE : VoxelType.AIR;
     }
 
     @Override
     protected VoxelType fineCube(int col, float x, float y, float z, int stride) {
         // Cubes half a block wide catch the strand if it passes near their middle, so it doesn't break up.
-        return strand(x, y, z, stride == 1 ? 0f : SLACK_PER_STRIDE * stride) ? VoxelType.SILK : VoxelType.AIR;
+        return weave != null && weave.strand(x, y, z, stride == 1 ? 0f : SLACK_PER_STRIDE * stride) ? VoxelType.SILK : VoxelType.AIR;
     }
 
     private static final float SLACK_PER_STRIDE = 0.06f;
-
-    /**
-     * Whether (x, y, z) is within {@code slack} of a strand of a net: spokes and rings of silk,
-     * a quarter to half a block thick, sagging in the middle.
-     */
-    private boolean strand(float x, float y, float z, float slack) {
-        int j = Math.floorDiv((int) Math.floor(y) + 12, NET_CELL);
-        int h = mix(seed, 0x4E7, j);
-        if (unit(h, 0) >= 0.6f) {
-            return false;
-        }
-        float y0 = (j + 0.2f + 0.6f * unit(h, 10)) * NET_CELL;
-        if (y0 > TOP - 30 || y0 < BOTTOM + 30) {
-            return false;
-        }
-        float r = (float) Math.sqrt(x * x + z * z);
-        float sag = 3f + 6f * unit(h, 20);
-        float edge = RADIUS * (1f + flat) + 2f;
-        if (r > edge + slack) {
-            return false;
-        }
-        float ny = y0 - sag * (1f - (r / RADIUS) * (r / RADIUS));
-        float dy = y - ny;
-        if (Math.abs(dy) > SPOKE + slack) {
-            return false;
-        }
-        float angle = (float) Math.atan2(z, x);
-        int h2 = mix(h, 2);
-        // A torn sector.
-        if (unit(h2, 0) < 0.4f && Math.abs(wrapAngle(angle - unit(h2, 10) * 6.28f)) < 0.5f + unit(h2, 20)) {
-            return false;
-        }
-        int spokes = 9 + (h2 >>> 28);
-        float spacing = 7f + 3f * unit(mix(h, 3), 0);
-        float sector = (float) (2 * Math.PI) / spokes;
-        float off = unit(mix(h, 3), 10) * sector;
-        float da = wrapAngle(angle - off);
-        da -= sector * Math.round(da / sector);
-        float across = Math.abs(da) * Math.max(r, 1f);
-        float spoke = SPOKE + slack;
-        if (across * across + dy * dy < spoke * spoke) {
-            return true;
-        }
-        float ring = r / spacing;
-        float along = Math.abs(ring - Math.round(ring)) * spacing;
-        float ringR = RING + slack;
-        return r > 3f && along * along + dy * dy < ringR * ringR;
-    }
 }

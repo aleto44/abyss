@@ -35,6 +35,9 @@ public final class Shots {
         float turned;
         /** Whom it met already, or null. */
         public Object met;
+        /** What is tied to it, or null, and how much sooner it falls for that. */
+        public Item tied;
+        public float heavy;
         double wasX;
         double wasY;
         double wasZ;
@@ -71,6 +74,24 @@ public final class Shots {
         }
     }
 
+    /** How hard a wind blows somewhere, 0 to 1. */
+    public interface Wind {
+        double at(double x, double y, double z);
+    }
+
+    /** A wind takes along what flies, that way and so fast. */
+    public void blown(Wind wind, float[] ray, float fast) {
+        for (Shot s : all) {
+            double k = Math.min(1, wind.at(s.x, s.y, s.z) * 0.5);
+            if (k > 0) {
+                s.vx += (ray[0] * fast - s.vx) * k;
+                s.vy += (ray[1] * fast + 2 - s.vy) * k;
+                s.vz += (ray[2] * fast - s.vz) * k;
+                s.met = null; // it may well go back to whoever shot it
+            }
+        }
+    }
+
     /** What may be in the way. */
     public interface Way {
         /** How far it is along a line of length one to the first wall or door: {@code far} or more for none. */
@@ -100,14 +121,18 @@ public final class Shots {
         return all;
     }
 
-    public void tick(double dt, Way way) {
+    /** How fast time goes by where one is. */
+    public Pace pace = Pace.EVEN;
+
+    public void tick(double time, Way way) {
         for (int i = all.size() - 1; i >= 0; i--) {
             Shot s = all.get(i);
+            double dt = time * pace.at(s, s.x, s.y, s.z, s.speed());
             s.age += (float) dt;
             s.wasX = s.x;
             s.wasY = s.y;
             s.wasZ = s.z;
-            s.vy -= FALLS * dt;
+            s.vy -= FALLS * (1 + s.heavy) * dt;
             if (way.wet(s.x, s.y, s.z)) {
                 double k = Math.exp(-7 * dt);
                 s.vx *= k;
@@ -155,6 +180,10 @@ public final class Shots {
             float pitch = (float) -Math.atan2(s.vy, Math.hypot(s.vx, s.vz));
             lie(ONE[0], t, x, y, z, yaw, s.straight() ? pitch : pitch + s.turned, s.straight());
             stage.add(t.figure(), t.figure().colours(), 0, ONE, 1, x, y, z, 2);
+            if (s.tied != null) {
+                ONE[0].stand(x, y, z, yaw, Look.UNIT).pitch(pitch);
+                Wield.tied(stage, ONE[0], s.tied.kind(), 1, x, y, z);
+            }
         }
     }
 
@@ -169,5 +198,22 @@ public final class Shots {
         } else {
             a.move(0, 0, p[2] - (point ? t.z1() : (t.z0() + t.z1()) / 2));
         }
+    }
+
+    /** Lays a thing flat in the air by its middle, turned so far about it, and tipped over to one side seen along {@code yaw}. */
+    public static void flat(Affine a, Things.Thing t, float x, float y, float z, float yaw, float turned, float tips) {
+        float[] p = t.figure().pivot(0);
+        float up = t.y1() - t.y0();
+        float deep = t.z1() - t.z0();
+        float wide = t.x1() - t.x0();
+        a.stand(x, y, z, yaw, Look.UNIT).roll(tips);
+        a.turn(turned);
+        // Its thinnest side is up.
+        if (up > wide && deep >= wide) {
+            a.roll((float) Math.PI / 2);
+        } else if (up > deep && wide >= deep) {
+            a.pitch((float) Math.PI / 2);
+        }
+        a.move(p[0] - (t.x0() + t.x1()) / 2, p[1] - (t.y0() + t.y1()) / 2, p[2] - (t.z0() + t.z1()) / 2);
     }
 }

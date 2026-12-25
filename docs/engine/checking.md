@@ -18,6 +18,7 @@
 ./gradlew captureViews -Pbaseline=DIR  # ...compares them with DIR/*.png, fails on a change
 ./gradlew captureViews -Ponly=gardens,waterfall  # ...only the views whose names contain a word
 ./gradlew run --args="--capture=DIR --pose=x,y,z,yaw,pitch"   # capture one view
+./gradlew models -Ponly=THIN_EDGE,+STING=0.5@SWORD   # pictures of things and of what grows into people, from four sides, to build/models, CPU only, ~5 s
 ./gradlew shelfViews [-Ponly=open,new] # the shelf of worlds the game opens with, to build/shelf, ~20 s
 ./gradlew tour [-Pscenes=town,bag,source]  # everywhere once in a hidden window, some 25 places: fails if anything breaks
 ./gradlew worldsRun [-Pseeds=42,7,fog -Pstays=8]  # in and out of several worlds in one run: how long the page waits and it stays dark, memory held, a picture of each
@@ -43,25 +44,32 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | the first minutes, dying for good (`Opening`, `Fitter`, `Fate`) | `--tests '*FateTest' --tests '*OpeningTest'` (~20 s), and `openingRun` with the ways it touches |
 | `entity` (moving, swimming, the camera) | `--tests '*.entity.*'` |
 | `model`, `render` | `--tests '*.render.*' --tests '*FineBlocksTest'`, and the picture checks |
-| how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest'` (~1 s), and `--tests '*LifeTest'` for whoever sits, pushes or works |
+| how bodies move (`Pose`, `Gait`, `Moves`, `Motion`, `Actor`) | `--tests '*MotionTest' --tests '*PosturesTest'` (~15 s: everything held, swung or done, squatting, jumping and landing), and `--tests '*LifeTest'` for whoever sits, pushes or works |
 | blows, weapons, bow and throwing (`Flick`, `Blade`, `Aiming`, `Swing`, `Weapon`, `Hide`, `Steel`, `Touch`, `Cut`, `Flesh`, `Shots`) | `--tests '*FlickTest' --tests '*SwingTest' --tests '*WeaponTest' --tests '*ContactTest' --tests '*mob.CutTest' --tests '*WeaponInteractionTest'` (~12 s), and `--tests '*FightTest' --tests '*TownTest'` (~40 s) for what it does to people and to the player |
 | how people fight, and when they give up (`Wits`) | `--tests '*FightTest' --tests '*TownTest'` |
 | what the player wears against it (`Armor`) | `--tests '*ArmorTest' --tests '*FightTest' --tests '*SwimmingTest' --tests '*PlayerPhysicsTest'` |
 | a new creature's or weapon's place in a fight ([`adding.md`](adding.md)) | `--tests '*WeaponTest' --tests '*ContactTest' --tests '*WeaponInteractionTest'`: every creature against every weapon, whether each weapon touches what it hurts, and what is missing by name |
 | `life` | `--tests '*LifeTest'` (~40 s), and `--tests '*TownTest'` (~30 s) for how people answer to what is done to them |
-| `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s) |
+| `mob`, `play/Prey` | `--tests '*.mob.*' --tests '*PreyTest'` (~20 s, most of it `RambleTest`; `*MobsTest` alone ~3 s, `*DeepLifeTest` alone ~25 s: those below the forest, who hunts whom, whether each tell is true, and 150 rounds of rough handling that none may break under) |
+| nets and their spinners (with `play/Prey`: silk on somebody, twisting free), heelers and trundlers | `--tests '*NetsTest' --tests '*PreyTest'`, `--tests '*HeelersTest'` |
+| a Stiltwalker's walk or round | `--tests '*StiltTest' --tests '*RidesTest'` (~10 s) |
+| large birds and nets | `--tests '*SnareTest' --tests '*KiteTest' --tests '*NetsTest'` (~20 s) |
+| flocks, kites | `--tests '*WheelsTest' --tests '*KiteTest'` (~15 s) |
+| what the Old One pushes, what lies on a back or a log | `--tests '*PartingTest' --tests '*RidesTest'` |
+| where those below the forest live (`Dens`, `Grounds`, `Roams`) | `--tests '*DeepHomesTest'` (slow: a layer and a seed at a time, side by side) and `--tests '*CreatureCommandTest'` |
 | `sound`, `life/Din` | `--tests 'com.example.abyss.sound.*'`, and `--tests '*DinTest'` (~40 s) for what is heard of the town, `--tests '*CallsTest'` of its animals, `--tests '*HandlingTest'` of a player's things, `--tests '*PowersTest'` of rubble |
 | `item`, `play` | `--tests '*.item.*' --tests '*.play.*'` (~30 s, most of it `TownTest`) |
+| an artifact: a new one, its buttons, price or note ([`adding.md`](adding.md#adding-an-artifact)) | `--tests '*KindsCompleteTest'` (~2 s) names the kind and what it lacks; what it does: `--tests '*ArtsTest'` (weapons), `'*OthersTest'` (in somebody else's hands), `'*HandyTest'` (carried), `'*GrownTest'` (augments), `'*AroundTest'` (anchor, bucket, noon, what is tied to an arrow), `'*NailTest'` (slow) |
 | `build` | `--tests '*.build.*' --tests '*PlayTest'`, and `captureViews -Ponly=base-` for how it stands on real rock |
 | `engine/jobs`, `world/stream` | `--tests '*.jobs.*' --tests '*.stream.*'` |
 | `world/air`, `world/water` | `--tests '*.air.*' --tests '*.water.*' --tests '*RidingTest'` |
-| `light`, the player's lights, what creatures make of them | `--tests '*.light.*' --tests '*LampShadowsTest' --tests '*GlowTest' --tests '*NatureTest'`; who works and sleeps when, and the lamps: `--tests '*NightsTest'` |
+| `light`, the player's lights, what creatures make of them | `--tests '*.light.*' --tests '*LampShadowsTest' --tests '*GlowTest' --tests '*NatureTest'`; Rock-sight Lantern, Dark Lantern and Early Map: `--tests '*SeenThroughTest' --tests '*GlassRockTest' --tests '*DarkBallTest' --tests '*ForesightTest'`; who works and sleeps when, and the lamps: `--tests '*NightsTest'` |
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
 | `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
 | the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
 | the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*WayTest' --tests '*LifeTest'` |
-| shelters and abandoned places (`gen/places`), or the shapes of the layers they stand on | `--tests '*.places.*'` (~2.5 min), `--tests '*FloatingRockTest'` if a hollow is cut another way (`Hollow`, ~35 s), and `--tests '*RuinsTest' --tests '*LeavingsTest' --tests '*Below*Test'` (~30 s) for opening them, what is in them, what moves and what is saved |
+| shelters and abandoned places (`gen/places`), or the shapes of the layers they stand on | `--tests '*.places.*'` (~2.5 min), `--tests '*FloatingRockTest'` if a hollow is cut another way (`Hollow`, ~35 s), and `--tests '*RuinsTest' --tests '*DoorwaysTest' --tests '*LeavingsTest' --tests '*Below*Test'` (~1 min) for opening them, what is in them, what moves and what is saved |
 | what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest' --tests '*DistantSeamsTest'` (~55 s) |
 
 A change to one value or method usually needs one class out of its row. Then:
@@ -80,6 +88,8 @@ with a heap of up to 6 GB (with 4, `-Pall` ran out of memory on 2026-12-24). An 
 instead of each working them out. So, for a new test:
 
 - Keep nothing in a static field that a test changes. Each method has its own instance of the class.
+- A test that makes a `Play`, a `Finds`, a `Life` or a `Below` closes it at the end (`play.finds.close()`, `life.close()`, `below.close()`). Each has a thread of its own
+  with ground of its own, some 12 MB, which otherwise goes on until the last test: a hundred of those are more than the heap holds.
 - Look at several seeds with `@ParameterizedTest`, a seed each, not in a loop: they then run side by side. Use the seeds other
   tests use (42, 1749940626, -1155869325, 431529176) before new ones: a new one costs a whole island.
 - Look at many shelters and ruins through `BuiltPlaces`, which builds each once for all tests, not through `Places.in`.
@@ -96,25 +106,25 @@ Two `test` runs in the
 same clone at the same time overwrite each other's results, and one fails with an `EOFException` though no test did: run it again
 once the other is done.
 
-## Where each check runs
+## How long each check takes
 
-| Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
-|---|---|---|
-| `test` | yes, ~30 s; `-Pall` about four minutes | yes, slower |
-| `bench` | yes | yes; compare runs from the same machine only |
-| `slice` | yes, ~13 s for the standard set, ~2 s a crop | yes, same pictures |
-| `sites` | yes, ~4 s a seed | yes, same pictures |
-| `places` | yes, ~30 s a seed to count (`-Pmost=0`), ~1 s more for every one drawn | yes, same pictures |
-| `distant` | yes, ~70 s | yes, same numbers |
-| `distantViews` | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `captureViews` | yes, 2–25 s a view, the deep layers slowest; there are 510, so name what you need | `xvfb-run -a ./gradlew captureViews`, ~40 min for all (estimated: 7 took ~1 min) |
-| `tour` | yes, 3–4 min | `xvfb-run -a ./gradlew tour`, slow (not tried) |
-| `shelfViews`, `worldsRun` | yes, ~20 s and ~1 min | under `xvfb-run -a`, slow (not tried) |
-| `openingRun` | yes, 30 s to 2 min a way, in real time | under `xvfb-run -a` (not tried; it needs about 60 frames a second to look right) |
-| `recordClip` | yes, ~3 min a clip | `xvfb-run -a ./gradlew recordClip`, very slow (every frame drawn and saved) |
-| `swaps` | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow (two frames drawn per step) |
-| flythrough | yes, ~30 s to load the town, then 12 to 30 s a scene | no: software-rendered frame times mean nothing |
-| playing | yes | no |
+| Check | How long it takes |
+|---|---|
+| `test` | ~30 s; `-Pall` about four minutes |
+| `bench` | compare runs from the same machine only |
+| `slice` | ~13 s for the standard set, ~2 s a crop |
+| `sites` | ~4 s a seed |
+| `places` | ~30 s a seed to count (`-Pmost=0`), ~1 s more for every one drawn |
+| `distant` | ~70 s |
+| `distantViews` | ~5–15 s a place |
+| `captureViews` | 2–25 s a view, the deep layers slowest; there are 782 (about 50 min for all of them), so name what you need |
+| `tour` | 3–4 min |
+| `shelfViews`, `worldsRun` | ~20 s and ~1 min |
+| `openingRun` | 30 s to 2 min a way, in real time |
+| `recordClip` | ~3 min a clip |
+| `swaps` | ~1.5 min |
+| flythrough | ~30 s to load the town, then 12 to 30 s a scene |
+| playing | – |
 
 Performance claims need the flythrough on the desktop. Record the numbers in
 [`performance.md`](performance.md).
@@ -142,6 +152,7 @@ then timed for 12 to 30 seconds, with vsync off. It doesn't touch the saved worl
 | `places` | looking round at a `shelter` (the Tide House, whose hammer moves) and a `ruin` (a rock room in the Splinters, with its dead) |
 | `play` | `base` (many lamps), `rubble` (powers), `eruption`, `bag` and `book` (open) |
 | `wild` | `wild-edge`, `wild-forest`: a ledge with whole homes of creatures round one (28 and 42 of them, more than twice what came together in simulated walks), by day and at night; `wild-forest-empty`: the same place with none |
+| `deep` | `deep-throat` (at dusk), `deep-cloud-floor`, `deep-oceania`, `deep-boiler`: where most homes of those below the forest lie close together in a layer, with whoever lives there; each with an `-empty` twin, which has no Risers and Sweeps either |
 | `all` | all of these |
 
 `start` is the first minute of a new game, from the first frame on. Name it alone.
@@ -294,8 +305,8 @@ adding something to the world or changing how distant terrain is drawn or lit. O
 
 ## Picture checks (`captureViews`)
 
-This is how to check rendering on a machine nobody is looking at (the laptop server, or an
-agent). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
+This is how to check rendering without anybody looking at the screen (an
+agent does). It opens a hidden window and puts the camera at each standard view (`ViewCapture`):
 island from the sea, crater, ring, coast, open sea, the pit (ledges, paths, grottos), its
 waterfalls (`waterfall-*`), the lakes and their vales (`lake-*`; these two are placed by the seed's water, so they follow it when it changes), the bottom of Forest Depths' funnel (`forest-funnel`), upper/middle/deep/bottom
 shaft, looking up, and for each layer below Forest Depths one view across its shaft and one by
@@ -307,7 +318,7 @@ its wall (`gardens-shaft`/`-wall`), plus the gardens' dome from below (`gardens-
 trunk in the forest), `hollow-inside` (down the hollow, past its shelves of fungus),
 `oceania-under-canopy` (the gap between canopy and sea), `oceania-crown` (the mother tree's dead crown over the sea), `oceania-trunk-end` (up at the trunk's broken end and the crown from close under it), `oceania-shore`/`-whirlpool`, `drain-shaft`/`-wall`, `boiler-floor`/`-crystals`, and
 `source-core`. The `town-*`, `port-above`, `port-rocks` (shore rocks level with the sea, which must stay dry), `building-*` (one of each kind, at its door), `legs-*` (the tallest legs, from downhill), `path-*` (walking the path to the port, onto its longest bridge and into its longest tunnel), `ropeway-*` (beside a tower), `lift-*` (the stations on the lip and below), `life-*` (people, ships and animals, each at a time when there is something to see; `life-with-ROLE`, or `life-with-ROLE-2` for the second of them, from beside whoever that is, wherever they are then) and `inside-*` views, and `hq-*` (the delvers' house from outside and in, without what `Play` puts there), find their
-place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person; `hands-dark` and `hands-lamp`: a cave without a lantern and with one; `hands-rope`: a rope tied to a peg, over an edge). `cold-*` are somebody cold on a ledge in the Cloud Floor's deck, and wet (`-before`: face to face), and `mend-*` what mends and how it looks at work. `book-*` are the knowledge book (`BookScenes`): empty, a beginner's after the town's ledger (`book-copied-*`), after a few trips, with everything in it, creatures of an upper and a deep layer, with the pen at work, crossed out, and somebody reading, from behind. `base-*` build a base in a hollow of the Forest Depths with real clicks, step by step (named alone, one builds what comes before it first; the log says when a click built nothing). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
+place from the plan. `find-*` look at an artifact lying in the abyss, `hands-*` at what a player holds, up close and laid out from the bag (`hands-behind`: that in third person; `hands-dark` and `hands-lamp`: a cave without a lantern and with one; `hands-rope`: a rope tied to a peg, over an edge). `glass-*` are the Rock-sight Lantern (`LampScenes`): a hollow behind three blocks of rock, with finds in it (`-cave`, and `-without` or `-covered` the lantern), a curtain-cat, water, lava, water under the floor, nothing (`-solid`), in third person, one set down and seen from the other side, and by day on a ledge and in a meadow. `shade-*` are the Dark Lantern, in a cave and on a ledge, from inside, `-behind` and from `-far` off; `map-*` the Early Map over a pit, a wall, a sealed cave and the front of a base. `cold-*` are somebody cold on a ledge in the Cloud Floor's deck, and wet (`-before`: face to face), and `mend-*` what mends and how it looks at work. `use-*` are things put to use (`AroundScenes`, `-side`: seen from beside them): the Breath Anchor in the air, the Nail through somebody and through a goat, the Joint Pick against plate, somebody in the Upward Bucket's water, Bottled Noon in a face, and a torch, a rope and a Quickthorn on an arrow. `handy-*` are the useful artifacts and the trinkets at work (`HandyScenes`), `grown-*` the augments and what R does with them, and `pair-*` two of them grown together (`GrownScenes`). `book-*` are the knowledge book (`BookScenes`): empty, a beginner's after the town's ledger (`book-copied-*`), after a few trips, with everything in it (`-many`, `-arms`, `-small`, `-rare`, `-grown`), creatures of an upper and a deep layer, with the pen at work, crossed out, and somebody reading, from behind. `base-*` build a base in a hollow of the Forest Depths with real clicks, step by step (named alone, one builds what comes before it first; the log says when a click built nothing). `behind-*` are the game's own third-person camera (`CameraRig`, `Kind.BEHIND`): with room, looking down, up from the ground, so close that the player fades (`behind-fades`), and in a cave. `hut-LAYER` is one of the old hut's doors in a layer, seen by one's own lamp, and `-mouth` the way to it; `hut-inside*` the room behind all of them; `puddle-1` to `-4` the deep puddles from the top down, `puddle-inside-up` from the bottom of one, `-floor` along it, `-neck` right under the hole. `shelter-NAME`, `shelter-NAME-inside` and `shelter-NAME-outside` look at the nine shelters
 (the Wind Door also shut, and down the tide house's shaft), `place-LAYER-KIND` at a spread of abandoned places and `place-LAYER-dead` at a body, each the one nearest the
 middle of its layer, from wherever it can be seen (`PlaceViews`); with `-outside`, at the mouth of the hollow it is in, as somebody who comes by sees it. A view says so when the seed has none of what it is after. `meet-*` are little scenes, played out before the picture is taken
 (`TownScenes`): talking, a shop, a table, a chest, caught as a thief, hunted, feared, hurt (`meet-hurt`, `-limping`, `-cracked`, `-heat`), dead and made again (`meet-relic`, `-falling`, `-body`, `-waking`, `-made`, `-taking`), before the leader (`meet-leader`, `-eating`, `-swallows`), at the hall's store, with the smuggler (`meet-smuggler`, `-wares`) and their contact (`meet-friend`), in the delvers' house (`meet-begin` is where a new game starts, `-house`, `-ledger`, `-writing`, `-notices-*`, `-glows`, `-glow-blue`, `-fire`, `-arch`), at the door of a house (`meet-door`, `-door-opened`, `-door-within`), and a house broken, half put back, being worked at and whole again. The last four are one story,
@@ -330,17 +341,14 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
   in a channel. The exit code is 1 on a failure or a load timeout.
 - For a rendering change, capture a baseline from the commit before it (copy `build/captures`
   somewhere outside `build/`), then compare after. Look at the pictures, not just the verdict.
-- The desktop's GPU and the server's software renderer gave matching pictures (2026-12-15), so
-  a baseline from one worked on the other. Since 2026-12-17 faces carry per-texel patterns from
-  hashes, shadows are filtered and bloom is blurred, which may differ slightly between drivers:
-  this has not been rechecked, so prefer a baseline from the same machine. Plants sway with the
+- Pictures may differ slightly between graphics drivers, so use a baseline from the same machine. Plants sway with the
   water's clock, which captures hold still.
 - On Linux without a display, Mesa's software renderer (llvmpipe) gives OpenGL 4.5, so clip
   control and reversed depth work. Capture mode draws only the finished frame of each view,
   which keeps software rendering fast enough. The 4 samples a pixel for smooth edges (since 2026-12-24) must make it slower; by how much hasn't been measured.
 
 - **Creatures** (`wild-*`, `core/WildScenes`): each view finds where some of a kind live, stands a player there, and lets time run until it does what the view is named after (`wild-ox-warns`, `wild-stump-gapes`, `wild-cat-pounces`, ...).
-  A view that can't get it to says so in the log.
+  A view that can't get it to says so in the log. Those below the forest are in `core/DeepScenes` and are named the same way (`wild-hoppers-leap`, `wild-limpets-shut`, `wild-undershadow-rises`, `wild-ventworms-in`, ...), some with a second person who holds a lamp beside it, where nothing else gives light.
 
 ## Clips of play (`recordClip`)
 
@@ -363,6 +371,8 @@ first frame. It has the game's sound, worked out frame by frame like the picture
 - `station-ride`: on foot in the car of a station on the lip, down to the ledge (about 75 s; 8 minutes to film).
 - `ship-comes`: the trading ship coming in to the jetty (32 s). `square`: people in the square before the town hall (16 s).
 - `third-person`: the game's own third-person camera on the meadow (12.6 s): on, to the right, back towards the camera, the view round a standing player, a run and a jump, and the view up from the ground.
+- `hut-through`, `hut-through-behind` and `puddle-through`: in at the old hut's door and out again, through their own eyes and from behind, and down through a puddle and up again (`core/WayClips`). What to look for is
+  whether one notices the frame in which they are moved.
 - `cold-run` (the same way run warm, then freezing) and `mending` (Mending Thread, seven times as fast as it is, then Mending Hands), each also through their own eyes with `-eyes`: `core/ColdClips`.
 - `night-torch` (a torch carried through the Forest Depths without a moon, thrown, and picked up again), `night-town` (over the square with a lantern at 22), `nightfall` (18:12 to 22:42 over the town in fourteen seconds):
   light that moves, from `core/NightClips`.
@@ -373,8 +383,15 @@ first frame. It has the game's sound, worked out frame by frame like the picture
 - `fight-WEAPON` and `fight-WEAPON-eyes`, for every constant of `life/Weapon` in small letters (`fight-hammer`, `fight-joint-pick-eyes`; a new weapon has them by itself): its quick and heavy blows and a thrust on somebody who stands there, from beside and through their own eyes (`core/FightClips`, 10 s each).
   Besides those `fight-plate`, `-plate-pick`, `-plate-spear`, `-plate-arrows` (a guard in plates), `-bones` (an arm and a leg broken by a hammer), `-shell`, `-shell-eyes`, `-shell-pick` (a packwearer in a pen), `-guards`, `-parry`, `-bites`, `-brace` (weapons held up against staffs, a sword, a cat and an ox), `-shove`, `-throws`, `-stone`,
   `-arrows` (each of throws and arrows with `-eyes` too), `-archer`, `-axemen`, `-spearmen` (what others do with theirs), `-one-arm`. People who think: `fight-ledge` (pushed off one), `fight-lamp`, `fight-gang` (three; these with `-eyes` too), `fight-gives-up`, `-gives-up-leg`, `fight-delver` (one who rolls). Faster while working on one: the program argument `--near` loads only what is near, so the horizon looks bare.
+- `art-*`: the artifacts one fights with, on a sand floor by the town (`core/ArtClips`, 7 to 14 s each): `art-thin-wall`, `-thin-tree`, `-thin-parry`, `-thin-plate`, `-thin-ox` (The Thin Edge through rock, a trunk, a raised sword, a guard in plates and an ox's leg), `art-knives`, `-moon`, `-crescent`, `-harpoon` (Give and Take), `-harpoon-wall` (it pulls them up a wall), `-whip` and `-backbone` (The Backbone: its lash, and winding round arm and leg),
+  `-last-word`, `-last-word-close` (bracing), `-hammer`, `-fist`, `-standing`, `-light`, `-grudge`, `-downstroke`, `-glutton`, `-glutton-close` (its mouth), `-glutton-eats` (what it bites out of a goat, a crab and a guard in plates). Each also with `-eyes`, through their own eyes with the ring and the crosshair, and with `-behind`, by the game's own third-person camera. `fight-WEAPON` shows only the blows of the same weapons.
+  With `-low` or `-jump` after a scene's name they squat all the while or jump again and again, in every one of them: `art-moon-low`, `art-fist-jump-eyes`. With `-eyes` the camera is the game's own, and goes up and down with them.
+  What moves and isn't a weapon has its scenes in `core/ArtMoves`: `art-anchor`, `-umbrella`, `-stair`, `-candle`, `-breath`, `-bucket`, `-rain` (Small Weather), `-coat`, and grown in `-silk` (Spinneret), `-boulder`, `-shins`, `-ram`, `-paw` (Ram Brow from where they stand, against what is too thick), `-storm`, `-moult`, `-mantis`, `-glide`. `art-every` puts everything that is carried into the hand, one after the other, and `art-every-grown` grows every augment in while they turn round.
+  A new one is an entry there or in `ArtClips`: what is in their hand, where the camera stands, what is built first, and what they do at which frame.
 - `sword-ways`, `sword-eyes` (every blow with the sword, from outside and through their own eyes), `sword-arm`, `sword-leg`, `sword-death`, `sword-fight`, `sword-cat`: what a cut does to somebody and to a creature; `sword-clash`, `sword-axe` (a blow that meets the sword they hold out), `sword-plate` (a guard's plates), `sword-dead` (hacking at somebody dead) (`core/SwordClips`).
 - `wild-goats`, `wild-terns`, `wild-snuffer`, `wild-pack`, `wild-ox`, `wild-cat`, `wild-stump`, `wild-follower`, `wild-fight`: meeting each of them, from behind the player (`core/WildClips`): how it moves, how it hunts, a lamp covered and uncovered before the stump, a follower stopped with meat, and a fight with one (10 to 23 s).
+- `deep-NAME` (`core/DeepClips`), for those below the forest: `throat-dusk`, `gliders`, `kites`, `kites-net` (home round a net), `kite-caught`, `spinner`, `spinner-mends`, `spinner-spins`, `limpets`, `sweeps`, `sweeps-ledge`, `flock-throat`, `flock-old`, `flock-splits`, `flock-lands`, `flock-crag`, `risers`, `hoppers`, `tumblers`, `knocker`, `listener`, `heelers`, `trundler`, `stilt`, `stilt-ridge`, `stilt-rough`, `stilt-feet`, `stilt-under`, `stilt-back`, `floaters`, `seamsnake`, `falseshelf`, `borers`, `swingers`, `podfall`, `undershadow`, `logback`, `leafwhale`, `eels`, `oldone`, `oldone-back`, `oldone-logs`, `lilies`, `climbers`, `climbers-leap`, `climbers-ride`, `ventworms`, `crab`, `kettleback`.
+  Some are watched by nobody (the creatures don't know of the camera), in the others somebody meets them; with `-eyes` after the name (`deep-spinner-eyes`) those are seen through that person's eyes. The camera finds its own way round whoever it is about, and stands nearer where there is no room (~1 min each).
 - `book`: the knowledge book taken out, leafed through, written in and put away, by the mouse on what is on the page (15 s).
 - `falling-rubble`: a blast in the Throat's wall, looking down after the rubble (10 s).
 - `meadow-wind`: grass by the pit's lip in the wind (8 s), and `waterfall`: a cascade over the lip (6 s).

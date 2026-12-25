@@ -134,7 +134,9 @@ hop on a staff or a spear, or crawl.
 - **Nothing speaks against it** but that it is worse than plates at everything they stop. Water runs off, heat is no matter, the roll is as ever. It creaks a little as you walk.
 - **Where it was hit** it is split, only as looks too. 130 coins at the outfitter's.
 
-**Not built:** hostile delvers and reputation, any new artifact, damage down to the cube, a blow of yours that catches friends standing beside you (there are none yet).
+**Artifacts to fight with** are built since 2026-12-25: [below](#offensive-artifacts).
+
+**Not built:** hostile delvers and reputation, damage down to the cube, a blow of yours that catches friends standing beside you (there are none yet).
 
 ## What you can do
 
@@ -278,6 +280,7 @@ Decided 2026-12-24: fighting gets proper animation, as walking, climbing and fly
 - **It ends where it hits.** An edge goes through and on. An axe that sticks holds the arm until it is wrenched free. A blade on plates or shell jumps back and jars the arm. A miss carries you a step too far.
 - **Who is hit moves from where they were hit:** the head snaps round, a shoulder goes back, a knee gives way. How far is a matter of the blow and of their weight.
 - **You see it coming.** Every heavy blow and every creature's attack is drawn back first, long enough to roll away from, and never twice in quite the same way.
+- **From any posture.** Squatting they strike from one knee with a straight back, and don't get up for it. In the air the legs go against the arms. Landing in the middle of a blow, the knees give for both.
 - **Hurt changes how they move,** and goes on doing so: a limp, an arm held close, hopping on a staff, crawling, a creature that has to learn to walk on five legs.
 - **What falls, falls.** A severed arm drops, tumbles and comes to rest, and so does the sword. The dead go down the way the blow sent them, along the slope they stand on, and over the edge if it is near.
 - **Artifacts and growing back too:** bone, flesh and glove one after another, a cube at a time.
@@ -360,7 +363,36 @@ Heartwood hits like a staff. The town may still be afraid of somebody with a lot
 
 ### Offensive artifacts
 
-In [`artifacts.md`](artifacts.md#offense), and drawn in the [artifact workshop](mockups/artifacts.html), where each can be kept, cut or noted.
+What each is, and where the ideas come from: [`artifacts.md`](artifacts.md#offense), drawn in the [artifact workshop](mockups/artifacts.html). Built 2026-12-25 (`play/Arts`, package `art`), by these rules:
+
+- **They hurt by the same rules as everything else** ([what a blow does](#what-a-blow-does)): it matters where one lands, on what, and how hard. None just takes health away. People are staggered, lose limbs, give up,
+  and the town is as angry about it as about a sword.
+- **The same gesture means the same everywhere.** Left click strikes, the way the mouse is flicked. Held, a ring fills, and letting go lets the thing go. Right click puts something down, opens it or fetches it back. T covers what is bare or
+  lit. The whole table is one class (`item/Uses`, written out in [`controls.md`](controls.md)), and a test fails if two things want the same button.
+- **One ring for all of them,** round the middle of the view, thin, and only while something is held. Two marks on it where holding longer does something else.
+- **In third person** whatever is aimed brings the camera in behind the shoulder, as a bow does.
+- **Whoever holds one can use it.** They ask for a user, not for the player (`art/User`), so a delver can be given one.
+
+| | Click | Hold, and let go | What it does to what it meets |
+|---|---|---|---|
+| **The Thin Edge** | A cut | A deeper one | Goes through all there is: limbs, plates, shells, a raised sword, a shield, ropes, doors, lamps, trees, rock. In somebody else's hand it does the same to the player, their armor and what they hold up; only another such blade stops it. In rock it leaves a slit, and what hangs on nothing any more comes down. Lying bare it sinks into the floor. T: its sheath |
+| **Hound Knives** | Empty hand: send them at what you look at | Empty hand: back to you, and held longer, into your hand one by one | Right click lets one go. They hover over your shoulder and go for whoever you fight, or whoever strikes you |
+| **Small Moon** | Once round you | Round and round, ever faster; let go, and it flies to where you look | Weight: throws people, breaks rock when it is fast. You lean against it, then hang off it and go round with it, and the chain has you a step after it when it comes tight. It comes back along its chain |
+| **First Light** | A cut | A deeper one | Burns skin and no more: no blood, and plates, shields and raised swords are no help. Harms no wall, sets nothing on fire. Right click lights it and puts it out |
+| **The Standing Cut** | A cut that stays in the air | A longer one | Whoever walks into it is cut then |
+| **The Glutton** | A bite | A bigger one | Four sizes. The smallest only wounds. From the second on it bites a piece out of flesh, fur and feathers at every blow, a big one through quilt, horn and boiled hide too, and the biggest, with a heavy blow, out of shells and plates. What the two big ones cut off, they swallow. It eats what it kills and grows |
+| **The Backbone** | A sword's cut; as a whip, a quick narrow lash | A heavier cut; as a whip, a wide lash | T: sword or whip. The whip reaches six blocks, goes round a corner and round a guard, and the wide one pulls the legs from under people. Held up it is a sword again |
+| **Give and Take** | A stab | Throws it on its line | What is light you haul in hand over hand, what is heavy takes you off your feet and there: hold to pull, right click to have it back, G to let the line go |
+| **Crescent** | A cut | Flies to where you look, out round the side you flick to, and back into the hand | Cuts going out and coming home |
+| **The Grudge** | A push with it | A harder one | Held up it stops blows and keeps them, up to twelve for a minute. F gives back all it has kept at once, and throws whoever gets them, the further the more there were |
+| **The Downstroke** | Sideways next to nothing, downwards like a falling rock | A leap, the hammer up over the head, and down with it | Nobody stands up under it. It breaks the floor under its head, about two blocks ahead, and does the user's legs no harm |
+| **The Last Word** | | Three seconds, until the ring is full, braced | What is ahead is gone, for good: rock, people, anything. It drives whoever fires it back. Then it rests for a game day |
+| **Patient Hammer** | Nothing happens yet | Until the ring is full: it goes into the ground before you, and that moment all its blows land, wherever they were put | A small light shows each. The more it has kept, the harder it trembles in your hand |
+| **Far Fist** | A jab, that strikes whatever you look at, up to 20 blocks off | Wound up from the feet: harder | Throws people, breaks rock. The air ripples and the ground smokes all the way to where it lands |
+
+- **What is not a weapon can be one:** the Nail goes through a foot, a wing or a sleeve and holds there until somebody pulls it out. The Joint Pick opens shells and plates. Whoever stands in the Upward Bucket's water goes up with it, and
+  comes down again. Bottled Noon blinds what lives in the dark. An open umbrella stops arrows.
+- **Falling things hurt,** whoever let them fall: a felled tree, a cut-out piece of wall, loose rubble.
 
 ## Defense
 
@@ -443,9 +475,10 @@ drops what is in their hand, and what happens then is up to you.
 
 Of the list this began with, the moves, the weapons, what a blow does, bow and thrown things, sneak attacks, armor, people who fight with sense and their animation are [built](#built). Left:
 
-1. **The [offensive](artifacts.md#offense) and [defensive](artifacts.md#defense) artifacts,** those decided on by then.
-2. **Things tied to an arrow** (Alex, 2026-12-25): anything light goes on an ordinary bow's arrow and flies with it, like a torch, a rope's end or a Quickthorn. A tied arrow is heavier and falls sooner.
-3. **Hostile delvers** ([`delvers.md`](delvers.md)).
-4. **Damage down to the cube,** if it is wanted.
+1. **Hostile delvers** ([`delvers.md`](delvers.md)).
+2. **Damage down to the cube,** if it is wanted.
+
+Built since: the [offensive](#offensive-artifacts) and [defensive](artifacts.md#defense) artifacts, and **things tied to an arrow** (Alex, 2026-12-25): with the bow in hand, right click ties the torch, the rope's end or the Quickthorn you
+carry to the next arrow. It is heavier then, and falls sooner.
 
 Adding a creature or a weapon: [`adding.md`](../engine/adding.md).

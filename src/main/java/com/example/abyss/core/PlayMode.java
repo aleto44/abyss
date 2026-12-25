@@ -20,6 +20,8 @@ import com.example.abyss.life.Stage;
 import com.example.abyss.play.Play;
 import com.example.abyss.play.PlayView;
 import com.example.abyss.render.Camera;
+import com.example.abyss.render.DarkBall;
+import com.example.abyss.render.SmallCubes;
 import com.example.abyss.world.World;
 
 import java.io.ByteArrayInputStream;
@@ -43,6 +45,13 @@ final class PlayMode {
     boolean blocks;
     /** Ticks since the people were made. */
     private int made;
+
+    private final SmallCubes cubes = new SmallCubes();
+    /** How the scene was last shown: from outside or through their eyes, how far between two ticks, and when. */
+    private boolean third;
+    private float shownAlpha = 1;
+    private double shownTime;
+    private final float[] dark = new float[4];
 
     /** What was saved of the town, until its people are there. */
     private byte[] town;
@@ -137,6 +146,7 @@ final class PlayMode {
         if (Gdx.input.isKeyJustPressed(Input.Keys.Z)) {
             play.sleep();
         }
+        play.grown.key(Gdx.input.isKeyPressed(Input.Keys.R) && !play.isOpen() && !play.builds());
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             if (play.overBody() && play.own.lifted == null) {
                 play.takeAll();
@@ -199,11 +209,15 @@ final class PlayMode {
     }
 
     void show(Stage stage, Camera camera, double time, Vector3 eye, Player player, float alpha, float dt, boolean third, float fade) {
+        this.third = third;
+        shownAlpha = alpha;
+        shownTime = time;
         view.show(stage, camera, time, eye, player.lerpX(alpha), player.lerpY(alpha), player.lerpZ(alpha), alpha, dt, third, fade);
     }
 
-    /** What is drawn after the scene: the slots of what is open, right before the camera; and what is seen through rock, over it. */
+    /** What is drawn after the scene: the edge of a dark round the player and what a map shows, the slots of what is open, right before the camera, and what is being built. */
     void through(ShapeRenderer shapes, Camera camera) {
+        over(camera);
         if (!blocks && view.plates()) {
             Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
             Gdx.gl.glDepthFunc(camera.depthFunc());
@@ -226,17 +240,21 @@ final class PlayMode {
             Gdx.gl.glDepthMask(true);
             Gdx.gl.glDisable(GL20.GL_BLEND);
         }
-        if (blocks || !view.lit()) {
-            return;
+    }
+
+    /** Small cubes over the scene: round whoever carries a Dark Lantern, seen from outside, and what the Early Map says will be there. */
+    private void over(Camera camera) {
+        cubes.clear();
+        play.darkness(dark, shownAlpha);
+        if (third && dark[3] > 0) {
+            DarkBall.fill(cubes, dark[0], dark[1], dark[2], dark[3], camera.position.x, camera.position.y, camera.position.z, shownTime);
         }
-        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
-        Gdx.gl.glEnable(GL20.GL_BLEND);
-        shapes.setProjectionMatrix(camera.viewProjection);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        view.through(shapes, camera.position);
-        shapes.end();
-        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
-        Gdx.gl.glDisable(GL20.GL_BLEND);
+        play.ahead(cubes, camera.position.x, camera.position.y, camera.position.z);
+        cubes.draw(camera);
+    }
+
+    void dispose() {
+        cubes.dispose();
     }
 
     void hud(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, Matrix4 screen, Camera camera, int width, int height) {
@@ -448,6 +466,7 @@ final class PlayMode {
         all.put("player", bytes(play::writePlayer));
         if (play.knowsBelow()) {
             all.put("below", bytes(play::writeBelow));
+            all.put("doorways", bytes(play.ways::write));
         }
         if (play.pit() != null) {
             all.put("pit", bytes(play::writePit));
@@ -485,6 +504,9 @@ final class PlayMode {
             }
             if (saved.containsKey("below")) {
                 play.readBelow(new DataInputStream(new ByteArrayInputStream(saved.get("below"))));
+            }
+            if (saved.containsKey("doorways") && play.ways != null) { // one from before there were huts whose doors lead elsewhere has none
+                play.ways.read(new DataInputStream(new ByteArrayInputStream(saved.get("doorways"))));
             }
             if (saved.containsKey("pit") && play.pit() != null) { // one from before anything lived there has none
                 play.readPit(new DataInputStream(new ByteArrayInputStream(saved.get("pit"))));

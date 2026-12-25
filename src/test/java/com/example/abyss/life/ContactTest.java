@@ -61,7 +61,7 @@ class ContactTest {
         stance.dt = TICK;
         stance.vx = speed;
         stance.pace = Math.min(1, speed * 0.3f);
-        Item hand = w.kind == null ? null : new Item(w.kind);
+        Item hand = w.item();
         // A figure of its own: the one that is drawn with is there only once.
         Actor actor = new Actor();
         float hips = Float.NaN;
@@ -75,7 +75,7 @@ class ContactTest {
             }
             stance.goesFor(0, 0, 0);
             stance.step += TICK * speed * 4;
-            stance.hand = w.kind;
+            stance.hand = hand == null ? null : hand.kind();
             actor.free(LOOK, 0, 0, 0, stance);
             float now = actor.at[Look.HIPS].x;
             double[] steps = STEPS.get();
@@ -95,9 +95,9 @@ class ContactTest {
         Affine fist = new Affine();
         actor.hand(LOOK, fist, left);
         float[] part = Steel.strikes(hand == null ? null : hand.kind(), s.with(), s, false);
-        double[] steel = hand == null || Things.of(hand).grip() != Things.Grip.HAFT ? null : drawn(fist, s, hand, pitch);
+        double[] steel = hand == null || s.with().worn() || Things.of(hand).grip() != Things.Grip.HAFT ? null : drawn(fist, s, hand, pitch);
         if (steel == null) {
-            return Math.max(0, Math.sqrt(sq(spot[0] - fist.x) + sq(spot[1] - fist.y) + sq(spot[2] - fist.z)) - part[1] * U);
+            return Math.max(0, Math.sqrt(sq(spot[0] - fist.x) + sq(spot[1] - fist.y) + sq(spot[2] - fist.z)) - part[2] * U); // out to the end of a blade on the arm, too
         }
         if (s.with().grip.turned()) {
             steel = new double[]{steel[3], steel[4], steel[5], steel[0], steel[1], steel[2]};
@@ -117,6 +117,15 @@ class ContactTest {
             return Math.sqrt(sq(end[0] - spot[0]) + sq(end[1] - spot[1]) + sq(end[2] - spot[2]));
         }
         float on = Steel.ends(Things.of(hand), s.with(), 1, s.stabs() ? 1 : 0)[1];
+        double more = 0;
+        if (s.with() == Weapon.FIRST_LIGHT) { // all of it is light, from its beam's end on
+            more = RelicsHeld.LIGHT / Look.UNIT + 5.4 - Things.of(hand).z1();
+            steel = new double[]{steel[0], steel[1], steel[2], steel[3] + x * more * U / n, steel[4] + y * more * U / n, steel[5] + z * more * U / n};
+            x = steel[3] - steel[0];
+            y = steel[4] - steel[1];
+            z = steel[5] - steel[2];
+            n = Math.sqrt(sq(x) + sq(y) + sq(z));
+        }
         double best = 99;
         for (float p = part[0]; p <= part[2] + 0.01f; p += 0.25f) {
             double k = 1 - (on - p) * U / n;
@@ -172,6 +181,7 @@ class ContactTest {
     @ParameterizedTest
     @EnumSource(Weapon.class)
     void whatHurtsTouches(Weapon w) {
+        org.junit.jupiter.api.Assumptions.assumeTrue(w != Weapon.STING && w != Weapon.BROW, "no hand swings that");
         for (double less : new double[]{0.25, 0.5, 0.9}) {
             assertEquals(List.of(), apart(w, less, 0.16, new double[2]), "nearer by " + less + " than it reaches: what it hits it isn't seen to touch");
         }
@@ -181,6 +191,7 @@ class ContactTest {
     @ParameterizedTest
     @EnumSource(Weapon.class)
     void noneReachesFurtherThanAnArmAndAStep(Weapon w) {
+        org.junit.jupiter.api.Assumptions.assumeTrue(w != Weapon.STING && w != Weapon.BROW, "no hand swings that");
         double[] sum = new double[2];
         apart(w, 0, 9, sum);
         assertTrue(sum[0] / sum[1] < 0.06, String.format(Locale.ROOT, "%s, as far off as it reaches, is %.2f short on the whole: it says it reaches %.1f", w, sum[0] / sum[1], w.reach));

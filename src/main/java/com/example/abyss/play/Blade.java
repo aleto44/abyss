@@ -63,6 +63,10 @@ public final class Blade {
     private double aimedAt;
     private float[] follows = new float[2];
 
+    /** How far round a Thin Edge has opened what stands there, and how far before the blade it does. */
+    private double slit;
+    private static final double LEADS = 0.4;
+
     private final Set<Object> met = new HashSet<>();
     private float force;
     private boolean cut;
@@ -110,7 +114,7 @@ public final class Blade {
 
     /** The way of the first blow that comes to mind with what they hold: for who has no mouse. */
     float[] way() {
-        Weapon w = Weapon.of(play.own.hand == null ? null : play.own.hand.kind());
+        Weapon w = play.arts.weapon();
         return w == Weapon.SWORD ? new float[]{1, 0} : w.first();
     }
 
@@ -122,7 +126,7 @@ public final class Blade {
             aim();
             if (heavy) {
                 swing.hold();
-                swing.let(way);
+                goes(way);
             } else {
                 swing.aim(way);
             }
@@ -173,7 +177,43 @@ public final class Blade {
 
     public void lets(float[] way) {
         aim();
-        swing.let(way);
+        goes(way);
+    }
+
+    /** What they hold back goes into the ground before them. */
+    void pounds() {
+        aim();
+        swing.pounds();
+        play.player.faceAim(0.8f);
+    }
+
+    /** What they held back is let go of, that way. */
+    private void goes(float[] way) {
+        if (!play.arts.leaps(swing)) {
+            swing.let(way);
+        }
+    }
+
+    /** What falls on them doesn't care for what they hold up: whoever is under a thing that comes over, from so far round to so far round, is hit. */
+    void smashes(float from, float to) {
+        double x = play.player.x;
+        double y = play.player.y + play.player.eyes();
+        double z = play.player.z;
+        double yaw = Math.toRadians(yaw());
+        float[] f = {(float) Math.cos(yaw), 0, (float) Math.sin(yaw)};
+        float[] down = {0, -1, 0};
+        for (float a = Math.max(from, -1.2f); a < to; a += STEP) {
+            for (float side = -0.16f; side < 0.2f; side += 0.16f) {
+                float[] ray = beside(round(f, down, a), new float[]{side, 0});
+                double far = play.arts.ground.free(x, y, z, ray, Slam.AHEAD + 0.45);
+                for (Object who = who(x, y, z, ray, (float) far, met); who != null; who = who(x, y, z, ray, (float) far, met)) {
+                    met.add(whose(who));
+                    cut = true;
+                    float[] moves = moves(f, down, a);
+                    play.arts.lands(swing, lands(null, kind, swing.with(), true, false, 1, play.arts.more(swing, moves), false, who, x, y, z, ray, moves, f, true), who, moves);
+                }
+            }
+        }
     }
 
     /** Whether they are under water: there only what is pushed gets anywhere, and what is swung is held back by it. */
@@ -187,12 +227,14 @@ public final class Blade {
     }
 
     private void begin() {
-        kind = play.own.hand == null ? null : play.own.hand.kind();
-        Weapon w = Weapon.of(kind);
-        other = w == Weapon.FISTS && !other;
+        kind = play.arts.with();
+        Weapon w = play.arts.weapon();
+        play.arts.begins(w);
+        other = w.paired() && !other;
         swing.with(w, play.leftly() || other && play.own.injuries.of(com.example.abyss.item.Injuries.Part.LEFT_ARM).ordinal() < 2);
         swing.draw();
         met.clear();
+        slit = -WIDE;
         force = 1;
         cut = false;
         mine = true;
@@ -213,14 +255,14 @@ public final class Blade {
         if (waits && now - clicked > EARLY) {
             waits = down; // whoever still holds it wants a blow
         }
-        if (waits && swing.ready() && play.fights()) {
+        if (waits && swing.ready() && play.fights() && play.arts.frees()) {
             waits = false;
             begin();
         }
         if (swing.holds()) {
             play.player.faceAim(0.3f);
         }
-        if (!mine || !swing.coming()) {
+        if (!mine || !swing.coming() || swing.leaping()) {
             return;
         }
         if (swing.holds()) {
@@ -228,7 +270,7 @@ public final class Blade {
                 aim(); // it goes for what they look at when they let go
             } else if (now - let >= LETS && swing.lifted()) {
                 play.body.spends(Numbers.HEAVY_BREATH);
-                swing.let(flick.way(let, now));
+                goes(flick.way(let, now));
                 play.player.faceAim(0.6f);
             }
         } else if (!swing.aimed()) {
@@ -244,14 +286,14 @@ public final class Blade {
     // ------------------------------------------------------------------ time
 
     void tick(float dt) {
-        if (!play.fights() || swing.on() && !swing.pitches() && kind != (play.own.hand == null ? null : play.own.hand.kind())) {
+        if (!play.fights() || swing.on() && !swing.pitches() && kind != play.arts.with() && !play.arts.follows()) {
             swing.drop();
             waits = false;
         }
-        Weapon w = Weapon.of(play.own.hand == null ? null : play.own.hand.kind());
-        if (up && play.fights() && w.guards() && !waits) {
+        Weapon w = play.arts.weapon();
+        if (up && play.fights() && w.guards() && !waits && play.arts.frees()) {
             if (!swing.wards() && swing.ready()) {
-                kind = w.kind;
+                kind = play.arts.with();
                 swing.with(w, play.leftly());
                 aim();
                 swing.ward(true);
@@ -264,12 +306,14 @@ public final class Blade {
         }
         minds();
         boolean cuts = swing.cuts();
-        swing.tick(dt * play.own.injuries.work() * play.body.chill.slows() * (play.body.winded() ? Numbers.WINDED : 1) * (under() ? swing.stabs() ? 0.85f : 0.55f : 1));
+        swing.tick(dt * play.arts.handy.slowed() * play.arms() * play.body.chill.hands() * (play.body.winded() ? Numbers.WINDED : 1) * (under() ? swing.stabs() ? 0.85f : 0.55f : 1));
         if (swing.cuts() && !cuts) {
             // It is heard going through the air: what is light whistles, and what is heavy hums.
             float loud = swing.heavy() ? 0.75f : 0.5f;
             if (swing.with() == Weapon.SWORD) {
                 play.heard(Sound.TERN_DIVE, play.player.x, play.player.y + 1.3, play.player.z, loud, swing.stabs() ? 2 : swing.heavy() ? 1.35f : 1.7f);
+            } else if (swing.with() == Weapon.THIN_EDGE) {
+                play.heard(Sound.TERN_DIVE, play.player.x, play.player.y + 1.3, play.player.z, loud * 0.45f, 2.3f); // hardly anything is there
             } else {
                 play.heard(Sound.SWISH, play.player.x, play.player.y + 1.3, play.player.z, loud, (swing.heavy() ? 0.85f : 1.1f) - 0.3f * swing.with().lug);
             }
@@ -277,7 +321,10 @@ public final class Blade {
         if (cuts || swing.cuts()) {
             goes();
         }
-        if (swing.coming() && swing.aimed() && !swing.pitches()) {
+        if (swing.leaping()) {
+            aimPitch *= 0.8f; // it goes by up and down, and not by where they look
+            follows = new float[2];
+        } else if (swing.coming() && swing.aimed() && !swing.pitches()) {
             minds(axes());
         }
         strewn.tick(play.world, dt);
@@ -288,24 +335,57 @@ public final class Blade {
         if (swing.pitches()) {
             return; // it leaves the hand: Aiming
         }
+        silk();
         float from = swing.from();
         float to = swing.to();
         float[][] axes = axes();
         float[] f = axes[0];
         float[] d = axes[1];
+        if (play.arts.replaces(swing) || play.arts.follows()) {
+            if (from < -0.25f && to >= -0.25f && !play.arts.follows()) {
+                play.arts.launches(swing, f, d);
+            }
+            return;
+        }
         if (swing.stabs()) {
             if (from < -0.25f && to >= -0.25f) {
                 if (swing.shoves()) {
                     pushes(f);
+                } else if (swing.with().through()) {
+                    passes(f, f, f, 0);
+                    play.arts.sweeps(swing, fan(f, upright(f), -0.09, 0.09), true);
                 } else {
                     stabs(f);
+                    play.arts.sweeps(swing, fan(f, upright(f), -0.05, 0.05), true);
                 }
             }
             return;
         }
+        if (swing.with().through()) {
+            for (float a = Math.max(from, -WIDE); a < Math.min(to, WIDE); a += STEP) {
+                passes(round(f, d, a), moves(f, d, a), f, a);
+            }
+            if (swing.with() == Weapon.THIN_EDGE) {
+                // The slit opens where the edge is, a hair before it, so that it is there to be seen as the edge goes by; and what it frees lets go once it is through.
+                double on = Math.min(WIDE, to + LEADS);
+                if (on > slit) {
+                    play.arts.slits(fan(f, d, slit, on), swing.heavy(), slit <= -WIDE, on >= WIDE);
+                    slit = on;
+                }
+            } else if (from < 0 && to >= 0) {
+                play.arts.sweeps(swing, fan(f, d, -WIDE, WIDE), true);
+            }
+            return;
+        }
+        if (from < WIDE * 0.6f && to >= WIDE * 0.6f) {
+            play.arts.sweeps(swing, fan(f, d, -WIDE, WIDE), false);
+        }
         for (float a = Math.max(from, -WIDE); a < Math.min(to, WIDE); a += STEP) {
             boolean ahead = Math.abs(a) <= AHEAD;
             if (!meets(round(f, d, a), moves(f, d, a), f, ahead, a)) {
+                if (swing.with() == Weapon.STANDING_CUT) {
+                    play.arts.sweeps(swing, fan(f, d, -WIDE, a), false); // as far as it got, it stays
+                }
                 return; // it was stopped
             }
             if (swing.stands()) {
@@ -314,6 +394,60 @@ public final class Blade {
             if (a + STEP > 0 && a <= 0 && !cut) {
                 hews(f);
             }
+        }
+    }
+
+    /** What the blade goes over. */
+    private com.example.abyss.art.Fan fan(float[] f, float[] d, double from, double to) {
+        return new com.example.abyss.art.Fan(play.player.x, play.player.y + play.player.eyes(), play.player.z, f.clone(), d.clone(), from, to, 0.35, reach());
+    }
+
+    /** Up, square to the way they look. */
+    private static float[] upright(float[] f) {
+        float level = Math.max(1e-3f, (float) Math.hypot(f[0], f[2]));
+        return new float[]{-f[1] * f[0] / level, level, -f[1] * f[2] / level};
+    }
+
+    /** What nothing stops goes along a line: whoever is there is hit, one behind the other, and what they held up is in two. */
+    private void passes(float[] ray, float[] moves, float[] f, float round) {
+        double x = play.player.x;
+        double y = play.player.y + play.player.eyes();
+        double z = play.player.z;
+        double far = play.arts.through(swing.with(), x, y, z, ray, reach());
+        Town.Clash clash = play.town == null ? null : play.town.clash(x, y, z, ray[0], ray[1], ray[2], far, 0.085);
+        if (clash != null && !clash.who().dead() && swing.with() == Weapon.THIN_EDGE) {
+            play.arts.parts(clash.who(), x + ray[0] * clash.far(), y + ray[1] * clash.far(), z + ray[2] * clash.far());
+            swing.arrives(x + ray[0] * clash.far(), y + ray[1] * clash.far(), z + ray[2] * clash.far(), swing.stabs() ? 0 : round);
+        }
+        for (Object who = who(x, y, z, ray, (float) far, met); who != null; who = who(x, y, z, ray, (float) far, met)) {
+            double to = spot(who).far();
+            swing.arrives(x + ray[0] * to, y + ray[1] * to, z + ray[2] * to, swing.stabs() ? 0 : round);
+            met.add(whose(who));
+            cut = true;
+            play.arts.lands(swing, lands(null, kind, swing.with(), swing.heavy(), swing.stabs(), wet(swing.stabs()), play.arts.more(swing, moves), false, who, x, y, z, ray, moves, f, true), who, moves);
+        }
+    }
+
+    /** An edge goes through every strand on its way, and takes something off what they are wound in themselves. */
+    private void silk() {
+        if (play.prey == null || swing.shoves() || !swing.with().way(swing.stabs()).opens()) {
+            return;
+        }
+        double x = play.player.x;
+        double y = play.player.y + play.player.eyes();
+        double z = play.player.z;
+        float[][] axes = axes();
+        if (swing.stabs()) {
+            if (swing.from() < -0.25f && swing.to() >= -0.25f) {
+                play.prey.slashes(x, y, z, axes[0], reach());
+            }
+            return;
+        }
+        for (float a = Math.max(swing.from(), -WIDE); a < Math.min(swing.to(), WIDE); a += STEP) {
+            play.prey.slashes(x, y, z, round(axes[0], axes[1], a), reach());
+        }
+        if (swing.from() < 0 && swing.to() >= 0 && play.prey.swathed() > 0) {
+            play.prey.swathe(-0.07f);
         }
     }
 
@@ -438,7 +572,7 @@ public final class Blade {
         double pitch = Math.toRadians(play.player.aimPitch());
         float[] f = {(float) (Math.cos(pitch) * Math.cos(yaw)), (float) Math.sin(pitch), (float) (Math.cos(pitch) * Math.sin(yaw))};
         double y = play.player.y + play.player.eyes();
-        float far = Weapon.of(play.own.hand == null ? null : play.own.hand.kind()).reach + 0.4f;
+        float far = play.arts.weapon().reach + 0.4f;
         for (float a = -0.36f; a < 0.4f; a += 0.12f) {
             for (float b = -0.24f; b < 0.3f; b += 0.24f) {
                 float[] ray = beside(f, new float[]{a, b});
@@ -480,6 +614,11 @@ public final class Blade {
             play.heard(Sound.HIT_FLESH, x + l[0] * s.far(), y - 0.3, z + l[2] * s.far(), 0.6f, 0.8f);
             swing.arrives(x + ray[0] * s.far(), y + ray[1] * s.far(), z + ray[2] * s.far(), 0);
             swing.met(0.6f);
+            boolean thrown = play.arts.shoved(who, x, y, z, ray);
+            play.grown.touches(play.arts.ground.being(who));
+            if (thrown) {
+                return;
+            }
             float back = who instanceof Town.Met t ? play.town.shoves(t.who(), l[0], l[2], how) : play.prey.pit.shoves((Pit.Met) who, l[0], l[2], how, play.prey);
             play.player.vx -= l[0] * back;
             play.player.vz -= l[2] * back;
@@ -536,6 +675,7 @@ public final class Blade {
             boolean rings = swing.with() == Weapon.SWORD || swing.with().way(swing.stabs()).opens();
             play.heard(rings ? Sound.CHISEL : swing.with().way(false) == Cut.Way.WEIGHT ? Sound.ROCK_HIT : Sound.HIT_WOOD, x + ray[0] * t, y + ray[1] * t, z + ray[2] * t, rings ? 1 : 0.7f, 0.8f);
             swing.arrives(x + ray[0] * free, y + ray[1] * free, z + ray[2] * free, swing.stabs() ? 0 : round);
+            play.arts.meetsWall(swing, x + ray[0] * free, y + ray[1] * free, z + ray[2] * free, ray, swing.stabs() ? ray : moves);
             swing.bounces();
             return false;
         }
@@ -554,7 +694,7 @@ public final class Blade {
         play.hews(f[0], f[1], f[2]);
     }
 
-    private Object who(double x, double y, double z, float[] ray, float free, Set<Object> met) {
+    Object who(double x, double y, double z, float[] ray, float free, java.util.Collection<Object> met) {
         Town.Met p = play.town == null ? null : play.town.touch(x, y, z, ray[0], ray[1], ray[2], free, met);
         Pit.Met m = play.prey == null ? null : play.prey.pit.touch(x, y, z, ray[0], ray[1], ray[2], p == null ? free : p.spot().far(), met);
         return m != null ? m : p;
@@ -564,11 +704,11 @@ public final class Blade {
         return b != null && whose(a) == whose(b);
     }
 
-    private static Object whose(Object met) {
+    static Object whose(Object met) {
         return met instanceof Town.Met t ? t.who() : ((Pit.Met) met).what();
     }
 
-    private static Touch.Spot spot(Object met) {
+    static Touch.Spot spot(Object met) {
         return met instanceof Town.Met t ? t.spot() : ((Pit.Met) met).spot();
     }
 
@@ -576,14 +716,23 @@ public final class Blade {
     private boolean cuts(Object who, double x, double y, double z, float[] ray, float[] moves, float[] f) {
         met.add(whose(who));
         cut = true;
-        Cut c = lands(null, kind, swing.heavy(), swing.stabs(), force * wet(swing.stabs()), false, who, x, y, z, ray, moves, f);
+        if (play.arts.keeps(swing, who, x, y, z, ray, moves)) {
+            swing.rests();
+            return false;
+        }
+        Cut c = lands(null, kind, swing.with(), swing.heavy(), swing.stabs(), force * wet(swing.stabs()), play.arts.more(swing, moves), false, who, x, y, z, ray, moves, f, true);
+        play.arts.lands(swing, c, who, moves);
         if (c.glanced || c.stopped) {
             swing.bounces();
             return false;
         }
         Weapon w = swing.with();
-        if (w.sticks() && c.heavy && !c.stab && !c.severed && c.met != com.example.abyss.life.Hide.CLOTH) {
-            swing.sticks(w == Weapon.AXE ? 0.3f : 0.42f); // it has to be wrenched out
+        if (c.bitten) {
+            swing.sticks(Maw.hangs(c)); // it won't let go so soon
+            return false;
+        }
+        if (w.sticks() && c.heavy && !c.stab && !c.severed && !(w.eats() && c.killed) && c.met != com.example.abyss.life.Hide.CLOTH) {
+            swing.sticks(w == Weapon.AXE || w.eats() ? 0.3f : 0.42f); // it has to be wrenched out
             return false;
         }
         if (!c.way.opens() && !(c.felled && w.grip.both())) {
@@ -623,7 +772,11 @@ public final class Blade {
         boolean heavy = w == Weapon.SPEAR || w == Weapon.AXE || w == Weapon.HAMMER;
         Cut c = lands(s.item, s.kind(), heavy, stab, Math.min(1, s.force * (float) Math.min(1.1, s.speed() / 16)), true, who, s.x, s.y, s.z, d, moves, d);
         s.met = whose(who);
+        if (play.arts.around.pins.goesIn(s.item, c, who)) {
+            return true;
+        }
         if (c.stuck) {
+            play.arts.around.tied.lands(s, s.x + d[0] * (spot(who).far() - 0.3), s.y + d[1] * (spot(who).far() - 0.3), s.z + d[2] * (spot(who).far() - 0.3), false);
             return true; // it is in them
         }
         s.x += d[0] * (spot(who).far() - 0.05);
@@ -633,19 +786,35 @@ public final class Blade {
         return false;
     }
 
-    /** A blow with whatever it is lands on somebody, and is heard and seen to. */
-    private Cut lands(com.example.abyss.item.Item thrown, Kind with, boolean heavy, boolean stab, float force, boolean flew, Object who, double x, double y, double z, float[] ray, float[] moves, float[] f) {
+    private Cut lands(com.example.abyss.item.Item thrown, Kind with, boolean heavy, boolean stab, float force, boolean flew, Object who, double x, double y, double z, float[] ray,
+                      float[] moves, float[] f) {
+        return lands(thrown, with, thrown == null ? Weapon.of(with) : Weapon.of(thrown), heavy, stab, force, 1, flew, who, x, y, z, ray, moves, f, true);
+    }
+
+    /**
+     * A blow with whatever it is lands on somebody, and is heard and seen to.
+     *
+     * @param more how many times as hard it is as such a blow is
+     * @param mine whether it is the player's: nobody holds somebody else's against them
+     */
+    Cut lands(com.example.abyss.item.Item thrown, Kind with, Weapon weapon, boolean heavy, boolean stab, float force, float more, boolean flew, Object who, double x, double y, double z,
+              float[] ray, float[] moves, float[] f, boolean mine) {
         Touch.Spot s = spot(who);
         double hx = x + ray[0] * s.far();
         double hy = y + ray[1] * s.far();
         double hz = z + ray[2] * s.far();
-        Cut c = new Cut(with, heavy, stab, force, moves, f, hx, hy, hz, s, strewn);
+        Cut c = new Cut(with, weapon, heavy, stab, force, moves, f, hx, hy, hz, s, strewn);
+        c.more = more;
         c.flew = flew;
         c.thrown = thrown;
         if (who instanceof Town.Met t) {
-            play.town.cut(t, c);
+            if (mine) {
+                play.town.cut(t, c);
+            } else {
+                play.town.folk.astray(t.who(), c, play.town);
+            }
         } else {
-            play.prey.pit.cut((Pit.Met) who, c, play.prey);
+            play.prey.pit.cut((Pit.Met) who, c, mine ? play.prey : null);
         }
         sounds(c, ray);
         return c;
@@ -712,7 +881,7 @@ public final class Blade {
         double ahead = at.arm() ? 0.05 : m.place() == com.example.abyss.life.Armor.Place.BACK ? -0.24 : 0.24;
         double left = at == com.example.abyss.item.Injuries.Part.LEFT_ARM ? 0.27 : at == com.example.abyss.item.Injuries.Part.RIGHT_ARM ? -0.27 : 0;
         double x = p.x + fx * ahead + fz * left;
-        double y = p.y + 1.22;
+        double y = p.y + p.eyes() - 0.4;
         double z = p.z + fz * ahead - fx * left;
         if (m.armor() == com.example.abyss.life.Armor.QUILT) {
             play.heard(Sound.THUD, x, y, z, heavy ? 0.7f : 0.45f, 0.8f);
@@ -803,6 +972,7 @@ public final class Blade {
         rings(x, y, z, new float[]{(float) Math.cos(yaw), 0, (float) Math.sin(yaw)}, heavy, with, with);
         if (swing.wards()) {
             swing.knocked(heavy);
+            play.arts.stopped(heavy);
             if (heavy) {
                 play.body.spends(Numbers.HEAVY_BREATH);
                 if (Weapon.of(with).brittle()) {

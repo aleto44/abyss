@@ -33,10 +33,12 @@ public enum Matter {
                  BOARDS, LOG, LOAF, TRAY, PACK, BASKET, CATCH, MEAT -> WOOD;
             case ENDLESS_ROPE, COIL, NET, DRESSING, GLIDER_MEMBRANE, CURTAIN_PELT, SACK, FLOUR, CLOTH, HIDE, SHEAF -> CLOTH;
             case SKIPSTONE, STONE, BLOOD_RELIC -> STONE;
-            case JAR_OF_QUIET, BOTTLED_NOON, SWALLOWED_THUNDER, FLARE, BOTTLE, MUG, BOWL -> CLAY;
+            case JAR_OF_QUIET, BOTTLED_NOON, FLARE, BOTTLE, MUG, BOWL -> CLAY;
             case EARLY_MAP, LEDGER, BOOK, LETTER, QUILL, STUMP_FEATHER -> PAPER;
             case BONE_OF_CONTENTION, QUILLS, FIND -> BONE;
             case GLOWCAP, PALE_SKIN, CANDLE, GAME -> SOFT;
+            case KNUCKLE, SHED_GLASS -> STONE;
+            case GLASS_BLADE -> CLAY;
             case BARS -> METAL;
             default -> switch (k.sort) {
                 case UTILITY, TOOL, MONEY -> METAL;

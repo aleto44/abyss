@@ -29,7 +29,7 @@ public final class Spread {
     }
 
     /** What there is a place for beside a grid; and a hurt part of themselves, which takes only what heals it. */
-    public enum Beside {HEAD, BODY, HOOK, PURSE, HANDS, PART}
+    public enum Beside {HEAD, BODY, HOOK, PURSE, HANDS, SPARE, LITTLE, PART}
 
     /** How many slots there is room for on the screen at the least, across and down. */
     private static final double ACROSS = 40;

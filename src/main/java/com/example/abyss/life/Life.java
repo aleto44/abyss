@@ -50,7 +50,7 @@ public final class Life {
     /** Ground that moves; filled when it is known, and asked by the player's ticks from then on. */
     private final List<Mover> movers = new CopyOnWriteArrayList<>();
     private final Clock clock = new Clock();
-    private final Decks decks = new Decks(movers, clock);
+    private final Decks decks = new Decks(movers, clock, 0);
     private Day day;
     private TownLamps lamps;
     private final Map<Mover, Map<FineModel, ModelRenderer.Instance>> drawn = new IdentityHashMap<>();
@@ -445,7 +445,7 @@ public final class Life {
         if (d < CLOSE) {
             p.posed(actor.at, camera.x, camera.y, camera.z, ticks());
         }
-        stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
+        stage.add(p.flesh == null ? p.figure : p.flesh.left(p.figure), p.flesh == null ? p.colours : p.flesh.left(p.colours), lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
         if (p.flesh != null) {
             p.flesh.show(stage, p.figure, actor.at, lod, p.open, x, y + 0.9f, z);
         }

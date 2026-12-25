@@ -179,7 +179,7 @@ final class Cells {
     }
 
     /** Whether there is only rock where the room is to be, and a good foot of it round that. */
-    private static boolean cut(Work w, Pen p, double hx, double high, double deep) {
+    static boolean cut(Work w, Pen p, double hx, double high, double deep) {
         int n = 0;
         int rock = 0;
         for (double z = 1.25; z < deep + 1; z += 0.75) {

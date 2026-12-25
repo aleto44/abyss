@@ -19,7 +19,7 @@ import java.util.function.Predicate;
  * Pictures of what lives on the ledges (views called wild-something): one home of a kind where the seed has one, somebody near it, and time goes on as it
  * does in the game until it does what the picture is of.
  */
-final class WildScenes implements Scenes {
+class WildScenes implements Scenes {
 
     private static final float TICK = 1 / 60f;
     private static final int EDGE = 6;
@@ -39,15 +39,15 @@ final class WildScenes implements Scenes {
         return out;
     }
 
-    private final World world;
-    private final Air air;
-    private final Player player;
-    private final Play play;
-    private final Pit pit;
-    private final com.example.abyss.sound.Noises noises;
-    private Pit.Seen home;
+    final World world;
+    final Air air;
+    final Player player;
+    final Play play;
+    final Pit pit;
+    final com.example.abyss.sound.Noises noises;
+    Pit.Seen home;
     /** Where the player stands while somebody else looks on: x, y, z, yaw; null if it is seen with their eyes. */
-    private double[] feet;
+    double[] feet;
 
     WildScenes(World world, Air air, Player player, Play play, com.example.abyss.sound.Noises noises) {
         this.noises = noises;
@@ -138,6 +138,7 @@ final class WildScenes implements Scenes {
 
     @Override
     public View play(View v) {
+        play.own.shed(); // or what grew into them in a picture before stings whoever comes
         String how = how(v);
         double g = Footing.ground(world, home.x(), home.y(), home.z(), 9, 22);
         double y = Double.isNaN(g) ? home.y() : g;
@@ -302,11 +303,11 @@ final class WildScenes implements Scenes {
         return first();
     }
 
-    private Pit.Seen first() {
+    Pit.Seen first() {
         return pit.all().getFirst();
     }
 
-    private double away(Pit.Seen s) {
+    double away(Pit.Seen s) {
         return Math.hypot(s.x() - player.x, s.z() - player.z);
     }
 
@@ -337,7 +338,7 @@ final class WildScenes implements Scenes {
         }
     }
 
-    private void pass(double seconds) {
+    void pass(double seconds) {
         for (int i = 0; i < Math.max(1, Math.round(seconds * 60)); i++) {
             air.tick(TICK);
             play.own.injuries.clear();
@@ -346,7 +347,7 @@ final class WildScenes implements Scenes {
     }
 
     /** Stands them so far from a place, on the ground, with nothing between. */
-    private void stand(double x, double y, double z, double off) {
+    void stand(double x, double y, double z, double off) {
         for (double d : new double[]{off, off * 0.8, off * 1.2, off * 0.6}) {
             for (int k = 0; k < 24; k++) {
                 double a = first().yaw() + (k + 1) / 2 * (k % 2 == 0 ? 1 : -1) * Math.PI / 12; // before it, if there is room
@@ -366,14 +367,14 @@ final class WildScenes implements Scenes {
         player.teleport(x + off, y, z);
     }
 
-    private void turn(double x, double y, double z) {
+    void turn(double x, double y, double z) {
         double dy = y - player.y - Player.EYE_HEIGHT;
         player.yaw = (float) Math.toDegrees(Math.atan2(z - player.z, x - player.x));
         player.pitch = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(x - player.x, z - player.z)));
     }
 
     /** With their eyes. */
-    private View eyes(View v, Pit.Seen s, double up) {
+    View eyes(View v, Pit.Seen s, double up) {
         feet = null;
         turn(s.x(), s.y() + up, s.z());
         return new View(v.name(), (float) player.x, (float) player.y, (float) player.z, player.yaw, player.pitch, v.kind(), v.time());
@@ -386,11 +387,11 @@ final class WildScenes implements Scenes {
     }
 
     /** From aside, with whoever stands there in the picture. */
-    private View film(View v, double x, double y, double z, double off, double up) {
+    View film(View v, double x, double y, double z, double off, double up) {
         return film(v, x, y, z, off, up, Math.atan2(player.z - z, player.x - x) + 1.25);
     }
 
-    private View film(View v, double x, double y, double z, double off, double up, double from) {
+    View film(View v, double x, double y, double z, double off, double up, double from) {
         feet = new double[]{player.x, player.y, player.z, player.yaw, player.pitch};
         for (double d : new double[]{off, off * 0.75, off * 0.5}) {
             for (int k = 0; k < 24; k++) {
@@ -410,7 +411,7 @@ final class WildScenes implements Scenes {
         return new View(v.name(), (float) (x + off), (float) (y + up), (float) z, 180, -10, v.kind(), v.time());
     }
 
-    private boolean sees(double ax, double ay, double az, double bx, double by, double bz) {
+    boolean sees(double ax, double ay, double az, double bx, double by, double bz) {
         for (double t = 0.05; t < 0.94; t += 0.03) {
             double x = ax + (bx - ax) * t;
             double y = ay + (by - ay) * t;

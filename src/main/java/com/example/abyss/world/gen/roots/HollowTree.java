@@ -415,7 +415,8 @@ public final class HollowTree {
                             : 3.5f + 26f * (float) Math.pow(rnd.nextDouble(), 1.6));
                     float half = reach * (0.75f + 0.55f * (float) rnd.nextDouble());
                     float thick = Math.max(1f, reach * (0.06f + 0.04f * (float) rnd.nextDouble()));
-                    int clump = reach > 11f && rnd.nextDouble() < 0.7 ? 2 + rnd.nextInt(9) : 0;
+                    // Some on every one of them, down to the smallest: a shelf with nothing on it isn't one (mob/FalseShelf).
+                    int clump = reach > 11f && rnd.nextDouble() < 0.7 ? 2 + rnd.nextInt(9) : 1 + (int) (reach / 9f);
                     float dx = (float) Math.cos(a);
                     float dz = (float) Math.sin(a);
                     float foot = inner(rough, Math.round(by), dx, dz);
@@ -690,7 +691,7 @@ public final class HollowTree {
                 float t = (float) Math.hypot(mo / k.reach(), ma / k.half());
                 float x = k.x() - k.dx() * mo - k.dz() * ma;
                 float z = k.z() - k.dz() * mo + k.dx() * ma;
-                if (mo < 2f || t > 0.8f || x < ox - 3 || x > ox + last + 3 || z < oz - 3 || z > oz + last + 3) {
+                if (mo < Math.min(2f, 0.28f * k.reach()) || t > 0.8f || x < ox - 3 || x > ox + last + 3 || z < oz - 3 || z > oz + last + 3) {
                     continue;
                 }
                 float u = GridGenerator.unit(h, 16);

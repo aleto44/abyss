@@ -57,7 +57,7 @@ First guesses, to be changed freely in `settings.json` or on the page.
 |---|---|
 | First artifact | Within half an hour to 2 hours |
 | First unique | 8 to 18 hours |
-| Different artifacts owned after 20 hours | 7 to 11 of 18 |
+| Different artifacts owned after 20 hours | 7 to 11, set when there were 18 to find |
 | Early trips to afford a common relic in the store | 1.5 to 3 |
 | Gear, of what an early trip brings | 8 to 25% |
 | Income an hour, hours 30–40 against 4–12 | 1.8 to 4 times |
@@ -93,8 +93,29 @@ carry are not really met:
 What the numbers don't cure:
 
 - **The Throat is picked clean within an hour,** and the Drain in about one. Both are narrow, and hold few places at all.
-- **Commons repeat a lot:** each of the five turns up about ten times in 60 hours, each rare not quite four. More kinds of common artifacts would help more than any number.
+- **Commons repeat a lot:** each of the nine turns up about five times in 60 hours. More kinds of common artifacts would help more than any number.
 - **Uniques are hardly rarer at the top than at the bottom** (3% against 7% of artifacts). Which layers each may lie in would do more for a deep layer than its chance.
+
+## With all the artifacts in
+
+On 2026-12-25 the kinds went from 29 to 62: nine common, 30 rare, 19 unique, four legendary. No number was turned for it. What the simulator says of it:
+
+| | Before | Now |
+|---|---|---|
+| Different artifacts after 20 hours | 11 | 12, one more than the goal wants, which was set for 18 kinds |
+| After 40, and after 60 | 18, 23 | 22, 31 |
+| How often a certain common one turns up in 60 hours | 7 | 5.5 |
+| A certain rare one | 2.5 | 1.2. Two of three players ever find it |
+| A certain unique one | 0.8 | 0.2. One player in five ever finds it |
+| Players who ever find something legendary | 16% | 30%, since there are four |
+| First unique | 19 hours | 20 |
+| Early trips to afford a common relic in the store | 2.4 | 2.6 |
+| Earned after 60 hours | 40,800 coins | 31,400 |
+
+- **Two players hardly ever have the same things.** Whoever wants one certain unique artifact may never see it.
+- **The same goals are missed as before,** and the one about 20 hours by one artifact. Whether that goal moves is Alex's to say.
+- **Half a Door is worth what any legendary one is, as a pair.** Until then the hall paid for each half as for a whole one.
+- Small finds are now one of seven kinds, each worth the 14 coins they always were.
 
 ## What ruins bring
 

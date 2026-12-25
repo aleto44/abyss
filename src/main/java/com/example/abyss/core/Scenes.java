@@ -18,4 +18,8 @@ interface Scenes {
     default double[] films() {
         return null;
     }
+
+    /** Whoever plays has been put there: they are to be as they were again. */
+    default void again() {
+    }
 }

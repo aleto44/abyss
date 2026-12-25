@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Every shelter and every abandoned place of a seed's world: where they are, what they look like, and putting them into the ground.
@@ -70,6 +71,9 @@ public final class Places {
         private volatile Boolean taken;
         private boolean nothing;
         private Place place;
+        /** The others that it is one of, if only the first few that can be built are there; or null. And whether something else stands so near that they could meet. */
+        Few few;
+        boolean close;
 
         Slot(Spot spot, List<Rates.Choice> choices, int seen) {
             this.spot = spot;
@@ -78,9 +82,25 @@ public final class Places {
         }
     }
 
+    /** Of some spots for the same thing, the first so many where it can be built. */
+    private static final class Few {
+        final Sort sort;
+        final int many;
+        final List<Slot> tried = new ArrayList<>();
+        /** Those it is; null while nobody has asked. */
+        private volatile List<Slot> chosen;
+
+        Few(Sort sort, int many) {
+            this.sort = sort;
+            this.many = many;
+        }
+    }
+
     /** What is known of a layer. */
     private static final class Known {
         final List<Slot> slots = new ArrayList<>();
+        /** What leads elsewhere, and where it leads ({@link Elsewhere}): not among the slots, for nobody left it there. */
+        final List<Few> elsewhere = new ArrayList<>();
         final LongMap<List<Slot>> cells = new LongMap<>();
         /** The shelter that is kept up there, if there is one. */
         Place shelter;
@@ -189,7 +209,37 @@ public final class Places {
                 }
             }
         }
+        // What leads elsewhere comes last, so all that was there before is where it was.
+        List<Slot> shelters = List.copyOf(out.slots.subList(0, kept));
+        for (Elsewhere.Want w : Elsewhere.wants(seed, layer, spots)) {
+            few(out, w, shelters);
+        }
+        for (Elsewhere.Want w : Elsewhere.insides(seed, layer)) {
+            few(out, w, List.of());
+        }
         return out;
+    }
+
+    /** Files the spots for something that leads elsewhere: first those as far from all else as anything is, then, for a layer that is full, some nearer by. */
+    private static void few(Known out, Elsewhere.Want want, List<Slot> shelters) {
+        Few few = new Few(want.sort(), want.many());
+        for (double apart : new double[]{Rates.APART, Rates.APART / 2}) {
+            for (Spot s : want.spots()) {
+                if (few.tried.size() >= Elsewhere.tries(want)) {
+                    break;
+                }
+                if (near(out, s.x(), s.y(), s.z(), apart) || shelters.stream().anyMatch(k -> apart(k.spot, s) < Rates.FROM_SHELTERS)
+                        || Stream.concat(out.elsewhere.stream(), Stream.of(few)).flatMap(f -> f.tried.stream()).anyMatch(k -> apart(k.spot, s) < Rates.APART)) {
+                    continue;
+                }
+                Slot slot = new Slot(s, List.of(new Rates.Choice(want.sort(), want.story())), want.sort().seen());
+                slot.few = few;
+                slot.close = apart < Rates.APART;
+                few.tried.add(slot);
+                file(out, slot);
+            }
+        }
+        out.elsewhere.add(few);
     }
 
     private static double apart(Spot a, Spot b) {
@@ -224,6 +274,10 @@ public final class Places {
 
     private static void add(Known to, Slot slot) {
         to.slots.add(slot);
+        file(to, slot);
+    }
+
+    private static void file(Known to, Slot slot) {
         long key = key(Math.floorDiv((int) slot.spot.x(), CELL), Math.floorDiv((int) slot.spot.y(), CELL), Math.floorDiv((int) slot.spot.z(), CELL));
         List<Slot> cell = to.cells.get(key);
         if (cell == null) {
@@ -304,6 +358,43 @@ public final class Places {
 
     /** What stands at a spot, built on the ground as {@code generator} makes it if it isn't built yet; null if the ground wouldn't take anything. */
     private Place place(Slot slot, ProceduralGenerator generator) {
+        return slot.few != null && !chosen(slot.few, generator).contains(slot) ? null : stands(slot, generator);
+    }
+
+    /** Which of some spots have what they are for: whoever asks first tries them in turn. */
+    private List<Slot> chosen(Few few, ProceduralGenerator generator) {
+        List<Slot> out = few.chosen;
+        if (out == null) {
+            few.tried.forEach(this::taken); // before anything is locked
+            synchronized (few) {
+                out = few.chosen;
+                if (out == null) {
+                    out = new ArrayList<>();
+                    for (Slot s : few.tried) {
+                        if (out.size() < few.many && stands(s, generator) != null && (!s.close || clear(s, generator))) {
+                            out.add(s);
+                        }
+                    }
+                    few.chosen = out;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Whether nothing else that people left is in any chunk that something is in. */
+    private boolean clear(Slot slot, ProceduralGenerator generator) {
+        Place p = stands(slot, generator);
+        boolean[] clear = {true};
+        around(generator, p.box[0], p.box[1], p.box[2], p.box[3], p.box[4], p.box[5], other -> {
+            // What else leads elsewhere is far enough off, and isn't to be asked about from here.
+            Place q = other.few != null || !clear[0] ? null : stands(other, generator);
+            clear[0] &= q == null || q.pieces.stream().noneMatch(a -> p.pieces.stream().anyMatch(b -> a.cx() == b.cx() && a.cy() == b.cy() && a.cz() == b.cz()));
+        });
+        return clear[0];
+    }
+
+    private Place stands(Slot slot, ProceduralGenerator generator) {
         if (taken(slot)) {
             return null;
         }
@@ -425,7 +516,7 @@ public final class Places {
             Rest.of(w);
             on.settle(0);
         }
-        if (!Rest.enter(w)) {
+        if (!w.sealed && !Rest.enter(w)) {
             return null;
         }
         if (!story.kept()) {
@@ -611,6 +702,17 @@ public final class Places {
     /** The shelter people keep up in a layer, or null if it has none. */
     public Place shelter(Layer layer, ProceduralGenerator generator) {
         return known(layer, generator).shelter;
+    }
+
+    /** What of a sort there is in a layer that leads elsewhere, or that such leads to, built if it isn't yet ({@link Elsewhere}). */
+    List<Place> elsewhere(Layer layer, Sort sort, ProceduralGenerator generator) {
+        List<Place> out = new ArrayList<>();
+        for (Few few : known(layer, generator).elsewhere) {
+            if (few.sort == sort) {
+                chosen(few, generator).forEach(s -> out.add(stands(s, generator)));
+            }
+        }
+        return out;
     }
 
     /** Whether a block is part of a shelter that people keep up. Nothing is looked for: where a chunk was ever made, the shelters of its layer are known. */

@@ -195,6 +195,11 @@ public final class Person {
         return role;
     }
 
+    /** Whoever has the place now, among all who have had it: somebody else once they have died. */
+    public String who() {
+        return id + "#" + before;
+    }
+
     public String id() {
         return id;
     }

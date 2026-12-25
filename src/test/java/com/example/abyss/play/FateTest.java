@@ -45,7 +45,9 @@ class FateTest {
                 }
             }
         }
-        return new Play(world, new Player(0.5, 0, 0.5), air, new Powers(world, air, regrowth, (x, y, z) -> false, regrowth::changed), 42);
+        Play p = new Play(world, new Player(0.5, 0, 0.5), air, new Powers(world, air, regrowth, (x, y, z) -> false, regrowth::changed), 42);
+        p.finds.close();
+        return p;
     }
 
     /** They die, and nothing makes them again; the game was left meanwhile. */

@@ -101,6 +101,7 @@ final class FlythroughBenchmark {
             s.hold(game);
             if (s instanceof BenchmarkScenes.Start || elapsed > WARMUP_SECONDS && ready) {
                 started = true;
+                game.renderer().swarming = true;
                 s.begin(game);
                 elapsed = 0;
                 log.clear();

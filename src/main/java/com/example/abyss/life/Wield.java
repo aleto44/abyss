@@ -30,8 +30,17 @@ final class Wield {
      * @param facing which way whoever swings it aims
      */
     static void turn(Affine a, Things.Thing t, Kind kind, float[] p, Affine facing) {
-        a.pitch(0.35f);
+        turn(a, t, kind, p, facing, 0);
+    }
+
+    /** The same by somebody who is so low, 0 to 1: a long thing is held level then, or its end would be in the ground before them. */
+    static void turn(Affine a, Things.Thing t, Kind kind, float[] p, Affine facing, float low) {
+        if (kind == Kind.LAST_WORD || kind == Kind.FAR_FIST) {
+            a.pitch(1.426f); // they are worn round the arm, and lie along it
+            return;
+        }
         float k = p == null ? 0 : p[Swing.SHARE];
+        a.pitch(0.35f - low * (1 - k) * Math.clamp(0.7f * (2 * t.reach() - 0.8f), 0f, 0.55f));
         if (k > 0) {
             blade(a, facing, p, k);
         }
@@ -175,6 +184,51 @@ final class Wield {
             BOWS[i] = bow(i % STAGES / (float) (STAGES - 1), arrow);
         }
         stage.add(BOWS[i], BOWS[i].colours(), lod, put(ONE, a), open, x, y, z, 2);
+    }
+
+    /** Shows what is tied to an arrow. {@code a}: at the arrow's point, its z the way that points. */
+    static void tied(Stage stage, Affine a, com.example.abyss.item.Kind k, float open, float x, float y, float z) {
+        Figure f = k == com.example.abyss.item.Kind.TORCH ? BURNS : k == com.example.abyss.item.Kind.COIL ? ROPED : THORNED;
+        stage.add(f, f.colours(), 0, put(TIES, a), open, x, y, z, 2);
+    }
+
+    /** The same on a bow that is drawn so far. {@code a}: how the bow is turned. */
+    static void tied(Stage stage, Affine a, float draw, com.example.abyss.item.Kind k, float open, float x, float y, float z) {
+        put(ONE, a);
+        ONE[0].move(1, 0.3f, 19.6f - nock(draw));
+        tied(stage, ONE[0], k, open, x, y, z);
+    }
+
+    private static final Affine[] TIES = {new Affine()};
+    private static final Figure BURNS = tied(0), ROPED = tied(1), THORNED = tied(2);
+
+    private static Figure tied(int what) {
+        Sculpt q = new Sculpt();
+        q.joint(0, 0, 0);
+        switch (what) {
+            case 0 -> {
+                q.put(Sculpt.egg(0, 0, -4.2f, 1.7f, 1.7f, 2.6f), 0x3a2f28);
+                q.put(Sculpt.egg(0, 1.3f, -3.6f, 1.6f, 1.9f, 2.2f), Sculpt.glow(0xff9a3c, 1));
+                q.put(Sculpt.egg(0, 2.8f, -4.4f, 0.8f, 1.6f, 1), Sculpt.glow(0xffd277, 1));
+                q.put(rod(0, 0, -7.4f, 0, 0, -6.6f, 1), Look.ROPE);
+            }
+            case 1 -> {
+                for (int i = 0; i < 4; i++) {
+                    q.put(rod(0, -0.2f, -3.6f - i * 1.3f, 0, 0.2f, -3.2f - i * 1.3f, 1.25f), i % 2 == 0 ? Look.ROPE : 0x8f7647);
+                }
+                q.put(rod(0, -1, -7.6f, 0.4f, -5.5f, -9.4f, 0.5f), Look.ROPE);
+                q.put(rod(0.4f, -5.5f, -9.4f, 0, -11, -12.6f, 0.5f), 0x8f7647);
+            }
+            default -> {
+                q.put(Sculpt.egg(0, 0, -4.6f, 1.5f, 1.5f, 2), 0x4f5c33);
+                for (int i = 0; i < 7; i++) {
+                    double t = i * 2.4;
+                    float z = -3.2f - i * 0.45f;
+                    q.put(rod(0, 0, z, (float) Math.cos(t) * 2.8f, (float) Math.sin(t) * 2.8f, z - 0.8f, 0.45f, 0.3f), 0x7c6a45);
+                }
+            }
+        }
+        return q.finish(Look.CUBE);
     }
 
     private static Figure bow(float d, boolean arrow) {

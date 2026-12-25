@@ -81,7 +81,8 @@ com.example.abyss
 │                            the code some classes run, to notice that it was changed)
 ├── world/
 │   ├── World                chunk map (LongMap) + block get/set + edit listener
-│   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride
+│   ├── MovingGround         ground that moves as a formula of time, for bodies to stand on and ride, and for things to lie on
+│   │                        (each piece has a name, and a place on it stays the same: `name`, `spot`, `place`)
 │   ├── air/                 Day (the hour, the sun and the moon), Air (the world's clock for water, waves, plants and the breath), Breath
 │   │                        (the eruption cycle), Wind (the air's movement anywhere), Eruption
 │   │                        (the blast's push); see air.md
@@ -93,7 +94,8 @@ com.example.abyss
 │   │                        growing back, per layer), GrowthShapes (thin growth's cubes),
 │   │                        DistantEdits (edits in distant terrain); see regrowth.md
 │   ├── power/               Powers (five ways to break or grow the world), Debris (what flies),
-│   │                        FarBlocks (what rubble falls through out of sight), Hardness; see regrowth.md
+│   │                        FarBlocks (what rubble falls through out of sight), Hardness, Slice (a thin cut through anything) and
+│   │                        Fell (what a cut freed, falling in one piece); see regrowth.md
 │   ├── chunk/               Chunk (byte blocks, uniform fast path), ChunkPos (packed long),
 │   │                        ChunkConnectivity (15-bit face-pair mask for cave culling)
 │   ├── stream/ChunkStreamer the per-chunk state machine: generate → load → mesh → unload
@@ -119,10 +121,13 @@ com.example.abyss
 │   ├── LodMeshes            distant-terrain GPU meshes, coverage and drawing
 │   ├── SceneTarget          offscreen target: float colour, float depth buffer (reversed-Z), 4 samples a pixel for smooth edges
 │   ├── PostProcess          bloom, tone curve and grade, into the window
+│   ├── GlassRock            rock turned to glass by a Rock-sight Lantern: what is behind it, and its own faint face; see below
+│   ├── SmallCubes           plain small cubes over the finished scene: DarkBall (the edge of a Dark Lantern's dark), the Early Map's
 │   ├── ShadowMap            cascaded shadow map of the key light
 │   ├── IslandShadeTexture   the shade of the Hanging Gardens' floating islands, near and far
 │   ├── PlantRenderer        grass tufts, flowers and moss: instanced models of sixteenth-block cubes
 │   ├── LifeRenderer         people and animals: jointed figures of tiny cubes, drawn instanced
+│   ├── SwarmRenderer        Risers and Sweeps: thousands of them, each placed by a formula of the time, drawn instanced
 │   ├── ModelRenderer        models placed in the world, turned about their feet
 │   ├── Camera               camera-relative matrices, frustum, reversed infinite projection
 │   ├── Heavens              what the sky gives at an hour: sun, moon, colours
@@ -147,15 +152,17 @@ com.example.abyss
 ├── play/                    Play (what a player does with things), Condition (hurt, hot, out of air, dead, made again), Chill (cold and wet), Mender (Mending Hands), WakeView
 │                            (the map to choose where), Town (a player and the town), Ruins (a player and what was left below), Shop, Fill (what is in
 │                            chests and on tables), Building and BuildingView (the pouch in the hands), Homes (closed rooms, where one
-│                            rests and wakes), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices, HallView and GlowTable (the notices, the ledger and the lights in the delvers' house), Fate (who is there now, who is dead
+│                            rests and wakes), Doorways (through the doors that lead somewhere else), Rocksight and EarlyMap (what two artifacts show of a place), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices, HallView and GlowTable (the notices, the ledger and the lights in the delvers' house), Fate (who is there now, who is dead
 │                            for good, what dying takes), Opening and OpeningView (the first minutes), FitterWords (all that is said in them), Drop (of blood), NamesView (the Wall of Names), Shelf, ShelfView and ShelfPainter (the books one chooses a world from), WellView (the green in a closed room), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+├── art/                     what artifacts do in the world, whoever holds them: Art (all that goes on just now), Field (the world as they find it),
+│                            User and Being (who holds one, and who stands in its way), and a class for each thing that goes on; see below
 ├── build/                   what players build: Work (one beam, fill, door...), Works (all of them, in the world's blocks), Shapes
 │                            (beams, fills, doors), Furnish (ladders, lifts, chests, lamps), Overgrowth, Closed (is a room shut in),
 │                            Cubes, Plane; see below
 ├── light/                   Lights: every light that isn't the sky's, for drawing and for asking (light.md)
 ├── life/                    who lives on the island and what they move (Life runs it), and how they answer to what is done
 │                            to them (Folk); Below (what moves in the shelters, and those who died below); see below
-├── mob/                     what lives on the ledges below: Pit runs it (creatures.md)
+├── mob/                     what lives below the town, down to the Boiler: Pit runs it (creatures.md)
 ├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
 │                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds, CrashSounds; see sound.md
 ├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
@@ -565,7 +572,8 @@ layer over the timetable, not a replacement for it.
   something up, it is looked at whether they are there and have it. Who finds nothing goes on with empty hands and says so, so what is missing goes missing
   further on: no flour, no bread. A pile that is again as it should be is let go.
 - **Visitors.** Nothing here knows "the player": a `Visitor` is somebody not of the island, with a place, a look and a strength (`might`), and
-  the town has one `Standing` for each ([multiplayer rules](../game/multiplayer.md#rules-until-then)).
+  the town has one `Standing` for each ([multiplayer rules](../game/multiplayer.md#rules-until-then)). A visitor may be `disguised()` or `hidden()`, and may have left something that is taken for them (`stead()`, a skin they stepped out of): whoever is after them goes for that,
+  strikes it, and knows better from then on (`unmasked`).
 - **What the town knows** is what somebody saw and lived to tell: witnesses within 30 blocks and in sight, or 11 by ear. A crime only its victim saw
   is known once they have got away (`Person.told`).
 - **Guards** (`Guards`) are people with a round like everybody else. Called, they come from 130 blocks, 260 when somebody is hunted.
@@ -598,6 +606,12 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   (`Pockets`) and in what was left below (`Leavings`) comes from the seed and the place. Saved is only what was opened, taken or sold.
 - **What people left below** goes through `Ruins`: boxes and the bags of the dead open in `Spread` like a chest (`Of.LEFT`), what lies about is among the
   `Finds` (`Finds.also`). A box that is broken drops what is in it. Where it all is: [`world_generation.md`](world_generation.md#shelters-and-abandoned-places).
+- **Doors that lead somewhere else** (`world/gen/places/Elsewhere`: the old hut and the deep puddles). Their insides are real blocks at x = 12,000, so building, chests, water, light and saves need nothing special there.
+  `Doorways` moves the player from one end to the other in the doorway, where both ends look alike: same place against the door, same speed, same view turned with it, and the last tick's place too, so nothing is drawn
+  between them. While they are near a way in, the chunks behind it are kept loaded and meshed (`ChunkStreamer.also`, `LodLayout.also`, one box of chunks); while they are inside, the streamers' middle stays at the door they
+  came by (`Doorways.middle`), and `Nearby.also` keeps the places there known. `Standing` compares a hut with how it was built, twice a second, and says when it is a ruin. `life/Curtains` draws the hide and
+  the moss over a puddle's edge. The frame after they have gone through waits up to 60 ms for the lamps there (`AbyssGame.arrives`), or the room would be dark for a few frames.
+  Saved in the section `doorways`: the door they came by, the ruins, and that the chest was put in. `Regrowth`, `Overgrowth` and `Finds` leave everything beyond x = 11,000 alone (`Elsewhere.in`).
 - **Finds** go by cells of 96 × 64 × 96 blocks. A hash says whether a cell has one and which; the first floor found in it says where. They are worked out on a
   thread of their own for cells near the player, and not while passing faster than 90 blocks a second.
   The legendary ones have places of their own, worked out between the cells around the player. Whoever takes one has it, and it is gone.
@@ -623,7 +637,7 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   so a book in the hand of somebody dead stays in their hand.
 - **The shelf** knows nothing of files: `Shelf` says what was chosen to a `Keeper`, which is `Start`. It is drawn with the figures and paper of the game on a stage of its own (`render/Tableau`), without a world behind it. While somebody looks at a book, `Start` works its island and town out on other threads, so
   that most of the wait is over when they go in.
-- **Creatures of the first two layers** are drawn from their own figures (`mob/`). **Those that aren't in the world yet** are drawn from `resources/creatures/*.vox` (`life/Drawn`): cube grids taken from the mock-up, only ever sketched for the book.
+- **Creatures** are drawn into the book from their own figures (`mob/Bodies.of`, and `mob/Portraits` for those below the forest); how each is turned is in `life/Drawn`.
 - **What goes into the book** is noticed by `play/Witness`, six times a second, from what is there anyway: the air, the heat, `Regrowth`'s listener, the animals of `Life.beasts`. Nothing in the game asks the book anything.
 - **Being hurt.** `Injuries` is what is hurt and what that does, with no clock. `Condition` ticks what hurts: falls (from `Player.landed`), `Debris.strikes`, heat, air, rest, and the way from dying to standing up again
   (`ALIVE`, `DYING`, `CHOOSING`, `MAKING`, `STEPPING`; `GONE` for whoever nothing makes again). Speeds, jumps and climbing are read from `Injuries` by `Gifts`. While dead the camera is third person whatever the player chose (`Play.outside`).
@@ -650,6 +664,48 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **How people and things look** (`Things`, `Outfit`, `Delver`, `Puppet`). The delver of the workshop in 1/48 blocks: helmet, coat and pack over the
   body of a `Look`, then each augment as far as it has grown in, 16 steps, then what is worn over all that (`Clothes`), which leaves out what would stick through it. A body is made anew on a thread of its own when a step
   is passed or something is put on. The player in third person, their own arms, other delvers and people off their day all go through `Puppet`.
+
+### What artifacts do (`art/`, `play/Arts`)
+
+How to add one: [`adding.md`](adding.md). What each does: [`artifacts.md`](../game/artifacts.md). Which button does what: [`controls.md`](../game/controls.md), from the one table in `item/Uses`.
+
+- **What it does knows nothing of the player.** Everything in `art/` is written against a `User` (whoever holds it: where they stand and look, where the hand is, how they are pushed) and the `Field` (the world: who is near, what a line meets, how a blow lands, how rock breaks).
+  The one `Field` is `play/Ground`. `Ground.user(Person)` makes a user of somebody in the town, so another delver can use whatever the player can. Only the buttons, the ring and what is seen through the player's own eyes are in `play/`.
+- **`Going`** is one thing that goes on for a while: a moon on its chain, a beam, a cut that hangs in the air, a slow light. It is stepped 60 times a second, shows itself with figures and `Dots` (tiny cubes, 32 to a figure), sheds light, and may slow time. `Art` holds them all. When the world is saved, what is
+  out in the air is written down as lying at its owner's feet (`Arts.out`), so it is neither lost nor there twice.
+- **A blow is a blow.** Whatever an artifact hits with goes through `Field.lands` as a `Weapon`, and from there the way every other blow goes: `Hide`, `Armor`, `Cut`, `Flesh`, `Injuries`, the town's anger. Nothing takes health away by itself.
+- **`play/Arts`** is what the fighting ones do with the buttons (what is held, let go, thrown), **`play/Handy`** the useful ones and the trinkets, **`play/Around`** what older artifacts do to somebody (the nail through a foot, the pick on a shell, the falling water), **`play/Grown`** the augments, **`play/Rocksight`** and **`play/EarlyMap`** those two.
+  `play/Ring` draws the one ring for everything that is held.
+- **A cut** (`world/power/Slice`) takes out the quarter cubes a blade's fan went through, about one of them thick, and then looks at what still hangs on what: whatever is more than 7,000 blocks counts as the rock. A piece that hangs on nothing, or stands too tall on too little, becomes a `Fell`: it turns over as one, the way it leans and was pushed, with the leaves
+  that were nearer to it than six blocks, hits who stands there, and is world again where it comes to lie. Everything else it goes through on its way (`Play.cutWorks`, `cutRope`, doors, lamps) is cut as what it is. What is cut is noted as changed by hand and grows back like any scar; what The Last Word takes (`Slice.unmakes`) is noted at a time that never
+  comes to an end, and stays gone.
+- **The slit opens with the blade**: a `Slice` is stepped along the fan, and only looks for what hangs loose once the blade is through. Chunks changed close to the player by it go to the front of the mesher (`ChunkStreamer`), so the picture keeps up.
+- **What The Glutton bites off** (`life/Bitten`) is taken out of the figure's own mesh: the cubes in a jagged ball are gone, flesh and ribs show, and a core of bone stays so that nothing hangs in the air. `Flesh` keeps the bites, so they are saved with whoever has them. How much it gets out of what is `Cut.chunk`, by `Hide` and by its size. `play/Maw` and `life/Jaws` move its mouth.
+- **The Backbone as a whip** (`life/Coils`) is 19 bones on a path that is fitted to the figure it winds round. It only ever goes out along that path and comes back along it, so it never passes through whoever holds it.
+- **The Downstroke's leap** (`play/Slam`) moves the player and the hammer together; **bracing** (`life/Brace`) is a stance of the `Puppet` that anybody can be given.
+- **The whole body uses them.** `life/Strokes` has the blows that are like no other as tables of moments (the punch of the Far Fist, the throws of the harpoon, the Crescent and the moon, the Patient Hammer's slam), and `Swing` goes smoothly from one to the next, for both views. `life/Effort` is what the rest of them does meanwhile: go round with a moon,
+  haul on a line or be hauled by it, point, catch, brace against a wind, scrape at the ground, reel, heave. `Arts.strains` tells it every tick what goes on; `Actor` shows it from outside, and `Puppet` down their own arms. It never turns where the player looks, nor moves them: only the body is seen to turn. `EffortTest` fails if anything in it jumps.
+- **Squatting and in the air.** `Actor.works` says how much of somebody is at a blow, a bow, a brace or an effort, and `Actor.crouches` goes from the idle squat to one knee with a straight back by that much;
+  `Actor.counters` has the legs go against the upper body in the air. A landing and a blow that both go down add up to no more than the ground allows (`Actor.levels`). `Puppet.clears` holds
+  a thing up whose lowest corner would be in the ground. `Swing.aloft` keeps the Patient Hammer up until there is ground. What flies out of a hand or hangs from it asks `User.hand` where that is: as it was last drawn, and moved on with them each tick (`Arts.tick`). `PosturesTest` puts everything that can be held, swung or done through seven postures
+  and fails if they or what they hold go into the ground, if they get up for it, or if a joint jumps: a new weapon or effort is in it by itself.
+- **Slowed time** (`Pace`). Whatever moves asks how fast time goes for it there: people, creatures, shots, rubble, loose things, falling pieces and the player. With nothing about that slows it, that is one look at an empty list.
+- **Bodies.** `life/Growths` is what an augment looks like as it grows, on the parts that move with the body; what moves by itself (a tail, spare hands, blades that fold out, wings) is a figure of its own in `life/Extras*`, laid between places that move by `ExtrasRig`. `life/Pairs*` is what grows where two of them meet: looks only.
+- **Models.** `life/Relics` has them all, in 1/48 blocks. `./gradlew models -Ponly=word,...` draws sheets of them in a few seconds, without the game ([`checking.md`](checking.md)). `Things.of(Item)` picks the figure by what state a thing is in (lit, bare, open, how grown). The growths of the body are parts of `Delver`, made anew at each of their 16 steps.
+- `ArtsTest`, `HandyTest`, `AroundTest`, `GrownTest` press the buttons on a floor of stone high over the town (`play/Floor`), `SliceTest` cuts, and `KindsCompleteTest` fails and names whichever thing has no model, page, price, rarity, place to be found or use.
+
+### Rock that turns to glass (`render/GlassRock`)
+
+While a Rock-sight Lantern burns near (`play/Rocksight`), the rock within its ten blocks is drawn as glass. Nothing is meshed anew, and without a lantern nothing of this runs: only its shaders are made, with all the others. With one it took about 1 ms of the main thread and 1 to 3 ms of the card at 1080p (a rough measure on the desktop, on 2026-12-25, with other work going on).
+
+1. The scene is drawn as always, and its depth is copied.
+2. A second picture is taken of what lies right behind that, near the lanterns only: the chunks they reach, seen or not, since the walk through the caves leaves out what a wall hides, and figures and finds. The same shaders do it
+   with `PEEL` defined: whatever isn't behind the first picture is left out, and the lantern's light goes through rock.
+3. The rock's faces are drawn once more over themselves. Each pixel goes on into the rock through a box of 32³ blocks round the lantern (a texture of what each block is, sent again only when
+   something in it changed) and sees whether it comes out: into a hollow, water, lava, or something that isn't rock. If it does, it shows the second picture, or the water or lava, and a little of the face. If it doesn't, the face stays, with the edges of blocks
+   and specks in it. The further from the lantern, the more of the quarter cubes are plain rock.
+
+It is one layer deep: behind a second wall one sees that wall. Distant terrain and plants aren't in it. Grass, moss, vines and what is built stay as they are.
 
 ## Distant terrain (`world/lod`, `render/LodMeshes`)
 

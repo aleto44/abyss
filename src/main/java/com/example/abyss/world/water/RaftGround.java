@@ -28,7 +28,7 @@ public final class RaftGround implements MovingGround {
     /** The steepest spot on a log to stand on: the sine of its slope (about 49°). */
     static final double WALKABLE = 0.75;
     /** Logs are gathered within this of where a body is, and again once it is {@link #REGATHER} away. */
-    private static final float GATHER = Rafts.REACH + 60f;
+    private static final float GATHER = Rafts.REACH + 60f + Rafts.ASIDE;
     private static final float REGATHER = 40f;
     /** A box this far from the sea's level can't touch a floating log. */
     private static final float BAND = 30f;
@@ -97,6 +97,8 @@ public final class RaftGround implements MovingGround {
             if (log.equals(standing)) {
                 continue;
             }
+            Rafts.Log place = log;
+            log = rafts.now(place, seconds);
             double dirX = Math.cos(log.angle());
             double dirZ = Math.sin(log.angle());
             double dx = x - log.x();
@@ -127,7 +129,7 @@ public final class RaftGround implements MovingGround {
             // Feet on or over the top the body can stand on there: that is for standing, not
             // pushing. The drawn top is in quarter cubes and can lie a little inside the round
             // rod, and a body coming down through that sliver was pushed sideways as it landed.
-            double standable = top(log, x, z, halfWidth, seconds);
+            double standable = top(place, x, z, halfWidth, seconds);
             if (!Double.isNaN(standable) && y >= standable - TOUCH) {
                 continue;
             }
@@ -157,8 +159,77 @@ public final class RaftGround implements MovingGround {
         return any;
     }
 
+    /** A log that is pushed aside takes along who stands on it. */
+    @Override
+    public void carried(Object piece, double x, double z, float from, float to, double[] out) {
+        out[0] = out[1] = 0;
+        if (!(piece instanceof Rafts.Log place) || rafts.wake == null) {
+            return;
+        }
+        Rafts.Log a = rafts.now(place, from);
+        Rafts.Log b = rafts.now(place, to);
+        if (a == place && b == place) {
+            return;
+        }
+        double dx = x - a.x();
+        double dz = z - a.z();
+        double turn = b.angle() - a.angle();
+        double c = Math.cos(turn);
+        double s = Math.sin(turn);
+        out[0] = b.x() + dx * c - dz * s - x;
+        out[1] = b.z() + dx * s + dz * c - z;
+    }
+
+    @Override
+    public long name(Object piece) {
+        return piece instanceof Rafts.Log log ? (log.hash() & 0xFFFFFFFFL) << 2 | 2 : 0;
+    }
+
+    @Override
+    public Object named(long name, double x, double z) {
+        if ((name & 3) != 2) {
+            return null;
+        }
+        List<Rafts.Log> logs = new ArrayList<>();
+        rafts.floatingNear((float) x, (float) z, Rafts.REACH + Rafts.ASIDE + 10, logs);
+        for (Rafts.Log log : logs) {
+            if (name(log) == name) {
+                return log;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean spot(Object piece, double x, double z, float seconds, double[] out) {
+        if (!(piece instanceof Rafts.Log place)) {
+            return false;
+        }
+        Rafts.Log log = rafts.now(place, seconds);
+        double dx = x - log.x();
+        double dz = z - log.z();
+        out[0] = dx * log.dirX() + dz * log.dirZ();
+        out[1] = -dx * log.dirZ() + dz * log.dirX();
+        out[2] = log.angle();
+        return true;
+    }
+
+    @Override
+    public boolean place(Object piece, double a, double b, double halfWidth, float seconds, double[] out) {
+        if (!(piece instanceof Rafts.Log place)) {
+            return false;
+        }
+        Rafts.Log log = rafts.now(place, seconds);
+        out[0] = log.x() + a * log.dirX() - b * log.dirZ();
+        out[2] = log.z() + a * log.dirZ() + b * log.dirX();
+        out[1] = top(place, out[0], out[2], halfWidth, seconds);
+        out[3] = log.angle();
+        return !Double.isNaN(out[1]);
+    }
+
     /** The highest standable top of one log under the box, or NaN (see {@link #top(Object, double, double, double, float)}). */
-    private double top(Rafts.Log log, double x, double z, double halfWidth, float seconds) {
+    private double top(Rafts.Log place, double x, double z, double halfWidth, float seconds) {
+        Rafts.Log log = rafts.now(place, seconds);
         double dirX = Math.cos(log.angle());
         double dirZ = Math.sin(log.angle());
         double dx = x - log.x();

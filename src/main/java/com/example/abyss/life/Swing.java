@@ -12,7 +12,7 @@ import static com.example.abyss.life.Pose.ramp;
  */
 public final class Swing {
 
-    enum Phase {REST, DRAW, HOLD, TURN, CUT, AFTER, WARD}
+    enum Phase {REST, DRAW, HOLD, TURN, CUT, AFTER, WARD, LEAP}
 
     /** How far round it is drawn back and carried through, in radians from straight ahead. */
     private static final float BACK = -1.75f;
@@ -26,22 +26,43 @@ public final class Swing {
     /** What {@link #pose} gives, all for a body that looks along z: where the hand is, x to the left. */
     static final int HAND = 0;
     /** Which way the blade points, and its back. */
-    static final int BLADE = 3;
+    public static final int BLADE = 3;
     static final int SPINE = 6;
     static final int TWIST = 9, BEND = 10, LEAN = 11, HIPS = 12, AHEAD = 13, DROP = 14, STEP = 15;
     /** The other hand, which keeps the balance. */
     static final int OTHER = 16;
     /** How much of all this there is, from 0 for how they held themselves before to 1. */
-    static final int SHARE = 19;
+    public static final int SHARE = 19;
     /** How far they have gone for the spot it lands on, 0 to 1: all the way when it is there. */
     static final int INTO = 20;
     /** How far it is pushed on through the hands for a thrust, 0 to 1 ({@link Weapon.Grip#push}). */
     static final int PUSH = 21;
-    static final int SIZE = 22;
+    public static final int SIZE = 22;
 
     /** A sword's quick blow takes so long, and its heavy one: everything below is measured against that. */
     private static final float QUICK = 0.5f;
     private static final float HEAVY = 1.05f;
+
+    /** How far round The Downstroke is, straight ahead being 0: where its head trails behind whoever holds it back, and where it lies on the ground before them. */
+    public static final float TRAILS = -3.75f;
+    public static final float LANDS = 0.45f;
+    /** How it goes from there to there, over their head: how far round, the hand, how far to their right its head is, and twist, bend, hips, ahead and drop. */
+    private static final float[][] OVERHEAD = {
+            {TRAILS, -9.5f, 30, -6, -0.3f, -0.75f, 0.34f, -0.3f, -2, 7},
+            {-3, -9.5f, 45, -7, -0.22f, -0.5f, 0.02f, -0.2f, -1, 2},
+            {-2.2f, -4, 61, -1, -0.05f, -0.1f, -0.44f, 0, -2, 0},
+            {-1.5f, -2.5f, 61, 7, 0, 0.04f, -0.16f, 0, 0, 0},
+            {-0.6f, -1.5f, 53, 12, 0, 0.1f, 0.42f, 0.04f, 3, 2},
+            {LANDS, -1.5f, 44, 16, 0, 0.12f, 0.86f, 0.06f, 7, 9},
+    };
+    private float arc;
+    /** How far a leap with it is: up to 1 on the way up, up to 2 on the way down, and 3 for on the ground. */
+    private float fly;
+    private float wasFly;
+    /** Whether it came down like that, and is still in the ground. */
+    private boolean slammed;
+    /** Whether it is meant for the ground at their feet, and for nobody ({@link Strokes#POUND}). */
+    private boolean pounds;
 
     private Weapon with = Weapon.SWORD;
     /** It is swung with the other hand: all of it the other way round. */
@@ -124,7 +145,7 @@ public final class Swing {
 
     /** Whether it is still to land. */
     public boolean coming() {
-        return phase == Phase.DRAW || phase == Phase.HOLD || phase == Phase.TURN || phase == Phase.CUT;
+        return phase == Phase.DRAW || phase == Phase.HOLD || phase == Phase.TURN || phase == Phase.CUT || phase == Phase.LEAP;
     }
 
     public boolean holds() {
@@ -173,6 +194,15 @@ public final class Swing {
         return Math.max(0, with.heavy - HEAVY) * 0.9f;
     }
 
+    /** How far a blow that is waited with has been got up, 0 to 1: at 1 it can be let go. And for how long it has been drawn back, in seconds. */
+    public float raised() {
+        return phase != Phase.HOLD ? 0 : lift() <= 0 ? 1 : Math.min(1, since / lift());
+    }
+
+    public float waited() {
+        return phase == Phase.HOLD ? since : 0;
+    }
+
     /** To the left and up: which way the blade goes. */
     public float left() {
         return dx;
@@ -194,7 +224,8 @@ public final class Swing {
         aimed = false;
         missed = true;
         bounced = false;
-        soft = pitches = shoves = false;
+        soft = pitches = shoves = slammed = pounds = false;
+        fly = wasFly = 0;
         stab = false;
         sticks = 0;
         goal = null;
@@ -271,6 +302,91 @@ public final class Swing {
             aim(way);
             begin(Phase.TURN);
         }
+    }
+
+    /** They leap with it: from now on whoever moves them says how far round it is ({@link #flies}), until it {@link #slams}. */
+    public void leaps() {
+        begin(Phase.LEAP);
+        heavy = aimed = true;
+        stab = false;
+        goal = null;
+        dx = 0;
+        dy = -1;
+    }
+
+    /** Whether they are in the air with it. */
+    public boolean leaping() {
+        return phase == Phase.LEAP;
+    }
+
+    /** So far round it is by now, and so far the leap: up to 1 on the way up, up to 2 on the way down. */
+    public void flies(float round, float far) {
+        arc = round;
+        fly = far;
+    }
+
+    /** What they hold back comes down on the ground before them, with everything they have. */
+    public void pounds() {
+        if (phase == Phase.HOLD) {
+            pounds = aimed = true;
+            stab = false;
+            dx = 0;
+            dy = -1;
+            begin(Phase.TURN);
+        }
+    }
+
+    /** Where a hammer hangs over the head of somebody who is still falling. */
+    private static final float HANGS = -1.1f;
+    private boolean aloft;
+
+    /** Whether the ground is still too far under them for what they bring down on it. */
+    public void aloft(boolean is) {
+        aloft = is;
+    }
+
+    /** How long it still takes to get there, once it goes. */
+    public float poundsIn() {
+        return Math.max(0, lastsCut() - since);
+    }
+
+    /** Whether it is on its way down like that, and whether it is there. */
+    public boolean pounding() {
+        return pounds && coming();
+    }
+
+    public boolean pounded() {
+        return pounds && phase == Phase.CUT && phi >= Strokes.GROUND;
+    }
+
+    /** Its head is in the ground, and has to be wrenched out. */
+    public void slams() {
+        arc = LANDS;
+        phi = wasPhi = LANDS;
+        fly = 3;
+        slammed = true;
+        missed = bounced = false;
+        sticks = 0.34f;
+        begin(Phase.AFTER);
+        stops = 0.05f;
+    }
+
+    /** It came to nothing: they fell into water with it. */
+    public void falls() {
+        slammed = false;
+        fly = 0;
+        phi = wasPhi = LANDS;
+        begin(Phase.AFTER);
+    }
+
+    /** How far the leap is between the last tick and this one, 0 for none. */
+    float flight(float alpha) {
+        return fly >= 3 ? 3 : wasFly + (fly - wasFly) * alpha;
+    }
+
+    /** Whether it is The Downstroke that they hold back, or leap with, or have in the ground. */
+    boolean overhead() {
+        return with == Weapon.DOWNSTROKE && !pitches && !shoves && (phase == Phase.HOLD || phase == Phase.LEAP || phase == Phase.AFTER && slammed);
     }
 
     /** A push with both hands that is seen coming. */
@@ -440,6 +556,8 @@ public final class Swing {
 
     public void drop() {
         phase = Phase.REST;
+        slammed = false;
+        fly = wasFly = 0;
         share = into = 0;
         goal = null;
         now[SHARE] = was[SHARE] = now[INTO] = was[INTO] = 0;
@@ -469,6 +587,7 @@ public final class Swing {
         t += dt;
         wasPhi = phi;
         wasTail = tail;
+        wasFly = fly;
         if (phase == Phase.REST) {
             return;
         }
@@ -485,6 +604,8 @@ public final class Swing {
                     begin(Phase.CUT);
                 }
             }
+            case LEAP -> {
+            }
             case HOLD -> phi = back() + (FAR_BACK - back()) * ease(since * 3 / (1 + 2 * lift())) + 0.02f * (float) Math.sin(t * 31) * Math.min(1, since * 0.6f);
             case TURN -> {
                 phi = FAR_BACK;
@@ -498,6 +619,10 @@ public final class Swing {
                 float k = Math.min(1, since / lastsCut());
                 float from = heavy ? FAR_BACK : back();
                 phi = from + (through() - from) * (float) Math.pow(k, hurries());
+                if (pounds && aloft && phi > HANGS) {
+                    since -= dt; // over their head until there is ground to bring it down on
+                    phi = Math.max(wasPhi, HANGS);
+                }
                 // The handle of a flail stops, and its end comes over.
                 if (k >= 1 && (!with.roundabout() || stab || tail > 1 || since > 2 * lastsCut())) {
                     begin(Phase.AFTER);
@@ -508,7 +633,8 @@ public final class Swing {
             default -> {
                 float lasts = lasts();
                 if (since < sticks) {
-                    phi += 0.012f * (float) Math.sin(since * 46) * ramp(since / sticks, 0.3f, 1); // they wrench at it
+                    phi += with.eats() ? 0.055f * (float) Math.cos(since * 30) // it shakes what it has, and them with it
+                            : 0.012f * (float) Math.sin(since * 46) * ramp(since / sticks, 0.3f, 1); // they wrench at it
                 } else {
                     float s = since - sticks;
                     phi = sticks > 0 ? phi + (-0.7f - phi) * Math.min(1, dt * 9) : bounced ? soft ? turned - 0.4f * ease(s / 0.3f) : turned + (-1.1f - turned) * ease(s / 0.16f)
@@ -518,6 +644,14 @@ public final class Swing {
                     phase = Phase.REST;
                 }
             }
+        }
+        if (phase == Phase.DRAW) {
+            arc = phi;
+        } else if (phase == Phase.HOLD && with == Weapon.DOWNSTROKE) {
+            // Back over the shoulder it sinks, until it trails behind them.
+            arc = back() + (TRAILS - back()) * ease(since / (lift() + 0.12f)) + 0.02f * (float) Math.sin(t * 2.3);
+        } else if (phase == Phase.AFTER && slammed) {
+            arc = LANDS + (since < sticks ? 0.012f * (float) Math.sin(since * 46) * ramp(since / sticks, 0.3f, 1) : -0.5f * ease((since - sticks) / 0.4f));
         }
         if (with.roundabout()) {
             whips += ((phi - tail) * 330 - whips * (phase == Phase.CUT ? 16 : 11)) * dt;
@@ -562,7 +696,7 @@ public final class Swing {
     }
 
     /** How it is between the last tick and this one. */
-    void pose(float alpha, float[] out) {
+    public void pose(float alpha, float[] out) {
         for (int i = 0; i < SIZE; i++) {
             out[i] = was[SHARE] <= 0 && i < SHARE ? now[i] : was[i] + (now[i] - was[i]) * alpha;
         }
@@ -614,8 +748,22 @@ public final class Swing {
             push(p);
             return;
         }
+        float[][] own = stroke();
+        if (own != null) {
+            Strokes.at(own, phi, own == Strokes.DISCUS ? dx : 1, p);
+            if (phase == Phase.HOLD) {
+                // Held back they aren't still: it wants to go.
+                p[HAND + 1] += 0.35f * (float) Math.sin(t * 37) * Math.min(1, since * 0.5f);
+                p[BEND] += 0.02f * (float) Math.sin(t * 2.6);
+            }
+            return;
+        }
         if (pitches) {
             hurl(p);
+            return;
+        }
+        if (overhead()) {
+            overhead(p);
             return;
         }
         if (stab) {
@@ -626,6 +774,10 @@ public final class Swing {
             } else {
                 thrust(p);
             }
+            return;
+        }
+        if (phase == Phase.HOLD && !Float.isNaN(whirl)) {
+            whirls(p);
             return;
         }
         // The hand goes first, and the blade comes after it.
@@ -662,6 +814,111 @@ public final class Swing {
             p[HAND + 2] = 5 + 9.5f * ch;
         }
         body(p, sh, ramp(phi, -1.3f, 0.2f));
+    }
+
+    /** Whether a heavy blow with what is made for it lets go of it: not everybody who has such a thing knows that. */
+    private boolean casts;
+
+    public void casts(boolean is) {
+        casts = is;
+    }
+
+    /** Whether it is a fist that goes straight out from the shoulder. */
+    boolean straight() {
+        float[][] own = pitches ? null : stroke();
+        return own == Strokes.PUNCH || own == Strokes.JAB;
+    }
+
+    /** The way of a blow that is like no other, for some artifacts; else null. */
+    private float[][] stroke() {
+        if (pounds) {
+            return Strokes.POUND;
+        }
+        return switch (with) {
+            case FAR_FIST -> pitches ? null : heavy ? Strokes.PUNCH : Strokes.JAB;
+            case SMALL_MOON -> heavy && !pitches && phase != Phase.DRAW && phase != Phase.HOLD ? Strokes.SLING : null;
+            case HARPOON -> heavy && casts || pitches ? Strokes.JAVELIN : null;
+            case CRESCENT -> heavy && casts || pitches ? Strokes.DISCUS : null;
+            default -> null;
+        };
+    }
+
+    /** All the way from behind them over their head to the ground, as {@link #OVERHEAD} has it. */
+    private void overhead(float[] p) {
+        float[][] o = OVERHEAD;
+        int i = 0;
+        while (i < o.length - 2 && arc > o[i + 1][0]) {
+            i++;
+        }
+        float[] a = o[Math.max(0, i - 1)];
+        float[] b = o[i];
+        float[] c = o[i + 1];
+        float[] d = o[Math.min(o.length - 1, i + 2)];
+        float u = Math.clamp((arc - b[0]) / (c[0] - b[0]), 0f, 1f);
+        float[] at = new float[b.length];
+        for (int k = 1; k < at.length; k++) {
+            // Through all of them without a corner.
+            float in = (c[k] - a[k]) / (c[0] - a[0]) * (c[0] - b[0]);
+            float out = (d[k] - b[k]) / (d[0] - b[0]) * (c[0] - b[0]);
+            float u2 = u * u;
+            float u3 = u2 * u;
+            at[k] = (2 * u3 - 3 * u2 + 1) * b[k] + (u3 - 2 * u2 + u) * in + (3 * u2 - 2 * u3) * c[k] + (u3 - u2) * out;
+        }
+        float s = Pose.sin(arc);
+        float n = Pose.cos(arc);
+        p[HAND] = at[1];
+        p[HAND + 1] = at[2];
+        p[HAND + 2] = at[3];
+        p[BLADE] = at[4];
+        p[BLADE + 1] = -s;
+        p[BLADE + 2] = n;
+        p[SPINE] = 0;
+        p[SPINE + 1] = n;
+        p[SPINE + 2] = s;
+        p[TWIST] = at[5];
+        p[BEND] = at[6];
+        p[LEAN] = 0;
+        p[HIPS] = at[7];
+        p[AHEAD] = at[8];
+        p[DROP] = at[9];
+        p[STEP] = 0;
+        p[OTHER] = 6;
+        p[OTHER + 1] = at[2] - 4;
+        p[OTHER + 2] = at[3] + 2;
+    }
+
+    /** Which way what they whirl over their head is by now, from straight ahead round to the left; not a number for whoever whirls nothing. */
+    private float whirl = Float.NaN;
+
+    /** What they hold goes round over their head for as long as the blow is held back. */
+    public void whirls(float left) {
+        whirl = left;
+    }
+
+    /** Whether something goes round over their head by their hand just now. */
+    public boolean whirling() {
+        return phase == Phase.HOLD && !Float.isNaN(whirl);
+    }
+
+    /** The hand up over the head, going round in a small ring a little ahead of what it whirls, and the haft after that. */
+    private void whirls(float[] p) {
+        float up = ease(Math.min(1, since * 4));
+        float a = whirl;
+        float x = Pose.sin(a);
+        float z = Pose.cos(a);
+        p[HAND] = -5 + 3.2f * x;
+        p[HAND + 1] = 44 + 17 * up;
+        p[HAND + 2] = 4 + 3.2f * z;
+        p[BLADE] = x * 0.86f;
+        p[BLADE + 1] = 0.5f;
+        p[BLADE + 2] = z * 0.86f;
+        p[SPINE] = -x * 0.5f;
+        p[SPINE + 1] = 0.86f;
+        p[SPINE + 2] = -z * 0.5f;
+        p[TWIST] = -0.12f + 0.1f * x;
+        p[BEND] = 0.04f - 0.06f * z;
+        p[LEAN] = -0.07f * x;
+        body(p, 0, 0.35f);
     }
 
     /** Up before them, across the way a blow comes; or with the point out ahead, the other end at the hip and the legs apart. */

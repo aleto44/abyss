@@ -65,6 +65,11 @@ final class RaftRenderer {
         models = new ModelRenderer(movers);
     }
 
+    /** What pushes them about. */
+    void wake(Rafts.Wake wake) {
+        rafts.wake = wake;
+    }
+
     /** Places the rafts for this frame, and adds them to its movers. */
     void gather(Camera camera, Air air) {
         update(camera, air);
@@ -102,7 +107,8 @@ final class RaftRenderer {
             gatheredZ = cz;
         }
         float strength = OceaniaSea.strength(air.wind, seconds);
-        for (Rafts.Log log : logs) {
+        for (Rafts.Log place : logs) {
+            Rafts.Log log = rafts.now(place, seconds);
             float dx = log.x() - cx;
             float dz = log.z() - cz;
             float centre = (float) Math.sqrt(dx * dx + dz * dz);

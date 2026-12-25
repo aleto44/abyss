@@ -27,7 +27,7 @@ public final class Gifts {
     public float membrane;
     public float grip;
     public float roots;
-    /** Something holds them so that the breath can't move them. */
+    /** Something holds them so that nothing moves them but their own feet, and nothing at all in the air ({@link Anchor}). */
     public boolean anchored;
     /** Streaming through a wall: nothing stops them, and they go this way. */
     public boolean streaming;
@@ -35,6 +35,8 @@ public final class Gifts {
     public float streamY;
     public float streamZ;
     public Climbs climbs;
+    /** What of that is alive and takes them along: also through water. */
+    public Climbs grips;
     /** How far their steps are heard, of what they would be. */
     public float tread = 1;
 
@@ -58,8 +60,38 @@ public final class Gifts {
     /** They have lost a leg and have nothing to lean on: they go on the ground, or not at all. */
     public boolean crawls;
 
+    // What moves them of what has grown into them, and is at work just now.
+    /** Shins that are springs: how high they throw them, in blocks, 0 for none; and how far they are pressed together, 0 to 1. */
+    public float springs;
+    public float coil;
+    /** How hard they sprang this tick, 0 to 1; 0 for not at all. */
+    public float sprang;
+    /** How many times what they weigh they weigh now: the breath draws at tidal blood. */
+    public float weight = 1;
+    /** Whether they are a boulder, and lie where they lie or roll where it goes down; and how far they have rolled, in radians. */
+    public boolean stone;
+    public float turned;
+    /** A line that holds them, from where, and how long it is; and how strong it is: how fast it reels them in. */
+    public boolean line;
+    public double lineX;
+    public double lineY;
+    public double lineZ;
+    public double lineLong;
+    public double lineMost = 12;
+    public float reels = 4;
+    /** Head first into whatever is there, for so many seconds more, and which way. */
+    public float rams;
+    public float ramX;
+    public float ramZ;
+    /** Whether there is a hand to catch an edge with, going by. */
+    public boolean catches;
+    /** Whether something threw them that carries on in the air, until they come down. */
+    public boolean thrown;
+    /** Whether they hold an umbrella up: they fall slowly under it, and the wind takes them. */
+    public boolean umbrella;
+
     /** What they are at, for whoever draws them. */
-    public enum Way {FOOT, CLIMB, CLING, GLIDE, FLOAT, STREAM}
+    public enum Way {FOOT, CLIMB, CLING, GLIDE, FLOAT, STREAM, SWING, HANG, HELD}
 
     public Way way = Way.FOOT;
     /** Towards the wall they cling to. */
@@ -120,6 +152,32 @@ public final class Gifts {
             return true;
         }
         return false;
+    }
+
+    /** How high over their feet the hands are that hold an edge or a line. */
+    static final double HANDS = 2.05;
+
+    /**
+     * The edge of something within reach over them, wherever they look: how high it is and which way ({@link #wallX}, {@link #wallZ}); NaN for none.
+     *
+     * @param from how far over their feet to look for it, and {@code to}
+     */
+    double edge(World world, Body b, double from, double to) {
+        double[][] ways = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (double[] w : ways) {
+            double x = b.x + w[0] * (b.halfWidth + 0.24);
+            double z = b.z + w[1] * (b.halfWidth + 0.24);
+            for (double up = to; up >= from; up -= 0.25) {
+                double y = Math.floor((b.y + up) * 4) / 4;
+                if (solid(world, x, y - 0.12, z, false) && !Body.overlapsSolid(world, x - 0.1, y + 0.02, z - 0.1, x + 0.1, y + 0.6, z + 0.1)
+                        && !Body.overlapsSolid(world, b.x - 0.15, y - 0.3, b.z - 0.15, b.x + 0.15, y + 0.2, b.z + 0.15)) {
+                    wallX = (float) w[0];
+                    wallZ = (float) w[1];
+                    return y;
+                }
+            }
+        }
+        return Double.NaN;
     }
 
     private static boolean solid(World world, double x, double y, double z, boolean woodOnly) {

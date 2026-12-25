@@ -48,6 +48,8 @@ public final class Atmosphere {
 
     private static final Mood[] MOODS = new Mood[Layer.values().length];
 
+    /** What Risers add to the light at the most: a night among them is one of deep water. */
+    private static final float[] RISERS = {0.012f, 0.055f, 0.066f};
     /** The sun, the moon and the colours of the sky at this hour. */
     public final Heavens heavens = new Heavens();
 
@@ -105,6 +107,11 @@ public final class Atmosphere {
     public LampTextures lamps;
     /** A dark that somebody carries about: where its middle is and how far it goes, in blocks; nothing for 0. */
     public final float[] dark = new float[4];
+    /** Most lanterns that turn rock to glass at once ({@link GlassRock}). */
+    public static final int GLASSES = 4;
+    /** Those lanterns: where each is and how far it reaches, four numbers each; and how many there are. */
+    public final float[] glass = new float[4 * GLASSES];
+    public int glasses;
     /** With the camera under water, the height of the surface over it. */
     public float waterSurface;
     /** What terrain far above the camera fades into: the shaft's light seen through the field. */
@@ -117,6 +124,8 @@ public final class Atmosphere {
     public float inShaft;
     /** The light of the sky where the camera is, against that of the afternoon, with whatever light the depths have of their own. */
     public final float[] daylight = {1f, 1f, 1f};
+    /** How much light the Risers give where the camera is, 0 to 1: set before {@link #update}. */
+    public float risers;
     /** Distance to the end of drawn terrain. */
     public float reach;
 
@@ -167,7 +176,7 @@ public final class Atmosphere {
         // Drawn for the afternoon, and at other hours as much of it as there is light. What is near the core has its own.
         float own = MathUtils.lerp(current.own, blended.own, t);
         for (int i = 0; i < 3; i++) {
-            daylight[i] = heavens.lit(1f, i, own);
+            daylight[i] = heavens.lit(1f, i, own) + risers * RISERS[i];
         }
         fogColor.r *= daylight[0];
         fogColor.g *= daylight[1];

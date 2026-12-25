@@ -99,6 +99,8 @@ final class Actor extends Pose {
     private float tall = 1;
     /** Whether they are at something, now or a moment ago, that they may be so low down for that their clothes lie on their thighs. */
     private boolean settles;
+    /** They only squat or kneel for a moment, and have on their back what they had. */
+    private boolean squats;
     /** What the ground they are on is to their joints, lying over or not; and how their hips and chest are turned against it, in units. */
     private final Affine body = new Affine();
     private final Affine turned = new Affine();
@@ -150,7 +152,7 @@ final class Actor extends Pose {
 
     /** How somebody holds themselves at a moment of their day, before the joints are worked out. */
     void holds(Look look, Timeline.Moment m, float head) {
-        settles = false;
+        settles = squats = false;
         if (m.into < 1) {
             want(look, m, m.before, m.beforeSince, m.beforeStep, m.beforePace);
             read(was);
@@ -353,6 +355,82 @@ final class Actor extends Pose {
         reach(1, 1);
     }
 
+    /** What is more than {@code from} comes to less and less more, and never to more than {@code more}. */
+    private static float levels(float v, float from, float more) {
+        return v <= from ? v : from + more * (1 - (float) Math.exp(-(v - from) / more));
+    }
+
+    /** How far down the hips of somebody are who kneels on one knee, and how far down they go at the most. */
+    private static final float KNEELS = 12.5f;
+    private static final float LOWEST = 13.5f;
+
+    /** How much of them is at something that takes their back and both feet, 0 to 1: nobody does that doubled up. */
+    private float works(Stance s) {
+        float k = s.draws >= 0 ? Math.min(1, s.draws * 4 + 0.35f) : 0;
+        if (s.brace != null) {
+            k = Math.max(k, ease(s.brace.how));
+        }
+        if (s.effort != null) {
+            k = Math.max(k, s.effort.works());
+        }
+        if (s.swing != null && s.swing.on()) {
+            s.swing.pose(s.alpha, blade);
+            k = Math.max(k, blade[Swing.SHARE]);
+        }
+        return k;
+    }
+
+    /** Down on bent knees, their weight over their feet and their eyes ahead; and to strike or throw something from there they straighten their back and go down on one knee. */
+    private void crouches(Stance s, Stance.Way way, float low, float works) {
+        drop += mix(11.5f, KNEELS, works) * low;
+        bend += mix(0.72f, 0.1f, works) * low;
+        nod -= mix(0.5f, 0.06f, works) * low;
+        swayZ -= mix(4.5f, 1, works) * low;
+        toward(left, 7.5f, 33, 9, 0.6f * low * (1 - works));
+        toward(right, -7.5f, 33, 9, 0.6f * low * (1 - works));
+        squats = way == Stance.Way.FOOT && low > 0.5f && !settles;
+        settles |= squats;
+        if (way == Stance.Way.FOOT && !s.motion.goes()) {
+            float k = low * works;
+            boolean braced = s.brace != null && s.brace.how > 0; // their feet are where they have to be
+            if (!braced) {
+                toward(footL, 5, footL[1], 7.5f, k);
+                toward(footR, -5.2f, 4, -13, k);
+            }
+            float[] behind = braced && s.leftly ? footL : footR;
+            behind[1] += k;
+            if (behind == footR) {
+                toeR = mix(toeR, 0.85f, k);
+            } else {
+                toeL = mix(toeL, 0.85f, k);
+            }
+        }
+    }
+
+    /**
+     * With nothing under them the one half of a body can only go one way if the other half goes the other: they fold and unfold about their hips, and wring themselves round.
+     *
+     * @param bends  how much further they bend forward for what they do, and {@code turns} how much further their chest is turned to the right
+     */
+    private void counters(Stance s, float bends, float turns) {
+        float k = s.swing != null && s.swing.on() && s.swing.leaping() ? 0 : s.effort == null ? 1 : 1 - s.effort.of(Effort.Does.YANKED);
+        float folds = Math.clamp(bends, -0.6f, 0.9f) * k;
+        float wrings = Math.clamp(turns, -1.1f, 1.1f) * k;
+        float ahead = Math.max(0, folds);
+        float behind = Math.max(0, -folds);
+        // Forward and up when they come down on something; and trailing, heels up, when they lean back for it.
+        for (int side = 1; side >= -1; side -= 2) {
+            float[] f = side > 0 ? footL : footR;
+            f[2] += 11 * ahead - 15 * behind;
+            f[1] += 5 * ahead + 8 * behind;
+            f[2] -= side * 6 * wrings; // and the legs go apart as they are wrung
+        }
+        hipTurn -= 0.4f * wrings;
+        twist += 0.4f * wrings;
+        toeL += 0.5f * behind;
+        toeR += 0.5f * behind;
+    }
+
     /** With all of their body, from the feet up. */
     private void swings(Stance s, Stance.Way way, float[] blade) {
         float k = blade[Swing.SHARE];
@@ -361,12 +439,23 @@ final class Actor extends Pose {
         float low = -s.aims;
         float[] hand = s.swing.leftly() ? left : right;
         float[] other = s.swing.leftly() ? right : left;
-        toward(hand, blade[Swing.HAND], blade[Swing.HAND + 1] - 9 * low, blade[Swing.HAND + 2] - 1.5f * Math.abs(low), k);
+        // A fist goes straight at who is meant, however far they lean after it.
+        float level = s.swing.straight() ? Math.max(0, blade[Swing.HAND + 2] * sin(blade[Swing.BEND]) + 0.7f * blade[Swing.DROP]) : 0;
+        if (s.swing.straight() && foot) {
+            // And whichever way their hips turn under it.
+            float c = cos(blade[Swing.HIPS] * k);
+            float n = sin(blade[Swing.HIPS] * k);
+            float x = blade[Swing.HAND];
+            float z = blade[Swing.HAND + 2];
+            blade[Swing.HAND] = x * c - z * n;
+            blade[Swing.HAND + 2] = z * c + x * n;
+        }
+        toward(hand, blade[Swing.HAND], blade[Swing.HAND + 1] + level - 9 * low, blade[Swing.HAND + 2] - 1.5f * Math.abs(low), k);
         if (!(s.swing.leftly() ? s.rightHeld : s.leftHeld)) {
             toward(other, blade[Swing.OTHER], blade[Swing.OTHER + 1], blade[Swing.OTHER + 2], 0.85f * k);
         }
         twist += (blade[Swing.TWIST] - twist) * k;
-        bend += (blade[Swing.BEND] + 0.45f * Math.max(0, low)) * k;
+        bend += (blade[Swing.BEND] * (1 - 0.45f * s.low) + 0.45f * Math.max(0, low)) * k; // on one knee there isn't so far to go
         lean += blade[Swing.LEAN] * k;
         nod -= 0.5f * blade[Swing.BEND] * k;
         look -= 0.8f * blade[Swing.TWIST] * k; // the eyes stay on it
@@ -386,6 +475,43 @@ final class Actor extends Pose {
         }
     }
 
+    /** What the rest of them does while The Downstroke takes them up and brings them down: {@link Swing#flight}. */
+    private void leaps(Stance s, Stance.Way way, float fly, float k) {
+        if (fly <= 0) {
+            return;
+        }
+        if (fly < 3) {
+            settles = false;
+            float up = ramp(fly, 0, 0.45f);
+            float top = ramp(fly, 0.55f, 1);
+            float down = ramp(fly, 1, 1.5f);
+            float lands = ramp(fly, 1.62f, 2);
+            // The one knee goes up and the other leg pushes off; at the top both heels are drawn in behind them, and they bend like a bow; then all of it goes after what they hold.
+            toward(footL, 4, mix(mix(14, 12, top), 11, down), mix(mix(8, -6, top), -11, down), up * (1 - lands));
+            toward(footR, -4, mix(mix(1.5f, 10, top), 15, down), mix(mix(-7, -11, top), -16, down), up * (1 - lands));
+            toward(footL, 5.4f, 2.5f, 10, lands);
+            toward(footR, -5.6f, 5, -9, lands);
+            freeL = freeR = 1 - lands;
+            toeL = toeR = 0.7f * (1 - lands);
+            tip += (-0.16f * up - 0.14f * top + 0.86f * down - 0.5f * lands) * k;
+            hem += (-0.12f * up + 0.35f * top + 0.5f * down) * k;
+            pack += 1.2f * down * k;
+            reach(1, 1);
+            return;
+        }
+        if (way != Stance.Way.FOOT || s.motion.goes()) {
+            return;
+        }
+        // Down on one knee behind it.
+        toward(footL, 5.8f, footL[1], 11, k);
+        toward(footR, -6, 3.4f, -11.5f, k);
+        toeR = mix(toeR, 0.75f, k);
+        drop += 2.5f * k;
+        squats |= !settles;
+        settles = true;
+        reach(1, 1);
+    }
+
     /** They stand sideways behind a bow, that arm out before them, and the other hand comes back to their cheek as they draw it. */
     private void draws(Stance s) {
         float k = Math.min(1, s.draws * 4 + 0.35f);
@@ -401,6 +527,52 @@ final class Actor extends Pose {
             footR[2] -= 3 * k;
             drop += 0.8f * k;
         }
+    }
+
+    /** Set against what they hold, and what is about to come out of it: {@link Brace}. Where the hands are is seen to in {@link Puppet}, which knows where it points. */
+    private void braces(Stance s, Stance.Way way) {
+        Brace b = s.brace;
+        float k = ease(b.how);
+        float side = s.leftly ? -1 : 1; // 1: it is on their right arm
+        float full = b.charge;
+        float struck = b.struck();
+        float flung = b.flung();
+        float spent = b.spent();
+        float shakes = b.shakes();
+        float holds = Math.max(0, 1 - flung - spent);
+        // Half sideways behind it, that shoulder first, and the eyes along the arm.
+        twist = mix(twist, side * (0.42f * holds - 0.55f * flung + 0.12f * spent), k);
+        look -= side * (0.34f * holds - 0.4f * flung) * k;
+        bend += (0.2f + 0.14f * full * holds - 0.42f * struck - 0.5f * flung + 0.55f * spent) * k;
+        nod += (0.1f * holds * full + 0.35f * spent - 0.25f * flung) * k;
+        lean -= side * 0.06f * holds * k;
+        lean += 0.016f * shakes * Stance.tremble(s.t, 11);
+        look += 0.02f * shakes * Stance.tremble(s.t, 9);
+        // Clothes go where the light goes; and then right back.
+        hem += k * (b.speaks() ? 0.55f + 0.12f * sin(s.t * 31) : -0.16f * full * holds + 0.05f * full * sin(s.t * 17));
+        toward(right, s.leftly ? -8.5f : -7, 36 + 10 * flung, 8, k * (s.leftly ? 0.6f : 0));
+        toward(left, s.leftly ? 7 : 9.5f, 33 + 8 * flung, 6, k * (s.leftly ? 0 : 0.6f));
+        boolean planted = way == Stance.Way.FOOT && (!s.motion.goes() || b.since >= 0);
+        if (!planted) {
+            return;
+        }
+        float wide = 1 + 0.25f * full;
+        float[] front = s.leftly ? footR : footL;
+        float[] behind = s.leftly ? footL : footR;
+        float slides = b.speaks() ? 1.5f * struck : 0;
+        toward(front, side * 5.6f, front[1], 9.5f * wide + 2 * slides, k);
+        toward(behind, -side * 7.4f, behind[1] + 0.6f, -11.5f * wide - slides, k);
+        if (s.leftly) {
+            turnL = mix(turnL, 0.75f, k);
+            turnR = mix(turnR, -0.1f, k);
+        } else {
+            turnR = mix(turnR, -0.75f, k);
+            turnL = mix(turnL, 0.1f, k);
+        }
+        drop += (4.2f + 3.4f * full * holds + 2 * struck - 1.5f * flung + 1.5f * spent) * k;
+        drop += 0.25f * shakes * Stance.tremble(s.t, 12);
+        swayZ += (1.5f + 2 * full * holds - 6 * struck - 3 * flung) * k;
+        reach(1, 1);
     }
 
     /** What a blow just did to them: the part it met goes with it, and the rest follows; and they hold on to what hurts. */
@@ -498,6 +670,7 @@ final class Actor extends Pose {
 
     /** As {@link #pose}, for somebody who moves by themselves. */
     void free(Look look, float x, float y, float z, Stance s) {
+        squats = false;
         settles = s.way == Stance.Way.COWER || s.way == Stance.Way.ROLL || s.seat > 0.35f;
         rest(look);
         if (s.doing != null) {
@@ -521,7 +694,11 @@ final class Actor extends Pose {
             set(footR, -4.5f, 3, -4);
             set(footL, 4.5f, 3, 4);
         }
-        boolean hangs = way == Stance.Way.CLIMB || way == Stance.Way.CLING || way == Stance.Way.HANG;
+        boolean hangs = way == Stance.Way.CLIMB || way == Stance.Way.CLING || way == Stance.Way.HANG && s.hauls == null;
+        if (s.hauls != null && way == Stance.Way.HANG) {
+            // One hand has them, the other is free.
+            set(right, -11.5f - 1.2f * sin(s.t * 1.3), 31 + sin(s.t * 1.7), 3.5f + 1.5f * sin(s.t * 1.1));
+        }
         Look.Held load = s.hand == null || Things.of(s.hand).grip() != Things.Grip.ARMS ? null : Things.held(s.hand);
         Things.Grip grip = s.hand == null ? null : Things.of(s.hand).grip();
         if (load != null) {
@@ -559,24 +736,40 @@ final class Actor extends Pose {
         if (s.draws >= 0) {
             draws(s);
         }
+        if (s.brace != null && s.brace.how > 0) {
+            braces(s, way);
+        }
         if (s.bent > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
             bend += 0.24f * s.bent;
             nod += 0.1f * s.bent;
         }
-        if (s.low > 0 && (way == Stance.Way.FOOT || way == Stance.Way.AIR)) {
-            // Down on bent knees, their weight over their feet and their eyes ahead.
-            drop += 11.5f * s.low;
-            bend += 0.72f * s.low;
-            nod -= 0.5f * s.low;
-            swayZ -= 4.5f * s.low;
-            toward(left, 7.5f, 33, 9, 0.6f * s.low);
-            toward(right, -7.5f, 33, 9, 0.6f * s.low);
+        boolean upright = way == Stance.Way.FOOT || way == Stance.Way.AIR;
+        float low = upright ? s.low : 0;
+        float works = low > 0 ? works(s) : 0;
+        if (low > 0) {
+            crouches(s, way, low, works);
         }
+        float bent = bend;
+        float turnedBy = twist;
         if (s.swing != null && s.swing.on()) {
             meets(look, s, way);
             s.swing.pose(s.alpha, blade);
+            if (s.effort != null) {
+                s.effort.holds(blade);
+            }
             swings(s, way, blade);
             goes(s, way, s.goes, blade[Swing.INTO]);
+            leaps(s, way, s.swing.flight(s.alpha), blade[Swing.SHARE]);
+        }
+        if (s.effort != null && upright) {
+            s.effort.shapes(this, s, way == Stance.Way.FOOT, way == Stance.Way.FOOT && !s.motion.goes());
+        }
+        if (low > 0 && way == Stance.Way.FOOT) {
+            // Whatever they do down there, they don't get up for it, and don't sink into the ground.
+            drop = Math.clamp(drop, mix(11.5f, KNEELS, works) * low, mix(Math.max(drop, LOWEST), LOWEST, low));
+        }
+        if (way == Stance.Way.AIR) {
+            counters(s, bend - bent, twist - turnedBy);
         }
         if (s.chest > 0) {
             toward(right, -1, 38, 7, s.chest);
@@ -633,7 +826,27 @@ final class Actor extends Pose {
             bend += 0.14f * hugs;
             nod += 0.16f * hugs;
         }
+        if (s.wound > 0.3f && s.blow < 0) {
+            // Their arms are fast to their sides, and their legs one to the other.
+            float fast = Math.min(1, (s.wound - 0.3f) * 2.2f);
+            toward(left, 6.2f, 27, 1.2f, fast);
+            toward(right, -6.2f, 27, 1.2f, fast);
+            toward(footL, 2.1f, 0, 0, fast);
+            toward(footR, -2.1f, 0, 0, fast);
+        }
+        if (s.twists != 0) {
+            lean += 0.2f * s.twists;
+            bend += 0.1f * Math.abs(s.twists);
+            this.look -= 0.35f * s.twists;
+        }
+        float sinks = drop;
         s.motion.blend(this, s);
+        if (way == Stance.Way.FOOT && s.seat == 0 && s.down == 0) {
+            // A blow that goes down with a landing goes hardly further down than either: there is ground.
+            float lands = ramp(drop - sinks, 0, 3);
+            drop = mix(drop, levels(drop, 12, 3.5f), lands);
+            bend = s.swing != null && s.swing.on() ? mix(bend, levels(bend, 0.9f, 0.2f), lands) : bend;
+        }
         suffers(s);
         if (s.shiver > 0) {
             for (int k = 0; k < 3; k++) {
@@ -643,12 +856,17 @@ final class Actor extends Pose {
             this.look += 0.03f * s.shiver * Stance.tremble(s.t, 9);
             lean += 0.012f * s.shiver * Stance.tremble(s.t, 11);
         }
-        fallen = s.fallen;
+        fallen = Math.max(s.fallen, s.laid * s.laid * (3 - 2 * s.laid) * 0.95f);
         fallsTo = s.over;
+        writhes = 0.5f * s.twists * s.laid;
+        y += s.slung * fallen;
         over = way == Stance.Way.ROLL && !s.stumbles ? 2 * (float) Math.PI * ease(Math.clamp((s.rolled - 0.06f) / 0.76f, 0f, 1f)) : 0;
-        solve(look, x, y, z, s.yaw);
-        fallen = over = fallsTo = 0;
+        solve(look, x, y, z, s.turned());
+        fallen = over = fallsTo = writhes = 0;
         hold(look, null);
+        if (s.headless) {
+            at[NECK].hide();
+        }
     }
 
     /** Lays a hand on a part of theirs, the other one if it is an arm; for a leg they bend down. */
@@ -702,6 +920,8 @@ final class Actor extends Pose {
     private static final float BALL = 14;
     /** How far over onto their back, while a figure is worked out. */
     private float fallen;
+    /** And how far round about themselves, as they lie. */
+    private float writhes;
 
     /**
      * Works out every joint of somebody who won't get up again. Their pack is on them still if they lie on their side, in their arms or beside them otherwise.
@@ -790,6 +1010,27 @@ final class Actor extends Pose {
      * @return how far short of it the arm is, in units
      */
     float grips(Look l, boolean leftHand, float x, float y, float z, float k) {
+        return grips(l, leftHand, x, y, z, k, leftHand ? 1 : -1, -0.6f, -0.35f);
+    }
+
+    /** Holds up a hand from where it is, and further out before them, as one does what is heavy or long: the elbow stays on the side it is on. */
+    void lifts(Look l, boolean leftHand, float by) {
+        Affine on = at[WAIST];
+        Affine shoulder = at[leftHand ? SHOULDER_L : SHOULDER_R];
+        Affine elbow = at[leftHand ? ELBOW_L : ELBOW_R];
+        hand(l, fist, leftHand);
+        float x = elbow.x - (shoulder.x + fist.x) / 2;
+        float y = elbow.y - (shoulder.y + fist.y) / 2;
+        float z = elbow.z - (shoulder.z + fist.z) / 2;
+        float n = 1 / (on.bx * on.bx + on.by * on.by + on.bz * on.bz);
+        // Of a straight arm there is no telling which side that is, and nor is there of one that has gone far: then out, down and back, as always.
+        float out = 1.5f + 24 * by;
+        float level = 0.8f * by / Math.max(1e-4f, (float) Math.hypot(on.cx, on.cz));
+        grips(l, leftHand, fist.x + on.cx * level, fist.y + by, fist.z + on.cz * level, 1, (on.ax * x + on.ay * y + on.az * z) * n + (leftHand ? out : -out), (on.bx * x + on.by * y + on.bz * z) * n - 0.6f * out,
+                (on.cx * x + on.cy * y + on.cz * z) * n - 0.35f * out);
+    }
+
+    private float grips(Look l, boolean leftHand, float x, float y, float z, float k, float px, float py, float pz) {
         Affine on = at[WAIST];
         float n = 1 / (on.bx * on.bx + on.by * on.by + on.bz * on.bz);
         hand(l, fist, leftHand);
@@ -804,9 +1045,15 @@ final class Actor extends Pose {
         float tx = (on.ax * dx + on.ay * dy + on.az * dz) * n;
         float ty = (on.bx * dx + on.by * dy + on.bz * dz) * n;
         float tz = (on.cx * dx + on.cy * dy + on.cz * dz) * n;
+        // No hand gets into its own shoulder: what goes past there goes past before it.
+        float near = Math.max(0, 9 - length(tx - s * 6.8f * w, ty - 13, tz));
+        tz += near;
+        x += on.cx * near;
+        y += on.cy * near;
+        z += on.cz * near;
         float gap = 0;
         for (int i = 0; i < 3; i++) {
-            limb(on, leftHand ? SHOULDER_L : SHOULDER_R, leftHand ? ELBOW_L : ELBOW_R, s * 6.8f * w, 13, 0, s * 8.6f * w, 4, 0.4f, s * 9.2f * w, -4.4f, 1.6f, tx, ty, tz, s, -0.6f, -0.35f);
+            limb(on, leftHand ? SHOULDER_L : SHOULDER_R, leftHand ? ELBOW_L : ELBOW_R, s * 6.8f * w, 13, 0, s * 8.6f * w, 4, 0.4f, s * 9.2f * w, -4.4f, 1.6f, tx, ty, tz, px, py, pz);
             hand(l, fist, leftHand);
             dx = x - fist.x;
             dy = y - fist.y;
@@ -862,6 +1109,13 @@ final class Actor extends Pose {
             case TALK, WAVE, PRAY, PLAY -> talk(doing, t);
             case SLEEP -> sleeps(look, t);
             default -> work(doing, t);
+        }
+        if (doing.sits() && look.outfit != null && look.outfit.grown(com.example.abyss.item.Kind.SPRING_SHINS) > 0.5f) {
+            // Shins that bend the other way want room behind: out with the feet, on their toes, or their heels would be in the bench.
+            footL[1] += 0.7f;
+            footR[1] += 0.7f;
+            footL[2] += 2;
+            footR[2] += 2;
         }
     }
 
@@ -1342,7 +1596,7 @@ final class Actor extends Pose {
         if (fallen > 0) {
             // Over backwards, down to lie on the ground.
             float aside = Math.abs(sin(fallsTo));
-            body.move(0, 28 - drop - (24 - 3.5f * aside - drop) * fallen, 0).turn(fallsTo).pitch(-fallen * 1.5f).turn(-fallsTo).move(0, drop - 28, 0);
+            body.move(0, 28 - drop - (24 - 3.5f * aside - drop) * fallen, 0).turn(fallsTo).pitch(-fallen * 1.5f).turn(-fallsTo + writhes).move(0, drop - 28, 0);
         }
         boolean askew = hipTurn != 0 || hipRoll != 0 || hipPitch != 0;
         Affine root = at[HIPS].set(body).move(swayX, 28 - drop, swayZ);
@@ -1424,7 +1678,7 @@ final class Actor extends Pose {
         at[Look.PACK].set(waist).move(0, pack, 0);
         at[Look.CALF_L].set(at[KNEE_L]);
         at[Look.CALF_R].set(at[KNEE_R]);
-        for (int j = Look.PACK; j <= Look.CALF_R && sits; j++) {
+        for (int j = squats ? Look.CALF_L : Look.PACK; j <= Look.CALF_R && sits; j++) {
             at[j].hide();
         }
     }

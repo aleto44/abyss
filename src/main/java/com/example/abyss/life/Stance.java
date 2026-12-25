@@ -21,7 +21,17 @@ public final class Stance {
     public float vx;
     public float vy;
     public float vz;
+    /** How far up they hold what they have, so that it isn't in the ground, in blocks. */
+    float lifts;
     public float y;
+    /** How far they are wound in, 0 to 1, and how far over they throw themselves against that, -1 to their left to 1. */
+    public float wound;
+    public float twists;
+    /** How far they have gone over and lie, bound, in whatever holds them, 0 to 1; and how much higher than on the ground, in blocks. */
+    public float laid;
+    public float slung;
+    /** Whether they see themselves so, down along their own body: without a head. */
+    public boolean headless;
     /** How far under the water's surface their feet are, in blocks. */
     public float depth;
     /** They go down in water, whatever they do. */
@@ -49,6 +59,16 @@ public final class Stance {
     public boolean leftly;
     /** How far a bow is drawn that they hold up, 0 to 1; below 0 for none. */
     public float draws = -1;
+    /** How they hold The Last Word at something, or null. */
+    public Brace brace;
+    /** What their whole body does while they use something, over and above the arm; or null. */
+    public Effort effort;
+    /** How The Backbone they hold winds itself about; null if they hold none, or it isn't a whip. */
+    public Coils coils;
+    /** What is tied to the arrow on it, or null. */
+    public Kind ties;
+    /** What of what has grown into them moves by itself, and how; or null. */
+    public Extras.Doing extras;
     /** What is wrong with them as blows left it, or null. */
     public Flesh flesh;
     /** What a blow just did: which part it threw, how hard, which way (to their left, and ahead), and how many seconds ago. */
@@ -93,6 +113,8 @@ public final class Stance {
     public float shiver;
     /** How far a hand of theirs lies on a part of them that is being mended, 0 to 1, and which part. */
     public float tends;
+    /** The way the line goes that they hang on by their left hand, in the world, one long; or null. */
+    public float[] hauls;
     public com.example.abyss.item.Injuries.Part tended;
     /** How they move, as nobody else does. */
     Gait.Style style = Gait.Style.PLAIN;
@@ -114,6 +136,11 @@ public final class Stance {
             spot[1] = (float) (g[1] - y);
             spot[2] = (float) (g[2] - z);
         }
+    }
+
+    /** Which way their body is turned, radians: not where they look, if something has them round. */
+    float turned() {
+        return effort == null ? yaw : yaw + effort.spun();
     }
 
     /** They were out of sight: how they held themselves until then is of no matter any more. */

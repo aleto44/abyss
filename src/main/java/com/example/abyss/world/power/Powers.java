@@ -3,6 +3,7 @@ package com.example.abyss.world.power;
 import com.example.abyss.entity.BlockRaycast;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
+import com.example.abyss.world.edit.Foresight;
 import com.example.abyss.world.edit.Habit;
 import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.SaveFile;
@@ -95,6 +96,7 @@ public final class Powers {
         this.regrowth = regrowth;
         this.occupied = occupied;
         this.changed = changed;
+        slice = new Slice(world, this);
         debris = new Debris(world, air, this::settle, (what, type, x, y, z, big) -> crash.heard(what, type, x, y, z, big));
     }
 
@@ -113,14 +115,71 @@ public final class Powers {
         regrowth.keepOff(where);
     }
 
+    /** What growth will have made of the place round a block some days from now. The world is only looked at. */
+    public Foresight foresee(int x, int y, int z, int reach) {
+        return regrowth.foresee(x, y, z, reach);
+    }
+
     /** Lets rubble that leaves the loaded world go on falling. */
     public void setFar(FarBlocks far) {
         debris.setFar(far);
     }
 
-    /** The rubble in the air, for the save. */
+    /** The rubble in the air, for the save; what comes down in one piece is as good as rubble by the time it is read. */
     public List<SaveFile.Falling> falling() {
+        for (Fell f : fell) {
+            f.crumbles(debris, 200);
+        }
+        fell.clear();
         return debris.falling();
+    }
+
+    private final List<Fell> fell = new ArrayList<>();
+    private final Slice slice;
+
+    /** What cuts right through things. */
+    public Slice slice() {
+        return slice;
+    }
+
+    /** What was cut loose and comes down in one piece. Read only. */
+    public List<Fell> fell() {
+        return fell;
+    }
+
+    /** A piece came loose. */
+    Fell loose(Fell f) {
+        fell.add(f);
+        VoxelType of = f.blocks.getFirst().whole();
+        crash.heard(Crash.What.TEARS, of == null ? VoxelType.BARK : of, f.x, f.y, f.z, (float) Math.min(1, 0.25 + f.blocks.size() / 400.0));
+        return f;
+    }
+
+    /** One has met the ground. */
+    void comesDown(VoxelType type, double x, double y, double z, float big) {
+        crash.heard(Crash.What.SET_DOWN, type, x, y, z, big);
+        crash.heard(Crash.What.LANDS, type, x, y, z, big);
+    }
+
+    /** Whether somebody or something is in the way of a block there. */
+    boolean taken(int x, int y, int z) {
+        return occupied.at(x, y, z);
+    }
+
+    /** How fast the fastest of what comes down, rubble or a tree, meets a body right now, in blocks per second; 0 if nothing does. */
+    public float strikes(com.example.abyss.entity.Body b) {
+        return Math.max(debris.strikes(b), strikes(b.x, b.y, b.z, b.height));
+    }
+
+    /** The same for somebody so tall, of what comes down in one piece. */
+    public float strikes(double x, double y, double z, double tall) {
+        double most = 0;
+        for (Fell f : fell) {
+            for (double up = 0.2; up < tall; up += 0.45) {
+                most = Math.max(most, f.strikes(x, y + up, z));
+            }
+        }
+        return (float) most;
     }
 
     /** Puts rubble from a save back in the air. */
@@ -185,6 +244,18 @@ public final class Powers {
         return true;
     }
 
+    /** How fast time goes by for something somewhere, 1 as ever: some things slow it. */
+    public interface Paced {
+        float at(Object who, double x, double y, double z, double fast);
+    }
+
+    private Paced paced = (who, x, y, z, fast) -> 1;
+
+    public void paces(Paced by) {
+        paced = by;
+        debris.paced = by;
+    }
+
     /** Moves what is in the air and what is still happening on by one tick. */
     public void tick(float dt) {
         clock += dt;
@@ -202,6 +273,7 @@ public final class Powers {
                 default -> throw new IllegalStateException(l.power + " happens at once");
             }
         }
+        fell.removeIf(f -> !f.tick(dt * paced.at(f, f.x, f.y, f.z, 0), this, debris));
         debris.tick(dt);
     }
 
@@ -396,7 +468,13 @@ public final class Powers {
             return false;
         }
         broken.at(world.getBlock(x, y, z), x, y, z);
-        debris.openness(openAt(x, y, z));
+        float open = openAt(x, y, z); // nothing where it was; what flies off it flies out of a side that is free
+        for (int d = 0; d < 3; d++) {
+            for (int s = -1; s <= 1; s += 2) {
+                open = Math.max(open, openAt(x + (d == 0 ? s : 0), y + (d == 1 ? s : 0), z + (d == 2 ? s : 0)));
+            }
+        }
+        debris.openness(open);
         breakAt(x, y, z, 8);
         return true;
     }
@@ -408,6 +486,20 @@ public final class Powers {
             long k = c.at.get(i);
             debris.piece(VoxelType.byId(c.what.get(i) & 0xFF), (com.example.abyss.build.Cubes.x(k) + 0.5) / 4, (com.example.abyss.build.Cubes.y(k) + 0.5) / 4,
                     (com.example.abyss.build.Cubes.z(k) + 0.5) / 4, spread() * 0.12f, 0.6f * random.nextFloat(), spread() * 0.12f);
+        }
+    }
+
+    /** Loose pieces of something come down round a place. */
+    public void rubble(double x, double y, double z, VoxelType type, int many, double within) {
+        for (int i = 0; i < many; i++) {
+            debris.piece(type, x + spread() * within, y + spread() * within, z + spread() * within, spread() * 0.8f, 0.8f * random.nextFloat(), spread() * 0.8f);
+        }
+    }
+
+    /** Dust and chips fly from a place where something struck. */
+    public void dusts(double x, double y, double z, VoxelType type, int many, float fast) {
+        for (int i = 0; i < many; i++) {
+            debris.add(i % 3 == 0 ? Debris.Kind.CHIP : Debris.Kind.DUST, type, x, y, z, spread() * fast, fast * 0.7f * random.nextFloat(), spread() * fast);
         }
     }
 

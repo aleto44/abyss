@@ -53,6 +53,12 @@ public final class Things {
             return Math.max(x1 - x0, Math.max(y1 - y0, z1 - z0)) * Look.UNIT * 0.5f;
         }
 
+        /** How high the lowest corner of the box it fills is, where it is held like that. */
+        float lowest(Affine a) {
+            float[] p = figure.pivot(0);
+            return a.y + Math.min(a.ay * (x0 - p[0]), a.ay * (x1 - p[0])) + Math.min(a.by * (y0 - p[1]), a.by * (y1 - p[1])) + Math.min(a.cy * (z0 - p[2]), a.cy * (z1 - p[2]));
+        }
+
         /** Lays it down with the middle of its underside at a place from the camera. */
         public Affine lie(Affine a, float x, float y, float z, float yaw, float scale) {
             a.stand(x, y, z, yaw, Look.UNIT * scale);
@@ -146,11 +152,19 @@ public final class Things {
     /** A stone picked up from the ground to be thrown: there is always one, and nobody carries it about. */
     public static final com.example.abyss.item.Item PEBBLE = new com.example.abyss.item.Item(Kind.STONE);
     private static Thing pebble;
+    private static Thing uncorked;
 
     /** How that very thing looks. */
     public static synchronized Thing of(com.example.abyss.item.Item i) {
         if (i != PEBBLE) {
-            return of(i.kind());
+            if (i.kind() == Kind.BOTTLED_NOON && i.marks() == 1) {
+                if (uncorked == null) {
+                    uncorked = noon(new Sculpt(), true);
+                }
+                return uncorked;
+            }
+            Thing own = i.kind().keeps() || i.marks() != 0 ? Relics.of(i) : null;
+            return own == null ? of(i.kind()) : own;
         }
         if (pebble == null) {
             Sculpt s = new Sculpt();
@@ -161,6 +175,32 @@ public final class Things {
         }
         return pebble;
     }
+
+    /** The two halves of something that was cut through in the middle, across its longest side. */
+    public static Thing[] halves(com.example.abyss.item.Item i) {
+        Thing whole = of(i);
+        boolean up = whole.y1 - whole.y0 > whole.z1 - whole.z0;
+        float m = up ? (whole.y0 + whole.y1) / 2 : (whole.z0 + whole.z1) / 2;
+        Thing[] two = new Thing[2];
+        for (int k = 0; k < 2; k++) {
+            // The other half is cut away.
+            float x0 = whole.x0 - 2;
+            float x1 = whole.x1 + 2;
+            CUTS.set(up ? box(x0, k == 0 ? whole.y0 - 2 : m, whole.z0 - 2, x1, k == 0 ? m : whole.y1 + 2, whole.z1 + 2)
+                    : box(x0, whole.y0 - 2, k == 0 ? whole.z0 - 2 : m, x1, whole.y1 + 2, k == 0 ? m : whole.z1 + 2));
+            try {
+                two[k] = make(i.kind());
+            } catch (RuntimeException e) {
+                two[k] = whole; // it has a shape of its own that isn't cut
+            } finally {
+                CUTS.remove();
+            }
+        }
+        return two;
+    }
+
+    /** What is cut off whatever is shaped just now, on this thread. */
+    private static final ThreadLocal<Form> CUTS = new ThreadLocal<>();
 
     public static Thing of(Kind k) {
         Thing t = MADE.get(k.ordinal());
@@ -293,15 +333,7 @@ public final class Things {
                 s.put(disc(0, 0, 3.2f, 10, 11), Look.ROPE);
                 yield done(s, Grip.PALM, false);
             }
-            case BOTTLED_NOON -> {
-                s.joint(0, 0, 0);
-                s.put(egg(0, 4.4f, 0, 3.7f, 4.2f, 3.7f), (x, y, z) -> hash((int) Math.floor(x * 1.4f), (int) Math.floor(y * 1.4f), (int) Math.floor(z * 1.4f)) < 0.09f ? glow(0xffe9a8, 0.6f) : noise(x * 0.6f, y * 0.6f, z * 0.6f) > 0.55f ? glow(0x9a6a1e, 0.34f) : glow(0x6e4310, 0.26f));
-                s.paint(field(-5, 0, -5, 5, 11, 5, (x, y, z) -> Math.floorMod((int) Math.floor(y * 0.5f + Math.atan2(z, x) * 0.95f), 4) == 0), GLASS);
-                s.put(disc(0, 0, 1.4f, 8, 11), GLASS);
-                s.put(disc(0, 0, 1.7f, 10.6f, 12.6f), 0x8a6a44);
-                s.put(disc(0, 0, 1.9f, 9.2f, 10), Look.BRASS);
-                yield done(s, Grip.PALM, false);
-            }
+            case BOTTLED_NOON -> noon(s, false);
             case DARK_LANTERN -> {
                 s.joint(0, 12.6f, 0);
                 lantern(s, VOID, 0x2b2a33, true);
@@ -606,24 +638,6 @@ public final class Things {
                 s.put(rod(-4, 1.2f, 0, 5, 1.1f, -3.4f, 1.05f, 0.75f), (x, y, z) -> x > 3 ? 0x3a62a8 : x > 0.6f && noise(x, y, z) > 0.5f ? 0x8aa4d0 : Look.CREAM);
                 yield done(s, Grip.PALM, false);
             }
-            case SWALLOWED_THUNDER -> {
-                s.joint(0, 0, 0);
-                s.put(egg(0, 4.4f, 0, 4.4f, 4.5f, 4.4f).where((x, y, z) -> y > 0), (x, y, z) -> {
-                    float a = (float) Math.atan2(z, x);
-                    float zig = Math.abs(noise(a * 2.3f + 9, y * 0.55f, 3) - 0.5f);
-                    return zig < 0.035f ? glow(0xcfe6ff, 1) : zig < 0.075f ? glow(0x7fa8e8, 0.6f) : noise(x * 0.5f, y * 0.5f, z * 0.5f) > 0.55f ? 0x5b4a48 : 0x4a3c3d;
-                });
-                s.put(disc(0, 0, 2.9f, 8, 9.4f), 0x6b5140);
-                s.put(disc(0, 0, 3.5f, 9.2f, 10.2f), Look.LEATHER2);
-                s.put(disc(0, 0, 3.3f, 8.4f, 9), Look.ROPE);
-                for (int i = 0; i < 6; i++) {
-                    double a = i * Math.PI / 3;
-                    float c = (float) Math.cos(a);
-                    float n = (float) Math.sin(a);
-                    s.put(rod(c * 3.2f, 8.4f, n * 3.2f, c * 4.6f, 4.8f, n * 4.6f, 0.32f), Look.ROPE);
-                }
-                yield done(s, Grip.PALM, false);
-            }
             case MENDING_THREAD -> {
                 // A wooden spool wound full, the end of it trailing off to a needle.
                 s.joint(0, 0, 0);
@@ -683,6 +697,45 @@ public final class Things {
                         (x, y, z) -> Math.abs(x) < 0.4f ? 0xd8c8a8 : noise(x * 0.7f, y * 0.35f, 2) > 0.5f ? 0x6d5a48 : 0x40352c);
                 yield done(s, Grip.HAFT, true);
             }
+            case KNUCKLE -> {
+                // One bone with a head on it like a cobble, and what it hung on.
+                s.joint(0, 0, 0);
+                s.put(rod(0, 2.6f, -4.4f, 0, 2.4f, 1, 1.5f, 1.9f), 0xcfc3ae);
+                s.put(egg(0, 3, 3.4f, 3.4f, 3, 3), (x, y, z) -> z > 4.6f || noise(x * 0.7f, y * 0.7f, z * 0.7f) > 0.6f ? 0x8f8a80 : 0xb9b0a0);
+                s.put(rod(0, 2.4f, -5.6f, 0.6f, 1.6f, -7, 1.3f, 0.5f), 0x7a4a44);
+                yield done(s, Grip.PALM, false);
+            }
+            case KNUCKLE_PICK -> {
+                s.joint(0, 6, 0);
+                s.put(rod(0, 0, 0, 0, 23, 0, 0.8f), Look.WOOD);
+                s.put(rod(0, 22.6f, 0, 0, 20.4f, -7, 1.3f, 0.5f), Look.IRON);
+                s.put(rod(0, 22.8f, 0, 0, 22, 4, 1.4f, 1.5f), 0xcfc3ae);
+                s.put(egg(0, 21.4f, 6.4f, 2.4f, 2.6f, 2.8f), (x, y, z) -> z > 7.6f || noise(x * 0.7f, y * 0.7f, z * 0.7f) > 0.6f ? 0x8f8a80 : 0xb9b0a0);
+                for (int i = 0; i < 4; i++) {
+                    s.put(rod(-1.5f, 21.4f + i * 0.9f, 1 - i * 0.4f, 1.5f, 21.7f + i * 0.9f, 1 - i * 0.4f, 0.5f), Look.ROPE);
+                }
+                yield done(s, Grip.HAFT, true);
+            }
+            case SHED_GLASS -> {
+                s.joint(0, 0, 0);
+                s.put(egg(0, 0.6f, 0, 6, 5, 5).shell(0.8f).where((x, y, z) -> y > 0 && !(x > 2 && z > 1)), (x, y, z) -> noise(x * 0.6f, y * 0.6f, z * 0.6f) > 0.62f ? 0x9fc7d8 : noise(x * 0.4f, y * 0.4f, 7) > 0.5f ? 0x3a3346 : 0x2b2633);
+                for (int i = 0; i < 9; i++) {
+                    double a = i * 2.4;
+                    float r = 1 + (i % 4);
+                    float x = (float) Math.cos(a) * r;
+                    float z = (float) Math.sin(a) * r;
+                    s.put(rod(x, 3.6f, z, x * 1.7f, 6.4f + hash(i, 2, 5) * 3, z * 1.7f, 1.1f, 0.4f), i % 3 == 0 ? 0x4a4258 : 0x2b2633);
+                }
+                yield done(s, Grip.PALM, false);
+            }
+            case GLASS_BLADE -> {
+                s.joint(0, 1, 0);
+                s.put(rod(0, 1, -3, 0, 1, 2.4f, 0.95f), 0x8f7a5e);
+                s.put(box(-1, 0.2f, 0, 1, 1.8f, 0.8f), 0x6a5842);
+                s.put(field(-0.4f, -1, 2, 0.4f, 4, 15, (x, y, z) -> y > -0.2f + 0.06f * (z - 8) * (z - 8) * 0.12f && y < 2.6f - Math.max(0, z - 9) * 0.34f + (Math.floorMod((int) Math.floor(z * 1.5f), 5) == 0 ? -0.6f : 0)),
+                        (x, y, z) -> y < 0.6f ? 0x9fc7d8 : noise(z * 0.5f, y, 3) > 0.55f ? 0x3a3346 : 0x2b2633);
+                yield done(s, Grip.HAFT, false);
+            }
             case PALE_SKIN -> {
                 s.joint(0, 0, 0);
                 s.put(box(-4, 0, -3, 4, 1.2f, 3), (x, y, z) -> noise(x * 0.4f, y, z * 0.4f) > 0.56f ? 0xb9a9a4 : 0xd9cdc6);
@@ -701,7 +754,13 @@ public final class Things {
                 Clothes.folded(s, k);
                 yield done(s, k == Kind.CREST ? Grip.PALM : Grip.ARMS, false);
             }
-            default -> throw new IllegalStateException("no shape for " + k);
+            default -> {
+                Relics.Held own = Relics.shape(s, k);
+                if (own == null) {
+                    throw new IllegalStateException("no shape for " + k);
+                }
+                yield done(s, own.grip(), own.upright());
+            }
         };
     }
 
@@ -755,7 +814,25 @@ public final class Things {
         s.put(rod(-2.2f, 1.4f, 1.6f, -4.2f, 0.5f, 3, 0.42f), THREAD2);
     }
 
+    /** Bottled Noon, with its cork in it or not. */
+    private static Thing noon(Sculpt s, boolean open) {
+        s.joint(0, 0, 0);
+        s.put(egg(0, 4.4f, 0, 3.7f, 4.2f, 3.7f), (x, y, z) -> hash((int) Math.floor(x * 1.4f), (int) Math.floor(y * 1.4f), (int) Math.floor(z * 1.4f)) < 0.09f ? glow(0xffe9a8, 0.6f) : noise(x * 0.6f, y * 0.6f, z * 0.6f) > 0.55f ? glow(0x9a6a1e, 0.34f) : glow(0x6e4310, 0.26f));
+        s.paint(field(-5, 0, -5, 5, 11, 5, (x, y, z) -> Math.floorMod((int) Math.floor(y * 0.5f + Math.atan2(z, x) * 0.95f), 4) == 0), GLASS);
+        s.put(disc(0, 0, 1.4f, 8, 11), GLASS);
+        if (!open) {
+            s.put(disc(0, 0, 1.7f, 10.6f, 12.6f), 0x8a6a44);
+        }
+        s.put(disc(0, 0, 1.9f, 9.2f, 10), Look.BRASS);
+        return done(s, Grip.PALM, false);
+    }
+
     private static Thing done(Sculpt s, Grip g, boolean upright) {
+        if (CUTS.get() != null) {
+            for (int j = 0; j < s.joints(); j++) {
+                s.on(j).cut(CUTS.get());
+            }
+        }
         Figure f = s.finish(Look.CUBE);
         Figure.Mesh m = f.mesh(0);
         int[] v = m.vertices();

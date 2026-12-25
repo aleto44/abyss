@@ -8,8 +8,7 @@ updated in the same change as the code.
 
 - **Never add a `Co-Authored-By:` trailer** or any Claude/AI attribution line ("Generated with Claude Code") to
   commits, tags or PR descriptions. Commits are Alex's alone.
-- Work happens on `main` in two clones: the Windows desktop (`IdeaProjects\abyss`) and the laptop server
-  (`/srv/dev/abyss`). Pull before starting, and check for new commits before pushing. Pushing deploys nothing.
+- Work happens on `main`, on the Windows desktop only (`IdeaProjects\abyss`). Pull before starting, and check for new commits before pushing. Pushing deploys nothing.
 - Commit or push only when Alex asks.
 
 ## Working on something big
@@ -37,24 +36,23 @@ There are two ways, and Alex's message says which. If it doesn't, work step by s
 
 ## Checking a change
 
-Which checks are possible depends on the machine:
-
-| Check | Desktop (Windows, real GPU) | Laptop server (Ubuntu, no monitor) |
-|---|---|---|
-| `./gradlew test --tests '*NameTest'` (only the tests named, slow ones included) | yes, ~3 s plus the tests | yes |
-| `./gradlew test` (every test not tagged `slow`) | yes, ~30 s | yes |
-| `./gradlew test -Pall` (every test) | yes, about four minutes | yes, slower |
-| `./gradlew tour` (everywhere once, in a hidden window: fails if anything breaks) | yes, 3–4 min | `xvfb-run -a ./gradlew tour`, slow |
-| `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | yes | yes, compare runs on the same machine only |
-| `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | yes, ~13 s, a crop ~2 s | yes |
-| `./gradlew distantViews [-Ponly=word,...]` (the same places drawn in blocks and in distant terrain, side by side, differences boxed) | yes, ~5–15 s a place | `xvfb-run -a ./gradlew distantViews`, slow |
-| `./gradlew distant [-Pseed=N -Ponly=word]` (what near blocks show that distant terrain doesn't, or shows thicker or thinner, at spots in every layer; `DistantTerrainTest` runs it too, on seed 42; CPU only) | yes, ~45 s | yes |
-| `./gradlew sites [-Pseeds=42,7 \| -Pcount=N] [-Ponly=water]` (maps of where the town, port, road and ropeway go on each seed, with their streets and building plots, and of its lakes and streams, and how the numbers vary; CPU only) | yes, ~4 s a seed | yes |
-| `./gradlew captureViews [-Pbaseline=DIR] [-Ponly=word,...]` (pictures of fixed views; two views per lower layer, named after it; `town-`, `port-`, `building-`, `legs-` and `inside-` for the town, `path-` and `ropeway-` for the way to the port, `lift-` for the stations on the lip, `lake-` and `waterfall-` for the water, `life-` for people, ships and animals; `find-` and `hands-` for artifacts and what a player holds, `cold-` and `mend-` for being cold and getting well, `behind-` for the third-person camera, `meet-` for scenes with the town's people; `wild-` for the creatures below) | yes, 2–25 s a view, 527 of them | `xvfb-run -a ./gradlew captureViews`, software rendering, ~40 min for all of them |
-| `./gradlew recordClip -Pclip=raft-walk\|raft-ride\|powers\|floating-rubble\|falling-rubble\|eruption\|station-ride\|ship-comes\|square\|third-person\|move-walk\|move-jump\|move-climb\|move-fly\|move-land\|move-swim\|move-roll\|sword-ways\|sword-eyes\|sword-arm\|sword-leg\|sword-death\|sword-fight\|sword-cat\|sword-clash\|sword-plate\|sword-dead\|sword-axe\|fight-WEAPON\|fight-WEAPON-eyes\|fight-plate\|fight-bones\|fight-shell\|fight-guards\|fight-parry\|fight-bites\|fight-brace\|fight-shove\|fight-throws\|fight-stone\|fight-arrows\|fight-archer\|fight-one-arm\|fight-armor\|fight-armor-eyes\|fight-armor-hammer\|fight-armor-arrows\|fight-armor-teeth\|fight-armor-quilt\|fight-armor-hide\|quilt-water\|fight-ledge\|fight-lamp\|fight-gang\|fight-gives-up\|fight-delver\|iron-roll\|iron-water\|wild-goats\|wild-terns\|wild-snuffer\|wild-pack\|wild-ox\|wild-cat\|wild-stump\|wild-follower\|wild-fight\|night-torch\|night-town\|nightfall\|sound-powder\|sound-farm\|sound-things\|sound-trade\|cold-run\|cold-run-eyes\|mending\|mending-eyes` (a scripted clip of play filmed at 30 fps, with its sound, to `build/clips/NAME.mp4`; needs ffmpeg) | yes, ~3 min a clip (`station-ride` 8) | `xvfb-run -a ./gradlew recordClip`, very slow |
-| `./gradlew swaps [-Pfades=off] [-Ponly=word,...]` (pop-in from level-of-detail swaps along fixed paths: share of the picture changed per frame, worst frames as pictures) | yes, ~1.5 min | `xvfb-run -a ./gradlew swaps`, slow |
-| `./gradlew run --args=--flythrough[=town\|foot\|fly\|layers\|places\|play\|all\|SCENE,...]` (frame times, those over 7 ms counted, and what they go on: down the abyss, or in the scenes named in [`checking.md`](docs/engine/checking.md#frame-times-the-flythrough)) | yes | no: numbers would be meaningless |
-| Playing it | yes | no |
+| Check | How long it takes |
+|---|---|
+| `./gradlew test --tests '*NameTest'` (only the tests named, slow ones included) | ~3 s plus the tests |
+| `./gradlew test` (every test not tagged `slow`) | ~30 s |
+| `./gradlew test -Pall` (every test) | about four minutes |
+| `./gradlew tour` (everywhere once, in a hidden window: fails if anything breaks) | 3–4 min |
+| `./gradlew bench [-Players=a,b]` (generation, meshing, streaming at one spot per layer; CPU only) | compare runs from the same machine only |
+| `./gradlew slice [-Paxis=x\|z\|y -Pat=N ...]` (terrain slices with block colours, per-layer report, diff against the last run; CPU only) | ~13 s, a crop ~2 s |
+| `./gradlew distantViews [-Ponly=word,...]` (the same places drawn in blocks and in distant terrain, side by side, differences boxed) | ~5–15 s a place |
+| `./gradlew distant [-Pseed=N -Ponly=word]` (what near blocks show that distant terrain doesn't, or shows thicker or thinner, at spots in every layer; `DistantTerrainTest` runs it too, on seed 42; CPU only) | ~45 s |
+| `./gradlew sites [-Pseeds=42,7 \| -Pcount=N] [-Ponly=water]` (maps of where the town, port, road and ropeway go on each seed, with their streets and building plots, and of its lakes and streams, and how the numbers vary; CPU only) | ~4 s a seed |
+| `./gradlew captureViews [-Pbaseline=DIR] [-Ponly=word,...]` (pictures of fixed views; two views per lower layer, named after it; `town-`, `port-`, `building-`, `legs-` and `inside-` for the town, `path-` and `ropeway-` for the way to the port, `lift-` for the stations on the lip, `lake-` and `waterfall-` for the water, `life-` for people, ships and animals; `find-` and `hands-` for artifacts and what a player holds, `cold-` and `mend-` for being cold and getting well, `behind-` for the third-person camera, `meet-` for scenes with the town's people; `wild-` for the creatures below, all the way down; `use-`, `handy-`, `glass-`, `shade-` and `map-` for artifacts at work, `grown-` and `pair-` for augments, `hut-` and `puddle-` for the doors that lead elsewhere) | 2–25 s a view, 878 of them |
+| `./gradlew models -Ponly=THIN_EDGE,+STING=0.5@SWORD` (things, and a delver with what has grown into them, drawn from a few sides to `build/models`; CPU only) | ~5 s |
+| `./gradlew recordClip -Pclip=raft-walk\|raft-ride\|powers\|floating-rubble\|falling-rubble\|eruption\|station-ride\|ship-comes\|square\|third-person\|move-walk\|move-jump\|move-climb\|move-fly\|move-land\|move-swim\|move-roll\|sword-ways\|sword-eyes\|sword-arm\|sword-leg\|sword-death\|sword-fight\|sword-cat\|sword-clash\|sword-plate\|sword-dead\|sword-axe\|art-SCENE\|art-SCENE-eyes\|art-SCENE-behind\|art-SCENE-low\|art-SCENE-jump\|fight-WEAPON\|fight-WEAPON-eyes\|fight-plate\|fight-bones\|fight-shell\|fight-guards\|fight-parry\|fight-bites\|fight-brace\|fight-shove\|fight-throws\|fight-stone\|fight-arrows\|fight-archer\|fight-one-arm\|fight-armor\|fight-armor-eyes\|fight-armor-hammer\|fight-armor-arrows\|fight-armor-teeth\|fight-armor-quilt\|fight-armor-hide\|quilt-water\|fight-ledge\|fight-lamp\|fight-gang\|fight-gives-up\|fight-delver\|iron-roll\|iron-water\|wild-goats\|wild-terns\|wild-snuffer\|wild-pack\|wild-ox\|wild-cat\|wild-stump\|wild-follower\|wild-fight\|deep-NAME\|night-torch\|night-town\|nightfall\|sound-powder\|sound-farm\|sound-things\|sound-trade\|cold-run\|cold-run-eyes\|mending\|mending-eyes\|hut-through\|hut-through-behind\|puddle-through` (`deep-NAME`: the creatures below the forest, names in [`checking.md`](docs/engine/checking.md#clips-of-play-recordclip); a scripted clip of play filmed at 30 fps, with its sound, to `build/clips/NAME.mp4`; needs ffmpeg) | ~3 min a clip (`station-ride` 8) |
+| `./gradlew swaps [-Pfades=off] [-Ponly=word,...]` (pop-in from level-of-detail swaps along fixed paths: share of the picture changed per frame, worst frames as pictures) | ~1.5 min |
+| `./gradlew run --args=--flythrough[=town\|foot\|fly\|layers\|places\|play\|all\|SCENE,...]` (frame times, those over 7 ms counted, and what they go on: down the abyss, or in the scenes named in [`checking.md`](docs/engine/checking.md#frame-times-the-flythrough)) | – |
+| Playing it | – |
 
 - **Run only the tests a change can break**, not the whole suite after each edit. Name them with `--tests`, from the table in
   [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run). A changed number or message needs its own
@@ -67,7 +65,7 @@ Which checks are possible depends on the machine:
     [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run).
 - A rendering change: capture a baseline from the commit before it (copy `build/captures` somewhere outside
   `build/`), then run `captureViews -Pbaseline=that-folder` after. Look at the pictures, not just the verdict.
-  A baseline from either machine works on the other. Details: [`docs/engine/checking.md`](docs/engine/checking.md).
+  Details: [`docs/engine/checking.md`](docs/engine/checking.md).
 - A world generation change: run `slice` (and a zoomed crop of the area touched) before and after; the second run's
   `-diff.png` and report show what moved. Use `captureViews` for how it looks in the game, at milestones.
   Options: [`docs/engine/checking.md`](docs/engine/checking.md#terrain-slices-slice).
@@ -77,5 +75,4 @@ Which checks are possible depends on the machine:
   [`docs/engine/checking.md`](docs/engine/checking.md#near-against-distant-distant).
 - A new creature or a new weapon: follow [`docs/engine/adding.md`](docs/engine/adding.md), and run `--tests '*WeaponTest' --tests '*ContactTest' --tests '*WeaponInteractionTest'`. They name what is missing.
 - Performance claims need the flythrough on the desktop; record results in
-  [`docs/engine/performance.md`](docs/engine/performance.md). On the server, say that it wasn't measured.
-- On the server, Gradle plus the game use 2–4 GB of RAM next to the live services; don't run two at once.
+  [`docs/engine/performance.md`](docs/engine/performance.md).

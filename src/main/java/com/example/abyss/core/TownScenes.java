@@ -145,6 +145,7 @@ final class TownScenes implements Scenes {
     @Override
     public View play(View v) {
         play.close();
+        play.own.shed();
         play.own.hand = null;
         play.own.injuries.clear();
         play.alive();

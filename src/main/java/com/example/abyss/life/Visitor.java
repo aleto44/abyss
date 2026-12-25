@@ -31,6 +31,15 @@ public interface Visitor {
     /** Whether they can't be seen, or not heard. */
     boolean hidden();
 
+    /** Where something stands that whoever is after them takes for them, or null: their feet. */
+    default double[] stead() {
+        return null;
+    }
+
+    /** Somebody has struck at that, or had it in their hands: now they know. */
+    default void unmasked(Person by) {
+    }
+
     boolean quiet();
 
     /** How light it is where they are, 0 to 1 ({@link Senses#lit}): what they are seen by. */
@@ -60,6 +69,11 @@ public interface Visitor {
     default void stopped(double x, double y, double z, boolean heavy, Person by) {
     }
 
+    /** Somebody's weapon that nothing stops goes through theirs, there. Whether that is in two: else it stops the blow after all. */
+    default boolean parted(double x, double y, double z, Person by) {
+        return false;
+    }
+
     /** Whether they hold up what is in their hand, to stop blows with. */
     default boolean wards() {
         return false;
@@ -75,6 +89,16 @@ public interface Visitor {
 
     /** Whether a blow of theirs is on its way: whoever sees it coming may hold something up. */
     default boolean strikes() {
+        return false;
+    }
+
+    /** How far along its way something that comes down on them meets what they hold over their head; below 0 if it doesn't. */
+    default double lid(double x, double y, double z, double dx, double dy, double dz, double far) {
+        return -1;
+    }
+
+    /** Whether whoever looks at them sees one of their own: a guard another guard. */
+    default boolean disguised() {
         return false;
     }
 
