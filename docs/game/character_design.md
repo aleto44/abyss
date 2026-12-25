@@ -77,7 +77,7 @@ everything showing. Both should look good: the first is a big, quiet shape nobod
 - **The town judges by what it sees** (proposed), so covering up is also a way not to be feared.
 
 Alex's references are the veteran delvers of Made in Abyss: very different outlines side by side, each known by its shape alone. Ours are
-our own designs. Drawn under "Worn over the augments" in the mockups, each both ways, and the builder at the top can dress any body.
+our own designs. Drawn under "Worn over the augments" in the mockups, each both ways, and the builder at the top can dress the delver (over augments: "Try them on" in the [artifact workshop](mockups/artifacts.html)).
 
 ## The helmet
 
@@ -89,8 +89,38 @@ one sits and has it put on ([`first_minutes.md`](first_minutes.md)), and never o
 ## Synergies
 
 When two augments in one body have both grown far enough, they grow into each other where they meet: a surface changes, a part is added, something glows.
-**It is for the eye only** (decided 2026-12-24). A pair does nothing its two augments don't do alone, the game never says a word about it, and the knowledge
-book has no entry for one. Four are drawn ([below](#the-first-augments)), from the time both are grown in by a third (`life/Delver`).
+**It is for the eye only** (decided 2026-12-24), with two exceptions [below](#synergies). A pair does nothing its two augments don't do alone, the game never says a word about it, and the knowledge
+book has no entry for one. Four are built ([below](#the-first-augments)), from the time both are grown in by a third (`life/Delver`).
+
+Alex asked for more on 2026-12-24. 21 are drawn, moving, at the top of the [artifact workshop](mockups/artifacts.html), and he kept 20 of them the same day, some with changes, which the table has. Drifting Isles he didn't like: it is drawn anew as Loose Stone. None is built. Every augment is in at least one.
+
+- **Two may do something:** the Back-seat Driver's passenger holds one thing more, and the Lodger stops the whistling.
+- **No pair may look as if it could do more than it does:** no extra arms on the Weaver, nothing like wings on the Jellyfish.
+- **None may get in the way,** or be too big.
+
+| Kept, not built | From | What it looks like |
+|---|---|---|
+| Thunderhead | Small Weather + Storm Vein | The cloud round your shoulders goes dark and towers up behind your head. The more you have charged up, the more lightning there is in it: a flicker now and then, or bolts all the way down your arms. |
+| Cooling Crust | Ember Heart + Boulder | The stone cools to black basalt and splits, and lava shows in every crack. It drips from your fingers and goes hard before it lands. |
+| Bone Organ | Hollow Chest + Bell Throat | The hole in your chest gets a rim of bone, and a few short pipes grow behind your shoulders. The breath doesn't whistle through you any more: it plays a low chord, and your call comes out of all of them at once. |
+| Weaver | Spare Hands + Spinneret | Your spare hands turn dark and hairy, like a spider's legs. When they have nothing to hold, they wind thread between them, and there is web in the crook of each arm. |
+| Moth | Feelers + Glider Membrane | The skin of your wings turns to brown scales and grows eyes. The hem gets a fringe of fur, and dust falls from it when you move. |
+| Stag | Ram Brow + Heartwood | The horns turn to wood and put out a few short branches. Moss hangs from them, and in the light they come into leaf. |
+| Briar | Quills + Heartwood | The quills turn to thorny canes. They bud, then flower, and you are a rose hedge with somebody in it. |
+| Saint Elmo's Fire | Quills + Storm Vein | The quills end in small blue flames that burn nothing. A few while you are calm, one on every quill when you are fully charged. |
+| Lodger | Passenger + Hollow Chest | Somebody else moves into the hole in your chest. A small hooded face looks out, with its hands on the edge. It fills the hole, so the wind doesn't whistle through it any more. |
+| Back-seat Driver | Passenger + Spare Hands | Your passenger grows small arms of its own. One has you by the helmet and steers. The other can hold anything you give it: one more hand slot. |
+| Aquarium | Tidal Blood + Brine Gills | The sea in you clears. Weed and coral grow in it, and small fish swim round inside your arm, and sometimes round the outside. |
+| Tide Rock | Boulder + Limpet Grip | You look like something the sea has just left. There are barnacles and mussels in every hollow, weed on your arms and a starfish on your coat. |
+| Loose Stone (drawn anew, open) | Boulder + Floater Sacs | The stone lets go of you. Every slab hangs a hand's width off your body and follows a moment late when you move. Crumbs drift up out of the cracks. |
+| Billy Goat | Spring Shins + Ram Brow | The coat stops where the fur starts. You have shaggy legs down to the hooves, a mane on your shoulders, a beard under the grille and a short tail that won't keep still. |
+| Gossamer | Spinneret + Glider Membrane | The wings thin out until only the web is left. In fog and in the morning it hangs full of drops. |
+| Undertow | Swarm + Hollow Chest | The bits that come loose at your cuffs and hem don't trail behind you. They drift up your coat, turn once round the hole in your chest, and go in. |
+| Golden Seams | Mending Hands + Boulder | The stone has been broken often and mended every time. Gold runs in all the old cracks, and a few stitches hold the newest. |
+| Patchwork | Mending Hands + Moult | The threads sew every old skin onto the next, and no two pieces are the same age. You can still step out of the whole thing: it goes on standing there, and the first new patch is already on you. |
+| Jellyfish | Floater Sacs + Brine Gills | The sacs turn into clear bells that open and close as you breathe. Thin threads hang straight down your back from them, with a light at each tip. |
+| Rain Garden | Small Weather + Heartwood | It rains on the bark all day, so things grow there. Mushrooms, ferns and flowers come up on your shoulders, and moss creeps down to your belt. |
+| Cinders | Ember Heart + Swarm | You are burning at the edges and never burn up. The bits that come loose glow, and stream out behind you as sparks. |
 
 ## Tools and utility artifacts
 
@@ -99,7 +129,7 @@ from where they hang. They have voxel models of their own at the body's voxel si
 
 ## The first augments
 
-The augments in the mockups, with their synergies, and the first utility artifacts. All are kept; what they do is in [`artifacts.md`](artifacts.md#ideas). Names can still change.
+The augments in the [artifact workshop](mockups/artifacts.html), with their synergies, and the first utility artifacts. All are kept; what they do is in [`artifacts.md`](artifacts.md#ideas). Names can still change.
 
 | Augment | What it looks like grown in |
 |---|---|

@@ -2,7 +2,7 @@
 
 How a fight works, for players, creatures and people alike. From the workshop with Alex on 2026-12-24. What hurts a player and how they
 heal is in [`injuries.md`](injuries.md); who hunts, and by what sense, in [`ecology.md`](ecology.md#hunting-sound-light-and-fighting).
-Drawn, with weapons to try on six kinds of target and what a blow does to a body, in [`mockups/fight.html`](mockups/fight.html): every weapon, armor and artifact below.
+Drawn, with weapons to try on six kinds of target and what a blow does to a body, in [`mockups/fight.html`](mockups/fight.html): every weapon and armor below. Artifacts are in [`artifacts.md`](artifacts.md#in-a-fight).
 
 
 ## Decided
@@ -360,66 +360,7 @@ Heartwood hits like a staff. The town may still be afraid of somebody with a lot
 
 ### Offensive artifacts
 
-Each bends a rule, and doesn't only add harm. Some are plain good weapons as well, and whoever has one should feel it at once. There are to be few: one or two good ones by halfway down. What took a plan in the first trips is brushed aside in
-later ones, and deeper down there is always something it isn't enough for.
-
-One that is as good for defense stands in both lists, marked **↔**. *In the game* means it is there, though what it does in a fight may still be a proposal (marked so).
-*Idea* means nobody has decided on it. No rarity is given where none was ever set.
-
-**To hurt with**
-
-| Artifact | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **Joint Pick** | In the game, rare | Proposed: finds the joint in a shell or in plates as it does in rock. One blow, and it is open | Slow, and on anything soft it is just a pick |
-| **Skipping Stone** | In the game, common | Throw it, and it skips from one thing to the next, seven times, harder each time | Used up. Loud, and it doesn't know whose side it is on |
-| **Long Knife** | Idea, rare | Let go of it, and it falls the way you are facing, faster and faster | Useless close by, and it has to be fetched |
-| **Patient Hammer** | Idea, unique | Hit as often as you like, and nothing happens. Turn the ring, and every blow lands at once | You need the time beforehand. Then very loud |
-| **Far Fist** | Idea, unique | Punch, and it lands where you are looking, up to 20 blocks off, as big as a cart | Loud over there |
-| **Swallowed Thunder ↔** | In the game, unique, blue | Keeps a blast that goes off near by. Let out, it throws back all that stands before you | Needs something loud first. Heard from very far, and it pushes you back too |
-| **The Plumb Line** | Idea, legendary | Set it down and walk away. A rock that has been falling since the Edge arrives there | Slow, and the whole layer hears it. *Close to dropping boulders, which is ruled out: keep it?* |
-
-**To hold, turn or trip with**
-
-| Artifact | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **The Nail** | In the game, legendary | Proposed: nails a foot, a wing or a tail where it is. Today it holds only rocks | You have to get close, and there is one |
-| **Twin Pins** | Idea, rare | One pin in it, one in a wall: they pull together until you take one out | Two hits before it does anything |
-| **Heavy Dust** | Idea, rare | For ten seconds what it lands on weighs ten times as much: fliers drop, climbers slide | A pinch, and it is gone. What is heavy also lands heavily |
-| **Quickthorn ↔** | In the game, common | A thicket where it lands. Whatever is in it is stuck, and hurt by struggling | Used up. Holds you as well |
-| **Bone of Contention ↔** | In the game, rare | Whatever has teeth wants it, and fights the others for it | Used up. Does little with only one of them |
-| **Slow Candle ↔** | Idea | Everything in its light but you moves at a quarter of its speed | Burns down for good, and is a light to be seen by |
-| **Bottle of Breath ↔** | Idea | Lets a whole wind out at once: off the ledge with it | Has to be filled in the wind first |
-| **Upward Bucket** | In the game, rare | Proposed: what stands in the falling water goes up with it, and comes down again | Has to be poured first, and swimmers don't mind |
-
-**To catch them unaware with**
-
-| Artifact | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **Jar of Quiet ↔** | In the game, rare | Nothing near it makes a sound, so nobody hears you come, or the blow | You don't hear anything either |
-| **Dark Lantern ↔** | In the game, rare | Nobody makes you out from more than two blocks | You hardly see what you hit |
-| **Bottled Noon ↔** | In the game, rare | Proposed: blinds whatever has eyes and lives in the dark, for a moment | Seen from everywhere. Has to be filled in the sun |
-| **Echo Shell ↔** | Idea | Makes a sound somewhere else, so it turns its back | Works on ears only, and has to be fetched |
-
-**Augments**
-
-| Augment | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **Quills ↔** | In the game, rare, blue | Whatever hits you is hurt by it | Louder steps, and they rattle when you run |
-| **Ram Brow** | Idea, rare | Run and hold the key: head first, and you win | Loud, and you need a run-up |
-| **Storm Vein** | Idea, unique | Falling, sliding and gliding charge you up. The next thing you touch gets it all | The next thing may be a ladder, or a friend |
-| **Spring Shins ↔** | Idea | Come down on it from fifteen blocks up | Miss, and you stand right in front of it |
-| **Heartwood** | In the game, rare | Proposed: a fist of wood hits like a staff | No more than a staff does |
-
-**New, to talk about**
-
-- **The Thin Edge.** A blade with no thickness at all: it goes through shell, plates and stone as if they were bread. It has no weight either, so it staggers nothing, and laid down without its sheath it sinks through the floor.
-- **The Short Cut.** A spear whose point comes out behind what you stab at. It gets round shells, held-up arms and doors. So does whatever grabs the point.
-
-**What is missing:**
-
-- **Something you just hold and swing** that is better than any smith's. Every idea so far is thrown, set down or prepared. The Thin Edge and the Short Cut are for that.
-- **Something against fliers** besides Heavy Dust.
-- **Something against the truly enormous,** if the Plumb Line goes.
+In [`artifacts.md`](artifacts.md#offense), and drawn in the [artifact workshop](mockups/artifacts.html), where each can be kept, cut or noted.
 
 ## Defense
 
@@ -466,62 +407,7 @@ Three to begin with. All go where a greatcoat or a robe goes ([`inventory_and_ui
 
 ### Defensive artifacts
 
-The marks are the same as [above](#offensive-artifacts).
-
-**To take or stop a blow with**
-
-| Artifact | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **Quickthorn ↔** | In the game, common | A thicket between you and it, for half a minute | Used up. Nothing against what flies or shoots |
-| **Swallowed Thunder ↔** | In the game, unique, blue | Swallows a blast that was meant for you, and throws back what is coming | Has to be open at the time |
-| **Slow Candle ↔** | Idea | You have four times as long to get out of the way | Burns down for good |
-| **Bottle of Breath ↔** | Idea | Blows a charge, a swarm or arrows back | Once, until it is filled again |
-| **Open Umbrella** | Idea | Nothing falling gets past it: stones, or what drops from the ceiling | Only from above, and your hand is full |
-| **Breath Anchor** | In the game, common | Proposed: hold it fast, and nothing shoves you, throws you or drags you off | You don't move either |
-| **Mending Thread** | Not built | Makes one hurt or broken part whole at once, even in the middle of it | One spool, one part |
-
-**To not be found with**
-
-| Artifact | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **Jar of Quiet ↔** | In the game, rare | What hunts by ear has lost you | You don't hear it either |
-| **Dark Lantern ↔** | In the game, rare | What hunts by eye has lost you | You hardly see. Doesn't help against ears or noses |
-| **Bottled Noon ↔** | In the game, rare | Turns away what hates light. Proposed: blinds what lives in the dark | Ten seconds, and seen from everywhere |
-| **Echo Shell ↔** | Idea | Sends it somewhere else | Works on ears only |
-| **Bone of Contention ↔** | In the game, rare | Whatever has teeth has no eyes for you | Used up. Then it remembers you |
-| **Rock-sight Lantern** | In the game, rare | Shows who is behind the wall before they are in front of it | It is a light |
-
-**To get away with**
-
-| Artifact | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **Half a Door** | In the game, unique | Through it, and you are somewhere else | So is whatever comes through after you, unless you take the half with you |
-
-**Augments**
-
-| Augment | State | In a fight | What speaks against it |
-|---|---|---|---|
-| **Quills ↔** | In the game, rare, blue | Whatever grabs or bites you lets go | Louder steps |
-| **Boulder** | Idea | Turn to stone: nothing hurts you, and what charges you runs into a rock | You can't move, and it can wait |
-| **Moult** | Idea | Step out of a husk, and it goes for that | A new skin takes minutes |
-| **Spring Shins ↔** | Idea | Up and out of it | Loud landing, and you need a ceiling high enough |
-| **Swarm** | In the game, unique | Stream through a crack it doesn't fit through | You need a thin wall, and a second |
-| **Small Weather** | In the game, common | Mist to vanish in | Doesn't help against ears or noses |
-| **Feelers** | Idea | Bend toward what is coming, before you see or hear it | Don't say what it is |
-| **Ember Heart, Brine Gills** | In the game | You stand in heat, or stay under water, where it can't follow | Some can |
-| **Floater Sacs, Glider Membrane, Limpet Grip, Spinneret, Spare Hands** | The first three in the game, the others ideas | Being thrown off a ledge isn't the end | Nothing against the blow itself |
-| **Mending Hands** | Not built | Heals you or a friend afterwards | Slow, and you both have to keep still |
-
-**New, to talk about**
-
-- **Thick Air.** Hold it up, and whatever comes at you fast slows down as if in honey: arrows, a pounce, a hammer. What comes slowly walks right through it, and your own blows are slowed as well.
-- **Somebody Else's Coat.** Worn in the armor's place. Whatever looks at you sees one of its own kind. It stops no blow, and doesn't change how you sound or smell. People see a stranger, friends included.
-
-**What is missing:**
-
-- **Something that stops a single blow** while you can still move. Only Boulder does, and it roots you. Thick Air is for that.
-- **Anything against noses.** Three artifacts are against eyes and two against ears. Only a pale skin off a creature helps, and it isn't an artifact.
-- **An artifact worn as armor.** Somebody Else's Coat would be the first.
+In [`artifacts.md`](artifacts.md#defense).
 
 ## Proposed: friends in a fight
 
@@ -557,7 +443,7 @@ drops what is in their hand, and what happens then is up to you.
 
 Of the list this began with, the moves, the weapons, what a blow does, bow and thrown things, sneak attacks, armor, people who fight with sense and their animation are [built](#built). Left:
 
-1. **The [offensive](#offensive-artifacts) and [defensive](#defensive-artifacts) artifacts,** those decided on by then.
+1. **The [offensive](artifacts.md#offense) and [defensive](artifacts.md#defense) artifacts,** those decided on by then.
 2. **Hostile delvers** ([`delvers.md`](delvers.md)).
 3. **Damage down to the cube,** if it is wanted.
 

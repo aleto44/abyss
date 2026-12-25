@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delver design workshop</title>
-<meta name="claude:search" content="A design report for a voxel descent game: a player character of tiny voxels whose artifact augments grow into the body, clothes to hide them, a slot-based bag to pack, a relic that remakes the dead with a map of where to wake, a base built step by step in a rock hollow, plain tools and strange artifacts, townspeople, a living gold-rush town and port on real terrain, and creatures and shelters for eleven underground layers. Every picture is a live 3D voxel model you can drag to turn, with an interactive character builder at the top. Similar to a game art bible or world design document.">
+<meta name="claude:search" content="A design report for a voxel descent game: a player character of tiny voxels, clothes to wear, a slot-based bag to pack, how injuries show on the body, a knowledge book, a relic that remakes the dead, base building, a town with its people and buildings, and the life of each layer. Every picture is a voxel model that can be dragged to turn it. Artifacts have a page of their own.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Caveat:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -168,28 +168,18 @@ footer{border-top:1px solid var(--line)}
 <header id="top" class="band">
 <div class="wrap">
 <h1>The delver, the town, and what lives below it</h1>
-<p class="lede">Design workshop for abyss. Every picture on this page is a real voxel model: drag any of them to turn it. New in this round: what every delver is given, a bag to pack, things to wear over your augments, the relic that brings you back, how a base is built, and who buys what you find.</p>
+<p class="lede">Design workshop for abyss. Every picture on this page is a real voxel model: drag any of them to turn it. Tools and augments with a rule of their own are in the <a href="https://claude.ai/artifact/1HRF3VUufgCcBfeuDJ6NeP">artifact workshop</a>, where each can be kept, cut or noted, and tried on.</p>
 <div class="hero">
   <div class="stage" id="heroStage">
-    <canvas class="v" id="hero" aria-label="A delver model built from small voxels, with the chosen augments and utility artifacts"></canvas>
+    <canvas class="v" id="hero" aria-label="A delver model built from small voxels, in the chosen clothes"></canvas>
     <div class="turn"><button id="tl" aria-label="Turn left">◀</button><button id="tr" aria-label="Turn right">▶</button></div>
     <div class="cap"><span id="heroInfo">Building…</span><span>Drag to turn</span></div>
   </div>
   <div class="panel">
     <h3>Voxel size</h3>
     <div class="chips" id="resChips"></div>
-    <h3>Augments: grow into the body</h3>
-    <div class="chips" id="augChips"></div>
-    <h3>Time worn</h3>
-    <div class="slider"><input type="range" id="grow" min="5" max="100" value="75" aria-label="How long the augments have been worn"><div class="ticks"><span>First trip</span><span>Settling in</span><span>Grown in</span></div></div>
-    <h3>Worn over them</h3>
+    <h3>Clothes</h3>
     <div class="chips" id="wearChips"></div>
-    <h3>Utility artifacts: hooked on, never grown in</h3>
-    <div class="chips" id="toolChips"></div>
-    <h3>Synergies</h3>
-    <ul class="syn" id="synList"></ul>
-    <h3>Presets</h3>
-    <div class="presets" id="presets"></div>
     <p class="note" style="margin-top:12px"><label><input type="checkbox" id="rig"> Colour by rig part (what moves with what)</label></p>
   </div>
 </div>
@@ -197,7 +187,7 @@ footer{border-top:1px solid var(--line)}
 </header>
 
 <nav class="scroll" aria-label="Sections">
-<a href="#start">The start</a><a href="#bag">The bag</a><a href="#hurt">Getting hurt</a><a href="#book">The book</a><a href="#worn">Worn over augments</a><a href="#blood">Coming back</a><a href="#bases">Building a base</a><a href="#money">Money</a><a href="#town">Town and port</a><a href="#halls">Buildings</a><a href="#people">People</a><a href="#life">Life, layer by layer</a><a href="#ideas">New augments</a><a href="#kit">Tools</a><a href="#gear">Utility artifacts</a><a href="#direction">Direction</a><a href="#base">Base delver</a><a href="#augments">Augments</a><a href="#found">Found</a><a href="#synergies">Synergies</a><a href="#tools">Hooked on</a><a href="#buildings">Scale</a><a href="#build">How to build it</a><a href="#questions">Decisions</a>
+<a href="#start">The start</a><a href="#bag">The bag</a><a href="#hurt">Getting hurt</a><a href="#book">The book</a><a href="#worn">Worn over augments</a><a href="#blood">Coming back</a><a href="#bases">Building a base</a><a href="#money">Money</a><a href="#town">Town and port</a><a href="#halls">Buildings</a><a href="#people">People</a><a href="#life">Life, layer by layer</a><a href="#kit">Tools</a><a href="#direction">Direction</a><a href="#base">Base delver</a><a href="#buildings">Scale</a><a href="#build">How to build it</a><a href="#questions">Decisions</a>
 </nav>
 
 <section id="start" class="band"><div class="wrap">
@@ -342,18 +332,6 @@ footer{border-top:1px solid var(--line)}
 <div id="layers"></div>
 </div></section>
 
-<section id="ideas" class="band"><div class="wrap">
-<h2>Eight new augments to keep or cut</h2>
-<p>Proposals, drawn grown in at three stages. They are also in the builder at the top of the page, so you can try them together.</p>
-<div class="g2" id="augIdeas" style="margin-top:18px"></div>
-<h3 style="margin-top:26px">Pairs that could grow together</h3>
-<ul class="rules">
-<li><b>Spinneret + Floater Sacs</b>Let a long thread out on the out-breath and it carries you, the way small spiders fly.</li>
-<li><b>Boulder + Spring Shins</b>Leap, turn to stone at the top, and come down through a floor.</li>
-<li><b>Boulder + Ember Heart</b>The stone cracks and glows. You can stand in lava for as long as you hold still.</li>
-<li><b>Bell Throat + Hollow Chest</b>Your chest is the bell. The call reaches a whole cavern, and so does the trouble.</li>
-</ul>
-</div></section>
 
 <section id="kit" class="band"><div class="wrap">
 <h2>Tools: plain gear with nothing strange about it</h2>
@@ -361,14 +339,6 @@ footer{border-top:1px solid var(--line)}
 <div class="g3" id="kitCards" style="margin-top:18px"></div>
 </div></section>
 
-<section id="gear" class="band" style="background:var(--card)"><div class="wrap">
-<h2>Utility artifacts: seven new ideas, and the six kept ones</h2>
-<p>Each says what you press, what happens and where you would want it.</p>
-<h3 style="margin-top:20px">New, to keep or cut</h3>
-<div class="g3" id="gearNew" style="margin:12px 0 28px"></div>
-<h3>Already kept, now drawn</h3>
-<div class="g3" id="gearKept" style="margin-top:12px"></div>
-</div></section>
 
 <section id="direction" class="band"><div class="wrap">
 <h2>Smaller voxels, real proportions, and layers that artifacts can change</h2>
@@ -402,31 +372,9 @@ footer{border-top:1px solid var(--line)}
 <p>Belt left and right, belt front, left wrist, pack sides, across the pack, shoulders. They are where tools and utility artifacts hang and where augments are allowed to start growing, so two augments never fight over the same spot unless a synergy says they should.</p>
 </div></section>
 
-<section id="augments" class="band"><div class="wrap">
-<h2>Augments grow in, voxel by voxel, the longer they are worn</h2>
-<p>An augment joins the body for good and keeps growing for as long as it is worn. Each voxel of an augment carries a growth value from 0 to 1; the model shows the voxels below the augment's current growth. Growth rises with time worn, so the body changes a few voxels at a time, the way items pile onto a character in Risk of Rain 2, but continuously. An augment can come from anything: a creature, a tree, or an object someone left behind.</p>
-<div class="g2" id="augCards" style="margin-top:18px"></div>
-</div></section>
 
-<section id="found" class="band"><div class="wrap">
-<h2>What an unknown artifact looks like: a shape, a faint effect and a "?"</h2>
-<p>Until a player has used one, or been close to someone using one, this is all they get. Blue means it has pros and cons, and its voxels sink back into the artifact. Any other colour is rarity, and those voxels drift up and away. Only a legendary one shines.</p>
-<div class="g3" id="foundCards" style="margin-top:18px"></div>
-<p class="note" style="margin-top:14px">Which artifact has which rarity is only an example here.</p>
-</div></section>
 
-<section id="synergies" class="band" style="background:var(--card)"><div class="wrap">
-<h2>Two augments in one body grow into each other</h2>
-<p>A synergy is a rule: when augments A and B have both grown past a threshold, the places where they meet change material, gain parts or start an effect, and usually unlock a mechanic. It is data, not new art: a paint, a few added shapes and an emitter.</p>
-<div class="g2" id="synCards" style="margin-top:18px"></div>
-<p class="note" style="margin-top:16px">More pairs worth drawing next: Ember Heart with Floater Sacs (sacs fill with hot air and lift: a hot-air balloon), Gills with Glider (fins that swim like wings), Limpet Grip with Ember Heart (shells that hold heat, safe to touch the Boiler's rock).</p>
-</div></section>
 
-<section id="tools" class="band"><div class="wrap">
-<h2>Utility artifacts hang on the delver and keep their purpose, warped</h2>
-<p>They come from made things and never grow into you. They hang on hooks (the inventory design gives 2 to 6), swing as you move, work while hooked and can be stolen or snag. Same micro voxels as the body. Their glow is their rule showing.</p>
-<div class="g3" id="toolCards" style="margin-top:18px"></div>
-</div></section>
 
 <section id="buildings" class="band"><div class="wrap">
 <h2>Three voxel sizes, never mixed inside one object</h2>
@@ -750,7 +698,6 @@ function buildLantern(){const L=new Map(),c=LAMP;
  put(L,ell(c,[1.1,1.8,1.1]),'lampglow',{mode:3});
  for(const[dx,dz]of[[-1,-1],[1,-1],[-1,1],[1,1]])put(L,cap([c[0]+dx*1.35,c[1]-2,c[2]+dz*1.35],[c[0]+dx*1.35,c[1]+2,c[2]+dz*1.35],.4),'brass',{mode:3});
  put(L,ell([c[0],c[1]+2.4,c[2]],[2.0,.9,2.0]),'brass',{mode:3});put(L,ell([c[0],c[1]-2.4,c[2]],[1.9,.6,1.9]),'brass',{mode:3});return L}
-const DIAL=[-11.1,29.0,1.0];
 function buildMeter(){const L=new Map(),{el,wr}=ARM(-1);
  put(L,cap(lerp(el,wr,.42),lerp(el,wr,.58),2.15),'leather',{mode:0});
  put(L,cap([-10.1,29,1],[-11.0,29,1],2.0),'brass',{mode:3});put(L,cap([-11.0,29,1],[-11.4,29,1],1.55),'glassdark',{mode:3});
@@ -899,9 +846,6 @@ const TOOLS=[
  {id:'meter',name:'Depth Meter',b:buildMeter,col:'#5ff0dc',hook:'Left wrist',does:'Your depth, shown as glowing voxel motes over the dial: on-screen information you earned.'},
  {id:'anchor',name:'Breath Anchor',b:buildAnchor,col:'#9ef7ff',hook:'Pack side',does:'A stake that holds against the breath. Drive it in and clip on before the in-breath.'},
  {id:'pick',name:'Joint Pick',b:buildPick,col:'#6f747a',hook:'Across the pack',does:'Stone splits along its joints where it strikes, in big blocks instead of one at a time.'}];
-const EMIT={mending:[{t:'spark',p:[9,20,4],r:2},{t:'spark',p:[-9,20,4],r:2}],bell:[{t:'mote2',p:[0,43,15],r:3}],tideblood:[{t:'drip',p:[9,24,2],r:1.2}],moult:[{t:'flake',p:[-9,46,-3],r:2.5},{t:'flake',p:[4,60,-6],r:2}],stoneskin:[{t:'grit',p:[-8,30,2],r:1.5}],swarm:[{t:'bit',p:[9,25,-1],r:5},{t:'bit',p:[-9,25,-1],r:5},{t:'bit',p:[0,16,-5],r:6}],weather:[{t:'rain',p:[7,42,-3],r:5},{t:'rain',p:[-7,42,-3],r:5},{t:'rain',p:[0,42,-9],r:4}],ember:[{t:'spark',p:HEART,r:7}],gills:[{t:'drip',p:[4.8,46.5,-1],r:1.5},{t:'drip',p:[-4.8,46.5,-1],r:1.5}],steam:[{t:'steam',p:[5,48.5,-1.5],r:9},{t:'steam',p:[-5,48.5,-1.5],r:9}],
- smoulder:[{t:'ember',p:[7,46.5,0],r:5},{t:'ember',p:[-7,46.5,0],r:5}],sails:[{t:'spore',p:[0,50,-8],r:2.5}],lantern:[{t:'lamp',p:LAMP,r:3.5}],meter:[{t:'mote',p:DIAL,r:6}],rope:[{t:'lamp',p:[7.7,18.4,2.5],r:1}]};
-
 const cache={};
 const layerOf=(id)=>cache[id+'@'+RES]||(cache[id+'@'+RES]=(AUG.find(a=>a.id===id)?.b||SYN.find(a=>a.id===id)?.b2||TOOLS.find(a=>a.id===id)?.b)());
 const base=()=>cache['base@'+RES]||(cache['base@'+RES]=delverBase('delver'));
@@ -1089,59 +1033,29 @@ const near=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){
 function step(){const v=queue.shift();if(!v){busy=false;return}try{const r=v.make();v.sc=r.n!==undefined?r:prep(r,v.focus);draw(v)}catch(e){console.error(e)}setTimeout(step,0)}
 
 // ---------- hero ----------
-const H={augs:['hollow','passenger','weather'],tools:['lantern','rope'],grow:.9,rig:false,res:1.5,worn:[]};
+const H={rig:false,res:1.5,worn:[]};
 const RESS=[[1,'1/32 block','58 voxels tall'],[1.5,'1/48','87 tall'],[2,'1/64','116 tall']];
-const PRE=[['Listener\'s friend',['bell','feelers','hands'],['lantern'],.9],['Barely you',['stoneskin','shins','tideblood'],['rope','pick'],1],['New delver',[],[],.5],['Strange company',['hollow','passenger','weather'],['lantern','rope'],.9],['Coming apart',['swarm','hollow'],['meter'],1],['Heat runner',['ember','gills'],['lantern','meter'],.85],['Sky diver',['float','glide'],['rope','anchor'],.85],['Wall crawler',['grip','wood'],['pick','anchor'],.85],['Mid-career',['ember','wood','glide'],['lantern','rope','meter'],.75],['Ten trips deep',['ember','wood','grip','gills'],['lantern','rope','meter','pick'],1]];
 const $=i=>document.getElementById(i);
 function chips(el,list,sel){el.innerHTML=list.map(a=>`<button class="chip" data-id="${a.id}" aria-pressed="${sel.includes(a.id)}"><i style="background:${a.col}"></i>${a.name}</button>`).join('')}
-function ui(){$('resChips').innerHTML=RESS.map(q=>`<button class="chip" data-r="${q[0]}" aria-pressed="${q[0]===H.res}">${q[1]}, ${q[2]}</button>`).join('');chips($('augChips'),AUG,H.augs);chips($('toolChips'),TOOLS,H.tools);chips($('wearChips'),WORN,H.worn);$('grow').value=Math.round(H.grow*100);$('rig').checked=H.rig;
- $('synList').innerHTML=SYN.map(s=>{const on=H.augs.includes(s.a)&&H.augs.includes(s.b),A=AUG.find(a=>a.id===s.a).name,B=AUG.find(a=>a.id===s.b).name;return`<li class="${on?'on':''}"><b>${s.name}</b>: ${A} + ${B}${on?(H.grow<.3?' (forms with time)':''):''}</li>`}).join('')}
-$('presets').innerHTML=PRE.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
-let hv=null,emitters=[];
+function ui(){$('resChips').innerHTML=RESS.map(q=>`<button class="chip" data-r="${q[0]}" aria-pressed="${q[0]===H.res}">${q[1]}, ${q[2]}</button>`).join('');chips($('wearChips'),WORN,H.worn);$('rig').checked=H.rig}
+let hv=null;
 function heroMake(){return atRes(H.res,heroMake2)}
-function heroMake2(){const map=delverMap(H.augs,H.grow,H.tools,H.worn),R=RES;
- emitters=[];for(const id of[...H.augs,...H.tools,...SYN.filter(s=>H.augs.includes(s.a)&&H.augs.includes(s.b)).map(s=>s.id)])for(const e of EMIT[id]||[])emitters.push({...e,acc:0});
+function heroMake2(){const map=delverMap([],0,[],H.worn),R=RES;
  const sc=prep([{map,rc:H.rig?(x,y,z)=>MAT['rig'+partOf(x/R,y/R,z/R)]:null}]);sc.res=R;
- $('heroInfo').textContent=`${RESS.find(q=>q[0]===R)[1]} · ${sc.n.toLocaleString()} surface voxels · ${H.augs.length} augment${H.augs.length===1?'':'s'} · ${H.tools.length} utility artifact${H.tools.length===1?'':'s'}`;
+ $('heroInfo').textContent=`${RESS.find(q=>q[0]===R)[1]} · ${sc.n.toLocaleString()} surface voxels`;
  return sc}
 hv=view('hero',heroMake,{yaw:-.55,pitch:.26});hv.parts=[];
 let rebuildT=0;function rebuild(){clearTimeout(rebuildT);rebuildT=setTimeout(()=>{hv.sc=heroMake();req(hv)},30)}
-$('augChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;H.augs=H.augs.includes(id)?H.augs.filter(a=>a!==id):[...H.augs,id];ui();rebuild()});
-$('toolChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;H.tools=H.tools.includes(id)?H.tools.filter(a=>a!==id):[...H.tools,id];ui();rebuild()});
 $('wearChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id,on=WORN.find(w=>w.id===id).on;H.worn=H.worn.includes(id)?H.worn.filter(a=>a!==id):[...H.worn.filter(a=>WORN.find(w=>w.id===a).on!==on),id];ui();rebuild()});
 $('resChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;H.res=+b.dataset.r;hv.parts.length=0;$('heroInfo').textContent='Building…';ui();rebuild()});
-$('grow').addEventListener('input',e=>{H.grow=e.target.value/100;ui();rebuild()});
 $('rig').addEventListener('change',e=>{H.rig=e.target.checked;rebuild()});
-$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[+b.dataset.i];H.augs=[...p[1]];H.tools=[...p[2]];H.grow=p[3];ui();rebuild()});
 $('tl').addEventListener('click',()=>{hv.yaw+=Math.PI/4;hv.touched=true;req(hv)});$('tr').addEventListener('click',()=>{hv.yaw-=Math.PI/4;hv.touched=true;req(hv)});
 ui();
 
-// particles
-const PC={mote2:[[238,226,188],0],flake:[[232,217,182],0],grit:[[135,128,114],0],bit:[[84,116,112],0],rain:[[127,182,216],0],spark:[[255,190,90],1],ember:[[255,130,50],1],steam:[[232,238,238],0],drip:[[111,214,232],0],spore:[[226,205,247],0],lamp:[[255,224,140],1],mote:[[95,240,220],1]};
+// it turns slowly until somebody takes hold of it
 let last=0,heroVisible=true;
 new IntersectionObserver(es=>{heroVisible=es[0].isIntersecting},{}).observe($('hero'));
-function tick(t){requestAnimationFrame(tick);if(!heroVisible||!hv.sc)return;const dt=Math.min(.05,(t-last)/1000||0);last=t;
- if(!hv.touched)hv.yaw+=dt*.22;
- const P=hv.parts;
- for(const e of emitters){e.acc+=e.r*dt*(.4+H.grow*.6);while(e.acc>1){e.acc--;const r=()=>Math.random()-.5,p={t:e.t,x:e.p[0]+r()*1.5,y:e.p[1]+r()*1.5,z:e.p[2]+r()*1.5,age:0};p.R=hv.sc.res||1;
-  if(e.t==='spark'){p.vx=r()*6;p.vy=5+Math.random()*6;p.vz=2+r()*4;p.life=.9;p.s0=.6}
-  else if(e.t==='ember'){p.vx=r()*2;p.vy=3+Math.random()*3;p.vz=r()*2;p.life=1.8;p.s0=.5}
-  else if(e.t==='steam'){p.vx=Math.sign(e.p[0])*2+r()*2;p.vy=4+Math.random()*2;p.vz=-1+r()*2;p.life=1.6;p.s0=.7}
-  else if(e.t==='drip'){p.vx=0;p.vy=0;p.vz=0;p.life=1.4;p.s0=.45}
-  else if(e.t==='bit'){p.vx=r()*2;p.vy=1+r()*2;p.vz=-4-Math.random()*4;p.life=1.3;p.s0=.75}
-  else if(e.t==='rain'){p.x+=r()*5;p.z+=r()*4;p.vx=0;p.vy=-14;p.vz=0;p.life=1.5;p.s0=.4}
-  else if(e.t==='mote2'){p.vx=r()*3;p.vy=r()*3;p.vz=7;p.life=1.1;p.s0=.5}
-  else if(e.t==='flake'){p.vx=r()*4;p.vy=-3;p.vz=-2+r()*4;p.life=2.6;p.s0=.6}
-  else if(e.t==='grit'){p.vx=r()*2;p.vy=-9;p.vz=r()*2;p.life=1.2;p.s0=.5}
-  else if(e.t==='spore'){p.vx=r()*3;p.vy=-.5;p.vz=r()*3;p.life=2.4;p.s0=.4}
-  else if(e.t==='lamp'){p.vx=r()*1.5;p.vy=r()*1.5+.6;p.vz=r()*1.5;p.life=2;p.s0=.38}
-  else{p.ang=Math.random()*6.3;p.vy=1.6;p.life=1.5;p.s0=.42;p.cx=e.p[0]-.6;p.cz=e.p[2];p.x=p.cx}
-  P.push(p)}}
- for(let i=P.length-1;i>=0;i--){const p=P[i];p.age+=dt;if(p.age>p.life){P.splice(i,1);continue}const f=p.age/p.life;
-  if(p.t==='mote'){p.ang+=dt*3;p.x=p.cx-1-Math.abs(Math.cos(p.ang))*.3;p.z=p.cz+Math.sin(p.ang)*2.6;p.y+=p.vy*dt;p.y2=p.y;p.yy=Math.cos(p.ang)*2.6;}
-  else{if(p.t==='drip')p.vy-=40*dt;if(p.t==='ember')p.vx+=Math.sin(p.age*6+i)*dt*4;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
-  const[c,gl]=PC[p.t];p.c=c;p.glow=gl;p.s=(p.t==='steam'?p.s0+f*1.6:p.s0*(1-f*.7))*p.R;p.a=p.t==='steam'?.55*(1-f):p.t==='spore'?.7*(1-f):1}
- if(!reduce||hv.touched)req(hv)}
+function tick(t){requestAnimationFrame(tick);if(!heroVisible||!hv.sc)return;const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!hv.touched){hv.yaw+=dt*.22;req(hv)}}
 if(!reduce)requestAnimationFrame(tick);
 
 // ---------- static views ----------
@@ -1150,40 +1064,7 @@ view('b1',()=>prep([{map:compose([{L:base(),st:1}])}]),{yaw:-.25,pitch:.18});
 view('b2',()=>prep([{map:compose([{L:base(),st:1}])}]),{yaw:-1.75,pitch:.2});
 view('b3',()=>prep([{map:compose([{L:base(),st:1}]),rc:(x,y,z)=>MAT['rig'+partOf(x/RES,y/RES,z/RES)]}]),{yaw:2.4,pitch:.25});
 
-const augCard=a=>`<article class="card"><h3>${a.name}</h3><div class="meta">${a.from}${a.con?' <b style="color:light-dark(#1f62b8,#7db8ff)">Marked blue: pros and cons.</b>':''}</div>
- <div class="strip">${[.34,.67,1].map((g,i)=>`<div><div class="stage"><canvas class="v" id="aug-${a.id}-${i}" aria-label="${a.name} at stage ${i+1}"></canvas></div><span>${['First trip','Settling in','Grown in'][i]}</span></div>`).join('')}</div>
- <p><b>Look:</b> ${a.look}</p><p><b>Does:</b> ${a.does}</p></article>`;
-$('augCards').innerHTML=AUG.filter(a=>!a.idea).map(augCard).join('');$('augIdeas').innerHTML=AUG.filter(a=>a.idea).map(augCard).join('');
-for(const a of AUG)[.34,.67,1].forEach((g,i)=>view(`aug-${a.id}-${i}`,()=>prep([{map:delverMap([a.id],g,[])}],a.focus&&a.focus.map(q=>q*RES)),{yaw:a.yaw,pitch:.22}));
-
-const FOUND=[['cage','Pros and cons','Blue, sinking in','Hollow Chest',foundCage,[74,160,255],'in'],['jar','Common','White, very faint','Small Weather',foundJar,[226,232,228],'up'],['doll','Rare','Green, faint','Passenger',foundDoll,[104,214,98],'up'],['glass','Unique','Purple, faint','Swarm',foundGlass,[190,92,255],'up'],['heart','Legendary','Gold, bright','Ember Heart',foundHeart,[255,214,84],'up']];
-$('foundCards').innerHTML=FOUND.map(f=>`<article class="card"><div class="stage"><canvas class="v" id="found-${f[0]}" aria-label="An unknown artifact: ${f[1]}"></canvas></div><h3>?</h3><p><b>${f[1]}.</b> ${f[2]}.</p><p class="meta">Once known: ${f[3]}</p></article>`).join('');
-const fx=FOUND.map(f=>{const v=view('found-'+f[0],()=>prep([{map:compose([{L:f[4](),st:1}])}]),{yaw:-.5,pitch:.24,zoom:.62});v.parts=[];v.fx={c:f[5],dir:f[6],big:f[0]==='heart',rate:f[0]==='heart'?16:f[0]==='jar'?5:f[0]==='cage'?9:7,acc:0};return v});
-function fxStep(v,dt){const e=v.fx,P=v.parts;e.acc+=e.rate*dt;
- while(e.acc>1){e.acc--;const a=Math.random()*6.283,y=Math.random()*14,q=e.dir==='in'?9.5+Math.random()*2:4.5+Math.random()*2.5;P.push({a,q,y0:y,age:0,life:e.dir==='in'?2.4:2.8,s0:e.big?.75:.6,R:1.5,c:e.c,glow:1,sw:Math.random()-.5})}
- for(let i=P.length-1;i>=0;i--){const p=P[i];p.age+=dt;const f=p.age/p.life;if(f>=1){P.splice(i,1);continue}
-  const q=e.dir==='in'?p.q*(1-f*.72):p.q+f*.8,a=p.a+p.sw*f*1.5;p.x=Math.cos(a)*q;p.z=Math.sin(a)*q;p.y=e.dir==='in'?p.y0+(7-p.y0)*f*.7:p.y0+f*7;
-  p.s=p.s0*p.R*(.5+.5*Math.sin(Math.PI*f));p.al=(e.big?1:e.rate===5?.5:.68)*Math.sin(Math.PI*f)}}
-for(const v of fx)for(let i=0;i<90;i++)fxStep(v,.033);
-let fxl=0;const fxSeen=new Set(),fxo=new IntersectionObserver(es=>{for(const e of es)e.isIntersecting?fxSeen.add(e.target):fxSeen.delete(e.target)});for(const v of fx)fxo.observe(v.cv);
-function fxTick(t){requestAnimationFrame(fxTick);const dt=Math.min(.05,(t-fxl)/1000||0);fxl=t;for(const v of fx)if(v.sc&&fxSeen.has(v.cv)){fxStep(v,dt);req(v)}}
-if(!reduce)requestAnimationFrame(fxTick);
-
-$('synCards').innerHTML=SYN.map(s=>{const A=AUG.find(a=>a.id===s.a),B=AUG.find(a=>a.id===s.b);return`<article class="card"><h3>${s.name}</h3><div class="meta">${A.name} + ${B.name}</div>
- <div class="g2" style="gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))"><div><div class="stage"><canvas class="v" id="syn-${s.id}-0" style="height:300px" aria-label="${A.name} and ${B.name} without the synergy"></canvas></div><span class="note">Both, apart</span></div>
- <div><div class="stage"><canvas class="v" id="syn-${s.id}-1" style="height:300px" aria-label="${s.name}"></canvas></div><span class="note">Grown together</span></div></div>
- <p><b>Look:</b> ${s.look}</p><p><b>Does:</b> ${s.does}</p></article>`}).join('');
-for(const s of SYN){
- view(`syn-${s.id}-0`,()=>prep([{map:compose([{L:base(),st:1},{L:layerOf(s.a),st:1},{L:layerOf(s.b),st:1}])}]),{yaw:s.yaw,pitch:.22});
- view(`syn-${s.id}-1`,()=>prep([{map:delverMap([s.a,s.b],1,[])}]),{yaw:s.yaw,pitch:.22});}
-
-$('toolCards').innerHTML=TOOLS.map(t=>`<article class="card"><h3>${t.name}</h3><div class="meta">Hangs on: ${t.hook}</div>
- <div class="g2" style="gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stage"><canvas class="v" id="tool-${t.id}" style="height:220px" aria-label="${t.name} on its own"></canvas></div><div class="stage"><canvas class="v" id="toolon-${t.id}" style="height:220px" aria-label="${t.name} hooked on a delver"></canvas></div></div>
- <p>${t.does}</p></article>`).join('');
 const TY={rope:1.2,lantern:-.4,meter:-1.2,anchor:2.3,pick:3.0};
-for(const t of TOOLS){view(`tool-${t.id}`,()=>prep([{map:compose([{L:layerOf(t.id),st:1}])}]),{yaw:TY[t.id],pitch:.3});
- view(`toolon-${t.id}`,()=>prep([{map:delverMap([],1,[t.id])}]),{yaw:TY[t.id],pitch:.22})}
-
 const LIFE=[
  ['dock','Dock worker','The village port. The same body with another outfit: apron, flat cap, face showing, a crate. No artifacts.',()=>prep([{map:compose([{L:delverBase('dock'),st:1}])}]),-.5,.2],
  ['veteran','A veteran delver','Ten trips deep: four augments grown in and three synergies. What a player becomes, and a corpse worth finding.',()=>prep([{map:delverMap(['ember','wood','grip','gills'],1,['lantern','rope','pick'])}]),-.7,.2]];
@@ -1218,7 +1099,6 @@ class Vox{constructor(){this.m=new Map()}
 }
 const model=fn=>{const v=new Vox();fn(v);return v.m};
 const pick=(a,...h)=>a[Math.floor(hash3(...h)*a.length)];
-const mix2=(a,b,t=.5)=>(x,y,z)=>hash3(x*7,y*13,z*5)<t?a:b;
 const planks=(a,b)=>(x,y,z)=>(y%2)?a:b;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const SUN=[-.55,.8,.42];
@@ -1625,8 +1505,6 @@ function lastHouse(V){for(let x=-56;x<=56;x++)for(let z=-46;z<=40;z++){const y=M
  const o=(x,y,z)=>len(x,y*1.05,z);V.s(where(sph([0,0,0],34),(x,y,z)=>y>=0&&!(x>2&&z>2)&&(Math.abs(o(x,y,z)-32)<1.6||Math.abs(o(x,y,z)-23)<1.4)),(x,y,z)=>{const u=Math.atan2(z,x),b=Math.floor((u+4)*7+((y>>2)&1)*.5);return hash3(b,y>>2,o(x,y,z)>28?1:2)<.5?'obs':'obs2'});V.s(where(sph([0,0,0],30.6),(x,y,z)=>y>=0&&!(x>2&&z>2)&&o(x,y,z)>24.2&&o(x,y,z)<30.6&&y<25),(x,y,z)=>x>1||z>1||y>23?'sea1':null);
  V.s(cyl([0,0],22,0,1),(x,_,z)=>((x>>2)+(z>>2))%2?'ruin':'ruin2');V.s(cap([0,32,0],[0,44,0],5,3.6),'obs2');V.s(cap([0,44,0],[0,46,0],2.2),'dark');V.b(-16,2,-12,-6,6,-4,'ruin2');V.b(-15,7,-11,-7,7,-5,'red2');V.b(4,2,-16,14,8,-11,(x,y)=>y===8?'ruin':y%3?'ruin2':null);for(let i=0;i<5;i++)V.b(5+i*2,9,-14,5+i*2,10+i%2,-14,pick(['teal','brass','bone','glassy','rust'],i,2,2));V.s(cap([-34,0,-12],[-20,0,-8],7,6),(x,y,z)=>y<0?null:len(0,y,z+12+(x+34)*-.28)<4?null:'obs');
  for(const[x,z,h]of[[-44,-30,20],[40,-34,30],[46,-22,16]]){V.s(cap([x,0,z],[x+2,h,z],5,3),BAS);V.set(x+2,h+3,z,'lava')}for(const[x,z,h]of[[34,26,14],[40,30,20],[-46,24,12],[-40,30,17]])V.s(cap([x,0,z],[x*1.12,h,z*1.1],2.6,.6),'iceglass')}
-const steamUp=(pts,r)=>smokeAnim(pts,r,[238,240,238]);
-
 // ---------- utility artifacts, each on its own ----------
 const gr=fn=>()=>atRes(1.5,()=>{const L=new Map();fn((p,m,o)=>put(L,p,m,o||{}),L);return compose([{L,st:1}])});
 const ROCKM=(x,y,z)=>vn(x*.25,y*.25,z*.25)>.5?'stone':'stone2';
@@ -1727,7 +1605,6 @@ const BLD=[
  {id:'cottage',name:'A first settler\'s house',fn:cottage,yaw:.45,pitch:.34,d:[4,0,18],anim:smokeAnim([[10,31,1]],2),text:['Thick field stone, thatch, a walled plot and washing out. Low, because the breath gets up to this height too. It was here before the gold, and it means to be here after.']},
  {id:'ware',name:'Warehouse and treadwheel crane',fn:warehouse,yaw:.42,pitch:.3,d:[8,0,24],text:['Doors on both floors and a hoist beam over each, so a crate goes from ship to loft without touching the stairs. Two people walking inside the wheel lift what twenty could carry.']},
  {id:'names',name:'The Wall of Names',fn:namesWall,yaw:.3,pitch:.24,d:[-6,1,12],text:['Set stones, one line each. Lamps are kept lit by whoever still hopes. Packs that came back without their owner are left at the end, and nobody touches them. In a Hard world, this is where your name goes.']}];
-const PST=`background:linear-gradient(#4a4238,#2a2520)`;
 $('bldCards').innerHTML=BLD.map(b=>card('b-'+b.id,{...b,bg:SKY})).join('');
 for(const b of BLD)world('b-'+b.id,()=>prep([{map:model(b.fn)},{map:DELV(),s:1/12,o:b.d}],null,SUN),{yaw:b.yaw,pitch:b.pitch,anim:b.anim,zoom:b.zoom||1.05});
 $('v-leader')&&view('v-leader',()=>prep([{map:atRes(1,leader)},{map:DELV(),s:1/1.5,o:[72,0,14]}]),{yaw:.35,pitch:.2,zoom:1.12});
@@ -1801,11 +1678,6 @@ $('layers').innerHTML=LAY.map(l=>`<section class="layer" id="lay-${l.id}"><heade
 $('layNav').innerHTML=LAY.map(l=>`<a class="chip plain" href="#lay-${l.id}">${l.name}</a>`).join('');
 for(const l of LAY){for(const[id,,,make,res,u,yaw,pitch,at,zoom,anim]of l.c)world('c-'+id,()=>prep([{map:make()},...(at?[{map:DELV(),s:u/48*res,o:at.map(q=>q*res)}]:[])]),{yaw:-yaw,pitch,zoom:zoom||1.1,anim});
  for(const[id,,,fn,yaw,pitch,at,anim]of l.b)world('s-'+id,()=>prep([{map:model(fn)},{map:DELV(),s:1/12,o:at}],null,SUN),{yaw,pitch,zoom:id==='winddoor'?1.25:1.08,anim})}
-
-// ---------- utility artifacts ----------
-const gcard=g=>`<article class="card"><div class="stage"><canvas class="v" id="g-${g.id}" aria-label="${g.name}"></canvas></div><h3>${g.name}</h3><p><b>You:</b> ${g.press}</p><p><b>Where:</b> ${g.where}</p></article>`;
-$('gearKept').innerHTML=GEAR.filter(g=>g.kept).map(gcard).join('');$('gearNew').innerHTML=GEAR.filter(g=>!g.kept).map(gcard).join('');
-for(const g of GEAR)view('g-'+g.id,()=>prep([{map:g.b()}]),{yaw:-g.yaw,pitch:.3,zoom:1.05});
 
 // ---------- the book ----------
 const RAR={common:['Common','#f4f1e8'],rare:['Rare','#58c052'],unique:['Epic','#9a5ad0'],one:['Legendary','#e0b13a']};

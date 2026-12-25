@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fight workshop</title>
-<meta name="claude:search" content="A design page for fighting in a voxel descent game, split into offense and defense. Twelve ordinary weapons, three armors and nearly fifty artifacts are drawn as turnable tiny-voxel models. Panels show what a blow takes off a body and let you swing any weapon at a person, an armored one, a shelled or a big soft creature and see how many blows it takes. Each idea can be marked keep, change or cut, and the list copied.">
+<meta name="claude:search" content="A design page for fighting in a voxel descent game, split into offense and defense. Twelve ordinary weapons and three armors are drawn as turnable tiny-voxel models. Panels show what a blow takes off a body and let you swing any weapon at a person, an armored one, a shelled or a big soft creature and see how many blows it takes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -52,15 +52,15 @@ button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--
 <body>
 <header class="band alt" id="top"><div class="wrap top">
  <div><h1>Fight workshop</h1>
-  <p class="lede">What you hit with, what you wear, and which artifacts help with either. A page to argue over: whatever we settle goes into the design docs.</p>
+  <p class="lede">What you hit with, what it does to a body, and what you wear against it. Artifacts that help in a fight are in the <a href="https://claude.ai/artifact/1HRF3VUufgCcBfeuDJ6NeP">artifact workshop</a>.</p>
   <h3>Decided</h3>
   <ul><li>A blow does what the real thing would: where it lands, with what, and how hard.</li><li>Bodies are damaged where they are hit. A sharp edge can take an arm or a leg off, yours or theirs, and healing grows it back, augments included.</li><li>Quick and heavy blows, a shove, and a roll out of the way.</li><li>Three armors, each with its own pros and cons. Plain clothes are the neutral choice.</li><li>The bow gets built, and animals can be hit.</li><li>Good offensive artifacts make fights easier. That is the point of finding them.</li></ul>
   <p>The numbers are calculated, not played yet. Drag any model to turn it.</p></div>
  <div class="stage"><canvas class="v" id="hero" aria-label="A delver in plates braces a spear against a Knocker rearing up to strike"></canvas></div>
 </div></header>
-<nav aria-label="On this page"><a href="#try">Try a weapon</a><a href="#wounds">What a blow does</a><a href="#weapons">Weapons</a><a href="#offart">Offensive artifacts</a><a href="#armor">Armor</a><a href="#defart">Defensive artifacts</a><a href="#ask">Your picks</a></nav>
+<nav aria-label="On this page"><a href="#try">Try a weapon</a><a href="#wounds">What a blow does</a><a href="#weapons">Weapons</a><a href="#armor">Armor</a></nav>
 <main>
-<section class="side" id="offense"><div class="wrap"><h2>Offense</h2><p>What you hit them with, and what gives you the better of it.</p></div></section>
+<section class="side" id="offense"><div class="wrap"><h2>Offense</h2><p>What you hit them with.</p></div></section>
 <section class="band" id="try"><div class="wrap"><h2>Try a weapon</h2>
  <p class="lede">Pick one, pick something to hit, and swing. All blows here land on the body. A head takes about half as many, and a hurt leg ends a chase.</p>
  <div class="toy"><div class="stage"><canvas class="v" id="toy" aria-label="A delver holding the chosen weapon, facing the chosen target"></canvas></div>
@@ -78,21 +78,13 @@ button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--
 <section class="band" id="weapons"><div class="wrap"><h2>Ordinary weapons</h2>
  <p class="lede">Each is good at what the real thing is good at. The better ones may simply be better, and pay with their price, their size, or what they can't get through.</p>
  <div class="cards" id="weapCards"></div></div></section>
-<section class="band alt" id="offart"><div class="wrap"><h2>Offensive artifacts</h2>
- <p class="lede">Each bends a rule. An orange frame is a new idea. "Also defense" means it is in the other half too. Mark the ideas as you go, and copy the list at the end.</p><div id="off"></div></div></section>
 <section class="side d" id="defense"><div class="wrap"><h2>Defense</h2><p>The best defense is not to be hit. This is for when you are.</p></div></section>
 <section class="band alt" id="armor"><div class="wrap"><h2>Armor</h2>
  <p class="lede">Worn over the body and the upper arms, in the place of a coat. Head, hands and legs stay open. None of them slows your climbing or shortens your reach.</p>
  <div class="cards tall" id="armCards"></div>
  <div class="tbl"><table><thead><tr><th>How good it is</th><th>Quilted coat</th><th>Boiled hide</th><th>Plates</th></tr></thead><tbody id="cmp"></tbody></table></div>
  <p class="meta" style="margin-top:14px">Nothing helps against a long fall, a huge rock, drowning, or being thrown off a ledge. In the game there are no bars and no numbers, only the one line each.</p></div></section>
-<section class="band" id="defart"><div class="wrap"><h2>Defensive artifacts</h2>
- <p class="lede">Almost everything here hides you or gets you away. Very little stops a blow, which is what Thick Air is for.</p><div id="def"></div>
- <div class="group"><h3>Not made for it, but they save you</h3><div class="cards small" id="fall"></div></div></div></section>
-<section class="band alt" id="ask"><div class="wrap"><h2>Your picks</h2>
- <div class="mine"><p id="count" role="status"></p><button id="copy">Copy my picks</button></div><div id="list"></div>
- <p class="meta">Marks are kept in this browser only. Copy them and paste them into our chat.</p>
- <h3 style="margin-top:26px">Questions</h3><ol class="ask"><li>The Plumb Line drops a giant rock, and dropping boulders is out. It is also the only answer to something enormous. Does it stay?</li><li>Should there be a really good weapon you simply hold and swing? The Thin Edge and the Short Cut are my two tries.</li><li>Can an artifact be worn as armor? Somebody Else's Coat would be the first.</li><li>Nothing hides your smell, and little works against things that fly. Should an artifact do either?</li></ol></div></section>
+<section class="band" id="before" hidden><div class="wrap"><h2>What you marked here before</h2><p>The artifacts have moved to the <a href="https://claude.ai/artifact/1HRF3VUufgCcBfeuDJ6NeP">artifact workshop</a>, which can't see these marks. Copy them and paste them into our chat, and I will carry them over.</p><div id="list"></div><button id="copy">Copy them</button></div></section>
 </main>
 <script>
 {
@@ -124,7 +116,6 @@ mat('bloodglow','#ff4a50',{glow:.85});mat('helmglow','#c9f5cf',{glow:.7});
 [['window','#ffd27a',.8],['brine','#7fe0c0',.35],['chem','#d8ff7a',.7],['biolum','#7fe8ff',.9],['lava','#ff6a2a',1],['corewhite','#fff6ea',1],['lampred','#ff7a5a',.9]].forEach(([n,h,g])=>mat(n,h,{glow:g}));
 [['veil','#cfc5b8',.6],['silkfine','#eef4f0',.45],['cloudy','#dfe7ea',.35],['steamy','#eef0ee',.35],['murk','#2e6a70',.35],['husk','#e8d9b6',.4],['tide','#58b7d8',.55],['jelly','#bfe6df',.4]].forEach(([n,h,a])=>mat(n,h,{a}));
 
-const MX=n=>{const i=MAT[n];if(i===undefined)throw Error('material '+n);return i};
 // ---------- shapes ----------
 const K=(x,y,z)=>((x+512)*1024+(y+512))*1024+(z+512);
 const len=(a,b,c)=>Math.sqrt(a*a+b*b+c*c);
@@ -226,11 +217,6 @@ function delverBase(kind){const L=new Map(),d=kind!=='dock';
  }
  return L}
 function U2(a,b){return{f:(x,y,z)=>Math.min(a.f(x,y,z),b.f(x,y,z)),bb:[0,1,2].map(i=>Math.min(a.bb[i],b.bb[i])).concat([3,4,5].map(i=>Math.max(a.bb[i],b.bb[i])))}}
-const partOf=(x,y,z)=>{if(y>=46.5)return 0;if(z<-3.4&&y>=29&&y<49)return 1;
- if(Math.abs(x)>=7.4&&y>=20&&y<45)return y>=34?(x>0?2:4):(x>0?3:5);
- if(y>=31)return 6;if(y>=26)return 7;const lx=x>0?3.4:-3.4;
- if(Math.hypot(x-lx,z-.4)<3.0)return y>=15?(x>0?8:10):(x>0?9:11);return 12};
-
 // ---------- augments ----------
 const HEART=[1.3,38.5,4.7];
 function buildEmber(){const L=new Map();
@@ -345,7 +331,6 @@ function buildLantern(){const L=new Map(),c=LAMP;
  put(L,ell(c,[1.1,1.8,1.1]),'lampglow',{mode:3});
  for(const[dx,dz]of[[-1,-1],[1,-1],[-1,1],[1,1]])put(L,cap([c[0]+dx*1.35,c[1]-2,c[2]+dz*1.35],[c[0]+dx*1.35,c[1]+2,c[2]+dz*1.35],.4),'brass',{mode:3});
  put(L,ell([c[0],c[1]+2.4,c[2]],[2.0,.9,2.0]),'brass',{mode:3});put(L,ell([c[0],c[1]-2.4,c[2]],[1.9,.6,1.9]),'brass',{mode:3});return L}
-const DIAL=[-11.1,29.0,1.0];
 function buildMeter(){const L=new Map(),{el,wr}=ARM(-1);
  put(L,cap(lerp(el,wr,.42),lerp(el,wr,.58),2.15),'leather',{mode:0});
  put(L,cap([-10.1,29,1],[-11.0,29,1],2.0),'brass',{mode:3});put(L,cap([-11.0,29,1],[-11.4,29,1],1.55),'glassdark',{mode:3});
@@ -363,75 +348,7 @@ function buildPick(){const L=new Map(),d=[.526,.85],q=[.85,-.526],hc=[5.1,50.4,-
  put(L,cap([-1,40.4,-10.1],[0.2,42.4,-10.1],.95),'leather',{mode:0});return L}
 
 // ---------- creatures, people, buildings ----------
-function standIn(){const L=new Map(),B=(x0,y0,z0,x1,y1,z1,m)=>{for(let x=x0;x<x1;x++)for(let y=y0;y<y1;y++)for(let z=z0;z<z1;z++)L.set(K(x,y,z),{m:MAT[m],g:0,mode:0})};
- B(-2,0,-1,0,6,1,'sbark');B(0,0,-1,2,6,1,'sbark');B(-2,0,-1,2,1,1,'sobs');B(-2,6,-1,2,12,1,'scoral');B(-4,6,-1,-2,12,1,'scoral');B(2,6,-1,4,12,1,'scoral');
- B(-4,6,-1,-2,7,1,'sfungus');B(2,6,-1,4,7,1,'sfungus');B(-2,12,-2,2,16,2,'sfungus');B(-2,15,-2,2,16,2,'sbark');B(-2,14,1,2,15,2,'sobs');return L}
-function floater(){const L=new Map();
- const sacs=[[0,26,0,8],[-6.6,22,2,5],[6.2,22.5,-2.5,5.5]];
- for(const[a,b,c,R]of sacs)put(L,sph([a,b,c],R),'sac');
- for(const[a,b,c,R]of sacs)put(L,where(shell(sph([a,b,c],R-.4),.5),(x,y,z)=>Math.abs(x-a)<.5||Math.abs(z-c)<.5),'sacvein');
- put(L,ell([0,15.5,0],[3.2,2.6,3.2]),'floaterbody');put(L,sph([0,14.8,2.8],.85),'eyeglow');
- for(let t=0;t<7;t++){const a=t*.9;let p=[Math.cos(a)*2,14,Math.sin(a)*2];
-  for(let i=1;i<=7;i++){const q=[Math.cos(a)*(2+i*.35)+Math.sin(i*.9+a)*1.2,14-i*2.7,Math.sin(a)*(2+i*.35)+Math.cos(i*.8+a)*1.2];put(L,cap(p,q,.6-i*.05,.55-i*.05),'tendril',{mode:3});p=q}
-  put(L,sph(p,.75),'tipglow')}
- return L}
-function glider(){const L=new Map();
- put(L,cap([0,8,-7],[0,8,6],2.2,1.6),(x,y,z)=>(Math.floor(z)%4===0&&y>8.5)?'gliderdark':'gliderbody');put(L,ell([0,8.6,8],[2.2,1.8,2.6]),'gliderbody');
- for(const s of[-1,1])put(L,sph([s*1.4,9.4,9.6],.7),'eyeglow2');
- put(L,field([-25,4,-8,25,11,7],(x,y,z)=>{const ax=Math.abs(x);if(ax<1.5||ax>24)return false;const yc=8.3-(ax/24)**2*3.2;if(Math.abs(y-yc)>=.6)return false;
-  const fr=7.5-ax*.22+Math.sin(ax*.9)*.6,bk=-9+ax*.2-Math.abs(Math.sin(ax*.45))*2.2;return z<=fr&&z>=bk}),(x,y,z)=>{const ax=Math.abs(x);return(Math.abs(z-(4-ax*.15))<.6||Math.abs(z-(-2.5-ax*.03))<.6)?'gliderdark':'wing'},{mode:3});
- put(L,cap([0,8,-7],[0,7,-20],1.2,.3),'gliderbody');put(L,field([-3,6,-22,3,8,-17],(x,y,z)=>Math.abs(y-7)<.6&&Math.abs(x)<(z+22)*.55),'wing',{mode:3});
- for(const s of[-1,1])put(L,cap([s*22,5.4,1.2],[s*23,4.4,3.2],.45,.25),'gliderdark',{mode:3});
- return L}
-function limpet(){const L=new Map();
- put(L,S(box([-12,-5,-4],[12,16,5]),ell([0,5,8],[9,8.5,9])),(x,y,z)=>vn(x*.3,y*.3,z*.3)>.5?'stone':'stone2');
- put(L,where(ell([0,5,0],[7.4,7,6.4]),(x,y,z)=>z>=-1),(x,y)=>Math.floor((Math.atan2(y-5,x)+4)*5)%2?'limpetshell':'limpetridge');
- put(L,where(shell(ell([0,5,0],[7.9,7.5,1.2]),.5),(x,y,z)=>z>=-.5),'mantle',{mode:3});
- for(const s of[-1,1]){put(L,cap([s*2.4,-.8,2],[s*3.2,-2.6,5.4],.4),'mantle',{mode:3});put(L,sph([s*3.2,-2.7,5.6],.6),'eyeglow',{mode:3})}
- return L}
-function shack(){const L=new Map(),wall=(x,z)=>x===0||x===19||z===0||z===15;
- put(L,box([-4,-1,-3],[29,-1,24]),(x,y,z)=>vn(x*.3,0,z*.3)>.55?'dirt':'grassg');
- put(L,box([1,0,1],[18,0,14]),'plank2');
- put(L,field([0,0,0,19,24,15],(x,y,z)=>{if(!wall(x,z))return false;if(y<=12)return true;return(x===0||x===19)&&y<13+(16-z)*.45-.5}),(x,y,z)=>{const b=(x===0||x===19)?z:x,h=hash3(b,7,(x===0||x===19)?1:2);return h<.33?'plank':h<.66?'plank2':'plank3'});
- put(L,box([4,1,15],[7,8,15]),null,{cut:true});put(L,box([12,5,15],[15,8,15]),null,{cut:true});put(L,box([12,5,14],[15,8,14]),'winglow');
- put(L,box([3,0,16],[3,9,16]),'pole');put(L,box([8,0,16],[8,9,16]),'pole');put(L,box([3,9,16],[8,9,16]),'pole');
- put(L,field([-1,12,-1,20,22,16],(x,y,z)=>Math.abs(y-(13+(16-z)*.45))<.75),(x)=>Math.floor(x)%2?'roof':'roof2');
- for(const[x,z]of[[21,0],[26,0],[21,15],[26,15],[21,8],[26,8]])put(L,box([x,0,z],[x,22,z]),'pole');
- for(const y of[8,16]){put(L,box([21,y,0],[21,y,15]),'pole');put(L,box([26,y,0],[26,y,15]),'pole');put(L,box([20,y,0],[26,y,0]),'pole');put(L,box([20,y,15],[26,y,15]),'pole')}
- put(L,field([21,17,0,26,17,15],(x,y,z)=>hash3(z,3,9)>.3),(x,y,z)=>Math.floor(z)%2?'plank3':'plank');
- put(L,field([26,0,0,26,16,15],(x,y,z)=>Math.abs(y-z*16/15)<.6),'pole');
- put(L,box([27,0,6],[27,17,6]),'pole');put(L,box([27,0,8],[27,17,8]),'pole');for(let y=1;y<17;y+=2)put(L,box([27,y,7],[27,y,7]),'plank3');
- for(const[x,z,y0]of[[0,0,21],[19,0,21],[0,6,19],[19,6,19]])put(L,box([x,y0,z],[x,27,z]),'pole');put(L,box([0,27,0],[19,27,0]),'pole');put(L,box([0,27,0],[0,27,6]),'pole');
- put(L,box([2,10,16],[9,11,16]),'signboard');put(L,field([3,10,17,8,11,17],(x,y)=>hash3(x,y,5)>.45),'signpaint');
- put(L,box([9,8,17],[9,8,17]),'iron');put(L,box([9,6,17],[9,7,17]),'lampglow');
- put(L,box([20,0,17],[22,2,19]),'plank');put(L,box([23,0,18],[24,1,19]),'plank3');put(L,cap([-2.5,0,17],[-2.5,3,17],1.3),(x,y)=>Math.floor(y)%2?'plank2':'iron');
- return L}
-
 const cyl=(c,rad,y0,y1)=>field([c[0]-rad,y0,c[1]-rad,c[0]+rad,y1,c[1]+rad],(x,y,z)=>y>=y0&&y<=y1&&Math.hypot(x-c[0],z-c[1])<=rad);
-function foundCage(){const L=new Map();
- put(L,cyl([0,0],5.4,0,1),'tarnish');
- for(let i=0;i<11;i++){if(i===2)continue;const a=i/11*Math.PI*2+.35,x=Math.cos(a)*4.8,z=Math.sin(a)*4.8;put(L,cap([x,1,z],[x,9,z],.42),'tarnish');let q=[x,9,z];for(let k=1;k<=5;k++){const t=k/5*Math.PI/2,n=[x*Math.cos(t),9+4.6*Math.sin(t),z*Math.cos(t)];put(L,cap(q,n,.42),'tarnish');q=n}}
- put(L,shell({f:(x,y,z)=>Math.hypot(Math.hypot(x,z)-4.8,y-5.5),bb:[-6,4,-6,6,7,6]},.5),'tarnish');
- put(L,{bb:[-2,13,-1,2,17,1],f:(x,y,z)=>Math.hypot(Math.hypot(x,y-14.8)-1.2,z)-.45},'tarnish');
- put(L,ell([0,6,0],[2.6,3,2.6]),(x,y,z)=>cell(x,y,z)<.12?'star':'void',{mode:3});return L}
-function foundJar(){const L=new Map();
- put(L,where(ell([0,5.6,0],[3.6,3.2,3.4]),(x,y,z)=>vn(x*.8,y*.8,z*.8)>.3),'mist');put(L,field([-3,1,-3,3,4,3],(x,y,z)=>Math.hypot(x,z)<3&&hash3(Math.round(x*RES),1,Math.round(z*RES))<.2&&y<3.6),'rain',{mode:3});
- put(L,where(shell(cap([0,4.4,0],[0,7.6,0],4.6),.5),(x,y)=>y>=0),'glassy',{mode:3});put(L,cyl([0,0],2.7,12,13),'glassy',{mode:3});put(L,cyl([0,0],2.5,13,15.4),'cork');return L}
-function foundDoll(){const L=new Map();
- put(L,ell([0,5.6,0],[2.8,3.8,2.2]),'oldcloth');for(const s of[-1,1]){put(L,cap([s*1.4,3,0],[s*2.2,.6,1.6],1.2,1),'oldcloth');put(L,cap([s*2.4,7.6,0],[s*4.6,4.6,.8],.95,.8),'oldcloth')}
- put(L,cap([0,6,2.1],[0,8,2.0],.35),'scarf');
- put(L,ell([0,11.6,.1],[2.9,3.1,2.8]),'oldcloth');put(L,S(shell(ell([0,11.8,-.2],[3.4,3.7,3.4]),.6),field([-3,8,1,3,15,5],(x,y,z)=>z>1.4&&(x/2.3)**2+((y-11.5)/2.5)**2<1)),'oldhood');
- put(L,cap([.2,15,-1],[1.2,17,-2.6],1.2,.4),'oldhood');put(L,sph([-1.1,12,2.8],.65),'eye');put(L,sph([1.1,12,2.8],.65),'eyeglow');return L}
-function foundGlass(){const L=new Map();
- for(const y of[0,16])put(L,cyl([0,0],4.6,y,y+1),'wood');for(let i=0;i<3;i++){const a=i*2.094+.5;put(L,cap([Math.cos(a)*3.9,1,Math.sin(a)*3.9],[Math.cos(a)*3.9,16,Math.sin(a)*3.9],.5),'wood')}
- const rad=y=>.7+2.7*Math.pow(Math.abs(y-8.5)/7.5,.65);
- put(L,field([-3,1,-3,3,16,3],(x,y,z)=>{const q=Math.hypot(x,z);return q<rad(y)-.7&&(y<4.4-q*.5||(y>9&&y<12.4))}),'sand');
- put(L,field([-4,1,-4,4,16,4],(x,y,z)=>Math.abs(Math.hypot(x,z)-rad(y))<.5&&!(x>.6&&z>-.5&&y>9.5&&y<13.5)),'glassy',{mode:3});
- put(L,field([1,5,-2,9,14,5],(x,y,z)=>cell(x,y,z,2)<.12*(1-(x-1)/9)&&Math.abs(y-(12-(x-1)*.4))<2.2),'sand',{mode:3});return L}
-function foundHeart(){const L=new Map(),c=[0,6,0],b=U2(ell([-1.9,7,0],[3.5,3.7,3.1]),U2(ell([1.9,7,0],[3.5,3.7,3.1]),cap([0,6,0],[.4,1.4,0],3.6,.8)));
- put(L,b,'char');put(L,where(b,iso((x,y,z)=>vn(x*.42+5,y*.42,z*.42),.5)),'vein',{mode:1});put(L,ell([.4,6.4,2.6],[1.2,1.5,1.2]),'embercore');
- put(L,cap([-1.4,10,0],[-2,13,-.4],1.2,.9),'char');put(L,cap([1.4,10,0],[2.8,12,.3],1,.8),'char');return L}
-
 // ---------- new augment ideas ----------
 const seg=(L,pts,r0,r1,m,g0,g1,o)=>{const n=pts.length-1;for(let i=0;i<n;i++){const a=pts[i],b=pts[i+1],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=len(...d)||1;put(L,cap(a,b,r0+(r1-r0)*i/n,r0+(r1-r0)*(i+1)/n),m,{mode:3,g:(x,y,z)=>g0+(g1-g0)*(i+Math.max(0,Math.min(1,((x-a[0])*d[0]+(y-a[1])*d[1]+(z-a[2])*d[2])/(l*l))))/n,...o})}};
 function buildHands(){const L=new Map();for(const s of[-1,1]){const e=s>0?[17,52,-1]:[-17,49,-2],w=s>0?[14.6,42,10]:[-13.4,36.4,9.4];seg(L,[[s*3.6,43,-7],[s*9,49.6,-8],e,w],2.1,1.4,'worm',.05,.8);put(L,sph(e,1.7),'flesh',{mode:3,g:()=>.5});
@@ -494,9 +411,6 @@ const TOOLS=[
  {id:'meter',name:'Depth Meter',b:buildMeter,col:'#5ff0dc',hook:'Left wrist',does:'Your depth, shown as glowing voxel motes over the dial: on-screen information you earned.'},
  {id:'anchor',name:'Breath Anchor',b:buildAnchor,col:'#9ef7ff',hook:'Pack side',does:'A stake that holds against the breath. Drive it in and clip on before the in-breath.'},
  {id:'pick',name:'Joint Pick',b:buildPick,col:'#6f747a',hook:'Across the pack',does:'Stone splits along its joints where it strikes, in big blocks instead of one at a time.'}];
-const EMIT={mending:[{t:'spark',p:[9,20,4],r:2},{t:'spark',p:[-9,20,4],r:2}],bell:[{t:'mote2',p:[0,43,15],r:3}],tideblood:[{t:'drip',p:[9,24,2],r:1.2}],moult:[{t:'flake',p:[-9,46,-3],r:2.5},{t:'flake',p:[4,60,-6],r:2}],stoneskin:[{t:'grit',p:[-8,30,2],r:1.5}],swarm:[{t:'bit',p:[9,25,-1],r:5},{t:'bit',p:[-9,25,-1],r:5},{t:'bit',p:[0,16,-5],r:6}],weather:[{t:'rain',p:[7,42,-3],r:5},{t:'rain',p:[-7,42,-3],r:5},{t:'rain',p:[0,42,-9],r:4}],ember:[{t:'spark',p:HEART,r:7}],gills:[{t:'drip',p:[4.8,46.5,-1],r:1.5},{t:'drip',p:[-4.8,46.5,-1],r:1.5}],steam:[{t:'steam',p:[5,48.5,-1.5],r:9},{t:'steam',p:[-5,48.5,-1.5],r:9}],
- smoulder:[{t:'ember',p:[7,46.5,0],r:5},{t:'ember',p:[-7,46.5,0],r:5}],sails:[{t:'spore',p:[0,50,-8],r:2.5}],lantern:[{t:'lamp',p:LAMP,r:3.5}],meter:[{t:'mote',p:DIAL,r:6}],rope:[{t:'lamp',p:[7.7,18.4,2.5],r:1}]};
-
 const cache={};
 const layerOf=(id)=>cache[id+'@'+RES]||(cache[id+'@'+RES]=(AUG.find(a=>a.id===id)?.b||SYN.find(a=>a.id===id)?.b2||TOOLS.find(a=>a.id===id)?.b)());
 const base=()=>cache['base@'+RES]||(cache['base@'+RES]=delverBase('delver'));
@@ -729,7 +643,6 @@ const at=(q,{c=[0,0,0],yaw=0,pitch=0,roll=0,s=1}={})=>{const cy=Math.cos(yaw),sy
 // a shallow dish facing n: ears, neck fans
 const dish=(q,c,n,R,m,bow=.028,th=.95)=>{const l=len(...n);n=n.map(a=>a/l);const hr=(x,y,z)=>{const a=x-c[0],b=y-c[1],d=z-c[2],h=a*n[0]+b*n[1]+d*n[2];return[h,Math.sqrt(Math.max(0,a*a+b*b+d*d-h*h))]};
  q(field([c[0]-R-3,c[1]-R-3,c[2]-R-3,c[0]+R+3,c[1]+R+3,c[2]+R+3],(x,y,z)=>{const[h,r]=hr(x,y,z);return r<R&&Math.abs(h-r*r*bow)<th}),(x,y,z)=>m(hr(x,y,z)[1]/R,x-c[0],y-c[1],z-c[2]))};
-const rocky=(a='greyr',b='greyr2',s=.12)=>(x,y,z)=>{const n=vn(x*s,y*s*1.6,z*s);return n>.66?'stone':n>.36?a:b};
 const ground=(q,rx,rz,m,o={})=>q({bb:[-rx,-(o.d||9),-rz,rx,0,rz],f:(x,y,z)=>{const e=Math.hypot(x/rx,z/rz)+(vn(x*.07+3,1,z*.07)-.5)*.28;return Math.max(e-1+(-y/(o.d||9))*.34,y)}},m);
 
 const knocker=mob((q0,s)=>{const F=(x,y,z)=>{const n=vn(x*.35,y*.14,z*.35);return n>.62?'knk3':n>.34?'knk':'knk2'};
@@ -746,44 +659,20 @@ const knocker=mob((q0,s)=>{const F=(x,y,z)=>{const n=vn(x*.35,y*.14,z*.35);retur
  let p=[0,12,-20];for(let i=1;i<12;i++){const t=i/11,n=[Math.sin(t*2.6)*22,6+Math.sin(t*3)*6,-20-t*30+t*t*8];q(cap(p,n,4+Math.sin(t*3)*3),(x,y,z)=>vn(x*.7,y*.7,z*.7)>.5?'knk':'knk2');p=n}});
 
 // ---------- weapons ----------
-const quickthorn=gr(q=>{q(ell([0,9,0],[8,8.6,8]),(x,y,z)=>{const a=Math.floor((Math.atan2(z,x)+4)*2.6)%2;return vn(x*.5,y*.5,z*.5)>.6?'leather2':a?'barkdark':'bark'});for(let i=0;i<26;i++){const a=i*2.4,u=1-2*(i+.5)/26,w=Math.sqrt(1-u*u);q(cap([Math.cos(a)*w*7,9+u*7.6,Math.sin(a)*w*7],[Math.cos(a)*w*14,9+u*14.6,Math.sin(a)*w*14],1,.25),i%3?'horn':'bone')}
- q(where(ell([0,9,0],[8.4,9,8.4]),(x,y,z)=>Math.abs(x+Math.sin(y)*.7)<.7&&z>2),'gill',{mode:1});let p=[1,16,3];for(let i=1;i<16;i++){const a=i*.5,n=[1+Math.sin(a)*(3+i*.3),16+i*1.3,3+Math.cos(a)*(3-i*.12)];q(cap(p,n,.9-i*.03),i%2?'mossA':'leafA');if(i%3===0)q(cap(n,[n[0]*1.3,n[1]+2,n[2]*1.5],.5,.2),'horn');p=n}});
-const skipstone=gr(q=>{const P=at(q,{c:[0,14,0],pitch:.5,roll:.18});P(ell([0,0,0],[17,3.6,14]),(x,y,z)=>{const r=Math.hypot(x/17,z/14);return y>0&&Math.abs(r-.42)<.045||y>0&&Math.abs(r-.68)<.04||y>0&&r<.12?'teal':vn(x*.3,y*.3,z*.3)>.55?'slate':'slate2'});for(const[x,y,z]of[[-15,3,9],[-22,1,14]])q(ell([x,y,z],[2,1,2]),'slate2')});
-const longknife=gr(q=>{const P=at(q,{c:[0,12,0],yaw:-Math.PI/2});P({bb:[-1.4,-5,-4,1.4,5,34],f:(x,y,z)=>{const h=z>20?4.4*(1-(z-20)/14):4.4;return Math.max(Math.abs(x)-(y<0?.35+(y+h)*.22:1.2),y-h*.6,-h-y,-4-z,z-34)}},(x,y,z)=>y<-1.6?'silver2':vn(x,y*.3,z*.16)>.6?'plateA':'helm');P(box([-2.6,-3.4,-6],[2.6,3.4,-3.6]),'gilt');P(cap([0,0,-6],[0,0,-19],2.2,2),(x,y,z)=>Math.floor(z*.9+y*.4+60)%2?'leather':'leather2');P(cap([0,0,-20],[0,0,-27],3.4,.5),'brass')});
-const heavydust=gr(q=>{q(box([-20,0,-12],[20,5,12]),(x,y,z)=>Math.abs(z)<.5||Math.abs(z)>11.4?'timber':vn(x*.1,y,z*.8)>.5?'plank':'plank2');q(where(ell([-3,6.6,0],[14,4.8,10]),(x,y)=>y>2),null,{cut:true});q({bb:[-13,2,-9,8,22,9],f:(x,y,z)=>{const t=(y-2)/18,r=y<14?9.6*Math.sqrt(1-((y-6)/9.6)**2*.75):3+Math.abs(y-15.4)*1;return y>20||y<2.2?1:Math.hypot(x+3,z)-r+vn(x*.4,y*.2,z*.4)*1.4}},mott('oldcloth','hide2',.4));q(field([-9,14,-6,3,16.4,6],(x,y,z)=>Math.abs(Math.hypot(x+3,z)-3.4)<.9),'rope');for(let i=0;i<120;i++){const a=hash3(i,1,1)*2.4-1.2,r=7+hash3(i,2,1)*13,x=-3+Math.cos(a)*r,z=Math.sin(a)*r*.7;if(x>19||Math.abs(z)>11)continue;q(sph([x,5-(r<11?1.6:.2),z],.8),i%5?'ink':'silver2')}});
-const wishbone=gr(q=>{for(const s of[-1,1]){tube(q,[[0,30,0],[s*4,24,0],[s*10,13,0],[s*11,4,1],[s*8,0,2]],2.6,1.5,(x,y,z)=>y<13?(s>0?'red':'blueA'):vn(x*.6,y*.6,z*.6)>.6?'bone2':'bone');q(ell([s*7.6,0,2],[2.6,2,2.4]),s>0?'red2':'navy');for(let i=0;i<4;i++)q(sph([s*(5+i*1.6),22-i*2.6,2.2],.7),'dark',{mode:1})}q(ell([0,32,0],[3.6,3.4,2.4]),'bone');q(field([-.6,25,-4,.6,36,4],(x,y)=>Math.abs(x-Math.sin(y)*.4)<.5),'dark',{mode:1})});
-const twinpins=gr(q=>{for(const s of[-1,1]){const P=at(q,{c:[s*13,2,0],roll:s*.42});P(cap([0,0,0],[0,24,0],.4,1.8),(x,y)=>y<7?'silver2':'iron');P(field([-5,22,-2,5,34,2],(x,y,z)=>Math.hypot(Math.hypot(x,y-28)-3.8,z)<1.3),s>0?'rust':'gilt');P(cap([-3,23,0],[3,23,0],1.4),'plateB')}q(field([-20,-3,-9,20,0,9],(x,y,z)=>Math.hypot(x/20,z/9)<1-(-y)*.05),rocky())});
-const pinAnim=t=>{const o=[];for(let i=0;i<16;i++){const u=(i/16+t*.35*(i%2?1:-1)+9)%1,a=u*Math.PI;o.push({x:(-3+6*u)*1.5+Math.sin(i+t)*1,y:(29+Math.sin(a)*2)*1.5+Math.sin(t*3+i)*1.4,z:Math.cos(i*2+t)*2,s:.9,c:[214,190,120],glow:1,a:Math.sin(a)})}return o};
 const patient=gr(q=>{const P=at(q,{c:[0,2,0],roll:-.35});P(cap([0,0,0],[0,40,0],1.8,1.6),(x,y)=>y<12?(Math.floor(y*1.1)%2?'leather':'leather2'):ROOT(x*3,y,1)>.5?'plank':'timber');P(box([-12,34,-5],[12,45,5]),(x,y,z)=>Math.abs(x)>9.6?'plateA':Math.abs(Math.abs(x)-9.2)<.5?'gilt':vn(x*.3,y*.3,z*.3)>.55?'iron':'plateB');P(field([-5,14,-5,5,18,5],(x,y,z)=>Math.hypot(Math.hypot(x,z)-3.2,y-16)<1),'gold');for(let i=0;i<7;i++)P(box([-7.6+i*2.3,37,4.6],[-6.8+i*2.3,42.4,5.6]),i<5?'embercrack':'dark')});
 const thunder=gr(q=>{q({bb:[-13,0,-13,13,21,13],f:(x,y,z)=>{const r=9.5+3.2*Math.sin(Math.min(1,y/20)*2.7);return Math.max(Math.hypot(x,z)-r,y-20,-y)}},(x,y,z)=>{const a=Math.atan2(z,x);return iso((X,Y,Z)=>vn(X*.24,Y*.24,Z*.24),.42)(x,y,z)?'charge':Math.abs(y-10)<.8?'brass':vn(x*.4,y*.2,z*.4)>.5?'tile':'tile2'});q(where(ell([0,19,0],[12.4,7,12.4]),(x,y)=>y>=20),mott('hide','cream',.3));for(let i=0;i<14;i++){const a=i/14*6.283,b=a+.22;q(cap([Math.cos(a)*11.6,20,Math.sin(a)*11.6],[Math.cos(b)*12.6,8,Math.sin(b)*12.6],.6),'rope')}q(field([-14,19,-14,14,21.4,14],(x,y,z)=>Math.abs(Math.hypot(x,z)-11.8)<1.1),'leather')});
-const thunderAnim=t=>{const o=[];for(let i=0;i<12;i++){const u=(t*.8+i/12)%1,a=i*2.4;o.push({x:Math.cos(a)*(26-u*22)*1.5,y:(30-u*7)*1.5,z:Math.sin(a)*(26-u*22)*1.5,s:1.2,c:[191,228,255],glow:1,a:u})}return o};
-const farfist=gr(q=>{q(cap([0,0,0],[0,16,0],8,6.2),(x,y)=>Math.floor(y/3.6)%2?'plateA':'plateB');q(field([-9,-1,-9,9,2,9],(x,y,z)=>Math.hypot(x,z)<9&&Math.hypot(x,z)>5.6),'gilt');q(ell([0,24,0],[8.4,7.6,6.6]),mott('plateA','plateB',.4));for(let i=0;i<4;i++){const x=-6+i*4;q(cap([x,28,3],[x,26.6,9.6],2.3),i%2?'plateA':'plateB');q(cap([x,26.6,9.6],[x,20,9.4],2.1),'plateB');q(sph([x,30,3.6],1.7),'gilt')}q(cap([-8.6,22,3],[-4,18.6,10.4],2.3,2),'plateA');
- q(field([-6,17,-12,6,29,-5],(x,y,z)=>Math.hypot(Math.hypot(x,y-23)-4.4,z+7.4)<1.2),'brass');q(field([-4,19,-9,4,27,-6],(x,y,z)=>Math.hypot(x,y-23)<3.8&&Math.abs(z+7.4)<.7),'teal')});
-const plumbline=gr(q=>{q(field([-14,-2,-14,14,1,14],(x,y,z)=>Math.hypot(x,z)<13-(-y)*.6+vn(x*.3,1,z*.3)*2),rocky());q({bb:[-7,1,-7,7,16,7],f:(x,y,z)=>{const r=y<9?(y-1)*.75+.3:6.3-(y-9)*.45;return Math.hypot(x,z)-r}},(x,y)=>Math.abs(y-9)<.8?'gilt':'gold');q(cyl([0,0],2,15,18),'gold2');q(cap([0,18,0],[0,58,0],.65),(x,y)=>Math.floor(y)%2?'cream':'sail2');q(field([-4,57,-2,4,65,2],(x,y,z)=>Math.hypot(Math.hypot(x,y-61)-2.8,z)<.8),'gold')});
-const plumbAnim=t=>{const o=[];for(let i=0;i<14;i++){const u=1-(t*.5+i/14)%1;o.push({x:Math.sin(i*2.1)*2.4,y:(20+u*46)*1.5,z:Math.cos(i*2.1)*2.4,s:1.1,c:[240,200,96],glow:1,a:Math.sin(u*3.14)})}return o};
 // augments: the thing as found, and grown into a delver
 const worn=fn=>()=>atRes(1.5,()=>{const L=new Map();fn((p,m,o)=>put(L,p,m,o||{}));return compose([{L:base(),st:1},{L,st:1}])});
 const quills=worn(q=>{const Q=(a,b,i,r=.95)=>{const m=lerp(a,b,.62);q(cap(a,m,r,r*.75),i%2?'cream':'bone2',{mode:3});q(cap(m,b,r*.75,.25),'ink',{mode:3})};for(const s of[-1,1]){const{sh,el,wr}=ARM(s);for(let i=0;i<9;i++){const p=lerp(el,wr,-.08+i*.12);for(const d of[-1,0,1])Q([p[0]+s*1.2,p[1],p[2]+d*1.3],[p[0]+s*(7+hash3(i,d,1)*3),p[1]+6+hash3(i,d,2)*3,p[2]+d*4-3],i)}for(let i=0;i<4;i++)for(const d of[-1,1])Q([sh[0]+s*.6,sh[1]+.8-i,sh[2]+d*1.4],[sh[0]+s*(6+i),sh[1]+8-i*1.6,sh[2]+d*4-2],i)}
  for(let i=0;i<12;i++){const s=i%2?1:-1,y=30+i*1.1;Q([s*(3.6+(i%3)),y,-8.2],[s*(7+(i%3)*2),y+7,-17],i)}
  q(ell([30,7,2],[7,7,7]),'leather2');for(let i=0;i<30;i++){const a=i*2.4,u=1-1.5*(i+.5)/30,w=Math.sqrt(1-u*u);Q([30+Math.cos(a)*w*6,7+u*6,2+Math.sin(a)*w*6],[30+Math.cos(a)*w*13,7+u*13,2+Math.sin(a)*w*13],i,.8)}});
-const rambrow=worn(q=>{const H=(x,y,z)=>vn(x*.6,y*.6,z*.6)>.6?'hide2':'horn';q(where(shell(ell([0,52.6,.6],[5.6,6,6]),1.1),(x,y,z)=>z>0&&y>53.4&&y<60),H);q(cap([0,57,3.6],[0,53.6,6.4],1.5,1),'horn');for(const s of[-1,1]){let p=[s*4,56.6,1.6];for(let i=1;i<12;i++){const a=i*.44,r=[s*(4.4+i*.62),56.4+Math.sin(a)*5.4,1.6-(1-Math.cos(a))*5];q(cap(p,r,2.3-i*.14,2.2-i*.14),i%2?'horn':'hide2');p=r}for(let i=0;i<3;i++)q(ell([s*(7-i*.3),44-i*1.6,.4],[2.8,1.3,3]),i%2?'horn':'bone2',{mode:3})}
- q(ell([31,8,0],[6,7,6.4]),mott('bone','bone2',.4));q(ell([31,3.4,6],[3.6,3.4,5.4]),'bone');for(const s of[-1,1]){q(sph([31+s*3.6,8,5],1.7),'dark');let p=[31+s*3.6,12.6,0];for(let i=1;i<12;i++){const a=i*.46,r=[31+s*(3.6+i*.8),12+Math.sin(a)*6,-(1-Math.cos(a))*5];q(cap(p,r,2.3-i*.15),i%2?'horn':'hide2');p=r}}q(ell([31,13.6,3],[2.6,1.4,2.2]),'dark',{mode:1})});
-const stormvein=worn(q=>{const fork=(p,d,n,r,k)=>{for(let i=0;i<n;i++){const e=[p[0]+d[0]+(hash3(i,k,1)-.5)*3,p[1]+d[1]+(hash3(i,k,2)-.5)*2,p[2]+d[2]+(hash3(i,k,3)-.5)*2.4];q(cap(p,e,r),'spark',{mode:3});if(i%2&&r>.4)fork(e,[d[0]*.4+(hash3(i,k,4)-.5)*4,d[1]*.8,d[2]+(hash3(i,k,5)-.5)*3],3,r*.7,k*7+i);p=e}};for(const s of[-1,1]){const{sh,el,wr}=ARM(s),N=22;for(const o of[0,2.1,4.2])for(let i=0;i<N;i++){const f=t=>{const p=t<.5?lerp(sh,el,t*2):lerp(el,wr,t*2-1),a=o+t*3+Math.sin(t*17+o)*.7,r=2.5-t*.6;return[p[0]+Math.cos(a)*r,p[1],p[2]+Math.sin(a)*r]};q(cap(f(i/N),f((i+1)/N),.42),'spark',{mode:3});if(i%7===3)q(cap(f(i/N),[f(i/N)[0]+s*2,f(i/N)[1]-2,f(i/N)[2]+1],.35),'spark',{mode:3})}for(let i=-1;i<2;i++)q(cap([s*9.4+i,22,3],[s*9.8+i*1.6,18.6,4.4],.45,.3),'spark',{mode:3})}
- const G=(p,e,r)=>q(cap(p,e,r,r*.7),(x,y,z)=>vn(x*.6,y*.6,z*.6)>.72?'spark':vn(x*.5,y*.5,z*.5)>.4?'sand':'glassdark');G([31,0,0],[31,12,0],2.6);G([31,12,0],[26,21,1],2);G([31,12,0],[36,20,-1],2);G([26,21,1],[23,29,0],1.4);G([26,21,1],[29,28,2],1.2);G([36,20,-1],[41,26,0],1.3);G([36,20,-1],[34,29,-2],1.2);q(ell([31,0,0],[6,1.6,6]),'sand')});
-const sparkAnim=t=>{const o=[];for(let i=0;i<10;i++){const k=Math.floor(t*7+i*.37),s=i%2?1:-1;if(hash3(k,i,1)<.55)continue;const y=22+hash3(k,i,2)*22;o.push({x:s*(12+hash3(k,i,3)*4)*1.5,y:y*1.5,z:(hash3(k,i,4)-.5)*9,s:1.1,c:[205,235,255],glow:1,a:1})}return o};
 mat('noon','#fff2c4',{glow:1});
-const noonflask=gr(q=>{q(sph([0,11,0],6.4),'noon');q(where(shell(sph([0,11,0],10),.6),(x,y,z)=>y<20&&!(Math.abs(x)<1.2&&z>0&&y>4)),'glassy',{mode:3});q(shell(cyl([0,0],3.2,19,26),.1),'glassy',{mode:3});q(field([-4,18,-4,4,26,4],(x,y,z)=>Math.abs(Math.hypot(x,z)-3)<.6),'glassy',{mode:3});q(cyl([0,0],2.9,24,29),'cork');for(let i=0;i<4;i++){const a=i*1.57+.78;q(tubeCap([Math.cos(a)*10.6,11,Math.sin(a)*10.6],[Math.cos(a)*3.8,21,Math.sin(a)*3.8]),'gilt')}q(field([-12,9.8,-12,12,12.2,12],(x,y,z)=>Math.abs(Math.hypot(x,z)-10.6)<.8),'gilt');q(field([-8,0,-8,8,2.4,8],(x,y,z)=>Math.hypot(x,z)<7.4&&Math.hypot(x,z)>3.4),'gilt')});
-function tubeCap(a,b){return cap(a,b,.75)}
-const darklamp=gr(q=>{const B=(x,y)=>vn(x*.4,y*.4,1)>.5?'iron':'helm2';q(box([-8,0,-8],[8,2.4,8]),B);q(box([-8,21,-8],[8,23.4,8]),B);q({bb:[-7,23,-7,7,30,7],f:(x,y,z)=>Math.max(Math.abs(x),Math.abs(z))-(7-(y-23)*.8)},B);for(const a of[-7,7])for(const b of[-7,7])q(cap([a,2,b],[a,22,b],1),'iron');q(sph([0,11.6,0],5.4),'black');q(where(shell(sph([0,11.6,0],6.6),.7),iso((x,y,z)=>vn(x*.3,y*.3,z*.3),.6)),'void',{mode:3});q(field([-5,29,-1.4,5,38,1.4],(x,y,z)=>Math.hypot(Math.hypot(x,y-32)-4,z)<.9),'iron')});
-const darkAnim=t=>{const o=[];for(let i=0;i<46;i++){const u=(hash3(i,1,1)+t*.12)%1,a=i*2.4+t*.3,b=(hash3(i,2,1)-.5)*2.4,r=(8+u*20)*1.5;o.push({x:Math.cos(a)*Math.cos(b)*r,y:17+Math.sin(b)*r*.8,z:Math.sin(a)*Math.cos(b)*r,s:3.4*(1-u*.6),c:[9,8,18],a:(1-u)*.85})}return o};
-
 // ---------- the delver in a pose: a hand goes where it is told, and the elbow finds its own way ----------
 const reachArm=(s,h)=>{const sh=[s*6.8,43,0],a=9.2,b=9.8,d0=len(h[0]-sh[0],h[1]-sh[1],h[2]-sh[2]),d=Math.min(a+b-.2,d0),e=lerp(sh,h,d/d0),n=lerp(sh,e,a/(a+b)),o=Math.sqrt(Math.max(0,a*a-(d*a/(a+b))**2)),el=[n[0]+s*o*.62,n[1]-o*.74,n[2]-o*.26];return{sh,el,wr:lerp(el,e,1/1.14)}};
 const posedDelver=(p,fn)=>()=>atRes(1.5,()=>{POSE=p?{[-1]:reachArm(-1,p.R),1:reachArm(1,p.L||[9.6,24,2])}:null;try{const L=delverBase('delver');if(fn)fn((q,m,o)=>put(L,q,m,o||{}),L);return compose([{L,st:1}])}finally{POSE=null}});
 const axis=p=>{const cp=Math.cos(p.pitch),sp=Math.sin(p.pitch);return[sp*Math.sin(p.yaw||0),cp,sp*Math.cos(p.yaw||0)]};
 // ---------- ordinary weapons: the grip is at 0, the working end points up, the edge faces +z ----------
 const grainY=(x,y,z)=>vn(x*.8,y*.16,z*.8)>.55?'plank2':'plank',steel=(x,y,z)=>vn(x*.5,y*.3,z*.5)>.66?'helm':'plateA',wrap=(x,y)=>Math.floor(y*.9+60)%2?'leather':'leather2';
-const p0=p=>p.slice();
 const ARMS={
  fists:()=>{},
  knife:q=>{q(cap([0,-3.6,0],[0,3.4,0],1.15),wrap);q(box([-1.4,3.4,-1.7],[1.4,4.6,2]),'brass');q(field([-.7,4.6,-2,.7,18,2.4],(x,y,z)=>z>-1.3+Math.max(0,y-13)*.42&&z<1.8-Math.max(0,y-15)*.5),(x,y,z)=>z>.9?'silver2':steel(x,y,z))},
@@ -837,20 +726,6 @@ const ARMOR={
 const inArmor=k=>posedDelver(null,k?q=>ARMOR[k](q):null);
 // ---------- the four new artifacts ----------
 mat('honey','#e9ab45',{a:.5});mat('honey2','#ffd07a',{glow:.55});mat('noedge','#d9fbff',{glow:.9});mat('nothing','#bfeef4',{a:.22});mat('hole','#0b0712');mat('holerim','#b58cff',{glow:.9});
-const thinedge=gr(q=>{const cut=(x,y)=>y-13-x*.42,rk=(dx,dy)=>({bb:[-24,-2,-14,24,32,14],f:(x,y,z)=>{const X=x-dx,Y=y-dy;return Math.max(len(X/1.25,(Y-13)*1.02,z*1.1)-13.4-vn(X*.2,Y*.2,z*.2)*4,1-y)}});
- q(where(rk(0,0),(x,y)=>cut(x,y)<-.4),(x,y,z)=>cut(x,y)>-1.6?'wstone':rocky()(x,y,z));q(where(rk(5,3.4),(x,y)=>cut(x,y)>.9),(x,y,z)=>cut(x,y)<2.1?'wstone':rocky()(x,y,z));
- const B=at(q,{c:[-30,.6,4],roll:-1.17});B(field([-3.4,5,-.5,3.4,56,.5],(x,y)=>Math.abs(x)<3-Math.max(0,y-48)*.36),(x,y)=>Math.abs(x)>2.2-Math.max(0,y-48)*.36||y>53?'noedge':'nothing',{mode:0});B(cap([0,-8,0],[0,2,0],1.6),wrap);B(cap([-6,4,0],[6,4,0],1.3),'silver2');B(sph([0,-10,0],2.2),'teal')});
-const shortcut=gr(q=>{const ring=(c,yaw,r)=>{const P=at(q,{c,yaw});P(field([-r-2,-r-2,-.6,r+2,r+2,.6],(x,y)=>Math.hypot(x,y)<r),'hole');P(field([-r-2,-r-2,-1,r+2,r+2,1],(x,y,z)=>Math.abs(Math.hypot(x,y)-r)<1.1),'holerim')};
- q(field([-19,0,-17,19,24,17],(x,y,z)=>{const r=17*Math.pow(Math.max(0,(23-y)/23),.55);return y>=0&&Math.hypot(x,z)<r+Math.cos(Math.atan2(z,x)*11)*.7}),(x,y,z)=>Math.cos(Math.atan2(z,x)*11)<-.4?'limpetridge':Math.floor(y*.5+vn(x*.2,y*.2,z*.2)*2)%3?'limpetshell':'shell');
- q(cap([-62,17,0],[-27,12,0],1.3),grainY);q(cap([-60,16.8,0],[-52,15.6,0],1.7),wrap);ring([-26,12,0],1.57,5.4);
- ring([31,16,0],1.57,5.4);q(cap([30,16,0],[27,15.6,0],1.3),grainY);q(cap([28,15.7,0],[24,15,0],1.7,1.2),'iron');q(field([12,9,-1,26,20,1],(x,y,z)=>{const t=(25-x)/12;return t>0&&t<1&&Math.abs(y-14.6+t*1)<3*Math.sin(Math.min(1,t*1.1+.16)*2.75)}),(x,y)=>'silver2',{mode:0});for(let i=0;i<9;i++)q(cap([13,14,0],[13+hash3(i,1,1)*7-2,14+(hash3(i,2,1)-.5)*13,(hash3(i,3,1)-.5)*14],.45),'dark',{mode:1})});
-const thickair=gr(q=>{const R=17;q(field([-R-2,22,-2,R+2,22+2*R+4,2],(x,y,z)=>Math.hypot(Math.hypot(x,y-41)-R,z)<1.5),(x,y)=>Math.floor((Math.atan2(y-41,x)+4)*4)%3?'brass':'gilt');q(field([-R,24,-3.4,R,58,3.4],(x,y,z)=>{const r=Math.hypot(x,y-41);return r<R-1&&Math.abs(z)<3.2*Math.sqrt(1-(r/R)**2)+.5}),(x,y,z)=>vn(x*.22,y*.22,z*.4)>.7?'honey2':'honey',{mode:3});q(cap([0,6,0],[0,24,0],1.8),wrap);q(sph([0,4.6,0],2.4),'brass');q(cap([-3,24,0],[3,24,0],1.6),'brass');
- for(const[x,y,z]of[[-7,47,2],[5,38,5],[1,50,12]]){q(cap([x,y,z-3],[x,y,z+22],.55),'plank3');q(cap([x,y,z-3],[x,y,z-6],1.2,.2),'silver2');for(const s of[-1,1])q(box([x-.3,s>0?y+.4:y-2.2,z+17],[x+.3,s>0?y+2.2:y-.4,z+22]),'red')}});
-const airAnim=t=>{const o=[];for(let i=0;i<22;i++){const u=(hash3(i,1,3)+t*.05)%1,a=i*2.4;o.push({x:Math.cos(a)*(4+hash3(i,2,3)*18),y:(28+u*26)*1.5,z:(5+hash3(i,3,3)*3)*(i%2?1:-1),s:1,c:[255,206,120],glow:1,a:Math.sin(u*3.14)*.8})}return o};
-const othercoat=posedDelver(null,(q,L)=>{const gap=(x,y,z)=>z>0&&Math.abs(x)<.7+Math.max(0,30-y)*.12,sec=(x,y,z)=>Math.floor((Math.atan2(x,z)+3.15)*1.6+vn(x*.12,y*.12,z*.12)*3+y*.07);
- const M=(x,y,z)=>{const k=((sec(x,y,z)%5)+5)%5;return k===0?(vn(x*.9,y*.2,z*.9)>.5?'furA':'furB'):k===1?(Math.floor(y*.6+Math.abs(Math.atan2(x,z)*5)%1.4)%2?'feather':'feather2'):k===2?(vn(x*.4,y*.4,z*.4)>.5?'snake':'snake2'):k===3?(vn(x*.5,y*.5,z*.5)>.5?'flesh2':'flesh3'):(vn(x*.7,y*.2,z*.7)>.5?'wool':'wool2')};
- q(S(shell({...coatShape,f:(x,y,z)=>coatShape.f(x,y,z)-vn(x*.4,y*.4,z*.4)*1.2},1),field([-8,4,0,8,47,20],gap)),M);for(const s of[-1,1]){q(cap([s*8,43,0],[s*10.4,33,.6],4.1,3.4),M);q(cap([s*10.4,33,.6],[s*10.2,27.4,1.4],3.4,3.6),M)}
- q(where(shell(ell([0,46,-.4],[8.2,5.6,7.6]),1.3),(x,y,z)=>y>44&&!(z>2&&Math.abs(x)<3)),(x,y,z)=>vn(x*.9,y*.4,z*.9)>.5?'wool':'furA');for(const[x,y]of[[-6.4,33],[7,25],[-8,18],[5.6,38],[9.4,15]]){const z=Math.sqrt(Math.max(1,1-(x/14)**2))*8.6+(46-y)*.05;q(ell([x,y,z],[2,1.5,1.5]),'white');q(sph([x,y,z+1.1],.95),'eye')}});
 // ---------- things to hit ----------
 const turnMap=(m,fn)=>{const o=new Map();for(const[k,v]of m){const z=k%1024-512,t=Math.floor(k/1024),n=fn(Math.floor(t/1024)-512,t%1024-512,z);o.set(K(...n),v)}return o};
 const about=m=>turnMap(m,(x,y,z)=>[-x,y,-z]);
@@ -881,7 +756,6 @@ const blade=(R=PR,pitch=1.15,yaw=-.25)=>gr(q=>ARMS.sword(at(q,{c:R,pitch,yaw})))
 const crutch=()=>gr(q=>ARMS.staff(at(q,{c:[15,26,5],roll:.06})))();
 const arm=reachArm(-1,PR),foreArm=cap(lerp(arm.el,PR,.22),PR,3.1),armAxis=cap(arm.el,PR,.75),inFore=(x,y,z)=>{const d=PR.map((v,i)=>v-arm.el[i]),t=((x-arm.el[0])*d[0]+(y-arm.el[1])*d[1]+(z-arm.el[2])*d[2])/(d[0]**2+d[1]**2+d[2]**2);return t>.3&&foreArm.f(x,y,z)<1};
 const legAxis=cap([3.4,18,.6],[3.5,2,0],.8),inLeg=(x,y,z,m)=>x>.2&&x<7&&y<14.5&&z<7.5&&z>-4&&m!=='coat';
-const fallen=(piece,c,to,yaw=.7)=>toFloor(spin(piece,c,{roll:1.45,yaw},to));
 const swordDown=()=>gr(q=>ARMS.sword(at(q,{c:GRIP,pitch:1.57,yaw:.9})))();
 // one body, one kind of blow, one place: what is left of it
 const WOUND={
@@ -928,7 +802,6 @@ const regrow=n=>()=>{const b=man();if(n===3)return b;const[a]=split(b,inFore,fle
 
 // ---------- page ----------
 const $=id=>document.getElementById(id);
-const RAR={c:['Common','#e8e6de'],r:['Rare','#5fbf72'],e:['Unique','#a274d8'],o:['Legendary','#e8b93e']};
 const swap=(v,k,make)=>{v.cs=v.cs||{};v.k=k;v.make=()=>{const s=make();v.cs[k]=s;return v.k===k?s:v.cs[v.k]||s};if(v.cs[k]){v.sc=v.cs[k];req(v)}else build(v)};
 const solo=id=>()=>atRes(1.5,()=>compose([{L:layerOf(id),st:1}])),gear=id=>GEAR.find(g=>g.id===id).b,grown=id=>()=>atRes(1.5,()=>delverMap([id],1,[]));
 
@@ -1007,64 +880,10 @@ const CMP=[['Blades',['Softens a cut',1],['Softens it more',2],['Stops it',4]],[
 $('cmp').innerHTML=CMP.map(r=>`<tr><th scope="row" class="name">${r[0]}</th>${r.slice(1).map(c=>`<td><span class="dots" aria-hidden="true">${[1,2,3,4].map(i=>`<i${i<=c[1]?' class="f"':''}></i>`).join('')}</span>${c[0]}</td>`).join('')}</tr>`).join('');
 
 // ---------- artifacts ----------
-// id, name, rarity or null, state (g in the game, i idea, n new idea), a proposed use?, model, view, offense [group, does, against], defense [group, does, against]
-const OG=['To hurt with','To hold, turn or trip with','To catch them unaware with','Augments'],DG=['To take or stop a blow with','To not be found with','To get away with','Augments'];
-const ART=[
- ['thin','The Thin Edge',null,'n',0,thinedge,{yaw:.15,pitch:.14},[0,'A blade with no thickness at all. It goes through shell, plates and stone as if they were bread.','It has no weight either, so it staggers nothing. Laid down without its sheath, it sinks through the floor.']],
- ['cut','The Short Cut',null,'n',0,shortcut,{yaw:.3,pitch:.2},[0,'A spear whose point comes out behind whatever you stab at. It gets round shells, raised arms and doors.','So does whatever grabs the point.']],
- ['jpick','Joint Pick','r','g',1,solo('pick'),{yaw:.5},[0,'Finds the joint in a shell or in plates as it does in rock. One blow, and it is open.','Slow, and on anything soft it is just a pick.']],
- ['skip','Skipping Stone','c','g',0,skipstone,{},[0,'Throw it, and it skips from one thing to the next, seven times, harder each time.','Used up. Loud, and it doesn\'t know whose side it is on.']],
- ['long','Long Knife','r','i',0,longknife,{pitch:.35},[0,'Let go of it, and it falls the way you are facing, faster and faster.','Useless close by, and you have to fetch it.']],
- ['patient','Patient Hammer','e','i',0,patient,{yaw:-.35},[0,'Hit as often as you like, and nothing happens. Turn the ring, and every blow lands at once.','You need the time beforehand. Then very loud.']],
- ['fist','Far Fist','e','i',0,farfist,{yaw:2.5},[0,'Punch, and it lands where you are looking, up to 20 blocks off, as big as a cart.','Loud over there.']],
- ['plumb','The Plumb Line','o','i',0,plumbline,{anim:plumbAnim},[0,'Set it down and walk away. A rock that has been falling since the Edge arrives there.','Slow, and the whole layer hears it. Close to dropping boulders, which is out: does it stay?']],
- ['thunder','Swallowed Thunder','e','g',0,thunder,{anim:thunderAnim,zoom:.86,blue:1},[0,'Keeps a blast that goes off near by. Let it out, and it throws back all that stands before you.','Needs something loud first. Heard from very far, and it pushes you back too.'],[0,'Swallows a blast that was meant for you, and throws back what is coming.','Has to be open at the time.']],
- ['nail','The Nail','o','g',1,gear('nail'),{yaw:.6},[1,'Nails a foot, a wing or a tail where it is. Today it holds only rocks.','You have to get close, and there is one.']],
- ['pins','Twin Pins','r','i',0,twinpins,{anim:pinAnim},[1,'One pin in it, one in a wall. They pull together until you take one out.','Two hits before it does anything.']],
- ['dust','Heavy Dust','r','i',0,heavydust,{},[1,'For ten seconds, what it lands on weighs ten times as much. Fliers drop, climbers slide.','A pinch, and it is gone. What is heavy also lands heavily.']],
- ['thorn','Quickthorn','c','g',0,quickthorn,{},[1,'A thicket where it lands. Whatever is in it is stuck, and hurt by struggling.','Used up. Holds you as well.'],[0,'A thicket between you and it, for half a minute.','Used up. Nothing against what flies or shoots.']],
- ['bone','Bone of Contention','r','g',0,wishbone,{},[1,'Whatever has teeth wants it, and fights the others for it.','Used up. Does little with only one of them.'],[1,'Whatever has teeth has no eyes for you.','Used up. Then it remembers you.']],
- ['candle','Slow Candle',null,'i',0,gear('candle'),{},[1,'Everything in its light but you moves at a quarter of its speed.','Burns down for good, and is a light to be seen by.'],[0,'You have four times as long to get out of the way.','Burns down for good.']],
- ['bottle','Bottle of Breath',null,'i',0,gear('bottle'),{},[1,'Lets a whole wind out at once: off the ledge with it.','Has to be filled in the wind first.'],[0,'Blows back a charge, a swarm or arrows.','Once, until it is filled again.']],
- ['bucket','Upward Bucket','r','g',1,gear('bucket'),{},[1,'What stands in the falling water goes up with it, and comes down again.','Has to be poured first, and swimmers don\'t mind.']],
- ['quiet','Jar of Quiet','r','g',0,gear('quiet'),{},[2,'Nothing near it makes a sound. Nobody hears you come, or the blow.','You don\'t hear anything either.'],[1,'What hunts by ear has lost you.','You don\'t hear it either.']],
- ['dark','Dark Lantern','r','g',0,darklamp,{anim:darkAnim,zoom:.92},[2,'Nobody makes you out from more than two blocks.','You hardly see what you hit.'],[1,'What hunts by eye has lost you.','You hardly see. No help against ears or noses.']],
- ['noon','Bottled Noon','r','g',0,noonflask,{},[2,'Proposed: blinds whatever has eyes and lives in the dark, for a moment.','Seen from everywhere. Has to be filled in the sun.'],[1,'Turns away what hates light.','Ten seconds, and seen from everywhere.']],
- ['echo','Echo Shell',null,'i',0,gear('shell'),{},[2,'Makes a sound somewhere else, so it turns its back.','Works on ears only, and has to be fetched.'],[1,'Sends it somewhere else.','Works on ears only.']],
- ['quills','Quills','r','g',0,quills,{yaw:.45,pitch:.2,blue:1},[3,'Whatever hits you is hurt by it.','Louder steps, and they rattle when you run.'],[3,'Whatever grabs or bites you lets go.','Louder steps.']],
- ['ram','Ram Brow','r','i',0,rambrow,{yaw:.45,pitch:.2},[3,'Run and hold the key: head first, and you win.','Loud, and you need a run-up.']],
- ['storm','Storm Vein','e','i',0,stormvein,{yaw:.45,pitch:.2,anim:sparkAnim},[3,'Falling, sliding and gliding charge you up. The next thing you touch gets it all.','The next thing may be a ladder, or a friend.']],
- ['shins','Spring Shins',null,'i',0,grown('shins'),{yaw:-1.1,pitch:.16},[3,'Come down on it from fifteen blocks up.','Miss, and you stand right in front of it.'],[3,'Up and out of it.','You need a ceiling high enough.']],
- ['wood','Heartwood','r','g',1,grown('wood'),{yaw:-.5,pitch:.16},[3,'A fist of wood hits like a staff.','No more than a staff does.']],
- ['thick','Thick Air',null,'n',0,thickair,{yaw:-.75,pitch:.16,anim:airAnim},,[0,'Hold it up, and whatever comes at you fast slows down as if in honey: arrows, a pounce, a hammer.','What comes slowly walks right through it, and your own blows are slowed as well.']],
- ['other','Somebody Else\'s Coat',null,'n',0,othercoat,{yaw:-.5,pitch:.12},,[1,'Worn in the armor\'s place. Whatever looks at you sees one of its own kind.','Stops no blow, and doesn\'t change how you sound or smell. People see a stranger, friends included.']],
- ['brolly','Open Umbrella',null,'i',0,gear('brolly'),{pitch:.12},,[0,'Nothing falling gets past it: stones, or what drops from the ceiling.','Only from above, and your hand is full.']],
- ['anchor','Breath Anchor','c','g',1,solo('anchor'),{yaw:.5},,[0,'Hold it fast, and nothing shoves you, throws you or drags you off.','You don\'t move either.']],
- ['thread','Mending Thread',null,'d',0,gear('thread'),{},,[0,'Makes one hurt or broken part whole at once, even in the middle of it.','One spool, one part.']],
- ['rock','Rock-sight Lantern','r','g',0,solo('lantern'),{yaw:-.5},,[1,'Shows who is behind the wall before they are in front of it.','It is a light.']],
- ['door','Half a Door','e','g',0,gear('door'),{yaw:.35},,[2,'Through it, and you are somewhere else.','So is whatever comes through after you.']],
- ['boulder','Boulder',null,'i',0,grown('stoneskin'),{yaw:-.4,pitch:.16},,[3,'Turn to stone. Nothing hurts you, and what charges you runs into a rock.','You can\'t move, and it can wait.']],
- ['moult','Moult',null,'i',0,grown('moult'),{yaw:2.3,pitch:.16},,[3,'Step out of a husk, and it goes for that.','A new skin takes minutes.']],
- ['swarm','Swarm','e','g',0,grown('swarm'),{yaw:1.15,pitch:.16},,[3,'Stream through a crack it doesn\'t fit through.','You need a thin wall, and a second.']],
- ['weather','Small Weather','c','g',0,grown('weather'),{yaw:-.4,pitch:.16},,[3,'Mist to vanish in.','No help against ears or noses.']],
- ['feelers','Feelers',null,'i',0,grown('feelers'),{yaw:-.4,pitch:.16},,[3,'Bend toward what is coming, before you see or hear it.','Don\'t say what it is.']],
- ['mending','Mending Hands',null,'d',0,grown('mending'),{yaw:-.45,pitch:.16},,[3,'Heals you or a friend afterwards.','Slow, and you both have to keep still.']]];
-const FALL=[['ember','Ember Heart','Stand in heat where it can\'t follow.',-.45],['gills','Brine Gills','Stay under water where it can\'t follow.',1.15],['float','Floater Sacs','Thrown off a ledge, you fall slowly.',2.55],['glide','Glider Membrane','Thrown off a ledge, you glide.',-.15],['grip','Limpet Grip','Cling to the wall on the way down.',-1.1],['silkline','Spinneret','A line catches you. Idea.',-.45],['hands','Spare Hands','They grab the edge you slipped off. Idea.',-.35]];
-const STATE={g:'In the game',i:'Idea',n:'New idea',d:'Decided, not built'},open_=a=>a[3]==='i'||a[3]==='n';
-let picks={};try{picks=JSON.parse(localStorage.getItem('fight-picks'))||{}}catch(e){}
-const VOTE=['Keep','Change','Cut'],votes=a=>open_(a)?`<div class="row vote" role="group" aria-label="${a[1]}: keep, change or cut" data-a="${a[0]}">${VOTE.map(v=>`<button data-v="${v}" aria-pressed="${picks[a[0]]===v}">${v}</button>`).join('')}</div>`:'';
-const acard=(a,s)=>{const x=a[s==='o'?7:8],both=a[7]&&a[8];return`<article${a[3]==='n'?' class="new"':''}><div class="stage"><canvas class="v" id="${s}-${a[0]}" aria-label="${a[1]}, turnable model"></canvas>${both?`<span class="tag">Also ${s==='o'?'defense':'offense'}</span>`:''}</div><h3>${a[1]}</h3><p class="meta">${a[2]?`<span class="pip" style="background:${a[6].blue?'#4f9be8':RAR[a[2]][1]}"></span>${RAR[a[2]][0]}. `:''}${STATE[a[3]]}${a[4]?', but this use is proposed':''}</p><p>${x[1]}</p><p class="con">${x[2]}</p>${votes(a)}</article>`};
-const groups=(el,s,names,i)=>{$(el).innerHTML=names.map((n,g)=>{const l=ART.filter(a=>a[i]&&a[i][0]===g).sort((a,b)=>(b[3]==='n')-(a[3]==='n'));return`<div class="group"><h3>${n}</h3><div class="cards">${l.map(a=>acard(a,s)).join('')}</div></div>`}).join('')};
-groups('off','o',OG,7);groups('def','d',DG,8);
-const made={};for(const a of ART)for(const s of['o','d'])if(a[s==='o'?7:8]){const v=view(s+'-'+a[0],()=>made[a[0]]||(made[a[0]]=prep([{map:a[5]()}])),{yaw:.5,pitch:.26,...a[6]});if(a[6].anim)aobs.observe(v.cv)}
-$('fall').innerHTML=FALL.map(f=>`<article><div class="stage"><canvas class="v" id="f-${f[0]}" aria-label="${f[1]}, grown into a delver"></canvas></div><h3>${f[1]}</h3><p>${f[2]}</p></article>`).join('');for(const f of FALL)view('f-'+f[0],()=>prep([{map:grown(f[0])()}]),{yaw:f[3],pitch:.16});
-
-// ---------- keep, change or cut ----------
-const OPEN=ART.filter(open_);
-const tally=()=>{const n=OPEN.filter(a=>picks[a[0]]).length;$('count').textContent=n?`${n} of ${OPEN.length} ideas marked.`:`Nothing marked yet. There are ${OPEN.length} ideas.`;$('list').innerHTML=VOTE.map(v=>{const l=OPEN.filter(a=>picks[a[0]]===v);return l.length?`<p><b>${v}:</b> ${l.map(a=>a[1]).join(', ')}</p>`:''}).join('');$('copy').disabled=!n};
-document.addEventListener('click',e=>{const b=e.target.closest('.vote button');if(!b)return;const id=b.parentElement.dataset.a;if(picks[id]===b.dataset.v)delete picks[id];else picks[id]=b.dataset.v;try{localStorage.setItem('fight-picks',JSON.stringify(picks))}catch(e){}for(const x of document.querySelectorAll(`.vote[data-a="${id}"] button`))x.setAttribute('aria-pressed',picks[id]===x.dataset.v);tally()});
-$('copy').addEventListener('click',async()=>{const t='My picks from the fight workshop\n'+VOTE.map(v=>[v,OPEN.filter(a=>picks[a[0]]===v).map(a=>a[1])]).filter(x=>x[1].length).map(x=>`${x[0]}: ${x[1].join(', ')}`).join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Couldn\'t copy: select the list instead'}setTimeout(()=>$('copy').textContent='Copy my picks',2500)});
-tally();
+// ---------- marks from when the artifacts were still on this page ----------
+{let p={};try{p=JSON.parse(localStorage.getItem('fight-picks'))||{}}catch(e){}
+const N={thin:'The Thin Edge',cut:'The Short Cut',jpick:'Joint Pick',skip:'Skipping Stone',long:'Long Knife',patient:'Patient Hammer',fist:'Far Fist',plumb:'The Plumb Line',thunder:'Swallowed Thunder',nail:'The Nail',pins:'Twin Pins',dust:'Heavy Dust',thorn:'Quickthorn',bone:'Bone of Contention',candle:'Slow Candle',bottle:'Bottle of Breath',bucket:'Upward Bucket',quiet:'Jar of Quiet',dark:'Dark Lantern',noon:'Bottled Noon',echo:'Echo Shell',quills:'Quills',ram:'Ram Brow',storm:'Storm Vein',shins:'Spring Shins',wood:'Heartwood',thick:'Thick Air',other:'Somebody Else\'s Coat',brolly:'Open Umbrella',anchor:'Breath Anchor',thread:'Mending Thread',rock:'Rock-sight Lantern',door:'Half a Door',boulder:'Boulder',moult:'Moult',swarm:'Swarm',weather:'Small Weather',feelers:'Feelers',mending:'Mending Hands'},T=['Keep','Change','Cut'].map(v=>[v,Object.keys(p).filter(k=>p[k]===v&&N[k]).map(k=>N[k])]).filter(x=>x[1].length);
+if(T.length){$('before').hidden=false;$('list').innerHTML=T.map(x=>`<p><b>${x[0]}:</b> ${x[1].join(', ')}</p>`).join('');$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('My picks from the fight workshop\n'+T.map(x=>x[0]+': '+x[1].join(', ')).join('\n'));$('copy').textContent='Copied'}catch(e){$('copy').textContent='Couldn\'t copy: select the list instead'}})}}
 
 // ---------- first picture: a braced spear, and what runs onto it ----------
 view('hero',()=>{const me=posedDelver({R:[-9,27,1],L:[4,33,12],pitch:1.32,yaw:.3},q=>{ARMOR.plates(q);ARMS.spear(at(q,{c:[-9,27,1],pitch:1.32,yaw:.32}))})();return prep([{map:about(knocker(1))},{map:me,s:1,o:[-4,0,-112]}])},{yaw:-1.12,pitch:.13,zoom:1.06});

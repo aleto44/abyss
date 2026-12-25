@@ -45,7 +45,7 @@ The rule for every creature, on every layer:
 - **There is never only one answer:** go round, wait, hide, mislead, run or fight.
 - **Fear comes from what it does, what is heard and what is half seen.** Nothing jumps at the screen, no sound is louder than what makes it, and nothing bleeds.
 
-**Proposed,** in the temporary workshop page [`mockups/mobs.html`](mockups/mobs.html) until it is settled: the hunters of the deeper layers, and weapons that aren't built yet.
+**All creatures, built or proposed,** are in the mob workshop, [`mockups/mobs.html`](mockups/mobs.html), one card each. There Alex marks each keep or cut and leaves notes. What is decided there goes into this document.
 
 **Proposed for the night:** each layer changes in its own way after dark (the page has a list), and what still shows makes its own light:
 lava, mushrooms on real shelves, the sea where something swims. At dusk small glowing animals (Risers) climb the shaft to feed, hunters follow
