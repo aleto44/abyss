@@ -141,9 +141,10 @@ tasks.register('openingRun', JavaExec) {
     args = [layout.buildDirectory.dir('opening').get().asFile, project.findProperty('seed') ?: '42', project.findProperty('ways') ?: 'all', project.findProperty('films') ?: '0', project.findProperty('hour') ?: 'NaN']
 }
 
-// Scripted clips of play: ./gradlew recordClip -Pclip=raft-walk [-Psize=1280x720]
+// Scripted clips of play: ./gradlew recordClip -Pclip=raft-walk [-Psize=1280x720] [-Pframes=keep]
 // Plays the clip at a fixed 30 frames a second in a hidden window, saving each frame to
-// build/clips/NAME/, then makes build/clips/NAME.mp4 with ffmpeg (if it is on the PATH).
+// build/clips/NAME/, then makes build/clips/NAME.mp4 with ffmpeg (if it is on the PATH) and
+// deletes the frames, which take a hundred times the room. They stay if there is no film, or with -Pframes=keep.
 tasks.register('recordClip', JavaExec) {
     group = 'verification'
     description = 'Records a scripted clip of play to build/clips/NAME.mp4.'
@@ -153,8 +154,10 @@ tasks.register('recordClip', JavaExec) {
     def name = project.findProperty('clip') ?: 'raft-walk'
     def size = project.findProperty('size') ?: '1280x720'
     def outDir = layout.buildDirectory.dir('clips').get().asFile
+    def keep = project.findProperty('frames') == 'keep'
     args = ["--clip=${name}", "--clips-dir=${outDir}", "--size=${size}"]
     doLast {
+        def film = new File(outDir, "${name}.mp4")
         try {
             def sound = new File(outDir, "${name}/sound.wav")
             providers.exec {
@@ -162,11 +165,16 @@ tasks.register('recordClip', JavaExec) {
                         '-i', new File(outDir, "${name}/%05d.png").path]
                         + (sound.exists() ? ['-i', sound.path, '-c:a', 'aac', '-b:a', '192k'] : [])
                         + ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
-                        new File(outDir, "${name}.mp4").path])
-            }.result.get()
-            println "Clip: ${new File(outDir, "${name}.mp4")}"
+                        film.path])
+            }.result.get() // throws if ffmpeg is missing or fails, so the frames stay
         } catch (Exception e) {
-            println "Frames in ${new File(outDir, name)}; ffmpeg didn't run (${e.message})"
+            println "Frames in ${new File(outDir, name)}; ffmpeg made no film of them (${e.message})"
+            return
+        }
+        println "Clip: ${film}"
+        if (!keep && film.length() > 0) {
+            // ClipRecorder cleared the folder before it began, so every numbered picture is from this run.
+            new File(outDir, name).listFiles().findAll { it.name ==~ /\d{5,}\.png/ }.each { it.delete() }
         }
     }
 }

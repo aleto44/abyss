@@ -352,9 +352,10 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 
 ## Clips of play (`recordClip`)
 
-`./gradlew recordClip -Pclip=NAME [-Psize=1280x720]` films a scripted bit of play
-(`core/ClipRecorder`) and makes `build/clips/NAME.mp4` with ffmpeg (the frames stay in
-`build/clips/NAME/`). It's for seeing motion, which still pictures can't show. The game runs
+`./gradlew recordClip -Pclip=NAME [-Psize=1280x720] [-Pframes=keep]` films a scripted bit of play
+(`core/ClipRecorder`) and makes `build/clips/NAME.mp4` with ffmpeg. The frames, about a megabyte each, are
+saved in `build/clips/NAME/` and deleted once the film is made; they stay if ffmpeg is missing or fails, or with
+`-Pframes=keep`, to look at them one by one. It's for seeing motion, which still pictures can't show. The game runs
 in a hidden window at a fixed 30 frames a second of game time, however slowly each frame is
 drawn, so a clip comes out the same every run. The player's keys come from the script, and a
 film camera circles the player in third person (or, for a clip at a fixed place, films through their eyes; `third-person` with the game's own camera behind them). It waits for the terrain to load before the
@@ -379,7 +380,7 @@ first frame. It has the game's sound, worked out frame by frame like the picture
 - `fight-armor`, `fight-armor-eyes`, `fight-armor-hammer`, `fight-armor-arrows`, `fight-armor-teeth`: a sword, a hammer, arrows and claws against somebody in iron plates; `fight-armor-look`, `-side`, `-back` and `fight-armor-look-beaten` only show them;
   with `fight-armor-quilt` or `fight-armor-hide` in place of `fight-armor` it is the quilted coat or the boiled hide (`fight-armor-quilt-hammer`); `iron-roll` and `iron-water` are a run and a roll in them, and the way to the bottom of the sea, `quilt-water` a swim in a coat that fills;
 - `move-walk`, `move-jump`, `move-climb`, `move-fly`, `move-land`, `move-swim`, `move-roll` (crouching, a roll, and three in a row, the third a stumble): how the player's body moves, from beside them (`core/MoveClips`): walking, running, stopping and turning;
-  jumps and landings from different heights; a rope and a wall; hovering, flying, banking, diving and stopping; coming down out of flight onto their feet; and swimming (9 to 23 s). Look at the frames in sequence, not only at the film.
+  jumps and landings from different heights; a rope and a wall; hovering, flying, banking, diving and stopping; coming down out of flight onto their feet; and swimming (9 to 23 s). Look at the frames in sequence too (`-Pframes=keep`), not only at the film.
 - `fight-WEAPON` and `fight-WEAPON-eyes`, for every constant of `life/Weapon` in small letters (`fight-hammer`, `fight-joint-pick-eyes`; a new weapon has them by itself): its quick and heavy blows and a thrust on somebody who stands there, from beside and through their own eyes (`core/FightClips`, 10 s each).
   Besides those `fight-plate`, `-plate-pick`, `-plate-spear`, `-plate-arrows` (a guard in plates), `-bones` (an arm and a leg broken by a hammer), `-shell`, `-shell-eyes`, `-shell-pick` (a packwearer in a pen), `-guards`, `-parry`, `-bites`, `-brace` (weapons held up against staffs, a sword, a cat and an ox), `-shove`, `-throws`, `-stone`,
   `-arrows` (each of throws and arrows with `-eyes` too), `-archer`, `-axemen`, `-spearmen` (what others do with theirs), `-one-arm`. People who think: `fight-ledge` (pushed off one), `fight-lamp`, `fight-gang` (three; these with `-eyes` too), `fight-gives-up`, `-gives-up-leg`, `fight-delver` (one who rolls). Faster while working on one: the program argument `--near` loads only what is near, so the horizon looks bare.
