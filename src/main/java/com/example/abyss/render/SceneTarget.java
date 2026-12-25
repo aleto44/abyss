@@ -14,6 +14,10 @@ import static org.lwjgl.opengl.GL33.*;
  * 16-bit float, so light can go past white; {@link #end} turns it into the picture in the window
  * ({@link PostProcess}: bloom, tone curve, grade).
  * <p>
+ * Edges are smoothed ({@link #SAMPLES}): each pixel is asked in several places which surface is in front there, and shows
+ * the mean of them. A surface's colour is still worked out once a pixel, so its texels stay as sharp as they are. What a corner passes on has to be
+ * {@code centroid} in the shaders: a pixel's middle can lie beside a face seen from its edge, and what is worked out there is far off.
+ * <p>
  * Without clip control it draws straight to the window with an ordinary depth buffer, and
  * without post-processing.
  * <p>
@@ -22,8 +26,18 @@ import static org.lwjgl.opengl.GL33.*;
  */
 public final class SceneTarget {
 
+    /** Places in a pixel. */
+    private static final int SAMPLES = 4;
+
     private final boolean reversedZ;
     private int framebuffer;
+    /** What is drawn to while edges are smoothed; the mean goes into {@link #colorTexture}. */
+    private int colorBuffer;
+    private int meanFramebuffer;
+    private final int most;
+    private boolean smooth = true;
+    /** 0 while they aren't. */
+    private int samples;
     private int colorTexture;
     private final PostProcess post = new PostProcess();
     private int depthBuffer;
@@ -37,6 +51,7 @@ public final class SceneTarget {
     public SceneTarget() {
         GLCapabilities caps = GL.getCapabilities();
         reversedZ = caps.glClipControl != 0L;
+        most = Math.min(SAMPLES, glGetInteger(GL_MAX_SAMPLES));
     }
 
     /** Whether depth is reversed; the camera must match. */
@@ -72,6 +87,11 @@ public final class SceneTarget {
         }
         GL45C.glClipControl(GL_LOWER_LEFT, GL45C.GL_NEGATIVE_ONE_TO_ONE);
         glClearDepth(1.0);
+        if (samples > 0) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, meanFramebuffer);
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
         post.apply(colorTexture, width, height, night);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
@@ -82,6 +102,15 @@ public final class SceneTarget {
 
     public boolean isBloom() {
         return post.isBloom();
+    }
+
+    /** Whether the edges of shapes are smoothed, from the next frame on. */
+    public void setSmooth(boolean on) {
+        smooth = on;
+    }
+
+    public boolean isSmooth() {
+        return smooth;
     }
 
     /**
@@ -114,13 +143,17 @@ public final class SceneTarget {
         return colorCopy;
     }
 
-    private void ensureSize(int w, int h) {
-        if (framebuffer != 0 && w == width && h == height) {
+    private void ensureSize(int wide, int high) {
+        int w = Math.max(1, wide); // nothing, when the window is put away
+        int h = Math.max(1, high);
+        int wanted = smooth ? most : 0;
+        if (framebuffer != 0 && w == width && h == height && wanted == samples) {
             return;
         }
         release();
-        width = Math.max(1, w);
-        height = Math.max(1, h);
+        samples = wanted;
+        width = w;
+        height = h;
         framebuffer = glGenFramebuffers();
         colorTexture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, colorTexture);
@@ -132,10 +165,22 @@ public final class SceneTarget {
         glBindTexture(GL_TEXTURE_2D, 0);
         depthBuffer = glGenRenderbuffers();
         glBindRenderbuffer(GL_RENDERBUFFER, depthBuffer);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT32F, width, height);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT32F, width, height);
+        if (samples > 0) {
+            colorBuffer = glGenRenderbuffers();
+            glBindRenderbuffer(GL_RENDERBUFFER, colorBuffer);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA16F, width, height);
+            meanFramebuffer = glGenFramebuffers();
+            glBindFramebuffer(GL_FRAMEBUFFER, meanFramebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
+        }
         glBindRenderbuffer(GL_RENDERBUFFER, 0);
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
+        if (samples > 0) {
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colorBuffer);
+        } else {
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
+        }
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthBuffer);
         int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -191,6 +236,10 @@ public final class SceneTarget {
             glDeleteFramebuffers(framebuffer);
             glDeleteTextures(colorTexture);
             glDeleteRenderbuffers(depthBuffer);
+            if (samples > 0) {
+                glDeleteRenderbuffers(colorBuffer);
+                glDeleteFramebuffers(meanFramebuffer);
+            }
             glDeleteFramebuffers(depthCopyFramebuffer);
             glDeleteTextures(depthCopy);
             glDeleteFramebuffers(colorCopyFramebuffer);

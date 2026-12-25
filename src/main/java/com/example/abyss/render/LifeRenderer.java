@@ -28,14 +28,14 @@ final class LifeRenderer {
             """ + Movers.GLSL + """
             uniform mat4 u_viewProj;
             uniform vec3 u_camera;
-            out vec3 v_rel;
-            out vec3 v_world;
-            out vec3 v_normal;
-            out vec3 v_cell;
-            out float v_ao;
-            out float v_open;
-            out float v_least;
-            out float v_dist;
+            centroid out vec3 v_rel;
+            centroid out vec3 v_world;
+            centroid out vec3 v_normal;
+            centroid out vec3 v_cell;
+            centroid out float v_ao;
+            centroid out float v_open;
+            centroid out float v_least;
+            centroid out float v_dist;
             flat out ivec2 v_colour;
             flat out vec4 v_mesh;
             const vec3 NORMALS[6] = vec3[](
@@ -60,14 +60,14 @@ final class LifeRenderer {
             """;
 
     private static final String FRAGMENT = WorldShaders.COMMON + """
-            in vec3 v_rel;
-            in vec3 v_world;
-            in vec3 v_normal;
-            in vec3 v_cell;
-            in float v_ao;
-            in float v_open;
-            in float v_least;
-            in float v_dist;
+            centroid in vec3 v_rel;
+            centroid in vec3 v_world;
+            centroid in vec3 v_normal;
+            centroid in vec3 v_cell;
+            centroid in float v_ao;
+            centroid in float v_open;
+            centroid in float v_least;
+            centroid in float v_dist;
             flat in ivec2 v_colour;
             uniform sampler2D u_colours;
             out vec4 fragColor;
@@ -225,25 +225,16 @@ final class LifeRenderer {
         }
     }
 
-    /** Has those drawn that a lamp sees through a side of the cube round it, and nobody else: whoever carries it may stand among them. */
-    void throwFrom(Stage stage, LampShadows lamps, int slot, int side) {
-        int number = first;
-        for (Stage.Batch b : stage.batches()) {
-            int from = -1;
-            for (int i = 0; i <= b.count; i++) {
-                int a = i * 4;
-                boolean throwsOne = i < b.count && LampShadows.throwsAny(b, a) && lamps.touches(slot, side, b.at[a], b.at[a + 1], b.at[a + 2], b.at[a + 3]);
-                if (throwsOne && from < 0) {
-                    from = i;
-                } else if (!throwsOne && from >= 0) {
-                    Movers.Mesh mesh = mesh(b.figure, b.lod);
-                    if (mesh != null) {
-                        movers.order(mesh, number + from, i - from);
-                    }
-                    from = -1;
-                }
-            }
-            number += b.count;
+    /** The number of the stage's first figure among the frame's movers; the others follow it, batch by batch. */
+    int first() {
+        return first;
+    }
+
+    /** Has some of a batch drawn, from this one of the frame's movers on. */
+    void order(Stage.Batch b, int number, int count) {
+        Movers.Mesh mesh = mesh(b.figure, b.lod);
+        if (mesh != null) {
+            movers.order(mesh, number, count);
         }
     }
 

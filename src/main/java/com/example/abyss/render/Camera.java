@@ -45,10 +45,14 @@ public final class Camera {
     /** Which of the sides of a {@link Frustum} is the one at {@link #far}. */
     private static final int FAR_SIDE = 1;
 
+    /** How far up or down it can be tilted: straight up or down has no left and right, and there would be no view at all. */
+    private static final float STEEPEST = 89.9f;
+
     private final Matrix4 inverse = new Matrix4();
     private final Matrix4 cullViewProjection = new Matrix4();
 
     public void update() {
+        pitchDegrees = MathUtils.clamp(pitchDegrees, -STEEPEST, STEEPEST); // who looks at their feet may be jolted, sway or roll besides
         float yaw = yawDegrees * MathUtils.degreesToRadians;
         float pitch = pitchDegrees * MathUtils.degreesToRadians;
         direction.set(

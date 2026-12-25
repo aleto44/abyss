@@ -79,6 +79,10 @@ final class LampShadows {
 
     /** The figures that throw any, from the camera: x, y, z, reach. */
     private float[] figures = new float[4 * 64];
+    /** Of each of them: which of the stage's batches it is in, which of the frame's movers it is, and a bit for each side of the light at hand it is on. */
+    private int[] batch = new int[64];
+    private int[] number = new int[64];
+    private int[] on = new int[64];
     private int figureCount;
 
     /** Lights to choose from: from the camera and reach, colour, strength of the best lit figure, which mover it is or -1. */
@@ -121,7 +125,7 @@ final class LampShadows {
     void gather(Stage stage, LifeRenderer life, LampTextures lamps, Camera camera, Movers movers) {
         clear();
         Lights lights = lamps.lights();
-        gatherFigures(stage);
+        gatherFigures(stage, life.first());
         foundCount = 0;
         float px = camera.position.x;
         float py = camera.position.y;
@@ -151,10 +155,15 @@ final class LampShadows {
                 System.arraycopy(found, f + 4, colours, stills * 3, 3);
                 stillSlots[stills++] = s;
             }
+            int any = 0;
+            for (int i = 0; i < figureCount; i++) {
+                on[i] = sidesOf(s, i * 4);
+                any |= on[i];
+            }
             for (int side = 0; side < 6; side++) {
                 orders[s * 6 + side] = movers.orders();
-                if (anybodyOn(s, side)) {
-                    life.throwFrom(stage, this, s, side);
+                if ((any >> side & 1) != 0) { // most sides have nobody on them
+                    throwFrom(stage, life, side);
                 }
                 if (movers.orders() > orders[s * 6 + side]) {
                     sides[s] |= 1 << side;
@@ -164,27 +173,40 @@ final class LampShadows {
         orders[slots * 6] = movers.orders();
     }
 
-    /** Whether there is anybody to look for on a side: most sides have none. */
-    private boolean anybodyOn(int slot, int side) {
-        for (int i = 0; i < figureCount * 4; i += 4) {
-            if (touches(slot, side, figures[i], figures[i + 1], figures[i + 2], figures[i + 3])) {
-                return true;
+    /** Has those drawn that are on a side of the light at hand, and nobody else: whoever carries it may stand among them. */
+    private void throwFrom(Stage stage, LifeRenderer life, int side) {
+        for (int i = 0; i < figureCount; ) {
+            if ((on[i] >> side & 1) == 0) {
+                i++;
+                continue;
             }
+            int from = i++;
+            while (i < figureCount && (on[i] >> side & 1) != 0 && batch[i] == batch[from] && number[i] == number[from] + i - from) {
+                i++;
+            }
+            life.order(stage.batches().get(batch[from]), number[from], i - from);
         }
-        return false;
     }
 
-    private void gatherFigures(Stage stage) {
+    /** @param first the number of the stage's first figure among the frame's movers */
+    private void gatherFigures(Stage stage, int first) {
         figureCount = 0;
-        for (Stage.Batch b : stage.batches()) {
-            for (int i = 0; i < b.count * 4; i += 4) {
-                if (throwsAny(b, i)) {
-                    if (figures.length < figureCount * 4 + 4) {
+        for (int k = 0; k < stage.batches().size(); k++) {
+            Stage.Batch b = stage.batches().get(k);
+            for (int i = 0; i < b.count; i++) {
+                if (throwsAny(b, i * 4)) {
+                    if (batch.length == figureCount) {
                         figures = Arrays.copyOf(figures, figures.length * 2);
+                        batch = Arrays.copyOf(batch, batch.length * 2);
+                        number = Arrays.copyOf(number, batch.length);
+                        on = new int[batch.length];
                     }
-                    System.arraycopy(b.at, i, figures, figureCount++ * 4, 4);
+                    System.arraycopy(b.at, i * 4, figures, figureCount * 4, 4);
+                    batch[figureCount] = k;
+                    number[figureCount++] = first + i;
                 }
             }
+            first += b.count;
         }
     }
 
@@ -274,13 +296,21 @@ final class LampShadows {
         return false;
     }
 
-    /** Whether a figure there, from the camera, is lit by a slot's light and may be seen from it through that side of its cube. */
-    boolean touches(int slot, int side, float x, float y, float z, float reach) {
+    /** A bit for each side of the cube round a slot's light through which a figure may be seen from there; none if it isn't lit by it. */
+    private int sidesOf(int slot, int figure) {
         int s = slot * 4;
-        float dx = x - from[s];
-        float dy = y - from[s + 1];
-        float dz = z - from[s + 2];
-        return shines(dx, dy, dz, reach, from[s + 3]) > 0 && onSide(side, dx, dy, dz, reach * 1.1f + 0.2f);
+        float dx = figures[figure] - from[s];
+        float dy = figures[figure + 1] - from[s + 1];
+        float dz = figures[figure + 2] - from[s + 2];
+        float reach = figures[figure + 3];
+        if (shines(dx, dy, dz, reach, from[s + 3]) <= 0) {
+            return 0;
+        }
+        int bits = 0;
+        for (int side = 0; side < 6; side++) {
+            bits |= onSide(side, dx, dy, dz, reach * 1.1f + 0.2f) ? 1 << side : 0;
+        }
+        return bits;
     }
 
     /** Whether any of a ball so far from the light is on a side of its cube: 0 and 1 are +x and -x, then y, then z. */
@@ -304,6 +334,7 @@ final class LampShadows {
         glViewport(0, 0, FACE * 6, FACE * SLOTS);
         glClear(GL_DEPTH_BUFFER_BIT);
         shader.use();
+        movers.bind();
         for (int s = 0; s < slots; s++) {
             for (int side = 0; side < 6; side++) {
                 if ((sides[s] >> side & 1) == 0) {
@@ -311,9 +342,10 @@ final class LampShadows {
                 }
                 glViewport(side * FACE, s * FACE, FACE, FACE);
                 glUniformMatrix4fv(uLightMat, false, look(matrix, side, from, s * 4).val);
-                movers.draw(orders[s * 6 + side], orders[s * 6 + side + 1]);
+                movers.run(orders[s * 6 + side], orders[s * 6 + side + 1]);
             }
         }
+        movers.unbind();
     }
 
     /** What maps a place from the camera to a side of the cube round a light: across it one of the axes and another, as {@code figureShade} in {@link LampTextures} has them. */

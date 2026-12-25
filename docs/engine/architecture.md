@@ -8,7 +8,7 @@ engine rebuild are in [`performance.md`](performance.md).
 
 `core/AbyssGame` runs one frame as:
 
-1. **Input**: mouse look, toggles (F3, F, N, L, C, G, B, P, V, [ ], PgUp/PgDn, Home, 1–9), M (put a model
+1. **Input**: mouse look, toggles (F11 for full screen, in `Window`; F3, F4, F, N, L, C, G, B, P, V, [ ], PgUp/PgDn, Home, 1–9), M (put a model
    down). `console/Console` is the first input processor: Enter or / opens it, and while it is open
    (and on the frame it closes) the game ignores the keyboard. Its commands (`console/Commands`,
    filled by `core/GameCommands`, which also give the suggestions listed while typing) act on the player and settings; `/tp <layer>` goes to a fixed
@@ -36,6 +36,7 @@ engine rebuild are in [`performance.md`](performance.md).
    for it to see through, then transparent blocks, then the
    pit's waterfall ribbons and their spray (`WaterfallRenderer`, `SprayRenderer`), then steam and
    mist (`SteamRenderer`).
+   `SceneTarget` takes the mean of each pixel's samples, and
    `PostProcess` turns the result into the picture in the window (bloom, tone curve, grade).
 7. **F3 overlay, HUD and console log**, the console bottom left and the frame-time graph bottom right.
 
@@ -54,6 +55,7 @@ com.example.abyss
 ├── core/
 │   ├── Start                what is run when it is played: the shelf of worlds, the game of the one chosen, the shelf again
 │   ├── Worlds               the worlds there are: a save each, and a few lines beside it that say what it is
+│   ├── Window               whether the game fills the screen (F11), kept in window.properties
 │   ├── AbyssGame            one world being played: owns everything below and runs the frame
 │   ├── FlythroughBenchmark  plays through scenes and prints how long their frames take and what they go on
 │   ├── BenchmarkScenes      the scenes: the descent, the town, on foot, flying, layers, a base, powers, a book
@@ -109,7 +111,7 @@ com.example.abyss
 │   ├── MeshPool             the meshes of many chunks in a few big buffers, drawn with a call each
 │   ├── Movers               all that moves, figures and models, drawn with one call a pass
 │   ├── LodMeshes            distant-terrain GPU meshes, coverage and drawing
-│   ├── SceneTarget          offscreen target: float colour, float depth buffer (reversed-Z)
+│   ├── SceneTarget          offscreen target: float colour, float depth buffer (reversed-Z), 4 samples a pixel for smooth edges
 │   ├── PostProcess          bloom, tone curve and grade, into the window
 │   ├── ShadowMap            cascaded shadow map of the key light
 │   ├── IslandShadeTexture   the shade of the Hanging Gardens' floating islands, near and far
@@ -426,7 +428,11 @@ com.example.abyss
   than 0.95 (soft knee) is halved six times and added back up with a tent filter, 10% of it onto the
   scene. Then a tone curve that leaves colours below 0.9 as they were, so lit white stays white,
   and rolls off above towards 1, 10% more saturation, highlights a touch warmer and shadows a touch cooler, and a
-  faint vignette. B turns bloom off.
+  faint vignette. Last a fixed grain of half a step of the screen's 256 either way, or a night sky is bands of one colour each. B turns bloom off.
+- **Smooth edges** (`SceneTarget`): 4 samples a pixel. Each says which surface is in front there, and the pixel shows the mean of them. Colours are still worked out once a
+  pixel and surface, so texels stay sharp and it costs the card little ([`performance.md`](performance.md#the-second-look-2026-12-24)). Pixels of sky that shone through where faces of different sizes
+  meet are all but gone with it. What a corner hands on to the pixels is `centroid` in the shaders of all that has edges: taken where the face is, not in the middle of the pixel, which can lie beside a face seen from its
+  edge, where a value is anything at all. A shader for something new needs that too, or it leaves black specks. F4 turns it off.
 - The OpenGL context is LibGDX's default compatibility profile; the world renderer calls
   GL 3.3 through LWJGL directly. It leaves VAO 0 bound and face culling off for LibGDX's 2D batches. Where the card has OpenGL 4.3, `Movers` and `SprayRenderer`
   hand over a whole list of draws at once; without it they go through the list one call at a time, with the same picture.
@@ -436,8 +442,8 @@ com.example.abyss
 Who lives there and what they do: [`town.md`](../game/town.md#people).
 
 - **Worked out once.** `Life.cast` reads the town as it stands (`TownMap`) on a low-priority thread and gives everybody a `Timeline`:
-  stops (`Stage`, `Townsfolk`, `LiftCrew`, `RopeCrew`, `Timber`, `Food`, `Works`, `Trade`, `Carter`, `Delvers`), and the way between them. After that where someone is at a time is looked up, so
-  whoever is too far to be seen costs nothing. A place that can't be reached is dropped and listed in `Cast.lost`.
+  stops (`Stage`, `Townsfolk`, `LiftCrew`, `RopeCrew`, `Timber`, `Food`, `Works`, `Trade`, `Carter`, `Delvers`), and the way between them. After that where someone is at a time is looked up. Whoever
+  is too far to be drawn is looked for again only once they and the camera could have come near enough, and after half a second in any case (`Person.far`). A place that can't be reached is dropped and listed in `Cast.lost`.
 - **Ways** (`Walks`): a search over the world's own blocks, generated for it, in steps a person can take, with room for the
   shoulders and head. It looks at millions of squares, so it keeps what it knows of them in tables of plain numbers (`LongTable`), without an object for
   any. **What it was asked and answered is kept** for the next start (`KeptWalks`), which is most of the work of making people; the people themselves are made anew each time from their code. That holds as long as the

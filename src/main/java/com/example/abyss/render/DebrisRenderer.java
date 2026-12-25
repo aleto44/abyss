@@ -28,13 +28,13 @@ final class DebrisRenderer {
             uniform mat4 u_viewProj;
             uniform vec3 u_camera;
 
-            out vec3 v_rel;
-            out vec3 v_world;
-            out vec3 v_texel;
+            centroid out vec3 v_rel;
+            centroid out vec3 v_world;
+            centroid out vec3 v_texel;
             flat out vec3 v_face;
             flat out vec4 v_turn;
             flat out vec4 v_look;
-            out float v_dist;
+            centroid out float v_dist;
 
             const vec3 NORMALS[6] = vec3[](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
             const vec2 SQUARE[6] = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, -1), vec2(1, 1), vec2(-1, 1));
@@ -58,13 +58,13 @@ final class DebrisRenderer {
             """;
 
     private static final String FRAGMENT = WorldShaders.COMMON + WorldShaders.PATTERNS + """
-            in vec3 v_rel;
-            in vec3 v_world;
-            in vec3 v_texel;
+            centroid in vec3 v_rel;
+            centroid in vec3 v_world;
+            centroid in vec3 v_texel;
             flat in vec3 v_face;
             flat in vec4 v_turn;
             flat in vec4 v_look;
-            in float v_dist;
+            centroid in float v_dist;
             out vec4 fragColor;
 
             vec3 turn(vec3 v) {

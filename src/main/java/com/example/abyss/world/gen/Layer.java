@@ -27,6 +27,9 @@ public enum Layer {
     /** The bottom of the world: solid rock below. */
     public static final int BOTTOM = -12900;
 
+    /** {@link #values} makes a new list each time it is asked. */
+    private static final Layer[] ALL = values();
+
     /** Inclusive upper bound (closer to the surface, higher / less negative). */
     private final int yStart;
     /** Exclusive lower bound (deeper, more negative): the next layer's start. */
@@ -50,15 +53,12 @@ public enum Layer {
      * {@link #SURFACE}; below the bottom, {@link #THE_SOURCE}.
      */
     public static Layer forY(int worldY) {
-        for (Layer l : values()) {
+        for (Layer l : ALL) {
             if (worldY <= l.yStart && worldY > l.yEnd) {
                 return l;
             }
         }
-        if (worldY > values()[0].yStart) {
-            return values()[0];
-        }
-        return values()[values().length - 1];
+        return worldY > ALL[0].yStart ? ALL[0] : ALL[ALL.length - 1];
     }
 
     /** The layer's name as a player would write it: "Hanging Gardens", "The Edge". */

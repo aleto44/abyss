@@ -55,6 +55,9 @@ final class Stock extends Mover {
     int live = -1;
     private int brought;
     private int taken;
+    /** What it looks like with so many in it. */
+    private FineModel shown;
+    private int shows;
 
     /**
      * @param x      the middle of where they lie, y the floor
@@ -190,7 +193,11 @@ final class Stock extends Mover {
         out.z = z;
         out.yaw = yaw;
         out.gone = n == 0;
-        out.model = model(new Way(what, across, deep, Math.max(1, n)));
+        if (shown == null || shows != Math.max(1, n)) {
+            shows = Math.max(1, n);
+            shown = model(new Way(what, across, deep, shows));
+        }
+        out.model = shown;
     }
 
     // ------------------------------------------------------------------ what they look like

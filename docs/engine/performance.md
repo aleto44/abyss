@@ -2,7 +2,7 @@
 
 Numbers measured on the Windows desktop (16 logical cores, real GPU). How to run each check:
 [`checking.md`](checking.md). Add new results here, newest last, with the date. What every kind of scene costs now,
-to hold changes against, is in [the audit](#the-audit-2026-12-23).
+to hold changes against, is in [the audit](#the-audit-2026-12-23), and since the lamps in [the second look](#the-second-look-2026-12-24).
 
 ## The engine rebuild (2026-12-15)
 
@@ -269,6 +269,47 @@ The very first frame of the town, with everybody and every lamp in it for the fi
 
 **Shadows of figures from lamps** (`LampShadows`, 2026-12-24). Standing in the square at 22, `--gpu`, hidden window, 1600x900, one run of each: the main thread works 3.04 → 3.39 ms a frame, 0.28 of it on
 these; the card 1.43 → 1.61 ms, 0.05 for drawing them and most of the rest in the chunks' shader (0.55 → 0.65). A hidden window with ballast is slower throughout, so hold these only against each other.
+
+## The second look (2026-12-24)
+
+After day and night, the creatures and the sword, `main` was gone over once more for what is cheap to make better, in speed and in looks. Before is `5722fec`. Same desktop, seed 42, at 22 with the lamps lit.
+
+**What everything costs.** All 31 scenes ran once in a hidden window at 1600x900 (a hidden window is slower throughout: a frame there is the main thread's work and the card's one after the other). Below the
+town every scene stays under 7 ms but for single frames; the heaviest there are the creatures' forest (4.1 ms, 1 in 100 over 5.7), flying fast along rock (3.9, 6.1) and the gardens (3.6, 4.9).
+The town at night is heavier than all of them, and most of what the main thread does there is people and the shadows lamps throw of them.
+
+| | Before | After, with smooth edges | 1 in 100 over | % over 7 ms | Main thread works | Garbage a frame |
+|---|---|---|---|---|---|---|
+| Over the square | 5.09 | 4.11, 4.11 | 8.5 → 6.9, 6.1 | 7.1 → 0.9, 0.3 | 2.94 → 2.22, 2.24 | 25 → 14 KB |
+| Standing in the square | 3.66 | 3.10, 3.09 | 4.9 → 4.1, 4.1 | 0 → 0 | 2.14 → 1.73, 1.74 | 20 → 8 |
+| Walking the streets | 3.99, 3.97 | 3.41 | 6.9, 6.6 → 5.5 | 0.8, 0.7 → 0.3 | 2.28 → 1.94 | 21 → 10 |
+
+Outside the town the scenes weren't timed again afterwards, since other work kept the PC full: nothing there was made faster, and smooth edges cost the card what the table further down says.
+
+**What was changed**, none of which changes a picture:
+
+- **People too far off to be drawn**: where each of the 391 is was looked up in every frame, and only then were those left out who are too far. Now somebody who is so many blocks too far isn't looked up again until the camera and they together could have come that
+  much nearer, or half a second has passed (`Person.far`; `TownTest.nobodyIsMissedWhoHasComeNear`). People and animals: 0.62 → 0.48 ms over the square.
+- **Shadows from lamps**: each of the 6 sides of each of the 12 lights went through all figures on the stage. Now those that throw any are listed once, with a bit for each side they are on (`LampShadows.sidesOf`). 0.24 → 0.11 ms.
+- **The town's lamps** were all looked at again, block by block, after every chunk that came in, and each block that was changed asked every lamp. Now a chunk or a block has only the lamps looked at that are there
+  (`TownLamps.look`). This was 1 to 1.7 ms in single frames while terrain loads.
+- **Lists copied in every frame**: all sounds once for each sound, all layers for every question which one a height is in, all houses to find the delvers' own. They are kept now, and the garbage of a frame is halved.
+
+**Smooth edges and no bands** ([`architecture.md`](architecture.md), post-processing). What 4 samples a pixel cost the card, at 2560x1440, ms a frame:
+
+| | Without | With 4 samples |
+|---|---|---|
+| Over the square | 3.60 | 3.92 |
+| Hanging Gardens, among the islands | 3.93 | 4.87 |
+| The Splinters | 3.22 | 3.77 |
+
+It also takes 177 MB of the card's memory at 2560x1440, 69 at 1600x900. Smoothing the finished picture instead (FXAA) costs next to nothing, but it blurs the texels, so it isn't used. The grain against bands in dark skies costs nothing that can be measured: on the open sea at night a
+band of one colour is 10 pixels high at most, and was 52.
+
+Distant rock is calmer with it: single pixels unlike all those round them fell from 683 to 5 among the Splinters' roots, from 286 to 36 on the Edge's ledges. Where levels of detail swap (`swaps`), as much of the picture changes from
+one frame to the next as before or 10 to 25% less on 12 of 13 paths; the dive into the Drain differs more from run to run than between the versions.
+
+**Looked at and left**: the first frame with the town's people and lamps in it, 35 to 43 ms, once a start (looking at every lamp 11, everybody and their shadows 21); the first start of a world, 25 s until its people are there ([above](#what-is-still-slow)), which is already down to what has to be worked out.
 
 ## Results
 

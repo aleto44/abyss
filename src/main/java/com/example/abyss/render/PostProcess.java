@@ -108,6 +108,8 @@ final class PostProcess {
                 c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(0.15, 0.75, lum));
                 vec2 d = v_uv - 0.5;
                 c *= 1.0 - 0.22 * dot(d, d);
+                // Half a step of the screen's 256 either way, always the same at a pixel: else a night sky is bands of one colour each.
+                c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
                 fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
             }
             """.formatted(KNEE, STRENGTH);

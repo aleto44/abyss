@@ -308,7 +308,9 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
 
 - **At another hour:** a name may end in `@` and an hour, with `n` for a night without a moon: `-Ponly=square@22,forest-shaft@13,light-torch@23n`. Without one it is late afternoon, as it always was.
   `light-*` are the lights a player has, in the hand and `-behind` in third person; `eyes-*` animals that look into a lantern.
-- Rendering is deterministic: two runs on one machine match pixel for pixel.
+- Rendering is deterministic: two runs on one machine match pixel for pixel. Pictures have the game's smoothed edges and its grain since 2026-12-24:
+  against a baseline from before that, most pixels are a step off, and about a third of the views fail only for their edges (23 of 65; at most 6% of the pixels moved by more than 24).
+  Take a new baseline from a commit that has them.
 - With `-Pbaseline=DIR`, a view fails when more than 2% of its pixels moved by more than 24
   in a channel. The exit code is 1 on a failure or a load timeout.
 - For a rendering change, capture a baseline from the commit before it (copy `build/captures`
@@ -320,7 +322,7 @@ and distant terrain have finished loading and uploading, saves the frame as a PN
   water's clock, which captures hold still.
 - On Linux without a display, Mesa's software renderer (llvmpipe) gives OpenGL 4.5, so clip
   control and reversed depth work. Capture mode draws only the finished frame of each view,
-  which keeps software rendering fast enough.
+  which keeps software rendering fast enough. The 4 samples a pixel for smooth edges (since 2026-12-24) must make it slower; by how much hasn't been measured.
 
 - **Creatures** (`wild-*`, `core/WildScenes`): each view finds where some of a kind live, stands a player there, and lets time run until it does what the view is named after (`wild-ox-warns`, `wild-stump-gapes`, `wild-cat-pounces`, ...).
   A view that can't get it to says so in the log.

@@ -39,6 +39,9 @@ public final class Life {
 
     /** Further down there is nobody of these. */
     private static final float DEEPEST = -1500;
+    /** Faster than anybody goes, in blocks a second; and how much nearer somebody too far off to be drawn may have come before it is looked again where they are. */
+    private static final double FASTEST = 12;
+    private static final double LOOKED = 6;
 
     private final long seed;
     private final Stage stage = new Stage();
@@ -240,6 +243,8 @@ public final class Life {
         // Their days are longer than the clock's hour.
         double t = days(time, age);
         now = age;
+        nearer += Vector3.dst(camera.x, camera.y, camera.z, lastCamera.x, lastCamera.y, lastCamera.z) + Math.abs(t - days) * FASTEST;
+        lastCamera.set(camera);
         days = t;
         for (Mover m : movers) {
             pose.tilt = 0;
@@ -349,6 +354,9 @@ public final class Life {
     }
 
     private void person(Person p, World world, Vector3 camera, double t, float dt, double px, double py, double pz) {
+        if (p.far > nearer && p.strayed == 0) {
+            return;
+        }
         moment(p, t);
         if (p.lacks != null && moment.held == p.lacks) {
             moment.held = null;
@@ -366,6 +374,7 @@ public final class Life {
         float y = (float) (moment.y - camera.y);
         float d2 = x * x + y * y + z * z;
         if (d2 > SEEN * SEEN) {
+            p.far = nearer + Math.min(Math.sqrt(d2) - SEEN, LOOKED);
             return;
         }
         boolean sleeps = moment.doing == Doing.SLEEP;
@@ -435,7 +444,7 @@ public final class Life {
             p.flesh.hide(actor.at);
         }
         if (d < CLOSE) {
-            p.posed(actor.at, camera.x, camera.y, camera.z, folk.ticks());
+            p.posed(actor.at, camera.x, camera.y, camera.z, ticks());
         }
         stage.add(p.figure, p.colours, lod, actor.at, p.open, x, y + 0.9f, z, 1.6f);
         if (p.flesh != null) {
@@ -548,14 +557,22 @@ public final class Life {
         }
         Puppet.put(stage, p.look, p.figure, p.colours, s.stance, hand, d < 70 ? hooks : List.of(), d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y, z, p.open);
         if (d < CLOSE) {
-            p.posed(Puppet.shown(), camera.x, camera.y, camera.z, folk.ticks());
+            p.posed(Puppet.shown(), camera.x, camera.y, camera.z, ticks());
             p.steel = Puppet.steel(hand, camera.x, camera.y, camera.z);
         }
+    }
+
+    /** How often the town has gone on; it has not where only pictures are taken of it. */
+    private int ticks() {
+        return folk == null ? 0 : folk.ticks();
     }
 
     /** The world's age at this frame, and the time everybody's day goes by. */
     private double now;
     private double days;
+    /** How many blocks nearer the camera and somebody can have come to each other since the beginning, both going as fast as they can. */
+    private double nearer;
+    private final Vector3 lastCamera = new Vector3();
     /** How far each of the eyes behind the hall is open. */
     private float[] wide = new float[0];
 
