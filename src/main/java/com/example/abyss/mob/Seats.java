@@ -68,6 +68,7 @@ public final class Seats {
         private final List<Integer> rows = new ArrayList<>();
         private long frame;
         private int casts;
+        boolean hurries;
 
         All() {
             for (int i = 0; i < ROWS; i++) {
@@ -77,7 +78,8 @@ public final class Seats {
 
         void begins() {
             frame++;
-            casts = 70;
+            casts = hurries ? 60000 : 70;
+            hurries = false;
         }
 
         /** Those of a party that comes down somewhere, sits there or has just left; or null while there are none or nobody is near enough to see. */

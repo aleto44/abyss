@@ -216,7 +216,7 @@ abstract class Deep extends Mob {
             if (h != null && h.at() > boomed && !gone()) {
                 boomed = h.at();
                 double d = far(h.x() - x, h.y() - y, h.z() - z);
-                if (h.at() > pit.age - 2 && d < Math.max(75, 3 * wide())) {
+                if (h.at() > pit.age - 2 && d < Math.max(Pit.FELT, 3 * wide())) {
                     boom(h.x(), h.y(), h.z(), d);
                 }
             }
@@ -263,10 +263,7 @@ abstract class Deep extends Mob {
         }
     }
 
-    /** When it last felt a blast. */
-    private double boomed = -1;
-
-    /** Powder has gone off, or the rock has come down, near enough to feel it all through, ears or none. */
+    @Override
     void boom(double fx, double fy, double fz, double d) {
         scared(fx, fy, fz, 5 + random.nextFloat() * 4);
     }
@@ -335,8 +332,8 @@ abstract class Deep extends Mob {
             if (m == this || m instanceof Deep d && d.snare != null || !(m.dead ? Web.scavenges(creature()) && m.meat > 0.05f : Web.eats(creature(), m.creature()) && may(m))) {
                 continue;
             }
-            double d = far(m) * (m.dead ? 0.6 : 1 - 0.45 * Math.min(1, m.hurt / m.tough())) * (0.5 + 0.5 * m.size);
-            if (d < least && notices(m)) {
+            double d = far(m) * (m.dead ? m.torn ? 0.3 : 0.6 : 1 - 0.45 * Math.min(1, m.hurt / m.tough())) * (0.5 + 0.5 * m.size);
+            if (d < least && (m.dead && m.torn || notices(m))) {
                 least = d;
                 best = m;
             }

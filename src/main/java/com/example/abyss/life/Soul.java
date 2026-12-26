@@ -49,6 +49,8 @@ final class Soul {
     final Stance stance = new Stance();
     /** Whether they have only just left their day, and are still to be seen as they were in it. */
     boolean fresh;
+    /** Whether they lie asleep: for those who have no day to be out of. */
+    boolean sleeps;
     /** What they had in their arms when they left their day, or took up since. */
     Held carried;
     /** What they hold to fight with. */
@@ -90,6 +92,8 @@ final class Soul {
     double high = Double.NaN;
     /** Thrown through the air, and how fast they go there. */
     boolean flung;
+    /** Whether that was so hard that they went up high, and they aren't down yet. */
+    boolean hurled;
     /** When they came down on the ground out of a long fall, dead of it; below 0 for not. */
     double splat = -1;
     float vx;

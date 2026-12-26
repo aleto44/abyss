@@ -114,7 +114,7 @@ public enum Kind {
     POWDER(TOOL, 2, 2, "Blasting keg", "Quarry powder with a short fuse. Set it down and get away."),
     DRESSING(TOOL, 1, 1, 5, "Splint and bandage", "Makes something broken only hurt, until you can rest."),
     /** It keeps who gave it blood, wherever it goes ({@link Item#blood}). */
-    BLOOD_RELIC(TOOL, 3, 3, "Blood relic", "Set it down and it takes root. Rooted, it makes whoever gave it blood again, as often as they die. In a bag it sleeps."),
+    BLOOD_RELIC(TOOL, 3, 3, "Blood relic", "Set it down and it takes root. Rooted, it can make whoever gave it blood again when they die. Not everybody. In a bag it sleeps."),
     PICK(TOOL, 2, 5, "Pick", "A miner's."),
     HAMMER(TOOL, 1, 2, "Hammer", "Iron on a stick. Drives pegs into rock."),
     PEG(TOOL, 1, 1, 10, "Iron peg", "Drive it into rock with a hammer, and tie a rope to it. It comes out again."),
@@ -137,6 +137,7 @@ public enum Kind {
     PAILS(TOOL, 6, 5, "Pails and yoke", "Two empty pails."),
     YOKE(TOOL, 6, 5, "Water on a yoke", "Two pails, full."),
     COIL(TOOL, 3, 3, "Coil of rope", "Forty blocks of good hemp. Tie it to a peg or to wood, and climb it. It is untied where it is tied, at the top."),
+    GRAPNEL(TOOL, 2, 3, "Grapnel", "Four claws on thirty blocks of rope. Swing it, throw it up, and pull before you trust it."),
     LEDGER(TOOL, 2, 2, "Ledger", "What came in, what went out."),
     QUILL(TOOL, 1, 1, 10, "Quill", "A goose's."),
     BOOK(TOOL, 2, 3, "Great book", "Page after page of the way down."),

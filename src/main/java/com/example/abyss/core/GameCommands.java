@@ -313,6 +313,37 @@ final class GameCommands {
                     }
                 }, before -> before.isEmpty() ? List.of("friend", "wary", "needy", "robber", "false", "list", "lives", "none") : before.size() == 1 ? List.of("0", "1", "2", "3", "4") : List.of("too"));
 
+        commands.add("keeper", List.of(), "/keeper [list|again|LAYER [dark]]",
+                "Who lives in the shelters below. list tells who is near and what they are at, and which fires burn; a layer's name takes you to its shelter, with dark after nobody has kept it for nine days; again has all of it be as it was in the beginning.",
+                (args, out) -> {
+                    var play = game.hands().play;
+                    String what = args.isEmpty() ? "list" : args.getFirst().toUpperCase(Locale.ROOT);
+                    if (what.equalsIgnoreCase("list")) {
+                        List<String> all = new java.util.ArrayList<>(play.keepers.state());
+                        all.addAll(play.keepers.fires());
+                        out.info(all.isEmpty() ? "Nobody is near." : String.join("\n", all));
+                        return;
+                    }
+                    if (what.equalsIgnoreCase("again")) {
+                        play.keepers.anew();
+                        out.info("They have never met you.");
+                        return;
+                    }
+                    com.example.abyss.world.gen.Layer layer = java.util.Arrays.stream(com.example.abyss.world.gen.Layer.values()).filter(l -> l.name().contains(what)).findFirst().orElse(null);
+                    com.example.abyss.world.gen.places.Place p = layer == null ? null
+                            : com.example.abyss.world.gen.places.Places.of(game.seed()).shelter(layer, new com.example.abyss.world.gen.ProceduralGenerator(game.seed()));
+                    if (p == null) {
+                        out.info("Nobody keeps a lamp there.");
+                        return;
+                    }
+                    if (args.contains("dark")) {
+                        play.keepers.dies(layer, 9);
+                    }
+                    var r = p.refuges.getFirst();
+                    play.player().teleport(r.x(), r.y() + 0.1, r.z());
+                    out.info(p.name + ".");
+                }, before -> before.isEmpty() ? List.of("list", "again", "edge", "forest", "gardens", "throat", "cloud", "splinters", "upside", "oceania", "drain", "boiler") : List.of("dark"));
+
         commands.add("spar", List.of(), "/spar [person|fight|gang|delver|guard|guards|cat|crab|goats|oxen|none] [your weapon|fists] [against their weapon|fists] [still]",
                 "Puts a weapon in your hand and somebody before you to try it on: a person or a guard in plates who lets you, one who fights back (fight, guards), three at once (gang), a delver who knows how to (delver), or any creature by the name /creature has for it (still: it stands there until the first blow). Again for a fresh one.",
                 (args, out) -> {

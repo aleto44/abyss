@@ -21,11 +21,13 @@ import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 
 /**
- * Where each of the nine shelters would like to stand: the spots with what it can't do without, those that also have what it only wishes for first
+ * Where each of the ten shelters would like to stand: the spots with what it can't do without, those that also have what it only wishes for first
  * ({@code docs/game/ecology.md}, "Placing them on any seed"). Whether the ground there takes it is found out by building it.
  */
 final class Shelters {
 
+    /** How far down the camp in the Edge is at least, at most, and best: the lifts' feet are about 310 down. */
+    private static final double[] CAMP = {-420, -730, -540};
     /** So many spots are tried before a world does without. */
     private static final int TRIES = 24;
 
@@ -34,6 +36,20 @@ final class Shelters {
 
     static Iterable<Spot> wanted(Shelter shelter, long seed, List<Spot> spots, ProceduralGenerator generator) {
         return switch (shelter) {
+            // A day's walk with a load under where the lifts end, on ground that has rock over it, by a way down if there is one.
+            case STOVEPIPE -> {
+                List<Spot> ramps = spots.stream().filter(s -> s.lie() == Lie.TERRACE).toList();
+                List<Spot> out = new ArrayList<>(best(spots, s -> {
+                    if (s.lie() != Lie.TERRACE || s.y() > CAMP[0] || s.y() < CAMP[1]) {
+                        return Double.NaN;
+                    }
+                    double over = over(s, generator, 40);
+                    return (over >= 8 && over < 24 ? 1 : over < 40 ? 0.5 : 0) - 0.002 * Math.abs(s.y() - CAMP[2]);
+                }));
+                out.addAll(best(spots, s -> s.lie() != Lie.WALL && s.lie() != Lie.CAVE || s.y() > CAMP[0] || s.y() < CAMP[1] ? Double.NaN
+                        : -0.01 * ramps.stream().mapToDouble(r -> Math.hypot(Math.hypot(r.x() - s.x(), r.z() - s.z()), 3 * (r.y() - s.y()))).min().orElse(500)));
+                yield out;
+            }
             // Where the ramp from the level above passes over this one: a roof of rock, near enough to hang the lamp from. Not too far down, so that
             // the mule can go home.
             case LOW_LAMP -> {

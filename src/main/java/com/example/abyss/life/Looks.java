@@ -232,6 +232,57 @@ final class Looks {
         return o.fit(l);
     }
 
+    /**
+     * Whoever lives in one of the shelters below. Those of the town's two camps are townspeople; whoever keeps a lamp further down was a delver once, still has the helmet, and
+     * wears what there is where they are.
+     *
+     * @param who the shelter and which of its people: {@code low-0} is the Low Lamp's innkeeper
+     */
+    static Look below(String who) {
+        return switch (who) {
+            // The town's: aprons, and sleeves rolled up.
+            case "stove-0" -> Look.of(0x6f8894, 0x3c3a44).size(1.02f, 1).skin(SKIN_TAN).hair(HAIR_GREY, "bun").apron(LEATHER2, 14).shortSleeves().scarf(OCHRE).belt(LEATHER).boots(BOOT, true).holds(Held.LEDGER, Held.QUILL, Held.CRATE);
+            case "stove-1" -> Look.of(CREAM, TROUSER).size(1.12f, 0.97f).belly().skin(SKIN_DARK).hair(0x1f1712, "bald").beard(0x1f1712, 4).apron(WHITE, 10).shortSleeves().hat("kerchief", RED).holds(Held.SPOON, Held.BROOM);
+            case "stove-2" -> Look.of(GREEN, 0x4b443a).size(1.14f, 1.03f).skin(SKIN_LIGHT).hair(HAIR_RED, "braid").shortSleeves().boots(BOOT, true).hat("woolly", 0x3e4a52).scarf(SCARF).holds(Held.PACK, Held.HAMMER);
+            case "low-0" -> Look.of(0x9a4a3a, TROUSER).size(1.12f, 0.99f).belly().skin(SKIN).hair(HAIR_GREY, "bun").apron(CREAM, 12).shortSleeves().shawl(0x4a6662).holds(Held.MUG, Held.KEG, Held.LEDGER, Held.QUILL);
+            case "low-1" -> Look.of(OCHRE, 0x4b443a).size(1.04f, 1.04f).skin(SKIN_TAN).hair(HAIR, "short").beard(HAIR, 5).apron(LEATHER2, 12).shortSleeves().holds(Held.SPOON, Held.BROOM);
+            case "low-2" -> Look.of(0x7d6a8a, TROUSER).size(0.88f, 0.92f).skin(SKIN).hair(HAIR, "braid").apron(CREAM, 12).boots(LEATHER, true).holds(Held.BROOM, Held.PAIL);
+            case "low-3" -> Look.of(0x7d6a4a, 0x3f4540).size(1.06f, 0.96f).skin(SKIN_TAN).hair(HAIR_WHITE, "short").beard(HAIR_WHITE, 7).coat(0x5a4c38, 13).hat("wide", LEATHER2).boots(BOOT, true).holds(Held.STAFF, Held.PACK);
+            // Years without weight: long, thin, and never quite standing.
+            case "tether-0" -> kept(Look.of(0xb7c4c9, 0x6a705a).size(0.8f, 1.1f).skin(SKIN_LIGHT).hair(HAIR_WHITE, "long"), 0x6f7f5a, 0x93a06a, 0.85f, null, null, Kind.FLOATER_SACS, 0.8f);
+            // Wool over the ears, and shell on the hands.
+            case "wind-0" -> kept(Look.of(0x7d7a72, 0x4a463e).size(1.2f, 0.95f).skin(SKIN_TAN).hair(HAIR_GREY, "short"), 0x5f5a50, 0x8a7a5a, 0.8f, Kind.HOOD, Kind.MANTLE, Kind.LIMPET_GRIP, 1f);
+            // All moss, and no sound.
+            case "rain-0" -> kept(Look.of(0x6f7a68, 0x3f4540).size(0.94f, 1).skin(SKIN_DARK).hair(0x1f1712, "bob"), 0x4c5a3c, 0x7a8a6a, 0.7f, Kind.WIDE_HAT, Kind.CAPE, Kind.SMALL_WEATHER, 0.8f);
+            // Three partners, in what others wore.
+            case "bracket-0" -> kept(Look.of(0x8c5a3c, 0x3c3a44).size(1.1f, 1.02f).skin(SKIN).hair(HAIR, "long"), 0x74502f, 0x7a2f45, 0.45f, Kind.WIDE_HAT, Kind.GREATCOAT, Kind.QUILLS, 0.5f);
+            case "bracket-1" -> kept(Look.of(PURPLE, TROUSER).size(0.92f, 0.96f).skin(SKIN_DARK).hair(0x1f1712, "braid"), 0x4f5468, OCHRE, 0.4f, Kind.CREST, Kind.BOILED, Kind.SPARE_HANDS, 0.7f);
+            case "bracket-2" -> kept(Look.of(SHIRT, 0x4b443a).size(1.24f, 1.06f).skin(SKIN_LIGHT).hair(HAIR_RED, "bald"), 0x5a5f4a, SCARF, 0.6f, null, Kind.PLATES, Kind.BOULDER, 0.6f);
+            case "hanger-0" -> kept(Look.of(0x7a8a6a, 0x5a4c38).size(0.96f, 1.02f).skin(SKIN_TAN).hair(HAIR_GREY, "bun"), 0x5a4a34, 0x6f8a4a, 0.8f, null, Kind.MANTLE, Kind.MENDING_HANDS, 1f);
+            case "tide-0" -> kept(Look.of(0x6f8894, 0x3f4a50).size(1.02f, 1.04f).skin(SKIN_DARK).hair(HAIR_WHITE, "long"), 0x3f5a66, 0xc9c0a8, 0.75f, Kind.COWL, Kind.ROBE, Kind.BRINE_GILLS, 1f);
+            case "bell-0" -> kept(Look.of(0x4a4240, 0x2a2723).size(1.04f, 1.03f).skin(SKIN_LIGHT).hair(0x1f1712, "short"), 0x3e4a52, 0x7a3a2a, 0.9f, Kind.HOOD, Kind.GREATCOAT, Kind.TIDAL_BLOOD, 0.9f);
+            // More of the abyss in them than not. A helmet, and what has grown.
+            case "last-0" -> kept(Look.of(0x2f2a2c, 0x2a2527).size(1.12f, 1.1f).skin(0x4a3a3c).hair(HAIR_WHITE, "bald"), 0x2f2a2c, 0x6a4a5a, 1, null, null, Kind.EMBER_HEART, 1f,
+                    Kind.HEARTWOOD, 1f, Kind.QUILLS, 1f, Kind.HOLLOW_CHEST, 1f);
+            default -> throw new IllegalArgumentException("nobody lives in " + who);
+        };
+    }
+
+    /** Somebody who came down as a delver and stayed: no pack, for they are at home, and what has grown into them: a kind and how far, by turns. */
+    private static Look kept(Look l, int coat, int scarf, float wear, Kind head, Kind body, Object... grown) {
+        l.boots(BOOT, true).holds(Held.BROOM, Held.HAMMER, Held.SPOON);
+        l.beard = -1;
+        l.rank = 3;
+        Outfit o = new Outfit().colours(coat, scarf).over(head).over(body);
+        o.wear = wear;
+        o.pack = -1;
+        o.bedroll = false;
+        for (int i = 0; i < grown.length; i += 2) {
+            o.grow((Kind) grown[i], (Float) grown[i + 1]);
+        }
+        return o.fit(l);
+    }
+
     static Look goatherd() {
         return Look.of(0x7d6a4a, TROUSER).skin(SKIN_TAN).hair(HAIR, "braid").shawl(HIDE).hat("wide", THATCH).boots(LEATHER, true).holds(Held.STAFF, Held.PAIL);
     }

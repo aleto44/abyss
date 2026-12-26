@@ -186,6 +186,30 @@ class MotionTest {
         assertTrue(lies(under) < 0.8, "under an umbrella: " + lies(under));
     }
 
+    /** Hurled up, their arms and legs are left behind under them; whoever jumped that high stays upright; and over the top they lie on the air. */
+    @Test
+    void whoeverIsHurledUpHasTheirLimbsBehindThem() {
+        Mover m = new Mover();
+        falls(m, 0.3);
+        m.way = Way.AIR;
+        m.up = 45;
+        falls(m, 1.5);
+        float[] j = joints(m);
+        float hips = j[Look.HIPS * 3 + 1];
+        assertTrue(j[Look.FOOT_L * 3 + 1] < hips - 0.3 && j[Look.FOOT_R * 3 + 1] < hips - 0.3 && j[Look.ELBOW_L * 3 + 1] < hips && j[Look.ELBOW_R * 3 + 1] < hips, "limbs trail: hips at " + hips);
+        assertTrue(lies(m) > 0.7, "over: " + lies(m));
+        m.up = -40;
+        falls(m, 2.5);
+        assertTrue(lies(m) > 1.2, "lying: " + lies(m));
+        Mover own = new Mover();
+        falls(own, 0.3);
+        own.way = Way.AIR;
+        own.s.leaps = true;
+        own.up = 25;
+        falls(own, 0.8);
+        assertTrue(lies(own) < 0.6, "a leap: " + lies(own));
+    }
+
     /** Whoever hits the ground out of that is flat on it, whatever they did before. */
     @Test
     void whoeverHitsTheGroundIsFlatOnIt() {

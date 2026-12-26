@@ -61,7 +61,7 @@ final class Drop {
         if (t >= PRICKS && !landed && t >= lands()) {
             landed = true;
             play.heard(Sound.DROP, x, stone, z, 1, 1);
-            play.say("It has your blood. If you die, you wake here.");
+            play.say("It has your blood. If you die, it may give you back here.");
             play.opening.bled();
         }
         if (t > DRUNK) {

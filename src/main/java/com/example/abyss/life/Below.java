@@ -18,6 +18,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import static com.example.abyss.world.voxel.VoxelType.*;
 
@@ -39,6 +41,9 @@ public final class Below {
     /** What hangs in the doors that lead somewhere else. */
     public final Curtains curtains = new Curtains();
     private final Bones bones = new Bones();
+    private final Affine[] joints = Stream.generate(Affine::new).limit(Beasts.joints(false)).toArray(Affine[]::new);
+    /** Whether somebody still keeps a place: its flames burn, and what they feed is fed. */
+    public Predicate<Place> lives = p -> true;
     private final Actor actor = new Actor();
     private final Mover.Pose pose = new Mover.Pose();
     private final List<Mover> movers = new CopyOnWriteArrayList<>();
@@ -108,7 +113,7 @@ public final class Below {
     public void lights(Lights to) {
         curtains.lights(to);
         for (Place p : all) {
-            for (Place.Lit l : p.lit) {
+            for (Place.Lit l : lives.test(p) ? p.lit : List.<Place.Lit>of()) {
                 float strong = (float) Math.min(1, l.far() / 24); // a small flame in a small room
                 to.still(l, l.x(), l.y(), l.z(), strong, 0.7f * strong, 0.4f * strong, (float) l.far(), l.far() / 2, p); // whatever is lit in there burns
             }
@@ -139,10 +144,29 @@ public final class Below {
             return;
         }
         for (Place p : all) {
+            for (Place.Moving m : p.moving) {
+                if (m.what() == Place.Works.MULE && lives.test(p)) {
+                    mule(world, camera, stage, m, time);
+                }
+            }
             for (Place.Dead d : p.dead) {
                 dead(world, camera, stage, p, d);
             }
         }
+    }
+
+    /** The mule in its stall: it eats, looks up, and shifts from leg to leg. */
+    private void mule(World world, Vector3 camera, Stage stage, Place.Moving m, double time) {
+        float x = (float) (m.x() - camera.x);
+        float y = (float) (m.y() - camera.y);
+        float z = (float) (m.z() - camera.z);
+        float away = (float) Math.sqrt(x * x + y * y + z * z);
+        if (away > SEEN) {
+            return;
+        }
+        double eats = Math.clamp(3 * Math.sin(time * 0.11) + 1, 0, 1);
+        Beasts.pose(Beasts.mule(), joints, x, y, z, (float) m.facing(), 0, 0, (float) (0.75 * eats * eats * (3 - 2 * eats)), (float) time, 0);
+        stage.add(Beasts.mule().figure(), Beasts.mule().figure().colours(), away < FINE ? 0 : away < MIDDLE ? 1 : 2, joints, Life.open(world, m.x(), m.y() + 1, m.z()), x, y + 1, z, 2);
     }
 
     private ModelRenderer.Instance instance(Mover m) {
@@ -224,7 +248,7 @@ public final class Below {
                 case WIND_DOOR -> out.add(new Disc(m));
                 case TIDE_HAMMER -> out.add(new Hammer(m));
                 case BELL -> out.add(new Bell(m, !tide));
-                case PULL, HIDE, DEEP -> {
+                case PULL, HIDE, DEEP, MULE -> {
                 }
             }
         }

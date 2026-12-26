@@ -182,9 +182,18 @@ final class Elders {
         return true;
     }
 
-    /** How high the doors of their round houses are, and the walls under the dome. */
-    private static final double DOOR = 2.7;
-    private static final double WALL = 2.5;
+    /** How high the doors of their round houses are, the walls under the dome and the bench along them, in the Edge and in the Boiler: the deeper they had come, the less it is made for such as us. */
+    private static final double[] DOOR = {2.2, 3.4};
+    private static final double[] WALL = {2.4, 2.9};
+    private static final double[] BENCH = {0.5, 0.75};
+    /** The same of the rings in the wall, which are at the height of whoever cut them. */
+    private static final double[] EYES = {1.4, 2.2};
+
+    /** What something measures in a layer that measures so much in the Edge and so much in the Boiler. */
+    static double grown(Work w, double[] from) {
+        double k = (w.spot.layer().ordinal() - Layer.THE_EDGE.ordinal()) / (double) (Layer.THE_BOILER.ordinal() - Layer.THE_EDGE.ordinal());
+        return Math.round((from[0] + (from[1] - from[0]) * Math.clamp(k, 0, 1)) * 4) / 4.0;
+    }
 
     /** How high the dome of one so wide is. */
     private static double dome(double r) {
@@ -198,7 +207,9 @@ final class Elders {
     static void round(Work w, Pen p, double r, Dice d, double deep, boolean full) {
         double thick = Math.max(0.75, r * 0.2);
         double in = r - thick;
-        double high = WALL;
+        double high = grown(w, WALL);
+        double tall = grown(w, DOOR);
+        double bench = grown(w, BENCH);
         double dome = dome(r);
         double worn = worn(w);
         Paint stone = w.stuff.dressed();
@@ -218,7 +229,7 @@ final class Elders {
             if (!wall && !roof || roof && Math.hypot(x, z - eye) < hole) {
                 return null;
             }
-            if (Math.abs(x) < 0.75 && z < 0 && y < DOOR) {
+            if (Math.abs(x) < 0.75 && z < 0 && y < tall) {
                 return null;
             }
             double turn = Math.abs(Math.IEEEremainder(Math.atan2(x, -z) - gap, 2 * Math.PI)) / Math.PI;
@@ -262,10 +273,10 @@ final class Elders {
         double from = up;
         int steps = many;
         Paint tread = w.stuff.dressed();
-        p.through().fill(-0.75, 0, -r - steps * run - 0.4, 0.75, DOOR + from, -in + 0.1, (x, y, z) -> {
+        p.through().fill(-0.75, 0, -r - steps * run - 0.4, 0.75, tall + from, -in + 0.1, (x, y, z) -> {
             double step = 0.5 * Math.ceil((-r - z) / run - 1e-6);
             // Under the ground for as long as there is enough of it overhead.
-            boolean lid = z > -r ? y > DOOR : sunk && y > step + DOOR && step + DOOR < from - 1.2;
+            boolean lid = z > -r ? y > tall : sunk && y > step + tall && step + tall < from - 1.2;
             return y >= step && !lid ? AIR : null;
         });
         p.own().fill(-0.75, -0.5, -r - steps * run - 0.4, 0.75, from, -r, (x, y, z) -> y < 0.5 * Math.ceil((-r - z) / run - 1e-6) ? tread.at(x, y, z) : null);
@@ -297,7 +308,7 @@ final class Elders {
             return;
         }
         // A bench round the wall, broken by the door; niches over it; and in the floor a basin, its own middle where the eye looks down.
-        p.own().fill(-in, 0, -in, in, 0.5, in, (x, y, z) -> Math.hypot(x, z) > in - 0.75 && (Math.abs(x) > 1 || z > 0) ? stone.at(x, y, z) : null);
+        p.own().fill(-in, 0, -in, in, bench, in, (x, y, z) -> Math.hypot(x, z) > in - 0.75 && (Math.abs(x) > 1 || z > 0) ? stone.at(x, y, z) : null);
         p.own().fill(-1.5, -0.5, eye - 1.5, 1.5, 0.25, eye + 1.5, (x, y, z) -> {
             double q = Math.hypot(x, z - eye);
             return q > 1.4 ? null : q > 1 ? stone.at(x, y, z) : y > -0.25 ? AIR : OCHRE;
@@ -310,7 +321,7 @@ final class Elders {
             if (k == 0) {
                 Parts.stoneBox(w, b.at(0, 0, in - 1.45));
             } else {
-                Parts.pot(w, b.at(0, 0.5, in - 1.05));
+                Parts.pot(w, b.at(0, bench, in - 1.05));
             }
         }
         if (d.chance(0.35)) {
@@ -327,7 +338,7 @@ final class Elders {
         int cut = (int) (n * d.between(0.55, 0.9));
         for (int k = 0; k < cut; k++) {
             double a = 0.45 + 2 * Math.PI * k / n;
-            Pen q = p.at((in + 0.13) * Math.sin(a), 1.5, -(in + 0.13) * Math.cos(a)).turned(a);
+            Pen q = p.at((in + 0.13) * Math.sin(a), grown(w, EYES), -(in + 0.13) * Math.cos(a)).turned(a);
             double turn = 2 * Math.PI * k / cut;
             for (int j = 0; j < 10; j++) {
                 double b = j * Math.PI / 5;
@@ -353,9 +364,11 @@ final class Elders {
         double wide = d.between(2.8, 3.8);
         double middle = d.between(8, 13);
         int steps = 13 + d.below(7);
-        double each = 0.9 / middle;
+        // As deep a step as whoever climbed it needed.
+        double tread = grown(w, new double[]{0.75, 1.5});
+        double each = tread / middle;
         int last = steps - (int) (steps * 0.4 * Math.max(w.story.wreck(), 0.6 * w.story.old() * d.unit()));
-        q.fill(-1, -3, -middle - 1, steps * 0.9 + 2, steps * 0.5, 4, (x, y, z) -> {
+        q.fill(-1, -3, -middle - 1, steps * tread + 2, steps * 0.5, 4, (x, y, z) -> {
             // Round a middle out in front of it.
             double cz = z + middle;
             double at = Math.hypot(x, cz);
@@ -431,7 +444,7 @@ final class Elders {
         if (s == null) {
             return false;
         }
-        double deep = WALL + dome(r) + 0.8 + d.between(1.1, 2.2) + s.rough();
+        double deep = grown(w, WALL) + dome(r) + 0.8 + d.between(1.1, 2.2) + s.rough();
         round(w, w.pen(s.x(), s.y() - deep, s.z(), s.facing()), r, d, deep, d.chance(0.55));
         return true;
     }

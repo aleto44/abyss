@@ -211,6 +211,7 @@ public final class PlayView {
     public void world(Stage stage, Vector3 camera, double time) {
         book.pages.clear();
         Flames.at(time);
+        play.fires.show(stage, camera);
         for (Loose l : play.lying.all()) {
             float x = (float) (l.lerpX(1) - camera.x);
             float y = (float) (l.lerpY(1) - camera.y);
@@ -242,6 +243,12 @@ public final class PlayView {
         for (Remains r : play.fallen) {
             fallen(stage, r, (float) (r.lerpX(1) - camera.x), (float) (r.lerpY(1) - camera.y), (float) (r.lerpZ(1) - camera.z));
         }
+        for (Other o : play.others.near) {
+            Shrouds.Lies l = play.shrouds.of(o.self.person());
+            if (l != null) {
+                shroud(stage, l, (float) (l.x() - camera.x), (float) (l.y() - camera.y), (float) (l.z() - camera.z));
+            }
+        }
         if (play.town != null) {
             Condition.Place p = play.town.relic();
             float x = (float) (p.x() - camera.x);
@@ -266,11 +273,20 @@ public final class PlayView {
             Things.Thing t = Things.of(d.kind());
             float away = (float) Math.sqrt(x * x + y * y + z * z);
             switch (d.kind()) {
-                case ENDLESS_ROPE -> Water.rope(stage, x, y + 0.05f, (float) (d.extent - camera.y), z, 1);
+                case ENDLESS_ROPE -> play.hung.show(stage, d, camera.x, camera.y, camera.z, !third, 1);
                 case COIL -> {
                     float open = open(d.x, d.y, d.z);
-                    Water.rope(stage, x, y + 0.08f, (float) (d.extent - camera.y), z, open);
-                    Water.run(stage, x - (float) (Math.cos(d.yaw) * d.since), y, z - (float) (Math.sin(d.yaw) * d.since), x, z, open);
+                    play.hung.show(stage, d, camera.x, camera.y, camera.z, !third, open);
+                }
+                case GRAPNEL -> {
+                    float open = open(d.x, d.y, d.z);
+                    double[] c = Grapnels.claws(d);
+                    if (!play.arts.grapnels.settles(d)) {
+                        play.hung.show(stage, d, camera.x, camera.y, camera.z, !third, open);
+                    }
+                    if (away < SEEN) {
+                        com.example.abyss.art.Grapnel.iron(stage, (float) (c[0] - camera.x), y + 0.09f, (float) (c[2] - camera.z), d.yaw, 0.3f, open);
+                    }
                 }
                 case PEG -> {
                     if (away < SEEN) {
@@ -352,6 +368,14 @@ public final class PlayView {
         lying.fallen = r.splat() ? 1 : t * t * (3 - 2 * t);
         lying.splat = r.splat() ? r.seen : -1;
         p.show(stage, lying, r.hand, r.hooks, x, y, z, open(r.x, r.y, r.z));
+        if (t >= 1 && p.made()) {
+            shroud(stage, Shrouds.of(r), x, y, z);
+        }
+    }
+
+    /** What has grown over somebody. */
+    private void shroud(Stage stage, Shrouds.Lies l, float x, float y, float z) {
+        com.example.abyss.art.Shroud.show(stage, play.shrouds.cover(l), play.shrouds.grown(l), x, y, z, (float) l.yaw(), lod((float) Math.sqrt(x * x + y * y + z * z)), open(l.x(), l.y() + 0.5, l.z()));
     }
 
     private Puppet dressed(Remains r) {
@@ -481,6 +505,7 @@ public final class PlayView {
         stance.depth = (float) (p.submerged * Player.HEIGHT);
         stance.sinks = p.gifts.sinks > 0;
         stance.dt = dt;
+        stance.climbs(p, p.lerpX(alpha), p.lerpY(alpha), p.lerpZ(alpha));
         stance.blow = blow();
         stance.swing = play.blade.swing();
         stance.alpha = alpha;
@@ -497,9 +522,12 @@ public final class PlayView {
         stance.aims = (float) Math.toRadians(play.aiming.draw() >= 0 || play.arts.brace.how > 0 || !play.blade.swing().on() ? p.pitch : play.blade.pitch());
         stance.chest = Math.min(1, play.putting * 1.6f);
         stance.close = close;
-        stance.uses = play.arts.ring() != null || play.grown.ring() != null || play.own.hand != null && play.own.hand.marks() == 1 && play.own.hand.kind() == Kind.THICK_AIR;
+        stance.uses = play.arts.ring() != null || play.grown.ring() != null || play.own.hand != null && play.own.hand.marks() == 1 && play.own.hand.kind() == Kind.THICK_AIR
+                || play.arts.grapnels.out() || play.arts.grapnels.twirls();
+        stance.leaps = p.leapt();
         stance.way = switch (p.gifts.way) {
             case CLIMB -> Stance.Way.CLIMB;
+            case OVER -> Stance.Way.OVER;
             case CLING -> p.gifts.wallX == 0 && p.gifts.wallZ == 0 ? Stance.Way.HANG : Stance.Way.CLING;
             case GLIDE -> Stance.Way.GLIDE;
             case HANG, HELD, SWING -> Stance.Way.HANG;
@@ -586,6 +614,7 @@ public final class PlayView {
             return;
         }
         puppet.hauls(play.grown.hauls(eyeX, eyeY - Player.HEIGHT * 0.7, eyeZ));
+        puppet.climbs(p, p.lerpX(alpha), p.lerpY(alpha), p.lerpZ(alpha), (float) p.eyes(alpha), p.gifts.rope[7] == Hung.HELD ? (float) Hung.HELD_EYES : (float) p.gifts.rope[7], (float) Math.toRadians(p.yaw), moved);
         hangs = Math.clamp(hangs + (p.gifts.way == com.example.abyss.entity.Gifts.Way.HELD ? moved / 0.12f : -moved / 0.25f), 0, 1);
         puppet.hangs = hangs * hangs * (3 - 2 * hangs);
         whirls = Math.clamp(whirls + (play.blade.swing().whirling() ? moved / 0.2f : -moved / 0.12f), 0, 1);
@@ -1190,7 +1219,7 @@ public final class PlayView {
         } else {
             if (!play.opening.seated()) { // whoever sits there has nothing to be told about their hands
                 Kind out = hand == null ? play.arts.afield() : null;
-                List<String> lines = lines(font, out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : "")
+                List<String> lines = lines(font, out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : out == Kind.GRAPNEL ? "   G: let the rope go" : "")
                         : hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width - 20);
                 middle(batch, font, out != null ? out.label + ", out of your hand" : hand == null ? "Empty hands" : play.title(hand), width, 26 + 22 * lines.size());
                 font.setColor(1, 1, 1, 0.6f);
@@ -1291,6 +1320,7 @@ public final class PlayView {
                 case POWDER -> "right click: set it down and light it";
                 case DRESSING -> "right click: splint or bandage what is broken";
                 case COIL -> "right click a peg or wood: tie it there   Space, Ctrl: climb";
+                case GRAPNEL -> com.example.abyss.item.Uses.hint(k);
                 case HAMMER -> "right click: drive a peg in";
                 case PEG -> "right click: drive it in, with a hammer";
                 case BLOOD_RELIC -> "right click: set it down, to take root";

@@ -71,7 +71,7 @@ final class Spry {
     private List<Move> open = new ArrayList<>();
     /** Where the one they are at ends, and how fast they are then: x, y, z, vx, vz. */
     private double[] ends;
-    private final double[] end = new double[5];
+    private final double[] end = new double[8];
     private double rests;
     private Wants wants;
     private double fromX;

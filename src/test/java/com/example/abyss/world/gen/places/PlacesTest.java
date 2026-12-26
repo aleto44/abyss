@@ -66,7 +66,7 @@ class PlacesTest {
 
     /** What only people make down there, so that none of it is taken for the ground. */
     private static final Set<VoxelType> MADE = EnumSet.of(VoxelType.PLANK, VoxelType.TIMBER, VoxelType.COBBLE, VoxelType.THATCH, VoxelType.CANVAS, VoxelType.CLOTH,
-            VoxelType.IRON, VoxelType.PLASTER, VoxelType.SLATE, VoxelType.TILE, VoxelType.GLASS, VoxelType.MARBLE, VoxelType.OCHRE);
+            VoxelType.IRON, VoxelType.PLASTER, VoxelType.SLATE, VoxelType.TILE, VoxelType.GLASS, VoxelType.MARBLE, VoxelType.OCHRE, VoxelType.WICKER);
 
     /** The older people's stone, which is only theirs where the ground has none of it. */
     private static final Set<VoxelType> CARRIED = EnumSet.of(VoxelType.SANDSTONE, MADE.toArray(VoxelType[]::new));
@@ -372,12 +372,13 @@ class PlacesTest {
         }
     }
 
-    /** Nearly every world has all nine, each in its own layer, with what makes it what it is. */
+    /** Nearly every world has all ten, each in its own layer, with what makes it what it is. */
     @ParameterizedTest
     @ValueSource(longs = {42, 1749940626L, -1155869325L, 431529176L})
-    void theNineShelters(long seed) {
+    void theTenShelters(long seed) {
         ProceduralGenerator generator = new ProceduralGenerator(seed);
         int many = 0;
+        List<String> wrong = new ArrayList<>();
         for (Shelter shelter : Shelter.values()) {
             Place p = Places.of(seed).shelter(shelter.layer, generator);
             if (p == null) {
@@ -391,6 +392,7 @@ class PlacesTest {
             assertFalse(p.holders.isEmpty(), at(p) + " has stores");
             assertTrue(p.dead.isEmpty(), at(p));
             assertTrue(p.refuges.stream().anyMatch(r -> r.good() == Place.Good.ROOF), at(p));
+            lived(p, generator, wrong);
             List<Place.Works> moves = p.moving.stream().map(Place.Moving::what).toList();
             switch (shelter) {
                 case WIND_DOOR -> assertTrue(moves.contains(Place.Works.WIND_DOOR), at(p));
@@ -402,10 +404,26 @@ class PlacesTest {
                     assertEquals(0, bare(p, generator), at(p) + " has water that stands with a side open to the air");
                 }
                 case LAST_HOUSE -> assertTrue(p.refuges.stream().anyMatch(r -> r.good() == Place.Good.COOL), at(p));
+                case LOW_LAMP -> assertTrue(moves.contains(Place.Works.MULE), at(p));
                 default -> assertTrue(moves.isEmpty(), at(p));
             }
         }
         assertTrue(many >= Shelter.values().length - 1, "only " + many + " shelters");
+        assertTrue(wrong.isEmpty(), () -> String.join("\n", wrong));
+    }
+
+    /** Whoever lives there gets on foot to every spot they have something to do at; into an upper bunk they climb from beside it. */
+    private static void lived(Place p, ProceduralGenerator generator, List<String> wrong) {
+        assertTrue(p.posts.stream().anyMatch(o -> o.who() == 0), at(p) + " has somewhere to be for whoever keeps it");
+        Finished land = Finished.round(p, generator);
+        List<Place.Post> left = new ArrayList<>(p.posts.stream().filter(o -> o.task() != Place.Task.RELIC).toList());
+        land.from(p).walk((x, y, z) -> {
+            left.removeIf(o -> Math.hypot((x + 0.5) / 4 - o.x(), (z + 0.5) / 4 - o.z()) < 1.3 && Math.abs(y / 4.0 - o.y()) < (o.task() == Place.Task.SLEEPS ? 2.2 : 1.3));
+            return !left.isEmpty();
+        });
+        if (!left.isEmpty()) {
+            wrong.add(at(p) + ": nobody gets from its door to where they " + left.stream().map(o -> o.who() + " " + o.task() + String.format(java.util.Locale.ROOT, " %.1f %.1f %.1f", o.x(), o.y(), o.z())).toList());
+        }
     }
 
     /** The bell stands on the only way down there is: one gets past it on foot, up and down, and into it and out of it again from either side. */

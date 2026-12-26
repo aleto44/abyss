@@ -67,7 +67,7 @@ final class DeepClips {
             alone("kite-caught", "NETSPINNER", 11, 104, 40, 7.5, 3.6, 2),
             alone("flock-lands", "", 12, 284, 40, 40, 6, -0.7),
             alone("kites-blown", "KITES", 12, 325, 11, 13, 2, 0),
-            alone("flock-blown", "", 12, 318, 18, 34, 4, 0),
+            alone("flock-blown", "", 12, 326, 18, 34, 4, 0),
             alone("flock-crag", "", 12, 11 + 52, 52, 40, 12, 1.5),
             alone("flock-splits", "", 12, 243, 60, 190, 14, 0.6),
             alone("flock-old", "", 19.85, 60, 45, 74, 24, 1),

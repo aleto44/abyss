@@ -129,6 +129,7 @@ final class Wonders {
         double[] m = {c.x(ThroatGenerator.ROOM_IN - 0.5f, c.roomSide()), c.z(ThroatGenerator.ROOM_IN - 0.5f, c.roomSide())};
         double[] e = passage(c, 17);
         Pen p = w.pen(m[0], c.floor(), m[1], Math.atan2(e[1] - m[1], e[0] - m[0]));
+        w.on.skin = Skin.wind();
         Paint stone = w.stuff.dressed();
         // A round floor in rings, a bench round it that is open to the door and to the back.
         p.through().fill(-4.6, -0.25, -4.6, 4.6, 0, 4.6, (x, y, z) -> {
@@ -173,11 +174,24 @@ final class Wonders {
             Pen b = p.at(one * 5.7, 0, -1.2 + 2.6 * k);
             double g = b.ground(0, 1, 1.5, 1);
             if (!Double.isNaN(g)) {
-                Parts.bunk(w, b.at(0, g, 0), k == 1);
+                // A nest: a ring of stones with the spinners' net in it.
+                Parts.bed(w, b.at(0, g, 1).turned(Math.PI / 2), k == 0 ? 0 : -1, WINDSTONE, SILK, SILK);
             }
         }
-        put(p, -one * 5.6, -1.4, q -> Parts.crate(w, q.turned(0.2), 1.25));
-        put(p, -one * 5.8, 0.4, q -> Parts.barrel(w, q));
+        put(p, -one * 5.6, -1.4, q -> Parts.stoneBox(w, q.turned(0.2)));
+        put(p, -one * 5.8, 0.4, q -> Parts.pot(w, q));
+        // Limpets, the big ones that hold to the wall outside, for bowls and to sit by.
+        for (int k = 0; k < 6; k++) {
+            double x = -one * (4.6 + d.between(0, 1.3));
+            double r = d.between(0.25, 0.5);
+            put(p, x, -2.6 + 0.5 * k, q -> q.fill(-r, 0, -r, r, r, r, (a, h, b) -> Math.hypot(a, b) < r - 0.7 * h ? SHELL : null));
+        }
+        w.post(p, Place.Task.RELIC, 0, 0, 0, 4.2, 0);
+        w.post(p, Place.Task.STIRS, 0, 0.2, 0, 1.75, 0);
+        w.post(p, Place.Task.SITS, 0, one * 3.55, 0, 0, -one * Math.PI / 2);
+        w.post(p, Place.Task.MENDS, 0, -one * 3.5, 0, 0.8, one * Math.PI / 2);
+        w.post(p, Place.Task.SITS, -1, -one * 3.5, 0, -0.8, one * Math.PI / 2);
+        w.post(door, Place.Task.LOOKS_OUT, 0, -0.6, 0, 1.9, 0);
         put(p, -one * 5.4, 1.7, q -> Parts.chest(w, q.turned(one * 0.9)));
         put(p, -one * 4.6, 3.2, q -> Parts.sacks(w, q, 2));
         put(p, one * 1.9, 1.2, q -> {
@@ -188,7 +202,7 @@ final class Wonders {
         Lodges.hung(w, p, one * 4.4, 3.4, 0.6, 0.5);
         Lodges.hung(w, p, -one * 4.4, 3.4, 0.4, 0.5);
         Lodges.strung(w, p, -4.3, 4.3, 2.9, 2.7, 0.25, THATCH);
-        VoxelType[] cloth = {CANVAS, CLOTH, BARK};
+        VoxelType[] cloth = {CANVAS, LASHING, BARK};
         for (int k = 0; k < 3; k++) {
             double x = -2 + 1.7 * k + d.between(-0.3, 0.3);
             VoxelType of = cloth[k];
@@ -197,6 +211,7 @@ final class Wonders {
         w.body(p, 5, 4, 5);
         w.refuge(p, Good.ROOF, -7, 0, -7, 7, 7, 7);
         w.refuge(door, Good.ROOF, -2.4, 0, 0.7, 2.4, 4, 5);
+        w.on.skin = null;
     }
 
     private interface Put {
@@ -239,6 +254,7 @@ final class Wonders {
         if (Math.abs(s.y() - floor) > 3) {
             return false;
         }
+        w.on.skin = Skin.drift();
         Pen p = w.pen(s.x(), floor, s.z(), s.facing());
         double eye = -1.7;
         double open = seaward(w, p, sea);
@@ -349,8 +365,28 @@ final class Wonders {
         });
     }
 
+    /** How many have kept the tide house's lamp. */
+    private static final int KEPT_BY = 26;
+
+    /** Under the rings a mark for everybody who has kept the lamp, each made another way; the first are like nothing anybody can read. */
+    private static void marks(Pen p, double in, int side, Dice d) {
+        for (int k = 0; k < KEPT_BY; k++) {
+            double a = Math.PI + side * (1.75 - 0.135 * k);
+            Pen q = p.at((in + 0.13) * Math.sin(a), 0.95, -(in + 0.13) * Math.cos(a)).turned(a);
+            VoxelType of = k < 7 ? OBSIDIAN : k < 16 ? OCHRE : BARK;
+            boolean old = k < 7;
+            for (int j = 0; j < 3; j++) {
+                // The old ones are bent round a middle, the later ones cut straight with a knife.
+                double x = old ? 0.25 * Math.sin(k + 2.1 * j) : j == 0 ? 0 : (d.unit() - 0.5) * 0.5;
+                double y = old ? 0.25 * Math.cos(k + 2.1 * j) : 0.25 - 0.25 * j;
+                q.mark(x, y, 0, of);
+            }
+        }
+    }
+
     /** A bench round the landward side with their row of rings over it, and what delvers keep there now. */
     private static void lived(Work w, Pen p, Dice d, double in, double eye, int side) {
+
         Paint stone = w.stuff.dressed();
         p.own().fill(-in, 0, -in, in, 0.5, in, (x, y, z) -> Math.hypot(x, z) > in - 0.8 && z > 0.5 && x * side < in - 2.2 ? stone.at(x, y, z) : null);
         Elders.frieze(w, p, in, d);
@@ -359,12 +395,27 @@ final class Wonders {
         Parts.barrel(w, p.at(-side * 2.8, 0, back - 1.6));
         Parts.crate(w, p.at(-side * 4, 0, back - 2.5).turned(side * 0.5), 1);
         Parts.bucket(w, p.at(-side * 3.9, 0, 1.4));
-        Parts.coil(w, p.at(-side * 4.7, 0, 0.4));
-        Slung.hammock(w, p, side * 0.4, 1.9, in - 0.2, side * 3.8, 1.9, 3.4, CANVAS);
+        Parts.coil(w, p.at(side * 4.3, 0, -2.5));
+        marks(p, in, side, d);
+        // A relic nobody there set down: it was in the house before the first of them.
+        p.own().fill(-side * 4.7 - 0.9, 0, -1.4, -side * 4.7 + 0.9, 0.25, 0.4, (x, y, z) -> Math.hypot(x + side * 4.7, z + 0.5) < 0.9 && Math.hypot(x, z) < in ? OCHRE : null);
+        w.post(p, Place.Task.RELIC, 0, -side * 4.7, 0.25, -0.5, side * Math.PI / 2);
+        Parts.bed(w, p.turned(-side * 0.3).at(0, 0, 4.35), 0, PLASTER, MOSS, LASHING);
+        w.post(p, Place.Task.LOOKS_OUT, 0, 0, 0, 2.3, 0);
+        w.post(p, Place.Task.STANDS, 0, side * 4.4, 0, 0.8, 0);
+        // Ribs of something that came in with the tide, up the wall to both sides of the bench.
+        for (int k = -1; k <= 1; k += 2) {
+            for (int j = 0; j < 5; j++) {
+                double a = Math.PI + k * (1.05 + 0.02 * j);
+                p.own().line((in - 0.25 - 0.09 * j * j) * Math.sin(a), 0.6 * j, -(in - 0.25 - 0.09 * j * j) * Math.cos(a), (in - 0.25 - 0.09 * (j + 1) * (j + 1)) * Math.sin(a), 0.6 * (j + 1), -(in - 0.25 - 0.09 * (j + 1) * (j + 1)) * Math.cos(a), 0, PLASTER);
+            }
+        }
         Slung.hammock(w, p, -side * 5.6, 2.1, 2.2, -side * 2.2, 2.1, in - 0.6, CLOTH);
         Pen t = p.at(side * 2.6, 0, 2.2).turned(side * 0.4);
         Parts.table(w, t, 1.5, 1);
         Parts.stool(w, t.at(0, 0, -0.6));
+        w.post(t, Place.Task.MENDS, 0, 0, 0, -0.6, Math.PI);
+        w.post(p, Place.Task.SITS, -1, -side * 4, 0, 4.1, -side * 0.7);
         w.loose(t, Role.LIGHT, 0.3, 0.75, 0.5);
         Lodges.hung(w, p, side * 3.4, 4.6, 1.2, 1.4);
         Lodges.hung(w, p, -side * 3.4, 4.6, 1.2, 1.4);

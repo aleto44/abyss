@@ -1377,6 +1377,9 @@ final class DeepScenes extends WildScenes {
         if (f.name().equals("kites-blown") && Math.abs(t - 2.5) < 0.01) {
             pit.startles(who);
         }
+        if (f.name().equals("flock-blown") && t < 0.2) {
+            pit.swarms().seated();
+        }
         if (f.name().equals("flock-blown") && Math.abs(t - 4) < 0.01) {
             pit.swarms().blast(spot[0], spot[1], spot[2]); // something goes off right by them
         }

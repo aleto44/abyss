@@ -5,11 +5,13 @@ import com.example.abyss.world.gen.places.Story.Ending;
 import com.example.abyss.world.gen.places.Story.Maker;
 
 /**
- * The nine shelters people keep up below, one of each in a world, each shaped by what its layer does to it ({@code docs/game/ecology.md}). Which spot each
+ * The ten shelters people keep up below, one of each in a world, each shaped by what its layer does to it ({@code docs/game/ecology.md}). Which spot each
  * takes is in {@link Shelters}; what each looks like is with whoever built it.
  */
 enum Shelter {
-    /** An inn on posts, for the floods, under an overhang, for what falls; as deep as a mule can go. */
+    /** The first of the town's two camps below: sawn boards, glass and an iron stove, all of it carried down, some way under where the lifts end. */
+    STOVEPIPE(Layer.THE_EDGE, new Sort("The Stovepipe", 34, 18, 12, 16, Lodges::stovepipe), Story.KEPT),
+    /** The other camp: an inn on posts, for the floods, under an overhang, for what falls; as deep as a mule can go. */
     LOW_LAMP(Layer.FOREST_DEPTHS, new Sort("The Low Lamp", 30, 36, 16, 16, Lodges::lowLamp), Story.KEPT),
     /** Poles and canvas, since nothing weighs much, tied down with rope and iron. */
     TETHERED_HOUSE(Layer.HANGING_GARDENS, new Sort("The Tethered House", 24, 18, 14, 16, Slung::tethered,

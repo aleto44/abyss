@@ -158,12 +158,12 @@ Somebody in the delvers' house puts the helmet on you and says what it does ([`f
 - **The bag** holds whatever fits in it, and nothing in it weighs anything.
 - **The material pouch** holds raw wood, stone, fibre and metal for building, and nothing else ([`bases.md`](bases.md#the-material-pouch)).
 
-**The blood relic.** A third kind stands in the town: give it a drop of blood and it can make you again when you die. Smaller ones can be carried
+**The blood relic.** A third kind stands in the town: give it a drop of blood and it can make you again when you die, if the abyss finds you worthy. Most aren't. Smaller ones can be carried
 and set up at a camp. What that means for a player is in [`modes_and_death.md`](modes_and_death.md#the-blood-relic). A Hard world has
 none at all.
 
 Nobody in the town makes helmets or bags. They come up out of the pit, and the oldest helmet there is, is like the newest: that much people know and say.
-Where the helmets, bags and blood relics come from before that, and why there are enough helmets for everyone, is open.
+The older people made them, and the blood relics, by leaving things beside the core as they followed it down. Nobody in the game says so; it is hinted at ([`keepers.md`](keepers.md#the-older-people)).
 
 ## The village
 

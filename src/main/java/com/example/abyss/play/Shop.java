@@ -31,12 +31,15 @@ final class Shop {
 
     final Person who;
     final Town town;
+    /** Which of the two camps below it is, or null ({@link Keepers#trade}). */
+    private final String camp;
     boolean selling;
     private final List<Offer> offers = new ArrayList<>();
 
     Shop(Person who, Town town) {
         this.who = who;
         this.town = town;
+        camp = town.play.keepers.trade(who);
         stock();
     }
 
@@ -57,7 +60,7 @@ final class Shop {
     /** What somebody has on their shelves, whatever comes and goes in the piles. */
     private static Kind[] shelf(Person p, long day) {
         return switch (p.role()) {
-            case "outfitter" -> new Kind[]{LAMP, TORCH, TORCH, CANDLE, CANDLE, CAP_LAMP, COIL, COIL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, QUILT, BOILED, FINERY[(int) Math.floorMod(day, FINERY.length)]};
+            case "outfitter" -> new Kind[]{LAMP, TORCH, TORCH, CANDLE, CANDLE, CAP_LAMP, COIL, COIL, GRAPNEL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, QUILT, BOILED, FINERY[(int) Math.floorMod(day, FINERY.length)]};
             case "innkeeper" -> new Kind[]{MUG, MUG, MUG, BOWL, BOWL, BREAD, CHEESE, BOTTLE};
             case "smith" -> new Kind[]{PICK, HAMMER, AXE, KNIFE, SICKLE, PLATES};
             case "quarryman" -> new Kind[]{POWDER, POWDER, POWDER, FLARE, FLARE, FLARE, PICK};
@@ -79,7 +82,7 @@ final class Shop {
      */
     private static Kind[] store(long day) {
         Random r = new Random(day * 0x9E3779B97F4A7C15L + 11);
-        List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, TORCH, TORCH, TORCH, FLARE, COIL, COIL, COIL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
+        List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, TORCH, TORCH, TORCH, FLARE, COIL, COIL, COIL, GRAPNEL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
         all.add(FINERY[(int) Math.floorMod(day + 1, FINERY.length)]);
         all.add(BLOOD_RELIC);
         all.add(MENDING_THREAD); // they buy every spool that comes up, and sell them on
@@ -94,6 +97,25 @@ final class Shop {
         return all.toArray(Kind[]::new);
     }
 
+    /** What the camps have, carried down from the town: all of it things one needs on the way, and something to eat for whoever wants to remember what that is like. */
+    private static final Kind[] STOVEPIPE = {LAMP, TORCH, TORCH, CANDLE, FLARE, COIL, COIL, COIL, PEG, PEG, HAMMER, DRESSING, DRESSING, BOWL, BOWL, BREAD, CHEESE, HOOD, GREATCOAT, PICK};
+    private static final Kind[] LOW_LAMP = {LAMP, TORCH, CANDLE, COIL, COIL, PEG, DRESSING, DRESSING, DRESSING, MENDING_THREAD, POWDER, MUG, MUG, BOWL, BREAD, CLOTH, PAIL, QUILT, KNIFE};
+
+    /** What is on the shelves of a camp: less from day to day once nobody comes down with anything, and nothing that the town is out of itself. */
+    private Kind[] carried() {
+        Kind[] all = camp.equals("low lamp") ? LOW_LAMP : STOVEPIPE;
+        double there = town.play.keepers.supplied(who);
+        for (int i = 0; i < all.length; i++) {
+            Kind k = all[i];
+            boolean out = town.heaps().stream().anyMatch(h -> h.kind() == k || small(h.kind()) == k) && town.heaps().stream().noneMatch(h -> (h.kind() == k || small(h.kind()) == k) && h.left() > 0);
+            if (Math.floorMod(i * 7919 + 13, 100) / 100.0 >= there || out) {
+                all = all.clone();
+                all[i] = null;
+            }
+        }
+        return all;
+    }
+
     /** Whose shelves these are, for remembering what was sold off them today. */
     private String shelves() {
         return who.role().equals(STORE) ? "the hall" : who.id();
@@ -105,16 +127,19 @@ final class Shop {
             return; // they only buy
         }
         long day = town.day();
-        Kind[] shelf = shelf(who, day);
+        Kind[] shelf = camp != null ? carried() : shelf(who, day);
         for (int i = 0; i < shelf.length; i++) {
-            if (shelf[i] == BLOOD_RELIC && town.play.fate.hard()) {
+            if (shelf[i] == null || shelf[i] == BLOOD_RELIC && town.play.fate.hard()) {
                 continue; // in such a world nobody has ever seen one
             }
             if (!town.sold(shelves(), i)) {
                 Item item = new Item(shelf[i]);
                 item = item.times(Math.max(item.count(), Numbers.several(shelf[i])));
-                offers.add(new Offer(item, price(item, 1), null, false, i));
+                offers.add(new Offer(item, price(item, camp != null ? Keepers.ASKS : 1), null, false, i));
             }
+        }
+        if (camp != null) {
+            return; // the piles are up in the town
         }
         boolean port = who.role().equals("harbour clerk");
         List<Heap> near = new ArrayList<>();
@@ -161,6 +186,9 @@ final class Shop {
 
     /** Whether they have to do with such a thing. */
     private boolean deals(Kind k) {
+        if (camp != null) {
+            return k.artifact() || k.sort == Kind.Sort.CURIO;
+        }
         return switch (who.role()) {
             case STORE, "leader", Folk.CONTACT -> k.artifact() || k.sort == Kind.Sort.CURIO;
             // Anything small enough to go under a coat.
@@ -192,6 +220,9 @@ final class Shop {
         if (Folk.shady(who)) {
             return town.play.dealings.unseen(i, known, i.kind().artifact() || i.kind().sort == Kind.Sort.CURIO ? Dealers.share(who) : Numbers.SMUGGLER_ORDINARY);
         }
+        if (camp != null) {
+            return i.stolen() ? 0 : (int) Math.max(1, town.play.dealings.hall(i, known) * Keepers.GIVES); // it still has to be carried up
+        }
         return i.stolen() ? 0 : who.isLeader() || who.role().equals(STORE) ? town.play.dealings.hall(i, known) : Numbers.traderPays(i);
     }
 
@@ -211,7 +242,7 @@ final class Shop {
         Dealings all = town.play.dealings;
         if (Folk.shady(who)) {
             all.unseen(coins);
-        } else if (who.isLeader() || who.role().equals(STORE)) {
+        } else if (camp != null || who.isLeader() || who.role().equals(STORE)) {
             all.toHall(i, Play.ME);
             if (who.isLeader()) {
                 town.play.close(); // that is worth watching

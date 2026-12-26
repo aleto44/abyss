@@ -1953,7 +1953,7 @@ public final class Folk {
                 // Slowly at first, and then all at once.
                 s.stance.fallen = Math.max(s.stance.fallen, (float) Math.min(1, Math.pow((t - s.falls) / 0.58, 1.7)));
                 s.stance.down = Math.max(0, s.stance.down - dt * 4);
-                boolean falls = s.y > -9000 && Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt);
+                boolean falls = s.y > -90000 && Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt);
                 if (falls && Double.isNaN(s.high)) {
                     plunges(s);
                     break;
@@ -1961,8 +1961,8 @@ public final class Folk {
                 if (p.mind != null) {
                     break; // they lie there for whoever comes by
                 }
-                if (s.y > -9000 && (age - p.died > LIES || falls)) {
-                    s.y = -9999; // carried off
+                if (s.y > -90000 && (age - p.died > LIES || falls)) {
+                    s.y = -99999; // carried off
                     s.keep();
                 }
                 if (age - p.died > NEWCOMER) {
@@ -2783,7 +2783,7 @@ public final class Folk {
     public List<Person> around(double x, double y, double z, double within) {
         List<Person> out = new ArrayList<>(0);
         for (Person p : near) {
-            if (Math.abs(p.x - x) < within && Math.abs(p.y + 0.9 - y) < within + 0.9 && Math.abs(p.z - z) < within && (!p.dead() || p.soul != null && p.soul.y > -9000)) {
+            if (Math.abs(p.x - x) < within && Math.abs(p.y + 0.9 - y) < within + 0.9 && Math.abs(p.z - z) < within && (!p.dead() || p.soul != null && p.soul.y > -90000)) {
                 out.add(p);
             }
         }
@@ -2814,6 +2814,7 @@ public final class Folk {
         s.roll = -1;
         s.reels = 0;
         s.floored = 0;
+        s.hurled &= s.flung;
         if (!s.flung && !p.dead()) {
             falls(s, new float[]{vx, vz});
             if (s.stance.swing != null) {
@@ -2942,9 +2943,9 @@ public final class Folk {
         p.pockets = new Bag(6, 5, true); // and whoever comes after them has their own
         if (p.soul != null) {
             p.soul.nailed = null;
-            p.soul.y = -9999;
+            p.soul.y = -99999;
         }
-        p.y = -9999;
+        p.y = -99999;
     }
 
     /** Something went off that nobody within so many blocks can have missed: whoever isn't there to fight runs. */
@@ -3022,12 +3023,16 @@ public final class Folk {
     private void plunges(Soul s) {
         if (!s.flung) {
             s.flung = true;
+            s.hurled = false;
             s.vx = (float) (1.6 * Math.cos(s.yaw));
             s.vz = (float) (1.6 * Math.sin(s.yaw));
             s.vy = 0;
             s.high = s.y;
         }
     }
+
+    /** Thrown up as fast as that somebody goes higher than they are tall by far; more slowly they are only knocked over. */
+    private static final float HURLED = 14;
 
     /** Whether there is nothing under them for a good way down. */
     private boolean deep(Soul s) {
@@ -3070,8 +3075,10 @@ public final class Folk {
         }
         s.high = Double.isNaN(s.high) ? s.y : Math.max(s.high, s.y);
         s.stance.pace = 0;
-        if (!p.dead() && s.vy < -3 && (s.high - s.y > 5 || deep(s))) {
-            // A long way: they come round, and lie on the air as anybody does.
+        s.stance.leaps = false;
+        s.hurled |= s.vy > HURLED;
+        if (!p.dead() && (s.hurled || s.vy < -3 && (s.high - s.y > 5 || deep(s)))) {
+            // Hurled up high, or a long way down: they are in it as anybody is.
             s.stance.fallen = Math.max(0, s.stance.fallen - dt * 3);
             s.stance.way = Stance.Way.AIR;
         } else {
@@ -3345,7 +3352,7 @@ public final class Folk {
             out.writeDouble(p.died);
             if (!Double.isNaN(p.died)) {
                 out.writeDouble(p.soul == null ? 0 : p.soul.x);
-                out.writeDouble(p.soul == null ? -9999 : p.soul.y);
+                out.writeDouble(p.soul == null ? -99999 : p.soul.y);
                 out.writeDouble(p.soul == null ? 0 : p.soul.z);
                 out.writeDouble(p.soul == null ? 0 : p.soul.yaw);
             }

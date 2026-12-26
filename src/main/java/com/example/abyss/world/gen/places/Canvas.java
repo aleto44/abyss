@@ -205,8 +205,11 @@ final class Canvas {
         return tile(x, y, z).was(block(x, y, z), sub(x, y, z));
     }
 
+    /** What is taken for what as long as it is set; or null. */
+    Skin skin;
+
     void set(int x, int y, int z, VoxelType type) {
-        set(x, y, z, type.id());
+        set(x, y, z, (skin == null ? type : skin.of(type, x, y, z)).id());
     }
 
     void set(int x, int y, int z, byte id) {
@@ -648,6 +651,49 @@ final class Canvas {
                 int[] o = wet.removeLast();
                 for (int k = 0; k < 6; k++) {
                     wet(wet, o[0] + (k == 0 ? 1 : k == 1 ? -1 : 0), o[1] + (k == 4 ? 1 : k == 5 ? -1 : 0), o[2] + (k == 2 ? 1 : k == 3 ? -1 : 0), c);
+                }
+            }
+        }
+        seeps(next, sea);
+    }
+
+    /** Room that is shut in under the level of the sea, between stones or behind silt, fills through the joints if there is water within three blocks of it. */
+    private void seeps(List<int[]> dug, int sea) {
+        LongMap<Boolean> seen = new LongMap<>();
+        for (int[] c : dug) {
+            if (at(c[0], c[1], c[2]) != AIR || seen.containsKey(key(c[0], c[1], c[2]))) {
+                continue;
+            }
+            List<int[]> room = new ArrayList<>(List.of(c));
+            seen.put(key(c[0], c[1], c[2]), true);
+            boolean shut = true;
+            int water = 0;
+            for (int n = 0; n < room.size(); n++) {
+                int[] o = room.get(n);
+                shut &= o[1] < sea;
+                for (int k = 0; k < 6; k++) {
+                    int dx = k == 0 ? 1 : k == 1 ? -1 : 0;
+                    int dy = k == 4 ? 1 : k == 5 ? -1 : 0;
+                    int dz = k == 2 ? 1 : k == 3 ? -1 : 0;
+                    int x = o[0] + dx;
+                    int y = o[1] + dy;
+                    int z = o[2] + dz;
+                    if (at(x, y, z) == AIR) {
+                        shut &= was(x, y, z) != AIR;
+                        if (shut && !seen.containsKey(key(x, y, z))) {
+                            seen.put(key(x, y, z), true);
+                            room.add(new int[]{x, y, z});
+                        }
+                    }
+                    for (int off = 1; off <= 12 && water == 0; off++) {
+                        int id = at(o[0] + dx * off, o[1] + dy * off, o[2] + dz * off);
+                        water = standing(id) ? id : 0;
+                    }
+                }
+            }
+            if (shut && water != 0) {
+                for (int[] o : room) {
+                    set(o[0], o[1], o[2], (byte) water);
                 }
             }
         }

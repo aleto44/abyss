@@ -66,6 +66,7 @@ public final class Arts {
     public final Fire fire;
     public final Handy handy;
     public final Around around;
+    public final Grapnels grapnels;
     /** What they had in their hand a moment ago. */
     private Item had;
     /** Whether The Thin Edge is out of its sheath, First Light burns, and the umbrella is open: only ever in the hand. */
@@ -125,6 +126,7 @@ public final class Arts {
         art.add(new com.example.abyss.art.Falling(ground, ground.me));
         handy = new Handy(play, this);
         maw = new Maw(play);
+        grapnels = new Grapnels(play);
     }
 
     /** All the rest is there as well: what slows time slows it. */
@@ -561,6 +563,9 @@ public final class Arts {
      * @return whether that was all
      */
     boolean use(Item i, boolean is, boolean just) {
+        if ((i != null || line == null) && grapnels.use(i, is, just)) {
+            return true;
+        }
         if (i == null) {
             if (just && line != null) {
                 line.comes();
@@ -598,7 +603,7 @@ public final class Arts {
             play.say("You let the line go.");
             return true;
         }
-        return false;
+        return grapnels.drops();
     }
 
     // ------------------------------------------------------------------ The Last Word
@@ -707,7 +712,7 @@ public final class Arts {
             return new double[]{k.x, k.y, k.z};
         }
         Being b = ground.being(k.in);
-        return b.dead() || b.y() < -9000 ? null : new double[]{b.x() + k.x, b.y() + k.y, b.z() + k.z};
+        return b.dead() || b.y() < -90000 ? null : new double[]{b.x() + k.x, b.y() + k.y, b.z() + k.z};
     }
 
     // ------------------------------------------------------------------ The Grudge
@@ -1132,16 +1137,17 @@ public final class Arts {
 
     /** What of theirs is out of their hand and still does as they bid: the harpoon at the other end of its line, the knives round their head. Null if nothing is. */
     Kind afield() {
-        return line != null ? Kind.GIVE_AND_TAKE : knives != null && knives.many() > 0 ? Kind.HOUND_KNIVES : null;
+        return line != null ? Kind.GIVE_AND_TAKE : grapnels.out() ? Kind.GRAPNEL : knives != null && knives.many() > 0 ? Kind.HOUND_KNIVES : null;
     }
 
     /** What is seen in their hand. */
     public Item seen() {
         Item i = play.own.hand;
         if (i == null) {
-            return line != null ? COIL : null;
+            return line != null ? COIL : grapnels.out() ? ROPE : null;
         }
         return switch (i.kind()) {
+            case GRAPNEL -> grapnels.twirls() ? ROPE : i;
             case THIN_EDGE -> bare == (i.marks() == 1) ? i : seen(i, bare ? 1 : 0, "");
             case FIRST_LIGHT -> bare ? seen(i, 1, "") : i;
             case SMALL_MOON -> moon == null ? i : seen(i, 1, "");
@@ -1155,6 +1161,8 @@ public final class Arts {
 
     /** The line of Give and Take, wound round the hand. */
     private static final Item COIL = new Item(Kind.GIVE_AND_TAKE).keeping(1);
+    /** What of a grapnel's rope is still in the hand. */
+    private static final Item ROPE = new Item(Kind.GRAPNEL).keeping(1);
     private Item shown;
 
     Item seen(Item i, int marks, String words) {
@@ -1185,11 +1193,12 @@ public final class Arts {
         }
         Kind k = hand();
         if (k == null) {
-            return points || line != null && line.in() == null && follows();
+            return points || line != null && line.in() == null && follows() || grapnels.flies();
         }
         return switch (k) {
             case SMALL_MOON, CRESCENT, GIVE_AND_TAKE, FAR_FIST -> s.holds() || s.heavy() && s.coming() || k == Kind.SMALL_MOON && moon != null && moon.away();
             case LAST_WORD -> theirs || plates > 0.3f;
+            case GRAPNEL -> grapnels.twirls();
             default -> false;
         };
     }
@@ -1210,6 +1219,9 @@ public final class Arts {
         }
         if (k == Kind.PATIENT_HAMMER && !kept.isEmpty() && s.holds()) {
             return new float[]{Math.min(1, held / GATHERS), -1};
+        }
+        if (grapnels.charge() > 0) {
+            return new float[]{grapnels.charge(), -1};
         }
         return handy.ring();
     }
@@ -1319,6 +1331,7 @@ public final class Arts {
             knives = null;
         }
         art.tick(dt);
+        grapnels.tick(dt);
         if (whip != null && !art.all().contains(whip)) {
             whip = null;
         }
@@ -1376,6 +1389,7 @@ public final class Arts {
                 effort.keeps(Does.REACHES);
             }
         }
+        grapnels.strains(effort, dt);
         if (flying != null) {
             if (!art.all().contains(flying)) {
                 flying = null;

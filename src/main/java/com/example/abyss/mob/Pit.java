@@ -223,6 +223,31 @@ public final class Pit {
         }
     }
 
+    /** How loud something has to be to be felt and not only heard, and how far off that is so. */
+    static final float BOOMS = 230;
+    static final double FELT = 75;
+
+    /** Those of the ledges and the forest feel a blast as the deeper ones do. */
+    private void booms() {
+        boolean any = false;
+        for (Noises.Noise n : lately) {
+            any |= n.carries() >= BOOMS;
+        }
+        if (!any) {
+            return;
+        }
+        for (Mob m : all) {
+            Heard h = m instanceof Deep || m.dead || m.gone() ? null : heard(m, 1, BOOMS);
+            if (h != null && h.at() > m.boomed) {
+                m.boomed = h.at();
+                double d = Math.sqrt((h.x() - m.x) * (h.x() - m.x) + (h.y() - m.y) * (h.y() - m.y) + (h.z() - m.z) * (h.z() - m.z));
+                if (d < FELT) {
+                    m.feels(h.x(), h.y(), h.z(), d);
+                }
+            }
+        }
+    }
+
     /** A tick. @param now the time of day, @param age the world's own seconds */
     public void tick(float dt, double now, double age) {
         this.age = age;
@@ -257,6 +282,7 @@ public final class Pit {
                 swarms.blast(n.x(), n.y(), n.z());
             }
         }
+        booms();
         nets.tick(dt);
         wiles.tick(dt);
         for (int i = 0; i < all.size(); i++) {
@@ -965,7 +991,13 @@ public final class Pit {
             double d = Math.sqrt((m.x - x) * (m.x - x) + (m.y + 0.6 - y) * (m.y + 0.6 - y) + (m.z - z) * (m.z - z));
             double far = radius * 2.1;
             if (d < far && !m.gone()) {
+                boolean was = m.dead;
                 m.hurt((float) (190 * (1 - d / far)), m.x - x, m.z - z, null);
+                if (m.dead) {
+                    m.torn |= !was;
+                } else if (d < far * 0.75 && m.weight() < 8) {
+                    m.dazes((float) (2.6 * (1 - d / far)) + 0.6f, 0, 0, 0); // it doesn't know where it is
+                }
             }
         }
     }

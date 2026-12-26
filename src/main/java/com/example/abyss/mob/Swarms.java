@@ -86,6 +86,11 @@ public final class Swarms {
     /** Those that sit near whoever looks. */
     private final List<Sweeps.Stream> down = new ArrayList<>();
 
+    /** Has all that sit anywhere near find their places at once, the next time they are drawn: for films, which begin with them there. */
+    public void seated() {
+        seats.hurries = true;
+    }
+
     /** Finds those that come down somewhere what they sit on. */
     private void settle(double cx, double cy, double cz, double age) {
         seats.begins();
@@ -170,7 +175,18 @@ public final class Swarms {
                 double x = t.x + t.at[i * 8];
                 double y = t.y + t.at[i * 8 + 1];
                 double z = t.z + t.at[i * 8 + 2];
-                rises(x, y, z, t.at[i * 8 + 3], t.at[i * 8 + 4], t.at[i * 8 + 5], t.at[i * 8 + 6], 0.85f + 0.35f * pit.random.nextFloat(), by);
+                float nx = t.at[i * 8 + 4];
+                float ny = t.at[i * 8 + 5];
+                float nz = t.at[i * 8 + 6];
+                float size = 0.85f + 0.35f * pit.random.nextFloat();
+                double comes = Math.clamp((o.lands - 11 * pit.random.nextDouble()) / 3.2, 0, 1);
+                if (comes < 1) {
+                    // Not quite down yet: off from where it is in the air.
+                    double out = 0.5 + 3.5 * (1 - comes);
+                    blown.add(x + nx * out, y + ny * out, z + nz * out, t.at[i * 8 + 3], nx, ny, nz, size, 0.01f);
+                } else {
+                    rises(x, y, z, t.at[i * 8 + 3], nx, ny, nz, size, by);
+                }
             }
         }
         cries(s.seats.x, s.seats.y, s.seats.z);

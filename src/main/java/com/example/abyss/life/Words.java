@@ -284,7 +284,8 @@ final class Words {
                     "When it breathes in, wait. When it breathes out, don't be on a rope.", "The lifts end at the ledges. After that it's you.");
         }
         return one(dice, "I've never been past the lip, and I sleep well.", "Things come up out of there that nobody made. He buys them.", "My cousin says there are forests. My cousin says a lot.",
-                "Ask a delver. The ragged ones know most and say least.", "It breathes. You can feel it from the square, some days.");
+                "Ask a delver. The ragged ones know most and say least.", "The older people went down there, all of them. Nobody pushed.",
+                "You know what they say the artifacts are? The older people. You're wearing them. That's what they say.", "Our houses stand on theirs. Their doors were our size, up here.", "It breathes. You can feel it from the square, some days.");
     }
 
     /** Which trades a pile matters to is known by who takes from it; this is what they say when it is empty. */

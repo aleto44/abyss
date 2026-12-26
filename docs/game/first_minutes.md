@@ -23,9 +23,10 @@ No doors are locked, nothing is marked, no controls are taken away, and no text 
 Only what anybody up in the town knows. They have never been past the lip, and say so. The facts are the [lore's](lore.md#what-every-delver-is-given).
 
 - **The helmet:** no hunger and no thirst, so leave it on. No help under water, and it doesn't keep the heat off. It is for delvers and nobody else.
-- **Where helmets come from:** "Nobody up here makes them. They come out of the pit, same as the bags. The oldest one we have is just like yours." Who made them, and why there are enough, stays open.
+- **Where helmets come from:** "Nobody up here makes them. They come out of the pit, same as the bags. The oldest one we have is just like yours." Who made them they don't know ([`keepers.md`](keepers.md#the-older-people) does).
 - **The bag:** whatever fits goes in and weighs nothing. The town puts in a lamp, a knife and a few coins, for a world's first delver only.
 - **The blood relic:** one drop, once, and you wake on that stone. Your things don't. "Nobody's going to make you. Some don't like the thought of it. If they die, they're dead."
+  To be changed: it brings back only those the abyss finds worthy, and nobody can say beforehand who that is ([`modes_and_death.md`](modes_and_death.md#who-it-brings-back)).
 - **The way:** the lifts, the hall that buys, the book under the lamp.
 
 All their lines are in `play/FitterWords`, sorted by what they are for. More go in there.

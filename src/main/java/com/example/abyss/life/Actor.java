@@ -696,7 +696,7 @@ final class Actor extends Pose {
             set(footR, -4.5f, 3, -4);
             set(footL, 4.5f, 3, 4);
         }
-        boolean hangs = way == Stance.Way.CLIMB || way == Stance.Way.CLING || way == Stance.Way.HANG && s.hauls == null;
+        boolean hangs = way == Stance.Way.CLIMB || way == Stance.Way.OVER || way == Stance.Way.CLING || way == Stance.Way.HANG && s.hauls == null;
         if (s.hauls != null && way == Stance.Way.HANG) {
             // One hand has them, the other is free.
             set(right, -11.5f - 1.2f * sin(s.t * 1.3), 31 + sin(s.t * 1.7), 3.5f + 1.5f * sin(s.t * 1.1));

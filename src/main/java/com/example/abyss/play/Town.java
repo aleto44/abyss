@@ -515,7 +515,7 @@ public final class Town implements Visitor {
             }
         }
         for (Person p : folk.near()) {
-            if (p.y() < -9000) {
+            if (p.y() < -90000) {
                 continue;
             }
             boolean dead = p.dead();
@@ -524,7 +524,7 @@ public final class Town implements Visitor {
             if (t < least) {
                 least = t;
                 best = new Aim(Aim.What.PERSON, p, dead ? "What is left of " + p.called() : p.called(),
-                        dead ? "search them" : p.yields() ? "go through their pockets" : p.busy() ? null : "talk");
+                        dead ? play.shrouds.holds(play.shrouds.of(p)) ? Play.TEAR : "search them" : p.yields() ? "go through their pockets" : p.busy() ? null : "talk");
             }
         }
         for (Fixture f : near) {
@@ -973,6 +973,9 @@ public final class Town implements Visitor {
     // ------------------------------------------------------------------ talking
 
     void meet(Person p) {
+        if (p.dead() && play.torn(play.shrouds.of(p))) {
+            return;
+        }
         if (p.dead() || p.yields()) {
             play.lay(play.open(Spread.Of.PERSON, p.dead() ? "What " + p.name() + " had" : p.name() + " holds still", p));
             return;
@@ -997,6 +1000,12 @@ public final class Town implements Visitor {
         if (own == null) {
             own = play.others.greets(p);
         }
+        if (own == null) {
+            own = play.keepers.greets(p);
+        }
+        if (own == null && !p.isChild() && p.guard() < 0 && p.y() > -60) {
+            own = play.keepers.marvels(p);
+        }
         says(own != null ? own : folk.greets(p, this, turn++));
         menu();
     }
@@ -1020,7 +1029,7 @@ public final class Town implements Visitor {
             t.choices.add(new Choice("Go and play.", this::leave));
             return;
         }
-        if (dealers.menu(t) || play.opening.menu(t) || play.others.menu(t)) {
+        if (dealers.menu(t) || play.opening.menu(t) || play.others.menu(t) || play.keepers.menu(t)) {
             return;
         }
         if (Shop.trades(p)) {

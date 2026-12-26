@@ -509,6 +509,7 @@ each that reach for their hand or foot, then the feet, which turn about the ankl
   down goes back under the body exactly as fast as the body goes on, and stays put on the ground. Between 1.9 and 3.6 blocks/s a walk becomes a run. How long a stride is at a
   speed is `Stride.length` for everybody. `Gait.Style` is what differs from one to the next (bounce, swing of the arms, stoop, how long a stride, how late), drawn by lot from who they are.
 - **Whoever falls for long lies on the air.** From about a second in the air, and 11 to 21 blocks a second on, `Motion` lays them down over 0.95 s (`Moves.free`): arms out first and blown up behind them, back arched, knees bent, buffeted a little and steering with it. Before that they only keep their balance (`Moves.balance`), small and firm.
+- **Whoever is hurled up is in it the other way round** (`Moves.hurled`): from 9 to 17 blocks a second upwards, by the breath, an eruption, a blast or somebody's blow. Something has them by the body, so they go up back first, folded over, and arms, legs, head and coat stream down after them. Near the top the limbs come loose, and they go over into the free fall without standing up in between (`Motion.slung`). Not whoever jumped, on springs or without (`Player.leapt`, `Stance.leaps`). Other people from 14 on (`Folk.HURLED`); more slowly they are only knocked over.
 - **Whatever they do with their hands has them upright first.** `Stance.busy` says whether they are at anything: a blow, a throw, something drawn, an artifact at work (`Stance.uses`), an augment. They come upright in 0.3 s, stay so for 0.45 s after it and lie down again. So nothing that is done on foot needs a pose of its own for the air. Not under an umbrella, on a line, or wound in silk; whoever glides, flies or floats goes by another way of moving.
 - **Whoever hits the ground like that is flat on it** (`Actor.splat`, by `Stance.splat`, seconds since): on their front, limbs after the body, thrown up once, and still. From 30 blocks a second for a player (`Condition.SPLATS`), 28 for others (`Folk.SPLATS`), with red cubes and the sounds of it.
 - **Other people fall as players do** (`Folk.plunges`, `flies`): whoever is thrown up or loses the ground, alive or dead, falls faster and faster however deep it is, and is only gone 700 blocks down or where the world isn't loaded.
@@ -648,9 +649,13 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **Cold and wet** (`Chill`, owned by `Condition`): three times a second it looks for cloud, walls, a roof and fires about the player; each tick that and the wind give how cold the place is, and the body goes toward it. `ChillView` draws breath, drops and the white edges. In first person `Puppet.tends` shows both arms while thread or Mending Hands work: a hurt forearm laid across the view, or a hand from which thread runs to a part out of sight. Kept in the section `body`, with the thread that sews
   in each part; a save without it is warm and dry. Fires are `TownMap.Flame`s whose kind `warms()`, and `Place.Lit`s marked `fire`.
 - **What mends.** `Injuries.wind` and `sews` are Mending Thread, `Mender` is Mending Hands and is given whose `Injuries` it mends, so that a friend's can be, `MendView` draws the threads for both.
-- **A body left behind** (`Remains`) is a `Body` with a bag. It falls like anything else, sleeps, and nothing grows where it lies. The body growing in the relic is one figure whose fragments are left out by how far each is from the heart
+- **A body left behind** (`Remains`) is a `Body` with a bag, and lies centred on where it is. It falls like anything else, sleeps, and the layer grows over it ([`regrowth.md`](regrowth.md#over-the-dead-shrouds)). The body growing in the relic is one figure whose fragments are left out by how far each is from the heart
   (`Stage.made`, `LifeRenderer`).
 - **Ropes and pegs** are `Device`s. A coil keeps how far behind it its tie is, not which peg: `Play.on` finds that by place, so there is nothing to go stale. Ten times a second `loosened` lets go what nothing holds.
+- **How a rope lies** has two answers. While somebody has to do with it, it is an `art/Rope`: a chain of points that fall, are never further apart than the rope is long and never in anything solid, so it lies over an edge and piles up by itself.
+  Once it hangs still, `play/Hung` draws it from its tie round the edge and down close to the wall, out to the hands of whoever climbs it, with what is left in loops at the foot.
+- **Over an edge** (`entity/Ledge`): whoever climbs a rope and gets both hands to the top takes hold of the edge, heaves up, gets a knee on it and stands. `Player.over` is how far they are; it is a way of moving (`Gifts.Way.OVER`), and going down, or stepping back from the edge, has them hang on the rope again.
+- **The grapnel** is an `art/Grapnel` while it is swung, thrown and dragged, and a `Device` once it holds. `play/Grapnels` is the player's side: the button, pulling to test it, and a poor hold giving way. How good a hold is follows from the place, so it is the same there every time; a poor one keeps mark 2 in the item, a tried one 3.
 - **Lights** (`play/Glow`): what the player carries, wears, set down or threw, how long it still burns, and whether it is covered. It says so to `Lights` each frame, as everybody does ([`light.md`](light.md)).
 - **Sleeping** (`play/Sleep`) moves the shift of the day, and nothing else.
 - **What is built** (`build/`) is `Work`s: each a set of quarter cubes with a number, a sort and what it takes to be held. `Works` writes them into the world as `FINE` blocks (`WorldEdits`, by hand), over what was in the block before
@@ -682,6 +687,17 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   A fight goes through `Folk` and `Wits` like everybody's. The town takes no notice of what is done to a stranger.
 - **How they get about** (`delve/Legs`, `Wayfinder`, `Feet`): a body with the player's own physics follows a way that is looked for on one quiet thread, `delvers`. With `patient` set, as in tests and films, the game waits for the way instead.
 - **What they do** (`play/Other`, their mind; `play/Craft`, artifacts and augments in a fight; `delve/Kit`, what they carry): the town's `Folk` moves them in a fight as it does a guard, against any `Visitor`. `play/Foe` makes a creature or another delver one, and `play/Hunted` makes a delver a `Quarry` that creatures hunt.
+
+### Who keeps the shelters (`play/Keepers`)
+
+- **`Household`** is a table: who lives in a layer's shelter, how they look (`Looks.below`), what they are armed with, how often they are away and everything they say.
+- **`Keepers`** holds what has become of each house (`Kept`: robbed, killed, dark since when, who has taken it up) and of each person in it (`Past`), saved in its own section with the delvers' fires. From 85 blocks off it has them stand where they would be at that hour, at one of the
+  place's `posts`, and lets them go again at 125. It answers what others ask: `burns` (`life/Below` puts the lamps out by it), `restful`, `truce`, `stays`.
+- **`Keeper`** is what one of them does while somebody is there: goes from post to post on `delve/Legs`, sleeps at night, stands before their relic, goes after whoever has it, and their menu. Where the legs find no way and nobody looks, they are simply there.
+- **Blood relics of theirs** are ordinary `Device`s given to the keeper's name (`Household.blood`), so stealing, setting down and rooting need no code of their own. `Keepers.again` makes them again at home, `follows` where a stolen one has rooted.
+- **`Fires`** are the other delvers' at night: fine blocks that stay when they have burnt out, a light, and who sits up while the player sleeps (`Sleep`).
+- **In the ledger** `Keepers.writes` puts where the two camps are, as soon as their places are worked out on another thread.
+- `/keeper LAYER` takes one there, `/keeper list` says who is near and at what, `/keeper LAYER dark` shows it after nine days without anybody.
 
 ### What artifacts do (`art/`, `play/Arts`)
 

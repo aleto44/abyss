@@ -567,7 +567,7 @@ final class Prey implements Quarry, Keeper {
     @Override
     public boolean roped(double x, double y, double z) {
         for (Device d : play.devices) {
-            if ((d.kind() == Kind.ENDLESS_ROPE || d.kind() == Kind.COIL) && Math.abs(x - d.x) < 1.6 && Math.abs(z - d.z) < 1.6 && y > d.extent - 1.5 && y < d.y + 2) {
+            if (d.rope() && Math.abs(x - d.x) < 1.6 && Math.abs(z - d.z) < 1.6 && y > d.extent - 1.5 && y < d.y + 2) {
                 return true;
             }
         }

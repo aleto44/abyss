@@ -16,7 +16,7 @@ public final class Device {
     public final double z;
     /** Radians. */
     public final float yaw;
-    /** The world's age when it was set up; for a coil of rope, how far behind it is what it is tied to. */
+    /** The world's age when it was set up; for a rope that is tied or hooked to something, how far behind it that is. */
     public final double since;
     /** What is particular to its kind: how far down a rope has got, how high a column of water stands, whether a keg has gone off, whether a peg is in a wall (0), the ground (1) or overhead (-1). */
     public double extent;
@@ -29,6 +29,11 @@ public final class Device {
         this.yaw = yaw;
         this.since = since;
         this.extent = extent;
+    }
+
+    /** Whether it is a rope that hangs down, and can be climbed. */
+    public boolean rope() {
+        return kind() == Kind.ENDLESS_ROPE || kind() == Kind.COIL || kind() == Kind.GRAPNEL;
     }
 
     public Kind kind() {

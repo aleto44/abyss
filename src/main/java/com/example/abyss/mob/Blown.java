@@ -262,16 +262,19 @@ final class Blown {
             if (d2 > 240 * 240) {
                 continue;
             }
+            // As big as those that sit are drawn, and like them somewhat bigger from far off, where a bird would be less than a dot.
+            float far = (float) Math.sqrt(d2);
+            float size = b.size / 20 * (1 + 0.5f * Math.clamp((far - 40) / 100, 0, 1));
             Affine a = at[0];
             float beat = 0.9f * (float) Math.sin(b.t * 34 + b.own * 9);
             float fold = 0;
             if (b.waits > 0) {
-                fold = 1.25f;
+                fold = 1.45f;
                 beat = 0;
                 if (b.ny > 0.5f) {
-                    a.stand(px, py + 0.08f, pz, b.yaw, 1).pitch(-0.5f).scale(1 / 26f * b.size);
+                    a.stand(px, py + 0.08f, pz, b.yaw, 1).pitch(-0.5f).scale(size);
                 } else {
-                    Hold.basis(a, px, py, pz, b.nx, b.ny, b.nz, 0, 1, 0, 1 / 26f * b.size).pitch(-1.3f);
+                    Hold.basis(a, px, py, pz, 0, 1, 0, b.nx, b.ny, b.nz, size).pitch(-0.2f); // flat to the wall, head up
                 }
             } else {
                 float yaw = (float) Math.atan2(b.vz, b.vx);
@@ -288,13 +291,13 @@ final class Blown {
                     beat = beat * (1 - b.tumbles) + b.tumbles * (b.dead ? 0.7f : 0.8f * (float) Math.sin(b.t * 23));
                     fold = b.tumbles * (b.dead ? 0.8f : 0.25f);
                 }
-                a.scale(1 / 26f * b.size);
+                a.scale(size);
             }
             for (int k = 0; k < 2; k++) {
                 int s = k == 0 ? 1 : -1;
                 at[k + 1].set(a).move(s * 0.9f, 0.4f, 0.8f).turn(s * fold).roll(s * (beat + (b.tumbles > 0.5f ? s * 0.5f : 0)));
             }
-            stage.add(figure(), figure().colours(), d2 < 144 ? 0 : d2 < 1600 ? 1 : 2, at, 1, px, py, pz, 0.45f);
+            stage.add(figure(), figure().colours(), d2 < 144 ? 0 : 1, at, 1, px, py, pz, Math.max(0.45f, far * 0.012f)); // whoever reaches too little for how far off they are isn't drawn
         }
     }
 }

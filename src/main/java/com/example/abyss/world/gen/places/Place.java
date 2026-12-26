@@ -43,9 +43,10 @@ public final class Place {
 
     /**
      * What moves in it: the disc of stone that the breath shuts, the float whose hammer the tide lifts to a bell, a bell, and the handle by which one is rung. And
-     * what one goes through to be somewhere else ({@link Elsewhere}): the hide in the old hut's doorway, and the top of a deep puddle, whose size is its number.
+     * what one goes through to be somewhere else ({@link Elsewhere}): the hide in the old hut's doorway, and the top of a deep puddle, whose size is its number. And
+     * a mule in its stall, for as long as it isn't on its way.
      */
-    public enum Works {WIND_DOOR, TIDE_HAMMER, BELL, PULL, HIDE, DEEP}
+    public enum Works {WIND_DOOR, TIDE_HAMMER, BELL, PULL, HIDE, DEEP, MULE}
 
     /**
      * @param x    where it turns, hangs or is taken hold of
@@ -95,6 +96,19 @@ public final class Place {
     public record Lit(double x, double y, double z, double far, boolean fire) {
     }
 
+    /** What there is to do at a spot for whoever lives there; {@link #RELIC} is where a blood relic of theirs stands, and {@link #WAY} only a spot they come through. */
+    public enum Task {STANDS, SITS, SLEEPS, STIRS, SWEEPS, MENDS, WRITES, LEANS, LOOKS_OUT, HAMMERS, SCRAPES, READS, RELIC, WAY}
+
+    /**
+     * A spot in a place that is kept, for somebody of the house.
+     *
+     * @param who    which of them it is for, from 0; -1 for a guest
+     * @param x      where their feet are, or what they sit or lie on begins under
+     * @param facing which way they look there, or, if they lie, their feet point
+     */
+    public record Post(Task task, int who, double x, double y, double z, double facing) {
+    }
+
     /**
      * Where one comes out of the hollow that a place is in, and which way that looks.
      *
@@ -140,13 +154,15 @@ public final class Place {
     public final List<Moving> moving;
     public final List<Refuge> refuges;
     public final List<Lit> lit;
+    /** Where those who keep it stand, sit and sleep; none in what was left behind. */
+    public final List<Post> posts;
     /** All it changes lies between these blocks, both included: x, y, z of the lowest corner, then of the highest. */
     final int[] box;
     final List<Canvas.Piece> pieces;
     final List<Canvas.Far> far;
 
     Place(long key, String name, Layer layer, Story story, double[] door, double facing, Mouth mouth, List<Holder> holders, List<Dead> dead, List<Loose> loose,
-          List<Moving> moving, List<Refuge> refuges, List<Lit> lit, int[] box, List<Canvas.Piece> pieces, List<Canvas.Far> far) {
+          List<Moving> moving, List<Refuge> refuges, List<Lit> lit, List<Post> posts, int[] box, List<Canvas.Piece> pieces, List<Canvas.Far> far) {
         this.key = key;
         this.name = name;
         this.layer = layer;
@@ -162,6 +178,7 @@ public final class Place {
         this.moving = List.copyOf(moving);
         this.refuges = List.copyOf(refuges);
         this.lit = List.copyOf(lit);
+        this.posts = List.copyOf(posts);
         this.box = box;
         this.pieces = pieces;
         this.far = far;

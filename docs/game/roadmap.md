@@ -37,7 +37,7 @@ design doc (or a section of one) in `docs/game/`.
 | **Knowledge** (settled 2026-12-22, [`knowledge.md`](knowledge.md)) | An encyclopedia, not a mechanic, with room for players' own notes. Left open: how long a note may be, and whether people's tips go in it | Phases 6, 8 |
 | **Destruction and regrowth** (settled 2026-12-21, [`destruction_and_regrowth.md`](destruction_and_regrowth.md)) | Left open: regrowth speeds (to be tuned against a trip of about an hour), each creature's reaction to destruction, what destructive artifacts cost | Phases 0 (regrowth), 6, 7 |
 | **Characters and models** (settled 2026-12-21, [`character_design.md`](character_design.md); helmet and worn things added 2026-12-22) | Left open: how long augments take to grow in, cost at 1/48 block | Phases 2, 3, 7, 8 |
-| **The town and structures** (started, [`town.md`](town.md): layout and buildings proposed on the real terrain) | The town and port are built on any seed ([rules](town.md#on-any-seed)), with a path and a hand-worked ropeway between them, stations down to the first ledges, a timber trade from the woods to the port, young delvers on the ledges, ships and animals, and its people talk, trade and answer to what is done to them. Below, the nine shelters and what earlier delvers left behind are built ([`shelters.md`](shelters.md)). Left open: who lives in the shelters and how a player uses them; names | Phases 0, 4 |
+| **The town and structures** (started, [`town.md`](town.md): layout and buildings proposed on the real terrain) | The town and port are built on any seed ([rules](town.md#on-any-seed)), with a path and a hand-worked ropeway between them, stations down to the first ledges, a timber trade from the woods to the port, young delvers on the ledges, ships and animals, and its people talk, trade and answer to what is done to them. Below, the ten shelters and what earlier delvers left behind are built ([`shelters.md`](shelters.md)). Who lives in the shelters, the two base camps and the other delvers' fires are built, to be looked over by Alex ([`keepers.md`](keepers.md#decided-while-building)). Left open: names | Phases 0, 4 |
 | **The village economy** (mostly settled 2026-12-22, [`economy.md`](economy.md)) | Built. Left open: what things cost, what the leader does if you cheat him | Phase 4 |
 
 ## Phase 0 – Foundation (what's left)
@@ -72,7 +72,7 @@ design doc (or a section of one) in `docs/game/`.
 - Built: Hard, and choosing a mode when a world is made: a new delver in the same world, who can fetch the old one's things and knowledge book, and the dead one's name on the Wall of Names.
 - Built: portable relics for camps, the relic's chamber in the delvers' house, where the game begins, and the drop of blood as one's own act.
 - One relic shared by a group: giving it blood while a friend holds it.
-- The layer growing over a body.
+- Built: the layer growing over a body, which is torn free or dug out.
 - Milestone: Die deep, wake at a camp of your own, and fetch your things.
 
 ## Phase 6 – The Knowledge Book

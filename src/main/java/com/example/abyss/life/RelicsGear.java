@@ -411,4 +411,35 @@ final class RelicsGear {
         path(q, string, 0.45f, 0.45f, Look.RED);
         return new Held(Grip.PALM, false);
     }
+
+    /** Four claws forged onto a shank, a ring at its other end, and a coil of rope on that; or only the one, or the other. It hangs by its ring. */
+    static Held grapnel(Sculpt q, boolean iron, boolean rope) {
+        q.joint(0, 16, 0);
+        if (iron) {
+            Sculpt.Paint metal = (x, y, z) -> noise(x * 0.55f, y * 0.45f, z * 0.55f) > 0.62f ? 0x7a4a30 : Look.IRON;
+            q.put(rod(0, 1.6f, 0, 0, 13.6f, 0, 0.95f, 0.8f), metal);
+            q.put(ball(0, 1.8f, 0, 1.5f), metal);
+            float[][] claw = {{0, 1.6f}, {2.5f, 0.5f}, {4.7f, 1.6f}, {5.9f, 4.2f}, {5.7f, 7}};
+            for (int i = 0; i < 4; i++) {
+                float c = (float) Math.cos(i * Math.PI / 2 + 0.6);
+                float s = (float) Math.sin(i * Math.PI / 2 + 0.6);
+                for (int k = 0; k + 1 < claw.length; k++) {
+                    q.put(rod(c * claw[k][0], claw[k][1], s * claw[k][0], c * claw[k + 1][0], claw[k + 1][1], s * claw[k + 1][0], 0.95f - k * 0.12f, 0.88f - k * 0.16f), k == 3 ? (x, y, z) -> 0x9aa0a6 : metal);
+                }
+            }
+            q.put(new Sculpt.Form((x, y, z) -> (float) Math.hypot(Math.hypot(x, y - 15) - 1.7f, z) - 0.6f, -3, 12, -1, 3, 18, 1), metal);
+        }
+        if (rope) {
+            Sculpt.Paint laid = (x, y, z) -> Math.floorMod((int) Math.floor((Math.atan2(y - 9, z) + 4) * 4 + x), 2) == 0 ? Look.ROPE : 0x8f7647;
+            for (int turn = 0; turn < 3; turn++) {
+                float off = (iron ? 1.9f : 0) + (turn - 1) * 1.15f;
+                float wide = (iron ? 5.2f : 3.7f) - 0.5f * (turn % 2);
+                float low = (iron ? 9.4f : 11) - 0.5f * turn;
+                q.put(new Sculpt.Form((x, y, z) -> (float) Math.hypot(Math.hypot(z, (y - low) * 0.78f) - wide, x - off - 0.05f * z) - 0.75f, -4, -2, -8, 6, 20, 8), laid);
+            }
+            q.put(rod(iron ? 1.9f : 0, 14.4f, 0, iron ? 1.9f : 0, 16.8f, 0, 2), 0x8f7647); // the turns that keep it together
+            q.put(rod(1.2f, iron ? 5 : 9, iron ? 5 : 3.4f, 1.6f, -0.6f, 5.8f, 0.6f), Look.ROPE);
+        }
+        return new Held(Grip.HANG, false);
+    }
 }

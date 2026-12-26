@@ -1026,7 +1026,8 @@ public final class Handy {
     /** Whether they are by a fire. */
     private boolean fire() {
         Player p = play.player;
-        boolean[] any = {play.ruins != null && play.ruins.fire(f -> Math.abs(f.x() - p.x) + Math.abs(f.y() - p.y) + Math.abs(f.z() - p.z) < BY_FIRE ? 1 : 0) > 0};
+        boolean[] any = {play.ruins != null && play.ruins.fire(f -> Math.abs(f.x() - p.x) + Math.abs(f.y() - p.y) + Math.abs(f.z() - p.z) < BY_FIRE ? 1 : 0) > 0
+                || play.fires.felt(f -> Math.abs(f[0] - p.x) + Math.abs(f[1] - p.y) + Math.abs(f[2] - p.z) < BY_FIRE ? 1 : 0) > 0};
         if (play.burning() != null) {
             play.burning().around(p.x, p.y + 0.8, p.z, BY_FIRE, (x, y, z, far, strong, by) -> any[0] |= by instanceof TownMap.Flame f && f.what().warms());
         }

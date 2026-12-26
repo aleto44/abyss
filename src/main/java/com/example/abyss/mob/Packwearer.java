@@ -206,6 +206,18 @@ final class Packwearer extends Mob {
         }
     }
 
+    /** Down, and a pack: that has always helped so far. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        if (does != Does.SHUT) {
+            pit.sound(Sound.CRAB_CLATTER, this, 0.8f, 0.8f);
+        }
+        shuts();
+        pinched = null;
+        left = 6 + random.nextFloat() * 5;
+        asks = 20 + random.nextFloat() * 10;
+    }
+
     private void runs(Quarry q) {
         double a = q == null ? random.nextDouble() * 6.28 : Math.atan2(z - q.z(), x - q.x()) + (random.nextDouble() - 0.5) * 1.3;
         toX = x + Math.cos(a) * 9;

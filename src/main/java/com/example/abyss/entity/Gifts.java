@@ -16,7 +16,8 @@ public final class Gifts {
         /**
          * What there is to climb at a body's middle.
          *
-         * @param out where its middle is, x and z, how far up and down it goes, and how fast it carries up by itself
+         * @param out where its middle is, x and z, how far up and down it goes, and how fast it carries up by itself; and which way from there the wall is it hangs or stands at,
+         *            x and z, 0 for none that is known, and how far that way it is that they hold it
          * @return false for nothing
          */
         boolean at(double x, double y, double z, double[] out);
@@ -91,14 +92,14 @@ public final class Gifts {
     public boolean umbrella;
 
     /** What they are at, for whoever draws them. */
-    public enum Way {FOOT, CLIMB, CLING, GLIDE, FLOAT, STREAM, SWING, HANG, HELD}
+    public enum Way {FOOT, CLIMB, OVER, CLING, GLIDE, FLOAT, STREAM, SWING, HANG, HELD}
 
     public Way way = Way.FOOT;
     /** Towards the wall they cling to. */
     public float wallX;
     public float wallZ;
 
-    final double[] rope = new double[5];
+    public final double[] rope = new double[8];
 
     /**
      * Whether there is something to hold on to within reach of a body's hands: a wall, the one it faces before any other, or for roots a branch overhead. Sets which

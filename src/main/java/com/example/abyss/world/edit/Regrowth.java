@@ -57,6 +57,20 @@ public final class Regrowth {
         void grown(int x, int y, int z);
     }
 
+    /**
+     * How a layer covers somebody who lies in it.
+     *
+     * @param mat     what creeps over them, {@code vine} what winds across it and {@code leaf} what stands out of it
+     * @param seconds until they are covered altogether; the ground closes over them after that ({@link #bury})
+     */
+    public record Cover(Way way, VoxelType mat, VoxelType vine, VoxelType leaf, double seconds) {
+
+        public enum Way {
+            /** Moss, leaves and vines; a layer that settles; crystals. */
+            STRANDS, CRUST, SHARDS
+        }
+    }
+
     /** What growth does to a block. */
     enum Act {
         /** Becomes the type, whole. */
@@ -147,6 +161,31 @@ public final class Regrowth {
     /** What lay there was moved. What grew round it stays. */
     public void takeUp(double x, double y, double z, double width, double height) {
         moundAround(x, y, z, width, height, 0, false);
+    }
+
+    /** How the layer covers whoever lies in a block, or null where nothing grows. */
+    public Cover covers(int x, int y, int z) {
+        Habit habit = Habit.of(Layer.forY(y));
+        if (habit == null || habit.tendril() == null || kept.at(x, y, z)) {
+            return null;
+        }
+        return new Cover(Cover.Way.valueOf(habit.shape().name()), habit.stain() == null ? habit.tendril() : habit.stain(), habit.tendril(), habit.leaf(),
+                Habit.BURY * habit.pace() * Habit.DAY);
+    }
+
+    /** Growth fills these blocks ({@link #key}) too from a moment on, though something lies in them, where there is ground under them. */
+    public void bury(long[] blocks, double since) {
+        for (long b : blocks) {
+            mounds.put(b, since);
+            toLookAt.add(new Look(keyX(b), keyY(b), keyZ(b), since));
+        }
+    }
+
+    /** It no longer does. What grew there stays. */
+    public void unbury(long[] blocks) {
+        for (long b : blocks) {
+            mounds.remove(b);
+        }
     }
 
     private void moundAround(double x, double y, double z, double width, double height, double since, boolean put) {
@@ -439,7 +478,7 @@ public final class Regrowth {
 
         // Air that was always open: only round something lying there, or inside what was built.
         if (air && (edit == null || edit.wasOpen())) {
-            double cleared = edit == null ? 0 : edit.time;
+            double cleared = edit == null ? Double.NEGATIVE_INFINITY : edit.time; // some lay there before the world began
             if (lying != null && (world.getBlock(x, y - 1, z) != VoxelType.AIR.id() || occupied.at(x, y - 1, z))) {
                 return new Change(x, y, z, Act.THIN, habit.tendril(), 0,
                         Math.max(lying, cleared) + days(habit, Habit.BURY, x, y, z, 15));
@@ -463,6 +502,9 @@ public final class Regrowth {
             }
             if (mouth) {
                 time = Math.min(time, edit.time + days(habit, Habit.SEED * dark, x, y, z, 3));
+            }
+            if (air && lying != null && world.getBlock(x, y - 1, z) != VoxelType.AIR.id()) {
+                time = Math.min(time, Math.max(lying, edit.time) + days(habit, Habit.BURY, x, y, z, 15)); // round what lies in a hole too
             }
             if (air && habit.has(Trait.LIMPETS) && chance(x, y, z, 13) < 0.3) {
                 double settles = edit.time + Habit.TENANT * Habit.DAY * (0.5 + chance(x, y, z, 14));
@@ -504,7 +546,8 @@ public final class Regrowth {
         if (holds == 0) {
             return heave; // nothing eats it, but a root can still lift it
         }
-        if (habit.has(Trait.SCOURS) && edit.wasOpen() && openSides >= 3) {
+        // What has packed itself round somebody lying there is out of the wind.
+        if (habit.has(Trait.SCOURS) && edit.wasOpen() && openSides >= 3 && mounds.get(key(x, y, z)) == null) {
             return become(x, y, z, VoxelType.byId(edit.was), edit.time + days(habit, Habit.SCOUR * holds, x, y, z, 6));
         }
         if (habit.isLiving(edit.now)) {
@@ -786,19 +829,20 @@ public final class Regrowth {
         return ((h ^ (h >>> 32)) >>> 11) * 0x1p-53;
     }
 
-    static long key(int x, int y, int z) {
+    /** A block as one number, for {@link #bury}. */
+    public static long key(int x, int y, int z) {
         return ((long) (x & 0x1FFFFF) << 42) | ((long) (y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
     }
 
-    static int keyX(long key) {
+    public static int keyX(long key) {
         return (int) (key << 1 >> 43);
     }
 
-    static int keyY(long key) {
+    public static int keyY(long key) {
         return (int) (key << 22 >> 43);
     }
 
-    static int keyZ(long key) {
+    public static int keyZ(long key) {
         return (int) (key << 43 >> 43);
     }
 }

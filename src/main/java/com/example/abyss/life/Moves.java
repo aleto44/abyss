@@ -112,6 +112,42 @@ final class Moves {
     }
 
     /**
+     * Hurled up by something that has them by the body: folded over, back first, with their arms, legs, head and coat streaming down after them and whipping about. The
+     * other way round from {@link #free}, for the air comes from the other side.
+     *
+     * @param in   how far they are in it, 0 to 1
+     * @param fast how hard the air comes, 0 to 1
+     */
+    static void hurled(Pose p, float in, float fast, float t) {
+        for (int k = 1; k >= -1; k -= 2) {
+            float[] hand = k > 0 ? p.left : p.right;
+            float[] foot = k > 0 ? p.footL : p.footR;
+            // Slack limbs whip in the stream, the harder it is the smaller and quicker; no two of them together.
+            float whips = Pose.mix(3.4f, 1.5f, fast);
+            double w = t * Pose.mix(7, 12, fast);
+            hand[0] = Pose.mix(hand[0], k * (9.5f - 2.5f * fast) + whips * Pose.sin(w + 1.9 * k), in);
+            hand[1] = Pose.mix(hand[1], 43 + 1.3f * whips * Pose.sin(w * 0.83 + 2.4 * k), in);
+            hand[2] = Pose.mix(hand[2], 18.5f + 1.5f * fast, in);
+            foot[0] = Pose.mix(foot[0], k * (4.6f - fast) + 0.8f * whips * Pose.sin(w * 0.71 + 1.3 * k), in);
+            foot[1] = Pose.mix(foot[1], 9 + 2 * k + 1.7f * whips * Pose.sin(w * 0.6 + 2.8 * k), in);
+            foot[2] = Pose.mix(foot[2], 14.5f + 3.5f * fast - 1.5f * k, in);
+        }
+        p.elbowL = Pose.mix(p.elbowL, 0.3f, in);
+        p.elbowR = Pose.mix(p.elbowR, 0.3f, in);
+        p.freeL = p.freeR = Pose.mix(p.freeL, 1, in);
+        p.toeL = p.toeR = Pose.mix(p.toeL, 0.8f, in);
+        p.kneeL = p.kneeR = Pose.mix(p.kneeL, 0.2f, in);
+        p.bend = Pose.mix(p.bend, 0.5f + 0.16f * fast + 0.05f * Pose.sin(t * 5), in);
+        p.hipPitch = Pose.mix(p.hipPitch, 0, in);
+        p.twist = Pose.mix(p.twist, 0.12f * Pose.sin(t * 2.6), in);
+        p.lean = Pose.mix(p.lean, 0, in);
+        p.nod = Pose.mix(p.nod, 0.5f + 0.08f * Pose.sin(t * 6.1), in);
+        p.hem = Pose.mix(p.hem, 0.3f + 0.12f * fast + 0.06f * Pose.sin(t * 16), in);
+        p.hemSide = Pose.mix(p.hemSide, 0.05f * Pose.sin(t * 13.1), in);
+        p.pack = Pose.mix(p.pack, -0.2f + 0.15f * Pose.sin(t * 15), in);
+    }
+
+    /**
      * What it takes somebody to stay upright in the air for long, on top of {@link #air}: never quite straight, and always at it. Their arms are out to the sides and firm,
      * and whichever way they go over, that side's goes down and the other one up; their legs tread a little; and their head stays where it was.
      *
@@ -385,6 +421,64 @@ final class Moves {
         p.look = 0.15f * pull;
         p.hem = -0.05f;
         p.ahead = -6.5f;
+    }
+
+    /**
+     * Up over an edge from what they climbed: one hand after the other onto it, up until they can press down on it, a foot onto it, and to their feet.
+     *
+     * @param u     how far through it they are, 0 to 1
+     * @param up    how high the edge is over their feet, and how far {@code ahead} of their middle
+     * @param holds how far before their middle what they climbed is
+     */
+    static void over(Pose p, float u, float up, float ahead, float holds) {
+        float pull = Pose.ramp(u, 0.12f, 0.44f);
+        float press = Pose.ramp(u, 0.4f, 0.62f);
+        float stands = Pose.ramp(u, 0.72f, 1);
+        float bent = press * (1 - stands);
+        p.grip = 1 - Pose.ramp(u, 0.72f, 0.8f);
+        for (int k = 1; k >= -1; k -= 2) {
+            float[] h = k > 0 ? p.left : p.right;
+            // From the rope to the edge, in an arc; then they stay where they are while the rest goes up past them.
+            float to = Pose.ramp(u, k > 0 ? 0 : 0.09f, k > 0 ? 0.1f : 0.19f);
+            float arc = Pose.sin(to * Math.PI);
+            Pose.set(h, k * 0.9f, k > 0 ? 53 : 49, holds);
+            Pose.toward(h, k * 7.5f, up + 1.2f, ahead + 2.6f, to);
+            h[1] += 3 * arc;
+            h[2] -= 1.5f * arc;
+            Pose.toward(h, k * 8.4f, 28.5f, 2.5f, stands);
+        }
+        // Their feet walk up the wall below them; then the left one comes over the edge, and the other after it.
+        float walks = Pose.sin(pull * 2 * Math.PI);
+        float wall = ahead - 4.2f;
+        float knee = Pose.ramp(u, 0.5f, 0.66f);
+        float after = Pose.ramp(u, 0.7f, 0.9f);
+        Pose.set(p.footL, 3.4f, 8 + 5 * walks, wall);
+        Pose.set(p.footR, -3.4f, 8 - 5 * walks + 3 * press, wall);
+        Pose.toward(p.footL, 4.4f, up + 3, ahead + 9.5f, knee);
+        p.footL[1] += 5 * Pose.sin(knee * Math.PI);
+        p.footL[2] -= 3 * Pose.sin(knee * Math.PI);
+        Pose.toward(p.footR, -4.2f, up + 3, ahead + 12, after);
+        p.footR[1] += 6 * Pose.sin(after * Math.PI);
+        p.toeL = 0.1f - 0.5f * (1 - knee) * (1 - press);
+        p.toeR = (-0.4f + 1.2f * press) * (1 - after);
+        p.kneeL = 0.35f * (1 - stands);
+        p.kneeR = 0.45f * (1 - stands);
+        p.elbowL = p.elbowR = 0.5f + 0.4f * bent;
+        p.bend = 0.08f + 0.2f * pull * (1 - stands) + 0.72f * bent;
+        p.hipPitch = 0.3f * bent;
+        p.nod = -0.35f * (1 - press) * (1 - 0.5f * pull) - 0.35f * bent;
+        p.lean = 0.1f * Pose.sin(knee * Math.PI);
+        p.twist = -0.12f * Pose.sin(pull * Math.PI);
+        p.drop = 1 + 2.5f * bent;
+        p.ahead = (holds - 8) * (1 - pull) + 5 * bent;
+        // The ground has their feet and hands, not they: whatever they lean in goes off that.
+        for (float[] f : new float[][]{p.footL, p.footR}) {
+            f[2] -= p.ahead;
+        }
+        float held = 1 - stands;
+        p.left[2] -= p.ahead * held;
+        p.right[2] -= p.ahead * held;
+        p.hem = 0.05f - 0.12f * bent;
     }
 
     /** On a wall: a hand and the foot on the other side at a time, the way they go; {@code dx} to their left and {@code dy} up, together of length 1. */

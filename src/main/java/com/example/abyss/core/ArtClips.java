@@ -440,6 +440,10 @@ final class ArtClips {
             h.left(80, 105, null);
             h.right(135, 137);
         }));
+        ALL.put("fall-grapnel", new Scene(10, Kind.GRAPNEL, new float[]{66, -6, 3.6f, 0}, BARE, h -> {
+            falls(h, 330);
+            h.right(80, 125);
+        }));
         ALL.put("standing", new Scene(11, Kind.STANDING_CUT, BESIDE, BARE, h -> {
             h.look(0, -14);
             h.quick(35, LEFT);
@@ -634,6 +638,9 @@ final class ArtClips {
             play.own.hand = s.hand == null ? null : new Item(s.hand);
             hands = new Hands(clip, play, player);
             went[0] = went[1] = went[2] = 0;
+            if (s == ALL.get("grave") && play.fallen.isEmpty()) {
+                play.lays(player.x, player.y, player.z, 0, 0); // what they look like takes a moment to make
+            }
             return;
         }
         hands.frame = frame;

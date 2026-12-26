@@ -81,7 +81,7 @@ class LedgerTest {
             assertFalse(text(hard, key).toLowerCase().matches(".*(wake|bleed|blood).*"), text(hard, key));
             assertTrue(text(hard, key).length() < Journal.NOTE);
         }
-        assertTrue(ledger().notes(Journal.TOWN).stream().anyMatch(k -> text(ledger(), k).contains("wake")));
+        assertTrue(ledger().notes(Journal.TOWN).stream().anyMatch(k -> text(ledger(), k).contains("gives some of us back")));
     }
 
     @Test

@@ -70,6 +70,8 @@ public final class Others {
         float shied;
         /** How far on their life was when they were last seen: if it has gone on since, they have moved, and have other things. */
         int lived;
+        /** Since when the layer grows over them where they lie, by the world's age. */
+        double grows = Double.NaN;
     }
 
     /** How they are saved. */
@@ -148,7 +150,11 @@ public final class Others {
             }
             if (goes && !round.isCompletedExceptionally() && !life.dead() && life.health() >= 0.4) {
                 // Whoever goes with somebody goes a step behind.
-                round.join().at(Math.max(0, play.air.age() - since + (left ? 0 : 60 + life.nr % 3 * 1.1)), at);
+                if (Fires.night(play.air.hour())) {
+                    System.arraycopy(from, 0, at, 0, 3); // by their fire
+                } else {
+                    round.join().at(Math.max(0, play.air.age() - since + (left ? 0 : 60 + life.nr % 3 * 1.1)), at);
+                }
             }
             if (body != null) {
                 body.goesTo(at[0], at[1], at[2], at[3]);
@@ -396,8 +402,14 @@ public final class Others {
         return play.world.getBlock((int) Math.floor(at[0]), (int) Math.floor(at[1]), (int) Math.floor(at[2])) == World.UNLOADED ? null : Legs.stand(play.world, at[0], at[1], at[2]);
     }
 
-    /** Whoever goes together is at the same place. */
-    private static double[] place(Life l, List<double[]> of) {
+    /** Whoever goes together is at the same place. Some of those who are in the layers of the town's camps are there: it is where delvers meet. */
+    private double[] place(Life l, List<double[]> of) {
+        if (l.temper != Who.Temper.ROBBER && Math.floorMod(l.spot() / 7, 3) == 0) {
+            double[] at = play.keepers.guest(l.at(), l.spot() + l.nr);
+            if (at != null) {
+                return at;
+            }
+        }
         return of.get(Math.floorMod(l.spot(), of.size()));
     }
 
@@ -425,10 +437,37 @@ public final class Others {
         return CompletableFuture.supplyAsync(() -> Stranger.make(l.dice, rank, grown, hooks));
     }
 
+    /** One of those in this layer who aren't near has seen the light of a fire, and comes from there. False if there is nobody. */
+    boolean drawn(double[] at, java.util.Random r) {
+        if (!live()) {
+            return false;
+        }
+        Layer here = Layer.forY((int) at[1]);
+        List<Life> could = careers().all().stream().filter(l -> l.active() && !l.home() && l.at() == here && l.temper != Who.Temper.NEEDY && l.temper != Who.Temper.WARY && l.health() > 0.6
+                && near.stream().noneMatch(o -> o.life == l) && (pasts.get(Who.id(l)) == null || !pasts.get(Who.id(l)).wronged && !pasts.get(Who.id(l)).over)).toList();
+        if (could.isEmpty()) {
+            return false;
+        }
+        Life l = could.get(r.nextInt(could.size()));
+        Far f = fars.get(l.nr);
+        if (!looks(l).isDone() || f != null && f.there() && f.away() < UNSEEN) {
+            return false;
+        }
+        if (f != null) {
+            forgets(f);
+        }
+        comes(l, looks(l).join(), new double[]{at[0], at[1], at[2], 0}, true);
+        near.getLast().invited();
+        return true;
+    }
+
     private void comes(Life l, Stranger.Made looks, double[] at, boolean lit) {
         Past past = pasts.computeIfAbsent(Who.id(l), k -> new Past());
         past.lived = l.steps();
         past.dead = l.dead();
+        if (past.dead && Double.isNaN(past.grows)) {
+            past.grows = play.air.age() - Math.max(0, Careers.hour(play.air.now() / Day.HOUR) - l.ended()) * Day.HOUR; // some died before anybody came
+        }
         boolean fresh = past.bag == null;
         Other o = comes(Who.of(l, at), looks, at);
         o.life = l;
@@ -716,6 +755,22 @@ public final class Others {
         if (careers != null) { // saved before anybody was there, they begin as in a new world
             careers().write(out);
         }
+        var covered = kept.stream().filter(e -> !Double.isNaN(e.getValue().grows)).toList();
+        out.writeInt(covered.size());
+        for (var e : covered) {
+            out.writeUTF(e.getKey());
+            out.writeDouble(e.getValue().grows);
+        }
+    }
+
+    /** What is between one of those who are near and the player; null for anybody else. */
+    Past past(Person p) {
+        for (Other o : near) {
+            if (o.self.person() == p) {
+                return o.past;
+            }
+        }
+        return null;
     }
 
     public void read(DataInput in) throws IOException {
@@ -762,6 +817,17 @@ public final class Others {
         }
         if (in.readBoolean()) {
             careers = CompletableFuture.completedFuture(Careers.read(in));
+        }
+        try {
+            for (int n = in.readInt(); n > 0; n--) {
+                Past p = pasts.get(in.readUTF());
+                double grows = in.readDouble();
+                if (p != null) {
+                    p.grows = grows;
+                }
+            }
+        } catch (java.io.EOFException e) {
+            // saved before anything grew over them
         }
     }
 }

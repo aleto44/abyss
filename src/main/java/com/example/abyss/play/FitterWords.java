@@ -74,8 +74,9 @@ final class FitterWords {
         FIRST.put(Topic.BLOOD, List.of(
                 l(Act.RELIC, "There's one more thing. It's through the arch. Come and look at it."),
                 l(Act.ARCH, "That's the blood relic."),
-                l(Act.RELIC, "You give it a drop of your blood. Once. If you die down there, you wake up on that stone."),
-                l(Act.TALK, "You do. Your things don't. What you had on you stays where you fell."),
+                l(Act.RELIC, "You give it a drop of your blood. Once. If you die down there, it may give you back, on that stone."),
+                l(Act.ARCH, "It doesn't give everybody back. Those names cut round it all bled on it. Nobody knows what it goes by, and you don't find out beforehand."),
+                l(Act.TALK, "And if it does, it's only you. What you had on you stays where you fell."),
                 l(Act.TALK, "Nobody's going to make you. Some don't like the thought of it. If they die, they're dead.")));
         FIRST.put(Topic.WALL, List.of(
                 l(Act.TALK, "And if you die down there, you're dead. I say it to everybody, so nobody can say I didn't."),
@@ -93,7 +94,7 @@ final class FitterWords {
                 l(Act.BAG, "Your bag. It's empty. Whatever fits, goes in, and you won't feel it."),
                 l(Act.PUT, "BEFORE's is still down there with everything in it. Their book as well.")));
         NEXT.put(Topic.BLOOD, List.of(
-                l(Act.RELIC, "And that's the blood relic, through the arch. One drop, and you wake up on that stone if you die."),
+                l(Act.RELIC, "And that's the blood relic, through the arch. One drop, and it may give you back if you die. It doesn't give everybody back."),
                 l(Act.TALK, "BEFORE never gave it any. I'm only telling you.")));
         NEXT.put(Topic.WALL, List.of(
                 l(Act.TALK, "BEFORE's name is in the wall now, across the falls. Go and look, if you like."),
@@ -151,7 +152,7 @@ final class FitterWords {
 
     /** They gave blood before anybody told them what for; and after. */
     static String[] bledEarly() {
-        return new String[]{"I was getting to that one.", "It knows you now. If you die down there, you wake up on that stone. You do. Your things don't."};
+        return new String[]{"I was getting to that one.", "It knows you now. If you die down there, it may give you back. Or not. The names round it all bled on it. Your things stay down there either way."};
     }
 
     static String bled(int dice) {
@@ -258,7 +259,7 @@ final class FitterWords {
         return switch (t) {
             case HELMET -> "It keeps you fed and watered. Leave it on. It's no use under water, or in a fire. They come out of the pit, and only delvers get one.";
             case BAG -> "Whatever fits, goes in, and it never gets heavy. Long things on the outside, wood and stone in the pouch.";
-            case BLOOD -> "The blood relic. One drop, and if you die you wake up on that stone. Your things stay where you fell.";
+            case BLOOD -> "The blood relic. One drop, and if you die it may give you back. It doesn't give everybody back, and nobody knows why. Your things stay where you fell.";
             case WALL -> "Then you're dead, and we cut your name in the wall. What you had stays down there, for whoever finds it.";
             case WAY -> "Lifts on the lip. The hall buys what you bring up. What everybody found out is in the book under the lamp.";
         };

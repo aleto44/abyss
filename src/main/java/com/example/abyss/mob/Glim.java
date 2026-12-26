@@ -123,11 +123,17 @@ final class Glim extends Mob {
                         shows(h);
                     }
                 }
-                waits = 22 + random.nextFloat() * 16;
+                waits = Math.max(waits, 22 + random.nextFloat() * 16);
             }
         }
         shut = Math.clamp(shut + (waits > 0 ? dt * 5 : -dt * 0.5f), 0f, 1f);
         creeps += dt * (1 - shut) * 0.12;
+    }
+
+    /** They stay shut for a good while. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        waits = Math.max(waits, 55 + random.nextFloat() * 50);
     }
 
     private void shows(Pit.Heard h) {

@@ -57,7 +57,7 @@ class EffortTest {
             effort.stops();
             tick();
             float[] was = joints();
-            boolean begins = d == Does.HURLED || d == Does.POINTS || d == Does.FLICKS || d == Does.CAUGHT || d == Does.SPINS || d == Does.BLOWS || d == Does.STUNNED || d == Does.HEAVES;
+            boolean begins = d == Does.HURLED || d == Does.POINTS || d == Does.FLICKS || d == Does.CAUGHT || d == Does.SPINS || d == Does.BLOWS || d == Does.STUNNED || d == Does.HEAVES || d == Does.LOBS || d == Does.TEARS;
             double worst = 0;
             float when = 0;
             for (int i = 0; i < 480 * 3; i++) {

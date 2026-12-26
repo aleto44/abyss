@@ -278,8 +278,10 @@ final class ViewCapture {
         views.addAll(BaseScenes.views());
         views.addAll(WildScenes.views());
         views.addAll(LampScenes.views());
+        views.addAll(KeeperScenes.views());
         views.addAll(HandyScenes.views());
         views.addAll(GrownScenes.views());
+        views.addAll(GraveScenes.views());
         views.addAll(AroundScenes.views());
         views.addAll(DeepScenes.views());
         views.addAll(SeaScenes.views());

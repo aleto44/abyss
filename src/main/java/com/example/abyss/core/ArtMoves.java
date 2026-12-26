@@ -74,6 +74,79 @@ final class ArtMoves {
             h.right(35, 37);
             h.keys.forward = h.from(100, 172) ? 1 : 0;
         }));
+        // Swung, thrown up, dragged to the edge, pulled at, climbed.
+        all.put("grapnel", new ArtClips.Scene(22, Kind.GRAPNEL, new float[]{58, 6, 7.2f, 1.2f}, s -> {
+            s.box(4, -1, 0, 20, 1, 5, VoxelType.STONE);
+            s.box(4, -1, 5, 20, 1, 5, VoxelType.WOOD); // what it holds in never lets go
+        }, h -> {
+            h.follows = 0.3;
+            h.look(0, h.frame < 430 ? 64 : h.frame < 460 ? 10 : h.frame < 560 ? 40 : -10);
+            if (h.on(1)) {
+                h.back(1.6);
+            }
+            h.right(30, 60);
+            h.right(160, 435);
+            h.keys.forward = h.from(455, 495) || h.from(625, 645) ? 1 : 0;
+            h.keys.jump = h.from(493, 610);
+        }));
+        all.put("grapnel-slips", new ArtClips.Scene(17, Kind.GRAPNEL, new float[]{58, 6, 7.2f, 1.2f}, s -> {
+            s.box(4, -1, 0, 20, 1, 4, VoxelType.STONE);
+            s.box(4, -1, 4, 20, 1, 4, VoxelType.DIRT);
+        }, h -> {
+            h.follows = 0.3;
+            h.look(0, h.frame < 330 ? 62 : 10);
+            if (h.on(1)) {
+                h.back(1.6);
+            }
+            h.right(25, 53);
+            h.right(140, 480);
+        }));
+        all.put("rope-top", new ArtClips.Scene(9, null, new float[]{62, 0, 4.2f, 0.3f}, s -> s.box(4, -1, 0, 20, 1, 3, VoxelType.STONE), h -> {
+            h.follows = 0.3;
+            h.look(0, h.frame < 60 ? 30 : 5);
+            if (h.on(1)) {
+                float yaw = (float) Math.toRadians(h.clip.site()[3]);
+                double ax = Math.round(Math.cos(yaw));
+                double az = Math.round(Math.sin(yaw));
+                double y = h.player.y + 4;
+                double x = Math.floor(h.clip.site()[0]) + 0.5 + ax * 3;
+                double z = Math.floor(h.clip.site()[2]) + 0.5 + az * 3;
+                h.play.devices.add(new com.example.abyss.item.Device(new Item(Kind.PEG), x + 1.2 * ax, y, z + 1.2 * az, 0, 0, 1));
+                h.play.devices.add(new com.example.abyss.item.Device(new Item(Kind.COIL).keeping("9"), x, y, z, yaw + (float) Math.PI, 1.2, y - 4));
+            }
+            h.keys.forward = h.from(10, 42) || h.from(190, 210) ? 1 : 0;
+            h.keys.jump = h.from(38, 170);
+        }));
+        // Somebody lies there, days go by in seconds, and then what has grown over them is torn off.
+        all.put("grave", new ArtClips.Scene(14, null, new float[]{118, -20, 3.3f, 0.2f}, BARE, h -> {
+            float yaw = (float) Math.toRadians(h.clip.site()[3]);
+            double ax = Math.cos(yaw);
+            double az = Math.sin(yaw);
+            if (h.from(0, 2)) {
+                h.play.lies(h.clip.site()[0] + ax * 1.5, h.player.y, h.clip.site()[2] + az * 1.5);
+            }
+            if (h.from(30, 209)) {
+                h.play.fallen.getLast().grows -= 3000 / 170.0;
+            }
+            h.look(0, h.frame < 205 ? -34 : -42);
+            for (int k = 0; k < 4; k++) {
+                if (h.on(225 + 34 * k)) {
+                    h.takes();
+                }
+            }
+        }));
+        // A keg with its fuse lit, and an ox that thinks nothing of it.
+        all.put("blast", new ArtClips.Scene(9, null, new float[]{75, 4, 9, 5}, BARE, h -> {
+            float yaw = (float) Math.toRadians(h.clip.site()[3]);
+            if (h.on(1)) {
+                h.spar("ox", false, null);
+                h.back(3);
+            }
+            if (h.on(20)) {
+                h.play.fuses(h.clip.site()[0] + Math.cos(yaw) * 13, h.clip.site()[1], h.clip.site()[2] + Math.sin(yaw) * 13);
+            }
+            h.look(0, -6);
+        }));
         all.put("candle", new ArtClips.Scene(13, Kind.SLOW_CANDLE, new float[]{74, -16, 11, 1}, BARE, h -> {
             h.look(0, h.frame < 60 ? -38 : -6);
             if (h.on(15) || h.on(30)) {

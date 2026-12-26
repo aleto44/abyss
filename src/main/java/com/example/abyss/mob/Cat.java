@@ -355,6 +355,34 @@ final class Cat extends Beast {
         }
     }
 
+    /** Where something went off that it wants to get away from, or null. */
+    private double[] from;
+
+    /** It is all nerves: it loses its hold up there, or lets go whoever it was after. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        if (falls || does == Does.OFF) {
+            return;
+        }
+        from = new double[]{fx, fz};
+        cools = 25;
+        prey = null;
+        if (perched && d < 32) {
+            perched = wings = false;
+            falls = true;
+            hit = true;
+            does = Does.DROP;
+            pit.sound(Sound.CAT_YOWL, this, 1, 1.35f);
+            pit.bits.burst(perchX, perchY - 0.3, perchZ, Bits.LEAF, 9, 1.2f, random);
+        } else if (perched) {
+            does = Does.HANG;
+            from = null;
+        } else {
+            pit.sound(Sound.CAT_GROWL, this, 0.8f, 1.3f);
+            off();
+        }
+    }
+
     private void off() {
         does = Does.OFF;
         wantsLies = 0;
@@ -362,6 +390,10 @@ final class Cat extends Beast {
         left = 8;
         stuckFor = 0;
         double a = prey == null ? random.nextDouble() * 6.28 : Math.atan2(z - prey.z(), x - prey.x()) + (random.nextDouble() - 0.5) * 1.2;
+        if (from != null) {
+            a = Math.atan2(z - from[1], x - from[0]) + (random.nextDouble() - 0.5) * 0.8;
+            from = null;
+        }
         toX = x + Math.cos(a) * 20;
         toZ = z + Math.sin(a) * 20;
     }

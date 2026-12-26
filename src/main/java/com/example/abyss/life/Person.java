@@ -214,6 +214,11 @@ public final class Person {
         return yaw;
     }
 
+    /** Which way the feet of somebody point who fell over: they needn't have fallen straight back. */
+    public double fell() {
+        return soul == null ? yaw : yaw + soul.stance.over;
+    }
+
     public double x() {
         return x;
     }
@@ -232,7 +237,7 @@ public final class Person {
 
     /** Whether they see and say nothing, being asleep. */
     public boolean asleep() {
-        return !off() && (doing == Doing.SLEEP || doing == Doing.DOZE);
+        return !off() && (doing == Doing.SLEEP || doing == Doing.DOZE) || mind != null && soul.sleeps && soul.mode == Soul.Mode.WORK;
     }
 
     /** How many had their place before them, one after the other. */

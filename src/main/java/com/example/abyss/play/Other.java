@@ -358,7 +358,7 @@ final class Other implements Stranger.Mind {
             @Override
             public List<double[]> lines() {
                 Person p = self.person();
-                return play.devices.stream().filter(d -> (d.kind() == Kind.ENDLESS_ROPE || d.kind() == Kind.COIL) && Math.hypot(d.x - p.x(), d.z - p.z()) < 60)
+                return play.devices.stream().filter(d -> d.rope() && Math.hypot(d.x - p.x(), d.z - p.z()) < 60)
                         .map(d -> new double[]{d.x, d.z, d.y, d.extent}).toList();
             }
         };
@@ -411,6 +411,7 @@ final class Other implements Stranger.Mind {
 
     private void died() {
         past.dead = true;
+        past.grows = play.air.age();
         past.met = true;
     }
 
@@ -900,6 +901,10 @@ final class Other implements Stranger.Mind {
     private void welcomes(double d, float dt) {
         boolean there = !play.down();
         boolean armed = play.town.armed();
+        if (invited && does == Does.ABOUT && there) {
+            comesTo(d, dt);
+            return;
+        }
         if (play.player.onGround) {
             stood[0] = play.player.x;
             stood[1] = play.player.y;
@@ -913,6 +918,9 @@ final class Other implements Stranger.Mind {
             self.draws(arms());
             feared = play.town;
             go(Does.LEAVES);
+        }
+        if (does != Does.LEAVES && !shuns && fireside(d, armed, there, dt)) {
+            return;
         }
         switch (does) {
             case ABOUT -> {
@@ -996,6 +1004,77 @@ final class Other implements Stranger.Mind {
         }
     }
 
+    /** The light of somebody's fire has drawn them: they are on their way to it. */
+    private boolean invited;
+
+    /** They have seen a light that stays where it is, and come to look who sits there. */
+    void invited() {
+        invited = true;
+    }
+
+    private void comesTo(double d, float dt) {
+        if (d > 8 && at < 60) {
+            walk(play.player.x, play.player.y, play.player.z, 5, false, dt);
+            return;
+        }
+        invited = false;
+        if (d > 16) {
+            return; // there is no way there
+        }
+        past.met = true;
+        remembers();
+        self.says(pick("Saw your light. Is there room for one more?", "I thought it was a lamp somebody lost. May I?", "You've got a fire. I've got nothing, but I'm quiet."));
+        go(Does.WAITS);
+    }
+
+    /** By a fire of their own they stay sitting, whoever comes; and say something to whoever does. Whether they are at that. */
+    private boolean fireside(double d, boolean armed, boolean there, float dt) {
+        if (does != Does.ABOUT && does != Does.WAITS && does != Does.HAILS || needs() || !play.fires.by(this) || armed && d < 6.5 && there || shy() && there && d < 17) {
+            return false;
+        }
+        if (!play.fires.sits(this, d, dt)) {
+            return false;
+        }
+        if (hailed && d > 40) {
+            hailed = false;
+        } else if (!hailed && there && d < 13 && !self.person().talking() && notices(d)) {
+            hailed = true;
+            remembers();
+            self.says(who.temper() == Who.Temper.FALSE ? pick("Come in, come in! Sit! It's warm. Put your bag down.", "Company! Sit here. No, here, by me.")
+                    : past.met ? pick("You. Sit down, it's still going.", "I hoped that was you. There's a stone free.") : pick("There's room. Mind the kettle, there isn't one.", "Sit, if you like. It's not much of a fire.", "I heard you a while ago. Come and get warm."));
+            past.met = true;
+        }
+        does = Does.WAITS;
+        return true;
+    }
+
+    private boolean hailed;
+
+    /** Whether it is over between them, one way or the other. */
+    boolean over() {
+        return past.over;
+    }
+
+    /** They have what they were after out of the bag of somebody who sleeps, and are on their way with it. */
+    void robs(List<Item> what) {
+        takes(what);
+        turned = true;
+        past.over = true;
+        lights(false);
+        for (int k = 0; k < 40; k++) {
+            double a = dice.nextDouble() * 6.28;
+            double far = 14 + dice.nextDouble() * 16;
+            double[] to = Legs.stand(play.world, play.player.x + Math.cos(a) * far, play.player.y, play.player.z + Math.sin(a) * far);
+            if (to != null && Math.abs(to[1] - play.player.y) < 8) {
+                self.puts(to[0], to[1], to[2], a);
+                legs.at(to[0], to[1], to[2], a);
+                break;
+            }
+        }
+        feared = play.town;
+        go(Does.LEAVES);
+    }
+
     /** Whether they keep to themselves until they know what somebody is about: so do others, when they have heard nothing good of them. */
     private boolean shy() {
         return !past.trusts && (who.temper() == Who.Temper.WARY || who.temper() == Who.Temper.FRIEND && play.others.liked() < -2);
@@ -1040,7 +1119,7 @@ final class Other implements Stranger.Mind {
 
     /** Whoever is false waits until somebody has their back to them, and near. */
     private boolean betrays(double d, boolean talks, boolean there) {
-        if (who.temper() != Who.Temper.FALSE || talks || !there || past.over || at < 8 || unwatched < 1.8f || d > 6) {
+        if (who.temper() != Who.Temper.FALSE || play.fires.by(this) || truce() || talks || !there || past.over || at < 8 || unwatched < 1.8f || d > 6) {
             return false;
         }
         turned = true;
@@ -1124,8 +1203,21 @@ final class Other implements Stranger.Mind {
 
     // ------------------------------------------------------------------ somebody who is after a bag
 
+    /** Whether they or whoever they are after are in the light of somebody who keeps a lamp: nobody draws anything there, for there is no other door to knock on. */
+    private boolean truce() {
+        return play.keepers.truce(play.player.x, play.player.y, play.player.z) || play.keepers.truce(self.person().x(), self.person().y(), self.person().z());
+    }
+
     private void hunts(double d, float dt) {
         boolean there = !play.down();
+        if (there && does != Does.LEAVES && truce()) {
+            self.draws(null);
+            if (does != Does.ABOUT) {
+                go(Does.ABOUT);
+            }
+            about(dt);
+            return;
+        }
         if (!there && does != Does.ABOUT && does != Does.LEAVES) {
             loots(d, dt);
             return;
@@ -1323,6 +1415,9 @@ final class Other implements Stranger.Mind {
             heed.attends(dt);
             return;
         }
+        if (!needs() && play.fires.sits(this, away(), dt)) {
+            return;
+        }
         next -= dt;
         if (next <= 0 && !legs.looking()) {
             next = 14 + dice.nextFloat() * 22;
@@ -1449,6 +1544,9 @@ final class Other implements Stranger.Mind {
         legs.softly(soft);
         legs.tick(dt, hurries && !soft && self.lame() > 0.8);
         self.led(legs.body);
+        if (legs.body.gifts.way == Gifts.Way.CLIMB) {
+            play.hung.grips(legs.body.x, legs.body.y, legs.body.z, play.air.age());
+        }
     }
 
     boolean wet() {
@@ -1545,7 +1643,7 @@ final class Other implements Stranger.Mind {
 
     String greets() {
         if (bad()) {
-            return does == Does.DEMANDS ? "The bag. I won't say it again." : "...";
+            return does == Does.DEMANDS ? "The bag. I won't say it again." : truce() ? "Not here. Nobody does it here. Out there's something else." : "...";
         }
         if (past.wronged) {
             return "I've nothing to say to you.";
@@ -1599,6 +1697,14 @@ final class Other implements Stranger.Mind {
                     town.says("Here. Tight, but not so tight it goes white. No, keep it. Somebody did it for me once.");
                 }));
             }
+            if (play.fires.by(this)) {
+                t.choices.add(new Town.Choice("Would you keep watch while I sleep?", () -> {
+                    play.fires.watches(this);
+                    town.leave();
+                    self.says(who.temper() == Who.Temper.FALSE ? pick("Of course. Sleep. I'll look after everything.", "I'm not tired at all. You put your head down.") : pick("Go on. I'll wake you if it's anything.", "I'll sit up. You'd do it for me.", "That side of the fire. I'll watch the dark one."));
+                    play.sleep.lie();
+                }));
+            }
             t.choices.add(new Town.Choice("What's ahead of me?", () -> town.says(ahead())));
             if (life != null && !needs()) {
                 t.choices.add(new Town.Choice(told == 0 ? "Seen anybody down here?" : "Anything else?", () -> {
@@ -1625,6 +1731,17 @@ final class Other implements Stranger.Mind {
                     town.leave();
                     self.says(pick("As you like. I'll be about here.", "Then I'll sit down a while. Mind the edge."));
                     go(Does.WAITS);
+                }));
+            }
+            Keepers.Kept dark = past.helped && life != null ? play.keepers.orphan() : null;
+            if (dark != null) {
+                t.choices.add(new Town.Choice("There's a house standing dark: " + dark.of.lamp() + ". Nobody keeps it.", () -> {
+                    play.keepers.takesUp(dark, self.person().name());
+                    play.others.careers().stays(life, dark.of.lamp());
+                    town.leave();
+                    self.says("Dark? No. No, that won't do. ...I wasn't going to be a delver much longer anyway. I'll light it.");
+                    feared = null;
+                    go(Does.LEAVES);
                 }));
             }
             Item hand = play.own.hand;

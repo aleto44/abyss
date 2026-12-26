@@ -195,6 +195,19 @@ final class Deeps {
     /** What is kept on the dry side: rope, a crate and a barrel, and a lamp where one comes in. */
     private static void landing(Work w, Pen p) {
         put(w, p, 3.3, 0, -6.9, c -> Parts.crate(w, c.turned(0.35), 1.25));
+        // Whoever tends the lamp has a bed there, which has been under boiling water more often than they can say, so it is iron and stone; and what grows out of the wall.
+        put(w, p.turned(2.2), 0, 0, 6.5, c -> Parts.bed(w, c, 0, IRON, SALT, SHALE));
+        put(w, p, 1.7, 0, -6.6, c -> {
+            c.fill(-0.3, 0, -0.3, 0.3, 0.5, 0.3, IRON);
+            w.post(c, Place.Task.MENDS, 0, 0, 0, 0, Math.PI);
+        });
+        put(w, p, 0.4, 0, -7.4, c -> w.post(c, Place.Task.STANDS, 0, 0, 0, 0, 0));
+        put(w, p, -2.9, 0, -8, c -> w.post(c, Place.Task.HAMMERS, 0, 0, 0, 0, Math.PI));
+        w.post(p, Place.Task.WAY, 0, 1.1, 0.25 - (MOUTH - 1) - 0.5, 1.55, 0); // on the bench in the bell, for as long as it takes
+        Dice d = w.dice.fork(91);
+        for (double[] c : new double[][]{{6.3, 0.5, 1.3}, {5.9, -4.2, 0.9}, {-6.4, -0.6, 1.6}, {-5.7, 3.4, 1.1}, {4.6, 4.6, 1.5}}) {
+            Parts.crystals(w, p.at(c[0], 0, c[1]), c[2], d);
+        }
         put(w, p, 1.9, 0, -8.3, c -> Parts.barrel(w, c));
         put(w, p, 4.4, 0, -5.4, c -> Parts.coil(w, c));
         Lodges.hung(w, p, 1.35, 4, -BEFORE + 1.6, 0.6);
@@ -284,6 +297,7 @@ final class Deeps {
             return Math.hypot(q / (inWide - 0.7), y / (inHigh - 0.6)) >= 1 ? glassy.at(x, y, z) : AIR;
         });
         p.room(-inWide, 0, -inWide, inWide, inHigh, inWide);
+        w.on.skin = Skin.glass();
         kerb(w, p, high);
         passage(w, p, wide, inWide, glassy);
         glass(w, p, wide, high);
@@ -384,13 +398,30 @@ final class Deeps {
 
     /** What is in it: four beds round the wall, a table, stores, water to drink; and nothing that burns but one small lamp. */
     private static void home(Work w, Pen p, double high) {
-        for (int k = 0; k < 4; k++) {
+        w.post(p, Place.Task.RELIC, 0, 0, 0, 3.6, 0);
+        Parts.bed(w, p.turned(-0.75).at(0, 0, 3.5), 0, OBSIDIAN, SALT, BARK);
+        Dice d = w.dice.fork(92);
+        Parts.crystals(w, p.turned(0.55).at(0, 0, 4), 1.4, d);
+        Parts.crystals(w, p.turned(1).at(0, 0, 4.1), 0.8, d);
+        // All there is in the house from above: the helmet they came down in, on a stone of its own.
+        Pen h = p.turned(-1.75).at(0, 0, 3.9);
+        h.fill(-0.35, 0, -0.35, 0.35, 0.75, 0.35, BASALT);
+        h.fill(-0.38, 0.75, -0.38, 0.38, 1.4, 0.38, (x, y, z) -> {
+            double q = Math.hypot(Math.hypot(x, z), Math.max(0, y - 1));
+            return q > 0.42 ? null : z < -0.1 && Math.abs(x) < 0.26 && y > 0.8 && y < 1.2 ? GLASS : IRON;
+        });
+        w.post(p, Place.Task.MENDS, 0, 0.2, 0, -0.4, Math.PI);
+        w.post(p, Place.Task.SITS, -1, 1.5, 0, 0.8, -Math.PI / 2);
+        w.post(p, Place.Task.STANDS, 0, -1.4, 0, -0.9, 0);
+        w.post(p, Place.Task.LOOKS_OUT, 0, 0, 0, -3, 0);
+        w.post(p, Place.Task.STIRS, 0, -1.9, 0, -1.8, 0);
+        for (int k = 3; k < 4; k++) {
             Pen b = p.turned(k - 1.5).at(0, 0, 3.55);
-            VoxelType blanket = k % 2 == 0 ? CLOTH : BARK;
+            VoxelType blanket = BARK;
             b.fill(-0.95, 0, -0.4, 0.95, 0.25, 0.4, w.stuff.beams());
             b.fill(-0.95, 0.25, -0.4, 0.95, 0.5, 0.4, (x, y, z) -> x < -0.1 ? CANVAS : blanket);
         }
-        Parts.chest(w, p.at(0, 0, 3.6));
+        Parts.chest(w, p.at(3.7, 0, 0.4).backed(1).at(0, 0, -0.75));
         Parts.table(w, p.at(0.2, 0, 0.3), 1.5, 1);
         Parts.stool(w, p.at(0.2, 0, -0.4));
         Parts.stool(w, p.at(1.5, 0, 0.8));

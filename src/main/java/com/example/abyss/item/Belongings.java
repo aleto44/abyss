@@ -336,7 +336,7 @@ public final class Belongings {
     public static boolean spares(Kind k) {
         return switch (k) {
             case HALF_DOOR, BLOOD_RELIC, COINS, KNIFE, SWORD, PICK, HAMMER, AXE, SICKLE, CLEAVER, BOW, ARROW, SPEAR, STAFF, SAW, HOE, FLAIL, ROD, PAILS, YOKE, BREATH_ANCHOR, JOINT_PICK, NAIL,
-                 PATIENT_HAMMER, FAR_FIST, THIN_EDGE, HOUND_KNIVES, SMALL_MOON, FIRST_LIGHT, STANDING_CUT, GLUTTON, BACKBONE, GIVE_AND_TAKE, CRESCENT, GRUDGE, DOWNSTROKE, LAST_WORD -> false;
+                 GRAPNEL, PATIENT_HAMMER, FAR_FIST, THIN_EDGE, HOUND_KNIVES, SMALL_MOON, FIRST_LIGHT, STANDING_CUT, GLUTTON, BACKBONE, GIVE_AND_TAKE, CRESCENT, GRUDGE, DOWNSTROKE, LAST_WORD -> false;
             default -> k.sort != Kind.Sort.AUGMENT && k.part == null && k.wide <= 3;
         };
     }

@@ -5,10 +5,15 @@ import com.example.abyss.world.air.Air;
 import com.example.abyss.world.chunk.Chunk;
 import com.example.abyss.world.edit.Regrowth;
 import com.example.abyss.world.edit.WorldEdits;
+import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -160,6 +165,84 @@ class PowersTest {
         run(16);
         assertEquals(0, powers.debris().pieces().size(), "all of it at rest again");
         assertTrue(open - dug() > 20, "back in the crater: " + (open - dug()));
+    }
+
+    /** At the Gardens' top and foot too, where gravity is only half gone: it gets back to its place, and doesn't hang for good a little under it. */
+    @Test
+    void rubbleDriftsBackWhereverInTheGardensItHangs() {
+        int tried = 0;
+        for (int row = Math.floorDiv(Layer.HANGING_GARDENS.getYEnd(), Chunk.SIZE) + 2; row < Math.floorDiv(Layer.HANGING_GARDENS.getYStart(), Chunk.SIZE); row++) {
+            if (Debris.weight(row * Chunk.SIZE + 4) >= 0.4f) {
+                continue;
+            }
+            make(row, VoxelType.STONE);
+            powers.debris().add(Debris.Kind.RUBBLE, VoxelType.STONE, 0.5, floor + 12.5, 0.5, 1, 2, 0);
+            run(20);
+            assertEquals(List.of(), powers.falling(), "still in the air at " + floor);
+            assertEquals(1, edits.size(), "gone at " + floor);
+            // Where gravity is stronger it may be down on the rock before it sets out, and stay there.
+            int home = world.getBlock(0, floor + 12, 0);
+            boolean lies = false;
+            for (int x = -12; x <= 12; x++) {
+                for (int z = -12; z <= 12; z++) {
+                    lies |= world.getBlock(x, floor, z) == VoxelType.RUBBLE.id();
+                }
+            }
+            assertTrue(home == VoxelType.RUBBLE.id() || lies, "neither at its place nor on the rock at " + floor);
+            tried++;
+        }
+        assertTrue(tried > 10, "only " + tried);
+    }
+
+    /** Between strands taller than a block there is nowhere to lie: it slips out beside them, or lies on top where they stand close. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void rubbleDoesNotBounceForeverAmongTallStrands(boolean everywhere) {
+        make(-10, VoxelType.STONE);
+        byte[] strand = new byte[FineBlocks.CUBES];
+        for (int y = 0; y < FineBlocks.N; y++) {
+            strand[FineBlocks.sub(0, y, 0)] = VoxelType.VINE.id();
+        }
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) {
+                for (int y = 0; y < 2; y++) {
+                    if (everywhere || Math.floorMod(x + z, 2) == 0) {
+                        world.change(x, floor + y, z, VoxelType.FINE, strand.clone(), WorldEdits.BY_HAND, 0);
+                    }
+                }
+            }
+        }
+        int before = edits.size();
+        for (int i = 0; i < 9; i++) {
+            powers.debris().add(Debris.Kind.RUBBLE, VoxelType.STONE, i % 3 * 6 - 5.5, floor + 6.5, i / 3 * 6 - 5.5, 0, 0, 0);
+        }
+        run(8);
+        assertEquals(List.of(), powers.falling(), "still moving after 8 s");
+        assertEquals(before + 9, edits.size(), "every piece is a block");
+    }
+
+    /** A slab, a step or a paved street takes up its block without filling it: rubble comes to rest on top, at once, and doesn't wander about on it or vanish. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 4})
+    void rubbleComesToRestOnWhatIsBuiltOfSmallCubes(int quarters) {
+        make(-10, VoxelType.STONE);
+        byte[] slab = new byte[FineBlocks.CUBES];
+        Arrays.fill(slab, 0, quarters * FineBlocks.N * FineBlocks.N, VoxelType.PLANK.id());
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) {
+                world.change(x, floor, z, VoxelType.FINE, slab.clone(), WorldEdits.BY_HAND, 0);
+            }
+        }
+        int before = edits.size();
+        for (int i = 0; i < 9; i++) {
+            powers.debris().add(Debris.Kind.RUBBLE, VoxelType.STONE, i % 3 * 5 - 4.5, floor + 6.5, i / 3 * 5 - 4.5, 0, 0, 0);
+        }
+        run(5);
+        assertEquals(List.of(), powers.falling(), "still moving after 5 s");
+        assertEquals(before + 9, edits.size(), "every piece is a block");
+        for (int i = 0; i < 9; i++) {
+            assertEquals(VoxelType.RUBBLE.id(), world.getBlock(i % 3 * 5 - 5, floor + 1, i / 3 * 5 - 5), "right on the slab it fell on");
+        }
     }
 
     @Test

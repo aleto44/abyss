@@ -70,6 +70,7 @@ final class Beasts {
 
     private static Kind goat;
     private static Kind sheep;
+    private static Kind mule;
     private static Kind hare;
     private static Kind dog;
     private static Kind cat;
@@ -114,6 +115,37 @@ final class Beasts {
                     new int[0], new int[]{wool, 0xb79f7c, wool2, 0x94795a}, new int[]{wool, 0x7a5f47, wool2, 0x5f4937}, new int[]{wool, 0xd8d2c8, wool2, 0x8b8680});
         }
         return goat;
+    }
+
+    /** The Low Lamp's: long ears, a mane cropped short, a pale nose, and a pack saddle that is only taken off at night. */
+    static Kind mule() {
+        if (mule == null) {
+            Sculpt q = new Sculpt();
+            skeleton(q, 31, 36, 13, 3.8f, 10.5f, 4, -11, 26, 13, 35, -17);
+            int brown = 0x5a4331;
+            int dark = 0x443226;
+            int pale = 0xc9b594;
+            legs(q, 3.8f, 10.5f, 4, -11, 26, 13, 2.8f, 1.5f, dark, 0x2a211c);
+            Paint coat = mottled(brown, 0x503b2b, 0.5f);
+            q.on(BODY).put(egg(0, 31, -1, 7.2f, 7.8f, 16), coat).put(egg(0, 33, 10, 6, 7.2f, 6.4f), coat).put(egg(0, 33, -11, 6.8f, 7.4f, 6.6f), coat).put(egg(0, 25.6f, 0, 5, 3, 11), pale);
+            // The saddle: a blanket, two crossed trees, a strap under the belly.
+            q.put(egg(0, 32.4f, -0.5f, 7.9f, 8.2f, 6), 0x8c2f28);
+            for (int k = -1; k <= 1; k += 2) {
+                q.put(rod(-4, 37, k * 3.6f, 3, 45, k * 3.6f, 0.9f, 0.9f), 0x8a6d4c).put(rod(4, 37, k * 3.6f, -3, 45, k * 3.6f, 0.9f, 0.9f), 0x8a6d4c);
+                q.put(rod(k * 5, 39.4f, -5, k * 5, 39.4f, 5, 1.1f, 1.1f), 0xa07f56);
+            }
+            q.on(NECK).put(rod(0, 35, 12, 0, 47, 20, 5, 3.6f), coat).put(rod(0, 48.6f, 21, 0, 43, 29, 3.7f, 2.6f), coat).put(egg(0, 42, 30, 2.7f, 2.5f, 2.8f), pale);
+            for (int i = 0; i < 6; i++) {
+                q.put(rod(0, 40.4f + 1.9f * i, 11 + 1.35f * i, 0, 43 + 1.9f * i, 10 + 1.35f * i, 0.9f, 0.7f), dark);
+            }
+            for (int s = -1; s <= 1; s += 2) {
+                q.put(rod(s * 1.9f, 51, 18.6f, s * 4, 60, 17, 1.7f, 0.7f), brown).put(rod(s * 2.2f, 52.4f, 19.6f, s * 3.8f, 57.6f, 18.2f, 0.7f, 0.4f), pale);
+                q.put(ball(s * 3.2f, 48.6f, 24, 0.8f), EYE).put(ball(s * 1.3f, 42.4f, 32.4f, 0.6f), EYE);
+            }
+            q.on(TAIL).put(rod(0, 35, -17, 0, 25, -19, 1, 0.9f), dark).put(rod(0, 25, -19, 0, 16, -19, 1.9f, 1), dark);
+            mule = new Kind("mule", q.finish(Look.CUBE), Look.UNIT * 1.02f, 1.2f, 0.9f, 4, 3.5f, 1.9f, false, new int[0]);
+        }
+        return mule;
     }
 
     static Kind sheep() {

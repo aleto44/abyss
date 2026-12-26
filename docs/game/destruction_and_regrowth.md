@@ -100,6 +100,8 @@ How it works, its first-guess speeds and the full list of what is missing:
   layer, catching up when a place loads again.
 - What each layer does: limpets and scouring, heaving, splitting, grafting, the Source's rewriting,
   huts filling up inside, and things left lying being buried.
+- **Bodies are grown over** (2026-12-26), a player's and the other delvers': first the growth creeps over them and is torn off by hand, much later the ground closes over them and they are dug out
+  ([`modes_and_death.md`](modes_and_death.md#built)).
 - The five powers, with rubble that obeys the layer, from the console (`/power`). They cost nothing, and hand tools still dig anything.
 - **What artifacts do to it** (2026-12-25, [`fighting.md`](fighting.md#offensive-artifacts)), each with a scar of its own:
   - **The Thin Edge** leaves a slit a quarter of a block wide, as deep as the blade is long. If only a last thin rest is left behind it, that tears. Lying bare it goes down through whatever is under it and leaves a hole like a
@@ -112,7 +114,9 @@ How it works, its first-guess speeds and the full list of what is missing:
 - **A rope or a door is in two as well.** What was built comes down in pieces, a cut rope is two short ones, and a chest that is cut open spills what was in it.
 - The Throat's few real caves.
 
-Not built: creatures' reactions and noise, notes on failed shelters in the knowledge book, the tide's part in Oceania,
+- **Creatures mind a blast** ([`ecology.md`](ecology.md)).
+
+Not built: notes on failed shelters in the knowledge book, the tide's part in Oceania,
 and artifacts from the Source. Co-op: [`multiplayer.md`](multiplayer.md).
 
 ## Open
