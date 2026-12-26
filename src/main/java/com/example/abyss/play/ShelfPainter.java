@@ -78,12 +78,14 @@ final class ShelfPainter {
     /**
      * Two pages of the settings.
      *
-     * @param nr       0 for what is heard and seen, 1 for the keys
+     * @param nr       0 for what is heard and seen, {@link #UI} for how big things are on the screen, {@link #KEYS} for the keys
      * @param levels   the settings' levels, switches and what the keys are called, each in their order
      * @param asks     what waits for a key, or null
      * @param note     what is said at the foot of the page
      */
     record Leaf(int nr, List<Float> levels, List<Boolean> switches, List<String> keys, Action asks, String note) {
+        static final int UI = 1, KEYS = 2;
+
         boolean on(Switch s) {
             return switches.get(s.ordinal());
         }
@@ -132,6 +134,8 @@ final class ShelfPainter {
         if (p.leaf != null) {
             if (p.leaf.nr == 0) {
                 senses(p);
+            } else if (p.leaf.nr == Leaf.UI) {
+                sizes(p);
             } else {
                 keys(p);
             }
@@ -164,7 +168,7 @@ final class ShelfPainter {
             tabs(out, x, new String[]{"story"}, new String[]{"The story"}, p.leaf == null ? 0 : -1);
         }
         if (p.in != null || p.leaf != null) {
-            tabs(out, x + PAGE, new String[]{"leaf:0", "leaf:1"}, new String[]{"Graphics", "Key Bindings"}, p.leaf == null ? -1 : p.leaf.nr);
+            tabs(out, x + PAGE, new String[]{"leaf:0", "leaf:" + Leaf.UI, "leaf:" + Leaf.KEYS}, new String[]{"Graphics", "UI", "Key Bindings"}, p.leaf == null ? -1 : p.leaf.nr);
         }
         return out;
     }
@@ -318,6 +322,34 @@ final class ShelfPainter {
         yesNo(l, Switch.GLOW, "Bright things glow", x, y + 152, wide);
         yesNo(l, Switch.PLANTS, "Grass and small plants", x, y + 190, wide);
         right("back", closes(p), x + wide, EDGE + PAPER - 34, 20);
+    }
+
+    /** How big what is on the screen is, with a line of each as big as it will be there. */
+    private void sizes(Page p) {
+        Leaf l = p.leaf;
+        double x = EDGE + PAD;
+        double wide = PAGE - 2 * PAD;
+        says("What is on the screen", x, 92, wide, 28, INK);
+        level(l, Level.SIZE, "UI size", percent(l, Level.SIZE) + "%", x, 146, wide);
+        double y = says("Your bag and what is laid out beside it, and what is written at the foot of the screen. The bag only gets as big as there is room for.", x, 204, wide, 15, PALE) + 26;
+        sample("E: take", x, y, wide, Lettering.UI * l.levels.get(Level.SIZE.ordinal()));
+        x += PAGE;
+        says("What people say", x, 92, wide, 28, INK);
+        level(l, Level.TALK, "Conversation text size", percent(l, Level.TALK) + "%", x, 146, wide);
+        y = says("When you talk with somebody, and over the heads of those who call out.", x, 204, wide, 15, PALE) + 26;
+        sample("\"What can I do for you?\"", x, y, wide, Lettering.TALK * l.levels.get(Level.TALK.ordinal()));
+        right("back", closes(p), x + wide, EDGE + PAPER - 34, 20);
+    }
+
+    /** Something written as it is on the screen, on dark, and about as big: so much of the screen's height. */
+    private void sample(String what, double x, double y, double wide, double share) {
+        Font f = Lettering.FACE.deriveFont((float) (share * (HIGH + LIFT) / WorldBookView.UP));
+        Rectangle2D b = f.getStringBounds(what, CONTEXT);
+        ink(0x23232b, 0.9f);
+        g.fill(new Rectangle2D.Double(x, y, wide, 86));
+        g.setFont(f);
+        ink(0xffffff, 1);
+        g.drawString(what, (float) (x + (wide - b.getWidth()) / 2), (float) (y + 43 - b.getCenterY()));
     }
 
     private static String closes(Page p) {

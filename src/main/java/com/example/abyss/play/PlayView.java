@@ -40,6 +40,7 @@ import com.example.abyss.life.Water;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
 import com.example.abyss.settings.Keys;
+import com.example.abyss.settings.Settings.Level;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -64,6 +65,10 @@ public final class PlayView {
     private static final float TRAILS_MOST = 0.3f;
     /** How wide the lines beside the pointer are at most, in pixels. */
     private static final float TIP = 340;
+    /** What is written on the screen was laid out for letters of so many pixels; for others it goes further apart. */
+    private static final float LAID = 15;
+    /** How big letters beside a grid are at most, in its slots: bigger ones would run into each other; there is more room between what is sold. */
+    private static final float LABEL = 0.45f, SOLD = 0.58f;
     /** Seen from outside, how far their head turns after the look, and how far round that may be before it stops trying, in degrees. */
     private static final float HEAD_TURNS = 60;
     private static final float HEAD_LETS_GO = 130;
@@ -94,6 +99,7 @@ public final class PlayView {
     private final Affine[] one = {new Affine()};
     private final Vector3 at = new Vector3();
     private final GlyphLayout layout = new GlyphLayout();
+    private final Lettering lettering = new Lettering();
     private final Matrix4 plane = new Matrix4();
     /** Where what is open hangs, how far it has come out, and how far it trails behind them. */
     private final Hang hang = new Hang();
@@ -700,9 +706,11 @@ public final class PlayView {
         at.add(trail);
         at.y += 0.02f * (float) Math.sin(seconds * 1.6);
         float come = 0.4f + 0.6f * out * (2 - out);
-        hang.place(camera, at, come);
-        if (third) {
-            hang.keep(camera, s.bounds(), come); // they may stand low on the screen, or under it
+        double[] bounds = s.bounds();
+        hang.place(camera, at, bounds, likes(Level.SIZE), come);
+        hang.keep(camera, bounds, come); // they may stand low on the screen, or under it, or look far down
+        if (!third) {
+            hang.bodyU = hang.bodyV = 0; // they are shown on it, and go with it
         }
         s.bodyU = hang.bodyU;
         s.bodyV = hang.bodyV;
@@ -717,6 +725,30 @@ public final class PlayView {
         worldBook.dispose();
         hall.dispose();
         names.dispose();
+        lettering.dispose();
+    }
+
+    private float likes(Level l) {
+        return play.worldBook.settings == null ? l.usual : play.worldBook.settings.get(l);
+    }
+
+    /** What is written on the screen is written with these. */
+    public BitmapFont letters(int width, int height) {
+        return lettering.at(Lettering.pixels(Lettering.UI * likes(Level.SIZE), width, height));
+    }
+
+    /** How much further apart that stands than letters of 15 pixels would. */
+    public float times(int width, int height) {
+        return Math.max(0.75f, Lettering.pixels(Lettering.UI * likes(Level.SIZE), width, height) / LAID);
+    }
+
+    private BitmapFont spoken(int width, int height) {
+        return lettering.at(Lettering.pixels(Lettering.TALK * likes(Level.TALK), width, height));
+    }
+
+    /** Before anything is written in a frame. */
+    public void tidy() {
+        lettering.tidy();
     }
 
     /** All paper that is to be read: the notices in the delvers' house, and the knowledge book for as long as it is out. */
@@ -928,11 +960,12 @@ public final class PlayView {
     }
 
     /** What the grids and the places beside them are, how many are in a stack, and what things cost. */
-    public void labels(SpriteBatch batch, BitmapFont font, int width, int height) {
+    public void labels(SpriteBatch batch, int width, int height) {
         Spread s = play.spread;
         if (s == null || !hang.hangs()) {
             return;
         }
+        BitmapFont font = lettering.at(Math.min(Lettering.pixels(Lettering.UI * likes(Level.SIZE), width, height), (s.of == Spread.Of.SHOP ? SOLD : LABEL) * hang.pixels(height)));
         // Whose it all is, over the first of it.
         double top = s.slots.stream().mapToDouble(Spread.Slot::v).min().orElse(0);
         if (s.of == Spread.Of.SHOP) {
@@ -1003,7 +1036,7 @@ public final class PlayView {
     }
 
     /** What the pointer is on, in a box beside it: over everything else. */
-    public void tip(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, int width, int height) {
+    public void tip(ShapeRenderer shapes, SpriteBatch batch, int width, int height) {
         Spread s = play.spread;
         Aim a = play.aim;
         if (s == null || !hang.hangs() || a == null || play.own.lifted != null) {
@@ -1013,13 +1046,15 @@ public final class PlayView {
         if (a.of() instanceof Spread.Slot i) {
             what += (i.price() >= 0 ? price(i, s) : "") + "\n" + about(i.item());
         }
-        layout.setText(font, what, Color.WHITE, TIP, Align.left, true);
+        BitmapFont font = letters(width, height);
+        float k = times(width, height);
+        layout.setText(font, what, Color.WHITE, TIP * k, Align.left, true);
         hang.screen(point, s.u, s.v, width, height);
         float wide = 0;
         for (GlyphLayout.GlyphRun r : layout.runs) {
             wide = Math.max(wide, r.x + r.width);
         }
-        float x = Math.clamp(point.x + 22, 0, Math.max(0, width - wide - 20));
+        float x = Math.clamp(point.x + 22 * k, 0, Math.max(0, width - wide - 20));
         float y = Math.clamp(point.y - 6, layout.height + 20, height);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(0.04f, 0.04f, 0.06f, 0.92f);
@@ -1116,8 +1151,8 @@ public final class PlayView {
         return wakes.on(play, dt);
     }
 
-    public void wakes(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, int width, int height) {
-        wakes.draw(play, batch, shapes, font, width, height, seconds);
+    public void wakes(SpriteBatch batch, ShapeRenderer shapes, int width, int height) {
+        wakes.draw(play, batch, shapes, letters(width, height), times(width, height), width, height, seconds);
     }
 
     /** The mouse is there, so many pixels from the upper left: on one of the places to wake. Whether it is. */
@@ -1130,10 +1165,13 @@ public final class PlayView {
     }
 
     /** What people nearby call out, over their heads. */
-    public void voices(SpriteBatch batch, BitmapFont font, Camera camera, int width, int height) {
+    public void voices(SpriteBatch batch, Camera camera, int width, int height) {
         if (play.town == null) {
             return;
         }
+        BitmapFont font = spoken(width, height);
+        float step = font.getLineHeight() * 1.1f;
+        int letters = Math.clamp((int) (width * 0.8f / (font.getCapHeight() * 0.75f)), 12, LINE);
         for (Folk.Said s : play.town.folk.said()) {
             Person p = s.who();
             at.set((float) (p.x() - camera.position.x), (float) (p.y() + 2.15 - camera.position.y), (float) (p.z() - camera.position.z));
@@ -1148,22 +1186,22 @@ public final class PlayView {
             at.prj(camera.viewProjection);
             float x = behind ? side : at.x;
             float y = behind ? -0.3f : at.y;
-            List<String> lines = near ? lines(s.what()) : List.of(s.what());
+            List<String> lines = near ? lines(s.what(), letters) : List.of(s.what());
             float wide = 0;
             for (String l : lines) {
                 layout.setText(font, l);
                 wide = Math.max(wide, layout.width);
             }
             float middle = (x + 1) / 2 * width;
-            float top = (y + 1) / 2 * height;
+            float top = (y + 1) / 2 * height + font.getCapHeight() + (lines.size() - 1) * step; // the last line is over their head
             if (near) {
                 middle = Math.clamp(middle, wide / 2 + 18, Math.max(wide / 2 + 18, width - wide / 2 - 18));
-                top = Math.clamp(top, height * 0.2f, height * 0.88f);
+                top = Math.min(Math.max(top, height * 0.2f + (lines.size() - 1) * step), height * 0.92f);
             }
             for (int i = 0; i < lines.size(); i++) {
                 font.setColor(1, 0.93f, 0.78f, Math.clamp(1.4f - away / 40, 0.3f, 1));
                 if (near) {
-                    shaded(batch, font, lines.get(i), Math.round(middle * 2), top - i * 20);
+                    shaded(batch, font, lines.get(i), Math.round(middle * 2), top - i * step);
                 } else {
                     layout.setText(font, lines.get(i));
                     font.draw(batch, lines.get(i), middle - layout.width / 2, top);
@@ -1173,13 +1211,13 @@ public final class PlayView {
         font.setColor(1, 1, 1, 1);
     }
 
-    /** So near somebody is heard whom one doesn't look at, in blocks; and how long a line of what they say is, in letters. */
+    /** So near somebody is heard whom one doesn't look at, in blocks; and how long a line of what they say is at most, in letters. */
     private static final float HEARD = 9;
     private static final int LINE = 52;
 
     /** What somebody says in lines of about the same length. */
-    private static List<String> lines(String s) {
-        int n = (s.length() + LINE - 1) / LINE;
+    private static List<String> lines(String s, int letters) {
+        int n = (s.length() + letters - 1) / letters;
         if (n < 2) {
             return List.of(s);
         }
@@ -1197,39 +1235,80 @@ public final class PlayView {
         return out;
     }
 
-    /** What is being said, and what one can say to it. */
-    private void talk(SpriteBatch batch, BitmapFont font, Town.Talk t, int width, int height) {
-        float y = height * 0.4f;
+    /**
+     * What is being said, and what one can say to it.
+     *
+     * @param foot how high up something else is written
+     * @return where it begins, from the bottom of the screen
+     */
+    private float talk(SpriteBatch batch, Town.Talk t, int width, int height, float foot) {
+        BitmapFont font = spoken(width, height);
+        float step = font.getLineHeight() * 1.15f;
+        float wide = width * 0.62f;
+        List<String> says = wrapped(font, "\"" + t.says + "\"", wide);
+        List<String> choices = new ArrayList<>();
+        for (int i = 0; i < t.choices.size(); i++) {
+            choices.addAll(wrapped(font, (i + 1) + "  " + t.choices.get(i).label(), wide));
+        }
+        float top = Math.max(height * 0.4f, foot + (1.5f + says.size() + choices.size()) * step);
+        float y = top;
         font.setColor(1, 0.85f, 0.6f, 1);
         shaded(batch, font, t.who.called(), width, y);
         font.setColor(1, 1, 1, 1);
-        shaded(batch, font, "\"" + t.says + "\"", width, y - 22);
-        for (int i = 0; i < t.choices.size(); i++) {
-            font.setColor(1, 1, 1, 0.8f);
-            shaded(batch, font, (i + 1) + "  " + t.choices.get(i).label(), width, y - 52 - i * 20);
+        for (String l : says) {
+            shaded(batch, font, l, width, y -= step);
+        }
+        y -= step * 0.5f;
+        font.setColor(1, 1, 1, 0.8f);
+        for (String l : choices) {
+            shaded(batch, font, l, width, y -= step);
         }
         font.setColor(1, 1, 1, 1);
+        return top;
+    }
+
+    /** On as many lines as it needs, broken between words. */
+    private List<String> wrapped(BitmapFont font, String text, float wide) {
+        List<String> out = new ArrayList<>();
+        String line = "";
+        for (String word : text.split(" ", -1)) {
+            String longer = line.isEmpty() ? word : line + " " + word;
+            layout.setText(font, longer);
+            if (layout.width > wide && !line.isEmpty()) {
+                out.add(line);
+                line = word;
+            } else {
+                line = longer;
+            }
+        }
+        out.add(line);
+        return out;
     }
 
     /** With a shadow: what is said is read before whoever says it, and they may be pale. */
-    private void shaded(SpriteBatch batch, BitmapFont font, String what, int width, float y) {
+    private void shaded(SpriteBatch batch, BitmapFont font, String what, float width, float y) {
         float r = font.getColor().r;
         float g = font.getColor().g;
         float b = font.getColor().b;
         float a = font.getColor().a;
         font.setColor(0, 0, 0, 0.55f);
+        float off = Math.max(1.5f, font.getCapHeight() * 0.11f);
         for (int k = 0; k < 4; k++) {
-            middle(batch, font, what, width + (k % 2 == 0 ? 3 : -3), y + (k < 2 ? 1.5f : -1.5f));
+            middle(batch, font, what, width + (k % 2 == 0 ? 2 * off : -2 * off), y + (k < 2 ? off : -off));
         }
         font.setColor(r, g, b, a);
         middle(batch, font, what, width, y);
     }
 
-    public void text(SpriteBatch batch, BitmapFont font, int width, int height) {
+    public void text(SpriteBatch batch, int width, int height) {
+        BitmapFont font = letters(width, height);
+        float k = times(width, height);
+        float low = 26 * k;
+        float step = 22 * k;
         String status = play.town == null ? "" : play.town.status();
         if (!status.isEmpty()) {
             font.setColor(1, 0.55f, 0.4f, 1);
-            middle(batch, font, status, width, height - 14);
+            middle(batch, font, status, width, height - 14 * k);
             font.setColor(1, 1, 1, 1);
         }
         if (play.body.stage == Condition.Stage.DYING && play.body.left != null) {
@@ -1244,43 +1323,52 @@ public final class PlayView {
         if (play.reads()) {
             return; // the book is before all that
         }
+        float lift = 0; // the more lines there are at the bottom, the higher goes what is over them
+        float said = 0;
         if (s != null) {
             font.setColor(1, 1, 1, 0.85f);
-            middle(batch, font, Keys.current().keys(hint(s)), width, 26);
+            List<String> lines = lines(font, Keys.current().keys(hint(s)), width - 20);
+            lift = step * (lines.size() - 1);
+            for (int i = 0; i < lines.size(); i++) {
+                middle(batch, font, lines.get(i), width, low + lift - step * i);
+            }
             font.setColor(1, 1, 1, 1);
         } else if (play.building.on) {
-            building.text(batch, font, width, height);
+            building.text(batch, font, k, width, height);
         } else {
             if (!play.opening.seated()) { // whoever sits there has nothing to be told about their hands
                 Kind out = hand == null ? play.arts.afield() : null;
                 List<String> lines = lines(font, Keys.current().hint(out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : out == Kind.GRAPNEL ? "   G: let the rope go" : "")
                         : hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand)), width - 20);
-                middle(batch, font, out != null ? out.label + ", out of your hand" : hand == null ? "Empty hands" : play.title(hand), width, 26 + 22 * lines.size());
+                lift = step * (lines.size() - 1);
+                middle(batch, font, out != null ? out.label + ", out of your hand" : hand == null ? "Empty hands" : play.title(hand), width, low + step * lines.size());
                 font.setColor(1, 1, 1, 0.6f);
                 for (int i = 0; i < lines.size(); i++) {
-                    middle(batch, font, lines.get(i), width, 26 + 22 * (lines.size() - 1 - i));
+                    middle(batch, font, lines.get(i), width, low + lift - step * i);
                 }
                 font.setColor(1, 1, 1, 1);
             }
             if (play.town != null && play.town.talk != null) {
-                talk(batch, font, play.town.talk, width, height);
+                said = talk(batch, play.town.talk, width, height, low + lift + 1.5f * step);
             } else if (a != null && play.opening.fitted()) {
-                middle(batch, font, a.name(), width, height / 2f - 24);
+                middle(batch, font, a.name(), width, height / 2f - 24 * k);
                 font.setColor(1, 1, 1, 0.85f);
-                middle(batch, font, a.does() == null ? "" : Keys.current().name(Keys.Action.TAKE) + ": " + a.does(), width, height / 2f - 44);
+                middle(batch, font, a.does() == null ? "" : Keys.current().name(Keys.Action.TAKE) + ": " + a.does(), width, height / 2f - 44 * k);
                 font.setColor(1, 1, 1, 1);
             } else if (close > 0.5f && hand != null) {
-                middle(batch, font, about(hand), width, height * 0.27f);
+                List<String> lines = wrapped(font, about(hand), width * 0.7f);
+                for (int i = 0; i < lines.size(); i++) {
+                    middle(batch, font, lines.get(i), width, height * 0.27f + step * (lines.size() - 1 - i));
+                }
             }
         }
         // Over what somebody is saying to them, if anybody is.
-        boolean talks = s == null && play.town != null && play.town.talk != null;
-        float from = talks ? height * 0.4f + 26 : height * 0.36f;
-        float at = from + 26;
+        float from = said > 0 ? said + 26 * k : height * 0.36f;
+        float at = from + 26 * k;
         for (String f : play.body.feels()) {
             font.setColor(1, 0.8f, 0.66f, 1);
             middle(batch, font, f, width, at);
-            at += 22;
+            at += step;
         }
         font.setColor(1, 1, 1, 1);
         String note = play.note();
@@ -1289,22 +1377,22 @@ public final class PlayView {
             if (layout.width > width - 40) { // too long for one line
                 float wide = Math.min(width - 40, layout.width * 0.6f);
                 layout.setText(font, note, font.getColor(), wide, Align.center, true);
-                font.draw(batch, layout, (width - wide) / 2, s == null ? from : 48 + layout.height);
+                font.draw(batch, layout, (width - wide) / 2, s == null ? from : 48 * k + lift + layout.height);
             } else {
-                middle(batch, font, note, width, s == null ? from : 48);
+                middle(batch, font, note, width, s == null ? from : 48 * k + lift);
             }
         }
         String depth = play.depth();
         if (!depth.isEmpty() && s == null) {
             font.setColor(0.6f, 0.95f, 0.88f, 1);
-            middle(batch, font, depth, width, 94);
+            middle(batch, font, depth, width, 94 * k + lift);
             font.setColor(1, 1, 1, 1);
         }
         if (play.quiet.on) {
-            middle(batch, font, String.format("Quiet: %.0f s", play.quiet.left), width, 114);
+            middle(batch, font, String.format("Quiet: %.0f s", play.quiet.left), width, 114 * k + lift);
         }
         if (play.mist.on) {
-            middle(batch, font, String.format("Hidden: %.0f s", play.mist.left), width, 134);
+            middle(batch, font, String.format("Hidden: %.0f s", play.mist.left), width, 134 * k + lift);
         }
     }
 
@@ -1392,7 +1480,7 @@ public final class PlayView {
         return lines;
     }
 
-    private void middle(SpriteBatch batch, BitmapFont font, String text, int width, float y) {
+    private void middle(SpriteBatch batch, BitmapFont font, String text, float width, float y) {
         layout.setText(font, text);
         font.draw(batch, text, (width - layout.width) / 2, y);
     }

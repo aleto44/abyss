@@ -1854,29 +1854,31 @@ public final class AbyssGame extends ApplicationAdapter {
             shapes.end();
         }
 
+        BitmapFont font = hands.view.letters(width, height);
+        float k = hands.view.times(width, height);
         batch.setProjectionMatrix(screenMatrix);
         batch.begin();
         String hand = "[" + (hotbarIndex + 1) + "] " + hotbar[hotbarIndex] + (player.flying || player.noclip ? "   (1-9)" : "   (1-9 / Alt+wheel)")
                 + (power == null ? "" : "   left click " + (powers.carried().isEmpty() ? power.does : "puts it down"));
         if (hands.blocks) {
-            font.draw(batch, hand + "   (H: hands)", width / 2f - 80, 40);
+            font.draw(batch, hand + "   (H: hands)", width / 2f - 80 * k, 40 * k);
         } else if (power != null) {
-            font.draw(batch, "left click " + (powers.carried().isEmpty() ? power.does : "puts it down"), width / 2f - 80, 72);
+            font.draw(batch, "left click " + (powers.carried().isEmpty() ? power.does : "puts it down"), width / 2f - 80 * k, 72 * k);
         }
         if (System.nanoTime() - flySpeedShownAt < FLY_SPEED_SHOWN_NANOS) {
-            font.draw(batch, String.format("Fly speed %.0f blocks/s", player.flySpeed()), width / 2f - 80, hands.blocks ? 64 : 154);
+            font.draw(batch, String.format("Fly speed %.0f blocks/s", player.flySpeed()), width / 2f - 80 * k, (hands.blocks ? 64 : 154) * k);
         }
         if (!Gdx.input.isCursorCatched() && !hands.play.isOpen() && capture == null && clip == null) {
-            font.draw(batch, "Click to play", width / 2f - 40, height / 2f + 40);
+            font.draw(batch, "Click to play", width / 2f - 40 * k, height / 2f + 40 * k);
         }
         if (!player.waitingForChunks) {
             waitingSince = System.nanoTime();
         } else if (System.nanoTime() - waitingSince > 300_000_000L) { // not for a hitch at high speed
-            font.draw(batch, "Loading terrain...", width / 2f - 55, height / 2f - 30);
+            font.draw(batch, "Loading terrain...", width / 2f - 55 * k, height / 2f - 30 * k);
         }
         batch.end();
-        hands.hud(shapes, batch, font, screenMatrix, camera, width, height);
-        console.draw(batch, shapes, font, showDebug ? DebugOverlay.graphLeft(width) - 10 : width);
+        hands.hud(shapes, batch, screenMatrix, camera, width, height);
+        console.draw(batch, shapes, this.font, showDebug ? DebugOverlay.graphLeft(width) - 10 : width, 50 * k);
         if (stands) {
             Gdx.gl.glEnable(GL20.GL_BLEND);
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
