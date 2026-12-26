@@ -55,6 +55,8 @@ final class TownGround implements Serializable {
     private static final float STEEPEST = 0.75f;
     /** No tree within this of anything built. */
     private static final int CLEAR = 4;
+    /** Nor this near ground that was cut or raised: what grew there went with the earth, or it would hang over the hole. */
+    private static final int CLEAR_BANK = 1;
 
     /** A building as it stands: its floor is the block its door opens at, a little off the plan's where the street is. */
     record Site(Plot plot, int floor, int rise, Model model, boolean mirrored) implements Serializable {
@@ -239,11 +241,12 @@ final class TownGround implements Serializable {
             int h = at[c] < 0 ? top[c] : Math.floorDiv(level(c), 4);
             lowest = Math.min(lowest, Math.min(h, (int) ground(x0 + c % width, z0 + c / width)) - 2);
             highest = Math.max(highest, Math.max(h, (int) ground(x0 + c % width, z0 + c / width)) + 3);
-            for (int j = -CLEAR; j <= CLEAR; j++) {
-                for (int i = -CLEAR; i <= CLEAR; i++) {
+            int off = kind[c] == BANK ? CLEAR_BANK : CLEAR;
+            for (int j = -off; j <= off; j++) {
+                for (int i = -off; i <= off; i++) {
                     int x = c % width + i;
                     int z = c / width + j;
-                    if (kind[c] != BANK && x >= 0 && z >= 0 && x < width && z < depth) {
+                    if (x >= 0 && z >= 0 && x < width && z < depth) {
                         clear[z * width + x] = true;
                     }
                 }

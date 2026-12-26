@@ -71,8 +71,8 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
 | `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
-| the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
-| the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*WayTest' --tests '*LifeTest'` |
+| the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*LedgeTreesTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
+| the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*TownTreesTest' --tests '*WayTest' --tests '*LifeTest'` |
 | shelters and abandoned places (`gen/places`), or the shapes of the layers they stand on | `--tests '*.places.*'` (~2.5 min), `--tests '*FloatingRockTest'` if a hollow is cut another way (`Hollow`, ~35 s), and `--tests '*RuinsTest' --tests '*DoorwaysTest' --tests '*LeavingsTest' --tests '*Below*Test'` (~1 min) for opening them, what is in them, what moves and what is saved |
 | what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest' --tests '*DistantSeamsTest'` (~55 s) |
 
