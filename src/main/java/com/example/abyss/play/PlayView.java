@@ -52,6 +52,7 @@ public final class PlayView {
 
     private static final float SEEN = 95;
     private static final float MARKED = 42;
+    private static final float[] UPWARD = {0, 1, 0};
     /** Something this many times its own size away is a dot, and left out. */
     private static final float DOT = 170;
     /** How bright what is laid out is at the least, in the dark of the abyss as in a house. */
@@ -335,7 +336,7 @@ public final class PlayView {
                         // Its head out, its point in.
                         one[0].stand(x, y, z, d.yaw, Puppet.UNIT * 1.6f).pitch((float) Math.PI / 2);
                         stage.add(t.figure(), t.figure().colours(), lod(away), one, 1, x, y, z, 1);
-                        marks.show(stage, Kind.NAIL, true, time, 77, x, y, z, 0.3f, 1, 1);
+                        marks.show(stage, Kind.NAIL, true, time, 77, t.figure(), one[0], UPWARD, null, 1, 1);
                     }
                 }
                 case BLOOD_RELIC -> {
@@ -444,14 +445,14 @@ public final class PlayView {
         Kind k = i.kind();
         Things.Thing t = Things.of(i);
         float light = away < MARKED ? open(wx, wy, wz) : 1;
+        t.lie(one[0], x, y, z, yaw, 1);
         if (away < t.reach() * DOT) {
-            t.lie(one[0], x, y, z, yaw, 1);
             stage.add(t.figure(), t.figure().colours(), lod(away), one, light, x, y, z, t.reach() * 2 + 0.1f);
             Flames.of(stage, k, one[0], t, salt);
             com.example.abyss.life.RelicsHeld.lies(stage, i, one[0], light, salt);
         }
         if (away < MARKED) {
-            marks.show(stage, k, play.own.knows(k), time, salt, x, y, z, (float) t.size()[1], light, 1);
+            marks.show(stage, k, play.own.knows(k), time, salt, t.figure(), one[0], UPWARD, null, light, 1);
         }
     }
 
@@ -801,8 +802,9 @@ public final class PlayView {
         Things.Thing t = Things.of(k);
         t.slot(one[0], x, y, z, hang.right(u), up, wide * side, high * side, 15 * side, 0.75f * side, turned, lean);
         stage.add(t.figure(), t.figure().colours(), 0, one, 1, x, y, z, 0.8f);
-        float tall = (turned ? wide : high) * side;
-        marks.show(stage, k, play.own.knows(k), time, k.ordinal() * 7, x - up[0] * 0.45f * tall, y - up[1] * 0.45f * tall, z - up[2] * 0.45f * tall, 0.8f * tall, 1, 0.4f * side / 0.13f);
+        float[] r = hang.right(u);
+        float[] seen = {r[1] * up[2] - r[2] * up[1], r[2] * up[0] - r[0] * up[2], r[0] * up[1] - r[1] * up[0]};
+        marks.show(stage, k, play.own.knows(k), time, k.ordinal() * 7, t.figure(), one[0], up, seen, 1, 0.4f * side / 0.13f);
     }
 
     /** Whether anything is open, with slots to draw. */
