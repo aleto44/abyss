@@ -10,7 +10,8 @@ import com.example.abyss.world.water.OceaniaSea;
  * Where the water's surface is over a body, and what the water does to it.
  * <p>
  * In Oceania's open sea the surface is {@link OceaniaSea}'s: the same waves, tide and funnel that
- * are drawn, so a swimmer rides the swell they see, and its current carries them. Everywhere
+ * are drawn, so a swimmer rides the swell they see, and its current carries them, with what a
+ * giant swimming by adds to it ({@link com.example.abyss.world.water.Wash}). Everywhere
  * else (streams, lakes, the island's sea, water the player let loose) the surface is the top of
  * the water blocks the body is in. A waterfall's sheet ({@code WATERFALL}) is too thin to swim
  * in; it only pushes down.
@@ -31,6 +32,8 @@ public final class Swimming {
         /** The current, blocks a second. */
         public float cx;
         public float cz;
+        /** What a giant swimming by adds to that, x, y, z ({@link com.example.abyss.world.water.Wash}). */
+        public final float[] wash = new float[4];
         /** Falling water on top of the body (a waterfall's sheet). */
         public boolean falling;
         private final float[] current = new float[2];
@@ -43,6 +46,7 @@ public final class Swimming {
     public static boolean find(World world, Air air, double x, double feetY, double z, double height, Water out) {
         out.cx = 0f;
         out.cz = 0f;
+        out.wash[0] = out.wash[1] = out.wash[2] = out.wash[3] = 0f;
         out.falling = false;
         if (air != null && inOceaniaSea(world, x, feetY, z)) {
             float seconds = air.time();
@@ -52,6 +56,11 @@ public final class Swimming {
             OceaniaSea.current((float) x, (float) z, seconds, c);
             out.cx = c[0];
             out.cz = c[1];
+            if (air.wash != null) {
+                air.wash.at(x, feetY + height / 2, z, seconds, out.wash);
+                out.cx *= 1f - out.wash[3];
+                out.cz *= 1f - out.wash[3];
+            }
             return feetY < out.surface;
         }
         int bx = (int) Math.floor(x);

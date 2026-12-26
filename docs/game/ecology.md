@@ -190,7 +190,7 @@ Walk the way they want and they only follow; turn on them, and one dead or half 
 | **Logback** | Weed | Nothing; the Old One is let pass | Sleeps; a blast close by and it dives | Asleep | Wakes, groans and dives before it |
 | **Leafwhale** | Leaves, and what lives among them | For the calf's sake the eels: it goes to her far side | A blast and they are gone for three minutes | The calf comes to a lamp on the water, and then she does | Nothing: they feed far from the middle |
 | **Brine eels** | Climbers at the top of the Drain, calves, a hurt logback, the dead | The whales, when they are at home | They go by taste, but when the whales have fled they are there within a minute | None. Nothing was ever lit down there | Those at the top of the Drain keep to the rim |
-| **The Old One** | The sea | Nothing | Looks round at a blast | It has its own | Goes on, and shoves the rafts in its way aside; what floats in it is moved, big logs too |
+| **The Old One** | The sea | Nothing | Looks round at a blast | It has its own | Goes on, and shoves the rafts in its way aside; what floats in it is moved, big logs too, and the water beside and behind it drags swimmers along |
 | **Holdfast lily** | Climbers that come over the rim beside it | Nothing | Nothing | Nothing | Folds before it, the lowest first |
 | **Climbers** | Nothing on the way | Nothing: they are going home | Too loud in there | Nothing | Hold on |
 
@@ -321,7 +321,7 @@ a shelter somewhere it makes no sense: leave it out instead.
 
 ## Open
 
-- The Old One is to move shallows and currents as it passes. It goes round, carries whoever and whatever is on it and pushes the rafts aside, but the sea floor stays as it is.
+- The Old One is to move the shallows as it passes. It goes round, carries whoever and whatever is on it, pushes the rafts aside and drags the water and whoever swims in it along, but the sea floor stays as it is.
 - Whether a day of 40 minutes, a third of it night, is right, and the moon as it is: a full moon shows the way, at a new one it is black without a lamp. Built so, and one setting each ([`light.md`](../engine/light.md#the-clock-day)).
 - Whether a hunter follows you between layers. Those there are stay on their own stretch of it, but for the follower, which goes as far as the trail does within the forest, and those that go up behind the Risers every night.
 - Whether a base is always safe. Now it is, once it is closed; one with a wall missing isn't.

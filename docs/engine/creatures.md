@@ -79,6 +79,7 @@ Nothing here says "the player": there is a list of `Quarry`, and everything goes
 | `Bound`, `Brink` | How a heeler runs, leaps and kicks, with a back that bends; and which way the edge of the gorge is from everywhere near a pack |
 | `Grove` | What grows on the Old One: turf in the world's own blocks and small-cube trees, drawn like the wrecks and logs (`Mob.carries`), with the world's own grass on it (`Mob.tufts`, `render/Planting`); its trunks are in the way (`Mob.trunk`) |
 | `Parting` | Where the logs go that the Old One pushes aside: worked out once for its whole way, whole rafts at a time, and from then on a formula of the clock (`Rafts.Wake`), so that drawing, standing and swimming agree |
+| `Tow` | The water the Old One takes along ([`water.md`](water.md)): it carries swimmers, other sea creatures and the dead, and moves the drawn sea |
 | `Track`, `Trailing`, `Hold`, `Chain`, `Legs` | The way a snake or a borer has dug, and a body that follows it, with a head that can dart out from it (`Trailing.dartX`…); the shape of a wall under a hand; threads that hang; four or six legs that find ground |
 | `Backs` | What can be stood on and ridden: a height at every place on a back, handed to the player, and to whatever is dropped there, as moving ground. `Pit.grip` is the same for hands, on a climber |
 | `Strewn` | What lies about because of them: what heelers have driven over the edge, and shed glass coats |

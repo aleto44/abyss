@@ -56,7 +56,7 @@ final class DeepScenes extends WildScenes {
             new Shot("logback", "LOGBACK", "12", 60), new Shot("logback-back", "LOGBACK", "16", 60), new Shot("logback-dives", "LOGBACK", "12", 268),
             new Shot("leafwhale", "LEAFWHALE", "12", 60), new Shot("leafwhale-rises", "LEAFWHALE", "12", 60), new Shot("leafwhale-lamp", "LEAFWHALE", "23", 60),
             new Shot("eels", "EELS", "12", 60), new Shot("eels-hunt", "EELS", "12", 60),
-            new Shot("oldone", "OLDONE", "15", 60), new Shot("oldone-back", "OLDONE", "12", 60), new Shot("oldone-night", "OLDONE", "23.5", 60), new Shot("oldone-under", "OLDONE", "12", 60), new Shot("oldone-shore", "OLDONE", "15", 60), new Shot("oldone-wood", "OLDONE", "11", 60), new Shot("oldone-logs", "OLDONE", "12", 60),
+            new Shot("oldone", "OLDONE", "15", 60), new Shot("oldone-back", "OLDONE", "12", 60), new Shot("oldone-night", "OLDONE", "23.5", 60), new Shot("oldone-wake", "OLDONE", "12", 60), new Shot("oldone-swim", "OLDONE", "12", 60), new Shot("oldone-under", "OLDONE", "12", 60), new Shot("oldone-shore", "OLDONE", "15", 60), new Shot("oldone-wood", "OLDONE", "11", 60), new Shot("oldone-logs", "OLDONE", "12", 60),
             new Shot("lilies", "HOLDFASTS", "12", 60), new Shot("lilies-shut", "HOLDFASTS", "12", 292),
             new Shot("climbers", "CLIMBERS", "12", 60), new Shot("climbers-leap", "CLIMBERS", "12", 60), new Shot("climbers-ride", "CLIMBERS", "12", 60),
             new Shot("ventworms", "VENTWORMS", "12", 60), new Shot("ventworms-in", "VENTWORMS", "12", 60), new Shot("ventworms-blow", "VENTWORMS", "12", 60),
@@ -193,6 +193,13 @@ final class DeepScenes extends WildScenes {
         player.teleport(x, y, z);
         player.flying = player.noclip = false;
         player.vx = player.vy = player.vz = 0;
+    }
+
+    /** Into the water by the Old One, so far ahead of its middle and to its left. */
+    private void beside(Pit.Seen it, double ahead, double left) {
+        double c = Math.cos(it.yaw());
+        double s = Math.sin(it.yaw());
+        float_(it.x() + c * ahead + s * left, it.y() + 36 - 1.2, it.z() + s * ahead - c * left);
     }
 
     @Override
@@ -570,6 +577,15 @@ final class DeepScenes extends WildScenes {
                 float_(x, it.y() + 48, z);
                 pass(1);
                 yield new View(v.name(), (float) x, (float) it.y() + (wood ? 43.5f : 41), (float) z, (float) Math.toDegrees(it.yaw()) + (wood ? 165 : 205), wood ? 4 : -4, v.kind(), v.time());
+            }
+            case "oldone-wake", "oldone-swim" -> {
+                boolean wake = s.name.equals("oldone-wake");
+                Pit.Seen it = one("OLDONE");
+                beside(it, wake ? -150 : -10, wake ? 0 : 37);
+                pass(6);
+                it = one("OLDONE");
+                yield wake ? film(v, it.x() - Math.cos(it.yaw()) * 130, it.y() + 36, it.z() - Math.sin(it.yaw()) * 130, 90, 75, it.yaw() + 2.4)
+                        : film(v, player.x, player.y + 1, player.z, 15, 7, it.yaw() - 2.2);
             }
             case "oldone-logs" -> {
                 logs();
@@ -1225,6 +1241,15 @@ final class DeepScenes extends WildScenes {
                 it = big("EELS");
                 w = film(v, player.x, player.y, player.z, f.off(), f.up(), in + 1.4);
                 feet = new double[]{player.x, player.y, player.z, Math.toDegrees(in), 0};
+            }
+            case "oldone-swim", "oldone-after" -> {
+                // Somebody floats at its side, or behind it, and does nothing: it takes them along.
+                boolean after = f.name().equals("oldone-after");
+                beside(one("OLDONE"), after ? -150 : -10, after ? 4 : 37);
+                pass(3);
+                it = one("OLDONE");
+                w = film(v, player.x, player.y + 1, player.z, f.off(), f.up(), it.yaw() + (after ? 2.7 : -2.2));
+                feet = new double[]{player.x, player.y, player.z, Math.toDegrees(it.yaw()), 0};
             }
             case "oldone" -> {
                 it = one("OLDONE");

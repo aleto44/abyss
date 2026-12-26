@@ -94,7 +94,7 @@ design doc (or a section of one) in `docs/game/`.
 - Built: the 29 creatures below the forest, from the Hanging Gardens to the Boiler, among them the Risers, Sweeps and Knockers that belong to the whole shaft. They eat, fear and follow each other whether anybody is there or not ([`ecology.md`](ecology.md#below-the-forest)).
 - Built: day and night, on every layer; lamps, torches and whatever else is carried; the town's day and night shifts; how the surface's animals and the guards take to the dark and to a light ([`ecology.md`](ecology.md#night-and-light)).
 - Built: hunters that come to a noise or a light or follow a trail, animals that hide from them, going softly, and fights a player can win ([`ecology.md`](ecology.md#going-softly-and-fighting)).
-- Built: the Old One carries a real wood and pushes the rafts in its way aside. Left: that it moves shallows and currents.
+- Built: the Old One carries a real wood and pushes the rafts in its way aside, and drags the water along, with whoever swims beside or behind it. Left: that it moves the shallows.
 - Built: what creatures are useful for: routes they make or show, backs to ride on, a knuckle pick and blades of shed glass ([list](ecology.md#what-you-can-do-with-them)).
 - Milestone: Every layer feels inhabited, and knowing its creatures matters more than fighting them.
 

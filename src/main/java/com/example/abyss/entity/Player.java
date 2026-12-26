@@ -851,17 +851,21 @@ public final class Player extends Body {
         float speed = (running ? SWIM_FAST_SPEED : SWIM_SPEED) * gifts.pace * (1 - 0.5f * gifts.sinks) * (1 - 0.32f * gifts.drags);
         float blend = 1f - (float) Math.exp(-dt * 4f);
         float along = gifts.anchored ? 0 : submerged;
-        vx += (moveX * speed + water.cx * along - vx) * blend;
-        vz += (moveZ * speed + water.cz * along - vz) * blend;
+        // Whoever floats goes as fast as the water a giant drags along: that is how it takes them with it.
+        float dragged = gifts.anchored ? 0 : Math.min(1, submerged / Swimming.FLOATS_AT);
+        float wells = water.wash[1] * dragged;
+        vx += (moveX * speed + water.cx * along + water.wash[0] * dragged - vx) * blend;
+        vz += (moveZ * speed + water.cz * along + water.wash[2] * dragged - vz) * blend;
         boolean up = input.jump && !spent;
         if (up != input.descend) {
             // A stroke up or down beats floating.
             float target = up ? MathUtils.lerp(SWIM_UP_SPEED * (1 - 0.45f * gifts.drags), STILL_SINKS, Math.min(1, gifts.sinks / SINKS)) : -SWIM_UP_SPEED;
-            vy += (target - vy) * blend;
+            vy += (target + wells - vy) * blend;
         } else if (gifts.anchored) {
             vy -= vy * blend;
         } else {
-            vy = Swimming.vertical(vy, submerged, 1 - Math.max(gifts.sinks, 0.3f * gifts.drags), dt);
+            // The water slows them to its own speed, not to a stop.
+            vy = wells + Swimming.vertical(vy - wells, submerged, 1 - Math.max(gifts.sinks, 0.3f * gifts.drags), dt);
         }
         // Out of the water at the edge: a kick up onto the bank.
         // Who sinks walks on the bottom, and gets off it no higher than onto the next ledge.

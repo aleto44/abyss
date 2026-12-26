@@ -5,6 +5,7 @@ import com.example.abyss.life.Affine;
 import com.example.abyss.render.ModelRenderer;
 import com.example.abyss.render.Planting;
 import com.example.abyss.sound.Sound;
+import com.example.abyss.world.water.OceaniaSea;
 import java.util.List;
 
 /**
@@ -68,7 +69,7 @@ final class OldOne extends Swimmer {
             yaw = p[3];
         }
         double u = pit.age / BREATH;
-        double top = dry ? home.y() + SeaBodies.OLD_SEA * scale : com.example.abyss.world.water.OceaniaSea.LEVEL + com.example.abyss.world.water.OceaniaSea.tide(pit.keeper.seconds());
+        double top = dry ? home.y() + SeaBodies.OLD_SEA * scale : OceaniaSea.LEVEL + OceaniaSea.tide(pit.keeper.seconds());
         y = top - SeaBodies.OLD_SEA * scale + LIFTS * Math.sin(u * 2 * Math.PI);
         vx = dt > 0 ? (float) ((x - ox) / dt) : 0;
         vz = dt > 0 ? (float) ((z - oz) / dt) : 0;
@@ -88,8 +89,11 @@ final class OldOne extends Swimmer {
             if (d < 420 && Math.abs(q.y() - top) < 260) {
                 q.meets(creature(), d < 90 && q.y() < top + 14);
             }
-            if (foams <= 0 && d < 160 && Math.abs(q.y() - top) < 50) {
+            if (foams <= 0 && d < 200 && Math.abs(q.y() - top) < 50) {
                 foams(top);
+                swirls(q, top);
+            } else if (foams <= 0 && d < 700 && Math.abs(q.y() - top) < 50) {
+                swirls(q, top);
             }
         }
         foams = foams <= 0 ? 0.12f : foams;
@@ -106,6 +110,9 @@ final class OldOne extends Swimmer {
         double c = Math.cos(yaw);
         double s = Math.sin(yaw);
         for (Mob m : pit.mobs()) {
+            if (m instanceof Swimmer w && !w.dry && m != this || m.dead) {
+                drags(m, dt);
+            }
             if (m == this || Math.abs(m.x - x) > 130 || Math.abs(m.z - z) > 130) {
                 continue;
             }
@@ -119,6 +126,16 @@ final class OldOne extends Swimmer {
             double by = side * Math.min(4 * dt, 40);
             m.x += s * by;
             m.z -= c * by;
+        }
+    }
+
+    /** What else swims there, or drifts dead, goes with the water. */
+    private void drags(Mob m, float dt) {
+        float[] by = new float[4];
+        if (pit.wash().at(m.x, m.y + m.tall() / 2, m.z, pit.keeper.seconds(), by) && com.example.abyss.world.voxel.VoxelType.isWater(pit.world.getBlock((int) Math.floor(m.x), (int) Math.floor(m.y), (int) Math.floor(m.z)))
+                && !pit.blocked(m.x + by[0] * dt, m.y + m.tall() / 2, m.z + by[2] * dt)) {
+            m.x += by[0] * dt;
+            m.z += by[2] * dt;
         }
     }
 
@@ -174,7 +191,42 @@ final class OldOne extends Swimmer {
             int side = random.nextBoolean() ? 1 : -1;
             double px = x + (c * v + s * side * (w + 0.6)) * scale;
             double pz = z + (s * v - c * side * (w + 0.6)) * scale;
-            pit.bits.draw(px, top + 0.15, pz, px - c * 1.5 + s * side * 1.2, top + 0.1 + random.nextDouble() * 0.5, pz - s * 1.5 - c * side * 1.2, 1.6f, Inks.FOAM);
+            float[] go = goes(px, top - 0.5, pz);
+            pit.bits.draw(px, top + 0.15, pz, px + go[0] * 1.6 + s * side * 0.8, top + 0.1 + random.nextDouble() * 0.4, pz + go[2] * 1.6 - c * side * 0.8, 1.6f, Inks.FOAM);
+        }
+    }
+
+    /** How fast the water goes there, its own current and what this one makes of it. */
+    private float[] goes(double px, double py, double pz) {
+        float[] sea = new float[2];
+        OceaniaSea.current((float) px, (float) pz, pit.keeper.seconds(), sea);
+        float[] c = new float[4];
+        pit.wash().at(px, py, pz, pit.keeper.seconds(), c);
+        c[0] += sea[0] * (1 - c[3]);
+        c[2] += sea[1] * (1 - c[3]);
+        return c;
+    }
+
+    /** Foam and bubbles about somebody who is in the water it stirs: they go where the water goes. */
+    private void swirls(Quarry q, double top) {
+        if (dry || q.y() > top + 1) {
+            return;
+        }
+        float[] own = new float[4];
+        for (int i = 0; i < 5; i++) {
+            double px = q.x() + (random.nextDouble() - 0.5) * 22;
+            double pz = q.z() + (random.nextDouble() - 0.5) * 22;
+            boolean under = i < 3;
+            double over = sea(px, pz);
+            double py = under ? Math.min(over - 0.6, q.y() + 1 + (random.nextDouble() - 0.5) * 9) : over - 0.2;
+            own[0] = own[1] = own[2] = 0;
+            pit.wash().at(px, py, pz, pit.keeper.seconds(), own);
+            if (random.nextFloat() * 0.9f > Math.sqrt(own[0] * own[0] + own[1] * own[1] + own[2] * own[2]) || pit.blocked(px, py, pz)) {
+                continue; // the harder it goes, the more
+            }
+            float[] go = goes(px, py, pz);
+            double y1 = under ? Math.min(over - 0.5, py + (go[1] + 0.25) * 2.4) : sea(px + go[0] * 2.4, pz + go[2] * 2.4) + 0.05;
+            pit.bits.draw(px, under ? py : over + 0.05, pz, px + go[0] * 2.4, y1, pz + go[2] * 2.4, 2.4f, Inks.FOAM);
         }
     }
 
@@ -312,7 +364,7 @@ final class OldOne extends Swimmer {
         for (int i = 0; i < SeaBodies.OLD_FINS; i++) {
             for (int k = 0; k < 2; k++) {
                 int s = k == 0 ? 1 : -1;
-                double w = t * 0.42 - i * 0.55 + k * 0.4;
+                double w = Tow.beat(pit.age, i, k);
                 rig.joint(SeaBodies.OLD_FIN + i * 2 + k).roll(s * (0.26f * (float) Math.sin(w) - 0.05f)).turn(s * 0.14f * (float) Math.cos(w));
             }
         }

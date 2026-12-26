@@ -68,6 +68,7 @@ public final class Pit {
     private final Swarms swarms;
     private Backs backs;
     private final Parting parting;
+    private final Tow tow;
     /** How far between two ticks the last frame was. */
     private float shown;
     final java.util.Random random = new java.util.Random();
@@ -113,6 +114,7 @@ public final class Pit {
         swarms = new Swarms(this, seed);
         backs = new Backs(this, null);
         parting = new Parting(this);
+        tow = new Tow(parting);
         swarms.wheels.old = by -> parting.at(by + age - breathed());
         this.noises = noises;
     }
@@ -635,6 +637,11 @@ public final class Pit {
     /** What the giants push aside on the sea. */
     public com.example.abyss.world.water.Rafts.Wake wake() {
         return parting;
+    }
+
+    /** The water the Old One takes along. */
+    public com.example.abyss.world.water.Wash wash() {
+        return tow;
     }
 
     /** When the Old One next swims into a crowd of logs. */

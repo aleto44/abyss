@@ -7,6 +7,7 @@ import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.dome.DomeGenerator;
 import com.example.abyss.world.water.OceaniaSea;
+import com.example.abyss.world.water.Wash;
 import org.lwjgl.BufferUtils;
 
 import java.nio.FloatBuffer;
@@ -29,6 +30,8 @@ import static org.lwjgl.opengl.GL33.*;
  *       is clear and green, deep water dark; foam laps the shore.</li>
  *   <li>Foam streaks drawn out along the current, in the terrain's texels, gathering into the
  *       whirlpool's spiral; white caps on wave crests when the wind is up.</li>
+ *   <li>Where the Old One swims, the water it takes along ({@link Wash}): ripples and strings of
+ *       foam go with it.</li>
  *   <li>Light, shadows and air as the terrain's ({@link WorldShaders#COMMON}); from below it is
  *       a bright, murky ceiling.</li>
  * </ul>
@@ -44,6 +47,9 @@ final class OceaniaRenderer {
     private static final float SHOW_TOP = Layer.OCEANIA.getYStart() + 200f;
     private static final float SHOW_BOTTOM = DomeGenerator.BOTTOM - 2500f;
     private static final int DEPTH_UNIT = 6;
+    private static final int WASH_UNIT = 7;
+    /** How far off the water the Old One stirs is still drawn stirred. */
+    private static final double WASH_SEEN = 1800;
 
     private static final String VERTEX = """
             #version 330 core
@@ -99,6 +105,8 @@ final class OceaniaRenderer {
 
             """ + OceaniaSea.GLSL + """
 
+            """ + Wash.GLSL + """
+
             const vec3 SHALLOW = vec3(0.22, 0.56, 0.54);
             const vec3 DEEP = vec3(0.05, 0.19, 0.31);
             const float FLOW_CYCLE = 8.0;
@@ -135,7 +143,12 @@ final class OceaniaRenderer {
                 }
                 vec3 view = v_rel / v_dist;
                 vec2 current = seaCurrent(p);
-                vec2 slope = v_slope + ripples(p, current, v_dist);
+                // What the Old One takes along: smoother where it has stirred it.
+                vec2 on;
+                vec4 stirred;
+                vec2 drags = wash(p, on, stirred);
+                current = current * (1.0 - clamp(stirred.x, 0.0, 1.0)) + drags;
+                vec2 slope = v_slope + ripples(p, current, v_dist) * (1.0 - 0.6 * stirred.w);
                 vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 
                 if (v_rel.y > 0.0) {
@@ -191,7 +204,23 @@ final class OceaniaRenderer {
                         + 0.25 * sin(dot(p, vec2(-0.37, 0.29)) - u_time * 1.1);
                 float shore = (1.0 - smoothstep(0.0, 1.2, floorDepth + lap)) * step(floorDepth, 3.0)
                         * step(0.35, vnoise(texel * 1.7 + u_time * 0.15));
-                float foam = clamp(max(max(spiral * 0.8, caps), shore), 0.0, 1.0)
+                // Along the Old One's sides and after it: strings of foam that go with the water.
+                float strings = 0.0;
+                if (stirred.z > 0.02) {
+                    vec2 w;
+                    vec4 same;
+                    wash(texel, w, same);
+                    for (int i = 0; i < 2; i++) {
+                        float phase = fract(u_time / FLOW_CYCLE + 0.5 * float(i));
+                        vec2 q = w - same.xy * u_washGoes.x * phase * FLOW_CYCLE + float(i) * 37.0;
+                        q.y += 3.0 * vnoise(q * 0.07);
+                        // Strings that grow and shrink with their copy's share, crumbled into texels.
+                        float share = same.z * (1.0 - abs(2.0 * phase - 1.0));
+                        float n = 0.6 * vnoise(q * vec2(0.16, 0.95)) + 0.4 * vnoise(q * vec2(0.5, 2.1) + 9.0);
+                        strings = max(strings, step(0.92 - 0.42 * share, n) * step(0.34, vnoise(q * 3.1 + 5.0)));
+                    }
+                }
+                float foam = clamp(max(max(max(spiral * 0.8, caps), shore), strings), 0.0, 1.0)
                         * (1.0 - smoothstep(150.0, 600.0, v_dist) * 0.7);
                 color = mix(color, vec3(0.90, 0.93, 0.92) * light, foam * 0.85);
                 alpha = max(alpha, foam * 0.85);
@@ -212,6 +241,11 @@ final class OceaniaRenderer {
     private final int uViewport = shader.uniform("u_viewport");
     private final int uCamForward = shader.uniform("u_camForward");
     private final int uNear = shader.uniform("u_near");
+    private final int uWash = shader.uniform("u_wash");
+    private final int uWashGoes = shader.uniform("u_washGoes");
+    private final int uWashMap = shader.uniform("u_washMap");
+    private final double[] giant = new double[Wash.SIZE];
+    private int washMap;
     private final int vao = glGenVertexArrays();
     private final int vbo = glGenBuffers();
     private final int ibo = glGenBuffers();
@@ -280,6 +314,7 @@ final class OceaniaRenderer {
         glUniform1f(uNear, camera.near);
         uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
         glUniform1i(uDepth, DEPTH_UNIT);
+        wash(camera, air, seconds);
         glActiveTexture(GL_TEXTURE0 + DEPTH_UNIT);
         glBindTexture(GL_TEXTURE_2D, depthTexture);
         glActiveTexture(GL_TEXTURE0);
@@ -296,7 +331,37 @@ final class OceaniaRenderer {
         glDisable(GL_BLEND);
     }
 
+    /** The water the Old One takes along, when it is near enough to be seen. */
+    private void wash(Camera camera, Air air, float seconds) {
+        glUniform1i(uWashMap, WASH_UNIT);
+        if (air.wash == null || !air.wash.where(seconds, giant)
+                || Math.hypot(giant[Wash.X] - camera.position.x, giant[Wash.Z] - camera.position.z) > WASH_SEEN) {
+            glUniform4f(uWashGoes, 0f, 0f, 0f, 0f);
+            return;
+        }
+        glActiveTexture(GL_TEXTURE0 + WASH_UNIT);
+        if (washMap == 0) {
+            float[] map = air.wash.map();
+            FloatBuffer b = BufferUtils.createFloatBuffer(map.length);
+            b.put(map).flip();
+            washMap = glGenTextures();
+            glBindTexture(GL_TEXTURE_2D, washMap);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, Wash.LONG, Wash.WIDE, 0, GL_RGBA, GL_FLOAT, b);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        } else {
+            glBindTexture(GL_TEXTURE_2D, washMap);
+        }
+        glUniform4f(uWash, (float) giant[Wash.X], (float) giant[Wash.Z], (float) giant[Wash.COS], (float) giant[Wash.SIN]);
+        glUniform4f(uWashGoes, (float) giant[Wash.SPEED], (float) giant[Wash.BEND], (float) giant[Wash.COME], 0f);
+    }
+
     void dispose() {
+        if (washMap != 0) {
+            glDeleteTextures(washMap);
+        }
         glDeleteBuffers(vbo);
         glDeleteBuffers(ibo);
         glDeleteVertexArrays(vao);

@@ -212,11 +212,11 @@ final class SeaBodies {
         return (112 - z) / 236;
     }
 
-    private static float half(float t) {
+    static float half(float t) {
         return 5 + 27 * (float) Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(Math.min(1, t * 0.93 + 0.05), 0.75))), 0.8);
     }
 
-    private static float middle(float t) {
+    static float middle(float t) {
         return 10 + (float) Math.sin(t * 3) * 4;
     }
 

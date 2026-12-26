@@ -22,6 +22,8 @@ public final class Air {
     public final Eruption eruption;
     /** What time of day it is: {@link #now} says so in seconds since the first midnight. */
     public final Day day = new Day();
+    /** The water a giant takes along with it as it swims, or null. */
+    public com.example.abyss.world.water.Wash wash;
     private float seconds;
     private float previous;
     private float drawn;

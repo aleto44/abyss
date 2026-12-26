@@ -242,6 +242,18 @@ final class Parting implements Rafts.Wake {
         return ahead - Math.floor(ahead / way.length() + 0.5) * way.length();
     }
 
+    /** The way it goes; null while that isn't known. */
+    Roams.Round way() {
+        known(false);
+        return way;
+    }
+
+    /** The world's age at a moment of the sea's clock. */
+    double age(float seconds) {
+        // The sea's clock begins again every hour.
+        return age + (Math.abs(seconds - clock) > 10 ? 0 : seconds - clock);
+    }
+
     /** Where it is itself at an age of the world, x and z; null while that isn't known. */
     double[] at(double age) {
         if (!known(false)) {
@@ -283,8 +295,7 @@ final class Parting implements Rafts.Wake {
         if (g == null) {
             return false;
         }
-        double since = Math.abs(seconds - clock) > 10 ? 0 : seconds - clock; // the sea's clock begins again every hour
-        double ahead = ahead(g, age + since);
+        double ahead = ahead(g, age(seconds));
         double half = g.half;
         double by = ahead > 0 ? smooth((HEAD + half + BOW - ahead) / BOW) : 1 - smooth((-TAIL - half - ahead) / BACK);
         if (by <= 0) {

@@ -540,6 +540,7 @@ public final class AbyssGame extends ApplicationAdapter {
         renderer.swarms = hands.play.pit().swarms();
         rafts.wake = hands.play.pit().wake();
         renderer.wake(rafts.wake);
+        air.wash = hands.play.pit().wash();
         renderer.sown = to -> hands.play.pit().tufts(to, camera.position.x, camera.position.y, camera.position.z);
         player.ground = hands.play.pit().ground(player.ground);
         powers.setHeard(sound::struck, sound::dug);

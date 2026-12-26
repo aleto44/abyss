@@ -171,6 +171,12 @@ for the game and once as GLSL (`OceaniaSea.GLSL`, built from the same numbers) f
 - **The tide**: ±1.5 blocks with each breath, high just after the out-breath.
 - **Currents**: the whirlpool's swirl, counter-clockwise from above like the air in its core,
   `400 / r` blocks a second up to 6, drawing slightly inwards, plus a slow drift across the sea.
+- **What the Old One takes along** (`Wash`, worked out in `mob/Tow`): a formula of the clock too, for a body that swims 1.3 blocks
+  a second. Its bow pushes water ahead and aside, and the water comes in again behind it. Along its sides, some 20 blocks out, the
+  water goes with it, nearly as fast as it does close by. Behind its tail that becomes a stream that follows it, wider and slower
+  the further back, with an eddy to each side every 62 blocks, and gone after 640. Below, its fins throw the water up and down
+  as they beat. Where the water goes with it, the sea's own current is left out. The surface's part of it is worked out once into a map
+  (`Wash.map`), which the shader reads, so what is drawn is what pulls. The height of the sea and its bed stay as they are.
 
 The generator fills the sea up to the funnel's level, but its top four blocks (more on the
 funnel's steep sides, and at least two strides in distant terrain) are `SEA`, which has no faces,
@@ -182,6 +188,7 @@ the vertex shader. Per pixel there are:
 - depth from the scene's depth copy: clear and green in the shallows, dark blue deep, foam on the
   shore;
 - the whirlpool's foam: seven arms wound tight, broken into dashes, turning with the water;
+- along the Old One and behind it, ripples and strings of foam that go with the water it takes along;
 - white caps on crests when the wind is up;
 - the terrain's light and air.
 
@@ -250,7 +257,8 @@ The player floats in water with 72 % of their height under, head out, slowed by 
 - At a bank, Space kicks out onto the ground.
 
 In Oceania's open sea the surface is `OceaniaSea`'s, so the swimmer rides the swell they see and
-the current carries them. Everywhere else the surface is the top of the water blocks. A
+the current carries them. Near the Old One they go with the water it drags (`Water.wash`): whoever floats at its side is taken along at
+about half its speed, close behind its tail at about four fifths, and swimming gets them out of it. Everywhere else the surface is the top of the water blocks. A
 waterfall's sheet pushes down at 9 blocks a second. The underwater view uses the same surface.
 
 ## Under water

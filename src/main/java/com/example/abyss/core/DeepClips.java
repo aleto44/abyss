@@ -95,6 +95,8 @@ final class DeepClips {
             alone("oldone", "OLDONE", 15, 60, 12, 165, 58, 1.5),
             met("oldone-back", "OLDONE", 17, 60, 46, 24, 3, Step.stand(2), Step.walk(1), Step.stand(8)),
             alone("oldone-logs", "OLDONE", 12, 60, 70, 130, 90, 0),
+            met("oldone-swim", "OLDONE", 12, 60, 17, 7, 1, Step.stand(20)),
+            met("oldone-after", "OLDONE", 12, 60, 24, 11, 0, Step.stand(20)),
             alone("lilies", "HOLDFASTS", 12, 60, 14, 9, 3, 2),
             alone("climbers", "CLIMBERS", 12, 60, 12, 9, 2, 4),
             alone("climbers-leap", "CLIMBERS", 12, 60, 8, 14, 1, 2),
