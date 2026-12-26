@@ -12,6 +12,7 @@ import com.example.abyss.world.edit.SaveFile;
 import com.example.abyss.world.edit.WorldEdits;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
+import com.example.abyss.world.voxel.FineBlocks;
 import com.example.abyss.world.voxel.VoxelData;
 import com.example.abyss.world.voxel.VoxelType;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -194,6 +196,27 @@ class FallingRubbleTest {
         assertEquals(List.of(), powers.falling(), "still bouncing after a minute");
         assertEquals(1, edits.size());
         assertEquals(1, landedBelow());
+    }
+
+    /** Where nobody is, too: a slab on the bed of the lava, and the rubble on top of it. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3})
+    void itComesToRestOnASlabFarAway(int quarters) throws Exception {
+        int x = 76;
+        int bed = -12887;
+        int z = -24;
+        byte[] slab = new byte[FineBlocks.CUBES];
+        Arrays.fill(slab, 0, quarters * FineBlocks.N * FineBlocks.N, VoxelType.BASALT.id());
+        edits.record(x, bed, z, VoxelType.LAVA.id(), VoxelType.FINE.id(), slab, WorldEdits.BY_HAND, 0);
+        double y = bed + 4.5;
+        powers.restore(List.of(new SaveFile.Falling(VoxelType.STONE, x + 0.5, y, z + 0.5, 0, 0, 0, x + 0.5, y, z + 0.5, 10, 1, 1, 0, 3, 0)));
+        for (int i = 0; i < 60 && !powers.falling().isEmpty(); i++) {
+            run(1);
+            Thread.sleep(50); // for the workers
+        }
+        assertEquals(List.of(), powers.falling(), "still moving after a minute");
+        assertEquals(VoxelType.RUBBLE.id(), now(x, bed + 1, z));
+        assertEquals(2, edits.size(), "the slab and the rubble");
     }
 
     @Test
