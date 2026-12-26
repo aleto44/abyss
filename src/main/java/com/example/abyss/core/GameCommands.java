@@ -286,6 +286,31 @@ final class GameCommands {
                     out.info((n == 0 ? "" : n + " of them lie before you. ") + (want.contains("know") ? "You know them all." : "Point at one and press E to take it."));
                 }, before -> before.isEmpty() ? List.of("all", "weapons", "utility", "augments", "small", "know") : List.of("know"));
 
+        commands.add("delver", List.of(), "/delver [friend|wary|needy|robber|false|list|none] [0-4] [too]",
+                "Another delver, some way ahead of you: one who is glad of company, one who trusts nobody, one who is hurt, one who is after your bag, or one who only seems to be glad; as far down the way as the number says, and beside whoever is there already with too. list tells who is near, none sends away whoever was asked for.",
+                (args, out) -> {
+                    var play = game.hands().play;
+                    String what = args.isEmpty() ? "list" : args.getFirst().toLowerCase(Locale.ROOT);
+                    if (what.equals("list")) {
+                        out.info(play.others.state().isEmpty() ? "Nobody is near." : String.join("\n", play.others.state()));
+                    } else if (what.equals("none")) {
+                        play.others.natural();
+                        out.info("They are gone.");
+                    } else {
+                        com.example.abyss.delve.Who.Temper temper = java.util.Arrays.stream(com.example.abyss.delve.Who.Temper.values()).filter(t -> t.name().toLowerCase(Locale.ROOT).equals(what)).findFirst().orElse(null);
+                        if (temper == null) {
+                            out.info("There is nobody like that. friend, wary, needy, robber or false.");
+                            return;
+                        }
+                        boolean robber = temper == com.example.abyss.delve.Who.Temper.ROBBER;
+                        double yaw = Math.toRadians(play.player().yaw);
+                        double far = robber ? -20 : 18;
+                        boolean came = play.others.asks(temper, args.size() > 1 && args.get(1).matches("[0-4]") ? Integer.parseInt(args.get(1)) : 1, (int) (Math.random() * 1000),
+                                play.player().x + Math.cos(yaw) * far, play.player().y, play.player().z + Math.sin(yaw) * far, args.contains("too"));
+                        out.info(came ? "Somebody is about." : "There is nowhere to stand for them.");
+                    }
+                }, before -> before.isEmpty() ? List.of("friend", "wary", "needy", "robber", "false", "list", "none") : before.size() == 1 ? List.of("0", "1", "2", "3", "4") : List.of("too"));
+
         commands.add("spar", List.of(), "/spar [person|fight|gang|delver|guard|guards|cat|crab|goats|oxen|none] [your weapon|fists] [against their weapon|fists] [still]",
                 "Puts a weapon in your hand and somebody before you to try it on: a person or a guard in plates who lets you, one who fights back (fight, guards), three at once (gang), a delver who knows how to (delver), or any creature by the name /creature has for it (still: it stands there until the first blow). Again for a fresh one.",
                 (args, out) -> {

@@ -85,6 +85,8 @@ public final class Folk {
     private final List<Person> near = new ArrayList<>();
     /** Everybody who is off their day, the dead too. */
     final Set<Person> off = new LinkedHashSet<>();
+    /** Those of them who aren't of the island ({@link Stranger}). */
+    final List<Person> strangers = new ArrayList<>();
     private final Wits wits = new Wits(this);
     /** Seconds from one {@link #tick} to the next. */
     static final float TICK = 1 / 60f;
@@ -437,9 +439,51 @@ public final class Folk {
         p.z = s.z;
     }
 
+    /** Somebody is met who isn't of the island. They stay until they are told to {@link #goes go}. */
+    public Stranger comes(String id, Stranger.Made made, double x, double y, double z, double yaw, Stranger.Mind mind) {
+        Stranger s = new Stranger(this, id, made, x, y, z, yaw, mind);
+        strangers.add(s.p);
+        off.add(s.p);
+        near.add(s.p);
+        return s;
+    }
+
+    public void goes(Stranger s) {
+        strangers.remove(s.p);
+        off.remove(s.p);
+        near.remove(s.p);
+        said.removeIf(q -> q.who == s.p);
+    }
+
+    void fights(Person p, Visitor v) {
+        Kind with = p.soul.weapon;
+        leave(p, Mode.FIGHT, v, 60);
+        p.soul.weapon = with;
+        p.soul.landed = true;
+        p.soul.strikes = Math.max(p.soul.strikes, t + 0.5);
+    }
+
+    void free(Person p) {
+        p.soul.go(Mode.WORK, t, 1e9);
+        p.soul.keeps = 0;
+        p.soul.stance.draws = -1;
+        if (p.soul.stance.swing != null) {
+            p.soul.stance.swing.drop();
+        }
+        p.soul.landed = true;
+    }
+
     /** Finds out who is near, and lets go of who is far. */
     private void gather() {
         near.clear();
+        for (Person p : strangers) {
+            for (Visitor v : visitors) {
+                if (away(p, v) < NEAR) {
+                    near.add(p);
+                    break;
+                }
+            }
+        }
         for (Person p : people) {
             if (p.off()) {
                 p.x = p.soul.x;
@@ -533,6 +577,10 @@ public final class Folk {
     }
 
     private void rejoin(Person p) {
+        if (p.mind != null) {
+            free(p);
+            return;
+        }
         place(p);
         Soul s = p.soul;
         if (Piles.goods(p.holding) && s.carried != p.holding) {
@@ -663,8 +711,8 @@ public final class Folk {
             return false;
         }
         // By day as far as one sees; in the dark as far as there is light on them, or their own light shows.
-        double far = (w.guard() >= 0 ? WATCHES : SEES) * Senses.seen(v.lit(), 0);
-        if (d > Math.max(far, w.guard() >= 0 ? v.glare() : v.glare() * 0.6)) {
+        double far = (w.guard() >= 0 || w.mind != null ? WATCHES : SEES) * Senses.seen(v.lit(), 0);
+        if (d > Math.max(far, w.guard() >= 0 || w.mind != null ? v.glare() : v.glare() * 0.6)) {
             return false;
         }
         double yaw = w.off() ? w.soul.yaw : w.yaw;
@@ -672,6 +720,11 @@ public final class Folk {
             return false;
         }
         return clear(w.x, w.y + 1.6, w.z, v.x(), v.y() + 0.61 * v.height(), v.z());
+    }
+
+    /** Whether somebody could see from one place to the other: from eyes to eyes. */
+    public boolean sees(double x, double y, double z, double toX, double toY, double toZ) {
+        return clear(x, y, z, toX, toY, toZ);
     }
 
     /** Whether nothing one can't see through is between two points. */
@@ -715,12 +768,12 @@ public final class Folk {
             return false; // it was no visitor's doing
         }
         List<Person> witnesses = new ArrayList<>();
-        if (victim != null && victim.off() && victim.soul.practice) {
-            return false;
+        if (victim != null && victim.off() && (victim.soul.practice || victim.mind != null)) {
+            return false; // what is done to a stranger below is no business of the town's
         }
         boolean loud = !v.quiet() && c != Crime.THEFT && c != Crime.HOLD_UP;
         for (Person p : near) {
-            if (p.dead() || p.delver() > 0 && p != victim) {
+            if (p.dead() || p.mind != null || p.delver() > 0 && p != victim) {
                 continue; // delvers have seen worse, and mind their own business
             }
             if (p == victim ? !p.dead() : sees(p, v) || loud && Math.abs(p.y - y) < 5 && Math.hypot(p.x - x, p.z - z) < HEARS) {
@@ -1005,10 +1058,18 @@ public final class Folk {
         if (p.health <= 0) {
             boolean practice = p.off() && p.soul.practice;
             die(p, dx, dz);
+            if (p.mind != null) {
+                p.mind.struck(v, true);
+                return true;
+            }
             if (!practice && v != null && crime(v, p.guard() >= 0 ? Crime.GUARD_KILLING : Crime.KILLING, 0, p.x, p.y, p.z, null) && gave) {
                 gaveUp(v, p);
             }
             return true;
+        }
+        if (p.mind != null) {
+            p.soul.led = false;
+            p.mind.struck(v, false);
         }
         boolean known = v != null && crime(v, p.guard() >= 0 ? Crime.GUARD_BLOW : Crime.BLOW, 0, p.x, p.y, p.z, p);
         if (gave && v != null) {
@@ -1508,6 +1569,7 @@ public final class Folk {
         Item held = s.weapon != null ? new Item(s.weapon, 1, p.guard() >= 0 ? "guard" : p.role) : s.carried != null && !s.carried.shown() ? new Item(Things.kind(s.carried), 1, p.role) : null;
         if (held != null && (s.mode == Mode.FIGHT || s.mode == Mode.CATCH || s.mode == Mode.SEARCH || s.mode == Mode.SPAR || s.weapon == null)) {
             litter.drop(held, s.x + Math.sin(s.yaw) * -0.35, s.y + 0.9, s.z + Math.cos(s.yaw) * 0.35);
+            unhooks(p, held.kind());
         }
         s.weapon = null;
         s.carried = null;
@@ -1681,6 +1743,17 @@ public final class Folk {
         s.stance.draws = -1;
         if (s.weapon != null && (p.guard() <= 0 || s.practice)) {
             litter.drop(new Item(s.weapon, 1, p.guard() == 0 ? "guard" : p.role), s.x, s.y + 0.8, s.z); // the others' are on them
+            unhooks(p, s.weapon);
+        }
+    }
+
+    /** What a stranger had in their hand came off one of their hooks, and hangs there no more. */
+    private static void unhooks(Person p, Kind k) {
+        for (int i = 0; p.mind != null && i < p.hooks.size(); i++) {
+            if (p.hooks.get(i).kind() == k) {
+                p.hooks.remove(i);
+                return;
+            }
         }
     }
 
@@ -1725,7 +1798,10 @@ public final class Folk {
         for (Visitor v : visitors) {
             far &= away(p, v) > GONE;
         }
-        if (far && s.mode != Mode.DEAD && s.mode != Mode.WORK) {
+        if (p.mind != null && (s.mode == Mode.BACK || s.mode == Mode.SEARCH && far)) {
+            free(p); // they have no day to go back to
+        }
+        if (far && p.mind == null && s.mode != Mode.DEAD && s.mode != Mode.WORK) {
             rejoin(p);
             return;
         }
@@ -1736,7 +1812,9 @@ public final class Folk {
             p.z = s.z;
             return;
         }
-        slides(p, s, dt);
+        if (!s.led) {
+            slides(p, s, dt);
+        }
         if ((s.mode == Mode.DEAD || s.mode == Mode.OUT) && s.floored > 0) {
             s.floored = 0; // they don't get up from there
         }
@@ -1815,7 +1893,9 @@ public final class Folk {
             case FIGHT, CATCH -> chase(p, s, dt);
             case SEARCH -> search(p, s, dt);
             case WORK -> {
-                if (p.talk != null) {
+                if (p.mind != null) {
+                    p.mind.goes(dt); // also while they talk
+                } else if (p.talk != null) {
                     face(s, p.talk, dt);
                     s.stance.doing = p.speaks > age ? Doing.TALK : Doing.LISTEN;
                 } else if (s.errand == null || !s.errand.go(p, s, dt, t)) {
@@ -1827,6 +1907,10 @@ public final class Folk {
                 // Slowly at first, and then all at once.
                 s.stance.fallen = Math.max(s.stance.fallen, (float) Math.min(1, Math.pow((t - s.falls) / 0.58, 1.7)));
                 s.stance.down = Math.max(0, s.stance.down - dt * 4);
+                if (p.mind != null) {
+                    drop(s, dt);
+                    break; // they lie there for whoever comes by
+                }
                 if (s.y > -9000 && (age - p.died > LIES || Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt))) {
                     s.y = -9999; // carried off
                     s.keep();
@@ -1860,7 +1944,7 @@ public final class Folk {
             s.stance.pace += (pace - s.stance.pace) * Math.min(1, dt * 9);
             s.stance.cycle = (float) Timeline.stride(s.stance.pace * 1.9, p.look.tall, p.style);
             s.stance.step += (float) (moved / s.stance.cycle * 2 * Math.PI);
-            if (Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt)) {
+            if (!s.led && Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt)) {
                 die(p, 1, 0); // over the edge
             }
         }
@@ -2321,7 +2405,7 @@ public final class Folk {
             s.go(Mode.SEARCH, t, 16);
             return;
         }
-        double fast = (!guard ? 4.8 : new double[]{5.3, 5.9, 7.6}[p.guard()]) * lame(p);
+        double fast = (!guard ? 4.8 + 0.3 * Math.max(0, p.skill()) : new double[]{5.3, 5.9, 7.6}[p.guard()]) * lame(p);
         boolean level = Math.abs(v.y() - s.y) < 1.7;
         Weapon with = Weapon.of(s.weapon);
         double reach = Math.max(1.3, with.reach - 0.95);
@@ -2355,6 +2439,20 @@ public final class Folk {
                 return;
             }
         }
+        if (s.keeps > 0 && d >= reach && d < s.keeps + 1.5 && t - s.seen < 1 && !swing.wards()) {
+            // What they have reaches further than an arm: they stay out of the other's, and on the move.
+            face(s, v, dt);
+            s.way = null;
+            s.stance.draws = -1;
+            s.shoots = 0;
+            if (d < s.keeps - 1.5) {
+                backs(p, s, v, d, 2.9, dt);
+            } else {
+                wits.aside(p, s, v, dt);
+            }
+            lands(p, s, v, d, reach, level, open);
+            return;
+        }
         if (d < reach && level && open && t - s.seen < 1) {
             face(s, v, dt);
             s.way = null;
@@ -2372,7 +2470,7 @@ public final class Folk {
                 int dice = dice(p);
                 boolean heavy = dice % 4 == 0;
                 float[][] ways = with.ways();
-                s.strikes = t + ((guard && p.guard() == 2 ? 0.95 : 1.25) + (p.id.hashCode() & 3) * 0.1) * (0.4 + 0.6 * (heavy ? with.heavy : with.quick) / 0.5);
+                s.strikes = t + ((guard && p.guard() == 2 ? 0.95 : 1.25 - 0.08 * Math.max(0, p.skill())) + (p.id.hashCode() & 3) * 0.1) * (0.4 + 0.6 * (heavy ? with.heavy : with.quick) / 0.5);
                 s.landed = false;
                 wits.aims(p, s, v, dice);
                 // From one side or the other, or from above: whatever goes with what they have.
@@ -2382,7 +2480,7 @@ public final class Folk {
             // From all sides, not in a row.
             double a = (p.id.hashCode() & 15) * 0.39;
             double off = d > 6 ? 0 : 0.9;
-            if (Math.hypot(s.lastX - s.x, s.lastZ - s.z) > 40) {
+            if (p.mind == null && Math.hypot(s.lastX - s.x, s.lastZ - s.z) > 40) {
                 s.seen = Math.max(s.seen, t - 5); // they were told where
                 travel(s, s.lastX, s.lastY, s.lastZ, fast, dt);
                 return;
@@ -2434,7 +2532,7 @@ public final class Folk {
                 s.strikes = Math.max(s.strikes, t + 0.75);
                 v.stopped(at[0], at[1], at[2], swing.heavy(), p);
             } else if (there) {
-                float much = (guard ? Numbers.GUARD_HARM[p.guard()] : Numbers.harm(s.weapon) * 0.5f) * (swing.heavy() ? 1.8f : 1) * (s.lamp ? 0.4f : 1);
+                float much = (guard ? Numbers.GUARD_HARM[p.guard()] : Numbers.harm(s.weapon) * (0.5f + 0.06f * Math.max(0, p.skill()))) * (swing.heavy() ? 1.8f : 1) * (s.lamp ? 0.4f : 1);
                 double[] g = goesFor(s, v, d);
                 swing.arrives(g[0], g[1], g[2], 0);
                 swing.met(0.5f);
@@ -2537,7 +2635,7 @@ public final class Folk {
             if (wits.rolls(p, s, v)) {
                 return;
             }
-            int often = p.guard() >= 0 ? 30 + 15 * p.guard() : s.practice ? 30 : 12;
+            int often = p.guard() >= 0 ? 30 + 15 * p.guard() : s.practice ? 30 : 12 + 11 * Math.max(0, p.skill());
             if (Weapon.of(s.weapon).guards() && dice(p) % 100 < often && swing.ready()) {
                 s.wards = t + 0.7;
             }

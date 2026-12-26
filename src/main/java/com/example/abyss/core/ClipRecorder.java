@@ -300,6 +300,7 @@ final class ClipRecorder {
                 .or(() -> NightClips.of(name))
                 .or(() -> WildClips.of(name))
                 .or(() -> DeepClips.of(name))
+                .or(() -> DelverClips.of(name))
                 .or(() -> SoundClips.of(name))
                 .or(() -> ColdClips.of(name))
                 .or(() -> WayClips.of(name))
@@ -307,7 +308,7 @@ final class ClipRecorder {
                 .or(() -> FightClips.of(name))
                 .or(() -> ArtClips.of(name))
                 .orElseThrow(() -> new IllegalArgumentException("No clip " + name + "; there are "
-                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + DeepClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES + " and " + FightClips.NAMES + " and " + WayClips.NAMES + " and " + ArtClips.NAMES));
+                        + CLIPS.stream().map(Clip::name).toList() + " and " + TOWN + " and " + MoveClips.NAMES + " and " + NightClips.NAMES + " and " + WildClips.NAMES + " and " + DelverClips.NAMES + " and " + DeepClips.NAMES + " and " + SoundClips.NAMES + " and " + ColdClips.NAMES + " and " + SwordClips.NAMES + " and " + FightClips.NAMES + " and " + WayClips.NAMES + " and " + ArtClips.NAMES));
         this.dir = outDir.resolve(clip.name);
         try {
             Files.createDirectories(dir);
@@ -381,6 +382,7 @@ final class ClipRecorder {
         NightClips.act(clip, recording ? frame : -1, play, player, air);
         WildClips.act(clip, recording ? frame : -1, play, player, air, world);
         DeepClips.act(clip, recording ? frame : -1, play, player, air, world, noises);
+        DelverClips.act(clip, recording ? frame : -1, play, player, air, world);
         ColdClips.act(clip, recording ? frame : -1, play, player, air, world);
         WayClips.act(clip, recording ? frame : -1, play, air);
         SwordClips.act(clip, recording ? frame : -1, play, player);
@@ -479,7 +481,7 @@ final class ClipRecorder {
 
     /** Whether what they feel is part of the film: the edges of the view, and the words. */
     boolean feels() {
-        return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes") || ArtClips.ours(clip) && !clip.filmed || ArtClips.own(clip) || DeepClips.eyes(clip);
+        return clip.name.equals("cold-run-eyes") || clip.name.equals("mending-eyes") || ArtClips.ours(clip) && !clip.filmed || ArtClips.own(clip) || DeepClips.eyes(clip) || DelverClips.ours(clip) && !clip.filmed;
     }
 
     private static final int PACKS = 4;
@@ -522,6 +524,9 @@ final class ClipRecorder {
         SwordClips.between(clip, eye);
         FightClips.between(clip, eye);
         ArtClips.between(clip, eye);
+        if (MeetClips.sees(clip, eye, camera)) {
+            return;
+        }
         float yaw = (clip.filmed ? clip.site[3] : (float) Math.toDegrees(log.angle())) + clip.cameraBearing + clip.cameraSpin * t;
         float yr = yaw * MathUtils.degreesToRadians;
         float pr = clip.cameraPitch * MathUtils.degreesToRadians;

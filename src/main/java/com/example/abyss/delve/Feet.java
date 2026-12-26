@@ -376,6 +376,9 @@ final class Feet {
         } else if (up < -0.18) {
             in.descend = true;
         }
+        if (Math.abs(side) > 0.14 && still > 0.3 && up > -0.18 && up <= 0.02) {
+            in.forward = 1; // the edge of something beside them is in the way, by a finger's breadth: over it
+        }
         if (Math.abs(side) > 0.14 && (up < 0.1 && up > -0.25 || Math.abs(side) < 0.35)) {
             in.strafe = (float) Math.max(-1, Math.min(1, side * 4));
         }

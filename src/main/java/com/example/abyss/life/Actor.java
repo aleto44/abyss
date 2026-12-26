@@ -43,6 +43,8 @@ final class Actor extends Pose {
         LIGHT,
         /** Sits asleep, their chin on their chest. */
         DOZE,
+        /** Stands with what is in their hand held up before them, for somebody to see. */
+        HOLDS_UP,
         /** Lies in their bed: which way they look is where their feet are. */
         SLEEP;
 
@@ -707,7 +709,11 @@ final class Actor extends Pose {
             switch (grip) {
                 case HANG -> set(right, -10, 37, 9.5f);
                 case PALM -> set(right, -6.4f, 34, 10);
-                case HAFT -> set(right, -9.4f, 30, 8 + (right[2] - 1.6f) * 0.25f);
+                case HAFT -> {
+                    if (s.doing != Doing.HOLDS_UP) {
+                        set(right, -9.4f, 30, 8 + (right[2] - 1.6f) * 0.25f);
+                    }
+                }
                 case ARMS -> {
                     set(left, 6, 31, 10.6f);
                     set(right, -6, 31, 10.6f);
@@ -1105,7 +1111,7 @@ final class Actor extends Pose {
         rest(look);
         settles = true;
         switch (doing) {
-            case STAND, LISTEN, LEAN, LOOK_OUT, SHOW -> stand(doing, t);
+            case STAND, LISTEN, LEAN, LOOK_OUT, SHOW, HOLDS_UP -> stand(doing, t);
             case TALK, WAVE, PRAY, PLAY -> talk(doing, t);
             case SLEEP -> sleeps(look, t);
             default -> work(doing, t);
@@ -1173,6 +1179,11 @@ final class Actor extends Pose {
             set(right, -3.6f, 50.5f, 8.4f);
             set(left, 8.2f, 29, 1);
             look = sin(t * 0.24) * 0.9f;
+        } else if (doing == Doing.HOLDS_UP) {
+            set(right, -8.5f, 35, 11);
+            set(left, 9, 30, 4);
+            look = 0;
+            lean += 0.05f;
         } else if (doing == Doing.SHOW) {
             set(right, -3.6f, 34, 8.6f);
             look = sin(t * 0.5) * sin(t * 0.19 + 2) * 0.9f;

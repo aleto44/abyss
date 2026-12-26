@@ -101,6 +101,8 @@ public final class Play {
     final Powers powers;
 
     public final Belongings own = new Belongings();
+    /** Other delvers down there. */
+    public final Others others = new Others(this);
     /** Their knowledge book, how it is being read, and the one kept in the village, one for the world. */
     /** How many people the world was made for. */
     public final Party party;
@@ -270,6 +272,7 @@ public final class Play {
     /** The people of the town are there. */
     public void arrive(Folk folk, long seed) {
         town = new Town(this, folk, seed);
+        others.arrive(seed);
         arts.meets(folk);
         folk.strews(blade.strewn);
         folk.gates(new Gates(works, overgrowth, (s, x, y, z, loud) -> heard(s, x, y, z, loud, 1)));
@@ -906,6 +909,7 @@ public final class Play {
             }
         }
         if (town != null) {
+            others.tick(dt);
             town.tick(dt);
         }
         opening.tick(dt);
@@ -2360,6 +2364,34 @@ public final class Play {
             }
         }
         say("It needs an edge to hang over.");
+    }
+
+    /** Somebody else hangs a rope over an edge into a column of blocks, from so high up. Null if there is no room for one. */
+    Device hangs(Item rope, double x, double y, double z) {
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        int by = (int) Math.floor(y - 0.05);
+        if (!passes(bx, by, bz) || !passes(bx, by - 1, bz)) {
+            return null;
+        }
+        Device d = new Device(rope, bx + 0.5, by + 1.0, bz + 0.5, 0, rope.kind() == Kind.COIL ? 1 : air.age(), by - 1);
+        devices.add(d);
+        return d;
+    }
+
+    /** Somebody else pours an upward bucket at their feet. */
+    Device pours(Item bucket, double x, double y, double z) {
+        int tall = 0;
+        int by = (int) Math.floor(y + 0.3);
+        while (tall < COLUMN_TALL && passes((int) Math.floor(x), by + tall, (int) Math.floor(z))) {
+            tall++;
+        }
+        if (tall < 2) {
+            return null;
+        }
+        Device d = new Device(bucket, Math.floor(x) + 0.5, y, Math.floor(z) + 0.5, 0, air.age(), by + tall);
+        devices.add(d);
+        return d;
     }
 
     private boolean passes(int x, int y, int z) {

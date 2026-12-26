@@ -1,7 +1,7 @@
 # Other delvers
 
-Who else is down there, why meeting them is a risk, and what they come to think of you. From the workshop with Alex on 2026-12-24. Nothing here is
-built. How a fight with one goes is in [`fighting.md`](fighting.md); the dead ones, and the places they left, are in [`shelters.md`](shelters.md).
+Who else is down there, why meeting them is a risk, and what they come to think of you. From the workshop with Alex on 2026-12-24. Most of it is
+[built](#built); what isn't is marked as proposed. How a fight with one goes is in [`fighting.md`](fighting.md); the dead ones, and the places they left, are in [`shelters.md`](shelters.md).
 
 ## Decided
 
@@ -9,6 +9,58 @@ built. How a fight with one goes is in [`fighting.md`](fighting.md); the dead on
 - **Keeping out of other delvers' way** is an important skill deep down.
 - **Sometimes it is a gamble,** about even. They may as well be friendly, and trade with you, or simply give you supplies if they have enough.
 - **Reputation:** how you deal with other delvers and with people counts, where it makes sense. Chatting with townspeople doesn't, unless something is built for that one day.
+
+## Built
+
+Who stands where is settled per world (`delve/Roster`): four on The Edge, six in the forest, five in the Hanging Gardens, three in the Throat, two in each layer below it down to
+Oceania, and one each in the Drain and the Boiler. Nobody on The Edge is hostile; below it two of five are, some of them openly and some not.
+
+### What they are like
+
+| | How to tell | What they do |
+|---|---|---|
+| **Glad of company** | Lamp open, calls and waves | Asks you to put a blade away. Says what is nearby, dresses a wound once, swaps things, comes along if asked |
+| **Wary** | Lamp covered, but stands still in plain sight and speaks | Tells you to stop. Three seconds still with empty hands and they open the lamp and are as good as friends; come on regardless and they go |
+| **Hurt** | Calls for whoever has a light, and doesn't get up | A dressing or mending thread gets them on their feet, and they give you the best thing they don't fight with |
+| **After your bag** | Lamp covered, silent, always about eleven blocks behind | Comes up when you have had your back to them for a few seconds, and asks for the bag with a blade out |
+| **False** | Two lamps too many on their hooks. Ask whose they are | As friendly as a friend until you turn your back within six blocks. It can be heard when the blade comes off its hook |
+
+### What they carry
+
+By how far they have come (`delve/Kit`, rank 0 to 4), and all of it hangs on them to be seen, and to be had:
+
+- **The Edge and the forest:** a knife, an axe, a spear or a sword; sometimes rope, a Quickthorn or a Skipping Stone. Of those who have come further, one in three has a Backbone or a Crescent.
+- **From the Throat down:** nearly all fight with an artifact, and have one or two more. Nobody of that kind is without a way over an edge: augments that fly or hold on, an Endless Rope or an Umbrella.
+- **Rare:** a Thin Edge, about one in fourteen of the furthest. Nobody has The Last Word, and nobody burns a Slow Candle.
+- Whoever throws what they fight with has a second blade, and goes to fetch the first.
+
+### How they fight
+
+The same whoever it is against: you, a creature, another delver (`play/Foe` makes any of them somebody to fight; `play/Craft` is when they reach for what).
+
+- **Seen coming.** The arm goes back for four tenths of a second first, and they aim at where you were a moment ago: moving, rolling and a wall between all help.
+- **By distance.** A Crescent, Give and Take, Far Fist, Skipping Stone or Hound Knives from afar; Backbone and Small Moon from just outside your reach, where they try to stay; a Standing Cut left in the air between you.
+- **By what is around.** A Bottle of Breath for somebody with a drop behind them, unless there is one at their own back; Thick Air when something flies at them; the Ram Brow only where the ground goes on behind you.
+- **What has grown into them** works too: storm veins, the sting for whoever gets behind them, mantis arms when they have nothing else, small weather to vanish in, heartwood.
+- **Enough is enough.** Beaten, they put up their hands or run, with thorns or a Bone of Contention behind them. A decent one lets go of whoever runs; a robber comes after you, down cliffs too. An animal that has had enough may go.
+
+### Creatures
+
+What lives there hunts them as it hunts you. They stand up to what they can take on, more the further they have come, and run from the rest, shouting to you which it is. From what bites out of a hole or out of the water, and can't be got at, they get away, and keep off that place for a minute. A friend near you helps against
+what is after you, and against a robber.
+
+### Going along
+
+A friend, or somebody who seems one, can be asked along. They keep a few steps behind over whatever the way goes, hang their rope where there is no way and leave it for you, and fight beside you. At the
+end of the layer they turn round. If they can't follow they call, and wait.
+
+### What stays
+
+- **What was between you** is saved with the world: met, helped, wronged, traded, and what hangs on them and is in their bag. The dead lie where they fell for two days with what they had.
+- **What is said of you** (`Others.liked`, never shown). Better: helping somebody hurt (+2), a robber killed in front of somebody (+1.5), a first fair trade (+0.5). Worse: going for somebody without a reason (−4) or with one (−1), once
+  they have got away; killing somebody decent in front of others (−5). With a bad name the friendly turn wary, then go when they see you, and nobody steps in for you. With a good one they have heard of you.
+
+`/delver friend|wary|needy|robber|false [0-4]` puts one there (`too`: beside whoever was asked for before), `/delver list` says who is near and `/delver none` sends them off.
 
 ## Proposed: who they are
 
@@ -53,7 +105,8 @@ you can hand it over and walk away. They get hurt like you do, and most run or g
 
 ## Open
 
-- From which layer on the hostile ones are, and how many are down there at once.
 - Who keeps the nine shelters. They would be the first people to meet below, and the safest.
-- Whether one can be asked along, for a stretch or for good.
+- Whether somebody can be asked along for good, not only for a layer.
+- Fires to share, and whether anybody sleeps by one.
+- Leaving something on a shelter's shelf, and bringing helmets home, don't count for the name yet.
 - Whether a party of players shares one name, or each has their own.

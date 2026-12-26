@@ -1,0 +1,277 @@
+package com.example.abyss.life;
+
+import com.example.abyss.entity.Gifts;
+import com.example.abyss.entity.Player;
+import com.example.abyss.item.Bag;
+import com.example.abyss.item.Kind;
+import com.example.abyss.life.Soul.Mode;
+
+/**
+ * Somebody who isn't of the island's timetable at all: a delver met below. How they are hurt, fight, give up and die is the same as for everybody ({@link Folk}); where
+ * they go and what they want is up to a {@link Mind} of their own, whenever they aren't in the middle of any of that.
+ */
+public final class Stranger {
+
+    /** What decides for them. */
+    public interface Mind {
+        /** A tick in which nobody has them fighting, running or on the ground. */
+        void goes(float dt);
+
+        /** Somebody hurt them: a visitor, or null for whatever else. */
+        void struck(Visitor by, boolean dead);
+    }
+
+    /** How somebody looks: takes some milliseconds to make, on any thread. */
+    public static final class Made {
+        private final Look look;
+        private final Figure figure;
+
+        private Made(Look look) {
+            this.look = look;
+            figure = look.finish();
+        }
+    }
+
+    public static Made make(int dice, int rank) {
+        return new Made(Looks.delver(dice, rank));
+    }
+
+    /** The same, with things of their own on their hooks. */
+    public static Made make(int dice, int rank, java.util.function.Function<java.util.function.ToDoubleFunction<Kind>, java.util.List<com.example.abyss.item.Item>> hangs) {
+        Look l = Looks.delver(dice, rank);
+        java.util.List<com.example.abyss.item.Item> has = hangs.apply(k -> l.outfit.grown(k));
+        l.hooks.clear();
+        l.hooks.addAll(has);
+        return new Made(l);
+    }
+
+    private final Folk folk;
+    final Person p;
+
+    Stranger(Folk folk, String id, Made made, double x, double y, double z, double yaw, Mind mind) {
+        this.folk = folk;
+        p = new Person("delver", made.look, made.figure, made.figure.colours(), (t, out) -> { }, false);
+        p.id = id;
+        p.moves();
+        p.mind = mind;
+        p.lamp = false;
+        p.soul = new Soul();
+        p.soul.mode = Mode.WORK;
+        p.soul.until = Double.MAX_VALUE;
+        p.soul.put(x, y, z, yaw);
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        p.yaw = yaw;
+    }
+
+    public Person person() {
+        return p;
+    }
+
+    /** What has grown into them, and how far: 0 for not at all. */
+    public float grown(Kind k) {
+        return p.look.outfit == null ? 0 : p.look.outfit.grown(k);
+    }
+
+    public Bag bag() {
+        return folk.pockets(p);
+    }
+
+    /** What they have is what they had when somebody last saw them. */
+    public void bag(Bag b) {
+        p.pockets = b;
+    }
+
+    /** Whether they are saying something just now. */
+    public boolean speaks() {
+        return p.speaks > folk.age();
+    }
+
+    /** How fast somebody still gets on, of how fast they would. */
+    public double lame() {
+        return Folk.lame(p);
+    }
+
+    /** Whether their mind has them, and not a fight, a blow or the ground. */
+    public boolean free() {
+        return p.soul.mode == Mode.WORK && p.soul.floored <= 0 && p.soul.reels <= 0 && !p.soul.flung;
+    }
+
+    public boolean fights() {
+        return p.soul.mode == Mode.FIGHT;
+    }
+
+    /** Whether they run from somebody, or cower. */
+    public boolean flees() {
+        return p.soul.mode == Mode.FLEE || p.soul.mode == Mode.HIDE;
+    }
+
+    /** They go for somebody. */
+    public void fights(Visitor v, Kind with) {
+        p.soul.led = false;
+        p.soul.weapon = with;
+        folk.fights(p, v);
+    }
+
+    /** Whom they are at, or were last. */
+    public Visitor at() {
+        return p.soul.at;
+    }
+
+    /** How far off they stay while they fight: as far as what they have reaches. 0 for as near as an arm. */
+    public void keeps(double off) {
+        p.soul.keeps = off;
+    }
+
+    /** The arm goes, and whatever leaves it leaves it: it hits nobody by itself. False if it is still busy with something else. */
+    public boolean throwsArm(Kind with, boolean heavy) {
+        Soul s = p.soul;
+        if (s.stance.swing == null) {
+            s.stance.swing = new Swing();
+        }
+        if (!s.stance.swing.ready() || s.stance.swing.wards() || s.reels > 0 || s.floored > 0) {
+            return false;
+        }
+        s.stance.swing.with(Weapon.of(with), false);
+        s.stance.swing.strike(null, heavy);
+        s.landed = true;
+        s.strikes = Math.max(s.strikes, folk.t + 0.9);
+        return true;
+    }
+
+    /** Whether they have both feet under them and both hands for what they are at. */
+    public boolean able() {
+        return p.soul.floored <= 0 && p.soul.reels <= 0 && !p.soul.flung && !p.disarmed() && !p.lamed();
+    }
+
+    /** What they hold just now, without it being shown to anybody: in the middle of a fight. */
+    public void holds(Kind k) {
+        p.soul.weapon = k;
+    }
+
+    /** They get better by themselves, by so much of what they can take. */
+    public void mends(float by) {
+        if (!p.dead()) {
+            p.health = Math.min(p.tough(), p.health + by * p.tough());
+        }
+    }
+
+    /** Somebody comes upon them who was hurt before. */
+    public void hurt(float left) {
+        p.health = p.tough() * left;
+    }
+
+    /** They have lain here for a while. */
+    public void lies() {
+        Soul s = p.soul;
+        s.go(Mode.DEAD, folk.t, 1e9);
+        s.stance.fallen = 1;
+        s.stance.limp = true;
+        s.falls = folk.t - 9;
+        p.died = folk.age();
+    }
+
+    /** Their hands go up. */
+    public void yields(Visitor v) {
+        p.soul.led = false;
+        folk.givesUp(p, v);
+    }
+
+    public void runs(Visitor v) {
+        p.soul.led = false;
+        folk.runs(p, v);
+    }
+
+    /** That is enough: they are their own again. */
+    public void stops() {
+        if (p.soul.mode != Mode.DEAD && p.soul.mode != Mode.OUT) {
+            folk.free(p);
+        }
+    }
+
+    /** What they have in their hand, held so that everybody sees it; null for nothing. */
+    public void draws(Kind k) {
+        p.soul.weapon = k;
+        p.drawn = k != null;
+    }
+
+    /** Whether their lamp is open. */
+    public void lamp(boolean open) {
+        p.lamp = open;
+    }
+
+    public void says(String what) {
+        folk.calls(p, what);
+        folk.speaks(p, Math.min(5, 1 + what.length() * 0.05f));
+    }
+
+    public boolean sees(Visitor v) {
+        return folk.sees(p, v);
+    }
+
+    /** Turns to somewhere, as fast as somebody does who isn't in a hurry. */
+    public void faces(double x, double z, float dt) {
+        p.soul.turn(Math.atan2(z - p.soul.z, x - p.soul.x), dt * 5);
+    }
+
+    /** They stand there and do something with their hands, or nothing. */
+    public enum Pose {STANDS, WAVES, TALKS, CROUCHES, LOOKS_OUT, THREATENS}
+
+    public void stands(Pose how) {
+        Stance s = p.soul.stance;
+        s.doing = switch (how) {
+            case WAVES -> Actor.Doing.WAVE;
+            case TALKS -> Actor.Doing.TALK;
+            case LOOKS_OUT -> Actor.Doing.LOOK_OUT;
+            case THREATENS -> Actor.Doing.HOLDS_UP;
+            default -> null;
+        };
+        s.low = how == Pose.CROUCHES ? Math.min(1, s.low + 0.06f) : Math.max(0, s.low - 0.06f);
+    }
+
+    /** A step along the ground with their face to where it was, away from somewhere or to one side. False if there is no ground. */
+    public boolean steps(double ux, double uz, double speed, float dt) {
+        double x = p.soul.x + ux * speed * dt;
+        double z = p.soul.z + uz * speed * dt;
+        double y = folk.foot(x, p.soul.y, z);
+        if (Double.isNaN(y) || Double.isNaN(folk.foot(x + ux * 0.5, y, z + uz * 0.5))) {
+            return false;
+        }
+        p.soul.x = x;
+        p.soul.z = z;
+        p.soul.y += Math.clamp(y - p.soul.y, -dt * 9, dt * 7);
+        return true;
+    }
+
+    /** Their body went a tick by itself, as a player's does: they are where it is, and hold themselves as it does. */
+    public void led(Player b) {
+        Soul s = p.soul;
+        s.led = true;
+        s.x = b.x;
+        s.y = b.y;
+        s.z = b.z;
+        s.turn(Math.toRadians(b.facing(1)), 0.2);
+        Gifts g = b.gifts;
+        s.stance.way = switch (g.way) {
+            case CLIMB -> Stance.Way.CLIMB;
+            case CLING -> g.wallX == 0 && g.wallZ == 0 ? Stance.Way.HANG : Stance.Way.CLING;
+            case GLIDE -> Stance.Way.GLIDE;
+            case HANG, HELD, SWING -> Stance.Way.HANG;
+            case FLOAT, STREAM -> Stance.Way.FLY;
+            case FOOT -> b.submerged > 0.45f ? Stance.Way.SWIM : b.onGround || Math.abs(b.vy) < 3 ? Stance.Way.FOOT : Stance.Way.AIR;
+        };
+        s.stance.depth = (float) (b.submerged * Player.HEIGHT);
+    }
+
+    /** Their body is their own again, on the ground. */
+    public void lands() {
+        p.soul.led = false;
+        p.soul.high = Double.NaN;
+    }
+
+    /** Whether they have given up to somebody once, whatever came after. */
+    public boolean beaten() {
+        return p.tired(folk.age());
+    }
+}

@@ -236,7 +236,16 @@ public final class Life {
         stage.clear();
         models.clear();
         lanterns = 0;
-        if (!ready() || camera.y < DEEPEST) {
+        if (!ready()) {
+            return;
+        }
+        if (folk != null && !folk.strangers.isEmpty()) {
+            now = age;
+            for (Person p : folk.strangers) {
+                astray(p, world, camera, alpha, dt, px, py, pz);
+            }
+        }
+        if (camera.y < DEEPEST) {
             return;
         }
         // Their days are longer than the clock's hour.
@@ -545,13 +554,16 @@ public final class Life {
         }
         s.stance.yaw = (float) (s.wasYaw + Math.IEEEremainder(s.yaw - s.wasYaw, 2 * Math.PI) * alpha);
         Item hand = s.mode == Soul.Mode.DEAD || s.mode == Soul.Mode.OUT || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
-                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.SPAR || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH) && (s.weapon != null || s.stance.draws >= 0) ? new Item(s.stance.draws >= 0 ? Kind.BOW : s.weapon)
+                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.SPAR || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH || p.drawn) && (s.weapon != null || s.stance.draws >= 0) ? new Item(s.stance.draws >= 0 ? Kind.BOW : s.weapon)
                 : s.carried == null ? null : new Item(Things.kind(s.carried));
-        boolean lit = s.mode != Soul.Mode.DEAD && lit(p, Doing.STAND, wy);
+        boolean lit = s.mode != Soul.Mode.DEAD && (p.mind == null ? lit(p, Doing.STAND, wy) : p.lamp);
         if (lit) {
             carry(p, wx, wy, wz, s.yaw);
         }
         List<Item> hooks = lit ? p.lit() : p.hooks;
+        if (!lit && p.mind != null) {
+            hooks = hooks.stream().filter(i -> i.kind() != Kind.LAMP).toList(); // under their coat, or it would show
+        }
         if (hand != null && s.weapon == hand.kind() && !hooks.isEmpty()) {
             hooks = hooks.stream().filter(i -> i.kind() != s.weapon).toList(); // it is in their hand now
         }

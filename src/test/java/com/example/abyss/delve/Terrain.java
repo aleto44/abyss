@@ -12,25 +12,25 @@ import java.util.Set;
 import java.util.stream.IntStream;
 
 /** The real world of a seed round a place, for somebody to walk about in. */
-final class Terrain {
+public final class Terrain {
 
-    final World world = new World();
+    public final World world = new World();
     final long seed;
     private final ThreadLocal<ProceduralGenerator> generators;
     private final Set<Long> there = new HashSet<>();
 
-    Terrain(long seed) {
+    public Terrain(long seed) {
         this.seed = seed;
         generators = ThreadLocal.withInitial(() -> new ProceduralGenerator(seed));
         generators.get();
     }
 
-    ProceduralGenerator generator() {
+    public ProceduralGenerator generator() {
         return generators.get();
     }
 
     /** Loads so many chunks round a place, and up and down. */
-    void round(double x, double y, double z, int out, int up, int down) {
+    public void round(double x, double y, double z, int out, int up, int down) {
         int cx = Math.floorDiv((int) Math.floor(x), Chunk.SIZE);
         int cy = Math.floorDiv((int) Math.floor(y), Chunk.SIZE);
         int cz = Math.floorDiv((int) Math.floor(z), Chunk.SIZE);

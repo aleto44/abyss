@@ -665,6 +665,14 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   body of a `Look`, then each augment as far as it has grown in, 16 steps, then what is worn over all that (`Clothes`), which leaves out what would stick through it. A body is made anew on a thread of its own when a step
   is passed or something is put on. The player in third person, their own arms, other delvers and people off their day all go through `Puppet`.
 
+### Other delvers (`delve/`, `life/Stranger`, `play/Others`)
+
+- **Who there is** (`delve/Roster`, `Who`): settled per seed and layer, with rank, temper and looks. `play/Others` brings those near the player and lets them go again, and keeps what was between them (`Past`), saved in the section `others`.
+- **What they want** (`play/Other`): a small set of states, shared by the five tempers in `Who.Temper`. It decides; `life/Stranger` is what it may do with the body: walk, wave, speak, hold something up, fight.
+  A fight goes through `Folk` and `Wits` like everybody's. The town takes no notice of what is done to a stranger.
+- **How they get about** (`delve/Legs`, `Wayfinder`, `Feet`): a body with the player's own physics follows a way that is looked for on one quiet thread, `delvers`. With `patient` set, as in tests and films, the game waits for the way instead.
+- **What they do** (`play/Other`, their mind; `play/Craft`, artifacts and augments in a fight; `delve/Kit`, what they carry): the town's `Folk` moves them in a fight as it does a guard, against any `Visitor`. `play/Foe` makes a creature or another delver one, and `play/Hunted` makes a delver a `Quarry` that creatures hunt.
+
 ### What artifacts do (`art/`, `play/Arts`)
 
 How to add one: [`adding.md`](adding.md). What each does: [`artifacts.md`](../game/artifacts.md). Which button does what: [`controls.md`](../game/controls.md), from the one table in `item/Uses`.

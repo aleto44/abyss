@@ -59,6 +59,11 @@ public final class Person {
 
     /** What they do by themselves; null for whoever has never been disturbed. */
     Soul soul;
+    /** What decides for them, if they aren't of the island ({@link Stranger}); null for everybody else. */
+    Stranger.Mind mind;
+    /** Whether a stranger's lamp is open, and whether they show what they have in their hand. */
+    boolean lamp;
+    boolean drawn;
     /** What their day says they have in their hands and they haven't: there was none to be had. */
     Held lacks;
     /** They work with nothing under their tools. */
@@ -295,6 +300,11 @@ public final class Person {
     /** How far a delver has come, from 0; -1 for whoever is none. */
     public int delver() {
         return look.rank;
+    }
+
+    /** How well a delver met below fights, from 0 to 4; -1 for whoever is of the town, whatever they are there. */
+    int skill() {
+        return mind == null ? -1 : look.rank;
     }
 
     /** What is in their hands, or null. */

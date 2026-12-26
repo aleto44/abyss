@@ -195,7 +195,7 @@ final class Wits {
     /** Gets to where somebody has a drop behind them, and pushes; or pushes because nothing else gets through. */
     private boolean pushes(Person p, Soul s, Visitor v, double d, double b, float dt) {
         double t = folk.t;
-        if (t < s.shoves || p.wound(Injuries.Part.LEFT_ARM) > 1 || p.wound(Injuries.Part.RIGHT_ARM) > 1) {
+        if (v.beast() || t < s.shoves || p.wound(Injuries.Part.LEFT_ARM) > 1 || p.wound(Injuries.Part.RIGHT_ARM) > 1) {
             return false;
         }
         boolean ready = s.stance.swing.ready() && !s.stance.swing.wards();
@@ -359,7 +359,7 @@ final class Wits {
             return;
         }
         int kind = s.practice ? 7 : own(p) & 7;
-        boolean merciless = !s.practice && folk.standing(v).slain() > 0;
+        boolean merciless = !s.practice && (v.beast() || folk.standing(v).slain() > 0);
         if (!useless && kind == 0) {
             return; // to the end
         }
@@ -386,7 +386,9 @@ final class Wits {
             return;
         }
         s.cries = t + 7;
-        folk.say(p, Words.help(p.guard() >= 0, folk.dice(p)));
+        if (p.mind == null) { // nobody would come, down there
+            folk.say(p, Words.help(p.guard() >= 0, folk.dice(p)));
+        }
         for (Person q : folk.near()) {
             if (q != p && q.guard() >= 0 && !q.dead() && !q.asleep() && hears(q, s.x, s.y, s.z)) {
                 folk.told(p, v);

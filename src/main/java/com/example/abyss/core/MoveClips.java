@@ -115,6 +115,9 @@ final class MoveClips {
      * they do it with.
      */
     static void prepare(Clip clip, World world, Play play) {
+        if (DelverClips.ours(clip)) {
+            return; // as the place is
+        }
         if (clip.name().startsWith("iron-") || clip.name().startsWith("quilt-")) {
             play.own.clothe(new Item(clip.name().startsWith("iron-") ? Kind.PLATES : Kind.QUILT));
             if (clip.name().endsWith("-water")) {

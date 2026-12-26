@@ -85,7 +85,7 @@ final class WildClips {
     }
 
     /** Stands the player where the way before them is levellest, looking along it. */
-    private static void begins(Player player, World world, int from, int to) {
+    static void begins(Player player, World world, int from, int to) {
         double best = 1e9;
         double[] at = {player.x, player.y, player.z, 0};
         for (int dx = -24; dx <= 24; dx += 3) {

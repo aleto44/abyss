@@ -72,6 +72,8 @@ final class Soul {
     /** When they set out, if somebody called them from afar. */
     double sets;
     double strikes;
+    /** How far off they would rather stay for what they fight with, in blocks; 0 for as near as an arm reaches. */
+    double keeps;
     boolean landed = true;
     /** Ticks they stand as they stood when something hit them. */
     int holds;
@@ -130,6 +132,8 @@ final class Soul {
     double falls;
     /** Whether all of this is only practice: nobody holds it against anybody. */
     boolean practice;
+    /** Whether a body of their own takes them along, up walls and over gaps too, and not the ground here. */
+    boolean led;
 
     void keep() {
         wasX = x;

@@ -974,6 +974,9 @@ public final class Town implements Visitor {
         if (own == null) {
             own = play.opening.greets(p);
         }
+        if (own == null) {
+            own = play.others.greets(p);
+        }
         says(own != null ? own : folk.greets(p, this, turn++));
         menu();
     }
@@ -997,7 +1000,7 @@ public final class Town implements Visitor {
             t.choices.add(new Choice("Go and play.", this::leave));
             return;
         }
-        if (dealers.menu(t) || play.opening.menu(t)) {
+        if (dealers.menu(t) || play.opening.menu(t) || play.others.menu(t)) {
             return;
         }
         if (Shop.trades(p)) {

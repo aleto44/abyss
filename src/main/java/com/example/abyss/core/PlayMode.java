@@ -471,6 +471,7 @@ final class PlayMode {
         if (play.pit() != null) {
             all.put("pit", bytes(play::writePit));
         }
+        all.put("others", bytes(play.others::write));
         all.put("fallen", bytes(play::writeFallen));
         all.put("body", bytes(play::writeBody));
         all.put("bases", bytes(play::writeWorks));
@@ -510,6 +511,9 @@ final class PlayMode {
             }
             if (saved.containsKey("pit") && play.pit() != null) { // one from before anything lived there has none
                 play.readPit(new DataInputStream(new ByteArrayInputStream(saved.get("pit"))));
+            }
+            if (saved.containsKey("others")) { // one from before there were other delvers has none
+                play.others.read(new DataInputStream(new ByteArrayInputStream(saved.get("others"))));
             }
             if (saved.containsKey("fallen")) {
                 play.readFallen(new DataInputStream(new ByteArrayInputStream(saved.get("fallen"))));

@@ -70,7 +70,7 @@ record Means(double drop, boolean leaps, boolean runs, float grip, float roots, 
 
     /** Whether falling is no danger to them. */
     boolean floats() {
-        return sacs >= FLOATS;
+        return drop > 100;
     }
 
     /** What a body's fall is to a leg: under this nothing happens to it, in blocks. */

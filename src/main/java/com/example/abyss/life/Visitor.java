@@ -28,6 +28,11 @@ public interface Visitor {
     /** How strong they look: 0 for anybody, over 100 for what no guard would stand up to. By what has grown into them and what they carry. */
     float might();
 
+    /** Whether it is no person at all, but something that lives below: nobody gives up to that, or pushes it over. */
+    default boolean beast() {
+        return false;
+    }
+
     /** Whether they can't be seen, or not heard. */
     boolean hidden();
 
