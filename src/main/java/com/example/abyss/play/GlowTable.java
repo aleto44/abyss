@@ -28,8 +28,6 @@ final class GlowTable {
     private static final float UNIT = 1.8f / 58, CUBE = 1 / 48f / UNIT;
     private static final int WOOD = 0x6a4a2c, DARK = 0x4c3420, CLOTH = 0x7a2f2b, BONE = 0xd8cdb2, WORN = 0xb09f7c, PALE = 0xb08a58, GRAIN = 0x8f6c40;
     private static final Figure CHIP = chip(), HAND = hand();
-    /** How high the chip lies, and how tall it is, in blocks. */
-    private static final float LIES = 5.2f * UNIT, TALL = 4.5f * UNIT;
 
     private final Marks marks = new Marks();
     private final Affine[] one = {new Affine()};
@@ -80,7 +78,7 @@ final class GlowTable {
             float z = (float) (m[1] - Math.cos(yaw) * aside - camera.z);
             one[0].stand(x, y, z, i * 2.3f + 0.4f, UNIT);
             stage.add(CHIP, CHIP.colours(), 0, one, open, x, y + 0.15f, z, 0.35f);
-            marks.alone(stage, SHOWN[i], time, 31 + i * 13, x, y + LIES, z, TALL, open);
+            marks.alone(stage, SHOWN[i], time, 31 + i * 13, CHIP, one[0], open);
             if (SHOWN[i] == null) {
                 float hx = (float) (x + Math.sin(yaw) * 0.45 - Math.cos(yaw) * 0.08);
                 float hz = (float) (z - Math.cos(yaw) * 0.45 - Math.sin(yaw) * 0.08);

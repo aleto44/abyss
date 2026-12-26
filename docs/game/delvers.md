@@ -38,7 +38,7 @@ What they live through while nobody is near is played in numbers (`delve/Careers
 
 - **Everybody on your layer is somewhere,** all the time, and goes about there, on ground that is really there (`delve/Round`): from place to place at a walk, with a rest at either end. Three of four go along edges that look out over the
   abyss, one in four keeps to the woods and caves.
-- **Their lamp is what gives them away.** At night a patch of light goes along the rock on the other side. It lights up what is round it from up to 900 blocks off, and is a point of light up to 2400, right across. From 600 blocks on there is a figure too, a few pixels high.
+- **Their lamp is what gives them away.** At night a patch of light goes along the rock on the other side. What is seen is the glow on the trees and ground round it, from up to 2400 blocks off, right across. Most sit by a fire then, in some hollow; robbers and one in three of the rest are still on their way, so a light that moves may be either. It comes out as it gets dark: by day a lamp is lost in the light from 160 blocks on. From 600 blocks on there is a figure too, a few pixels high.
 - **A light says that there is somebody, and not who.** Far from anybody even robbers and the wary have their lamps open. When they notice you they shut it: the light on the ledge goes out. Whoever is glad of company leaves it on.
 - **You find them where you saw the light.** Within 95 blocks they are there in full, in the same place. Nobody comes out of nothing or is gone within 300 blocks of you: they stay about until you are further off.
 

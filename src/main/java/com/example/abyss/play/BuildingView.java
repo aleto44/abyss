@@ -102,8 +102,8 @@ final class BuildingView {
         }
     }
 
-    /** What the wheel is at, what it takes, and what there is of it. */
-    void text(SpriteBatch batch, BitmapFont font, int width, int height) {
+    /** What the wheel is at, what it takes, and what there is of it; {@code k} is how many times as big as letters of 15 pixels it is written. */
+    void text(SpriteBatch batch, BitmapFont font, float k, int width, int height) {
         Building b = play.building;
         Work.Sort s = b.sort();
         StringBuilder what = new StringBuilder(Building.label(b.nr));
@@ -120,22 +120,22 @@ final class BuildingView {
         if (b.tints()) {
             what.append("   ").append(Furnish.COLOURS[b.colour]);
         }
-        middle(batch, font, what.toString(), width, 72, 1, 1, 1, 1);
+        middle(batch, font, what.toString(), width, 72 * k, 1, 1, 1, 1);
         Pouch p = b.pouch();
         StringBuilder has = new StringBuilder("In your pouch:");
         for (Stuff t : Stuff.values()) {
             has.append("   ").append(t.label).append(' ').append(p.of(t));
         }
-        middle(batch, font, has.toString(), width, 48, 1, 0.92f, 0.75f, 0.85f);
+        middle(batch, font, has.toString(), width, 48 * k, 1, 0.92f, 0.75f, 0.85f);
         String right = s == null ? "right click: make one" : s == Work.Sort.BEAM || s.climbs() ? b.from == null ? "right click: from here" : "right click: to here   left click: let go" :
                 s.opens() ? b.from == null ? "right click: a corner of it" : "right click: the other corner   left click: let go" : "right click: build it";
-        middle(batch, font, "wheel: " + before(b) + " / " + after(b) + "   " + Keys.current().hint(right + (b.from == null && s != null ? "   left click: take down" : "") + (b.tints() ? "   R: another colour" : "") + "   Q: put the pouch away"), width, 26, 1, 1, 1, 0.6f);
+        middle(batch, font, "wheel: " + before(b) + " / " + after(b) + "   " + Keys.current().hint(right + (b.from == null && s != null ? "   left click: take down" : "") + (b.tints() ? "   R: another colour" : "") + "   Q: put the pouch away"), width, 26 * k, 1, 1, 1, 0.6f);
         if (!b.not.isEmpty()) {
-            middle(batch, font, b.not, width, height / 2f - 24, 1, 0.84f, 0.5f, 1);
+            middle(batch, font, b.not, width, height / 2f - 24 * k, 1, 0.84f, 0.5f, 1);
         } else if (b.seen != null && b.from == null && b.ghost == null) {
-            middle(batch, font, b.seen.name(), width, height / 2f - 24, 1, 1, 1, 1);
+            middle(batch, font, b.seen.name(), width, height / 2f - 24 * k, 1, 1, 1, 1);
             if (!b.falls.isEmpty()) {
-                middle(batch, font, b.falls.size() == 1 ? "Something hangs from it, and would fall." : b.falls.size() + " things hang from it, and would fall.", width, height / 2f - 44, 1, 0.6f, 0.45f, 1);
+                middle(batch, font, b.falls.size() == 1 ? "Something hangs from it, and would fall." : b.falls.size() + " things hang from it, and would fall.", width, height / 2f - 44 * k, 1, 0.6f, 0.45f, 1);
             }
         }
     }
@@ -150,8 +150,13 @@ final class BuildingView {
 
     private void middle(SpriteBatch batch, BitmapFont font, String text, int width, float y, float r, float g, float b, float a) {
         layout.setText(font, text);
+        if (layout.width > width - 20) { // too long for the screen
+            font.getData().setScale((width - 20) / layout.width);
+            layout.setText(font, text);
+        }
         font.setColor(r, g, b, a);
         font.draw(batch, text, (width - layout.width) / 2, y);
+        font.getData().setScale(1);
         font.setColor(1, 1, 1, 1);
     }
 }

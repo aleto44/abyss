@@ -39,7 +39,7 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | Changed | Run (`./gradlew test` with) |
 |---|---|
 | what is kept in files between starts (`Kept`, `CodePrint`, `KeptWalks`), or a new field in what a town is made of | `--tests '*Kept*Test' --tests '*CodePrintTest'` (~1 min) |
-| `settings` | `--tests '*SettingsTest' --tests '*WorldBookTest' --tests '*LibraryTest'`, and `shelfViews -Ponly=settings,settings-keys` for how the book looks |
+| `settings` | `--tests '*SettingsTest' --tests '*WorldBookTest' --tests '*LibraryTest'`, and `shelfViews -Ponly=settings,settings-ui,settings-keys` for how the book looks |
 | `console`, `core` | `--tests '*.console.*'`, and `--tests '*.play.*'` for what a player does with their hands |
 | worlds and what is saved (`Worlds`, `Start`, `WorldSaver`, `PlayMode`) | `--tests '*WorldsTest' --tests '*WorldSaverTest' --tests '*PlayModeTest' --tests '*BelowSavedTest'` (~5 s), and `worldsRun` |
 | the first minutes, dying for good (`Opening`, `Fitter`, `Fate`) | `--tests '*FateTest' --tests '*OpeningTest'` (~20 s), and `openingRun` with the ways it touches |
@@ -72,8 +72,8 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 | `world/edit`, `world/power` | `--tests '*.edit.*' --tests '*.power.*'` |
 | `world` itself, `world/chunk`, `world/mesh`, `world/lod` | `--tests '*.chunk.*' --tests '*.mesh.*' --tests '*FineBlocksTest' --tests '*DistantNetsTest'` |
 | one layer in `world/gen` | that layer's package, such as `--tests '*.gen.roots.*'`; `--tests '*.gen.*Test'` for all layers |
-| the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
-| the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*WayTest' --tests '*LifeTest'` |
+| the pit's wall, ledges or caves, streams on them | `--tests '*FloatingRockTest' --tests '*LedgeTreesTest' --tests '*IslandTest' --tests '*IslandWaterTest' --tests '*GardensTest'` (~40 s) |
+| the town's buildings, plan or ropeway | `--tests '*BuildingsTest' --tests '*TownPlanTest' --tests '*TownTest' --tests '*TownTreesTest' --tests '*WayTest' --tests '*LifeTest'` |
 | shelters and abandoned places (`gen/places`), or the shapes of the layers they stand on | `--tests '*.places.*'` (~2.5 min), `--tests '*FloatingRockTest'` if a hollow is cut another way (`Hollow`, ~35 s), and `--tests '*RuinsTest' --tests '*DoorwaysTest' --tests '*LeavingsTest' --tests '*Below*Test'` (~1 min) for opening them, what is in them, what moves and what is saved |
 | what the world shows from afar, or something added to it | `--tests '*DistantTerrainTest' --tests '*DistantSeamsTest'` (~55 s) |
 

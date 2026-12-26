@@ -739,14 +739,7 @@ final class Look {
                 }
                 q.put(box(-9.8f, 46.6f, 5, -5.8f, 50.4f, 6.4f), ROPE);
             }
-            case COIL -> {
-                // Over the shoulder and across the chest.
-                q.put(new Form((x, y, z) -> {
-                    float a = (x * 0.8f + (y - 37) * 0.6f);
-                    float b = (-x * 0.6f + (y - 37) * 0.8f);
-                    return (float) Math.hypot(Math.hypot(a / 0.92f, b * 0.78f) - 10, (Math.abs(z) - 5) * 0.8f) - 1.7f;
-                }, -14, 22, -8, 14, 52, 8), (x, y, z) -> Math.floorMod((int) Math.floor(x + y * 1.3f), 3) == 0 ? LEATHER2 : ROPE);
-            }
+            case COIL -> RopeCoil.sling(q, 0);
             case SICKLE -> {
                 q.put(rod(-hx, 24.2f, 1, -hx, 24.2f, 6, 0.8f), WOOD);
                 for (int k = 0; k < 7; k++) {

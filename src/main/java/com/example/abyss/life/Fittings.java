@@ -165,13 +165,16 @@ public final class Fittings {
         return f;
     }
 
-    /** What is seen of a flame from afar; from near by there is the flame itself. */
-    static void spark(Stage stage, float x, float y, float z, float strong) {
+    /** Up to where a flame that is carried shows itself, in blocks. */
+    private static final float ITSELF = 160;
+
+    /** What is seen of a flame from afar; from near by there is the flame itself. One that is {@code carried} is never drawn larger than it is, and is soon gone. */
+    static void spark(Stage stage, float x, float y, float z, float strong, boolean carried) {
         float away = (float) Math.sqrt(x * x + y * y + z * z);
-        if (away < 45) {
+        if (away < 45 || carried && away > ITSELF) {
             return;
         }
-        float wide = Math.min(1, (away - 45) / 30) * Math.max(0.4f, away * 0.0034f) * Math.min(2.6f, 0.75f + 0.3f * strong);
+        float wide = Math.min(1, (away - 45) / 30) * (carried ? 0.4f * Math.clamp((ITSELF - away) / 60, 0f, 1f) : Math.max(0.4f, away * 0.0034f)) * Math.min(2.6f, 0.75f + 0.3f * strong);
         ONE[0].stand(x, y, z, 0, wide);
         Figure f = sparkOf();
         stage.add(f, f.colours(), 0, ONE, 0, x, y, z, wide); // coarser, there would be nothing left of it

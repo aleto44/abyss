@@ -21,7 +21,7 @@ final class DelverClips {
 
     static final List<String> NAMES = List.of("delver-friend", "delver-robber", "delver-robber-front", "delver-false", "delver-wary", "delver-needy", "delver-beast", "delver-two",
             "delver-rope", "delver-arts-crescent", "delver-arts-line", "delver-arts-whip", "delver-arts-moon", "delver-arts-knives", "delver-arts-wind", "delver-arts-downstroke", "delver-arts-edge",
-            "delver-hides", "delver-strikes", "delver-lured", "delver-hush", "delver-away-legs", "delver-away-springs", "delver-away-silk", "delver-quick", "delver-dead", "delver-news", "delver-afar", "delver-afar-over");
+            "delver-hides", "delver-strikes", "delver-lured", "delver-hush", "delver-away-legs", "delver-away-springs", "delver-away-silk", "delver-quick", "delver-dead", "delver-news", "delver-afar", "delver-afar-over", "delver-afar-day", "delver-afar-day-over");
 
     /** The frame at which they minded the blade; 0 until then. */
     private static int since;
@@ -64,7 +64,7 @@ final class DelverClips {
             }).max(java.util.Comparator.comparingDouble(com.example.abyss.delve.Round::length)).orElseThrow().at(0, s);
             double far = Math.hypot(s[0], s[2]);
             double off = name.endsWith("-over") ? 1100 : 500;
-            return Optional.of(Clip.at(name, List.of(Step.stand(off > 500 ? 20 : 34)), (float) (s[0] - s[0] / far * off), (float) s[1] + 30, (float) (s[2] - s[2] / far * off),
+            return Optional.of(Clip.at(name, List.of(Step.stand(name.contains("-day") ? 10 : off > 500 ? 20 : 34)), (float) (s[0] - s[0] / far * off), (float) s[1] + 30, (float) (s[2] - s[2] / far * off),
                     (float) Math.toDegrees(Math.atan2(s[2], s[0])), -7));
         }
         if (name.equals("delver-news")) {

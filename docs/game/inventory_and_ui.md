@@ -11,6 +11,7 @@ the earlier ones about weight. Drawn, with a bag to try, under "The bag" in [`mo
 - **UI is earned.** On-screen elements appear only when the player carries the item that
   provides them, which ties UI to exploration and knowledge.
 - **Perspective**: the player model must be visible (third person, or mirrors and reflections).
+- **Readable from a chair.** What is written goes by the height of the window, not by a number of pixels, and can be made bigger or smaller in the settings.
 - Optional accessibility settings (colour-blind modes, scaling) stay out of the way.
 
 ## The shelf of worlds
@@ -24,10 +25,10 @@ them. The settings are a book too.
 - **New World** asks what the world is called and which abyss it is. A number is that seed, a word stands for one, and nothing at all leaves it to chance. It asks how many of you will go down: *just me*, *a few* (two to four) or *a bunch* (five to eight), which says how much there is to find
   ([`artifacts.md`](artifacts.md#built)) and can't be changed later. Then it asks what death takes ([`modes_and_death.md`](modes_and_death.md#the-modes)); the first answer to both is already ringed.
   Nothing has to be written: *Go down* works at once.
-- **The settings** are a plain book in canvas with iron bands, at the bottom of the first pile. Two tabs stand out over its right page. *Graphics* is what you hear (three volumes, silence), how fast the mouse turns you, and what you see (how far there is full detail, field of view, full screen, vsync, smooth edges, shadows, glow, plants).
+- **The settings** are a plain book in canvas with iron bands, at the bottom of the first pile. Three tabs stand out over its right page. *Graphics* is what you hear (three volumes, silence), how fast the mouse turns you, and what you see (how far there is full detail, field of view, full screen, vsync, smooth edges, shadows, glow, plants). *UI* is how big things are on the screen: *UI size* for the bag, what is laid out beside it and what is written at the foot of the screen, *Conversation text size* for talking and for what people call out over their heads; under each is a line written about as big as it will be.
   *Key Bindings* (or the wheel, or the arrows) is what every key does: click one and press another key or a button of the mouse. If that was for something else, the two change places, and it says so. *Restore Defaults* brings the usual keys back.
   **Rolling** says *Space twice*: the key one jumps with, pressed twice, whichever that is. Give it a key of its own and one press of that rolls, and jumping twice no longer does; press the jumping key for it and it is twice again.
-- **In a world, Esc opens that world's own book**, bound as it is on the shelf, held in both hands. It isn't the journal. Its tabs are *The story* on the left, and on the right, always, *Graphics* and *Key Bindings*: the same pages as in the settings on the shelf.
+- **In a world, Esc opens that world's own book**, bound as it is on the shelf, held in both hands. It isn't the journal. Its tabs are *The story* on the left, and on the right, always, *Graphics*, *UI* and *Key Bindings*: the same pages as in the settings on the shelf.
   *Put the story back on the shelf* leaves, saved. *Keep playing*, Esc or a click past the book closes it. The world goes on while it is open, and one can walk with it.
   Whoever is dead can open it too: then there are no hands, and all behind it is black.
   **Pause the world** has everything stand still, silently. All of the screen goes a little grey but for *Unpause*, and nothing else can be clicked or pressed, Esc neither, until that is. It is for playing alone; when others can be in the same world, it has to go.

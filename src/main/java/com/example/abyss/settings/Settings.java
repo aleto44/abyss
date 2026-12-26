@@ -30,7 +30,9 @@ public final class Settings {
         /** How much one sees at once, up and down, in degrees, through one's own eyes; from behind it changes by as much. */
         WIDE(55, 100, 75, 1),
         /** How far the view turns with the mouse: this many times as far as usual. */
-        MOUSE(0.2f, 3, 1, 20);
+        MOUSE(0.2f, 3, 1, 20),
+        /** How big what is laid out and written on the screen is, and how big what people say; this many times as big as usual. */
+        SIZE(0.6f, 1.5f, 1, 20), TALK(0.6f, 2, 1, 20);
 
         public final float least;
         public final float most;

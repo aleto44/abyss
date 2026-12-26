@@ -46,8 +46,10 @@ class WorldBookTest {
     @Test
     void itsTabsLeadToTheSettingsAndBack() {
         assertNull(leaf(), "it opens at the story");
-        click("leaf:1");
-        assertEquals(1, leaf().nr());
+        click("leaf:2");
+        assertEquals(ShelfPainter.Leaf.KEYS, leaf().nr());
+        book.wheel(-1);
+        assertEquals(ShelfPainter.Leaf.UI, leaf().nr(), "the wheel goes through them one by one");
         click("leaf:0");
         assertEquals(0, leaf().nr());
         click("story");
@@ -63,7 +65,7 @@ class WorldBookTest {
     @Test
     void whileTheWorldIsPausedOnlyUnpauseDoesAnything() {
         click("pause");
-        for (String s : new String[]{"back", "leave", "story", "leaf:0", "leaf:1", null}) {
+        for (String s : new String[]{"back", "leave", "story", "leaf:0", "leaf:1", "leaf:2", null}) {
             click(s);
         }
         book.key(Input.Keys.ESCAPE);

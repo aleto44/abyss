@@ -120,6 +120,7 @@ Drawn under "Before you know what it is" in [`mockups/artifacts.html`](mockups/a
 - **Blue moves differently too:** its voxels sink back into the artifact, where rarity's voxels
   drift up and away. Colour alone would fail colour-blind players, and the tutorial has one more
   thing to point at.
+- **It comes off the whole thing.** The voxels leave its surface, whatever its shape, and a big artifact has more of them than a small one (`life/Marks`).
 - **A blue artifact shows no rarity** until it is known.
 - **Colours** use the lore's rarities: common white, rare green, unique purple, legendary gold
   and brighter. No rarity uses blue or anything near it.

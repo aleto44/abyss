@@ -102,7 +102,7 @@ In the Boiler and under it, what has grown into you stirs now and then, and Feel
 
 ## Delvers' fires
 
-- **A lamp means a house. Firelight in the open means that somebody is there tonight.** From half past eight in the evening until half past five, other delvers who have nothing else on their mind light one where they are and sit by it. Robbers don't.
+- **A lamp means a house. Firelight in the open means that somebody is there tonight.** From half past eight in the evening until half past five, other delvers who have nothing else on their mind light one where they are and sit by it. Robbers don't, and one in three of the others walks on through the night with their lamp.
 - **Sit with them,** get warm and dry, swap things, and sleep while they keep watch ("Would you keep watch while I sleep?"). That passes the night and heals nothing.
 - **Sleeping by a stranger is the gamble.** A false one waits until you are asleep, takes the better half of your bag, and is not far off yet when you wake in the dark. The signs are there before, as ever ([`delvers.md`](delvers.md#what-they-are-like)): too many lamps, too glad to see you.
 - **Your own light** may draw company: stay about a lamp or torch you have set down at night, and on six nights in ten somebody comes to see who it is.

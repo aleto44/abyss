@@ -4,7 +4,6 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Matrix4;
@@ -273,11 +272,12 @@ final class PlayMode {
         cubes.dispose();
     }
 
-    void hud(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, Matrix4 screen, Camera camera, int width, int height) {
+    void hud(ShapeRenderer shapes, SpriteBatch batch, Matrix4 screen, Camera camera, int width, int height) {
+        view.tidy();
         if (!play.worldBook.isOpen()) {
             batch.setProjectionMatrix(screen);
             batch.begin();
-            view.voices(batch, font, camera, width, height);
+            view.voices(batch, camera, width, height);
             batch.end();
         }
         boolean wakes = view.wakes(play.worldBook.paused() ? 0 : Gdx.graphics.getDeltaTime());
@@ -295,7 +295,7 @@ final class PlayMode {
             }
             shapes.setProjectionMatrix(screen);
             batch.setProjectionMatrix(screen);
-            view.wakes(batch, shapes, font, width, height);
+            view.wakes(batch, shapes, width, height);
             return;
         }
         if (blocks) {
@@ -309,11 +309,11 @@ final class PlayMode {
         shapes.end();
         batch.setProjectionMatrix(screen);
         batch.begin();
-        view.labels(batch, font, width, height);
-        view.text(batch, font, width, height);
+        view.labels(batch, width, height);
+        view.text(batch, width, height);
         batch.end();
         Gdx.gl.glEnable(GL20.GL_BLEND);
-        view.tip(shapes, batch, font, width, height);
+        view.tip(shapes, batch, width, height);
     }
 
     /** Puts in the player's hands what a picture is to show: the last word of its name says what. */

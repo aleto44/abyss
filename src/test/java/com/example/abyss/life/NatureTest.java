@@ -34,6 +34,8 @@ class NatureTest {
     @Test
     void aLightShowsMuchFurtherThanItLightsAndNotByDay() {
         assertTrue(Senses.shows(20, 0.05f) > 40);
+        assertEquals(0, Senses.glimmers(1), "by day no lamp shines across the abyss");
+        assertEquals(1, Senses.glimmers(com.example.abyss.WorldConstants.FULL_MOON_LIGHT), "but it does under a full moon");
         assertEquals(0, Senses.shows(20, 1));
         assertTrue(Senses.steps(0) == 0 && Senses.steps(2) < Senses.steps(4) && Senses.steps(4) < Senses.steps(7));
         assertTrue(Senses.shows(20, 0.05f) > Senses.steps(7), "a light gives one away before one's steps do");

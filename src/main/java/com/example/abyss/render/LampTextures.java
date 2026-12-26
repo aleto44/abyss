@@ -157,6 +157,12 @@ public final class LampTextures implements Lights.Sink {
                 return colour * left * left * (0.22 + 0.78 * facing) * 1.25 / (0.85 + 0.035 * d2);
             }
 
+            // The same of one far off, whose reach is below 0: a lantern's glow drawn larger, on all sides of what stands in it.
+            vec3 farShare(vec3 colour, vec3 to, float d2, float reach2, float left, vec3 n) {
+                float facing = 0.5 + 0.5 * dot(n, to) / max(0.3, sqrt(d2));
+                return colour * left * left * (0.45 + 0.55 * facing) * 0.75 / (0.85 + 5.0 * d2 / reach2);
+            }
+
             // Light that isn't the sky's on a point with this normal: lamps', and that of lights that move.
             vec3 lampLight(vec3 world, vec3 n) {
                 vec3 sum = vec3(0.0);
@@ -196,9 +202,10 @@ public final class LampTextures implements Lights.Sink {
                 for (int i = 0; i < u_moverCount; i++) {
                     vec3 to = u_movers[i].xyz - world;
                     float d2 = dot(to, to);
-                    float left = 1.0 - d2 / (u_movers[i].w * u_movers[i].w);
+                    float reach2 = u_movers[i].w * u_movers[i].w;
+                    float left = 1.0 - d2 / reach2;
                     if (left > 0.0) {
-                        vec3 light = lampShare(u_moverColours[i], to, d2, left, n);
+                        vec3 light = u_movers[i].w < 0.0 ? farShare(u_moverColours[i], to, d2, reach2, left, n) : lampShare(u_moverColours[i], to, d2, left, n);
                         if (max(light.r, max(light.g, light.b)) > 0.003) {
                             vec3 off = world + n * 0.02;
                             vec3 block = floor(off);

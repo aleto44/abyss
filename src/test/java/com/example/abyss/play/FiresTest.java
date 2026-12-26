@@ -73,6 +73,13 @@ class FiresTest extends Floor {
     }
 
     @Test
+    void someWalkOnThroughTheNightAndMostDont() {
+        var all = com.example.abyss.delve.Careers.of(42).all().stream().filter(l -> !l.dead() && !l.home() && l.temper != Temper.ROBBER).toList();
+        long walk = all.stream().filter(Fires::walks).count();
+        assertTrue(walk > 0 && walk < all.size() * 0.6, walk + " of " + all.size());
+    }
+
+    @Test
     void aFriendKeepsWatchAndNothingIsMissingAndNothingHeals() {
         Other o = sits(Temper.FRIEND);
         play.own.bag.put(new Item(Kind.SKIPSTONE));
