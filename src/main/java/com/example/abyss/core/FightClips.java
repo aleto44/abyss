@@ -47,7 +47,7 @@ final class FightClips {
 
     /** What isn't about one weapon. */
     static final List<String> SCENES = List.of("fight-plate", "fight-plate-pick", "fight-plate-spear", "fight-bones", "fight-shell", "fight-shell-eyes", "fight-shell-pick", "fight-guards", "fight-parry", "fight-bites", "fight-brace", "fight-brace-eyes", "fight-shove", "fight-throws",
-            "fight-throws-eyes", "fight-stone", "fight-arrows", "fight-arrows-eyes", "fight-plate-arrows", "fight-archer", "fight-axemen", "fight-spearmen", "fight-one-arm", "fight-armor", "fight-armor-eyes", "fight-armor-hammer", "fight-armor-arrows", "fight-armor-teeth", "fight-armor-look", "fight-ledge", "fight-ledge-eyes", "fight-lamp", "fight-lamp-eyes", "fight-gang", "fight-gang-eyes", "fight-gives-up", "fight-gives-up-eyes", "fight-gives-up-leg", "fight-delver");
+            "fight-throws-eyes", "fight-stone", "fight-arrows", "fight-arrows-eyes", "fight-plate-arrows", "fight-archer", "fight-axemen", "fight-spearmen", "fight-one-arm", "fight-armor", "fight-armor-eyes", "fight-armor-hammer", "fight-armor-arrows", "fight-armor-teeth", "fight-armor-look", "fight-ledge", "fight-ledge-eyes", "fight-falls-eyes", "fight-lamp", "fight-lamp-eyes", "fight-gang", "fight-gang-eyes", "fight-gives-up", "fight-gives-up-eyes", "fight-gives-up-leg", "fight-delver");
 
     static final String NAMES = "fight-WEAPON, fight-WEAPON-eyes (" + String.join(" ", java.util.Arrays.stream(Weapon.values()).filter(w -> w != Weapon.LUMP).map(w -> w.name().toLowerCase(Locale.ROOT)).toList()) + "), " + SCENES;
 
@@ -111,6 +111,8 @@ final class FightClips {
             case "fight-armor-back", "fight-armor-back-beaten" -> new Scene(1, "none", null, null, new float[]{-25, -10, 1.7f}, List.of());
             // People who think: a drop behind whoever plays, a lamp in the dark, three at one, enough of it, and one who has learned to roll.
             case "fight-ledge", "fight-ledge-eyes" -> new Scene(9, "fight", Kind.SWORD, Kind.AXE, new float[]{38, -12, 5.6f}, List.of());
+            // Somebody else comes down from high up; whoever films it goes along beside them.
+            case "fight-falls-eyes" -> new Scene(12, "delver", null, Kind.KNIFE, BESIDE, List.of());
             case "fight-lamp", "fight-lamp-eyes" -> new Scene(12, "fight", Kind.SWORD, Kind.SWORD, new float[]{75, -10, 3.6f}, List.of());
             case "fight-gang", "fight-gang-eyes" -> new Scene(14, "gang", Kind.SWORD, Kind.AXE, new float[]{75, -24, 6}, List.of(at(90, Do.QUICK, LEFT, 0, -12), at(200, Do.HEAVY, RIGHT, 0, -12)));
             case "fight-gives-up", "fight-gives-up-eyes" -> new Scene(9, "fight", Kind.STAFF, Kind.AXE, new float[]{70, -8, 3.2f}, List.of(at(50, Do.QUICK, LEFT, 0, -14), at(80, Do.QUICK, STAB, 0, -14), at(110, Do.QUICK, LEFT, 0, -14), at(140, Do.QUICK, STAB, 0, -14), at(170, Do.QUICK, LEFT, 0, -14)));
@@ -224,6 +226,21 @@ final class FightClips {
         Act next = s.acts.stream().filter(a -> a.frame + 8 > frame && a.what != Do.FRESH && a.what != Do.GIVE).findFirst().orElse(null);
         double[] at = play.sparring();
         foe = at == null ? foe : at;
+        if (clip.name().equals("fight-falls-eyes")) {
+            if (frame == 20) {
+                play.hurls(78);
+            }
+            if (foe != null && frame > 20) {
+                double a = yaw0 + 0.6;
+                double wants = Math.max(foe[1] + 0.4, clip.site()[1] + 1.2);
+                player.flying = player.noclip = true;
+                player.vx = player.vy = player.vz = 0;
+                player.teleport(foe[0] + Math.cos(a) * 4.2, wants, foe[2] + Math.sin(a) * 4.2);
+                player.yaw = (float) Math.toDegrees(a + Math.PI);
+                player.pitch = (float) Math.toDegrees(Math.atan2(foe[1] + 0.7 - wants - Player.EYE_HEIGHT, 4.2));
+            }
+            return;
+        }
         if (foe != null && frame > 1) {
             double far = Math.hypot(foe[0] - player.x, foe[2] - player.z);
             double yaw = Math.toDegrees(Math.atan2(foe[2] - player.z, foe[0] - player.x)) + (next == null ? 0 : next.aside);

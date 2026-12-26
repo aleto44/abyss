@@ -26,7 +26,7 @@ enum Shelter {
     /** Baskets under a limb, with the windows and the door in the floor, where the light is. */
     HANGERS(Layer.UPSIDE_DOWN_FOREST, new Sort("The Hangers", 26, 26, 30, 16, Slung::hangers), Story.KEPT),
     /** A bell over a shaft that the sea comes into, rung by the tide. By the same people as the Wind Door. */
-    TIDE_HOUSE(Layer.OCEANIA, new Sort("The Tide House", 70, 16, 18, 16, Wonders::tideHouse,
+    TIDE_HOUSE(Layer.OCEANIA, new Sort("The Tide House", 70, 16, 28, 16, Wonders::tideHouse,
             new Hollow.Want(17, 16, 8.6, false, Hollow.Shape.ALCOVE, Hollow.Shape.CAVERN)), elder(0.3)),
     /** An iron bell in a pool on a winding ledge: one climbs in from below and sits out the eruption. */
     WAITING_BELL(Layer.THE_DRAIN, new Sort("The Waiting Bell", 40, 18, 14, 4, Deeps::waitingBell), Story.KEPT),

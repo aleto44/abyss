@@ -27,8 +27,8 @@ public interface Wash {
     boolean where(float seconds, double[] out);
 
     /**
-     * Adds the water's speed at a place, blocks a second, to out (x, y, z), and puts into out[3] how much of the water there is the giant's: so much less of the sea's own
-     * current is left in it, 0 to 1. False where it doesn't reach.
+     * Adds the water's speed at a place, blocks a second, to out (x, y, z), and puts into out[3] how much of the water there is the giant's: 0 to 1. Of the sea's
+     * own current only what carries the giant too ({@link OceaniaSea#carries}) is left in that. False where it doesn't reach.
      */
     boolean at(double x, double y, double z, float seconds, float[] out);
 

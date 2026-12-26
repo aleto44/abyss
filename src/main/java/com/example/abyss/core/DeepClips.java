@@ -54,7 +54,7 @@ final class DeepClips {
 
     static final List<Film> FILMS = List.of(
             alone("throat-dusk", "", 20.6, 30, 24, 7.5, 5.5, 2),
-            alone("gliders", "GLIDERS", 20.7, 40, 16, 6, 1.6, 5),
+            alone("gliders", "GLIDERS", 20.7, 100, 16, 6, 1.6, 5),
             met("spinner", "NETSPINNER", 11, 40, 4.4, 3.4, 1, struggle(24, 20)),
             met("spinner-mends", "NETSPINNER", 11, 40, 4.4, 3.4, 1, struggle(25, 22)),
             alone("spinner-spins", "NETSPINNER", 11, 40, 20, 13, 6, 4),
@@ -62,12 +62,14 @@ final class DeepClips {
             alone("sweeps", "", 13, -9, 12, 0, 0, 0),
             alone("sweeps-ledge", "", 13, -9, 12, 0, 0, 1),
             alone("flock-throat", "", 12, 130, 20, 0, 0, 0),
-            alone("kites", "KITES", 11, 60, 34, 7, 2.4, 3),
-            alone("kites-net", "KITES", 11, 60, 26, 13, 9, 2),
-            alone("kite-caught", "NETSPINNER", 11, 40, 40, 7.5, 3.6, 2),
-            alone("flock-lands", "", 12, 20 + 14, 43, 40, 6, -0.7),
+            alone("kites", "KITES", 11, 106, 34, 7, 2.4, 3),
+            alone("kites-net", "KITES", 11, 106, 26, 13, 9, 2),
+            alone("kite-caught", "NETSPINNER", 11, 104, 40, 7.5, 3.6, 2),
+            alone("flock-lands", "", 12, 284, 40, 40, 6, -0.7),
+            alone("kites-blown", "KITES", 12, 325, 11, 13, 2, 0),
+            alone("flock-blown", "", 12, 326, 18, 34, 4, 0),
             alone("flock-crag", "", 12, 11 + 52, 52, 40, 12, 1.5),
-            alone("flock-splits", "", 12, 76, 60, 62, 12, 0.6),
+            alone("flock-splits", "", 12, 243, 60, 190, 14, 0.6),
             alone("flock-old", "", 19.85, 60, 45, 74, 24, 1),
             alone("risers", "", 21.5, 100, 10, 0, 0, 2),
             alone("hoppers", "ISLEHOPPERS", 11, 60, 16, 10, 3.5, 3),
@@ -147,7 +149,7 @@ final class DeepClips {
     private static double round;
     private static double lost;
     private static double aside = Double.NaN;
-    /** Whoever holds the camera goes nearer to those that have sat down, in the end, and that puts them up. */
+    /** Whoever holds the camera goes nearer to those that have sat down, in the end: they hold on, for by then it blows. */
     private static double nearer = 1;
     private static float yaw;
     private static float pitch;
@@ -195,7 +197,7 @@ final class DeepClips {
                 looks[i] += (it[i] - looks[i]) * Math.min(1, dt * (f.name.equals("flock-splits") || f.name.equals("kites-net") || f.kind.equals("STILTWALKER") ? 0.9 : f.off < 5 && f.kind.equals("NETSPINNER") ? 0.8 : 5));
             }
             round += Math.toRadians(f.spin) * dt;
-            nearer = f.name.equals("flock-lands") ? Math.clamp(1 - (frame / 30.0 - 37) / 5, 0.02, 1) : 1;
+            nearer = f.name.equals("flock-lands") ? Math.clamp(1 - (frame / 30.0 - 19) / 6, 0.02, 1) : 1;
             moves(world, f, dt);
             double dx = looks[0] - cam[0];
             double dy = looks[1] - cam[1];

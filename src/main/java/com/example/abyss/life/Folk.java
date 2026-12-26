@@ -1953,11 +1953,15 @@ public final class Folk {
                 // Slowly at first, and then all at once.
                 s.stance.fallen = Math.max(s.stance.fallen, (float) Math.min(1, Math.pow((t - s.falls) / 0.58, 1.7)));
                 s.stance.down = Math.max(0, s.stance.down - dt * 4);
+                boolean falls = s.y > -90000 && Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt);
+                if (falls && Double.isNaN(s.high)) {
+                    plunges(s);
+                    break;
+                }
                 if (p.mind != null) {
-                    drop(s, dt);
                     break; // they lie there for whoever comes by
                 }
-                if (s.y > -90000 && (age - p.died > LIES || Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt))) {
+                if (s.y > -90000 && (age - p.died > LIES || falls)) {
                     s.y = -99999; // carried off
                     s.keep();
                 }
@@ -1969,7 +1973,9 @@ public final class Folk {
             case OUT -> {
                 double left = s.until - t;
                 s.stance.fallen = (float) Math.min(Math.min(1, Math.pow((t - s.falls) / 0.58, 1.7)), Math.max(0, left / 1.6));
-                drop(s, dt);
+                if (!drop(s, dt)) {
+                    plunges(s);
+                }
                 if (left <= 0) {
                     s.stance.fallen = 0;
                     s.stance.limp = false;
@@ -1991,7 +1997,7 @@ public final class Folk {
             s.stance.cycle = (float) Timeline.stride(s.stance.pace * 1.9, p.look.tall, p.style);
             s.stance.step += (float) (moved / s.stance.cycle * 2 * Math.PI);
             if (!s.led && Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt)) {
-                die(p, 1, 0); // over the edge
+                plunges(s); // over the edge
             }
         }
         p.x = s.x;
@@ -2157,7 +2163,7 @@ public final class Folk {
         return id == World.UNLOADED || VoxelType.isSolid(id) && (gates == null || !gates.gives(qx, qy, qz, false));
     }
 
-    /** Falls where nothing holds them up. False once it is too far to be anybody's any more. */
+    /** Down a step or two where nothing holds them up. False if it is further than that: it is a fall then. */
     private boolean drop(Soul s, float dt) {
         int qx = (int) Math.floor(s.x * 4);
         int qz = (int) Math.floor(s.z * 4);
@@ -2172,7 +2178,7 @@ public final class Folk {
             }
             return true;
         }
-        for (int d = 1; d < 120; d++) {
+        for (int d = 1; d < 14; d++) {
             if (solid(qx, h - d, qz)) {
                 s.y = Math.max((h - d + 1) / 4.0, s.y - dt * 14);
                 return true;
@@ -2808,6 +2814,7 @@ public final class Folk {
         s.roll = -1;
         s.reels = 0;
         s.floored = 0;
+        s.hurled &= s.flung;
         if (!s.flung && !p.dead()) {
             falls(s, new float[]{vx, vz});
             if (s.stance.swing != null) {
@@ -2987,9 +2994,62 @@ public final class Folk {
         }
     }
 
+    /** As fast as this, blocks a second, the ground is the end of anybody, and leaves them flat on it. */
+    static final float SPLATS = 28;
+    /** So far they fall until they are nobody's concern any more. */
+    private static final double GONE_DOWN = 700;
+
+    /** Whoever sees to what it looks and sounds like when somebody comes down like that. */
+    public interface Splat {
+        void at(double x, double y, double z, float speed);
+    }
+
+    public Splat splat = (x, y, z, speed) -> { };
+
+    /** They hit the ground that fast. */
+    void splats(Person p, float speed) {
+        if (!p.dead()) {
+            die(p, 1, 0);
+        }
+        Soul s = p.soul;
+        s.splat = t;
+        s.led = false;
+        s.pushX = s.pushZ = 0;
+        s.stance.fallen = 1;
+        splat.at(s.x, s.y, s.z, speed);
+    }
+
+    /** The ground under them is gone, or they went over it: down they go, however far that is. */
+    private void plunges(Soul s) {
+        if (!s.flung) {
+            s.flung = true;
+            s.hurled = false;
+            s.vx = (float) (1.6 * Math.cos(s.yaw));
+            s.vz = (float) (1.6 * Math.sin(s.yaw));
+            s.vy = 0;
+            s.high = s.y;
+        }
+    }
+
+    /** Thrown up as fast as that somebody goes higher than they are tall by far; more slowly they are only knocked over. */
+    private static final float HURLED = 14;
+
+    /** Whether there is nothing under them for a good way down. */
+    private boolean deep(Soul s) {
+        int qx = (int) Math.floor(s.x * 4);
+        int qz = (int) Math.floor(s.z * 4);
+        int h = (int) Math.floor(s.y * 4 + 0.01);
+        for (int d = 1; d < 48; d++) {
+            if (solid(qx, h - d, qz)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Through the air, and down on the ground: hard, from high up. */
     private void flies(Person p, Soul s, float dt) {
-        s.vy -= 22 * dt;
+        s.vy = Math.max(-70, s.vy - 22 * dt);
         double x = s.x + s.vx * dt;
         double z = s.z + s.vz * dt;
         int qx = (int) Math.floor((x + Math.signum(s.vx) * 0.25) * 4);
@@ -3015,12 +3075,25 @@ public final class Folk {
         }
         s.high = Double.isNaN(s.high) ? s.y : Math.max(s.high, s.y);
         s.stance.pace = 0;
-        s.stance.fallen = Math.min(1, s.stance.fallen + dt * 2.5f);
+        s.stance.leaps = false;
+        s.hurled |= s.vy > HURLED;
+        if (!p.dead() && (s.hurled || s.vy < -3 && (s.high - s.y > 5 || deep(s)))) {
+            // Hurled up high, or a long way down: they are in it as anybody is.
+            s.stance.fallen = Math.max(0, s.stance.fallen - dt * 3);
+            s.stance.way = Stance.Way.AIR;
+        } else {
+            s.stance.fallen = Math.min(1, s.stance.fallen + dt * 2.5f);
+        }
         if (s.vy <= 0) {
             for (int q = (int) Math.floor(s.y * 4 - 0.01); q >= Math.floor(y * 4); q--) {
                 if (solid(qx, q, qz)) {
                     s.y = (q + 1) / 4.0;
                     s.flung = false;
+                    if (-s.vy > SPLATS) {
+                        s.high = Double.NaN;
+                        splats(p, -s.vy);
+                        return;
+                    }
                     s.pushX = s.vx * 0.4f;
                     s.pushZ = s.vz * 0.4f;
                     double fell = s.high - s.y;
@@ -3032,9 +3105,11 @@ public final class Folk {
                     return;
                 }
             }
-            if (world.getBlock((int) Math.floor(s.x), (int) Math.floor(y), (int) Math.floor(s.z)) == World.UNLOADED || s.high - y > 160) {
+            if (world.getBlock((int) Math.floor(s.x), (int) Math.floor(y), (int) Math.floor(s.z)) == World.UNLOADED || s.high - y > GONE_DOWN) {
                 s.flung = false;
-                die(p, 1, 0);
+                if (!p.dead()) {
+                    die(p, 1, 0);
+                }
                 return;
             }
         }

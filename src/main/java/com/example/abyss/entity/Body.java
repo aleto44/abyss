@@ -70,6 +70,8 @@ public class Body {
     public boolean waitingForChunks;
     /** Speed of the last landing, for fall damage later. */
     public float lastImpactSpeed;
+    /** How fast it ran into something this tick that wasn't the ground: a ceiling, a wall. */
+    float struck;
     /**
      * Added to the eye height: negative just after stepping up, easing back to 0, so the
      * camera glides up a step instead of jumping.
@@ -202,12 +204,23 @@ public class Body {
     }
 
     /**
+     * How fast something goes up after a moment in air that goes up at {@code wind} itself: what falls at {@code falls} in still air comes to go up by so much less than the
+     * wind. Drag grows with the square of how fast the air goes past, and is as strong as gravity at {@code falls}.
+     */
+    static float blown(float vy, float wind, float falls, float dt) {
+        float past = wind - vy;
+        float rate = past > 0 ? GRAVITY * (past + falls) / (falls * falls) : GRAVITY * (falls * falls + past * past) / (falls * falls * (falls - past));
+        return vy + (past - falls) * (1 - (float) Math.exp(-rate * dt));
+    }
+
+    /**
      * Moves the body by its velocity for one tick. Without {@code collides} it passes through
      * everything; with {@code steps} it walks up one-block steps while on the ground. The axes go one
      * after another, so a fast move is made in short parts: a slanting one stays close to its straight line.
      */
     protected final void move(World world, float dt, boolean collides, boolean steps) {
         float farthest = Math.max(Math.abs(vx), Math.max(Math.abs(vy), Math.abs(vz))) * dt;
+        struck = 0;
         int parts = collides ? Math.max(1, (int) Math.ceil(farthest / LONGEST_MOVE)) : 1;
         boolean landed = false;
         for (int i = 0; i < parts; i++) {
@@ -234,6 +247,8 @@ public class Body {
         if (hitVertical) {
             if (dy < 0) {
                 lastImpactSpeed = -vy;
+            } else {
+                struck = Math.max(struck, vy);
             }
             vy = 0;
         }
@@ -276,9 +291,11 @@ public class Body {
             }
         }
         if (Math.abs(movedX - dx) > EPSILON) {
+            struck = Math.max(struck, Math.abs(vx));
             vx = 0;
         }
         if (Math.abs(movedZ - dz) > EPSILON) {
+            struck = Math.max(struck, Math.abs(vz));
             vz = 0;
         }
     }

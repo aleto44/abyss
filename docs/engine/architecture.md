@@ -508,6 +508,11 @@ each that reach for their hand or foot, then the feet, which turn about the ankl
 - **`Gait`** walks, runs and stands. It is a function of where in the stride they are (`step`), how fast they go and how long their stride is, so a foot that is
   down goes back under the body exactly as fast as the body goes on, and stays put on the ground. Between 1.9 and 3.6 blocks/s a walk becomes a run. How long a stride is at a
   speed is `Stride.length` for everybody. `Gait.Style` is what differs from one to the next (bounce, swing of the arms, stoop, how long a stride, how late), drawn by lot from who they are.
+- **Whoever falls for long lies on the air.** From about a second in the air, and 11 to 21 blocks a second on, `Motion` lays them down over 0.95 s (`Moves.free`): arms out first and blown up behind them, back arched, knees bent, buffeted a little and steering with it. Before that they only keep their balance (`Moves.balance`), small and firm.
+- **Whoever is hurled up is in it the other way round** (`Moves.hurled`): from 9 to 17 blocks a second upwards, by the breath, an eruption, a blast or somebody's blow. Something has them by the body, so they go up back first, folded over, and arms, legs, head and coat stream down after them. Near the top the limbs come loose, and they go over into the free fall without standing up in between (`Motion.slung`). Not whoever jumped, on springs or without (`Player.leapt`, `Stance.leaps`). Other people from 14 on (`Folk.HURLED`); more slowly they are only knocked over.
+- **Whatever they do with their hands has them upright first.** `Stance.busy` says whether they are at anything: a blow, a throw, something drawn, an artifact at work (`Stance.uses`), an augment. They come upright in 0.3 s, stay so for 0.45 s after it and lie down again. So nothing that is done on foot needs a pose of its own for the air. Not under an umbrella, on a line, or wound in silk; whoever glides, flies or floats goes by another way of moving.
+- **Whoever hits the ground like that is flat on it** (`Actor.splat`, by `Stance.splat`, seconds since): on their front, limbs after the body, thrown up once, and still. From 30 blocks a second for a player (`Condition.SPLATS`), 28 for others (`Folk.SPLATS`), with red cubes and the sounds of it.
+- **Other people fall as players do** (`Folk.plunges`, `flies`): whoever is thrown up or loses the ground, alive or dead, falls faster and faster however deep it is, and is only gone 700 blocks down or where the world isn't loaded.
 - **`Moves`** is everything off the ground: in the air, flying, gliding, swimming, on a rope, on a wall, along a branch. On a rope and a wall the hand that holds
   stays where it is while the body goes by.
 - **Whoever goes by the clock** has nothing but those two. `Timeline.Moment` carries the speed, the stride's length and their style besides the step, so how they walk stays a function of time.
@@ -838,10 +843,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   (`Numbers.ROLL_BREATH`), and the third in a row, or one out of breath, is a stumble of 0.85 s that protects from nothing. In first person the view dips and nods.
 - In water (`Swimming`) the player floats with the head out and swims (Space up, Ctrl down), carried
   by Oceania's current on its moving surface; see [`water.md`](water.md#swimming-entityswimming).
-  It stands on Oceania's floating logs and rides them (`Riding`: the log's speed is its speed at
+  It stands on Oceania's driftwood and rides them (`Riding`: the log's speed is its speed at
   rest, it settles onto the log's top after moving, and it is pushed out of their sides;
-  [`water.md`](water.md#standing-on-a-log)), and the eruption's blast carries it
-  up the steam columns ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
+  [`water.md`](water.md#standing-on-a-log)), and the wind of the breath ([`air.md`](air.md#bodies-in-the-wind)) and the eruption's blast carry it
+  up the Throat and the steam columns ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
 - Walking, the player keeps a stride (`stridePhase`, one cycle per two steps,
   advanced by the ground they cover themselves, not by what carries them, and `strideAmount`, 0 standing, 1 walking, up to 1.5
   sprinting, easing in and out). A step is longer the faster they go (`Stride.length`: about 1.3 blocks at a walk, 1.8 at a sprint),

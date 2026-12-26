@@ -1,5 +1,7 @@
 package com.example.abyss.render;
 
+import com.example.abyss.world.air.Wind;
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 import com.example.abyss.world.gen.ShaftLight;
 import com.example.abyss.world.gen.gardens.IslandShade;
 import com.example.abyss.world.voxel.VoxelType;
@@ -84,7 +86,7 @@ final class WorldShaders {
         return switch (type) {
             case STONE, BASALT, OBSIDIAN -> P_ROCK;
             case GRASS -> P_GRASS;
-            case DIRT -> P_DIRT;
+            case DIRT, MUD -> P_DIRT;
             case SAND, SALT, PLASTER, CANVAS, CLOTH, MARBLE -> P_SAND;
             case WOOD, BARK, DEADWOOD, ROTWOOD, PLANK, TIMBER, THATCH, WICKER, LASHING -> P_WOOD;
             case LEAVES, VINE, MOSS, CROP -> P_LEAVES;
@@ -123,6 +125,29 @@ final class WorldShaders {
         }
     }
 
+    /** At how many heights of the Throat the breath is given to the shader. */
+    static final int BREATHS = 25;
+
+    /** How far the breath bellies a net: {@code Wind.belly}, with a shiver in it. */
+    private static final String BELLY = """
+            uniform float u_time;
+            uniform float u_breath[%d];
+            float belly(vec3 rel) {
+                vec3 w = rel + u_camera;
+                float up = (w.y - (%s)) / %s;
+                if (up <= 0.0 || up >= 1.0) {
+                    return 0.0;
+                }
+                float at = up * %s;
+                int i = int(at);
+                float blows = mix(u_breath[i], u_breath[i + 1], at - float(i));
+                float r2 = dot(w.xz, w.xz);
+                float shiver = 0.05 * sin(u_time * 9.0 + 0.21 * w.x + 0.13 * w.z) + 0.03 * sin(u_time * 14.3 - 0.17 * w.x + 0.29 * w.z);
+                return %s * blows * (1.0 + shiver) * max(0.0, 1.0 - r2 / %s) * smoothstep(%s, %s, length(rel));
+            }
+            """.formatted(BREATHS, (float) ThroatGenerator.BOTTOM, (float) (ThroatGenerator.TOP - ThroatGenerator.BOTTOM), BREATHS - 1 - 0.001f, Wind.BELLY, Wind.FAST * Wind.FAST,
+            Wind.STILL, Wind.MOVES);
+
     static final String VERTEX = """
             #version 330 core
             layout(location = 0) in vec4 a_pos;
@@ -135,6 +160,7 @@ final class WorldShaders {
             uniform float u_scale;
             """ + MeshPool.GLSL + Movers.GLSL + """
             uniform vec4 u_materials[64];
+            """ + BELLY + """
 
             centroid out vec4 v_color;
             flat out int v_material;
@@ -146,6 +172,7 @@ final class WorldShaders {
             flat out vec3 v_normal;
             centroid out float v_dist;
             centroid out vec3 v_rel;
+            centroid out float v_belly;
             flat out vec3 v_origin;
             flat out float v_scale;
             flat out int v_turn;
@@ -160,6 +187,7 @@ final class WorldShaders {
                 float lift = a_data.w >= 128.0 ? a_data.w - 256.0 : a_data.w;
                 vec3 pos = vec3(a_pos.x, a_pos.y + 0.25 * lift, a_pos.z);
                 vec3 rel;
+                v_belly = 0.0;
                 if (u_model == 1) {
                     rel = moved(pos, 0.0);
                     v_origin = vec3(0.0);
@@ -170,6 +198,11 @@ final class WorldShaders {
                     rel = pos * place.w + place.xyz;
                     v_scale = place.w;
                     v_turn = 0;
+                    if (int(a_data.x) == """ + VoxelType.SILK.ordinal() + """
+            ) {
+                        v_belly = belly(rel);
+                        rel.y += v_belly;
+                    }
                 }
                 gl_Position = u_viewProj * vec4(rel, 1.0);
                 v_material = int(a_data.x);
@@ -626,6 +659,7 @@ final class WorldShaders {
             flat in vec3 v_normal;
             centroid in float v_dist;
             centroid in vec3 v_rel;
+            centroid in float v_belly;
 
             // The mesh's corner in the world, in its own units, and how many blocks one of those is.
             flat in vec3 v_origin;
@@ -811,7 +845,7 @@ final class WorldShaders {
                     bumpy = normal * turn;
                     even = v_normal * turn;
                 }
-                vec3 light = lightAt(place, bumpy, v_ao, v_open, shadowsAt(v_rel, even, v_dist));
+                vec3 light = lightAt(place, bumpy, v_ao, v_open, shadowsAt(v_rel - vec3(0.0, v_belly, 0.0), even, v_dist)); // a net's shadow stays where it is spun
                 // ...and patches that lean warmer (drier grass, redder rock).
                 albedo = mix(albedo, albedo * vec3(1.10, 1.0, 0.72), vnoise(xz / 97.0 + 17.0));
                 float alpha = v_color.a;

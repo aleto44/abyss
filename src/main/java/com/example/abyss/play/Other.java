@@ -183,6 +183,7 @@ final class Other implements Stranger.Mind {
         hunted = new Hunted(play, this, self);
         legs = new Legs(play.world, self::grown, gear());
         legs.patient = play.town.folk.patient;
+        legs.feels(play.air);
         legs.at(at[0], at[1], at[2], self.person().yaw());
         lights(!bad() && who.temper() != Who.Temper.WARY);
         if (who.temper() == Who.Temper.NEEDY && !past.helped) {

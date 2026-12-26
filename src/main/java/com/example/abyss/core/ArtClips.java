@@ -429,6 +429,21 @@ final class ArtClips {
             h.left(40, 65, LEFT);
             h.left(160, 185, DOWN);
         }));
+        // Falling free, upright for what the hands have to do, flat on the air again, and the ground.
+        ALL.put("fall", new Scene(10, Kind.SWORD, new float[]{66, -6, 3.6f, 0}, BARE, h -> {
+            falls(h, 330);
+            h.quick(105, LEFT);
+            h.quick(122, RIGHT);
+        }));
+        ALL.put("fall-harpoon", new Scene(10, Kind.GIVE_AND_TAKE, new float[]{66, -6, 3.6f, 0}, BARE, h -> {
+            falls(h, 330);
+            h.left(80, 105, null);
+            h.right(135, 137);
+        }));
+        ALL.put("fall-grapnel", new Scene(10, Kind.GRAPNEL, new float[]{66, -6, 3.6f, 0}, BARE, h -> {
+            falls(h, 330);
+            h.right(80, 125);
+        }));
         ALL.put("standing", new Scene(11, Kind.STANDING_CUT, BESIDE, BARE, h -> {
             h.look(0, -14);
             h.quick(35, LEFT);
@@ -521,6 +536,14 @@ final class ArtClips {
             }
             h.eye(0, -4);
         }));
+    }
+
+    private static void falls(Hands h, double from) {
+        h.follows = 1;
+        if (h.on(1)) {
+            h.up(from);
+        }
+        h.look(0, -12);
     }
 
     /** So many frames after a jump comes the next: one after another, with a moment on the ground, so that everything they do begins and ends at another height. */

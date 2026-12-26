@@ -440,7 +440,8 @@ final class Lies {
                 Dice d = dice(0x5403E, j, i);
                 double a = (i + d.between(0.1, 0.9)) * 2 * Math.PI / slots - Math.PI;
                 float[] shore = dome.shore(levels[j], (float) a);
-                double far = shore[1] * d.between(0.35, 0.62);
+                // On the beach at the back, where it is level and the tide doesn't come.
+                double far = shore[1] * (lie == Lie.BEACH ? d.between(0.12, 0.3) : d.between(0.35, 0.62));
                 add(lie, Math.cos(a) * (shore[0] - far), levels[j] + 1, Math.sin(a) * (shore[0] - far), a + Math.PI, 12, j * 10_000L + i, null);
             }
         }

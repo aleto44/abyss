@@ -33,7 +33,7 @@ enum Ground {
             case WATER, SEA, FALLING_WATER, WATERFALL, BRINE, LAVA -> WATER;
             case STONE, SANDSTONE, OCHRE, WINDSTONE, BASALT, OBSIDIAN, SHALE, COBBLE, SLATE, TILE, MARBLE, PLASTER, CORE -> STONE;
             case RUBBLE, SHELL, CORAL -> RUBBLE;
-            case DIRT, GRASS, CROP -> EARTH;
+            case DIRT, GRASS, CROP, MUD -> EARTH;
             case SAND, SALT -> SAND;
             case WOOD, BARK, DEADWOOD, PLANK, TIMBER, WICKER -> WOOD;
             case LEAVES, VINE, MOSS, THATCH -> LEAVES;

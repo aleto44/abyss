@@ -54,7 +54,7 @@ final class Listener extends Deep {
     @Override
     boolean here() {
         boolean goes = pit.hour > 20.2 || pit.hour < 5.4;
-        return visitor() ? goes : !goes || home.dice(3) < 0.34;
+        return visitor() ? goes && !braces() : !goes || home.dice(3) < 0.34;
     }
 
     @Override

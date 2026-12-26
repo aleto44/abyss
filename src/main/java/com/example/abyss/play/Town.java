@@ -131,6 +131,7 @@ public final class Town implements Visitor {
                 return play.player.intersectsBlock(x, y, z) || play.fills(x, y, z);
             }
         });
+        folk.splat = (x, y, z, speed) -> Condition.splat(play, x, y, z, speed);
         folk.litter = new Folk.Litter() {
             @Override
             public void drop(Item i, double x, double y, double z) {

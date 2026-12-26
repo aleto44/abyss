@@ -2,6 +2,7 @@ package com.example.abyss.render;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
+import com.example.abyss.world.gen.dome.DomeGenerator;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ShaftLight;
 
@@ -62,6 +63,9 @@ public final class Atmosphere {
     /** Water darkens towards this share of its light, by 63% of the way in the second number of blocks. */
     private static final float DEEP_LIGHT = 0.50f;
     private static final float DEEP_BLOCKS = 45f;
+    /** How far one sees in Oceania's deep water, and in the brine under it. */
+    private static final float CLEAR = 130f;
+    private static final float IN_BRINE = 150f;
     /** The sky shows fully above this camera height and is gone below the second. */
     private static final float SKY_FULL_Y = -150f;
     private static final float SKY_GONE_Y = -900f;
@@ -196,6 +200,14 @@ public final class Atmosphere {
             fogColor.a = 1f;
             light = UNDERWATER.light * lit;
             fogDensity = 1f / UNDERWATER.visibility;
+            if (layer == Layer.OCEANIA) {
+                // Under what lives and drifts near the top the sea is clear, down to the brine: great things show in it from far off, as shapes. The brine is darker, but nothing lives in it to cloud it.
+                float clear = MathUtils.lerp(UNDERWATER.visibility, CLEAR, smoothstep(10f, 110f, surface - worldY));
+                float brine = 1f - smoothstep(DomeGenerator.HALOCLINE - 3f, DomeGenerator.HALOCLINE + 3f, worldY);
+                fogDensity = 1f / MathUtils.lerp(clear, IN_BRINE, brine);
+                float glows = 1f + 0.35f * smoothstep(60f, 200f, surface - worldY); // so much light as there is hangs in all that water, and what is in it stands dark against it
+                fogColor.mul(glows * (1f - 0.35f * brine), glows, glows * (1f - 0.18f * brine), 1f);
+            }
             skyAmount = 0f;
         }
         float edge = shaftRadius(worldY);

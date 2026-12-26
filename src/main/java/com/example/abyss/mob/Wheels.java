@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
  * <p>
  * A flock is a handful of parties. For a while they fly as one; then this party goes off to sit on a crag, that one wheels about by itself, another stays. They come
  * back one after the other, or they don't until evening; and now and then all of them come down together, and the air is empty. Whoever walks up to one that sits puts
- * it up. Before dusk all are together, high up, and then they pour down to where they sleep. In the clouds it is too cold for them: there they only come through.
+ * it up. In the Throat they go by the breath: all are down on the wall before it blows hard, and hold on there until the worst of it is over. Before dusk all are together, high up, and then they pour down to where they sleep. In the clouds it is too cold for them: there they only come through.
  * <p>
  * Like the others they are a formula of the clock. Their way is the place they have been at in the last few seconds and will be in the next: every bird is a little
  * behind the one before it. What a single bird does besides, straggling, sitting, hopping about, is with whatever draws them ({@code render/SwarmRenderer}).
@@ -64,6 +64,8 @@ final class Wheels {
     private final java.util.Map<Integer, List<double[]>> scares = new java.util.concurrent.ConcurrentHashMap<>();
     /** Where the Old One is at an age of the world, x and z; or null while that isn't known. */
     java.util.function.DoubleFunction<double[]> old = a -> null;
+    /** What time it is on the sea at an age of the world: the tide carries the logs they sit on. */
+    java.util.function.DoubleUnaryOperator sea = a -> a;
 
     Wheels(long seed) {
         this.seed = seed;
@@ -136,13 +138,13 @@ final class Wheels {
             double r = 760 + 4100 * Math.sqrt(dice(nr, 2));
             List<Rafts.Log> logs = new ArrayList<>();
             rafts.floatingNear((float) (Math.cos(a) * r), (float) (Math.sin(a) * r), 420, logs);
-            Rafts.Log log = logs.stream().max(java.util.Comparator.comparingDouble(l -> l.length() * l.radius())).orElse(null);
+            Rafts.Log log = logs.stream().max(java.util.Comparator.comparingDouble(l -> l.length() > 40 ? l.length() * l.radius() : 0)).orElse(null);
             if (log != null) {
                 List<Site> sites = new ArrayList<>();
                 logs.sort(java.util.Comparator.comparingDouble(l -> Math.hypot(l.x() - log.x(), l.z() - log.z()) - 12 * l.radius()));
                 for (Rafts.Log l : logs) {
-                    if (sites.size() < 7 && l.length() > 9 && sites.stream().allMatch(o -> Math.hypot(o.x - l.x(), o.z - l.z()) > 24)) {
-                        sites.add(new Site(sites.size(), l.x(), OceaniaSea.LEVEL + l.radius() * 0.6, l.z(), 0, 1, 0, l));
+                    if (sites.size() < 7 && l.length() > 40 && sites.stream().allMatch(o -> Math.hypot(o.x - l.x(), o.z - l.z()) > 24)) {
+                        sites.add(new Site(sites.size(), l.x(), OceaniaSea.LEVEL + l.radius() * 0.8, l.z(), 0, 1, 0, l));
                     }
                 }
                 out.add(new Flock(nr++, log.x(), OceaniaSea.LEVEL + log.radius() * 0.6, log.z(), 40, 24, 90, 130, 8, 15, 7500, log, List.copyOf(sites)));
@@ -170,6 +172,45 @@ final class Wheels {
         return smooth((hour - 4.7 - late) / 0.75) * (1 - smooth((hour - 19.6 - late) / 0.75));
     }
 
+    /** Whether one lives where the breath blows too hard to fly in, and sits it out. */
+    static boolean braces(Flock f) {
+        return f.strays == 0;
+    }
+
+    /** How long its rounds are, in seconds: in the Throat one for the out-breath and one for the in-breath, each with a while on the wall. */
+    private static double round(Flock f) {
+        return braces(f) ? ROUND / 2 : ROUND;
+    }
+
+    /** Seconds before the eruption, and before the in-breath, that a round in the Throat begins. */
+    private static final double AHEAD = 30;
+    /** Seconds into one when the last have to be down, and when the first may be off, for the out-breath; and for the in-breath. */
+    private static final double OUT_DOWN = 26;
+    private static final double OUT_OFF = 129;
+    private static final double IN_DOWN = 48;
+    private static final double IN_OFF = 119;
+
+    /** Whether they sit out a round that begins at an hour where they come down by day; in the dark they do where they sleep. */
+    private static boolean light(double starts) {
+        return starts > 5.8 && starts + ROUND / 2 / Day.HOUR < 17.6;
+    }
+
+    /** How much of a flock is up and about, 0 to 1: not at night, and not in a hard wind between night and day. */
+    static double up(Flock f, double age, double hour) {
+        double up = about(f, hour);
+        if (up <= 0 || !braces(f)) {
+            return up;
+        }
+        double t = shifted(f, age);
+        long round = (long) Math.floor(t / round(f));
+        t -= round * round(f);
+        if (light(hour - t / Day.HOUR)) {
+            return up;
+        }
+        boolean out = Math.floorMod(round, 2L) == 0;
+        return up * (1 - smooth((t - (out ? OUT_DOWN : IN_DOWN) + 22) / 20) * (1 - smooth((t - (out ? OUT_OFF : IN_OFF)) / 20)));
+    }
+
     private static double smooth(double u) {
         u = Math.clamp(u, 0, 1);
         return u * u * (3 - 2 * u);
@@ -184,6 +225,10 @@ final class Wheels {
             double[] at = old.apply(age);
             out[0] = at == null ? Double.NaN : at[0];
             out[2] = at == null ? Double.NaN : at[1];
+        } else if (f.log != null) {
+            double k = Parting.drifts(f.x, f.z, (float) sea.applyAsDouble(age));
+            out[0] *= k;
+            out[2] *= k;
         }
     }
 
@@ -213,7 +258,7 @@ final class Wheels {
         home(f, age, out);
         double p = f.nr * 2.399;
         double w = 17.0 / (f.far <= 0 ? 60 : Math.min(110, f.far * 0.62)); // what it flies, in turns
-        double up = about(f, hour);
+        double up = up(f, age, hour);
         double far = f.strays == 0 ? f.far * 0.56 : f.far;
         double x = far * (0.66 * Math.sin(w * age + p) + 0.34 * Math.sin(w * 0.413 * age + p * 3)) + f.strays * Math.sin(age * 0.017 + p * 2);
         double z = far * (0.66 * Math.cos(w * 0.93 * age + p * 1.7) + 0.34 * Math.sin(w * 0.371 * age + p * 5)) + f.strays * Math.cos(age * 0.013 + p * 4);
@@ -293,10 +338,13 @@ final class Wheels {
 
     /** Each flock has its rounds at a time of its own. */
     private static double shifted(Flock f, double age) {
-        return age + f.nr * 61.7;
+        return braces(f) ? age + AHEAD : age + f.nr * 61.7;
     }
 
     Plan plan(Flock f, int party, long round, double starts) {
+        if (braces(f)) {
+            return braced(f, party, round, starts);
+        }
         // In the evening and in the first light they are together.
         if (starts < 5.8 || starts + ROUND / Day.HOUR > 17.6 || f.sites.isEmpty()) {
             return STAYS;
@@ -322,11 +370,26 @@ final class Wheels {
         return new Plan(leaves, leaves + takes, off, site, party < f.sites.size() ? 0 : 1);
     }
 
+    /** In the Throat, whatever else they are at: down on the wall before the wind comes, all in one place or each party in its own, and off again as it dies down. */
+    private Plan braced(Flock f, int party, long round, double starts) {
+        if (!light(starts)) {
+            return STAYS;
+        }
+        boolean out = Math.floorMod(round, 2L) == 0;
+        boolean one = dice(f, round, 1) < 0.3;
+        int at = (int) (dice(f, round, 2) * f.sites.size());
+        Site site = f.sites.get(one ? at : (at + party) % f.sites.size());
+        double takes = Math.min(19, takes(f, site));
+        double lands = (out ? OUT_DOWN : IN_DOWN) - 1.2 * party;
+        double off = (out ? OUT_OFF : IN_OFF) + 2 * dice(f, round, 30 + party);
+        return new Plan(lands - takes, lands, off, site, one ? party : 0);
+    }
+
     /** Which round that is, and how far into it, of a flock at an age of the world; and the hour it began at. */
     private Plan plan(Flock f, int party, double age, double hour, double[] into) {
         double t = shifted(f, age);
-        long round = (long) Math.floor(t / ROUND);
-        into[0] = t - round * ROUND;
+        long round = (long) Math.floor(t / round(f));
+        into[0] = t - round * round(f);
         return plan(f, party, round, hour - into[0] / Day.HOUR);
     }
 
@@ -335,7 +398,7 @@ final class Wheels {
         double w = evenly((t - p.leaves) / p.takes()) * (1 - evenly((t - p.off) / p.takes()));
         off[0] = t - p.off;
         Double up = put.get(f.nr * 16 + party);
-        if (up != null && age >= up && age < up + ROUND) {
+        if (up != null && age >= up && age < up + round(f)) {
             double at = t - (age - up);
             if (at > p.leaves && at < p.off) {
                 w *= 1 - evenly((age - up) / p.takes());
@@ -348,8 +411,8 @@ final class Wheels {
     /** Where all of a flock come down in the round that begins just then, by day; or null. */
     Site comes(Flock f, double age) {
         double t = shifted(f, age);
-        long round = (long) Math.floor(t / ROUND);
-        if (t - round * ROUND >= 1) {
+        long round = (long) Math.floor(t / round(f));
+        if (t - round * round(f) >= 1 || braces(f) && Math.floorMod(round, 2L) == 1) { // in the Throat before the out-breath
             return null;
         }
         Site s = plan(f, 0, round, 11).site;
@@ -398,7 +461,8 @@ final class Wheels {
     private void apart(Flock f, int party, Plan p, double age, double[] home, double[] out) {
         double turn = age * 1.15 * (party % 2 == 0 ? 1 : -1) + party * 1.9;
         if (p.site != null) {
-            double[] c = f.nr == GUEST ? home : new double[]{p.site.x, p.site.y, p.site.z};
+            double k = p.site.log == null ? 1 : Parting.drifts(p.site.x, p.site.z, (float) sea.applyAsDouble(age));
+            double[] c = f.nr == GUEST ? home : new double[]{p.site.x * k, p.site.y, p.site.z * k};
             boolean level = p.site.ny > 0.5;
             double off = level ? 0 : 19;
             out[0] = c[0] + p.site.nx * off + 13 * Math.cos(turn);
@@ -436,7 +500,7 @@ final class Wheels {
         double hour = Day.hourOf(now);
         double[] at = new double[4];
         for (Flock f : all()) {
-            if (Math.abs(f.y + f.up - y) > within || about(f, hour) <= 0 && about(f, Day.hourOf(now - f.late - 2)) <= 0) {
+            if (Math.abs(f.y + f.up - y) > within || up(f, age, hour) <= 0 && up(f, age - f.late - 2, Day.hourOf(now - f.late - 2)) <= 0) {
                 continue;
             }
             home(f, age, at);
@@ -470,7 +534,12 @@ final class Wheels {
                 continue;
             }
             for (int k = 0; k < PARTIES.length; k++) {
-                to.add(party(f, k, age, now, hour, back, middle, home));
+                double lost = braces(f) ? lost(f.nr, k, age) : 0;
+                if (lost < 1) {
+                    Sweeps.Stream s = party(f, k, age, now, hour, back, middle, home);
+                    s.many = (int) (s.many * (1 - lost));
+                    to.add(s);
+                }
             }
             if (seldom) {
                 kept.put(f.nr, new Kept(age, List.copyOf(to.subList(from, to.size()))));
@@ -501,8 +570,8 @@ final class Wheels {
             int o = (int) m;
             double u = m - o;
             double r = shifted(f, age + t);
-            long round = (long) Math.floor(r / ROUND);
-            into[0] = r - round * ROUND;
+            long round = (long) Math.floor(r / round(f));
+            into[0] = r - round * round(f);
             if (plan == null || round != of) {
                 plan = plan(f, k, round, hour + (t - into[0]) / Day.HOUR);
                 of = round;
@@ -566,13 +635,35 @@ final class Wheels {
         puts(flock(s.seed), s.party, age);
     }
 
+    /** When the breath took a party, by its flock and its number. */
+    private final java.util.Map<Integer, Double> taken = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Seconds after the round in which that was until all that are left have found back to the others. */
+    private static final double GATHERS = 70;
+
+    /** The breath has a party: it is no party any more. */
+    void loses(int nr, int party, double age) {
+        taken.put(nr * 16 + party, age);
+        kept.remove(nr);
+    }
+
+    /** How much of a party is missing, 0 to 1: all of it until the round is over in which the breath took it, and then less and less. */
+    double lost(int nr, int party, double age) {
+        Double was = taken.get(nr * 16 + party);
+        if (was == null || age < was) {
+            return 0;
+        }
+        Flock f = flock(nr);
+        double over = (Math.floor(shifted(f, was) / round(f)) + 1) * round(f) - shifted(f, was) + was;
+        return age < over ? 1 : 1 - smooth((age - over) / GATHERS);
+    }
+
     /** Puts a party up, unless it was put up in this round already: then it is on its way back to the others as it is. */
     private void puts(Flock f, int party, double age) {
         Double was = put.get(f.nr * 16 + party);
         double[] into = new double[1];
-        if (was != null && age >= was && Math.floor(shifted(f, age) / ROUND) == Math.floor(shifted(f, was) / ROUND)) {
-            into[0] = shifted(f, was) - Math.floor(shifted(f, was) / ROUND) * ROUND;
-            Plan p = plan(f, party, (long) Math.floor(shifted(f, was) / ROUND), 11);
+        if (was != null && age >= was && Math.floor(shifted(f, age) / round(f)) == Math.floor(shifted(f, was) / round(f))) {
+            into[0] = shifted(f, was) - Math.floor(shifted(f, was) / round(f)) * round(f);
+            Plan p = plan(f, party, (long) Math.floor(shifted(f, was) / round(f)), 11);
             if (into[0] > p.leaves && into[0] < p.off) {
                 return;
             }
@@ -629,7 +720,9 @@ final class Wheels {
                 double by = (f.strays == 0 ? 30 : 85) / Math.max(1, d);
                 scares(f.nr, (p[0] - x) * by, (p[1] - y) * by, (p[2] - z) * by, age);
                 for (int k = 0; k < PARTIES.length; k++) {
-                    puts(f, k, age); // whoever sits is off as well
+                    if (!braces(f)) {
+                        puts(f, k, age); // whoever sits is off as well, but for those whom the wind would have
+                    }
                 }
             }
         }

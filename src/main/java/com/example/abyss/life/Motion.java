@@ -20,6 +20,22 @@ final class Motion {
     /** In the air for no longer than this they are still walking: down a step. */
     private static final float DROPS = 0.16f;
     private static final float GRAVITY = 30;
+    /** In the air for longer than this they have trouble staying upright, and after that all of it. */
+    private static final float WOBBLES = 0.9f;
+    private static final float FLAILS = 2.2f;
+    /** From this fast on, blocks a second, the air begins to bear them, and at the second they lie on it. */
+    private static final float BEARS = 11;
+    private static final float LIES = 21;
+    /** Seconds it takes them to lie down on the air; to come upright, when their hands have something to do; and how long they stay so after it. */
+    private static final float LAYS = 0.95f;
+    private static final float RIGHTS = 0.3f;
+    private static final float STAYS = 0.45f;
+    /** How far over they lie then, radians. */
+    private static final float LEVEL = 1.5f;
+    /** From this speed upwards on, blocks a second, somebody who didn't jump is hurled, and so they are altogether; and how far over they are then. */
+    private static final float LIFTS = 9;
+    private static final float HURLS = 17;
+    private static final float SLUNG = 1.12f;
     /** How near its shoulder a hand comes on its way from one thing to another, in units. */
     private static final float CLEAR = 9;
 
@@ -42,6 +58,17 @@ final class Motion {
     /** Whether their feet are where they stood already. */
     private boolean stands;
     private float airborne;
+    /** How hard they are at it to stay upright as they fall, 0 to 1, and how far they have come with that. */
+    private float balances;
+    private float flails;
+    /** How far they lie on the air as somebody does who falls free, 0 to 1; whether they have been at that in this fall; and for how long yet they stay upright. */
+    private float free;
+    /** How far they are hurled up, limbs after the body, 0 to 1. */
+    private float hurled;
+    /** Whether they have just been, and are still as far over as that left them. */
+    private boolean slung;
+    private boolean lay;
+    private float upright;
     private float yaw;
     private float height;
     private float raised;
@@ -135,6 +162,10 @@ final class Motion {
             raised = raisedSpeed = 0;
             squash = squashSpeed = 0;
             airborne = s.way == Way.AIR ? 1 : 0;
+            balances = 0;
+            free = upright = hurled = 0;
+            lay = slung = false;
+            flails = s.t * 6;
             goes = false;
             phase = s.t * 2;
             dt = 0;
@@ -169,6 +200,9 @@ final class Motion {
             }
         } else {
             airborne = 0;
+            balances = free = upright = hurled = 0;
+            slung = false;
+            lay = false;
         }
         if (way == Way.FOOT || way == Way.YIELD || way == Way.COWER) {
             if (was != Way.FOOT && was != Way.YIELD && was != Way.COWER && !fresh) {
@@ -226,7 +260,49 @@ final class Motion {
                 }
                 wantsTip = 0;
             }
-            case AIR -> Moves.air(p, up, ahead, lead, s.t);
+            case AIR -> {
+                Moves.air(p, up, ahead, lead, s.t);
+                // Whoever hangs from something open, or is wound in, does neither.
+                boolean loose = s.hand != com.example.abyss.item.Kind.UMBRELLA && s.wound <= 0.3f && s.hauls == null;
+                upright = s.busy() ? STAYS : Math.max(0, upright - dt);
+                float bears = Pose.ramp(airborne, 0.5f, 1.3f) * Pose.ramp(Math.abs(up), BEARS, LIES);
+                // What throws them up has them by the body, and the air comes from above: arms and legs are left behind, until they are as slow as those.
+                boolean thrown = loose && !s.leaps && upright <= 0;
+                float hurls = thrown ? Math.max(Pose.ramp(s.vy, LIFTS, HURLS), hurled > 0.3f ? Pose.ramp(s.vy, -3, 7) : 0) : 0;
+                hurled = fresh ? hurls : hurled + Math.clamp(hurls - hurled, -dt / (upright > 0 ? RIGHTS : 0.7f), dt / 0.3f);
+                lay = loose && (lay || bears > 0.5f && up < 0 || hurled > 0.6f);
+                // Once they lie they stay so for as long as they fall; for whatever their hands are to do they come upright, and lie down again after it.
+                boolean lies = lay && upright <= 0 && s.vy < 2;
+                free = fresh ? lies ? 1 : 0 : Math.clamp(free + (lies ? dt / LAYS : -dt / RIGHTS), 0, 1);
+                float falls = loose ? Pose.ramp(airborne, WOBBLES, FLAILS) * (1 - free) * (1 - hurled) * (lies ? 0 : 1) : 0;
+                balances += (falls - balances) * (1 - (float) Math.exp(-dt * 6));
+                flails += dt * Pose.mix(3.4f, 5, Pose.ramp(Math.abs(up), 5, 40));
+                if (balances > 0.002f) {
+                    // Over this way and that, never the same way twice, and caught again.
+                    float over = 0.62f * Pose.sin(flails * 0.31) + 0.38f * Pose.sin(flails * 0.53 + 2);
+                    float aside = 0.6f * Pose.sin(flails * 0.37 + 1) + 0.4f * Pose.sin(flails * 0.67 + 4);
+                    Moves.balance(p, balances, flails, over, aside);
+                    wantsTip = 0.14f * over * balances;
+                    wantsBank = 0.12f * aside * balances;
+                }
+                slung = (slung || hurled > 0.6f) && upright <= 0 && free < 1;
+                if (hurled > 0 || slung) {
+                    // Slung about by it: over further and back, and round to one side and the other.
+                    float over = slung ? 1 : Pose.ease(hurled);
+                    Moves.hurled(p, Pose.ease(hurled), Pose.ramp(up, HURLS, 55), s.t);
+                    wantsTip = Pose.mix(wantsTip, SLUNG + 0.24f * Pose.sin(s.t * 1.9), over);
+                    wantsBank = Pose.mix(wantsBank, 0.3f * Pose.sin(s.t * 1.4 + 1) + 0.1f * Pose.sin(s.t * 3.7), over);
+                }
+                if (free > 0) {
+                    // They steer with it, a little to one side and to the other, and never lie quite still.
+                    float steers = 0.6f * Pose.sin(s.t * 0.9) + 0.4f * Pose.sin(s.t * 1.7 + 2);
+                    float over = Pose.ease(Pose.ramp(free, 0.12f, 1));
+                    Moves.free(p, free, steers, Pose.ramp(Math.abs(up), BEARS, 60), s.t);
+                    wantsTip = Pose.mix(wantsTip, LEVEL + 0.06f * Pose.sin(s.t * 1.3 + 1), over);
+                    wantsBank = Pose.mix(wantsBank, 0.13f * steers + Math.clamp(-turns * 0.12f, -0.4f, 0.4f), over);
+                }
+                eager = hurled > 0.05f ? 9 : lay ? 14 : 7;
+            }
             case ROLL -> Moves.roll(p, s.rolled, s.stumbles);
             case CLIMB -> {
                 phase += up * dt / Moves.ROPE * 2 * (float) Math.PI;

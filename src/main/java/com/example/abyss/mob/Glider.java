@@ -9,7 +9,7 @@ import com.example.abyss.world.gen.throat.ThroatGenerator;
 import java.util.List;
 
 /**
- * A throat glider. It can't fly, it can only fall well: so it is out while the breath goes up and carries it, and hangs in a hollow of the wall for the rest. From up
+ * A throat glider. It can't fly, it can only fall well: so it hangs in a hollow of the wall until the front of the out-breath has gone by, is out while that carries it, and is back in there before it has died down. From up
  * there it takes what the wind brings, sweeps out of their flock and Risers at night, the moths about a lamp, and it comes down on whatever makes a noise on the wall:
  * most of what does that is hurt or about to fall.
  */
@@ -17,7 +17,9 @@ final class Glider extends Deep {
 
     private static final Anatomy BODY = ThroatBodies.glider();
     /** How hard the breath has to blow for it to hold it up. */
-    static final float LIFTS = 0.13f;
+    static final float LIFTS = 0.02f;
+    /** It leaves the wall once it blows no harder than this. */
+    private static final float EASES = 0.62f;
 
     enum Does {CLINGS, SOARS, SWOOPS, SNATCHES, CLIMBS, HOMES}
 
@@ -96,9 +98,16 @@ final class Glider extends Deep {
         left = late;
     }
 
-    /** Whether the breath holds it up just now. */
+    /** Whether it is out just now: on what is left of the out-breath once the worst is over, and in the still air after that. */
     boolean carried() {
-        return Breath.flow(pit.keeper.seconds()) > LIFTS;
+        float now = pit.keeper.seconds();
+        float flow = Breath.flow(now, tube());
+        return Breath.stage(now) == Breath.Stage.LULL || flow > LIFTS && flow < EASES && Breath.flow(now + 2, tube()) <= flow;
+    }
+
+    @Override
+    float holdsOut() {
+        return EASES + 0.03f;
     }
 
     @Override
@@ -159,7 +168,8 @@ final class Glider extends Deep {
                 z = on.z() + on.nz() * 0.12;
                 if (!carried()) {
                     left = late;
-                } else if (left <= 0 && afraid <= 0) {
+                }
+                if (carried() && left <= 0 && afraid <= 0 || afraid > 0 && startled()) {
                     does = Does.SOARS;
                     vx = on.nx() * 5;
                     vy = 2;
@@ -253,11 +263,21 @@ final class Glider extends Deep {
                 double hz = on.z() + on.nz() * 1.2;
                 double d = far(hx - x, hy - y, hz - z);
                 glide(hx, hy, hz, Math.min(10, 2 + d), 3, dt);
-                if (d < 0.9) {
+                if (d < 0.9 && !gale()) {
                     cling();
                 }
             }
         }
+    }
+
+    /** Whoever comes right up to it has it off the wall, whatever blows. */
+    private boolean startled() {
+        for (Quarry q : pit.quarries) {
+            if (q.there() && far(q.x() - x, q.y() + 1 - y, q.z() - z) < 4) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void climbs() {

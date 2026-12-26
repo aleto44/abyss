@@ -594,17 +594,36 @@ over the flare is its underside. The sea fills the floor, 800 under the canopy.
   26-block cell at 45%; a few vines hanging from the ceiling and moss from the canopy's underside
   (stride 1). The hollow tree's trunk in the middle (above).
 - The sea: `WATER` from −9,400 down to ~−9,880 (`HALOCLINE`), `BRINE` below (a second surface
-  where they meet), bed of sand and fungus (salt under the brine) at ~−10,170, rising near the
-  wall. Over its middle hangs the mother tree's dead crown.
+  where they meet), its bed at ~−10,170 (below), rising near the wall to a beach that slopes through the tide's twelve blocks, with
+  driftwood along the tide mark. Over its middle hangs the mother tree's dead crown.
 - The whirlpool: the surface drops as `SEA − VORTEX / r²`, reaching the bed at the Drain's radius
   (`DrainGenerator.RADIUS`, 48), with an open air core straight down into the Drain. The funnel is
   small: 300 blocks out the surface has dropped 18, 100 out about 180.
 - The wall carries four old shorelines (−9,260, the beach at the surface, −9,560, −9,720):
   shelves 45 ± 25 wide with ruined `SANDSTONE` walls and pillars on them.
-- Log rafts float on the sea, a quarter sunk to the bed (`world/water/Rafts` places both). Only
-  the sunken ones are terrain (`WOOD`); the floating ones ride the waves as models, with mushrooms
-  on them (`MUSHROOM` caps on pale `STEM`): up to four clumps a log, a big one 2.4–5.6 tall with
-  up to five small ones round it ([`water.md`](water.md#rafts-worldwaterrafts-renderraftrenderer)).
+- What floats on the sea is no terrain ([`water.md`](water.md#driftwood-worldwaterrafts-drift-renderraftrenderer)).
+
+### The sea's bed and its islands (`world/gen/dome/SeaBed`)
+
+A forest hangs over the sea upside down, so what lies on the bed is what has come off that forest since the core sank away. It lies in rings:
+
+- **Round the whirlpool**, out to about 430: bare rock with grooves worn into it that curve in to the Drain. The water runs too fast for anything to stay.
+- **The mother tree's crown**: the trunk hangs broken off under the canopy ([the Hollow](#the-hollow-worldgenrootshollowtree)), and what hung below the break
+  lies here on its side, half sunk into the bed: a hollow trunk 560 long and up to 410 thick, its torn end open towards the whirlpool, holes rotted into its sides,
+  and the stumps of nine limbs standing up out of the brine into the clear water. One can swim in; it is dark in there. It lies wherever the islands leave most room.
+- **Under the living forest**, from about 760 to 3,700: leaves gone to black `MUD` in long drifts, with fallen trees criss-cross and half buried in it, in heaps where many
+  fell. Here and there a grove stands upright, bare: trees that came down with so much rock in their roots that they sank feet first.
+- **Beyond the forest's edge**, all of it from about 4,350: pale sand, and boulders off the wall.
+
+In the brine nothing rots, for nothing lives there to eat it: bark and leaves are still on, with salt grown over them. Above it wood rots like any other, with fungus on it,
+and mussels along the line. Timber that is too heavy for the sea and too light for the brine hangs on the brine's surface, a second floor half way down.
+
+**The islands** (`Islands`, up to 15): giants that fell crown first and still stand on their heads in the bed. The island is the root plate, stone and soil held by roots, 21 to
+47 in radius, its ground 2.4 to 5.4 below the sea's middle level: under water at high tide, dry for one to two minutes of the five at low tide. Hollows in it keep pools. On every
+third one an artifact is caught in the roots (`Islands.caught`, placed by `item/Finds`).
+
+All of it is a formula of the seed. Lengths of wood thinner than about a third of a voxel aren't drawn from afar, since a voxel would make beams of them; the rest are drawn at least
+as thick as they are. `SeaBedTest` checks the islands against the tide, what they stand on and hold, and that the crown can be swum into. See the `sea-*` views.
 
 ## The Drain (`world/gen/drain`)
 

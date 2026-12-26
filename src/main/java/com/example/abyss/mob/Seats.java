@@ -68,6 +68,7 @@ public final class Seats {
         private final List<Integer> rows = new ArrayList<>();
         private long frame;
         private int casts;
+        boolean hurries;
 
         All() {
             for (int i = 0; i < ROWS; i++) {
@@ -77,7 +78,8 @@ public final class Seats {
 
         void begins() {
             frame++;
-            casts = 70;
+            casts = hurries ? 60000 : 70;
+            hurries = false;
         }
 
         /** Those of a party that comes down somewhere, sits there or has just left; or null while there are none or nobody is near enough to see. */
@@ -100,7 +102,8 @@ public final class Seats {
                 known.put(key, seats);
             }
             seats.used = frame;
-            seats.late = s.lands > 0 && Deep.far(home[0] - cx, home[1] - cy, home[2] - cz) < 250 ? (float) s.lands : 0;
+            // Whoever has sat out the wind for a while is simply there: nobody flies down through that.
+            seats.late = s.lands > 0 && (s.lands < 6 || !Wheels.braces(f)) && Deep.far(home[0] - cx, home[1] - cy, home[2] - cz) < 250 ? (float) s.lands : 0;
             if (seats.anyLate && s.lands < 0) {
                 seats.anyLate = false;
                 for (int i = 0; i < seats.many; i++) {
@@ -182,7 +185,7 @@ public final class Seats {
         return true;
     }
 
-    /** In rows along a log, wherever that has got to. */
+    /** All over a log, wherever that has got to: on its top, where there is room for their feet. */
     private void floats(Pit pit, Rafts.Log log, int want) {
         int rows = 7;
         if (on == null) {
@@ -200,25 +203,19 @@ public final class Seats {
                 on[i * 4 + 2] = looks();
             }
         }
-        double[][] ends = new double[rows * 2][4];
-        for (int i = 0; i < rows * 2; i++) {
-            double b = (i / 2 - rows / 2) * 0.19 * log.radius();
-            if (!pit.ground().place(log, (i % 2 - 0.5) * 0.9 * log.length(), b, 0.05, pit.keeper.seconds(), ends[i])) {
-                many = 0;
-                return;
+        double[] p = new double[4];
+        many = 0;
+        for (int i = 0; i < on.length / 4; i++) {
+            double b = (on[i * 4] - rows / 2) * 0.19 * log.radius();
+            if (!pit.ground().place(log, (on[i * 4 + 1] - 0.5) * 0.9 * log.length(), b, 0.02, pit.keeper.seconds(), p)) {
+                continue;
             }
-        }
-        double[] middle = ends[rows / 2 * 2];
-        x = middle[0];
-        y = middle[1];
-        z = middle[2];
-        many = on.length / 4;
-        for (int i = 0; i < many; i++) {
-            int row = (int) on[i * 4];
-            double u = on[i * 4 + 1];
-            double[] p = ends[row * 2];
-            double[] q = ends[row * 2 + 1];
-            put(i, p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u, (float) on[i * 4 + 2], 0, 1, 0);
+            if (many == 0) {
+                x = p[0];
+                y = p[1];
+                z = p[2];
+            }
+            put(many++, p[0], p[1], p[2], (float) on[i * 4 + 2], 0, 1, 0);
         }
         version++;
     }

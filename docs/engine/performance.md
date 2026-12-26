@@ -1038,3 +1038,8 @@ Not measured: a visible window, a quiet PC, and a fight with a whole pack.
 
 **Lamps of delvers seen from afar** (`Lights.carried`, `Folk.afar`, 2026-12-26). Hidden, `--gpu`, 1600x900, two runs each with and without far lamps lighting the rock: the card takes 1.23 / 1.24 ms against 1.22 / 1.23 at
 `edge`, and 1.78 / 1.78 against 1.77 / 1.78 in `forest`. The delvers who go about far off are in both. Working out where one of them goes takes 0.5 to 1.2 s on a quiet thread, once when somebody comes to a layer and when they move on.
+
+**The tide, the bed and the breath** (2026-12-26). Hidden, `--gpu`, 1600x900, against the commit before them, with another session at work on the PC, so only the card's own times count, and those roughly.
+The sea takes 1.0 to 1.5 ms of the card in `oceania` against 0.3 to 0.7, for its foam lines, and 0.19 against 0.16 in `eruption`; the whole picture there 2.6 to 3.6 ms against 2.5 to 3.1. The Throat's grit
+takes 0.06. The foam's noise is worked out only where there can be foam: over the whole sea it took 0.7 ms in `eruption`.
+Making a chunk of the bed takes about 1.1 ms against 0.9, in the mother tree's crown 4.8 (12 at most). At the surface `bench` shows no difference. Not measured: a visible window and a quiet PC.

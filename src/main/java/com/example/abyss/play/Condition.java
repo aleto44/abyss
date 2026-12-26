@@ -13,6 +13,7 @@ import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.item.Remains;
+import com.example.abyss.world.air.Eruption;
 import com.example.abyss.world.World;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ShaftLight;
@@ -233,6 +234,26 @@ final class Condition {
 
     // ------------------------------------------------------------------ what hurts
 
+    /** From this fast on, blocks a second, the ground leaves nobody a leg to fall over on. */
+    private static final float SPLATS = 30;
+
+    /** What that sounds like, and what comes off them. */
+    private void splat(float speed) {
+        splat(play, play.player.x, play.player.y, play.player.z, speed);
+    }
+
+    /** The same for anybody. */
+    static void splat(Play play, double x, double y, double z, float speed) {
+        com.example.abyss.life.Strewn s = play.blade.strewn;
+        for (int i = 0; i < 9; i++) {
+            float a = i * 0.698f + 0.3f;
+            s.drips(x + 0.35 * Math.cos(a), y + 0.12, z + 0.35 * Math.sin(a), (float) Math.cos(a), 0.45f, (float) Math.sin(a), 9, Math.min(6.5f, speed * 0.11f));
+        }
+        play.heard(com.example.abyss.sound.Sound.LAND_HARD, x, y + 0.2, z, 1, 0.8f);
+        play.heard(com.example.abyss.sound.Sound.HIT_FLESH, x, y + 0.2, z, 1, 0.62f);
+        play.heard(com.example.abyss.sound.Sound.HIT_BONE, x, y + 0.2, z, 0.9f, 0.75f);
+    }
+
     private void fell(float speed) {
         boolean left = (((long) Math.floor(play.player.x * 7) ^ (long) Math.floor(play.player.z * 7)) & 1) == 0;
         String before = state();
@@ -241,7 +262,11 @@ final class Condition {
             play.witness.fell();
         }
         if (dead) {
-            die("You fell.");
+            boolean far = speed > SPLATS;
+            die(far ? com.example.abyss.item.Remains.SPLAT : "You fell.");
+            if (far) {
+                splat(speed);
+            }
         } else {
             hurts(before);
         }
@@ -252,7 +277,8 @@ final class Condition {
         if (clock - struck < 0.4 || play.arts.handy.covered()) {
             return;
         }
-        float speed = play.powers.strikes(p);
+        float water = p.noclip || p.flying ? 0 : Eruption.strikes(p.x, p.y + 0.9, p.z, play.air.time());
+        float speed = Math.max(water, play.powers.strikes(p));
         if (speed > Numbers.RUBBLE_FROM) {
             struck = clock;
             String before = state();
@@ -260,7 +286,7 @@ final class Condition {
             Part p2 = arm ? Part.LEFT_ARM : Part.RIGHT_ARM;
             float gets = meets(p2, false, Cut.Way.WEIGHT, speed > 2 * Numbers.RUBBLE_FROM, 1);
             if (body().harm(Part.HEAD, speed / Numbers.RUBBLE_STEP) | body().harm(p2, speed / Numbers.RUBBLE_STEP * 0.6f * gets)) {
-                die("Rock fell on you.");
+                die(water >= speed ? "The water came down on you like rock." : "Rock fell on you.");
             } else {
                 hurts(before);
             }
@@ -477,7 +503,7 @@ final class Condition {
             case THE_BOILER -> (0.6f + 0.4f * deep) / Numbers.BOILER_KILLS;
             default -> 0;
         };
-        if (l.ordinal() >= Layer.THE_DRAIN.ordinal() && play.air.push((float) p.x, (float) p.y + 0.9f, (float) p.z, blast)) {
+        if (l.ordinal() >= Layer.OCEANIA.ordinal() && play.air.push((float) p.x, (float) p.y + 0.9f, (float) p.z, blast)) {
             hot += blast[3] / Numbers.STEAM_KILLS;
         }
         if (block(p, 0.4) == VoxelType.BRINE.id()) {

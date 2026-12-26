@@ -36,9 +36,12 @@ class KiteTest {
         double most = -1e9;
         int looks = 0;
         int still = 0;
+        int calm = 0;
         for (int i = 0; i < 360; i++) {
             w.run(0.5);
             for (Kite k : all) {
+                calm += k.braces() ? 0 : 1;
+                assertTrue(!com.example.abyss.world.air.Breath.gale(w.seconds(), k.tube(), 0) || k.doing().equals("PERCHES"), k.doing() + " in the gale, " + w.seconds() % 300 + " into the breath");
                 does.merge(k.doing(), 1, Integer::sum);
                 fastest = Math.max(fastest, Deep.far(k.vx, k.vy, k.vz));
                 least = Math.min(least, k.y - home.y());
@@ -51,13 +54,34 @@ class KiteTest {
             }
         }
         System.out.printf("[kites] %d of home %d at %.0f: %s, fastest %.1f, from %.0f to %.0f, on still wings %d%%%n", all.size(), nr, home.y(), does, fastest, least, most, 100 * still / looks);
-        assertTrue(looks > 0.6 * 360 * all.size(), does + "");
+        assertTrue(looks > 0.6 * calm, does + "");
         assertTrue(still > 0.6 * looks, still + " of " + looks);
         assertTrue(does.getOrDefault("SOARS", 0) > 0.35 * looks, does + "");
         assertTrue(fastest < 26 && least > -115 && most < 58, fastest + ", " + least + ", " + most); // higher than it soars only as it comes up out of a stoop
         w.time(21);
         w.run(100);
         assertEquals(all.size(), (int) all.stream().filter(k -> k.doing().equals("PERCHES")).count(), "still up at night");
+    }
+
+    /** Put up while it blows, it is carried off by that, and turned over and over; whether it lives through it or not, it isn't where it was. */
+    @org.junit.jupiter.api.Test
+    void whoeverIsFrightenedOffTheWallInTheGaleIsBlownAway() {
+        Wilds w = new Wilds(42);
+        Home home = w.homes(Layer.THE_THROAT).get(Home.Kind.KITES).get(4);
+        w.time(11);
+        w.breath = 50;
+        w.visit(home, 30, 3);
+        List<Kite> all = of(w).stream().filter(k -> k.home.key() == home.key()).toList();
+        assertTrue(!all.isEmpty() && all.stream().allMatch(k -> k.doing().equals("PERCHES")), "they sit it out");
+        double[] was = all.stream().mapToDouble(k -> k.y).toArray();
+        w.wind[1] = 45;
+        for (Kite k : all) {
+            k.scared(w.one.x, w.one.y, w.one.z, 6);
+        }
+        w.run(2.6);
+        for (int i = 0; i < was.length; i++) {
+            assertTrue(all.get(i).y > was[i] + 15, "up by " + (all.get(i).y - was[i]) + ", " + all.get(i).doing());
+        }
     }
 
     /** Whoever hangs in silk can look up and see them wait. */

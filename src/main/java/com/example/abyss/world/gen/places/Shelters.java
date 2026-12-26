@@ -85,10 +85,10 @@ final class Shelters {
             case LAST_HOUSE -> best(spots, s -> s.lie() == Lie.OBSIDIAN ? -0.006 * Math.abs(Math.hypot(s.x(), s.z()) - 330) : Double.NaN);
             // Any of the caves will do: they all bend out of the wind.
             case WIND_DOOR -> best(spots, s -> s.of() instanceof ThroatGenerator.Cave ? 0 : Double.NaN);
-            // At the back of a beach, where the waves have cut into the foot of the wall.
+            // At the back of a beach, where the waves have cut into the foot of the wall, and where it isn't far to the water.
             case TIDE_HOUSE -> {
                 DomeGenerator dome = (DomeGenerator) generator.generatorFor(Layer.OCEANIA);
-                yield best(spots, s -> s.lie() == Lie.BEACH ? 0 : Double.NaN).stream().map(s -> {
+                yield best(spots, s -> s.lie() == Lie.BEACH ? -0.02 * dome.shore(DomeGenerator.BEACH, (float) Math.atan2(s.z(), s.x()))[1] : Double.NaN).stream().map(s -> {
                     double a = Math.atan2(s.z(), s.x());
                     double r = dome.shore((int) s.y() - 1, (float) a)[0] - 7;
                     return s.moved(r * Math.cos(a), s.y(), r * Math.sin(a), s.facing());

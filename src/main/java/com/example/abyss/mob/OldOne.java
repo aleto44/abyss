@@ -64,8 +64,9 @@ final class OldOne extends Swimmer {
         } else {
             double[] p = new double[4];
             way.place(way.along(pit.age), p);
-            x = p[0];
-            z = p[2];
+            double k = dry ? 1 : Parting.drifts(p[0], p[2], pit.keeper.seconds());
+            x = p[0] * k;
+            z = p[2] * k;
             yaw = p[3];
         }
         double u = pit.age / BREATH;
@@ -146,7 +147,7 @@ final class OldOne extends Swimmer {
         }
         java.util.Set<com.example.abyss.world.water.Rafts.Log> now = new java.util.HashSet<>();
         List<com.example.abyss.world.water.Rafts.Log> near = new java.util.ArrayList<>();
-        rafts.floatingNear((float) x, (float) z, 260, near);
+        rafts.near((float) x, (float) z, pit.keeper.seconds(), 260, near);
         for (com.example.abyss.world.water.Rafts.Log log : near) {
             if (!pit.parting().touches(log)) {
                 continue;
@@ -202,8 +203,10 @@ final class OldOne extends Swimmer {
         OceaniaSea.current((float) px, (float) pz, pit.keeper.seconds(), sea);
         float[] c = new float[4];
         pit.wash().at(px, py, pz, pit.keeper.seconds(), c);
-        c[0] += sea[0] * (1 - c[3]);
-        c[2] += sea[1] * (1 - c[3]);
+        float[] tide = new float[2];
+        OceaniaSea.carries((float) px, (float) pz, pit.keeper.seconds(), tide);
+        c[0] += sea[0] * (1 - c[3]) + tide[0] * c[3];
+        c[2] += sea[1] * (1 - c[3]) + tide[1] * c[3];
         return c;
     }
 

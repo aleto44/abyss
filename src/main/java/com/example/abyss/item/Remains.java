@@ -29,6 +29,8 @@ public final class Remains extends Body {
     public final Map<Kind, Float> grown = new EnumMap<>(Kind.class);
     /** It lies still, until something near it changes. */
     boolean rests;
+    /** What they died of who fell so far that the ground did all of it. */
+    public static final String SPLAT = "You hit the ground.";
     /** Whether it has ever come to rest. */
     private boolean lain;
     /** Since when the layer grows over it, by the world's age: since they died, or later, for what is torn off has to grow again. */
@@ -111,6 +113,11 @@ public final class Remains extends Body {
             }
         }
         return bag.split(i, n);
+    }
+
+    /** Whether it lies as it hit the ground, after a long fall. */
+    public boolean splat() {
+        return how.equals(SPLAT);
     }
 
     /** All that is still on it. */

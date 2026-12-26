@@ -46,6 +46,7 @@ Each part is fine, hurt or broken, and arms and legs can be gone.
 | From | Mostly hurts |
 |---|---|
 | A fall | Legs first, then body. A short one does nothing, a middling one hurts, a long one breaks, a very long one kills. To be stopped in the air by a Breath Anchor is a landing like any other |
+| An eruption | Its steam scalds, in the whirlpool's core as further down. The water it throws up comes down round the whirlpool like falling rock |
 | Creatures | Where they get hold of you: a low biter the legs, something dropping from above the head and arms |
 | People | Guards use clubs and want you alive. Thieves and other delvers hit whatever is nearest |
 | Friends | Blasts, falling rubble and a badly aimed pick, all by accident or on purpose, exactly as from anyone else |
@@ -96,7 +97,7 @@ Since 2026-12-23, for one player. The numbers are first guesses, all in `item/Nu
   A right click on the stump in the bag bandages it, for what a splint costs. Rest grows it back by the same steps, gone, broken, hurt, fine, with its augments. Mending Thread does it at once; Mending Hands once they have grown in.
 - **Six parts, three states,** with the effects in the table above. The delver on the bag screen shows them, with words beside each; the health bar is gone. Outside it there is the limp, the arm held close,
   the cracked glass, breath that runs out, a view that sways, and moments of black. A broken arm still lets you hang on a rope and slide down it.
-- **Falls,** by how far you fell: nothing up to 5.6 blocks, a leg hurt from there, more from 9.6, broken from 15.6, legs and body from 24.6, and nobody lives through 36.6. Landing in water does nothing.
+- **Falls,** by how far you fell: nothing up to 5.6 blocks, a leg hurt from there, more from 9.6, broken from 15.6, legs and body from 24.6, and nobody lives through 36.6. Landing in water does nothing. Who comes down at 30 blocks a second or more is left flat on the ground.
 - **Falling rock** hurts whoever it lands on, and a blast whoever is near it.
 - **The town's guards** have a count of their own, which isn't shown: small knocks fade in seconds, and every 24 of them hurt a part. Who has too many is knocked out, not killed.
 - **Heat** builds up near lava, in steam, in the brine, in the lower Drain, the Boiler and the Source, and fades in 25 seconds out of it. Red squares close in from the edges of the view. Ember Heart bears all of it but the lava itself

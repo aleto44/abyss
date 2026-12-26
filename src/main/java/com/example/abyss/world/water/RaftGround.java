@@ -9,15 +9,14 @@ import java.util.List;
 /**
  * Oceania's floating logs as ground a body stands on ({@link MovingGround}).
  * <p>
- * A log here is exactly the log drawn ({@code render/RaftRenderer}). Its smooth model is the
- * quarter-block cubes inside a capsule, so its top here is the top of those cubes, not of the
- * ideal rod. It is carried by the same rigid tilt about its middle, at the same sea state
- * ({@link OceaniaSea#strength(Wind, float)}), so feet rest on the drawn wood to the cube at every
+ * A log here is exactly the log drawn ({@code render/RaftRenderer}): its top is the top of the cubes it is drawn with
+ * ({@link Drift.Shape#top}). It is carried by the same rigid tilt about its middle, at the same sea state
+ * ({@link OceaniaSea#strength(Wind, float)}), and drifts with the same tide, so feet rest on the drawn wood to the cube at every
  * moment of the swell.
  * <p>
- * A body stands where the rod's surface is no steeper than {@link #WALKABLE}: the round top, not
- * the flanks. Anything else it overlaps it is pushed out of: sideways out of a flank or an end,
- * or, if its middle is under the log (a diver), down. Swimming into a log stops at its side.
+ * A body stands where that is level enough: the round top, not the flanks. Anything else it overlaps it is pushed out of, rod by rod: sideways out of a flank or an
+ * end, or, if its middle is under the log (a diver), down. Swimming into a log stops at its side, and whoever walks along one
+ * goes round the limbs that stand up from it.
  * <p>
  * Not thread-safe: one for the simulation.
  */
@@ -25,11 +24,15 @@ public final class RaftGround implements MovingGround {
 
     /** Cubes per block in a smooth log, as the renderer builds it. */
     private static final float QUARTER = 4f;
-    /** The steepest spot on a log to stand on: the sine of its slope (about 49°). */
-    static final double WALKABLE = 0.75;
+    /** Thinner than this, blocks, it gives way: nobody is stopped by a twig. */
+    private static final double TWIG = 0.3;
+    /** What rises less than this over where one stands on a log is stepped over. */
+    private static final double STEP = 0.55;
     /** Logs are gathered within this of where a body is, and again once it is {@link #REGATHER} away. */
     private static final float GATHER = Rafts.REACH + 60f + Rafts.ASIDE;
     private static final float REGATHER = 40f;
+    /** The most that the tide has carried one from where it rests. */
+    private static final float DRIFTS = 190f;
     /** A box this far from the sea's level can't touch a floating log. */
     private static final float BAND = 30f;
     /** Closer than this is touching, not overlapping. */
@@ -47,6 +50,7 @@ public final class RaftGround implements MovingGround {
     private float stateB;
     private boolean nextA;
     private final float[] pose = new float[2];
+    private final double[] push = new double[3];
 
     public RaftGround(Rafts rafts, Wind wind) {
         this.rafts = rafts;
@@ -59,11 +63,11 @@ public final class RaftGround implements MovingGround {
         if (maxTop < OceaniaSea.LEVEL - BAND || minTop > OceaniaSea.LEVEL + BAND) {
             return false;
         }
-        gather(x, z);
+        gather(x, z, seconds);
         Rafts.Log best = null;
         double bestTop = 0;
         for (Rafts.Log log : near) {
-            double top = top(log, x, z, halfWidth, seconds);
+            double top = top(log, x, z, halfWidth, seconds, minTop, maxTop);
             if (top >= minTop && top <= maxTop && (best == null || top > bestTop)) {
                 best = log;
                 bestTop = top;
@@ -91,14 +95,11 @@ public final class RaftGround implements MovingGround {
         if (y + height < OceaniaSea.LEVEL - BAND || y > OceaniaSea.LEVEL + BAND) {
             return false;
         }
-        gather(x, z);
+        gather(x, z, seconds);
         boolean any = false;
-        for (Rafts.Log log : near) {
-            if (log.equals(standing)) {
-                continue;
-            }
-            Rafts.Log place = log;
-            log = rafts.now(place, seconds);
+        for (Rafts.Log place : near) {
+            Rafts.Log log = rafts.now(place, seconds);
+            Drift.Shape looks = log.looks();
             double dirX = Math.cos(log.angle());
             double dirZ = Math.sin(log.angle());
             double dx = x - log.x();
@@ -106,71 +107,108 @@ public final class RaftGround implements MovingGround {
             double a0 = dx * dirX + dz * dirZ;
             double c0 = -dx * dirZ + dz * dirX;
             double e = halfWidth * (Math.abs(dirX) + Math.abs(dirZ));
-            double half = 0.5 * log.length();
-            double r = log.radius();
-            if (Math.abs(c0) - e >= r || Math.abs(a0) - e >= half + r) {
-                continue;
-            }
-            // The footprint's point nearest the log's axis, and the axis's point nearest it.
-            double c = clamp(0, c0 - e, c0 + e);
-            double a = clamp(clamp(a0, -half, half), a0 - e, a0 + e);
-            double s = clamp(a, -half, half);
-            double da = a - s;
-            double rho = Math.sqrt(da * da + c * c);
-            if (rho >= r - TOUCH) {
+            if (Math.abs(c0) - e >= looks.beam || Math.abs(a0) - e >= looks.reach) {
                 continue;
             }
             Rafts.pose(log, seconds, state(seconds), pose);
-            double axis = pose[0] + pose[1] * s;
-            double h = Math.sqrt(r * r - rho * rho);
-            if (y >= axis + h - TOUCH || y + height <= axis - h + TOUCH) {
-                continue;
+            // The body as the log sees it: its feet over the log's own level there.
+            double feet = y - pose[0] - pose[1] * a0;
+            double stands = Double.NaN;
+            if (place.equals(standing)) {
+                stands = feet;
+            } else {
+                // Feet on or over the top the body can stand on there: that is for standing, not
+                // pushing. A body coming down through a sliver of a round flank was pushed sideways as it landed.
+                double top = top(place, x, z, halfWidth, seconds);
+                if (!Double.isNaN(top) && y >= top - TOUCH) {
+                    stands = feet;
+                }
             }
-            // Feet on or over the top the body can stand on there: that is for standing, not
-            // pushing. The drawn top is in quarter cubes and can lie a little inside the round
-            // rod, and a body coming down through that sliver was pushed sideways as it landed.
-            double standable = top(place, x, z, halfWidth, seconds);
-            if (!Double.isNaN(standable) && y >= standable - TOUCH) {
-                continue;
+            for (Drift.Rod rod : looks.rods) {
+                if (Math.max(rod.r0(), rod.r1()) >= TWIG) {
+                    any |= against(rod, a0, feet, c0, e, height, stands, push);
+                    if (push[0] != 0 || push[2] != 0) {
+                        out[0] += push[0] * dirX - push[2] * dirZ;
+                        out[2] += push[0] * dirZ + push[2] * dirX;
+                        a0 += push[0];
+                        c0 += push[2];
+                    }
+                    out[1] += push[1];
+                    feet += push[1];
+                }
             }
-            // How wide the rod is at the body's height: at its feet if they are above the axis,
-            // at its head if all of it is below, else the full width.
-            double head = y + height;
-            double level = y > axis ? y - axis : head < axis ? axis - head : 0;
-            double width = Math.sqrt(Math.max(0, r * r - level * level));
-            // A body whose middle is under the log there goes down, out from under it (a diver);
-            // any other goes out sideways, so swimming into a flank is stopped, not slipped under.
-            double sc = clamp(a0, -half, half);
-            if (Math.hypot(a0 - sc, c0) < width && y + 0.5 * height < axis) {
-                out[1] -= head - (axis - h);
-                any = true;
-                continue;
-            }
-            double side = width - rho;
-            if (side <= TOUCH) {
-                continue;
-            }
-            any = true;
-            double na = rho > 1e-6 ? da / rho : 0;
-            double nc = rho > 1e-6 ? c / rho : (c0 >= 0 ? 1 : -1);
-            out[0] += side * (na * dirX - nc * dirZ);
-            out[2] += side * (na * dirZ + nc * dirX);
         }
         return any;
     }
 
-    /** A log that is pushed aside takes along who stands on it. */
+    /**
+     * A body against one length of a log's wood, as the log sees both: how far that pushes it, into out. {@code stands} is where the feet are of one that stands on the
+     * log, else not a number: what is no higher than a step over them doesn't push.
+     */
+    private static boolean against(Drift.Rod rod, double x, double feet, double z, double e, double height, double stands, double[] out) {
+        out[0] = out[1] = out[2] = 0;
+        double wide = Math.max(rod.r0(), rod.r1()) + e;
+        double head = feet + height;
+        if (x < Math.min(rod.x0(), rod.x1()) - wide || x > Math.max(rod.x0(), rod.x1()) + wide || z < Math.min(rod.z0(), rod.z1()) - wide || z > Math.max(rod.z0(), rod.z1()) + wide
+                || head < Math.min(rod.y0(), rod.y1()) - wide || feet > Math.max(rod.y0(), rod.y1()) + wide) {
+            return false;
+        }
+        double dx = rod.x1() - rod.x0();
+        double dy = rod.y1() - rod.y0();
+        double dz = rod.z1() - rod.z0();
+        // The place on it nearest to the body's middle line, found in a few steps from one to the other.
+        double t = 0.5;
+        double up = 0;
+        double l2 = Math.max(1e-9, dx * dx + dy * dy + dz * dz);
+        for (int i = 0; i < 4; i++) {
+            up = clamp(rod.y0() + dy * t, feet, head);
+            t = clamp(((x - rod.x0()) * dx + (up - rod.y0()) * dy + (z - rod.z0()) * dz) / l2, 0, 1);
+        }
+        double r = rod.r0() + (rod.r1() - rod.r0()) * t;
+        double ox = x - rod.x0() - dx * t;
+        double oy = rod.y0() + dy * t;
+        double oz = z - rod.z0() - dz * t;
+        double flat = Math.hypot(ox, oz);
+        double off = Math.max(0, flat - e);
+        if (off >= r - TOUCH) {
+            return false;
+        }
+        double h = Math.sqrt(r * r - off * off);
+        if (feet >= oy + h - TOUCH || head <= oy - h + TOUCH || !Double.isNaN(stands) && oy + h < stands + STEP) {
+            return false;
+        }
+        double level = feet > oy ? feet - oy : head < oy ? oy - head : 0;
+        double width = Math.sqrt(Math.max(0, r * r - level * level));
+        // A body whose middle is under the log there goes down, out from under it (a diver);
+        // any other goes out sideways, so swimming into a flank is stopped, not slipped under.
+        if (flat < width && feet + 0.5 * height < oy && dy * dy < 0.25 * l2) {
+            out[1] = -(head - (oy - h));
+            return true;
+        }
+        double side = width - off;
+        if (side <= TOUCH) {
+            return false;
+        }
+        if (flat > 1e-6) {
+            out[0] = side * ox / flat;
+            out[2] = side * oz / flat;
+        } else {
+            double l = Math.max(1e-6, Math.hypot(dx, dz));
+            out[0] = -side * dz / l;
+            out[2] = side * dx / l;
+        }
+        return true;
+    }
+
+    /** A log takes along who stands on it, wherever the tide or something that pushes it takes it. */
     @Override
     public void carried(Object piece, double x, double z, float from, float to, double[] out) {
         out[0] = out[1] = 0;
-        if (!(piece instanceof Rafts.Log place) || rafts.wake == null) {
+        if (!(piece instanceof Rafts.Log place)) {
             return;
         }
         Rafts.Log a = rafts.now(place, from);
         Rafts.Log b = rafts.now(place, to);
-        if (a == place && b == place) {
-            return;
-        }
         double dx = x - a.x();
         double dz = z - a.z();
         double turn = b.angle() - a.angle();
@@ -191,7 +229,7 @@ public final class RaftGround implements MovingGround {
             return null;
         }
         List<Rafts.Log> logs = new ArrayList<>();
-        rafts.floatingNear((float) x, (float) z, Rafts.REACH + Rafts.ASIDE + 10, logs);
+        rafts.floatingNear((float) x, (float) z, Rafts.REACH + Rafts.ASIDE + DRIFTS, logs);
         for (Rafts.Log log : logs) {
             if (name(log) == name) {
                 return log;
@@ -229,7 +267,13 @@ public final class RaftGround implements MovingGround {
 
     /** The highest standable top of one log under the box, or NaN (see {@link #top(Object, double, double, double, float)}). */
     private double top(Rafts.Log place, double x, double z, double halfWidth, float seconds) {
+        return top(place, x, z, halfWidth, seconds, -1e9, 1e9);
+    }
+
+    /** The highest between two heights. */
+    private double top(Rafts.Log place, double x, double z, double halfWidth, float seconds, double lowest, double highest) {
         Rafts.Log log = rafts.now(place, seconds);
+        Drift.Shape looks = log.looks();
         double dirX = Math.cos(log.angle());
         double dirZ = Math.sin(log.angle());
         double dx = x - log.x();
@@ -238,58 +282,40 @@ public final class RaftGround implements MovingGround {
         double c0 = -dx * dirZ + dz * dirX;
         // The box's footprint seen along and across the log.
         double e = halfWidth * (Math.abs(dirX) + Math.abs(dirZ));
-        double half = 0.5 * log.length();
-        double r = log.radius();
-        if (Math.abs(c0) - e >= r || Math.abs(a0) - e >= half + r) {
+        if (Math.abs(c0) - e >= looks.beam || Math.abs(a0) - e >= looks.reach) {
             return Double.NaN;
         }
         Rafts.pose(log, seconds, state(seconds), pose);
-        // Across, the footprint's row nearest the axis is the highest; along, the highest is at
-        // one of the footprint's ends or where the rod ends inside it.
-        double c = clamp(0, c0 - e, c0 + e);
-        double best = cubeTop(log, a0 - e, c);
-        best = higher(best, cubeTop(log, a0 + e, c));
-        best = higher(best, cubeTop(log, clamp(half, a0 - e, a0 + e), c));
-        best = higher(best, cubeTop(log, clamp(-half, a0 - e, a0 + e), c));
-        return best;
-    }
-
-    /**
-     * The top of the drawn cubes at (along, across) from the log's middle, with {@link #pose}
-     * already holding the log's pose, or NaN where there is no cube or the spot is too steep.
-     */
-    private double cubeTop(Rafts.Log log, double along, double across) {
         double slope = pose[1];
         double cos = 1 / Math.sqrt(1 + slope * slope);
         double sin = slope * cos;
-        double r = log.radius();
-        double half = 0.5 * log.length();
-        double r4 = r * QUARTER;
-        // Columns of cubes stand on whole quarters out from the axis, either way.
-        double pz = Math.floor(across * QUARTER) + 0.5;
-        // The model is tilted about the log's middle: a cube top about r up sits a little
-        // back along the log from where it would untilted.
-        double along0 = (along + r * sin) / cos;
-        double past = Math.abs(along0) - half;
-        double px = past <= 0 ? 0 : Math.floor(past * QUARTER) + 0.5;
-        double q2 = r4 * r4 - pz * pz - px * px;
-        if (q2 <= 0.25) {
-            return Double.NaN; // no cube in this column (the renderer's test: centre inside the radius)
+        // The model is tilted about the log's middle: a cube so far up sits a little back along the log from where it would untilted.
+        double back = log.radius() * sin;
+        double best = Double.NaN;
+        int many = (int) Math.ceil(2 * e * QUARTER) + 1;
+        for (int i = 0; i < many; i++) {
+            double along = (a0 - e + 2 * e * i / Math.max(1, many - 1) + back) / cos;
+            for (int k = 0; k < many; k++) {
+                short h = looks.top(along, c0 - e + 2 * e * k / Math.max(1, many - 1));
+                if (h != Drift.NONE) {
+                    double top = pose[0] + along * sin + h / QUARTER * cos;
+                    best = top >= lowest && top <= highest ? higher(best, top) : best;
+                }
+            }
         }
-        if (pz * pz + px * px > WALKABLE * WALKABLE * r4 * r4) {
-            return Double.NaN;
-        }
-        double up = Math.ceil(Math.sqrt(q2) - 0.5) / QUARTER;
-        return pose[0] + along0 * sin + up * cos;
+        return best;
     }
 
-    /** The logs near (x, z), gathered again once it has moved on. */
-    private void gather(double x, double z) {
-        if (Float.isNaN(gatheredX) || Math.abs(x - gatheredX) > REGATHER || Math.abs(z - gatheredZ) > REGATHER) {
+    /** The logs near (x, z), gathered again once it has moved on, or the tide has moved them on. */
+    private void gather(double x, double z, float seconds) {
+        float k = Rafts.rests((float) x, (float) z, seconds);
+        float rx = (float) x * k;
+        float rz = (float) z * k;
+        if (Float.isNaN(gatheredX) || Math.abs(rx - gatheredX) > REGATHER || Math.abs(rz - gatheredZ) > REGATHER) {
             near.clear();
-            gatheredX = (float) x;
-            gatheredZ = (float) z;
-            rafts.floatingNear(gatheredX, gatheredZ, GATHER, near);
+            gatheredX = rx;
+            gatheredZ = rz;
+            rafts.floatingNear(rx, rz, GATHER, near);
         }
     }
 

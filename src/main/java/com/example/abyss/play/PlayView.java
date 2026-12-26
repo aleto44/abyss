@@ -365,7 +365,8 @@ public final class PlayView {
         Puppet p = dressed(r);
         float t = (float) Math.clamp(r.seen / 0.75, 0, 1);
         lying.yaw = r.yaw;
-        lying.fallen = t * t * (3 - 2 * t);
+        lying.fallen = r.splat() ? 1 : t * t * (3 - 2 * t);
+        lying.splat = r.splat() ? r.seen : -1;
         p.show(stage, lying, r.hand, r.hooks, x, y, z, open(r.x, r.y, r.z));
         if (t >= 1 && p.made()) {
             shroud(stage, Shrouds.of(r), x, y, z);
@@ -521,6 +522,9 @@ public final class PlayView {
         stance.aims = (float) Math.toRadians(play.aiming.draw() >= 0 || play.arts.brace.how > 0 || !play.blade.swing().on() ? p.pitch : play.blade.pitch());
         stance.chest = Math.min(1, play.putting * 1.6f);
         stance.close = close;
+        stance.uses = play.arts.ring() != null || play.grown.ring() != null || play.own.hand != null && play.own.hand.marks() == 1 && play.own.hand.kind() == Kind.THICK_AIR
+                || play.arts.grapnels.out() || play.arts.grapnels.twirls();
+        stance.leaps = p.leapt();
         stance.way = switch (p.gifts.way) {
             case CLIMB -> Stance.Way.CLIMB;
             case OVER -> Stance.Way.OVER;

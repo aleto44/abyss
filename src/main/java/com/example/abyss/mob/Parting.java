@@ -1,5 +1,6 @@
 package com.example.abyss.mob;
 
+import com.example.abyss.world.water.OceaniaSea;
 import com.example.abyss.world.water.Rafts;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -116,7 +117,7 @@ final class Parting implements Rafts.Wake {
                 double dz = log.z() - z;
                 double px = dx * Math.cos(by) - dz * Math.sin(by);
                 double pz = dx * Math.sin(by) + dz * Math.cos(by);
-                most = Math.max(most, Math.abs(px * ax + pz * az) + Math.abs(Math.cos(a) * ax + Math.sin(a) * az) * log.length() / 2 + log.radius());
+                most = Math.max(most, Math.abs(px * ax + pz * az) + Math.abs(Math.cos(a) * ax + Math.sin(a) * az) * log.looks().reach + Math.abs(-Math.sin(a) * ax + Math.cos(a) * az) * log.beam());
             }
             return most;
         }
@@ -261,7 +262,14 @@ final class Parting implements Rafts.Wake {
         }
         double[] p = new double[4];
         way.place(way.along(age), p);
-        return new double[]{p[0], p[2]};
+        double k = drifts(p[0], p[2], (float) (clock + age - this.age));
+        return new double[]{p[0] * k, p[2] * k};
+    }
+
+    /** What the tide does to a place on its way, as to all that floats: what to multiply x and z with. The way is, like the logs' places, one with the tide half way. */
+    static double drifts(double x, double z, float seconds) {
+        float r = (float) Math.max(1, Math.hypot(x, z));
+        return OceaniaSea.drifted(r, seconds) / r;
     }
 
     /** Whether its side is on a log now. */

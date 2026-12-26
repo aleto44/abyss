@@ -41,7 +41,7 @@ design doc (or a section of one) in `docs/game/`.
 | **The village economy** (mostly settled 2026-12-22, [`economy.md`](economy.md)) | Built. Left open: what things cost, what the leader does if you cheat him | Phase 4 |
 
 ## Phase 0 – Foundation (what's left)
-- Things that change over time: the breath's clock and the wind are built ([`../engine/air.md`](../engine/air.md)), and so are the tide, the whirlpool slackening before an eruption, the eruption's steam and geyser, swimming and water that flows where the player digs ([`../engine/water.md`](../engine/water.md)). The eruption pushes the player, but doesn't harm anything yet.
+- Things that change over time: the breath's clock and the wind are built ([`../engine/air.md`](../engine/air.md)), and so are the tide, the whirlpool slackening before an eruption, the eruption's steam and geyser, swimming and water that flows where the player digs ([`../engine/water.md`](../engine/water.md)). The breath carries whoever is in the Throat, and the eruption throws, scalds and drops its water on them.
 - Tuning how many artifacts there are, and how rare, at each depth (`item/Finds`).
 - Worlds: built. Any number of them, each with its own seed, mode and save, on the shelf the game opens with ([`inventory_and_ui.md`](inventory_and_ui.md#the-shelf-of-worlds)).
 - Persistence: the seed, the world's age, the player's place and every edit are saved ([`../engine/regrowth.md`](../engine/regrowth.md)). What people and players did and own is saved too.

@@ -137,14 +137,17 @@ final class Tow implements Wash {
         double come = way.along(parting.age(seconds));
         double[] p = new double[4];
         way.place(come, p);
-        out[X] = p[0];
-        out[Z] = p[2];
+        // The tide carries it and the water it has stirred in and out, as it does all that floats.
+        double k = Parting.drifts(p[0], p[2], seconds);
+        out[X] = p[0] * k;
+        out[Z] = p[2] * k;
         out[COS] = Math.cos(p[3]);
         out[SIN] = Math.sin(p[3]);
         out[SPEED] = way.speed();
         way.place(come - TAIL - 300, p);
-        double dx = p[0] - out[X];
-        double dz = p[2] - out[Z];
+        k = Parting.drifts(p[0], p[2], seconds);
+        double dx = p[0] * k - out[X];
+        double dz = p[2] * k - out[Z];
         double past = dx * out[COS] + dz * out[SIN] + TAIL;
         out[BEND] = past < -100 ? (dx * out[SIN] - dz * out[COS]) / (past * past) : 0;
         out[COME] = come % (EDDY * 1000); // small enough for a shader, and the eddies don't notice

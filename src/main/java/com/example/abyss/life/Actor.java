@@ -867,12 +867,54 @@ final class Actor extends Pose {
         writhes = 0.5f * s.twists * s.laid;
         y += s.slung * fallen;
         over = way == Stance.Way.ROLL && !s.stumbles ? 2 * (float) Math.PI * ease(Math.clamp((s.rolled - 0.06f) / 0.76f, 0f, 1f)) : 0;
+        if (s.splat >= 0) {
+            y += splat(s.splat);
+        }
         solve(look, x, y, z, s.turned());
         fallen = over = fallsTo = writhes = 0;
         hold(look, null);
         if (s.headless) {
             at[NECK].hide();
         }
+    }
+
+    /**
+     * Somebody who fell too far, from the moment they meet the ground: flat on their front, and nothing of them holds. Arms and legs come down after the rest and are thrown
+     * up off it once more, all of them leaves the ground by a hand, and then they lie as no living person does.
+     *
+     * @param t seconds since then
+     * @return how much higher than the ground that is, in blocks
+     */
+    private float splat(float t) {
+        fallen = 1;
+        fallsTo = (float) Math.PI;
+        float lies = 1 - (float) Math.exp(-t * 11);
+        // Down with a slap, up, and down for good. The ground is before them.
+        float whips = t < 0.05f ? -9 * (1 - t / 0.05f) : -7.5f * sin((float) Math.PI * Math.min(1, (t - 0.05f) / 0.3f));
+        set(left, mix(20, 14.5f, lies), mix(47, 53, lies), 1.5f + whips);
+        set(right, mix(-20, -17, lies), mix(47, 33, lies), 1.5f + 0.7f * whips);
+        elbowL = 1;
+        elbowR = 0.2f;
+        set(footL, mix(7, 13, lies), mix(11, 13, lies), 1 + 1.3f * whips);
+        set(footR, mix(-7, -4.5f, lies), mix(11, 3.2f, lies), 1 + whips);
+        kneeL = 1;
+        kneeR = 0.3f;
+        freeL = freeR = 1;
+        toeL = 0.9f;
+        toeR = 0.5f;
+        turnL = 0.8f * lies;
+        drop = tip = bank = rise = ahead = 0;
+        bend = -0.24f * (1 - lies) + 0.02f * whips;
+        hipPitch = 0;
+        hipTurn = 0.3f * lies;
+        twist = -0.42f * lies;
+        lean = 0.2f * lies;
+        look = 1.15f * lies;
+        nod = -0.62f * (1 - lies) - 0.12f;
+        hem = hemSide = 0;
+        float once = Math.clamp((t - 0.04f) / 0.32f, 0, 1);
+        float again = Math.clamp((t - 0.36f) / 0.15f, 0, 1);
+        return 0.95f * once * (1 - once) + 0.2f * again * (1 - again);
     }
 
     /** Lays a hand on a part of theirs, the other one if it is an arm; for a leg they bend down. */

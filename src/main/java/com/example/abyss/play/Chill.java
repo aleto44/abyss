@@ -112,7 +112,7 @@ final class Chill {
 
     /** The night's air, that the in-breath draws down from the surface. */
     private float throat() {
-        float down = Math.max(0, -Breath.flow(play.air.time())) / 0.6f;
+        float down = Math.max(0, -Breath.flow(play.air.time())) / Breath.IN_PEAK;
         float night = 1 - Math.min(1, Day.light(play.air.now()) * 2.5f);
         return Numbers.THROAT_COLD * Math.min(1, down * 1.6f) * night;
     }

@@ -122,6 +122,12 @@ public final class Stance {
     /** The way the line goes that they hang on by their left hand, in the world, one long; or null. */
     public float[] hauls;
     public com.example.abyss.item.Injuries.Part tended;
+    /** Whether they are using something in a way that nothing else here tells of: they want to be upright for it. */
+    public boolean uses;
+    /** Whether it was their own legs that sent them up: then nothing hurls them. */
+    public boolean leaps;
+    /** Seconds since they came down on the ground out of a long fall, and it killed them; below 0 if nothing of the kind. */
+    public float splat = -1;
     /** How they move, as nobody else does. */
     Gait.Style style = Gait.Style.PLAIN;
     /** What goes on from one frame to the next. */
@@ -142,6 +148,12 @@ public final class Stance {
             spot[1] = (float) (g[1] - y);
             spot[2] = (float) (g[2] - z);
         }
+    }
+
+    /** Whether their hands or their whole body are at something, so that they can't just lie on the air. */
+    boolean busy() {
+        return uses || blow >= 0 && blow < 1 || swing != null && swing.on() || draws >= 0 || brace != null && brace.how > 0 || effort != null && effort.busy()
+                || tends > 0 || chest > 0 || close > 0 || reach > 0 || low > 0.1f || extras != null && (extras.sting >= 0 || extras.coils > 0.1f);
     }
 
     /** What they climb on, and the edge they get up over, are where that body has them, whose feet are shown there. */

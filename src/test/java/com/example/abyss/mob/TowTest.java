@@ -192,6 +192,9 @@ class TowTest {
         // It bends as its way does: the stream lies where it was.
         double[] was = new double[4];
         parting.way().place(parting.way().along(AGE) - 380, was);
+        double k = Parting.drifts(was[0], was[2], 300);
+        was[0] *= k;
+        was[2] *= k;
         double dx = was[0] - g[0];
         double dz = was[2] - g[1];
         double past = dx * g[2] + dz * g[3] + Wash.TAIL;

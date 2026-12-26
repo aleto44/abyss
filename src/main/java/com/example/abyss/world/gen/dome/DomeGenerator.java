@@ -9,10 +9,7 @@ import com.example.abyss.world.gen.roots.Canopy;
 import com.example.abyss.world.gen.roots.HollowTree;
 import com.example.abyss.world.gen.roots.RootedForest;
 import com.example.abyss.world.voxel.VoxelType;
-import com.example.abyss.world.water.Rafts;
-
-import java.util.ArrayList;
-import java.util.List;
+import com.example.abyss.world.water.OceaniaSea;
 
 /**
  * The biggest open space in the abyss, {@code 2 * RADIUS} across round the forest and flaring
@@ -71,9 +68,14 @@ public final class DomeGenerator extends GridGenerator {
     static final float DRAIN_RADIUS = DrainGenerator.RADIUS;
     static final float VORTEX = (SEA - BOTTOM) * DRAIN_RADIUS * DRAIN_RADIUS;
     /** The sea's top this many blocks are SEA, which has no faces, and more on the funnel's steep sides. */
-    static final float SURFACE_BAND = 4f;
+    static final float SURFACE_BAND = OceaniaSea.TIDE + 5f;
+    /** The sea's own beach: how high it is at its back, which the highest tide doesn't reach, and how far it goes down from there, to under the lowest. */
+    public static final int BEACH = SEA + 8;
+    private static final float BEACH_FALLS = 17f;
+    /** What part of it is level, at the foot of the wall. */
+    private static final float BEACH_LEVEL = 0.4f;
     /** Old shorelines: shelf tops. The second is the sea's own beach. */
-    static final int[] SHORES = {SEA + 140, SEA + 2, SEA - 160, SEA - 320};
+    static final int[] SHORES = {SEA + 140, BEACH, SEA - 160, SEA - 320};
 
 
     private final int seed;
@@ -87,6 +89,7 @@ public final class DomeGenerator extends GridGenerator {
     private final float[] heave = new float[2];
     private final Canopy canopy;
     private final HollowTree hollow;
+    private final SeaBed sea;
 
     private final float[] colCeiling = new float[34 * 34];
     private final float[] colBed = new float[34 * 34];
@@ -110,6 +113,7 @@ public final class DomeGenerator extends GridGenerator {
         forest = new RootedForest.Stamper(roots);
         canopy = new Canopy(seed);
         hollow = new HollowTree(seed);
+        sea = new SeaBed(this.seed);
     }
 
     /** The chamber's radius: light falls everywhere in it. */
@@ -187,6 +191,8 @@ public final class DomeGenerator extends GridGenerator {
     public float bedAt(float x, float z, float r) {
         float rise = smoothstep(SEA_RADIUS - 400f, SEA_RADIUS - 10f, r);
         float b = BOTTOM + 4 + 22f * (0.5f + 0.5f * bed.GetNoise(x, z)) + 520f * rise * rise;
+        // Worn away round the whirlpool, and heaped with what the forest has dropped further out.
+        b += sea.heave(x, z, r);
         // A lip round the Drain.
         return b + 30f * smoothstep(DRAIN_RADIUS + 120f, DRAIN_RADIUS + 10f, r);
     }
@@ -239,8 +245,18 @@ public final class DomeGenerator extends GridGenerator {
             return VoxelType.AIR; // the whirlpool's hollow core, down to the Drain
         }
         float bedY = colBed[col];
+        if (y > bedY && sea.nearCrown(x, y, z)) {
+            VoxelType wood = sea.crown(x, y, z, colHalo[col], stride);
+            if (wood != null) {
+                return wood;
+            }
+        }
         if (y <= bedY) {
             float d = bedY - y;
+            VoxelType ground = sea.ground(x, z, r, d, Math.max(1f, stride), y < colHalo[col]);
+            if (ground != null) {
+                return ground;
+            }
             // On level ground a coarse voxel is higher than the band is wide: there the bed's own height counts, or it would be far too broad from afar.
             if (d < Math.max(2f, stride) && (stride > 2 ? mussels(x, (int) Math.floor(bedY), z, colHalo[col], 1) : mussels(x, y, z, colHalo[col], stride))) {
                 return VoxelType.SHELL;
@@ -260,6 +276,7 @@ public final class DomeGenerator extends GridGenerator {
             }
             // The top few blocks (more where the funnel is steep) are SEA, which has no faces:
             // the surface is drawn moving by the renderer (world/water/OceaniaSea).
+            // They reach down past where the lowest tide leaves them dry.
             return colSurface[col] - y < Math.max(colBand[col], 2f * stride) ? VoxelType.SEA : VoxelType.WATER;
         }
         if (y <= colCanopyTop[col]) {
@@ -291,21 +308,24 @@ public final class DomeGenerator extends GridGenerator {
         }
         for (int level : SHORES) {
             float d = level - y;
-            if (d < -30f || d > 34f + stride) {
+            if (d < -30f || d > (level == BEACH ? 34f + BEACH_FALLS : 34f) + stride) {
                 continue;
             }
-            float width = 45f + 25f * bulge.GetNoise(colDx[col] * 9f + level, 0f, colDz[col] * 9f);
+            float width = width(level, colDx[col], colDz[col]);
             float s = -into; // how far out from the wall
+            if (level == BEACH) {
+                d -= falls(s / width);
+            }
             // From afar never a single voxel: that would be all grass or sand, seen from below too.
             float deep = Math.max(0f, d - 2f * stride) / 30f;
             if (d >= 0f && d < Math.max(30f, 2f * stride) && s < width * (1f - (stride == 1 ? d * d / 900f : deep * deep))) {
-                if (d < Math.max(1f, stride)) {
-                    if (level == SEA + 2) {
-                        return VoxelType.SAND;
-                    }
-                    return level > SEA ? VoxelType.GRASS : VoxelType.SAND;
+                if (level == BEACH && stride >= 16 && s > width - 0.6f * stride) {
+                    return VoxelType.STONE; // its outermost voxel hangs over the water, and would show sand from below
                 }
-                return VoxelType.STONE;
+                if (d < Math.max(1f, stride)) {
+                    return level > BEACH ? VoxelType.GRASS : VoxelType.SAND;
+                }
+                return level == BEACH && d < 4f && stride <= 2 ? VoxelType.SAND : VoxelType.STONE;
             }
             if (d < 0f) {
                 VoxelType ruin = ruin(col, level, -d, s, width, stride);
@@ -317,6 +337,17 @@ public final class DomeGenerator extends GridGenerator {
         return null;
     }
 
+    /** How far a shelf reaches out from the wall in a direction. The beach goes further, for it slopes. */
+    private float width(int level, float dx, float dz) {
+        float w = 45f + 25f * bulge.GetNoise(dx * 9f + level, 0f, dz * 9f);
+        return level == BEACH ? 1.5f * w : w;
+    }
+
+    /** How far the beach has gone down at a part of the way from the wall to its edge. */
+    private static float falls(float part) {
+        return BEACH_FALLS * clamp01((part - BEACH_LEVEL) / (1f - BEACH_LEVEL));
+    }
+
     /** The levels the sea once stood at, and stands at: how high the shelves are that it cut, from the top down. */
     public static int[] shores() {
         return SHORES.clone();
@@ -326,7 +357,7 @@ public final class DomeGenerator extends GridGenerator {
     public float[] shore(int level, float angle) {
         float dx = (float) Math.cos(angle);
         float dz = (float) Math.sin(angle);
-        return new float[]{wallRadius(level) + 60f * bulge.GetNoise(dx * 3f, level / 400f, dz * 3f), 45f + 25f * bulge.GetNoise(dx * 9f + level, 0f, dz * 9f)};
+        return new float[]{wallRadius(level) + 60f * bulge.GetNoise(dx * 3f, level / 400f, dz * 3f), width(level, dx, dz)};
     }
 
     /** A ruin standing {@code above} blocks over shelf {@code level}, {@code s} out from the wall. */
@@ -376,8 +407,9 @@ public final class DomeGenerator extends GridGenerator {
         int last = (n - 1) * stride;
         float y0 = oy + fromRow * stride;
         float y1 = oy + (toRow - 1) * stride;
-        if (y0 < BOTTOM + 600) {
-            rafts(out, ox, oy, oz, stride, n, fromRow, toRow, last);
+        sea.stamp(out, ox, oy, oz, stride, n, fromRow, toRow, (x, z) -> bedAt(x, z, (float) Math.sqrt(x * x + z * z)));
+        if (y0 < SEA + 30 && y1 > SEA - 20) {
+            driftwood(out, ox, oy, oz, stride, n, fromRow, toRow, last);
         }
         if (y1 < SEA + 30) {
             return;
@@ -435,32 +467,101 @@ public final class DomeGenerator extends GridGenerator {
     }
 
     /**
-     * Sunken logs on the bed. The rafts still floating ride the waves, so they are models, not
-     * terrain ({@link Rafts}).
+     * What the highest tides have left along the back of the beach: heaps of it, silver and dry, with long gaps between them.
      */
-    private void rafts(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow, int last) {
-        int reach = (int) Rafts.REACH_FROM_CELL;
-        int i0 = Math.floorDiv(ox - reach, Rafts.CELL);
-        int i1 = Math.floorDiv(ox + last + reach, Rafts.CELL);
-        int k0 = Math.floorDiv(oz - reach, Rafts.CELL);
-        int k1 = Math.floorDiv(oz + last + reach, Rafts.CELL);
-        List<Rafts.Log> logs = new ArrayList<>(4);
-        for (int k = k0; k <= k1; k++) {
-            for (int i = i0; i <= i1; i++) {
-                logs.clear();
-                Rafts.cell(seed, i, k, logs);
-                for (Rafts.Log log : logs) {
-                    if (!log.sunk()) {
-                        continue;
-                    }
-                    float cy = BOTTOM + 30f + log.radius();
-                    float ex = 0.5f * log.length() * log.dirX();
-                    float ez = 0.5f * log.length() * log.dirZ();
-                    rod(out, ox, oy, oz, stride, n, fromRow, toRow, log.x() - ex, cy, log.z() - ez,
-                            log.x() + ex, cy, log.z() + ez, log.radius(), VoxelType.WOOD, 1);
-                }
+    private void driftwood(byte[] out, int ox, int oy, int oz, int stride, int n, int fromRow, int toRow, int last) {
+        float far = (float) Math.hypot(Math.max(Math.abs(ox), Math.abs(ox + last)), Math.max(Math.abs(oz), Math.abs(oz + last)));
+        if (far < SEA_RADIUS - 260f || stride > 8) {
+            return;
+        }
+        float cx = ox + last * 0.5f;
+        float cz = oz + last * 0.5f;
+        float middle = (float) Math.atan2(cz, cx);
+        float each = 13f / SEA_RADIUS;
+        int slots = Math.round((float) (2 * Math.PI) / each);
+        int reach = (int) Math.ceil((last * 0.75f + 40f) / 13f);
+        int here = Math.round(middle / each);
+        for (int i = here - reach; i <= here + reach; i++) {
+            float[] d = washed(Math.floorMod(i, slots), each);
+            if (d != null) {
+                rod(out, ox, oy, oz, stride, n, fromRow, toRow, d[0], d[1], d[2], d[3], d[4], d[5], d[6], VoxelType.DEADWOOD, 1);
             }
         }
+    }
+
+    /** Where the most driftwood lies on the beach: a place in the middle of it, x, y and z. For pictures. */
+    public float[] driftwood() {
+        float each = 13f / SEA_RADIUS;
+        int slots = Math.round((float) (2 * Math.PI) / each);
+        float[] best = null;
+        int most = 0;
+        for (int i = 0; i < slots; i++) {
+            float[] here = washed(i, each);
+            int many = 0;
+            for (int k = i - 3; here != null && k <= i + 3; k++) {
+                many += washed(Math.floorMod(k, slots), each) != null ? 1 : 0;
+            }
+            if (many > most) {
+                most = many;
+                best = here;
+            }
+        }
+        return best;
+    }
+
+    /** One piece of driftwood, from end to end and how thick; null if none lies there. */
+    private float[] washed(int i, float each) {
+        int h = mix(seed, i, 0xD21F);
+        float a = i * each;
+        float dx = (float) Math.cos(a);
+        float dz = (float) Math.sin(a);
+        if (unit(h, 0) > 0.1f + 1.1f * bulge.GetNoise(dx * 31f, 5f, dz * 31f)) {
+            return null;
+        }
+        // Where the tide turns: where the beach begins to fall.
+        float width = width(BEACH, dx, dz);
+        float s = width * (BEACH_LEVEL + 0.04f + 0.3f * unit(h, 10) * unit(h, 20));
+        float wall = wallRadius(SEA) + 60f * bulge.GetNoise(dx * 3f, SEA / 400f, dz * 3f);
+        int h2 = mix(h, 1);
+        float half = 3f + 11f * unit(h2, 0) * unit(h2, 10);
+        float radius = 0.45f + 1.5f * unit(h2, 20) * unit(h2, 5);
+        float turn = a + 1.5708f + 1.1f * (unit(mix(h, 2), 0) - 0.5f);
+        float r = wall - s;
+        float[] y = new float[2];
+        for (int e = 0; e < 2; e++) {
+            float x = r * dx + (2 * e - 1) * half * (float) Math.cos(turn);
+            float z = r * dz + (2 * e - 1) * half * (float) Math.sin(turn);
+            y[e] = sand(x, z) + 1f + radius * (0.5f + 1.2f * unit(mix(h, 3 + e), 0));
+        }
+        return new float[]{r * dx - half * (float) Math.cos(turn), y[0], r * dz - half * (float) Math.sin(turn),
+                r * dx + half * (float) Math.cos(turn), y[1], r * dz + half * (float) Math.sin(turn), radius};
+    }
+
+    /** How high the sand of the beach is at a place. */
+    private float sand(float x, float z) {
+        float r = (float) Math.sqrt(x * x + z * z);
+        float dx = x / r;
+        float dz = z / r;
+        float y = BEACH;
+        for (int i = 0; i < 3; i++) {
+            float wall = wallRadius(y) + 60f * bulge.GetNoise(dx * 3f, y / 400f, dz * 3f);
+            y = BEACH - falls((wall + 18f * rough.GetNoise(x, y, z) - r) / width(BEACH, dx, dz));
+        }
+        return y;
+    }
+
+    /** For pictures and checks: the mother tree's crown's torn end (x, y, z and which way it lies) and the drowned grove nearest to a place (x, z). */
+    public float[] crownEnd() {
+        return sea.crownEnd();
+    }
+
+    public float[] grove(float x, float z) {
+        return sea.grove(x, z);
+    }
+
+    /** Where the most timber hangs on the brine, x and z. */
+    public float[] timber() {
+        return sea.timber();
     }
 
     /** The seed the rafts are placed with, for {@link Rafts} to find the same ones. */

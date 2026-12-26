@@ -229,12 +229,12 @@ final class Wonders {
     // ------------------------------------------------------------------ the tide house
 
     /** From the sea's own level up to its floor: over the highest waves of the highest tide. */
-    private static final double DRY = 4.25;
-    /** Half the shaft's width, and how deep under the sea's level it and the tunnel to the sea go. */
+    private static final double DRY = 10.25;
+    /** Half the shaft's width, and how deep under the sea's level it and the tunnel to the sea go: the lowest tide still comes in. */
     private static final double SHAFT = 3;
-    private static final int DEEP = 9;
+    private static final int DEEP = 13;
     /** How high over its float the head of the hammer is, and where the bell's mouth is over the floor. */
-    static final double MAST = 6.4;
+    static final double MAST = 7.9;
     static final double MOUTH = 3.25;
 
     /**
@@ -318,7 +318,7 @@ final class Wonders {
 
     /** How far out from the frame's middle there is open sea at the tunnel's depth, or NaN if it is too far. */
     private static double seaward(Work w, Pen p, int sea) {
-        for (double z = 4; z < 60; z += 1) {
+        for (double z = 4; z < 110; z += 1) {
             boolean wet = true;
             for (int k = -1; k <= 1 && wet; k++) {
                 double[] m = p.world(1.5 * k, sea - DEEP + 2 - p.world(0, 0, 0)[1], -z);
@@ -333,7 +333,7 @@ final class Wonders {
 
     /** The shaft, the tunnel from its foot to the sea, and the stair round it: all in whole blocks where there is water, which is only drawn in those. */
     private static void shaft(Work w, Pen p, double eye, int sea, double open, Paint stone) {
-        Paint water = (x, y, z) -> y + DRY < -4 ? WATER : y + DRY < 0 ? SEA : AIR;
+        Paint water = (x, y, z) -> y + DRY < -11 ? WATER : y + DRY < 0 ? SEA : AIR;
         double low = -DRY - DEEP;
         p.blocks(-SHAFT - 1.2, low - 1, eye - SHAFT - 1.2, SHAFT + 1.2, -0.5, eye + SHAFT + 1.2, (x, y, z) -> {
             double q = Math.hypot(x, z - eye);
@@ -348,16 +348,20 @@ final class Wonders {
             double a = Math.atan2(x, z - eye);
             return q < SHAFT - 0.1 || q > SHAFT + 0.4 || a > -0.1 && a < 0.55 ? null : stone.at(x, y, z);
         });
-        // Steps let into its wall, once round and down into the water as far as the lowest tide goes.
-        int steps = 17;
-        double each = 1.85 * Math.PI / steps;
+        // Steps let into its wall, nearly twice round and down into the water as far as the lowest tide goes.
+        int steps = 33;
+        double each = 1.85 * Math.PI / 17;
         p.own().fill(-SHAFT, -0.5 * steps - 0.5, eye - SHAFT, SHAFT, 0, eye + SHAFT, (x, y, z) -> {
             double q = Math.hypot(x, z - eye);
             double a = Math.atan2(x, z - eye);
             double t = Math.floorMod((int) Math.floor((a + 2 * Math.PI) / each * 1000), (int) (2 * Math.PI / each * 1000)) / 1000.0;
-            int k = (int) Math.floor(t);
-            double top = -0.5 * (k + 1);
-            return k < steps && q > SHAFT - 1.45 && q < SHAFT + 0.2 && y < top && y > top - 0.5 ? stone.at(x, y, z) : null;
+            boolean step = false;
+            for (int round = 0; round < 2; round++) {
+                int k = (int) Math.floor(t + round * 2 * Math.PI / each);
+                double top = -0.5 * (k + 1);
+                step |= k < steps && y < top && y > top - 0.5;
+            }
+            return step && q > SHAFT - 1.45 && q < SHAFT + 0.2 ? stone.at(x, y, z) : null;
         });
     }
 
