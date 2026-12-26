@@ -86,9 +86,7 @@ class RidesTest {
         w.breath = -1;
         Rafts rafts = new Rafts(42);
         w.ground = w.pit.ground(new RaftGround(rafts, new Air(42).wind));
-        java.util.List<Rafts.Log> logs = new java.util.ArrayList<>();
-        rafts.floatingNear(0, -3000, 400, logs);
-        Rafts.Log log = logs.getFirst();
+        Rafts.Log log = rafts.now(com.example.abyss.world.water.SomeLogs.trunk(rafts), w.seconds());
         w.one.x = log.x();
         w.one.z = log.z();
         w.one.y = com.example.abyss.world.water.OceaniaSea.LEVEL + 20;

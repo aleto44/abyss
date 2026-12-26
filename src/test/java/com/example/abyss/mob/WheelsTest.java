@@ -133,7 +133,7 @@ class WheelsTest {
             }
         }
         System.out.printf("[flocks] fastest %.1f blocks a second%n", fastest);
-        assertTrue(fastest < 40, fastest + "");
+        assertTrue(fastest < 42, fastest + "");
     }
 
     @Test

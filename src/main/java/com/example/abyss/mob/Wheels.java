@@ -64,6 +64,8 @@ final class Wheels {
     private final java.util.Map<Integer, List<double[]>> scares = new java.util.concurrent.ConcurrentHashMap<>();
     /** Where the Old One is at an age of the world, x and z; or null while that isn't known. */
     java.util.function.DoubleFunction<double[]> old = a -> null;
+    /** What time it is on the sea at an age of the world: the tide carries the logs they sit on. */
+    java.util.function.DoubleUnaryOperator sea = a -> a;
 
     Wheels(long seed) {
         this.seed = seed;
@@ -136,13 +138,13 @@ final class Wheels {
             double r = 760 + 4100 * Math.sqrt(dice(nr, 2));
             List<Rafts.Log> logs = new ArrayList<>();
             rafts.floatingNear((float) (Math.cos(a) * r), (float) (Math.sin(a) * r), 420, logs);
-            Rafts.Log log = logs.stream().max(java.util.Comparator.comparingDouble(l -> l.length() * l.radius())).orElse(null);
+            Rafts.Log log = logs.stream().max(java.util.Comparator.comparingDouble(l -> l.length() > 40 ? l.length() * l.radius() : 0)).orElse(null);
             if (log != null) {
                 List<Site> sites = new ArrayList<>();
                 logs.sort(java.util.Comparator.comparingDouble(l -> Math.hypot(l.x() - log.x(), l.z() - log.z()) - 12 * l.radius()));
                 for (Rafts.Log l : logs) {
-                    if (sites.size() < 7 && l.length() > 9 && sites.stream().allMatch(o -> Math.hypot(o.x - l.x(), o.z - l.z()) > 24)) {
-                        sites.add(new Site(sites.size(), l.x(), OceaniaSea.LEVEL + l.radius() * 0.6, l.z(), 0, 1, 0, l));
+                    if (sites.size() < 7 && l.length() > 40 && sites.stream().allMatch(o -> Math.hypot(o.x - l.x(), o.z - l.z()) > 24)) {
+                        sites.add(new Site(sites.size(), l.x(), OceaniaSea.LEVEL + l.radius() * 0.8, l.z(), 0, 1, 0, l));
                     }
                 }
                 out.add(new Flock(nr++, log.x(), OceaniaSea.LEVEL + log.radius() * 0.6, log.z(), 40, 24, 90, 130, 8, 15, 7500, log, List.copyOf(sites)));
@@ -184,6 +186,10 @@ final class Wheels {
             double[] at = old.apply(age);
             out[0] = at == null ? Double.NaN : at[0];
             out[2] = at == null ? Double.NaN : at[1];
+        } else if (f.log != null) {
+            double k = Parting.drifts(f.x, f.z, (float) sea.applyAsDouble(age));
+            out[0] *= k;
+            out[2] *= k;
         }
     }
 
@@ -398,7 +404,8 @@ final class Wheels {
     private void apart(Flock f, int party, Plan p, double age, double[] home, double[] out) {
         double turn = age * 1.15 * (party % 2 == 0 ? 1 : -1) + party * 1.9;
         if (p.site != null) {
-            double[] c = f.nr == GUEST ? home : new double[]{p.site.x, p.site.y, p.site.z};
+            double k = p.site.log == null ? 1 : Parting.drifts(p.site.x, p.site.z, (float) sea.applyAsDouble(age));
+            double[] c = f.nr == GUEST ? home : new double[]{p.site.x * k, p.site.y, p.site.z * k};
             boolean level = p.site.ny > 0.5;
             double off = level ? 0 : 19;
             out[0] = c[0] + p.site.nx * off + 13 * Math.cos(turn);

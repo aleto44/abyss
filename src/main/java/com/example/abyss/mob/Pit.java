@@ -114,6 +114,7 @@ public final class Pit {
         backs = new Backs(this, null);
         parting = new Parting(this);
         swarms.wheels.old = by -> parting.at(by + age - breathed());
+        swarms.wheels.sea = by -> keeper == null ? by : keeper.seconds() + by - breathed();
         this.noises = noises;
     }
 

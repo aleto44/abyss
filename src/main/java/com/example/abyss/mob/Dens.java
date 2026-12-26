@@ -3,6 +3,7 @@ package com.example.abyss.mob;
 import com.example.abyss.mob.Home.Kind;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.dome.DomeGenerator;
+import com.example.abyss.world.gen.dome.Islands;
 import com.example.abyss.world.gen.places.Grounds;
 import com.example.abyss.world.gen.places.Grounds.Ground;
 import com.example.abyss.world.gen.throat.ThroatGenerator;
@@ -288,7 +289,18 @@ final class Dens {
     /** Turtles where logs drift, whales wherever there is water under them, eels where the brine meets the shore, and one island. */
     private void sea(List<Home> out) {
         DomeGenerator dome = new DomeGenerator(seed);
-        Roams.Round way = Roams.swim(3300 + 700 * dice(0x5EC, 0, 1), dice(0x5EC, 0, 2), dice(0x5EC, 0, 3) * 6);
+        int isles = DomeGenerator.raftSeed(seed);
+        // Round the islands: what comes out of the water there at low tide is always there under it.
+        Roams.Round way = null;
+        double most = -1;
+        for (int i = 0; i < 60 && most < 190; i++) {
+            Roams.Round one = Roams.swim(3300 + 700 * dice(0x5EC, i, 1), dice(0x5EC, 0, 2), dice(0x5EC, i, 3) * 6);
+            double off = Islands.of(isles).stream().mapToDouble(o -> one.off(o.x(), o.z()) - o.radius()).min().orElse(1e9);
+            if (off > most) {
+                most = off;
+                way = one;
+            }
+        }
         int cell = 460;
         int n = 0;
         for (int gx = -5400; gx <= 5400; gx += cell) {
@@ -298,7 +310,7 @@ final class Dens {
                 double z = gz + cell * 0.8 * dice(0x5EA, n, 2);
                 double r = Math.hypot(x, z);
                 double what = dice(0x5EA, n, 3);
-                if (r < 330 || r > 5150 || dome.bedAt((float) x, (float) z, (float) r) > DomeGenerator.SEA - 170) {
+                if (r < 330 || r > 5150 || dome.bedAt((float) x, (float) z, (float) r) > DomeGenerator.SEA - 170 || Islands.off(isles, (float) x, (float) z) < 130) {
                     continue;
                 }
                 if (what < 0.36 && r > 560) {

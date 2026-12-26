@@ -54,8 +54,8 @@ final class Logback extends Swimmer {
                 double px = home.x() + Math.cos(a) * i * 2;
                 double pz = home.z() + Math.sin(a) * i * 2;
                 logs.clear();
-                rafts.floatingNear((float) px, (float) pz, 15, logs);
-                if (logs.isEmpty()) {
+                rafts.near((float) px, (float) pz, pit.keeper.seconds(), 60, logs);
+                if (logs.stream().map(l -> rafts.now(l, pit.keeper.seconds())).noneMatch(l -> beside(l, px, pz) < l.beam() + 11)) {
                     x = px;
                     z = pz;
                     break;
@@ -77,6 +77,12 @@ final class Logback extends Swimmer {
             wasY = y;
         }
         return true;
+    }
+
+    /** How far from a log's middle line that is. */
+    private static double beside(Rafts.Log log, double px, double pz) {
+        double t = Math.clamp((px - log.x()) * log.dirX() + (pz - log.z()) * log.dirZ(), -log.looks().reach, log.looks().reach);
+        return Math.hypot(log.x() + t * log.dirX() - px, log.z() + t * log.dirZ() - pz);
     }
 
     private void sinks(float dt) {

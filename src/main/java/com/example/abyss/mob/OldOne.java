@@ -63,8 +63,9 @@ final class OldOne extends Swimmer {
         } else {
             double[] p = new double[4];
             way.place(way.along(pit.age), p);
-            x = p[0];
-            z = p[2];
+            double k = dry ? 1 : Parting.drifts(p[0], p[2], pit.keeper.seconds());
+            x = p[0] * k;
+            z = p[2] * k;
             yaw = p[3];
         }
         double u = pit.age / BREATH;
@@ -129,7 +130,7 @@ final class OldOne extends Swimmer {
         }
         java.util.Set<com.example.abyss.world.water.Rafts.Log> now = new java.util.HashSet<>();
         List<com.example.abyss.world.water.Rafts.Log> near = new java.util.ArrayList<>();
-        rafts.floatingNear((float) x, (float) z, 260, near);
+        rafts.near((float) x, (float) z, pit.keeper.seconds(), 260, near);
         for (com.example.abyss.world.water.Rafts.Log log : near) {
             if (!pit.parting().touches(log)) {
                 continue;

@@ -8,7 +8,7 @@ import com.example.abyss.world.gen.GridGenerator;
  * between; snapped in slats along the rim, each at its own height; now and then a section fallen
  * away; and splinters along the edge. All from a hash, so nothing is stored.
  */
-final class BrokenEnd {
+public final class BrokenEnd {
 
     private BrokenEnd() {
     }
@@ -17,7 +17,7 @@ final class BrokenEnd {
      * How tall the end stands at angle a, as a share of its tallest (0.06 to 1), with
      * {@code slats} slats round it.
      */
-    static float height(int seed, float a, int slats) {
+    public static float height(int seed, float a, int slats) {
         float tall = GridGenerator.unit(seed, 0) * 6.2832f;
         float other = tall + 2.2f + 0.8f * GridGenerator.unit(seed, 8);
         float envelope = 0.22f + 0.78f * lobe(a, tall, 1.2f) + 0.3f * lobe(a, other, 0.7f);
@@ -52,7 +52,7 @@ final class BrokenEnd {
     }
 
     /** Whether a crack along the grain runs through (arc round, along the grain), 2 wide and ~40 long. */
-    static boolean crack(int seed, float arc, float along, float chance) {
+    public static boolean crack(int seed, float arc, float along, float chance) {
         int c = (int) Math.floor(arc / 2f);
         int s = (int) Math.floor(along / 40f + GridGenerator.unit(GridGenerator.mix(seed, c), 0));
         return GridGenerator.unit(GridGenerator.mix(seed ^ 0xC4A, c, s), 8) < chance;

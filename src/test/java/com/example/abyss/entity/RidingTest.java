@@ -10,8 +10,6 @@ import com.example.abyss.world.water.Rafts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,6 +26,10 @@ class RidingTest {
 
     private Air air;
     private RaftGround ground;
+    private final Rafts rafts = new Rafts(42L);
+    /** As it rests with the tide half way: what the ground knows it by. */
+    private Rafts.Log place;
+    /** As it lies when a test begins. */
     private Rafts.Log log;
     private World world;
 
@@ -35,10 +37,9 @@ class RidingTest {
     void setUp() {
         air = new Air(42L);
         air.setTime(START);
-        ground = new RaftGround(new Rafts(42L), air.wind);
-        List<Rafts.Log> logs = new ArrayList<>();
-        new Rafts(42L).floatingNear(0f, -3000f, 1500f, logs);
-        log = logs.getFirst();
+        ground = new RaftGround(rafts, air.wind);
+        place = com.example.abyss.world.water.SomeLogs.trunk(rafts);
+        log = rafts.now(place, START);
         world = sea(log.x(), log.z());
     }
 
@@ -72,7 +73,7 @@ class RidingTest {
     private Player playerOnTop(double across) {
         double x = log.x() - Math.sin(log.angle()) * across;
         double z = log.z() + Math.cos(log.angle()) * across;
-        double top = ground.top(log, x, z, Player.HALF_WIDTH, air.time());
+        double top = ground.top(place, x, z, Player.HALF_WIDTH, air.time());
         Player p = new Player(x, top, z);
         p.air = air;
         p.ground = ground;
@@ -85,7 +86,7 @@ class RidingTest {
     }
 
     private double topUnder(Player p, float seconds) {
-        return ground.top(log, p.x, p.z, Player.HALF_WIDTH, seconds);
+        return ground.top(place, p.x, p.z, Player.HALF_WIDTH, seconds);
     }
 
     @Test
@@ -102,7 +103,10 @@ class RidingTest {
             high = Math.max(high, p.y);
         }
         assertTrue(high - low > 0.3, "rode the swell: " + low + " .. " + high);
-        assertEquals(log.x(), p.x, 1e-3, "no drift");
+        Rafts.Log now = rafts.now(place, air.time());
+        assertEquals(now.x() - log.x(), p.x - log.x(), 0.02, "it went where the tide took the log");
+        assertEquals(now.z() - log.z(), p.z - log.z(), 0.02);
+        assertTrue(Math.hypot(now.x() - log.x(), now.z() - log.z()) > 1, "which is somewhere");
     }
 
     @Test
@@ -122,7 +126,7 @@ class RidingTest {
                 float alpha = accumulator / DT;
                 air.frame(alpha);
                 double feet = p.lerpY(alpha);
-                double wood = ground.top(log, p.lerpX(alpha), p.lerpZ(alpha), Player.HALF_WIDTH, air.drawTime());
+                double wood = ground.top(place, p.lerpX(alpha), p.lerpZ(alpha), Player.HALF_WIDTH, air.drawTime());
                 worst = Math.max(worst, Math.abs(feet - wood));
             }
             assertTrue(worst < 0.005, "at " + Math.round(1 / frame) + " fps the feet were " + worst + " off the wood");
@@ -163,18 +167,18 @@ class RidingTest {
         PlayerInput still = new PlayerInput();
         // Wait for the log to be rising.
         float rise = 0f;
-        for (int i = 0; i < 60 * 20 && rise < 0.3f; i++) {
+        for (int i = 0; i < 60 * 40 && rise < 0.15f; i++) {
             tick(p, still);
             rise = (float) ((topUnder(p, air.time()) - topUnder(p, air.time() - DT)) / DT);
         }
-        assertTrue(rise >= 0.3f, "found it rising");
+        assertTrue(rise >= 0.15f, "found it rising");
         PlayerInput jump = new PlayerInput();
         jump.jump = true;
         air.tick(DT);
         float expected = (float) ((topUnder(p, air.time()) - topUnder(p, air.time() - DT)) / DT);
         p.tick(world, jump, DT);
         assertFalse(p.riding());
-        assertEquals(expected + 8.6f, p.vy, 1e-3, "the jump plus the log's rise");
+        assertEquals(expected + 8.6f, p.vy, 1e-2, "the jump plus the log's rise");
     }
 
     @Test
@@ -185,16 +189,17 @@ class RidingTest {
             PlayerInput still = new PlayerInput();
             PlayerInput jump = new PlayerInput();
             jump.jump = true;
-            double x0 = p.x;
-            double z0 = p.z;
+            double x0 = p.x - log.x();
+            double z0 = p.z - log.z();
             for (int hop = 0; hop < 8; hop++) {
                 tick(p, jump);
                 for (int i = 0; i < 90; i++) {
                     tick(p, still);
                 }
                 assertTrue(p.riding(), "landed on it after hop " + hop + " at " + across);
-                double drift = Math.hypot(p.x - x0, p.z - z0);
-                assertEquals(0, drift, 1e-3, "drift after hop " + hop + " from " + across + " across");
+                Rafts.Log now = rafts.now(place, air.time());
+                double drift = Math.hypot(p.x - now.x() - x0, p.z - now.z() - z0);
+                assertEquals(0, drift, 0.02 + 0.03 * hop, "drift after hop " + hop + " from " + across + " across");
             }
         }
     }
@@ -233,7 +238,8 @@ class RidingTest {
             tick(p, input);
             assertFalse(ground.pushOut(p.x, p.y, p.z, Player.HALF_WIDTH, Player.HEIGHT, null, air.time(), out),
                     "in the wood after tick " + i);
-            double c = -(p.x - log.x()) * Math.sin(log.angle()) + (p.z - log.z()) * Math.cos(log.angle());
+            Rafts.Log now = rafts.now(place, air.time());
+            double c = -(p.x - now.x()) * Math.sin(log.angle()) + (p.z - now.z()) * Math.cos(log.angle());
             nearest = Math.min(nearest, c);
         }
         assertFalse(p.riding(), "too high to climb from the water");

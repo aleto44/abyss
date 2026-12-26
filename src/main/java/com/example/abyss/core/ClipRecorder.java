@@ -235,9 +235,6 @@ final class ClipRecorder {
                     -414, 71.5f, 958, 125, -12).from(2900f),
             Clip.at("waterfall", List.of(Step.stand(6f)),
                     309, 51, 967, -54, -34).from(2900f));
-    /** A clump of mushrooms keeps this far from the path, middle to middle (its big cap spreads). */
-    private static final float CLUMP_CLEARANCE = Rafts.CLUMP_HALF + 3f;
-
     private final Clip clip;
     /** What is heard, for a film that makes a noise. */
     com.example.abyss.sound.Noises noises;
@@ -325,21 +322,13 @@ final class ClipRecorder {
         }
         List<Rafts.Log> logs = new ArrayList<>();
         new Rafts(AbyssGame.SEED).floatingNear(LOOK_X, LOOK_Z, 800f, logs);
-        // The roomiest log, thickest then longest, with a stretch clear of mushrooms for the clip.
+        // The roomiest log, thickest then longest, with a stretch clear of limbs and mushrooms for the clip.
         logs.sort((a, b) -> a.radius() != b.radius() ? Float.compare(b.radius(), a.radius())
                 : Float.compare(b.length(), a.length()));
-        float[] along = new float[Rafts.MAX_CLUMPS];
-        int[] hashes = new int[Rafts.MAX_CLUMPS];
         for (Rafts.Log l : logs) {
-            int n = Rafts.clumps(l, along, hashes);
             float half = 0.5f * l.length();
             for (float s = -half + clip.clearBehind + 2; s <= half - clip.clearAhead - 2; s += 1f) {
-                boolean clear = true;
-                for (int m = 0; m < n; m++) {
-                    clear &= along[m] < s - clip.clearBehind - CLUMP_CLEARANCE
-                            || along[m] > s + clip.clearAhead + CLUMP_CLEARANCE;
-                }
-                if (clear) {
+                if (l.looks().clear(s - clip.clearBehind, s + clip.clearAhead)) {
                     log = l;
                     startAlong = s;
                     break;
@@ -411,12 +400,13 @@ final class ClipRecorder {
             air.setTime(clip.startTime);
             return;
         }
-        double x = log.x() + Math.cos(log.angle()) * startAlong;
-        double z = log.z() + Math.sin(log.angle()) * startAlong;
+        Rafts.Log now = new Rafts(AbyssGame.SEED).now(log, clip.startTime);
+        double x = now.x() + Math.cos(log.angle()) * startAlong;
+        double z = now.z() + Math.sin(log.angle()) * startAlong;
         settled = loaded ? settled + 1 : 0;
         if (settled < SETTLE_FRAMES) {
             player.flying = true;
-            player.teleport(x, Rafts.FREEBOARD + com.example.abyss.world.water.OceaniaSea.LEVEL + 8, z);
+            player.teleport(x, com.example.abyss.world.water.OceaniaSea.LEVEL + 12, z);
             player.yaw = yaw();
             return;
         }

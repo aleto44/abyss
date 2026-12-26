@@ -50,8 +50,9 @@ public final class Swimming {
             out.surface = OceaniaSea.height((float) x, (float) z, seconds, strength);
             float[] c = out.current;
             OceaniaSea.current((float) x, (float) z, seconds, c);
-            out.cx = c[0];
-            out.cz = c[1];
+            float deep = OceaniaSea.under((float) (out.surface - feetY - height * 0.5));
+            out.cx = c[0] * deep;
+            out.cz = c[1] * deep;
             return feetY < out.surface;
         }
         int bx = (int) Math.floor(x);
@@ -77,18 +78,46 @@ public final class Swimming {
         return false;
     }
 
-    /** Whether a body here is in Oceania's open sea, where the surface moves. */
+    /**
+     * Whether a body here is in Oceania's open sea, where the surface moves: whatever is under it, the beach, a log on the bed or the top of an island that comes out at low tide. Its water
+     * is filled in up to {@link OceaniaSea#LEVEL}, and what the tide and the waves add over that is air in the world.
+     */
     static boolean inOceaniaSea(World world, double x, double feetY, double z) {
-        if (feetY > OceaniaSea.LEVEL + 8f || feetY < OceaniaSea.BOTTOM) {
+        if (feetY > OceaniaSea.LEVEL + OceaniaSea.TIDE + 14f || feetY < OceaniaSea.BOTTOM) {
             return false;
         }
         double r = Math.sqrt(x * x + z * z);
         if (r > DomeGenerator.SEA_RADIUS || r < OceaniaSea.DRAIN_RADIUS) {
             return false;
         }
-        // Deep water under the moving surface, not a beach or a shelf.
-        float under = OceaniaSea.LEVEL - OceaniaSea.funnel((float) r, 0f) - 6f;
-        return isSwimmable(world.getBlock((int) Math.floor(x), (int) Math.floor(under), (int) Math.floor(z)));
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        double under = OceaniaSea.LEVEL - OceaniaSea.funnel((float) r, 0f) - 1;
+        if (feetY + 1 < under) {
+            return isSwimmable(world.getBlock(bx, (int) Math.floor(feetY + 1), bz)) || isSwimmable(world.getBlock(bx, (int) Math.floor(feetY), bz));
+        }
+        // Over what is filled in: there is sea under them, or only a beach that it comes up on.
+        for (int y = (int) Math.floor(feetY); y >= Math.floor(under) - 1; y--) {
+            int b = world.getBlock(bx, y, bz);
+            if (isSwimmable(b)) {
+                return true;
+            }
+            if (b != VoxelType.AIR.id()) {
+                return b == World.UNLOADED ? false : open(world, bx, y + 1, bz);
+            }
+        }
+        return isSwimmable(world.getBlock(bx, (int) Math.floor(under) - 1, bz));
+    }
+
+    /** Whether it is open to the sky of that sea there, and no cellar or cave behind the beach. */
+    private static boolean open(World world, int x, int y, int z) {
+        for (int up = 0; up < 16; up++) {
+            int b = world.getBlock(x, y + up, z);
+            if (b != VoxelType.AIR.id() && !isSwimmable(b)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean isSwimmable(int block) {

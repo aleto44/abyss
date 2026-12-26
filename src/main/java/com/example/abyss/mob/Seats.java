@@ -182,7 +182,7 @@ public final class Seats {
         return true;
     }
 
-    /** In rows along a log, wherever that has got to. */
+    /** All over a log, wherever that has got to: on its top, where there is room for their feet. */
     private void floats(Pit pit, Rafts.Log log, int want) {
         int rows = 7;
         if (on == null) {
@@ -200,25 +200,19 @@ public final class Seats {
                 on[i * 4 + 2] = looks();
             }
         }
-        double[][] ends = new double[rows * 2][4];
-        for (int i = 0; i < rows * 2; i++) {
-            double b = (i / 2 - rows / 2) * 0.19 * log.radius();
-            if (!pit.ground().place(log, (i % 2 - 0.5) * 0.9 * log.length(), b, 0.05, pit.keeper.seconds(), ends[i])) {
-                many = 0;
-                return;
+        double[] p = new double[4];
+        many = 0;
+        for (int i = 0; i < on.length / 4; i++) {
+            double b = (on[i * 4] - rows / 2) * 0.19 * log.radius();
+            if (!pit.ground().place(log, (on[i * 4 + 1] - 0.5) * 0.9 * log.length(), b, 0.02, pit.keeper.seconds(), p)) {
+                continue;
             }
-        }
-        double[] middle = ends[rows / 2 * 2];
-        x = middle[0];
-        y = middle[1];
-        z = middle[2];
-        many = on.length / 4;
-        for (int i = 0; i < many; i++) {
-            int row = (int) on[i * 4];
-            double u = on[i * 4 + 1];
-            double[] p = ends[row * 2];
-            double[] q = ends[row * 2 + 1];
-            put(i, p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u, (float) on[i * 4 + 2], 0, 1, 0);
+            if (many == 0) {
+                x = p[0];
+                y = p[1];
+                z = p[2];
+            }
+            put(many++, p[0], p[1], p[2], (float) on[i * 4 + 2], 0, 1, 0);
         }
         version++;
     }
