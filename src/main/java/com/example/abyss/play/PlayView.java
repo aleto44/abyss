@@ -673,7 +673,13 @@ public final class PlayView {
         }
         at.add(trail);
         at.y += 0.02f * (float) Math.sin(seconds * 1.6);
-        hang.place(camera, at, 0.4f + 0.6f * out * (2 - out));
+        float come = 0.4f + 0.6f * out * (2 - out);
+        hang.place(camera, at, come);
+        if (third) {
+            hang.keep(camera, s.bounds(), come); // they may stand low on the screen, or under it
+        }
+        s.bodyU = hang.bodyU;
+        s.bodyV = hang.bodyV;
         stage.light(READABLE);
         laid(stage, s, time, third);
         stage.light(0);
@@ -872,14 +878,14 @@ public final class PlayView {
             }
         }
         for (Spread.Spot p : s.spots) {
-            if (p.u() < 0 != (side == 0)) {
+            if (s.u(p) < 0 != (side == 0)) {
                 continue;
             }
             if (p.what() == Spread.Beside.PART && on != p) {
                 continue;
             }
             shapes.setColor(1, 1, 1, on == p || on instanceof Spread.Slot i && i.spot() == p ? 0.9f : 0.4f);
-            shapes.rect((float) p.u(), (float) p.v(), (float) p.wide(), (float) p.high());
+            shapes.rect((float) s.u(p), (float) s.v(p), (float) p.wide(), (float) p.high());
         }
         shapes.end();
     }

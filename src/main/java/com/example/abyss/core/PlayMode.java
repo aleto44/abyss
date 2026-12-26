@@ -398,7 +398,11 @@ final class PlayMode {
                 if (own.hooks.isEmpty()) {
                     own.hooks.add(new Item(Kind.ENDLESS_ROPE));
                 }
-                play.layOut();
+                if (name.contains("-chest-")) {
+                    play.layChest(java.util.List.of(new Item(Kind.LAMP), new Item(Kind.DRESSING), new Item(Kind.HAMMER)));
+                } else {
+                    play.layOut();
+                }
             }
             default -> throw new IllegalArgumentException("Nothing to show called " + what);
         }

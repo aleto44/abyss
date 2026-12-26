@@ -94,6 +94,9 @@ public final class Spread {
     /** Where the pointer is. */
     double u;
     double v;
+    /** Where they are themselves, right and down of the middle of it: it hangs away from them where they stand low on the screen ({@link Hang#keep}). */
+    double bodyU;
+    double bodyV;
 
     Spread(Of of, String title, Object whose, double x, double y, double z) {
         this.of = of;
@@ -146,6 +149,39 @@ public final class Spread {
         }
     }
 
+    /** How far all of it goes with what is written over it, but for the parts of themselves: left, up, right and down of the middle. */
+    double[] bounds() {
+        double[] b = {1e9, 1e9, -1e9, -1e9};
+        for (Panel p : panels) {
+            take(b, p.u, p.v - 1.7, p.bag.wide, p.rows() + 1.7);
+        }
+        for (Spot s : spots) {
+            if (s.what != Beside.PART) {
+                take(b, s.u, s.v - 0.8, s.wide, s.high + 0.8);
+            }
+        }
+        for (Slot s : slots) {
+            take(b, s.u, s.v - 1, s.wide, s.high + 1);
+        }
+        return b[0] > b[2] ? new double[]{BESIDE, -1, BESIDE + ROWS_ACROSS, 1} : b;
+    }
+
+    private static void take(double[] b, double u, double v, double wide, double high) {
+        b[0] = Math.min(b[0], u);
+        b[1] = Math.min(b[1], v);
+        b[2] = Math.max(b[2], u + wide);
+        b[3] = Math.max(b[3], v + high);
+    }
+
+    /** Where a place is by now: a part of themselves is where they are. */
+    double u(Spot s) {
+        return s.what == Beside.PART ? s.u + bodyU : s.u;
+    }
+
+    double v(Spot s) {
+        return s.what == Beside.PART ? s.v + bodyV : s.v;
+    }
+
     // ------------------------------------------------------------------ pointing
 
     private static boolean in(double at, double from, double size) {
@@ -165,7 +201,7 @@ public final class Spread {
     /** The place beside the grids they point at, or null. */
     Spot spot() {
         for (Spot s : spots) {
-            if (in(u, s.u, s.wide) && in(v, s.v, s.high)) {
+            if (in(u, u(s), s.wide) && in(v, v(s), s.high) && (s.what != Beside.PART || panels.stream().noneMatch(p -> in(u, p.u, p.bag.wide) && in(v, p.v, p.rows())))) {
                 return s;
             }
         }

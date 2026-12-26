@@ -17,6 +17,11 @@ final class Hang {
     private static final double FOLD = Math.toRadians(16);
     /** It stands upright until they look up or down by more than this; past that it leans with them, or it would be seen from its edge. */
     private static final float LEAN = 24;
+    /** Seen from outside, how far over or under the middle of the screen the middle of it hangs at most, in half heights of the screen: they may stand lower, or out of sight. */
+    static final float STRAYS = 0.2f;
+    /** What is kept free at the screen's edges, in half heights: under it is a line of what the buttons do. */
+    private static final float EDGE = 0.04f;
+    private static final float UNDER = 0.1f;
 
     private final Vector3 ahead = new Vector3();
     private final Vector3 across = new Vector3();
@@ -30,6 +35,9 @@ final class Hang {
     /** How long a slot is. */
     float cell;
     private boolean placed;
+    /** Where they are themselves on it, in slots right and down of its middle: 0 and 0 unless it was moved away from them ({@link #keep}). */
+    double bodyU;
+    double bodyV;
 
     /** Nothing hangs any more. */
     void down() {
@@ -73,7 +81,52 @@ final class Hang {
             right[side][1] = sin * s;
             right[side][2] = across.z * c + fz * cos * s;
         }
+        bodyU = bodyV = 0;
         placed = true;
+    }
+
+    /**
+     * Has it near the middle of the screen, and all of it on there, wherever on the screen they stand themselves. Where it hangs well as it is, it stays.
+     *
+     * @param b   how far it goes: left, up, right and down of its middle, in slots
+     * @param out as for {@link #place}: how far it has come out doesn't change where it goes
+     */
+    void keep(Camera camera, double[] b, float out) {
+        float half = AWAY * tan;
+        double wide = (double) camera.viewportWidth / camera.viewportHeight - EDGE;
+        double fromX = middle.dot(across) / half;
+        double fromY = middle.dot(over) / half;
+        // From far off the screen it would be seen too much askew to tell how far it has to go.
+        middle.set(ahead).scl(AWAY).mulAdd(across, (float) Math.clamp(fromX, -1, 1) * half).mulAdd(over, (float) Math.clamp(fromY, -1, 1) * half);
+        float now = cell;
+        cell = now / out;
+        Vector3 p = new Vector3();
+        for (int again = 0; again < 3; again++) { // what is moved is seen a little differently from there
+            double left = 1e9;
+            double right = -1e9;
+            double low = 1e9;
+            double high = -1e9;
+            for (int k = 0; k < 4; k++) {
+                on(p, b[k % 2 * 2], b[k / 2 * 2 + 1]);
+                float far = tan * p.dot(ahead);
+                left = Math.min(left, p.dot(across) / far);
+                right = Math.max(right, p.dot(across) / far);
+                low = Math.min(low, p.dot(over) / far);
+                high = Math.max(high, p.dot(over) / far);
+            }
+            double at = (low + high) / 2;
+            double y = Math.clamp(at, -STRAYS, STRAYS) - at;
+            y = Math.max(y, -1 + UNDER - low);
+            y = Math.min(y, 1 - EDGE - high);
+            double least = -wide - left;
+            double most = wide - right;
+            double x = least <= most ? Math.clamp(0, least, most) : (least + most) / 2;
+            middle.mulAdd(across, (float) x * half).mulAdd(over, (float) y * half);
+        }
+        cell = now;
+        double[] body = point(fromX, -fromY);
+        bodyU = body[0];
+        bodyV = body[1];
     }
 
     /** Which way is right at so many slots from the middle. */

@@ -360,6 +360,14 @@ final class ViewCapture {
         lifts(views);
         life(views);
         inside(views, "inside-inn", TownPlan.Kind.INN);
+        // What is open, with a wall right behind the camera, so that they stand low on the screen or under it.
+        for (int[] p : Town.places(AbyssGame.SEED, TownPlan.Kind.INN).stream().limit(1).toList()) {
+            float yaw = (float) Math.toDegrees(Math.atan2(-p[4], -p[3]));
+            for (String what : new String[]{"bag", "chest"}) {
+                views.add(new View("hands-" + what + "-low-behind", p[0] + p[3] * 3.8f, p[1], p[2] + p[4] * 3.8f, yaw, -14, Kind.HANDS));
+                views.add(new View("hands-" + what + "-under-behind", p[0] + p[3] * 2.6f, p[1], p[2] + p[4] * 2.6f, yaw, 14, Kind.HANDS));
+            }
+        }
         inside(views, "inside-house", TownPlan.Kind.HOUSE);
         inside(views, "inside-hall", TownPlan.Kind.TOWN_HALL);
         headquarters(views);

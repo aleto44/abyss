@@ -1780,6 +1780,13 @@ public final class Play {
         relay();
     }
 
+    /** Lays out a chest with these in it, for a picture. */
+    public void layChest(List<Item> in) {
+        Bag b = new Bag(10, 6, false);
+        in.forEach(b::put);
+        lay(open(Spread.Of.LEFT, "", new Ruins.Box(b, "Chest")));
+    }
+
     Spread open(Spread.Of of, String title, Object whose) {
         return new Spread(of, title, whose, player.x, player.y, player.z);
     }
