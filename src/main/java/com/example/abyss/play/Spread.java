@@ -31,9 +31,6 @@ public final class Spread {
     /** What there is a place for beside a grid; and a hurt part of themselves, which takes only what heals it. */
     public enum Beside {HEAD, BODY, HOOK, PURSE, HANDS, SPARE, LITTLE, PART}
 
-    /** How many slots there is room for on the screen at the least, across and down. */
-    private static final double ACROSS = 40;
-    private static final double DOWN = 30;
     /** How far from the player's middle the first of it begins, to either side: they stand between. */
     static final double BESIDE = 3.2;
     /** What a shop has takes up so much of it at most. */
@@ -105,11 +102,6 @@ public final class Spread {
         this.x = x;
         this.y = y;
         this.z = z;
-    }
-
-    /** How many slots high a screen of a size is, where the player stands: as small as is still easy to hit, and smaller if they had no room. */
-    public static double down(double width, double height) {
-        return Math.max(DOWN, ACROSS * height / width);
     }
 
     // ------------------------------------------------------------------ laying things out

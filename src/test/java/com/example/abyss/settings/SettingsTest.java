@@ -28,11 +28,15 @@ class SettingsTest {
         Settings s = new Settings(folder);
         s.set(Level.VOLUME, 0.3f);
         s.set(Level.FAR, 99);
+        s.set(Level.SIZE, 1.25f);
+        s.set(Level.TALK, 1.6f);
         s.set(Switch.SHADOWS, false);
         s.keys.give(Action.SHOVE, -4);
         s.keep();
         Settings again = new Settings(folder);
         assertEquals(s.levels(), again.levels());
+        assertEquals(1.25f, again.get(Level.SIZE));
+        assertEquals(1.6f, again.get(Level.TALK));
         assertEquals(Level.FAR.most, again.get(Level.FAR));
         assertFalse(again.on(Switch.SHADOWS));
         assertTrue(again.on(Switch.GLOW));
