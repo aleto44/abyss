@@ -211,6 +211,7 @@ public final class PlayView {
     public void world(Stage stage, Vector3 camera, double time) {
         book.pages.clear();
         Flames.at(time);
+        play.fires.show(stage, camera);
         for (Loose l : play.lying.all()) {
             float x = (float) (l.lerpX(1) - camera.x);
             float y = (float) (l.lerpY(1) - camera.y);

@@ -150,7 +150,7 @@ Since 2026-12-23. J takes the book out and puts it away.
 |---|---|
 | Artifacts, "Their light" | What the light about an artifact means: white common, green rare, purple epic, gold legendary, and the blue that sinks in, which helps and harms. Each with a drawing. Two notes: a blue one doesn't show how rare it is before it is known, and whose hand that is on the sideboard ([`town.md`](town.md#the-delvers-house)) |
 | Tools | Lantern, rope, peg, hammer, splint |
-| The town | Notes only: what the hall pays, the assayer, where the lifts end, that a closed room heals, how to tell a shelter from an abandoned place, what dying costs, and a lost boot |
+| The town | Notes: where the town's two camps are, each with a drawing ([`keepers.md`](keepers.md#the-base-camps)); what the hall pays, the assayer, where the lifts end, that a closed room heals, how to tell a shelter from an abandoned place, what dying costs, and a lost boot |
 | The Edge | Falling, how it grows back, three notes, and its creatures |
 
 - **Every note is signed** by one of four delvers who were there before: Marit, Wendel, Bas and Tam. What the book has a line for anyway is in the book's own hand.
@@ -158,6 +158,8 @@ Since 2026-12-23. J takes the book out and puts it away.
 - **It gives nothing away:** no artifact is named, no layer below the Edge has more than it had (the creatures, for whoever has been there), and nothing is said of the bottom.
 - **What somebody wrote or struck stays.** The notes have the same keys in every world, so copying twice gives nothing twice, whoever copies from whom, and somebody who joins late gets the same. A world from before has them in its ledger the next time it is loaded.
 - **Changing it:** a note's number is its own for good. One with other words needs a new number, or older worlds keep the old words.
+
+Where the camps are differs from world to world, so those two notes are written when a world begins (`Keepers.writes`).
 
 Not built: sharing with friends nearby. The rules for putting two books together are there and tested; the ledger uses them.
 

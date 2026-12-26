@@ -563,7 +563,7 @@ public final class Life {
         float y = (float) (wy - camera.y);
         float z = (float) (wz - camera.z);
         float d = (float) Math.sqrt(x * x + y * y + z * z);
-        if (d > AFAR || wy < -9000) { // of the town's nobody is off their day so far away
+        if (d > AFAR || wy < -90000) { // of the town's nobody is off their day so far away
             return;
         }
         if (p.seen-- <= 0) {

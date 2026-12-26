@@ -1957,8 +1957,8 @@ public final class Folk {
                     drop(s, dt);
                     break; // they lie there for whoever comes by
                 }
-                if (s.y > -9000 && (age - p.died > LIES || Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt))) {
-                    s.y = -9999; // carried off
+                if (s.y > -90000 && (age - p.died > LIES || Double.isNaN(foot(s.x, s.y, s.z)) && !drop(s, dt))) {
+                    s.y = -99999; // carried off
                     s.keep();
                 }
                 if (age - p.died > NEWCOMER) {
@@ -2777,7 +2777,7 @@ public final class Folk {
     public List<Person> around(double x, double y, double z, double within) {
         List<Person> out = new ArrayList<>(0);
         for (Person p : near) {
-            if (Math.abs(p.x - x) < within && Math.abs(p.y + 0.9 - y) < within + 0.9 && Math.abs(p.z - z) < within && (!p.dead() || p.soul != null && p.soul.y > -9000)) {
+            if (Math.abs(p.x - x) < within && Math.abs(p.y + 0.9 - y) < within + 0.9 && Math.abs(p.z - z) < within && (!p.dead() || p.soul != null && p.soul.y > -90000)) {
                 out.add(p);
             }
         }
@@ -2936,9 +2936,9 @@ public final class Folk {
         p.pockets = new Bag(6, 5, true); // and whoever comes after them has their own
         if (p.soul != null) {
             p.soul.nailed = null;
-            p.soul.y = -9999;
+            p.soul.y = -99999;
         }
-        p.y = -9999;
+        p.y = -99999;
     }
 
     /** Something went off that nobody within so many blocks can have missed: whoever isn't there to fight runs. */
@@ -3277,7 +3277,7 @@ public final class Folk {
             out.writeDouble(p.died);
             if (!Double.isNaN(p.died)) {
                 out.writeDouble(p.soul == null ? 0 : p.soul.x);
-                out.writeDouble(p.soul == null ? -9999 : p.soul.y);
+                out.writeDouble(p.soul == null ? -99999 : p.soul.y);
                 out.writeDouble(p.soul == null ? 0 : p.soul.z);
                 out.writeDouble(p.soul == null ? 0 : p.soul.yaw);
             }

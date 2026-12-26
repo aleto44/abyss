@@ -707,7 +707,7 @@ public final class Arts {
             return new double[]{k.x, k.y, k.z};
         }
         Being b = ground.being(k.in);
-        return b.dead() || b.y() < -9000 ? null : new double[]{b.x() + k.x, b.y() + k.y, b.z() + k.z};
+        return b.dead() || b.y() < -90000 ? null : new double[]{b.x() + k.x, b.y() + k.y, b.z() + k.z};
     }
 
     // ------------------------------------------------------------------ The Grudge

@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.example.abyss.item.Creature;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
+import com.example.abyss.item.Ledger;
 import com.example.abyss.item.Rarity;
 import com.example.abyss.life.Sketch;
 
@@ -130,7 +131,7 @@ final class BookPainter {
 
             @Override
             public double note(Pages.Note n) {
-                return Flow.of(n.words(), s, n.key(), fonts.note, fonts.note, INNER - 14).lines * 27 + 5;
+                return Flow.of(n.words(), s, n.key(), fonts.note, fonts.note, INNER - 14).lines * 27 + 5 + (camp(n.key()) ? CAMP : 0);
             }
         });
         int sheets = Math.max(1, leaves.size() / 2);
@@ -424,6 +425,10 @@ final class BookPainter {
             double in = i % 2 == 0 ? 0 : 11;
             g.rotate(Math.toRadians(i % 2 == 0 ? -0.6 : 0.45), x, y + 20);
             words(g, s, f, n.key(), n.words(), x + in, y + 20, 27);
+            if (camp(n.key())) {
+                camp(g, n.key(), x + INNER / 2.0, y + f.lines * 27 + CAMP / 2.0);
+                y += CAMP;
+            }
             g.setTransform(was);
             y += f.lines * 27 + 5;
         }
@@ -438,6 +443,84 @@ final class BookPainter {
         }
         if (l.blank()) {
             box(What.PAGE, group.page(), 0, x - PAD, top, PAGE, TOP + PAPER - top);
+        }
+    }
+
+    /** How high the drawing is of one of the town's camps. */
+    private static final int CAMP = 66;
+
+    private static boolean camp(String note) {
+        return note.equals(Ledger.STOVEPIPE) || note.equals(Ledger.LOW_LAMP);
+    }
+
+    /** One of the town's camps as somebody drew it who has been there: what to look for on the way, and what stands at the end of it. */
+    private static void camp(Graphics2D g, String note, double x, double y) {
+        g.setColor(alpha(INK, 0.85));
+        g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D p = new Path2D.Double();
+        // The rock over it, and the ground.
+        p.moveTo(x - 20, y - 27);
+        p.curveTo(x + 10, y - 30, x + 40, y - 24, x + 74, y - 27);
+        p.curveTo(x + 86, y - 14, x + 80, y + 4, x + 88, y + 25);
+        p.moveTo(x - 92, y + 27);
+        p.curveTo(x - 50, y + 23, x + 20, y + 28, x + 88, y + 25);
+        if (note.equals(Ledger.STOVEPIPE)) {
+            // A hut, and its pipe with the smoke going up past the rock.
+            p.moveTo(x + 14, y + 25);
+            p.lineTo(x + 14, y + 2);
+            p.lineTo(x + 38, y - 9);
+            p.lineTo(x + 66, y + 3);
+            p.lineTo(x + 66, y + 24);
+            p.moveTo(x + 32, y + 25);
+            p.lineTo(x + 32, y + 9);
+            p.lineTo(x + 43, y + 9);
+            p.lineTo(x + 43, y + 25);
+            p.moveTo(x + 21, y - 1);
+            p.lineTo(x + 21, y - 15);
+            p.moveTo(x + 26, y - 4);
+            p.lineTo(x + 26, y - 15);
+            p.moveTo(x + 23, y - 18);
+            p.curveTo(x + 14, y - 22, x + 4, y - 14, x - 6, y - 20);
+        } else {
+            // A house on posts, its lamp hung out before it; and Biscuit.
+            p.moveTo(x + 10, y + 12);
+            p.lineTo(x + 70, y + 12);
+            p.lineTo(x + 70, y - 6);
+            p.lineTo(x + 40, y - 17);
+            p.lineTo(x + 10, y - 6);
+            p.closePath();
+            for (int k = 0; k < 4; k++) {
+                p.moveTo(x + 14 + k * 17, y + 12);
+                p.lineTo(x + 13 + k * 17, y + 25);
+            }
+            p.moveTo(x + 10, y - 5);
+            p.lineTo(x - 4, y - 7);
+            p.lineTo(x - 4, y - 1);
+            g.draw(new java.awt.geom.Ellipse2D.Double(x - 8, y - 1, 8, 9));
+            for (int k = 0; k < 5; k++) {
+                double a = Math.PI * (0.1 + 0.2 * k);
+                g.draw(new Line2D.Double(x - 4 - 8 * Math.cos(a), y + 4 + 8 * Math.sin(a), x - 4 - 12 * Math.cos(a), y + 4 + 12 * Math.sin(a)));
+            }
+        }
+        // The poles along the path, each with its rag.
+        for (int k = 0; k < 4; k++) {
+            double px = x - 84 + k * 21;
+            double high = 24 - k * 2.5;
+            p.moveTo(px, y + 26);
+            p.lineTo(px + 1.5, y + 26 - high);
+        }
+        g.draw(p);
+        g.setColor(new Color(0xb0402c));
+        for (int k = 0; k < 4; k++) {
+            double px = x - 82.5 + k * 21;
+            double top = y + 2 + k * 2.5;
+            Path2D rag = new Path2D.Double();
+            rag.moveTo(px, top);
+            rag.lineTo(px + 9, top + 2 + k % 2);
+            rag.lineTo(px + 7, top + 6);
+            rag.lineTo(px, top + 5);
+            rag.closePath();
+            g.fill(rag);
         }
     }
 

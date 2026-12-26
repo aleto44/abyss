@@ -135,6 +135,11 @@ public final class Places {
         int l = layer.ordinal();
         Known known = layers.get(l);
         if (known == null) {
+            if (layer == Layer.THE_EDGE) {
+                // Its shelter keeps away from the lifts, so the search needs the town. The town is worked out with the help of threads that may be on their way to this very
+                // lock, and nobody would ever get on: so it is waited for out here.
+                Town.lifts(seed);
+            }
             synchronized (locks[l]) {
                 known = layers.get(l);
                 if (known == null) {
@@ -536,7 +541,7 @@ public final class Places {
         for (int stride = 2; stride <= w.seen; stride *= 2) {
             far.add(on.far(stride));
         }
-        return new Place(s.hash(), sort.label(), s.layer(), story, w.door, w.facing, mouth, w.holders, w.dead, w.loose, w.moving, w.refuges, w.lit, box, pieces, far);
+        return new Place(s.hash(), sort.label(), s.layer(), story, w.door, w.facing, mouth, w.holders, w.dead, w.loose, w.moving, w.refuges, w.lit, w.posts, box, pieces, far);
     }
 
     // ------------------------------------------------------------------ into the ground

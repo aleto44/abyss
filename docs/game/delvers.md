@@ -96,6 +96,7 @@ end of the layer they turn round. If they can't follow they call, and wait.
 - **They mind their own light and noise,** since what hunts there sees and hears them by the same rules as you: lit as the place is, their open lamp seen from 57 blocks at night, heard from 3 blocks creeping, 6 walking, 13 running. They cover the lamp when something that comes to light is about, when they run and when they listen, and keep it open before what a light holds off. Near what hunts by ear they creep, and whisper instead of calling to you. It takes having been down there to know a stump from a trunk.
 - **Whoever goes along with you does as you do:** crouch and they crouch, cover your lamp at night and they cover theirs. At a noise that wasn't yours they stop you: "Shh. Did you hear that?"
 - **The Thin Edge takes limbs off you** as it does off them: nothing you wear or hold up stops it, and whoever has one swings for arms and legs.
+- **They don't come back.** The blood relic makes only those again whom the abyss finds worthy, and these aren't ([`modes_and_death.md`](modes_and_death.md#who-it-brings-back)).
 - **What was between you** is saved with the world: met, helped, wronged, traded, and what hangs on them and is in their bag. All a dead delver had is there to be seen and taken, and is nobody's then, so it can be sold: what hangs on them, their bag and coins, what they wore over helmet and body (it comes off them, and stays off). What they had in their hand, or in the air, falls beside them. Only what has grown into them stays. The dead lie where they fell for good, with whatever wasn't taken from them. In time a beginner comes down in their place, who is somebody else.
 - **What is said of you** (`Others.liked`, never shown). Better: helping somebody hurt (+2), a robber killed in front of somebody (+1.5), a first fair trade (+0.5). Worse: going for somebody without a reason (−4) or with one (−1), once
   they have got away; killing somebody decent in front of others (−5). With a bad name the friendly turn wary, then go when they see you, and nobody steps in for you. With a good one they have heard of you.
@@ -145,8 +146,6 @@ you can hand it over and walk away. They get hurt like you do, and most run or g
 
 ## Open
 
-- Who keeps the nine shelters. They would be the first people to meet below, and the safest.
 - Whether somebody can be asked along for good, not only for a layer.
-- Fires to share, and whether anybody sleeps by one.
 - Leaving something on a shelter's shelf, and bringing helmets home, don't count for the name yet.
 - Whether a party of players shares one name, or each has their own.

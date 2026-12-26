@@ -113,6 +113,7 @@ final class Slung {
         if (s == null) {
             return false;
         }
+        w.on.skin = Skin.vine();
         double up = 1.25;
         Pen p = w.pen(s.x(), s.y() + up, s.z(), s.facing());
         p.mow(-r - 2, -up, -r - 4, r + 2, 9, r + 2);
@@ -254,9 +255,17 @@ final class Slung {
     private static void inside(Work w, Pen p, Dice d, double r, double high) {
         double turn = Math.PI / 5;
         VoxelType[] cloth = {CLOTH, CANVAS, THATCH};
-        for (int k = 0; k < 3; k++) {
-            double a0 = (3.5 + 1.0 * k) * turn - (k == 0 ? turn : 0);
-            double a1 = a0 + turn * (k == 1 ? 1 : 1.0);
+        // Whoever lives there has given up on swinging, and sleeps on the floor, strapped to it.
+        Parts.bed(w, p.turned(-0.85).at(0, 0, 3.25), 0, WICKER, MOSS, CLOTH);
+        Parts.stool(w, p.at(-2, 0, -0.9));
+        w.post(p, Place.Task.MENDS, 0, -2, 0, -0.9, Math.PI / 2);
+        w.post(p, Place.Task.LOOKS_OUT, 0, 0.1, 0, -3.5, 0);
+        w.post(p, Place.Task.STANDS, 0, 0.3, 0, -2, Math.PI);
+        w.post(p, Place.Task.STIRS, 0, 2, 0, -0.6, -Math.PI / 2);
+        Lodges.kettle(p.at(0.9, 0.75, -0.5)); // the one thing there from home
+        for (int k = 1; k < 3; k++) {
+            double a0 = (3.5 + 1.0 * k) * turn;
+            double a1 = a0 + turn;
             // From pole to pole along the wall, one behind the other.
             double q = r - 0.7;
             hammock(w, p, q * Math.sin(a0), 1.7, -q * Math.cos(a0), q * Math.sin(a1 + 0.1), 1.7, -q * Math.cos(a1 + 0.1), cloth[k]);
@@ -321,6 +330,7 @@ final class Slung {
             bridge(w, at[k], at[k + 1], 1.5, Math.min(0.09 * far, 1.4), true);
         }
         // Each part stands where its bridge comes in, back from it.
+        w.on.skin = Skin.fungus();
         Pen beds = off(w, at[0], at[1], 4.2, 3.2);
         Pen store = off(w, at[1], at[0], at.length > 2 ? 3.4 : 4, 2.4);
         double[] last = at[at.length - 1];
@@ -508,10 +518,27 @@ final class Slung {
             double g = Camps.zero(t.ground(0, 1.2));
             t.fill(-1.5, g - 1, -0.2, 1.5, g + 0.25, 3, w.stuff.sound(Way.Z));
             Camps.tent(w, t.at(0, g + 0.25, 0), 2.75, 3, 2.25, 0, k < 0 ? 0 : 1);
+            for (int j = 0; j < (k < 0 ? 2 : 1); j++) {
+                Pen b = t.at(k < 0 ? j * 1.1 - 0.55 : 0, g + 0.25, 1.7);
+                b.fill(-0.45, 0, -1, 0.45, 0.25, 1, (x, y, z) -> z > 0.5 ? STEM : b.patch(x, 0, z, 0.5) < 0.3 ? OCHRE : CLOTH);
+                w.post(b, Place.Task.SLEEPS, k < 0 ? j : 2, 0, 0.25, 0, 0);
+            }
         }
         double g = Camps.zero(p.ground(0, -1.7));
         p.fill(-0.9, g - 0.5, -2.6, 0.9, g + 0.1, -0.8, w.stuff.stones());
         Parts.hearth(w, p.at(0, g + 0.1, -1.7), 0.7);
+        // Young caps, cut level, to sit on.
+        for (int k = 0; k < 3; k++) {
+            double x = k == 0 ? -1.5 : k == 1 ? 1.5 : 0;
+            double z = k == 2 ? -3.1 : -1.5;
+            double y = p.ground(x, z);
+            if (!Double.isNaN(y)) {
+                p.at(x, y, z).fill(-0.4, -0.25, -0.4, 0.4, 0.5, 0.4, (a, b, c) -> Math.hypot(a, c) < (b > 0.25 ? 0.4 : 0.2) ? b > 0.25 ? CAP : STEM : null);
+                w.post(p, k == 0 ? Place.Task.SITS : k == 1 ? Place.Task.MENDS : Place.Task.SITS, k == 0 ? 1 : k == 1 ? 2 : -1, x, y, z, k == 0 ? Math.PI / 2 : k == 1 ? -Math.PI / 2 : Math.PI);
+            }
+        }
+        w.post(p, Place.Task.STIRS, 1, 0, Camps.zero(p.ground(0, -0.4)), -0.4, 0);
+        w.post(p, Place.Task.STANDS, 0, -1.4, Camps.zero(p.ground(-1.4, -2.9)), -2.9, 0);
         double c = p.ground(2.9, -1.4);
         if (!Double.isNaN(c)) {
             Parts.chest(w, p.at(2.9, c, -1.8).turned(0.4));
@@ -539,6 +566,8 @@ final class Slung {
         Parts.coil(w, p.at(0.2, y, -0.1));
         p.line(-2.1, y + 2.6, -0.8, 2.1, y + 2.6, -0.8, 0, beams);
         Lodges.hung(w, p, -1.2, y + 2.5, -0.8, 0);
+        w.post(p, Place.Task.STANDS, 0, 0.3, Camps.zero(p.ground(0.3, -1.6)), -1.6, 0);
+        w.post(p, Place.Task.SCRAPES, 1, -0.4, y, 0.65, Math.PI);
         w.refuge(p, Good.ROOF, -2, y, -0.6, 2, y + 2, 1.8);
     }
 
@@ -554,6 +583,8 @@ final class Slung {
         Lodges.rail(w, q, 1.6, -1.35, 1.6, 1.4, 9, 9);
         Parts.stool(w, q.at(0.4, 0, 0.4));
         w.loose(q, Role.TOOL, 0.9, 0, 0.9);
+        w.post(q, Place.Task.SITS, 0, 0.4, 0, 0.4, Math.PI);
+        w.post(q, Place.Task.LOOKS_OUT, 2, -0.7, 0, 0.9, Math.PI);
     }
 
     /** A lamp on a post, wherever there is ground for it. */
@@ -621,6 +652,7 @@ final class Slung {
             return false;
         }
         Pen p = o.at(0, floor, 0);
+        w.on.skin = Skin.grown();
         // The room they have made themselves in there, and under each basket a hole down through the leaves: that is where the light is.
         double middle = (thick - 1) / 2;
         p.mow(-16, GANGWAY - 2, -7, 16, high + 4, thick + 6, (x, y, z) -> {
@@ -751,7 +783,8 @@ final class Slung {
             case 0 -> {
                 hammock(w, p, 0.9, 1.7, 2.3, 2.45, 1.7, -0.2, CANVAS);
                 hammock(w, p, -2.2, 1.8, 1.4, 0.3, 1.8, 2.5, CLOTH);
-                hammock(w, p, -2.2, 1.8, -1.4, 0.3, 1.8, -2.5, CANVAS);
+                Parts.bed(w, p.at(-0.2, 0, -1.65), 0, WICKER, MOSS, LEAVES);
+                w.post(p, Place.Task.STANDS, 0, 1.6, 0, 0.2, 0);
                 Parts.chest(w, p.at(2, 0, -1.2).turned(-1.1).at(0, 0, -0.55));
             }
             case 1 -> {
@@ -761,6 +794,10 @@ final class Slung {
                 Parts.shelves(w, p.at(-0.9, 0, 1.9), 1.75, 2);
                 Parts.sacks(w, p.at(-0.9, 0, -2.3).turned(Math.PI).at(0, 0, -0.9), 2);
                 w.loose(p, Role.LIGHT, 1.9, 0.75, 0.1);
+                w.post(p, Place.Task.MENDS, 0, 1.4, 0, 1.4, 0);
+                w.post(p, Place.Task.SITS, -1, 1.2, 0, -1.7, Math.PI);
+                w.post(p, Place.Task.SCRAPES, 0, -0.9, 0, 1.3, Math.PI);
+                w.post(p, Place.Task.STANDS, 0, 0.6, 0, 1.2, 0);
             }
             default -> {
                 Parts.crate(w, p.at(1.9, 0, 0.3).turned(-1.2).at(0, 0, -0.5), 1);
@@ -768,6 +805,7 @@ final class Slung {
                 Parts.coil(w, p.at(0.5, 0, -1.8));
                 Parts.bench(w, p.at(-1, 0, -2.2), 1.5);
                 w.loose(p, Role.TOOL, 1.5, 0, -1.3);
+                w.post(p, Place.Task.SITS, 0, -1, 0, -2.2, Math.PI);
             }
         }
         Lodges.hung(w, p, 0.9, high + 0.6, 0.6, 0.4);

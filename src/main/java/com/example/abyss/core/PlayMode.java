@@ -472,6 +472,7 @@ final class PlayMode {
             all.put("pit", bytes(play::writePit));
         }
         all.put("others", bytes(play.others::write));
+        all.put("keepers", bytes(play.keepers::write));
         all.put("fallen", bytes(play::writeFallen));
         all.put("body", bytes(play::writeBody));
         all.put("bases", bytes(play::writeWorks));
@@ -514,6 +515,9 @@ final class PlayMode {
             }
             if (saved.containsKey("others")) { // one from before there were other delvers has none
                 play.others.read(new DataInputStream(new ByteArrayInputStream(saved.get("others"))));
+            }
+            if (saved.containsKey("keepers")) { // one from before anybody lived in the shelters has none
+                play.keepers.read(new DataInputStream(new ByteArrayInputStream(saved.get("keepers"))));
             }
             if (saved.containsKey("fallen")) {
                 play.readFallen(new DataInputStream(new ByteArrayInputStream(saved.get("fallen"))));

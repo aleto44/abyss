@@ -679,6 +679,17 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **How they get about** (`delve/Legs`, `Wayfinder`, `Feet`): a body with the player's own physics follows a way that is looked for on one quiet thread, `delvers`. With `patient` set, as in tests and films, the game waits for the way instead.
 - **What they do** (`play/Other`, their mind; `play/Craft`, artifacts and augments in a fight; `delve/Kit`, what they carry): the town's `Folk` moves them in a fight as it does a guard, against any `Visitor`. `play/Foe` makes a creature or another delver one, and `play/Hunted` makes a delver a `Quarry` that creatures hunt.
 
+### Who keeps the shelters (`play/Keepers`)
+
+- **`Household`** is a table: who lives in a layer's shelter, how they look (`Looks.below`), what they are armed with, how often they are away and everything they say.
+- **`Keepers`** holds what has become of each house (`Kept`: robbed, killed, dark since when, who has taken it up) and of each person in it (`Past`), saved in its own section with the delvers' fires. From 85 blocks off it has them stand where they would be at that hour, at one of the
+  place's `posts`, and lets them go again at 125. It answers what others ask: `burns` (`life/Below` puts the lamps out by it), `restful`, `truce`, `stays`.
+- **`Keeper`** is what one of them does while somebody is there: goes from post to post on `delve/Legs`, sleeps at night, stands before their relic, goes after whoever has it, and their menu. Where the legs find no way and nobody looks, they are simply there.
+- **Blood relics of theirs** are ordinary `Device`s given to the keeper's name (`Household.blood`), so stealing, setting down and rooting need no code of their own. `Keepers.again` makes them again at home, `follows` where a stolen one has rooted.
+- **`Fires`** are the other delvers' at night: fine blocks that stay when they have burnt out, a light, and who sits up while the player sleeps (`Sleep`).
+- **In the ledger** `Keepers.writes` puts where the two camps are, as soon as their places are worked out on another thread.
+- `/keeper LAYER` takes one there, `/keeper list` says who is near and at what, `/keeper LAYER dark` shows it after nine days without anybody.
+
 ### What artifacts do (`art/`, `play/Arts`)
 
 How to add one: [`adding.md`](adding.md). What each does: [`artifacts.md`](../game/artifacts.md). Which button does what: [`controls.md`](../game/controls.md), from the one table in `item/Uses`.

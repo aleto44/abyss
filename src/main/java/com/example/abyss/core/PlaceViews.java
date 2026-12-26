@@ -34,7 +34,7 @@ final class PlaceViews {
 
     /** Every shelter, and in each layer some of what was left behind. */
     static void add(List<View> views) {
-        for (String s : List.of("low-lamp", "tethered-house", "wind-door", "rain-house", "bracket-camp", "hangers", "tide-house", "waiting-bell", "last-house")) {
+        for (String s : List.of("stovepipe", "low-lamp", "tethered-house", "wind-door", "rain-house", "bracket-camp", "hangers", "tide-house", "waiting-bell", "last-house")) {
             views.add(of("shelter-" + s, 10));
             views.add(of("shelter-" + s + "-inside", 10));
             views.add(of("shelter-" + s + "-outside", 10));

@@ -16,7 +16,8 @@ Start here. Commands and controls are in the [project README](../README.md).
 | | [`character_design.md`](game/character_design.md) | How the player, creatures, people and buildings look, and how augments grow into the body ([mockups](game/mockups/delver.html)) |
 | | [`mockups/sound.html`](game/mockups/sound.html) | Sound design, a page to listen to: every sound in the game and what Alex thinks of it, what still needs one, and what is decided about sound |
 | | [`ecology.md`](game/ecology.md) | What lives on each layer, what feeds it, what it tells a player, hunting and fighting, and the shelters people built there (built down to the Boiler; every creature drawn, [to mark keep or cut](game/mockups/mobs.html)) |
-| | [`shelters.md`](game/shelters.md) | The nine shelters below as they were built, and the abandoned places: who left them, what became of them, what is found, how often |
+| | [`shelters.md`](game/shelters.md) | The ten shelters below as they were built, and the abandoned places: who left them, what became of them, what is found, how often |
+| | [`keepers.md`](game/keepers.md) | Who keeps the shelters, the town's two base camps, the keepers' blood relics, who the older people were, and delvers' fires, as built |
 | | [`town.md`](game/town.md) | The town and the port: what stands where and why, the people, talking and trading, crime and guards, rebuilding |
 | | [`destruction_and_regrowth.md`](game/destruction_and_regrowth.md) | Breaking the world, and each layer growing back over damage, shelters and lost gear |
 | | [`knowledge.md`](game/knowledge.md) | The knowledge book: an encyclopedia of artifacts, tools, creatures and layers that nothing in the game requires |

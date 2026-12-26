@@ -162,6 +162,15 @@ public final class Careers {
         }
     }
 
+    /** They have found a house to keep, and go down no further. */
+    public void stays(Life l, String where) {
+        if (l.active()) {
+            l.retired = true;
+            l.tells(hour, "took up the lamp of " + where + ", and stayed there");
+            leaves(l, "stopped");
+        }
+    }
+
     /** For so many days they still speak of something. */
     private static final double SPEAKS = 7;
 

@@ -150,6 +150,25 @@ final class Parts {
         }
     }
 
+    /** Where somebody sleeps for good, low and across the frame: a rim, something soft in it, a cover; with their feet to the right. */
+    static void bed(Work w, Pen p, int who, VoxelType rim, VoxelType soft, VoxelType cover) {
+        p.fill(-1.1, 0, -0.55, 1.1, 0.5, 0.55, (x, y, z) -> {
+            boolean edge = Math.abs(x) > 0.9 || Math.abs(z) > 0.37;
+            return edge ? y < 0.25 || p.speck(x, 0, z) < 0.35 ? rim : null : y < 0.25 ? rim : x < -0.45 ? soft : p.patch(x, y, z, 0.5) < 0.25 ? soft : cover;
+        });
+        w.post(p, Place.Task.SLEEPS, who, 0, 0.5, 0, Math.PI / 2);
+    }
+
+    /** Crystals that grow in a clump, a big one and what leans away from it. */
+    static void crystals(Work w, Pen p, double high, Dice d) {
+        for (int k = 0; k < 5; k++) {
+            double a = k * 1.4 + d.unit();
+            double h = high * (k == 0 ? 1 : d.between(0.35, 0.7));
+            double out = k == 0 ? 0.1 : d.between(0.3, 0.55) * high;
+            p.beam(0.15 * Math.sin(a), -0.3, 0.15 * Math.cos(a), 0.2 + 0.06 * high, out * Math.sin(a), h, out * Math.cos(a), 0.05, Paint.of(CRYSTAL));
+        }
+    }
+
     static void table(Work w, Pen p, double wide, double deep) {
         double h = wide / 2;
         for (int k = 0; k < 4; k++) {

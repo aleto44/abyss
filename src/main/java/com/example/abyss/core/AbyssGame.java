@@ -106,6 +106,7 @@ public final class AbyssGame extends ApplicationAdapter {
     private BaseScenes baseScenes;
     private WildScenes wildScenes;
     private LampScenes lampScenes;
+    private KeeperScenes keeperScenes;
     private HandyScenes handyScenes;
     private GrownScenes grownScenes;
     private AroundScenes aroundScenes;
@@ -1050,12 +1051,13 @@ public final class AbyssGame extends ApplicationAdapter {
                 baseScenes = new BaseScenes(player, hands.play);
                 wildScenes = new WildScenes(world, air, player, hands.play, sound.noises());
                 lampScenes = new LampScenes(world, air, player, hands.play);
+                keeperScenes = new KeeperScenes(world, air, player, hands.play);
                 handyScenes = new HandyScenes(world, air, player, hands.play);
                 grownScenes = new GrownScenes(world, air, player, hands.play, powers);
                 aroundScenes = new AroundScenes(world, air, player, hands.play);
                 deepScenes = new DeepScenes(world, air, player, hands.play, sound.noises());
             }
-            scenes = meets.name().startsWith("base-") ? baseScenes : DeepScenes.has(meets.name()) ? deepScenes : meets.name().startsWith("wild-") ? wildScenes : LampScenes.has(meets.name()) ? lampScenes : HandyScenes.has(meets.name()) ? handyScenes : GrownScenes.has(meets.name()) ? grownScenes : AroundScenes.has(meets.name()) ? aroundScenes : townScenes;
+            scenes = meets.name().startsWith("base-") ? baseScenes : DeepScenes.has(meets.name()) ? deepScenes : meets.name().startsWith("wild-") ? wildScenes : LampScenes.has(meets.name()) ? lampScenes : KeeperScenes.has(meets.name()) ? keeperScenes : HandyScenes.has(meets.name()) ? handyScenes : GrownScenes.has(meets.name()) ? grownScenes : AroundScenes.has(meets.name()) ? aroundScenes : townScenes;
             capture.put(capture.gone() ? scenes.play(meets) : scenes.approach(meets));
             loaded = false;
         }
@@ -1130,6 +1132,7 @@ public final class AbyssGame extends ApplicationAdapter {
             hands.show(life.stage(), camera, 10, eye, player, 1, 0, outside, outside && !before ? rig.fade : 0);
         }
         lights.begin();
+        lights.begin(); // twice: a light is only gone a frame after it was last said, and the one before was another picture
         atmosphere.glasses = 0;
         if (capture.lantern()) {
             lights.moving(camera.position.x, camera.position.y - 0.6, camera.position.z, 1.05f, 0.7f, 0.36f, 22, player);

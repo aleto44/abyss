@@ -514,7 +514,7 @@ public final class Town implements Visitor {
             }
         }
         for (Person p : folk.near()) {
-            if (p.y() < -9000) {
+            if (p.y() < -90000) {
                 continue;
             }
             boolean dead = p.dead();
@@ -996,6 +996,12 @@ public final class Town implements Visitor {
         if (own == null) {
             own = play.others.greets(p);
         }
+        if (own == null) {
+            own = play.keepers.greets(p);
+        }
+        if (own == null && !p.isChild() && p.guard() < 0 && p.y() > -60) {
+            own = play.keepers.marvels(p);
+        }
         says(own != null ? own : folk.greets(p, this, turn++));
         menu();
     }
@@ -1019,7 +1025,7 @@ public final class Town implements Visitor {
             t.choices.add(new Choice("Go and play.", this::leave));
             return;
         }
-        if (dealers.menu(t) || play.opening.menu(t) || play.others.menu(t)) {
+        if (dealers.menu(t) || play.opening.menu(t) || play.others.menu(t) || play.keepers.menu(t)) {
             return;
         }
         if (Shop.trades(p)) {

@@ -39,6 +39,7 @@ final class Work {
     final List<Moving> moving = new ArrayList<>();
     final List<Refuge> refuges = new ArrayList<>();
     final List<Lit> lit = new ArrayList<>();
+    final List<Place.Post> posts = new ArrayList<>();
     /** Where one gets in: x, y, z, and which way that faces. */
     double[] door;
     double facing;
@@ -164,6 +165,19 @@ final class Work {
         if (story.kept()) {
             double[] m = p.world(x, y, z);
             lit.add(new Lit(m[0], m[1], m[2], far, fire));
+        }
+    }
+
+    /**
+     * A spot for one of those who keep it, if anybody does.
+     *
+     * @param who   which of them, or -1 for a guest
+     * @param angle which way they look, from the frame's front round to the right; for a bed, where their feet are
+     */
+    void post(Pen p, Place.Task task, int who, double x, double y, double z, double angle) {
+        if (story.kept()) {
+            double[] m = p.world(x, y, z);
+            posts.add(new Place.Post(task, who, m[0], m[1], m[2], p.facing(angle)));
         }
     }
 

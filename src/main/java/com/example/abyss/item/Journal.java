@@ -235,7 +235,7 @@ public final class Journal {
     }
 
     /** A note by somebody who isn't there, their {@code nr}th. Does nothing if it is there already, whatever has been written on it since. */
-    void signed(String page, String who, int nr, String text) {
+    public void signed(String page, String who, int nr, String text) {
         String key = "n-" + who + "-" + nr;
         if (notes.stream().noneMatch(n -> n.key.equals(key))) {
             notes.add(new Note(page, key));
@@ -429,7 +429,7 @@ public final class Journal {
             case HAMMER -> "Drives pegs.";
             case PEG -> "Peg in rock, rope on peg.";
             case DRESSING -> "Broken becomes hurt. Heal at a base.";
-            case BLOOD_RELIC -> "Let it root. Bleed on it. Wake there.";
+            case BLOOD_RELIC -> "Let it root. Bleed on it. It gives some back.";
             case POWDER -> "Set it down. Get away.";
             case AXE -> "Roots, vines, wood.";
             case SAW -> "Wood, faster.";

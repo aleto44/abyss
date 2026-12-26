@@ -321,7 +321,6 @@ a shelter somewhere it makes no sense: leave it out instead.
 
 ## Open
 
-- The Edge has no shelter of its own yet.
 - The Old One is to move shallows and currents as it passes. It goes round, carries whoever and whatever is on it and pushes the rafts aside, but the sea floor stays as it is.
 - Whether a day of 40 minutes, a third of it night, is right, and the moon as it is: a full moon shows the way, at a new one it is black without a lamp. Built so, and one setting each ([`light.md`](../engine/light.md#the-clock-day)).
 - Whether a hunter follows you between layers. Those there are stay on their own stretch of it, but for the follower, which goes as far as the trail does within the forest, and those that go up behind the Risers every night.

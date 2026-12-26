@@ -35,10 +35,28 @@ public final class Ledger {
             new Says(Layer.THE_EDGE.name(), "Tam", 2, "Look under the ledges. Nobody looks under the ledges."));
 
     /** What becomes of the dead, which isn't the same in every world: nobody is made again in a Hard one. */
-    private static final Says DEAD = new Says(Journal.TOWN, "Wendel", 2, "Bleed once on the stone behind the arch. Die after that, and you wake on it.");
+    private static final Says DEAD = new Says(Journal.TOWN, "Wendel", 4, "Bleed once on the stone behind the arch. If you die, it gives some of us back.");
     private static final Says DEAD_FOR_GOOD = new Says(Journal.TOWN, "Wendel", 2, "Whoever dies down there stays dead. We cut the name in the wall.");
 
     private Ledger() {
+    }
+
+    /** The two camps the town keeps up below, and how to get there, which is another way in every world: each has its drawing beside it. */
+    public static final String STOVEPIPE = "n-Bas-4";
+    public static final String LOW_LAMP = "n-Marit-5";
+
+    /**
+     * Where the town's camps are, once that is known ({@code docs/game/keepers.md}).
+     *
+     * @param edge  how one gets to the one in the Edge from the nearest lift, and {@code depths} to the other
+     */
+    public static void camps(Journal ledger, String edge, String depths) {
+        if (edge != null) {
+            ledger.signed(Journal.TOWN, "Bas", 4, edge);
+        }
+        if (depths != null) {
+            ledger.signed(Journal.TOWN, "Marit", 5, depths);
+        }
     }
 
     /**

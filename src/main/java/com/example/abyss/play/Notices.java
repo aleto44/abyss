@@ -72,7 +72,7 @@ final class Notices {
                     new Notice(432, 146, 156, 200, -2.6, 1, 0, "Broken?", "Splint it. It still hurts. Only rest mends it.", "right click", Kind.DRESSING)),
             // Beside the arch.
             List.of(new Notice(108, 138, 178, 206, 1.2, 3, 1, "The ledger", "What one of us knows, all of us know. Write yours in, copy the rest.", "E there, J for your own", Kind.BOOK),
-                    new Notice(312, 146, 188, 226, -1.6, 2, 0, "In there", "Bleed on it, once. Then die, and you wake on that stone. What you carried stays where you fell.", null, Doodle.ARROW)),
+                    new Notice(312, 146, 188, 226, -1.6, 2, 0, "In there", "Bleed on it, once. If you die, it may give you back. Not everybody. What you carried stays there.", null, Doodle.ARROW)),
             // Over the sideboard: what the light about a find means, each over one that has it ({@link GlowTable}).
             List.of(new Notice(52, 76, 90, 126, -1.8, 0, 0, "White", "Common. You'll find more.", null),
                     new Notice(148, 73, 90, 122, 1.4, 1, 1, "Green", "Rare. A good trip.", null),

@@ -54,6 +54,11 @@ final class Ruins {
     private List<Place> places = List.of();
     private List<Finds.Find> lying = List.of();
 
+    /** What stands near by: the same list until there are others near. */
+    List<Place> near() {
+        return below.near.all();
+    }
+
     /** Whether a block is part of a shelter that people keep up. */
     boolean keeps(double x, double y, double z) {
         return below.near.keeps((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
@@ -73,7 +78,7 @@ final class Ruins {
     float fire(java.util.function.ToDoubleFunction<Place.Lit> felt) {
         double most = 0;
         for (Place p : below.near.all()) {
-            for (Place.Lit l : p.lit) {
+            for (Place.Lit l : play.keepers.burns(p) ? p.lit : List.<Place.Lit>of()) {
                 if (l.fire()) {
                     most = Math.max(most, felt.applyAsDouble(l));
                 }

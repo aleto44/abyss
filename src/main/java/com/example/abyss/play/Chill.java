@@ -172,6 +172,7 @@ final class Chill {
         if (play.ruins != null) {
             most = Math.max(most, play.ruins.fire(f -> near(x, y, z, f.x(), f.y(), f.z(), FIRE)));
         }
+        most = Math.max(most, play.fires.felt(f -> near(x, y, z, f[0], f[1], f[2], FIRE)));
         if (play.burning() != null) {
             float[] best = {0};
             play.burning().around(x, y, z, FIRE, (fx, fy, fz, far, strong, by) -> {

@@ -641,7 +641,7 @@ them (`VoxelType.isGlowing`).
 
 ## Shelters and abandoned places
 
-`world/gen/places`: the nine shelters people keep up, one a layer from Forest Depths to the Boiler, and what others left behind. What they are and the history
+`world/gen/places`: the ten shelters people keep up, one a layer from the Edge to the Boiler, and what others left behind. What they are and the history
 behind them is in [`shelters.md`](../game/shelters.md). They are the last thing put into a chunk: `ProceduralGenerator.generateInto` makes the bare
 ground (`ground`), then `Places.build` puts in what of a place is in that chunk, and `sample` does the same for distant voxels.
 
@@ -699,13 +699,18 @@ a voxel it fills, or covers from a side, so that boards stay and a lone pole goe
 | `dead` | `life/Below` draws them (`Bones`) |
 | `moving`: the Wind Door's disc, the tide's hammer, bells, the bell pull | `life/Below`: each a formula of the clock, the breath and the tide, solid through `MovingGround` |
 | `refuges`: where there is air, where it stays cool, where there is a roof | `Nearby.has(Good.COOL, x, y, z)`: `play/Condition` lets nobody get hot in the Last House. The Waiting Bell needs no help, its air is real |
+| `posts`: where whoever lives there has something to do, sleeps, or has their blood relic (`Work.post`) | `play/Keepers` ([below](architecture.md#who-keeps-the-shelters-playkeepers)). `PlacesTest` walks to every one of them from the door |
 | `lit`: the lamps of kept places | `Below.lights` puts the nearest among the lamps that light what is round them, after the player's own (`AbyssGame`) |
 
 `Nearby` finds what is round the player on a thread of its own, on ground of its own, so nothing in a frame waits for a place to be built; idle, it looks up
 the layers further down. Only what a player opened or took is saved (`PlayMode`'s section `below`), by the thing's own hash.
 
 **Growth** takes ruins like anything else, so a hole in one closes with vines or salt, not boards ([`regrowth.md`](regrowth.md)). In kept shelters nothing
-grows: `Powers.keepOff` asks `Nearby.keeps`.
+grows: `Powers.keepOff` asks `Nearby.keeps`. Once nobody keeps one any more, `Keepers.falls` puts out its flames and lets the layer's own plants in, more with every day.
+
+**The older people's work** doesn't stay the size of people: `Elders.grown` gives a door, a bench or a stair's tread its size from the layer it is in, from what fits in the Edge to half as much again in the Boiler ([why](../game/keepers.md#what-shows-it)).
+
+**How a place's things look** goes by its `Skin`: what the bed, table, lamp and box in it are made of, from the town's boards to bone and obsidian.
 
 **A new kind of place:** a builder `static boolean name(Work w)`; a row in `Kind` with the room it may take, what it wants round it and whose work it is; its weight per `Lie` in
 `Rates.fits` and what may become of it in `Rates.ending`. Then `./gradlew places -Ponly=name` draws every one of them on a sheet

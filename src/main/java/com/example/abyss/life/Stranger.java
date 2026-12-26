@@ -36,11 +36,23 @@ public final class Stranger {
     public static final class Made {
         private final Look look;
         private final Figure figure;
+        /** What they are, as whoever looks at them is told. */
+        private final String role;
 
         private Made(Look look) {
+            this(look, "delver");
+        }
+
+        private Made(Look look, String role) {
             this.look = look;
+            this.role = role;
             figure = look.finish();
         }
+    }
+
+    /** One of those who live in the shelters below ({@link Looks#below}), and what they are there. */
+    public static Made keeper(String who, String role) {
+        return new Made(Looks.below(who), role);
     }
 
     public static Made make(int dice, int rank) {
@@ -69,7 +81,7 @@ public final class Stranger {
 
     Stranger(Folk folk, String id, Made made, double x, double y, double z, double yaw, Mind mind) {
         this.folk = folk;
-        p = new Person("delver", made.look, made.figure, made.figure.colours(), (t, out) -> { }, false);
+        p = new Person(made.role, made.look, made.figure, made.figure.colours(), (t, out) -> { }, false);
         p.id = id;
         p.moves();
         p.mind = mind;
@@ -298,7 +310,7 @@ public final class Stranger {
     }
 
     /** They stand there and do something with their hands, or nothing. */
-    public enum Pose {STANDS, WAVES, TALKS, CROUCHES, LOOKS_OUT, THREATENS}
+    public enum Pose {STANDS, WAVES, TALKS, CROUCHES, LOOKS_OUT, THREATENS, LISTENS, STIRS, SWEEPS, MENDS, WRITES, LEANS, HAMMERS, SCRAPES, READS, SITS, SITS_TALKING, SLEEPS}
 
     public void stands(Pose how) {
         Stance s = p.soul.stance;
@@ -307,9 +319,48 @@ public final class Stranger {
             case TALKS -> Actor.Doing.TALK;
             case LOOKS_OUT -> Actor.Doing.LOOK_OUT;
             case THREATENS -> Actor.Doing.HOLDS_UP;
+            case LISTENS -> Actor.Doing.LISTEN;
+            case STIRS -> Actor.Doing.STIR;
+            case SWEEPS -> Actor.Doing.SWEEP;
+            case MENDS -> Actor.Doing.MEND;
+            case WRITES -> Actor.Doing.WRITE;
+            case LEANS -> Actor.Doing.LEAN;
+            case HAMMERS -> Actor.Doing.HAMMER;
+            case SCRAPES -> Actor.Doing.SCRUB;
+            case READS -> Actor.Doing.READ;
+            case SITS, SITS_TALKING -> Actor.Doing.SIT;
+            case SLEEPS -> Actor.Doing.SLEEP;
             default -> null;
         };
+        s.laid = how == Pose.SLEEPS ? Math.min(1, s.laid + 0.03f) : Math.max(0, s.laid - 0.03f);
+        p.soul.sleeps = how == Pose.SLEEPS;
         s.low = how == Pose.CROUCHES ? Math.min(1, s.low + 0.06f) : Math.max(0, s.low - 0.06f);
+    }
+
+    /** They are on something there, on a bench or in a bed, that nobody has to look for ground under; until they go anywhere else. */
+    public void settles(double x, double y, double z, double yaw) {
+        Soul s = p.soul;
+        s.led = true;
+        s.x = x;
+        s.y = y;
+        s.z = z;
+        s.turn(yaw, 0.12);
+        s.stance.way = Stance.Way.FOOT;
+    }
+
+    /** They are nowhere near anybody's eyes, and are just there. */
+    public void puts(double x, double y, double z, double yaw) {
+        p.soul.put(x, y, z, yaw);
+        p.soul.yaw = p.soul.wasYaw = yaw;
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        p.yaw = yaw;
+    }
+
+    /** They have something in their arms or their hand that goes with what they do; null for nothing. */
+    public void carries(Kind k) {
+        p.soul.carried = k == null ? null : Things.held(k);
     }
 
     /** A step along the ground with their face to where it was, away from somewhere or to one side. False if there is no ground. */

@@ -25,6 +25,11 @@ final class BookScenes {
         if (name.startsWith("book-copied-")) { // a beginner's, after the ledger
             b.met(Kind.LAMP);
             b.met(Kind.KNIFE);
+            if (play.town() == null) { // the book by itself, without a world: as it reads in some other one
+                com.example.abyss.item.Ledger.camps(play.master, "The Stovepipe's ours. 230 under the noon lift, to sunrise. Red rags.", "The Low Lamp. 500 under the Stovepipe, to sundown. Beds, and a mule.");
+            } else {
+                play.keepers.writesNow();
+            }
             b.copy(play.master);
             play.reads(what.equals("edge") ? "THE_EDGE" : what, 0);
             return;

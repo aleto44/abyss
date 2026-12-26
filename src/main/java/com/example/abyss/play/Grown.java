@@ -1204,6 +1204,9 @@ public final class Grown {
                 play.learn(Kind.FEELERS);
             }
         }
+        if (at == null && p.y < STIRS) {
+            to = new float[]{0, -0.75f, 0}; // there is nothing alive there; and still
+        }
         float k = Math.min(1, dt * 5 * 6);
         for (int i = 0; i < 3; i++) {
             feels[i] += (to[i] - feels[i]) * Math.min(1, k);
@@ -1232,9 +1235,32 @@ public final class Grown {
         return flow > 0 ? 1 - 0.72f * grown * (float) Math.sqrt(Math.min(1, flow)) : 1 + 0.9f * grown * Math.min(1, -flow * 1.3f);
     }
 
+    /** Below this whatever has grown into somebody feels what is under it, and seconds from one time they notice until the next. */
+    private static final double STIRS = -11300;
+    private static final double[] STILL = {70, 200};
+    private double stirs = 20;
+    private int stirred;
+
+    /** Near the Source it leans down, as grass does with the wind. Nobody says why. */
+    private void stirs(float dt) {
+        if (play.player.y > STIRS || play.down() || play.own.worn().isEmpty() || (stirs -= dt) > 0) {
+            return;
+        }
+        double deep = Math.clamp((STIRS - play.player.y) / 1300, 0, 1);
+        stirs = STILL[1] + (STILL[0] - STILL[1]) * deep + 30 * Math.random();
+        List<Kind> all = List.copyOf(play.own.worn());
+        String what = all.get(stirred % all.size()).label.toLowerCase(java.util.Locale.ROOT);
+        String[] says = {"Your " + what + " stirs. You didn't do that.", "What has grown into you leans, all of it the same way: down.", "Your " + what + " is warm, on the side that faces down.", "Something in you turns over, like a sleeper who has been called."};
+        if (play.note().isEmpty()) {
+            play.say(says[stirred++ % says.length]);
+            play.heard(com.example.abyss.sound.Sound.TUMBLER_HUM, play.player.x, play.player.y - 2, play.player.z, 0.5f, 0.5f);
+        }
+    }
+
     void tick(float dt) {
         ticks++;
         t += dt;
+        stirs(dt);
         Player p = play.player;
         Gifts g = p.gifts;
         calls = Math.max(0, calls - dt);

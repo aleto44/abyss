@@ -1,13 +1,13 @@
 # Shelters and abandoned places
 
-What people have built below, and what is left of those who didn't come up. The nine shelters are from the ecology workshop
+What people have built below, and what is left of those who didn't come up. The ten shelters are from the ecology workshop, but for the Stovepipe, which came with those who keep them
 ([`ecology.md`](ecology.md#what-people-have-built-below)). The abandoned places were designed on 2026-12-23, when they were built;
-the history behind them is **proposed** and waits for Alex. How it works: [`../engine/world_generation.md`](../engine/world_generation.md#shelters-and-abandoned-places).
+the history behind them was proposed then. Who the older people were is settled since 2026-12-26, with who lives in the shelters: [`keepers.md`](keepers.md). How it works: [`../engine/world_generation.md`](../engine/world_generation.md#shelters-and-abandoned-places).
 
 ## A light means somebody keeps it
 
 Every shelter that is kept has a lamp burning. An abandoned place never has. So a light far off is worth going to, and a dark
-doorway is a question. Nobody lives in the shelters yet; one can sleep the night there (Z), healing and trading come with the people below.
+doorway is a question. Who lives in each, and what one can do there, is in [`keepers.md`](keepers.md). When whoever keeps one is gone for good, its lamps go out and it grows in like the others.
 What is on their shelves belongs to the house ("the Low Lamp"), so taking it is taking from somebody: the town's traders know the
 mark and won't buy it, and its guards take it back with whatever else isn't yours.
 
@@ -27,7 +27,7 @@ care to. Everything here is *in* something (Alex, 2026-12-23):
 see straight in. So the passage into a cave bends; what fell from an alcove's brow lies before it nearly as high as the brow is, but for a gap at the end that the middle
 doesn't look into; a crack winds; and one climbs down into a hole in the ground with the shaft before them. Whoever wants to know what is in a dark mouth has to go in.
 
-The nine shelters go by the same: of the spots a shelter could stand at, it takes the best that hides it but for a corner. Only Bracket camp shows more from the middle,
+The ten shelters go by the same: of the spots a shelter could stand at, it takes the best that hides it but for a corner. Only Bracket camp shows more from the middle,
 the ropes between its shelves and its lookout, since each part of it has to be on a shelf of its own; and the Wind Door is a wall across the mouth of its cave, of the
 same stone as that.
 
@@ -40,7 +40,7 @@ anything at all, and 3 a tenth of themselves or more, Bracket camp the most. (Wh
 it, how many of the ways round and up run free for 56 blocks. On bare ledges that was 40 to 60%; now the mean of a layer is 0 to 8%. `PlacesTest` fails when a layer gets
 over 20% or any one place over 50%.
 
-## The nine shelters
+## The ten shelters
 
 One of each in a world. Each is found, not given coordinates: it looks for the landform it was thought up for, and what it only
 wishes for (water near by) is dropped before what it needs (a roof, a floor). Bracket camp was there on all twenty seeds tried; where no
@@ -48,6 +48,7 @@ two shelves come close enough to each other there is none, rather than one that 
 
 | Shelter | Where it looks | Getting in, and what works |
 |---|---|---|
+| The Stovepipe (the Edge) | Level ground under an overhang or in a cave, some way below where the lifts end | A hut of sawn boards with glass in its windows and an iron stove, whose pipe goes up over the roof; bunks, a counter with shelves behind it, a workbench and a notice board on the porch. Poles with red rags along the path, and a lamp at the turn |
 | The Low Lamp (Forest Depths) | A ledge under the overhang of the staircase above; where none has good ground, against the wall beside a staircase | An inn on posts, stairs up to its porch; a common room, bunks, a stall for the mule below |
 | The tethered house (Hanging Gardens) | A middling floating island with others in reach, where its top has fallen in | A house of poles and canvas that would drift off: it hangs in the hollow a little over the floor, held *down* by ropes from every corner to iron pins in the walls |
 | The Wind Door (the Throat) | One of the five caves | A wall across the cave, and in it a stone disc hung off its middle. The in-breath swings it shut, the out-breath open |
@@ -82,7 +83,8 @@ delver in the Boiler has lain there a thousand. About half-way down, the older p
 **Their sign is a ring with its hole off the middle**, always towards the core: low in a ring that stands, towards the shaft in one that lies
 flat. On the wide layers a flat ring shows the way to the way down, for whoever has worked it out. (A ring a root has turned over doesn't.)
 
-What became of the companies, and of the older people, isn't told anywhere. Nor does anything here say what is at the bottom.
+What became of the companies, and of the older people, isn't told anywhere in the game. Nor does anything here say what is at the bottom.
+What is true of the older people, so that the clues agree: [`keepers.md`](keepers.md#the-older-people).
 
 ## How a place is made up
 
@@ -212,11 +214,11 @@ the ledge), Rain House up on its spire, the Hangers in their leaves, the tide ho
 
 ## For Alex to decide
 
-- The four waves, their names and ages, and that people went down before there was this town.
+- The other three waves, their names and ages, and that people went down before there was this town. (The older people are settled: [`keepers.md`](keepers.md#the-older-people).)
 - That the older people's work gets younger with depth, and delvers' older.
 - The ring as the older people's sign, with its hole towards the core.
 - That a light always means a place is kept.
-- That what is on a shelter's shelves belongs to the house, and that the town holds it against whoever has it. Nobody is there yet to mind.
+- That what is on a shelter's shelves belongs to the house, and that the town holds it against whoever has it. Whoever keeps the house minds too.
 
 ## Waiting for other work
 
@@ -225,4 +227,3 @@ the ledge), Rain House up on its spire, the Hangers in their leaves, the tide ho
 - **Bodies:** old delvers' are apart from what a dead player leaves; the two want to look and open alike.
 - **Loot:** new gear needs a row in `item/Leavings`. Pegs have none yet; rope, lanterns and splints lie in boxes already.
 - **The knowledge book** knows nothing of ruins yet.
-- **People** in the nine shelters, and resting, healing and trading there ([`delvers.md`](delvers.md)).

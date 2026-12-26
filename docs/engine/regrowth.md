@@ -75,7 +75,7 @@ change is recorded at that moment, not when the work is done, so what follows fr
 right too. A place left behind costs nothing; when its chunks load, their edits are looked over and
 it runs through what it missed, ending as if it had been watched (`RegrowthTest`). Blocks whose
 neighbours aren't loaded wait for them. Nothing grows over the town's buildings and the ground they stand on (`Regrowth.keepOff`): people
-put those back ([`architecture.md`](architecture.md#when-something-happens-to-them-lifefolk)). Nor in the nine shelters below, which somebody keeps up; what was
+put those back ([`architecture.md`](architecture.md#when-something-happens-to-them-lifefolk)). Nor in the ten shelters below, which somebody keeps up; what was
 abandoned grows over like anything else. Growth runs in rounds 2 s apart, so nearby chunks aren't
 remeshed for every block, and stop for the frame after 2 ms or 3,000 blocks: a tunnel and a crater
 (about 1,000 blocks) caught up over 45 days took at most 3.2 ms in a frame on the desktop.

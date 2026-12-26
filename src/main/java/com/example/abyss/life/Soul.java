@@ -49,6 +49,8 @@ final class Soul {
     final Stance stance = new Stance();
     /** Whether they have only just left their day, and are still to be seen as they were in it. */
     boolean fresh;
+    /** Whether they lie asleep: for those who have no day to be out of. */
+    boolean sleeps;
     /** What they had in their arms when they left their day, or took up since. */
     Held carried;
     /** What they hold to fight with. */

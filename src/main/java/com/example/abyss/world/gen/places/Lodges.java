@@ -316,6 +316,36 @@ final class Lodges {
         // Its sign, over the head of the stairs.
         p.fill(door - 0.05 - 1.1, 2.6, -out - 0.3, door + 1.0, 2.85, -out - 0.05, beams);
         p.fill(door - 0.75, 2.05, -out - 0.3, door + 0.65, 2.55, -out - 0.05, (x, y, z) -> Math.hypot(x - door + 0.05, y - 2.25) < 0.2 ? LAMP : PLANK);
+        notices(w, p.at(0.95, 0, 0));
+        Parts.bench(w, p.at(-4.9, 0, -0.6), 2.2);
+        workbench(w, p.at(4.4, 0, -0.85), d);
+        poles(w, stairs.at(0, 0, foot), 1);
+        // Whose place is where: whoever keeps it, whoever cooks, their eldest, who drives the mule; and guests.
+        w.post(p, Place.Task.STANDS, 0, -4, 0, 7, 0);
+        w.post(p, Place.Task.WRITES, 0, -5.3, 0, 2, Math.PI);
+        w.post(p, Place.Task.LEANS, 0, 1, 0, -1.2, 0);
+        w.post(p, Place.Task.SLEEPS, 0, 5.2, 3.25, 5.6, 0);
+        w.post(p, Place.Task.STIRS, 1, -5.2, 0, 4, -Math.PI / 2);
+        w.post(p, Place.Task.SWEEPS, 1, -3.4, 0, 1.2, Math.PI);
+        w.post(p, Place.Task.MENDS, 1, -6, 0, 2, Math.PI);
+        w.post(p, Place.Task.SLEEPS, 1, 6.45, 0.75, 6.4, 0);
+        w.post(p, Place.Task.SWEEPS, 2, 4, 0, 3, Math.PI);
+        w.post(p, Place.Task.SCRAPES, 2, -2.6, 0, 7, 0);
+        w.post(p, Place.Task.SITS, 2, -3.1, 0, 4.65, 0);
+        w.post(p, Place.Task.SLEEPS, 2, 6.45, 0.75, 1.5, 0);
+        w.post(p, Place.Task.SITS, 3, -1.4, 0, 2.15, Math.PI);
+        w.post(p, Place.Task.LOOKS_OUT, 3, -4.4, 0, -1.7, 0);
+        w.post(p, Place.Task.SLEEPS, 3, 6.45, 2, 1.5, 0);
+        w.post(p, Place.Task.SITS, -1, -2.2, 0, 4.65, 0);
+        w.post(p, Place.Task.LEANS, -1, -2.8, 0, 5.3, Math.PI);
+        double by = under(p, 2.6, 2);
+        if (!Double.isNaN(by)) {
+            w.post(p, Place.Task.STANDS, 3, 2.7, by, 2, Math.PI / 2);
+        }
+        double mule = under(p, 5.2, 1.6);
+        if (!Double.isNaN(mule)) {
+            w.moving(p, Place.Works.MULE, 5.2, mule, 1.5, Math.PI, 1);
+        }
         w.doorway(p, door, 0, 0);
         Pen f = stairs.at(0, 0, foot - 1);
         double fy = f.ground(0, 0, 1.5, 3);
@@ -355,8 +385,17 @@ final class Lodges {
     private static void common(Work w, Pen p, Dice d, double door, double deep) {
         Paint beams = w.stuff.beams();
         double wall = 1.75;
-        // Flat stones before the fire, a settle to each side with a high back against the draught.
+        // Flat stones under the stove, a settle to each side with a high back against the draught.
         p.through().fill(-7, -0.25, 2.6, -5.6, 0, 5.4, w.stuff.stones());
+        // Its pipe goes over into the chimney.
+        Parts.stove(w, p.at(-6.4, 0, 4).looking(1), 2.75);
+        p.own().fill(-7.6, 2.5, 3.88, -6.4, 2.75, 4.12, w.stuff.iron());
+        kettle(p.at(-6.35, 1, 4.15));
+        // What hides the boards of the floor where everybody walks, and what hangs beside the windows.
+        p.through().fill(-3.9, -0.25, 1.9, -0.7, 0, 4.9, (x, y, z) -> Math.abs(x + 2.3) > 1.35 || Math.abs(z - 3.4) > 1.25 ? BARK : CLOTH);
+        for (double x : new double[]{-6.1, -4}) {
+            p.fill(x, 0.9, 0.25, x + 0.25, 2.4, 0.5, CLOTH);
+        }
         for (int k = -1; k <= 1; k += 2) {
             Pen s = p.at(-5.7, 0, 4 + k * 1.75).turned(k < 0 ? Math.PI : 0);
             s.fill(-0.9, 0, 0, 0.9, 0.5, 0.5, w.stuff.sound(Way.X));
@@ -376,8 +415,8 @@ final class Lodges {
         for (int k = 0; k < 6; k++) {
             double top = 0.5 * (k + 1);
             double z = 7.3 - 0.5 * k;
-            p.fill(0.6, top - 0.25, z - 0.6, wall, top, z, boards);
-            p.fill(0.5, top - 0.6, z - 0.5, 0.75, top + 0.1, z, beams);
+            p.fill(0.3, top - 0.25, z - 0.6, wall, top, z, boards);
+            p.fill(0.2, top - 0.6, z - 0.5, 0.45, top - 0.1, z, beams);
         }
         rail(w, p.at(0, 3, 0), wall, 0.4, wall, 4, 9, 9);
         rail(w, p.at(0, 3, 0), wall, 5, wall, deep - 0.4, 9, 9);
@@ -407,9 +446,14 @@ final class Lodges {
         // Hay to one side, the bed in the middle where one can stand.
         p.heap(5.6, 1.6, 0.1, 0.1, Paint.of(THATCH));
         p.at(0, 3, 0).fill(3, 0, 0.3, hx - 0.4, 1.5, 2.6, (x, y, z) -> y < 1.2 * (1 - Math.pow((x - 5.2) / 2.2, 2)) * (0.75 + 0.5 * p.patch(x, 0, z, 0.7)) - 0.2 * (z - 0.3) ? THATCH : null);
-        Parts.bedroll(w, p.at(5.9, 3, 4.6));
+        Parts.bedroll(w, p.at(5.2, 3, 4.6));
         Parts.crate(w, p.at(3, 3, 5.4), 1);
         hung(w, p, 3.6, high + 3.2, 4, 0.75);
+    }
+
+    /** How high the ground is under a floor of the house, NaN for none: from under the boards on down, or it would be the floor. */
+    private static double under(Pen p, double x, double z) {
+        return p.at(0, -0.75, 0).ground(x, z, 0, 6) - 0.75;
     }
 
     /** Under the floor: a stall railed off between the legs, with hay and a trough, and the stores that needn't be dry. */
@@ -418,39 +462,233 @@ final class Lodges {
         for (int k = 0; k < 2; k++) {
             double z = k == 0 ? 0.25 : 4;
             for (int j = 0; j < 2; j++) {
-                double g = p.ground(5.2, z, 0, 6);
+                double g = under(p, 5.2, z);
                 if (!Double.isNaN(g) && k == 1) {
                     p.fill(3.5, g + 0.6 + 0.6 * j, z - 0.1, 7, g + 0.8 + 0.6 * j, z + 0.15, beams);
                 }
             }
         }
-        double g = p.ground(3.5, 2, 0, 6);
+        double g = under(p, 3.5, 2);
         if (!Double.isNaN(g)) {
             for (int j = 0; j < 2; j++) {
                 p.fill(3.4, g + 0.6 + 0.6 * j, 0.25, 3.65, g + 0.8 + 0.6 * j, 4, beams);
             }
         }
-        double t = p.ground(5.4, 3.3, 0, 6);
+        double t = under(p, 5.4, 3.3);
         if (!Double.isNaN(t)) {
             Pen q = p.at(5.4, t, 2.9);
             q.fill(-1, 0, 0, 1, 0.75, 0.75, (x, y, z) -> Math.abs(x) < 0.75 && z > 0.2 && z < 0.55 && y > 0.25 ? y < 0.5 ? THATCH : AIR : beams.at(x, y, z));
         }
         p.heap(6.2, 1.2, 0.9, 0.7, Paint.of(THATCH));
-        double b = p.ground(-5.6, 5.6, 0, 6);
+        double b = under(p, -5.6, 5.6);
         if (!Double.isNaN(b)) {
             Parts.crate(w, p.at(-5.8, b, 5.2), 1.25);
-            Parts.barrel(w, p.at(-4.3, Camps.zero(p.ground(-4.3, 5.6, 0, 6)), 5.3));
         }
-        double s = p.ground(-1.6, 6.4, 0, 6);
+        b = under(p, -4.3, 5.3);
+        if (!Double.isNaN(b)) {
+            Parts.barrel(w, p.at(-4.3, b, 5.3));
+        }
+        double s = under(p, -1.6, 6.4);
         if (!Double.isNaN(s)) {
             Parts.woodstack(w, p.at(-1.6, s, 5.9), 2.6, 3);
         }
-        double c = p.ground(1.8, 0.8, 0, 6);
+        double c = under(p, 2.6, -0.4);
         if (!Double.isNaN(c)) {
             Parts.bucket(w, p.at(2.6, c, -0.4));
+        }
+        c = under(p, 1.4, 1);
+        if (!Double.isNaN(c)) {
             Parts.coil(w, p.at(1.4, c, 1));
         }
         hung(w, p, 1.75, -0.5, 1.6, 0.25);
+    }
+
+    // ------------------------------------------------------------------ what the town's camps have
+
+    /** A kettle on whatever is under it. */
+    static void kettle(Pen p) {
+        p.fill(-0.25, 0, -0.25, 0.25, 0.25, 0.25, IRON);
+        p.dot(0.05, 0.3, 0.05, BASALT);
+        p.dot(0.35, 0.2, 0.05, IRON);
+    }
+
+    /** A board on the outside of a wall, with papers nailed to it, some over others. */
+    static void notices(Work w, Pen p) {
+        Dice d = w.dice.fork(61);
+        p.fill(-0.75, 1, -0.25, 0.75, 2.25, 0, w.stuff.sound(Way.Y));
+        for (int k = 0; k < 5; k++) {
+            double x = -0.62 + 0.25 * d.below(5);
+            double y = 1.1 + 0.25 * d.below(4);
+            p.own().fill(x, y, -0.25, x + 0.25, y + 0.25 + 0.25 * d.below(2), 0, d.chance(0.7) ? PLASTER : CANVAS);
+        }
+    }
+
+    /** A bench to work at, a vice on its edge, and a grindstone on its trestle beside it. */
+    static void workbench(Work w, Pen p, Dice d) {
+        Parts.table(w, p, 2.25, 0.75);
+        p.fill(0.75, 0.75, 0, 1, 1, 0.25, IRON);
+        p.dot(-0.5, 0.8, 0.4, IRON);
+        p.fill(-0.4, 0.75, 0.25, 0.3, 0.9, 0.5, PLANK);
+        Pen g = p.at(2, 0, 0.1);
+        g.fill(-0.375, 0, 0, -0.125, 0.75, 0.75, w.stuff.beams());
+        g.fill(0.125, 0, 0, 0.375, 0.75, 0.75, w.stuff.beams());
+        g.fill(-0.125, 0.25, -0.125, 0.125, 1.25, 0.875, (x, y, z) -> Math.hypot(y - 0.75, z - 0.375) < 0.5 ? SANDSTONE : null);
+        g.dot(0.45, 0.75, 0.35, IRON);
+    }
+
+    /** What shows the way to a camp to whoever has never been there: poles with a rag at the top, along the ground from the foot of its stairs to both sides, and a trodden path. */
+    static void poles(Work w, Pen p, int side) {
+        Dice d = w.dice.fork(62);
+        Paint beams = w.stuff.beams();
+        for (int s = -1; s <= 1; s += 2) {
+            double x = 0;
+            double z = -1.5;
+            double y = 0;
+            for (int k = 0; k < 24; k++) {
+                x += s * 0.9;
+                z -= k < 5 ? 0.5 : d.between(-0.25, 0.25);
+                double g = p.ground(x, z, y + 1.5, 4);
+                if (Double.isNaN(g)) {
+                    break;
+                }
+                y = g;
+                if (d.chance(0.55)) {
+                    double r = d.between(0.35, 0.7);
+                    double px = x;
+                    double pz = z;
+                    p.at(x, g, z).own().fill(-r, -0.25, -r, r, 0, r, (a, b, c) -> Math.hypot(a, c) < r * (0.6 + 0.5 * p.speck(a + px, 1, c + pz)) ? DIRT : null);
+                }
+                double by = x + d.between(-0.3, 0.3);
+                double foot = k % 6 == 5 ? p.ground(by, z - 1.1, y + 1.5, 4) : Double.NaN;
+                if (!Double.isNaN(foot)) {
+                    Pen q = p.at(by, foot, z - 1.1).leaning(d.between(-0.07, 0.07), d.between(-0.07, 0.07));
+                    q.fill(-0.125, -0.75, -0.125, 0.125, 3, 0.125, beams);
+                    q.fill(0.125, 2.4, -0.125, 0.875, 2.9, 0.125, (a, b, c) -> a > 0.6 && b < 2.6 ? null : CLOTH);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the Stovepipe
+
+    /** A wall of sawn boards set upright between posts, with panes of glass. */
+    private static void sawn(Work w, Pen p, double x0, double x1, double high, Gap... gaps) {
+        Paint beams = w.stuff.beams();
+        Paint boards = w.stuff.sound(Way.X);
+        p.own().fill(x0, 0, 0, x1, high, 0.25, (x, y, z) -> {
+            for (Gap g : gaps) {
+                if (g.has(x, y)) {
+                    return g.door ? AIR : Math.abs(x - (g.x0 + g.x1) / 2) < 0.13 && g.x1 - g.x0 > 1 ? beams.at(x, y, z) : GLASS;
+                }
+                if (g.frames(x, y)) {
+                    return beams.at(x, y, z);
+                }
+            }
+            return x < x0 + 0.25 || x > x1 - 0.25 || y > high - 0.25 || y < 0.25 ? beams.at(x, y, z) : boards.at(x, y, z);
+        });
+    }
+
+    /**
+     * One long room of boards from the town's saws, on short posts under the rock: bunks, a table, a counter with the stores behind it, and an iron stove whose pipe goes
+     * up through the roof and stands well over it, so that whoever comes down sees the smoke before anything else. It is called after that.
+     */
+    static boolean stovepipe(Work w) {
+        Dice d = w.dice.fork(10);
+        double hx = 5.75;
+        double deep = 6.5;
+        double out = 2.25;
+        double high = 3;
+        Work.Site s = null;
+        for (int t = 0; t < 3 && s == null; t++) {
+            s = w.level(2 * hx + 1, deep + out + 0.5, 6.25, 14, 1.75 + t, 0.4);
+        }
+        if (s == null) {
+            return false;
+        }
+        Pen p = w.pen(s.x(), s.y() + 0.5, s.z(), s.facing()).at(0, 0, -(deep - out) / 2);
+        p.mow(-hx - 1, -0.5, -out - 1, hx + 1, high + 2, deep + 0.5);
+        Paint beams = w.stuff.beams();
+        for (double z : new double[]{-out + 0.25, 0.25, 3.25, deep - 0.25}) {
+            for (int k = -2; k <= 2; k++) {
+                Parts.post(w, p, k * (hx - 0.25) / 2, z, -0.25, 6, 0.25);
+            }
+        }
+        p.fill(-hx, -0.5, -out, hx, -0.25, deep, (x, y, z) -> Math.abs(Math.IEEEremainder(x, 1.5)) < 0.13 || Math.abs(x) > hx - 0.25 || z < -out + 0.25 || z > deep - 0.25 ? beams.at(x, y, z) : null);
+        p.fill(-hx, -0.25, -out, hx, 0, deep, w.stuff.sound(Way.X));
+        p.through().fill(-hx + 0.25, 0, 0.25, hx - 0.25, high, deep - 0.25, AIR);
+        p.room(-hx, 0, 0, hx, high, deep);
+        double door = -0.5;
+        sawn(w, p, -hx, hx, high, Gap.door(door), Gap.window(-3.4, 2), Gap.window(3, 2));
+        sawn(w, p.at(0, 0, deep).turned(Math.PI).grained(1), -hx, hx, high);
+        sawn(w, p.at(hx, 0, deep / 2).turned(Math.PI / 2).grained(2), -deep / 2, deep / 2, high, Gap.window(-0.6, 1.5));
+        sawn(w, p.at(-hx, 0, deep / 2).turned(-Math.PI / 2).grained(3), -deep / 2, deep / 2, high, Gap.window(0, 0.9));
+        p.at(door - 0.625, 0, 0.1).turned(1.9).fill(0, 0, 0, 1.2, 2.2, 0.25, w.stuff.sound(Way.X));
+        Pen m = p.at(0, 0, deep / 2);
+        Huts.Plan plan = new Huts.Plan(hx, deep / 2, high, 0.36, false, PLANK, out, door, 0);
+        Huts.porch(w, m, plan, d);
+        Huts.gable(w, m.at(0, high, 0), plan, d);
+        // Bunks along the left wall for whoever comes by, those of the house on the right.
+        for (int k = 0; k < 2; k++) {
+            Parts.bunk(w, p.at(-hx + 0.8, 0, 0.5 + 2.9 * k), true);
+        }
+        Parts.chest(w, p.at(-hx + 0.3, 0, 2.95).backed(-1).at(0, 0, 0));
+        Parts.bunk(w, p.at(hx - 0.8, 0, 0.5), true);
+        // The stove in the middle of the back wall, stones under it; its pipe goes on over the roof.
+        p.through().fill(-3.4, -0.25, 4.9, -1.4, 0, deep - 0.25, w.stuff.stones());
+        Parts.stove(w, p.at(-2.4, 0, deep - 0.85), high + 4.25);
+        kettle(p.at(-2.6, 1, deep - 0.8));
+        for (int k = 0; k < 2; k++) {
+            p.fill(-2.7, high + 2.4 + k, deep - 0.97, -2.1, high + 2.65 + k, deep - 0.6, (x, y, z) -> Math.abs(x + 2.4) > 0.13 ? IRON : null);
+        }
+        Parts.woodstack(w, p.at(-0.7, 0, deep - 0.8), 1.2, 3);
+        board(w, p.at(-2.2, 0, 2.7), 2.75, d);
+        p.through().fill(-3.8, -0.25, 1.2, -0.7, 0, 4.2, (x, y, z) -> Math.abs(x + 2.25) > 1.3 || Math.abs(z - 2.7) > 1.25 ? BARK : CLOTH);
+        bar(w, p.at(3.1, 0, 4), 4, deep - 4 - 0.3);
+        Parts.sacks(w, p.at(4.8, 0, 3.2), 2);
+        hung(w, p, -2.2, 2.9, 2.7, 0.25);
+        hung(w, p, 3, 2.9, 3, 0.25);
+        // Before the door: what is written up, what has just come, and where tools are ground.
+        notices(w, p.at(1.05, 0, 0));
+        workbench(w, p.at(3.2, 0, -0.8), d);
+        Parts.barrel(w, p.at(-5, 0, -0.9));
+        Parts.crate(w, p.at(-3.7, 0, -1), 1);
+        Parts.coil(w, p.at(-2.4, 0, -0.7));
+        Pen stairs = p.at(door, 0, -out);
+        double foot = flight(w, stairs, 1.75, 0.6);
+        poles(w, stairs.at(0, 0, foot), 1);
+        // The lamp at the turn, on an arm out over the path.
+        double lx = door + 3.6;
+        double lz = -out - 2.6;
+        double g = p.ground(lx, lz, 3, 6);
+        if (!Double.isNaN(g)) {
+            Pen l = p.at(lx, g, lz);
+            l.fill(-0.125, -0.75, -0.125, 0.125, 3.5, 0.125, beams);
+            l.fill(-1.1, 3.25, -0.125, 0.125, 3.5, 0.125, beams);
+            l.line(-0.05, 2.6, 0, -0.75, 3.25, 0, 0, beams);
+            lantern(w, l.at(-0.9, 1.75, 0), 0.75);
+            Parts.chain(w, l, -0.9, 3.3, 0, 0.25);
+        }
+        w.post(p, Place.Task.STANDS, 0, 2.6, 0, 4.95, 0);
+        w.post(p, Place.Task.WRITES, 0, -1.6, 0, 3.95, 0);
+        w.post(p, Place.Task.LEANS, 0, 1.9, 0, -1.1, 0);
+        w.post(p, Place.Task.SLEEPS, 0, hx - 0.8, 0.75, 1.5, 0);
+        w.post(p, Place.Task.STIRS, 1, -2.4, 0, 4.75, Math.PI);
+        w.post(p, Place.Task.SWEEPS, 1, 0.6, 0, 2.6, 0);
+        w.post(p, Place.Task.SCRAPES, 1, 1.9, 0, 4.95, 0);
+        w.post(p, Place.Task.SLEEPS, 1, hx - 0.8, 2, 1.5, 0);
+        w.post(p, Place.Task.SITS, 2, -2.9, 0, 1.45, Math.PI);
+        w.post(p, Place.Task.HAMMERS, 2, 3.4, 0, -1.35, Math.PI);
+        w.post(p, Place.Task.LOOKS_OUT, 2, -1.7, 0, -1.6, 0);
+        w.post(p, Place.Task.SLEEPS, 2, -hx + 0.8, 0.75, 1.5, 0);
+        w.post(p, Place.Task.SITS, -1, -2.6, 0, 3.95, 0);
+        w.post(p, Place.Task.LEANS, -1, 2.8, 0, 3.4, Math.PI);
+        w.doorway(p, door, 0, 0);
+        Pen f = stairs.at(0, 0, foot - 1);
+        double fy = f.ground(0, 0, 1.5, 3);
+        w.door(f, 0, Double.isNaN(fy) ? 0 : fy, 0);
+        w.body(m, hx, high + 1, deep / 2);
+        w.refuge(p, Good.ROOF, -hx, 0, 0, hx, high + 1, deep);
+        return true;
     }
 
     // ------------------------------------------------------------------ Rain House
@@ -479,6 +717,7 @@ final class Lodges {
         }
         Pen p = w.pen(s.x(), s.y() + 0.75, s.z(), s.facing()).at(-1.25, 0, -deep / 2 + 0.75);
         p.mow(-hx - 1.5, -0.75, -4, hx + 4, high + 7, deep + 1);
+        w.on.skin = Skin.rain();
         Paint beams = w.stuff.beams();
         Paint stones = w.stuff.stones();
         double door = -0.9;
@@ -492,13 +731,13 @@ final class Lodges {
         walls(w, up, hx, deep, high - low, new Gap[]{Gap.window(-1.2, 1), Gap.window(1.2, 1)}, new Gap[]{Gap.window(0, 1.25)}, new Gap[]{Gap.window(0, 1)}, new Gap[]{});
         // The floor between, with a hatch, and stairs up to it as steep as they can be.
         Paint boards = w.stuff.boards(Way.Z, Way.X, 99);
-        p.own().fill(-hx + 0.25, low - 0.25, 0.25, hx - 0.25, low, deep - 0.25, (x, y, z) -> x > 1.3 && z > deep - 2.9 ? null
-                : Math.abs(Math.IEEEremainder(x, 1.2)) < 0.13 || Math.abs(x - 1.2) < 0.13 && z > deep - 2.9 ? beams.at(x, y, z) : boards.at(x, y, z));
+        p.own().fill(-hx + 0.25, low - 0.25, 0.25, hx - 0.25, low, deep - 0.25, (x, y, z) -> x > 1.1 && z > deep - 3.5 ? null
+                : Math.abs(Math.IEEEremainder(x, 1.2)) < 0.13 || Math.abs(x - 1) < 0.13 && z > deep - 3.5 ? beams.at(x, y, z) : boards.at(x, y, z));
         for (int k = 0; k < 5; k++) {
             double top = 0.5 * (k + 1);
             double z = deep - 2.75 + 0.5 * k;
-            p.fill(1.4, top - 0.25, z, hx - 0.25, top, z + 0.5, w.stuff.sound(Way.X));
-            p.fill(1.4, top - 0.75, z, 1.65, top - 0.25, z + 0.5, beams);
+            p.fill(1.15, top - 0.25, z, hx - 0.25, top, z + 0.5, w.stuff.sound(Way.X));
+            p.fill(1.15, top - 0.75, z, 1.4, top - 0.25, z + 0.5, beams);
         }
         Pen m = p.at(0, 0, deep / 2);
         Huts.Plan plan = new Huts.Plan(hx, deep / 2, high, 1.75, false, SLATE, 0, door, -1);
@@ -603,11 +842,11 @@ final class Lodges {
 
     /** Below, where things dry, and above, where one sleeps and keeps watch. */
     private static void inRain(Work w, Pen p, Dice d, double hx, double deep, double low) {
-        Parts.table(w, p.at(0.3, 0, 1.6), 1.25, 1);
-        Parts.stool(w, p.at(0.4, 0, 1.1));
-        w.loose(p, Role.LIGHT, 0.5, 0.75, 2);
+        Parts.table(w, p.at(0, 0, 1.6), 1, 1);
+        Parts.stool(w, p.at(0.1, 0, 1.1));
+        w.loose(p, Role.LIGHT, 0.2, 0.75, 2);
         Parts.shelves(w, p.at(-0.4, 0, deep - 0.75), 1.75, 3);
-        Parts.barrel(w, p.at(hx - 0.8, 0, 0.8));
+        Parts.barrel(w, p.at(-hx + 0.75, 0, 0.75));
         hung(w, p, -0.5, low - 0.25, 2.6, 0.25);
         // A line before the fire with whatever got wet today.
         p.line(-hx + 0.3, 2.2, 1.1, -hx + 0.9, 2.2, deep - 0.4, 0.15, THATCH);
@@ -616,10 +855,16 @@ final class Lodges {
             VoxelType of = cloth[k];
             p.fill(-hx + 0.4, 1.3, 1.4 + 0.9 * k, -hx + 0.65, 2.15, 2 + 0.9 * k, (x, y, z) -> y < 1.55 && p.speck(0, 0, z) < 0.5 ? null : of);
         }
+        w.post(p, Place.Task.MENDS, 0, 0.1, 0, 1.1, Math.PI);
+        w.post(p, Place.Task.STANDS, 0, -1.1, 0, 3.1, 0);
+        w.post(p, Place.Task.LOOKS_OUT, 0, -0.9, 0, 0.7, 0);
+        w.post(p, Place.Task.SCRAPES, 0, -0.4, 0, deep - 1.3, Math.PI);
         Pen u = p.at(0, low, 0);
         Parts.bunk(w, u.at(-hx + 0.8, 0, deep - 2.6), false);
+        w.post(u, Place.Task.SLEEPS, 0, -hx + 0.8, 0.75, deep - 1.6, 0);
+        w.post(u, Place.Task.SITS, 0, 0.5, 0, 0.8, 0);
         Parts.bedroll(w, u.at(-0.4, 0, deep - 2.4));
-        Parts.chest(w, u.at(hx - 0.35, 0, 1.1).backed(1).at(0, 0, -0.75));
+        Parts.chest(w, u.at(-hx + 0.3, 0, 1.2).backed(-1).at(0, 0, 0));
         Parts.stool(w, u.at(0.5, 0, 0.8));
         hung(w, u, 0.2, 4.2, 1.9, 1.5);
     }

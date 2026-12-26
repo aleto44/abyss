@@ -7,7 +7,7 @@ another delver knocks out below wakes where they fell ([`delvers.md`](delvers.md
 
 ## The blood relic
 
-There is a relic that, given a drop of a delver's blood, can make that delver again. It is why anyone comes back.
+There is a relic that, given a drop of a delver's blood, can make that delver again, if the abyss finds them worthy. It is why anyone comes back.
 
 - **One stands in the town.** At the start of a Normal world somebody explains what it does. Whether the new delver
   gives it a drop of blood is up to them ([`first_minutes.md`](first_minutes.md)); from then on that is where they wake.
@@ -18,6 +18,19 @@ There is a relic that, given a drop of a delver's blood, can make that delver ag
 - **In a Hard world there is none,** and nobody mentions one.
 
 It has no name yet. "Blood relic" is what the docs call it.
+
+### Who it brings back
+
+Decided by Alex, 2026-12-26. Without it every delver in a Normal world would be immortal, robbers too.
+
+- **Only those the abyss finds worthy are made again.** Anybody can give their blood; most who did stayed dead.
+- **Every player is worthy.** So are some keepers of the shelters, which is how they have lasted so long ([`keepers.md`](keepers.md#keepers-and-the-blood-relic)). Other delvers and the town's people aren't.
+- **Nobody knows what it goes by.** It isn't goodness.
+- **Nobody knows beforehand.** The town tells a new delver to give blood and hope. The first time a player steps out of the relic, people take notice.
+- **The names cut into the stone** of the relic's chamber are those who gave blood and never came back.
+
+In the game the fitter says so (`play/FitterWords`), the note on the wall (`play/Notices`), Wendel's note in the ledger (`item/Ledger`) and the relic's own words (`item/Kind`, `item/Journal`). The first two times the town's relic gives a player back, whoever stands about calls out,
+and a few people have something to say about it afterwards (`Keepers.marvels`).
 
 ### It has to take root
 

@@ -30,6 +30,8 @@ final class Sleep {
     private final Play play;
     private double since = -1;
     private boolean slept;
+    /** What there is to say when they wake, if it isn't only that it is light. */
+    private String woke;
     private boolean night;
     /** The last night they were told that they could sleep where they are. */
     private long told = -1;
@@ -55,7 +57,7 @@ final class Sleep {
         if (play.town != null && play.town.standing().mood().ordinal() > Standing.Mood.OWES.ordinal() && !play.town.free() && inn() != null) {
             return "Not with the guards looking for you.";
         }
-        if (play.homes.home()) {
+        if (play.homes.home() || play.fires.watched()) {
             return "";
         }
         Building b = inn();
@@ -67,7 +69,10 @@ final class Sleep {
         }
         Place at = play.ruins == null ? null : play.ruins.refuge(p.x, p.y, p.z);
         if (at != null) {
-            return at.lit.isEmpty() ? "Nobody has kept a lamp here for a long time. You wouldn't sleep." : "";
+            if (!play.keepers.stays(at)) {
+                return "They don't want you here. You wouldn't close an eye.";
+            }
+            return at.lit.isEmpty() || !play.keepers.burns(at) ? "Nobody has kept a lamp here for a long time. You wouldn't sleep." : "";
         }
         return "Not out here. You need walls all round you, or a place where somebody keeps a lamp.";
     }
@@ -121,11 +126,14 @@ final class Sleep {
         play.player.vz = 0;
         if (!slept && since > FALLS + SLEEPS * 0.5) {
             slept = true;
-            passes(Day.until(play.air.now(), night ? GETS_LIGHT : GETS_DARK));
+            double left = Day.until(play.air.now(), night ? GETS_LIGHT : GETS_DARK);
+            passes(play.fires.betrayed() ? left * 0.45 : left);
+            woke = play.fires.slept();
+            play.keepers.slept();
         }
         if (since > FALLS + SLEEPS + RISES) {
             since = -1;
-            play.say(night ? "It is getting light." : "The sun is going down.");
+            play.say(woke != null ? woke : night ? "It is getting light." : "The sun is going down.");
         }
     }
 

@@ -103,6 +103,7 @@ public final class Play {
     public final Belongings own = new Belongings();
     /** Other delvers down there. */
     public final Others others = new Others(this);
+    public final Keepers keepers = new Keepers(this);
     /** Their knowledge book, how it is being read, and the one kept in the village, one for the world. */
     /** How many people the world was made for. */
     public final Party party;
@@ -167,6 +168,7 @@ public final class Play {
     final Glow glow = new Glow(this);
     final EarlyMap map = new EarlyMap(this);
     final Sleep sleep = new Sleep(this);
+    final Fires fires = new Fires(this);
     /** What is heard of their things. */
     private final Handling handling = new Handling(this);
     private float cooling;
@@ -285,6 +287,7 @@ public final class Play {
     /** From now on what is in the shelters and abandoned places below can be opened and taken. */
     public void below(Below below) {
         ruins = new Ruins(this, below);
+        below.lives = keepers::burns;
         finds.also(this::lying);
         powers.keepOff(below.near::keeps);
         ways = new Doorways(this, below);
@@ -600,7 +603,7 @@ public final class Play {
     }
 
     /** Where there is room to stand by a relic, first on the side they set it down from; and away from it. Null if there is none. What isn't loaded is believed to be as it was. */
-    private double[] before(Device d) {
+    double[] before(Device d) {
         for (int k = 0; k < 16; k++) {
             double a = d.yaw + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) * Math.PI / 8;
             double x = d.x + Math.cos(a) * BEFORE_RELIC;
@@ -620,7 +623,7 @@ public final class Play {
 
     /** Whether what is hurt gets well where they are. */
     boolean restful() {
-        return town != null && town.restful() || homes.home();
+        return town != null && town.restful() || homes.home() || keepers.restful();
     }
 
     Homes homes() {
@@ -672,7 +675,7 @@ public final class Play {
         noteUntil = clock + 4;
     }
 
-    String note() {
+    public String note() {
         return clock < noteUntil ? note : "";
     }
 
@@ -910,6 +913,8 @@ public final class Play {
         }
         if (town != null) {
             others.tick(dt);
+            keepers.tick(dt);
+            fires.tick(dt);
             town.tick(dt);
         }
         opening.tick(dt);
@@ -1783,6 +1788,7 @@ public final class Play {
             d.item = d.item.given(fate.me());
             heard(com.example.abyss.sound.Sound.DROP, d.x, d.y + 0.4, d.z, 1, 1);
             say(rooted(d) >= 1 ? "It has your blood. You can wake here." : "It has your blood. Once it is rooted, you can wake here.");
+            keepers.bled(d);
             return;
         }
         if (d.kind() == Kind.UPWARD_BUCKET && player.y > d.y + 1) {
@@ -1794,6 +1800,7 @@ public final class Play {
             devices.remove(d);
             apart(d);
             own.take(d.item);
+            keepers.taken(d);
         }
     }
 
@@ -2688,6 +2695,7 @@ public final class Play {
                 to.still(w, w.ax, w.ay + (lamp ? 0.2 : 0.3), w.az, c[0], c[1], c[2], far, w);
             }
         }
+        fires.lights(to);
         for (Homes.Room r : homes.rooms()) {
             // A breath of green in a room that is closed, and more of it for a moment when it has just become one.
             float now = r.glow * (Numbers.HOME_GLOWS + 2.2f * Numbers.HOME_GLOWS * (float) Math.sin(Math.PI * Math.min(1, r.lit / Homes.CLOSES)));
@@ -3646,6 +3654,7 @@ public final class Play {
     public void begins(boolean hard, TownMap map) {
         fate.begins(hard);
         master.clear();
+        keepers.begins();
         Ledger.begin(master, hard);
         opening.begins(map, null);
     }
