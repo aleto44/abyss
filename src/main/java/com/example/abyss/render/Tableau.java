@@ -25,6 +25,12 @@ public final class Tableau {
         air.lamps = lamps;
     }
 
+    /** Whether the edges of shapes are smoothed, and whether what is bright glows. */
+    public void smooth(boolean edges, boolean glow) {
+        target.setSmooth(edges);
+        target.setBloom(glow);
+    }
+
     /** Whether depth is reversed; the camera must match. */
     public boolean isReversedZ() {
         return target.isReversedZ();

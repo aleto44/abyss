@@ -1,6 +1,7 @@
 package com.example.abyss.sound;
 
 import com.example.abyss.entity.Player;
+import com.example.abyss.settings.Settings;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import org.junit.jupiter.api.Test;
@@ -75,7 +76,7 @@ class LibraryTest {
 
     @Test
     void withoutADeviceAllOfItIsQuiet() {
-        Soundscape s = new Soundscape(42, true, folder, problems::add);
+        Soundscape s = new Soundscape(42, true, folder, new Settings(), problems::add);
         assertFalse(s.audible());
         Player p = new Player(0, 10, 0);
         Air air = new Air(42);
@@ -95,9 +96,9 @@ class LibraryTest {
 
     @Test
     void theVolumeIsKept() {
-        Soundscape s = new Soundscape(42, false, folder, problems::add);
+        Soundscape s = new Soundscape(42, false, folder, new Settings(folder), problems::add);
         s.setVolume(0.3f);
-        assertTrue(Files.isRegularFile(folder.resolve("sound.properties")));
+        assertEquals(0.3f, new Settings(folder).get(Settings.Level.VOLUME));
     }
 
     @Test

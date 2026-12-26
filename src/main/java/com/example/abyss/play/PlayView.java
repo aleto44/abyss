@@ -39,6 +39,7 @@ import com.example.abyss.life.Water;
 
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
+import com.example.abyss.settings.Keys;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -76,6 +77,7 @@ public final class PlayView {
     private final Stance lying = new Stance();
     private final WakeView wakes = new WakeView();
     private final BookView book;
+    private final WorldBookView worldBook;
     private final WellView well;
     private final ChillView chill;
     private final MendView mend;
@@ -106,6 +108,7 @@ public final class PlayView {
         this.play = play;
         building = new BuildingView(play);
         book = new BookView(play);
+        worldBook = new WorldBookView(play.worldBook, play.player);
         well = new WellView(play);
         chill = new ChillView(play);
         mend = new MendView(play);
@@ -143,7 +146,9 @@ public final class PlayView {
         later = false;
         hall.show(stage, book.pages, camera, time, dt == 0);
         names.show(book.pages, camera);
-        opening.show(stage, from, eye, alpha, third);
+        if (!worldBook.out()) { // a helmet that is just being put on would be before it
+            opening.show(stage, from, eye, alpha, third);
+        }
         play.drop.show(stage, camera);
         dress();
         if (sinceOpen-- <= 0) {
@@ -188,6 +193,26 @@ public final class PlayView {
         if (p.gifts.way == Gifts.Way.STREAM) {
             mist(stage, (float) (feetX - camera.x), (float) (feetY - camera.y), (float) (feetZ - camera.z), time * 5);
         }
+    }
+
+    /** Puts the book of the world on the stage, whatever else goes on: even somebody who is dead can leave. {@code dt} is how much time really went by. */
+    public void worldBook(Stage stage, Camera from, float alpha, float dt) {
+        worldBook.show(stage, book.pages, puppet, from, third, alpha, dt, open);
+    }
+
+    /** The mouse on it, from -1 to 1 to the right and up. True if that shut it. */
+    public boolean turns(double x, double y, boolean pressed, boolean held) {
+        return worldBook.mouse(x, y, pressed, held);
+    }
+
+    /** Greys what stands still. */
+    public void still(ShapeRenderer shapes, int width, int height) {
+        worldBook.still(shapes, width, height);
+    }
+
+    /** Where in the window something in it is, as {@link #turns} counts it, or null: for checks. */
+    public float[] inWorldBook(String what) {
+        return worldBook.at(what);
     }
 
     /** The player as they are, standing somewhere with what is in their hands: for pictures. */
@@ -578,7 +603,7 @@ public final class PlayView {
             stage.made(made);
             stance.way = Stance.Way.FOOT;
         }
-        if (play.reading.open) {
+        if (play.reads()) {
             stance.close = 1;
         }
         stance.ties = play.arts.around.tied.on();
@@ -597,7 +622,7 @@ public final class PlayView {
 
     private void inside(Stage stage, float alpha, Vector3 eye) {
         Player p = play.player;
-        if (book.out()) {
+        if (book.out() || worldBook.out()) {
             return; // both are at the book
         }
         puppet.maim(play.own.injuries);
@@ -688,6 +713,7 @@ public final class PlayView {
     public void dispose() {
         wakes.dispose();
         book.dispose();
+        worldBook.dispose();
         hall.dispose();
         names.dispose();
     }
@@ -1213,20 +1239,20 @@ public final class PlayView {
         Item hand = play.own.hand;
         Spread s = play.spread;
         Aim a = play.aim;
-        if (play.reading.open) {
+        if (play.reads()) {
             return; // the book is before all that
         }
         if (s != null) {
             font.setColor(1, 1, 1, 0.85f);
-            middle(batch, font, hint(s), width, 26);
+            middle(batch, font, Keys.current().keys(hint(s)), width, 26);
             font.setColor(1, 1, 1, 1);
         } else if (play.building.on) {
             building.text(batch, font, width, height);
         } else {
             if (!play.opening.seated()) { // whoever sits there has nothing to be told about their hands
                 Kind out = hand == null ? play.arts.afield() : null;
-                List<String> lines = lines(font, out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : out == Kind.GRAPNEL ? "   G: let the rope go" : "")
-                        : hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand), width - 20);
+                List<String> lines = lines(font, Keys.current().hint(out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : out == Kind.GRAPNEL ? "   G: let the rope go" : "")
+                        : hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand)), width - 20);
                 middle(batch, font, out != null ? out.label + ", out of your hand" : hand == null ? "Empty hands" : play.title(hand), width, 26 + 22 * lines.size());
                 font.setColor(1, 1, 1, 0.6f);
                 for (int i = 0; i < lines.size(); i++) {
@@ -1239,7 +1265,7 @@ public final class PlayView {
             } else if (a != null && play.opening.fitted()) {
                 middle(batch, font, a.name(), width, height / 2f - 24);
                 font.setColor(1, 1, 1, 0.85f);
-                middle(batch, font, a.does() == null ? "" : "E: " + a.does(), width, height / 2f - 44);
+                middle(batch, font, a.does() == null ? "" : Keys.current().name(Keys.Action.TAKE) + ": " + a.does(), width, height / 2f - 44);
                 font.setColor(1, 1, 1, 1);
             } else if (close > 0.5f && hand != null) {
                 middle(batch, font, about(hand), width, height * 0.27f);

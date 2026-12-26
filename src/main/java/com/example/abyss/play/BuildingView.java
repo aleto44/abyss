@@ -11,6 +11,7 @@ import com.example.abyss.build.Furnish;
 import com.example.abyss.build.Work;
 import com.example.abyss.item.Pouch;
 import com.example.abyss.item.Stuff;
+import com.example.abyss.settings.Keys;
 
 /** Shows what somebody is about to build, standing there half to be seen through, and what is in their pouch. Only reads. */
 final class BuildingView {
@@ -128,7 +129,7 @@ final class BuildingView {
         middle(batch, font, has.toString(), width, 48, 1, 0.92f, 0.75f, 0.85f);
         String right = s == null ? "right click: make one" : s == Work.Sort.BEAM || s.climbs() ? b.from == null ? "right click: from here" : "right click: to here   left click: let go" :
                 s.opens() ? b.from == null ? "right click: a corner of it" : "right click: the other corner   left click: let go" : "right click: build it";
-        middle(batch, font, "wheel: " + before(b) + " / " + after(b) + "   " + right + (b.from == null && s != null ? "   left click: take down" : "") + (b.tints() ? "   R: another colour" : "") + "   Q: put the pouch away", width, 26, 1, 1, 1, 0.6f);
+        middle(batch, font, "wheel: " + before(b) + " / " + after(b) + "   " + Keys.current().hint(right + (b.from == null && s != null ? "   left click: take down" : "") + (b.tints() ? "   R: another colour" : "") + "   Q: put the pouch away"), width, 26, 1, 1, 1, 0.6f);
         if (!b.not.isEmpty()) {
             middle(batch, font, b.not, width, height / 2f - 24, 1, 0.84f, 0.5f, 1);
         } else if (b.seen != null && b.from == null && b.ghost == null) {

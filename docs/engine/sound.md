@@ -18,7 +18,7 @@ In the game's console:
 | `/sound list [word]` | names all of them, or those with a word in their name |
 | `/sound NAME [seconds]` | plays one right in front of you: once, or for 8 seconds if it goes on by itself (Tab completes names) |
 | `/sound` | what is playing now and how loud, the loudest first |
-| `/sound volume 0-100`, `/sound mute [on\|off]` | how loud the game is; kept in `.abyss/sound.properties` in the home folder |
+| `/sound volume 0-100`, `/sound mute [on\|off]` | how loud the game is; the same as in the settings book on the shelf, kept in `.abyss/settings.properties` in the home folder |
 | `/sound stop` | ends the one that was asked for |
 | `/sound reload` | looks for files again |
 
@@ -86,6 +86,7 @@ the placeholder plays.
   every frame, with its place and loudness, and once nobody does it fades out. Nothing has to be stopped. How much of a sound is
   left at a distance is worked out here (`Sound.left`), at most 32 are played, the loudest, and at most 4 of one that happens once.
   One that plays keeps its place unless another is a third louder, so they don't take turns.
+- **Three volumes** are set in the settings book: everything, and of that what goes on by itself (`Sound.loops`: wind, water, fire) and what happens (steps, blows).
 - **`SpeakerOut`** plays them with OpenAL, on the device and context libGDX has opened, with sources of its own (libGDX's `Sound` has no
   filters, echo or exact control over loops). The dullness and the cave's echo need `ALC_EXT_EFX`; without it they are left out.
 - **No device**: `Soundscape` then has no speakers and does nothing but remember noises. Pictures and the picture checks don't

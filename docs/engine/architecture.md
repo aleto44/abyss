@@ -59,7 +59,7 @@ com.example.abyss
 ├── core/
 │   ├── Start                what is run when it is played: the shelf of worlds, the game of the one chosen, the shelf again
 │   ├── Worlds               the worlds there are: a save each, and a few lines beside it that say what it is
-│   ├── Window               whether the game fills the screen (F11), kept in window.properties
+│   ├── Window               whether the game fills the screen (F11, or the settings)
 │   ├── AbyssGame            one world being played: owns everything below and runs the frame
 │   ├── FlythroughBenchmark  plays through scenes and prints how long their frames take and what they go on
 │   ├── BenchmarkScenes      the scenes: the descent, the town, on foot, flying, layers, a base, powers, a book
@@ -153,7 +153,8 @@ com.example.abyss
 │                            (the map to choose where), Town (a player and the town), Ruins (a player and what was left below), Shop, Fill (what is in
 │                            chests and on tables), Building and BuildingView (the pouch in the hands), Homes (closed rooms, where one
 │                            rests and wakes), Doorways (through the doors that lead somewhere else), Rocksight and EarlyMap (what two artifacts show of a place), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices, HallView and GlowTable (the notices, the ledger and the lights in the delvers' house), Fate (who is there now, who is dead
-│                            for good, what dying takes), Opening and OpeningView (the first minutes), FitterWords (all that is said in them), Drop (of blood), NamesView (the Wall of Names), Shelf, ShelfView and ShelfPainter (the books one chooses a world from), WellView (the green in a closed room), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+│                            for good, what dying takes), Opening and OpeningView (the first minutes), FitterWords (all that is said in them), Drop (of blood), NamesView (the Wall of Names), Shelf, ShelfView and ShelfPainter (the books one chooses a world from), WorldBook and WorldBookView (the same book in the world, behind Esc), OpenBook and SettingsPages (open pages, and what is clicked in the settings, for both), WellView (the green in a closed room), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
+├── settings/                Settings (how loud, how it looks, kept in settings.properties) and Keys (which key does what); see below
 ├── art/                     what artifacts do in the world, whoever holds them: Art (all that goes on just now), Field (the world as they find it),
 │                            User and Being (who holds one, and who stands in its way), and a class for each thing that goes on; see below
 ├── build/                   what players build: Work (one beam, fill, door...), Works (all of them, in the world's blocks), Shapes
@@ -642,6 +643,11 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
   so a book in the hand of somebody dead stays in their hand.
 - **The shelf** knows nothing of files: `Shelf` says what was chosen to a `Keeper`, which is `Start`. It is drawn with the figures and paper of the game on a stage of its own (`render/Tableau`), without a world behind it. While somebody looks at a book, `Start` works its island and town out on other threads, so
   that most of the wait is over when they go in.
+- **Settings** (`settings/Settings`) are read once, by `Main` or `Start`, and handed to `Window`, the shelf, `AbyssGame.likes` and `Soundscape`; everything keeps them in `settings.properties` in the game's folder. Pictures, films, timings and the tour get
+  the usual ones, so nobody's taste changes a check. Their pages (`SettingsPages`, `ShelfPainter.senses` and `keys`) are the same on the shelf and in a world's book (`WorldBook`), where `AbyssGame.takesUp` has all of it show at once.
+  While a world is paused (`WorldBook.paused`) no ticks run, sound is hushed and what is drawn gets a time step next to nothing, not 0: that would be a picture, with everything in its place at once. The toggles in a world (K, B, V, [ ] and so on) last until one leaves it.
+- **Keys** (`settings/Keys`): whatever a player does has an `Action`, and code asks `Keys.current()` for that, never `Gdx.input` for a key. No two actions have the same key: giving one away swaps them. Keys for looking into the engine are asked for with `spare`, so they do nothing once a player
+  has put something on them. Hints are written with the usual keys and go through `Keys.hint` before they are drawn (`Keys.keys` where the mouse is a pointer). Esc, Enter, /, 1 to 9 and F11 can't be given away. Rolling alone may have no key of its own (`Keys.TWICE`): then it is the jumping key twice.
 - **Creatures** are drawn into the book from their own figures (`mob/Bodies.of`, and `mob/Portraits` for those below the forest); how each is turned is in `life/Drawn`.
 - **What goes into the book** is noticed by `play/Witness`, six times a second, from what is there anyway: the air, the heat, `Regrowth`'s listener, the animals of `Life.beasts`. Nothing in the game asks the book anything.
 - **Being hurt.** `Injuries` is what is hurt and what that does, with no clock. `Condition` ticks what hurts: falls (from `Player.landed`), `Debris.strikes`, heat, air, rest, and the way from dying to standing up again

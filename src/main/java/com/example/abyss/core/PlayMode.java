@@ -22,6 +22,8 @@ import com.example.abyss.play.PlayView;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.DarkBall;
 import com.example.abyss.render.SmallCubes;
+import com.example.abyss.settings.Keys;
+import com.example.abyss.settings.Keys.Action;
 import com.example.abyss.world.World;
 
 import java.io.ByteArrayInputStream;
@@ -90,41 +92,42 @@ final class PlayMode {
 
     /** The keys; call each frame the game has them. */
     void keys(Vector3 eye, Vector3 look) {
+        Keys keys = Keys.current();
         if (play.down()) {
             blocks = false;
             wakes();
             return;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.H)) {
+        if (keys.spare(Input.Keys.H)) {
             blocks = !blocks;
             play.close();
         }
         if (blocks) {
             return;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.J)) {
+        if (keys.pressed(Action.BOOK)) {
             play.read();
         }
         if (play.reading.open()) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) || Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) {
                 play.reading.leaf(Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) ? 1 : -1);
             }
-            if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
+            if (keys.pressed(Action.BAG)) {
                 play.layOut();
             }
             return; // both hands hold it
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {
+        if (keys.pressed(Action.BUILD)) {
             play.pouch();
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
+        if (keys.pressed(Action.BAG)) {
             if (play.builds()) {
                 play.pouch();
             }
             play.layOut();
         }
-        play.examine(Gdx.input.isKeyPressed(Input.Keys.X));
-        if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+        play.examine(keys.down(Action.LOOK));
+        if (keys.pressed(Action.TAKE)) {
             play.interact();
         }
         for (int k = 0; k < 9; k++) {
@@ -136,18 +139,18 @@ final class PlayMode {
                 }
             }
         }
-        play.aiming.key(Gdx.input.isKeyPressed(Input.Keys.G));
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
+        play.aiming.key(keys.down(Action.DROP));
+        if (keys.pressed(Action.SHOVE)) {
             play.shoves();
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+        if (keys.pressed(Action.COVER)) {
             play.cover();
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.Z)) {
+        if (keys.pressed(Action.SLEEP)) {
             play.sleep();
         }
-        play.grown.key(Gdx.input.isKeyPressed(Input.Keys.R) && !play.isOpen() && !play.builds());
-        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+        play.grown.key(keys.down(Action.GROWN) && !play.isOpen() && !play.builds());
+        if (keys.pressed(Action.GROWN)) {
             if (play.overBody() && play.own.lifted == null) {
                 play.takeAll();
             } else if (play.isOpen()) {
@@ -158,7 +161,7 @@ final class PlayMode {
                 play.gift(eye.x, eye.y, eye.z, look.x, look.y, look.z);
             }
         }
-        if (Gdx.input.isKeyPressed(Input.Keys.R) && !play.isOpen() && !play.builds()) {
+        if (keys.down(Action.GROWN) && !play.isOpen() && !play.builds()) {
             play.holds();
         }
     }
@@ -168,16 +171,17 @@ final class PlayMode {
         if (!play.choosing()) {
             return;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.A)) {
+        Keys keys = Keys.current();
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT) || keys.pressed(Action.LEFT)) {
             play.turnTo(-1);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) || Gdx.input.isKeyJustPressed(Input.Keys.D)) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) || keys.pressed(Action.RIGHT)) {
             play.turnTo(1);
         }
         boolean moved = Gdx.input.getDeltaX() != 0 || Gdx.input.getDeltaY() != 0;
         boolean clicked = Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
         boolean on = (moved || clicked) && view.wakes(Gdx.input.getX(), Gdx.input.getY());
-        if (clicked && on || Gdx.input.isKeyJustPressed(Input.Keys.E) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+        if (clicked && on || keys.pressed(Action.TAKE) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
             play.wake();
         }
     }
@@ -203,9 +207,9 @@ final class PlayMode {
     void buttons(Vector3 eye, Vector3 look, float dt, boolean left) {
         play.looks(dt);
         if (left) {
-            play.press(Gdx.input.isButtonPressed(Input.Buttons.LEFT));
+            play.press(Keys.current().down(Action.STRIKE));
         }
-        play.use(Gdx.input.isButtonPressed(Input.Buttons.RIGHT), Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT), eye.x, eye.y, eye.z, look.x, look.y, look.z, dt);
+        play.use(Keys.current().down(Action.USE), Keys.current().pressed(Action.USE), eye.x, eye.y, eye.z, look.x, look.y, look.z, dt);
     }
 
     void show(Stage stage, Camera camera, double time, Vector3 eye, Player player, float alpha, float dt, boolean third, float fade) {
@@ -258,11 +262,17 @@ final class PlayMode {
     }
 
     void hud(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, Matrix4 screen, Camera camera, int width, int height) {
-        batch.setProjectionMatrix(screen);
-        batch.begin();
-        view.voices(batch, font, camera, width, height);
-        batch.end();
-        if (view.wakes(Gdx.graphics.getDeltaTime())) {
+        if (!play.worldBook.isOpen()) {
+            batch.setProjectionMatrix(screen);
+            batch.begin();
+            view.voices(batch, font, camera, width, height);
+            batch.end();
+        }
+        boolean wakes = view.wakes(play.worldBook.paused() ? 0 : Gdx.graphics.getDeltaTime());
+        if (play.worldBook.isOpen()) {
+            return; // it is before all that
+        }
+        if (wakes) {
             Gdx.gl.glEnable(GL20.GL_BLEND);
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
             if (!play.choosing()) { // the view falls into the dark there
@@ -405,6 +415,56 @@ final class PlayMode {
                 }
             }
             default -> throw new IllegalArgumentException("Nothing to show called " + what);
+        }
+    }
+
+    /** The mouse on the book of the world, while that is open. */
+    void turns() {
+        double x = 2.0 * Gdx.input.getX() / Math.max(1, Gdx.graphics.getWidth()) - 1;
+        double y = 1 - 2.0 * Gdx.input.getY() / Math.max(1, Gdx.graphics.getHeight());
+        if (view.turns(x, y, Gdx.input.isButtonJustPressed(Input.Buttons.LEFT), Gdx.input.isButtonPressed(Input.Buttons.LEFT))) {
+            play.spend(); // that click is no blow as well
+        }
+    }
+
+    /** While the book of the world is open every key and the wheel are its own; the game doesn't see them. */
+    static final class Turner extends InputAdapter {
+        private final PlayMode mode;
+
+        Turner(PlayMode mode) {
+            this.mode = mode;
+        }
+
+        @Override
+        public boolean keyDown(int key) {
+            boolean open = mode.play.worldBook.isOpen();
+            if (open) {
+                mode.play.worldBook.key(key);
+            }
+            return open;
+        }
+
+        @Override
+        public boolean keyTyped(char c) {
+            return mode.play.worldBook.isOpen();
+        }
+
+        @Override
+        public boolean touchDown(int x, int y, int pointer, int button) {
+            boolean open = mode.play.worldBook.isOpen();
+            if (open) {
+                mode.play.worldBook.button(button);
+            }
+            return open;
+        }
+
+        @Override
+        public boolean scrolled(float x, float y) {
+            boolean open = mode.play.worldBook.isOpen();
+            if (open && y != 0) {
+                mode.play.worldBook.wheel(y > 0 ? 1 : -1);
+            }
+            return open;
         }
     }
 

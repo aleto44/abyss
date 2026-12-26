@@ -67,6 +67,9 @@ final class Mixer {
     private double now;
     /** All of it, 0 to 1. */
     float volume = 1;
+    /** Of that, how much there is of what goes on by itself, and of what happens once. */
+    float lasting = 1;
+    float sudden = 1;
     /** How dull everything placed is, and how much of it comes back from the walls. */
     float dull;
     float echo;
@@ -130,7 +133,7 @@ final class Mixer {
             double dy = v.y - ey;
             double dz = v.z - ez;
             float reaches = v.sound.left(Math.sqrt(dx * dx + dy * dy + dz * dz));
-            v.heard = v.held || !v.sound.loops ? v.sound.level * Math.min(1, v.loud) * reaches * volume : 0;
+            v.heard = v.held || !v.sound.loops ? v.sound.level * Math.min(1, v.loud) * reaches * volume * (v.sound.loops ? lasting : sudden) : 0;
             v.chosen = false;
         }
         choose();

@@ -3,6 +3,10 @@ package com.example.abyss.play;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.example.abyss.item.Party;
 import com.example.abyss.play.Shelf.Book;
+import com.example.abyss.settings.Keys.Action;
+import com.example.abyss.settings.Settings.Level;
+import com.example.abyss.settings.Settings.Switch;
+import com.example.abyss.world.chunk.Chunk;
 
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
@@ -17,9 +21,11 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 /**
- * Paints what is written in and on the books of the {@link Shelf}: the first two pages of one, and the label on its back. As in the knowledge book
+ * Paints what is written in and on the books of the {@link Shelf}: the first two pages of one, the settings, and the label on its back; and the same in the book of the world one is in ({@link WorldBook}). As in the knowledge book
  * ({@link BookPainter}) the paper is made of squares and the ink is fine enough to be read. What the player wrote is in blue.
  */
 final class ShelfPainter {
@@ -31,6 +37,10 @@ final class ShelfPainter {
     /** All of an open book, in units of the drawing: two pages, and a little round them. */
     static final double EDGE = 15, PAGE = BookPainter.PAGE, PAPER = BookPainter.PAPER, WIDE = 2 * PAGE + 2 * EDGE, HIGH = PAPER + 2 * EDGE;
     private static final double PAD = 44;
+    /** Room over the pages, for the tabs that stand out there. */
+    static final double LIFT = 40;
+    /** Room beside a line one draws along, at either end, in which it can still be taken hold of. */
+    static final double ROUND = 12;
     /** A label: so many pixels long and high for each of its units, which are cubes of the book's. */
     static final int LABEL = 14, LONG = 48, TALL = 7;
     private static final int INK = 0x33261a, MINE = 0x24406b, PALE = 0x8a7a5e, SHEET = 0xeadfc3, RED = 0x7a2a22;
@@ -45,13 +55,38 @@ final class ShelfPainter {
     /**
      * What the pages are to show.
      *
+     * @param leaf what is in the settings book, or null when it is another
      * @param book the one that is open, or null for one nothing is written in yet
      * @param pen  "name" or "seed" while that is being written, else null
      * @param on   what the pointer is on, or null
      * @param torn whether they are asked if it is to be torn up
+     * @param in   whose book it is when it is read down in its world, or null at the shelf
      * @param waits they are on their way into it: so many dots have been made while they wait; else -1
      */
-    record Page(double scale, Book book, String name, String seed, boolean hard, Party party, String pen, String on, boolean torn, int waits) {
+    record Page(double scale, Leaf leaf, Book book, String name, String seed, boolean hard, Party party, String pen, String on, boolean torn, int waits, In in) {
+
+        /** Whether it is the same book. */
+        boolean shows(Page o) {
+            return (in != null || (leaf == null) == (o.leaf == null)) && Objects.equals(book, o.book);
+        }
+    }
+
+    /** The book of the world somebody is in: whether that stands still. */
+    record In(boolean paused) {
+    }
+
+    /**
+     * Two pages of the settings.
+     *
+     * @param nr       0 for what is heard and seen, 1 for the keys
+     * @param levels   the settings' levels, switches and what the keys are called, each in their order
+     * @param asks     what waits for a key, or null
+     * @param note     what is said at the foot of the page
+     */
+    record Leaf(int nr, List<Float> levels, List<Boolean> switches, List<String> keys, Action asks, String note) {
+        boolean on(Switch s) {
+            return switches.get(s.ordinal());
+        }
     }
 
     /** The picture, where on it things are, and where what is written goes on: x, y and height, or null. */
@@ -77,25 +112,80 @@ final class ShelfPainter {
         boxes = new ArrayList<>();
         caret = null;
         on = p.on;
-        BufferedImage image = new BufferedImage((int) Math.ceil(WIDE * k), (int) Math.ceil(HIGH * k), BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = new BufferedImage((int) Math.ceil(WIDE * k), (int) Math.ceil((HIGH + LIFT) * k), BufferedImage.TYPE_INT_ARGB);
         g = image.createGraphics();
         smooth(g);
         int square = Math.max(2, (int) Math.round(k * 1.6));
         BufferedImage rough = new BufferedImage(image.getWidth() / square + 1, image.getHeight() / square + 1, BufferedImage.TYPE_INT_ARGB);
         Graphics2D r = rough.createGraphics();
         r.scale(k / square, k / square);
+        r.translate(0, LIFT);
+        List<Tab> tabs = tabs(p);
+        tabs.forEach(t -> t.paper(r));
         paper(r);
         r.dispose();
         BookPainter.grain(rough);
         g.drawImage(rough, 0, 0, rough.getWidth() * square, rough.getHeight() * square, null);
         g.scale(k, k);
-        if (p.book == null) {
+        g.translate(0, LIFT);
+        tabs.forEach(this::tab);
+        if (p.leaf != null) {
+            if (p.leaf.nr == 0) {
+                senses(p);
+            } else {
+                keys(p);
+            }
+        } else if (p.book == null) {
             begins(p);
         } else {
             tells(p);
         }
         g.dispose();
         return new Drawn(p, BookPainter.pixels(image), boxes, caret);
+    }
+
+    /** A slip of paper that stands out over a page, with what is there; the one that is open is of a piece with the page. */
+    private record Tab(String key, String what, double x, double w, boolean open) {
+
+        private static final double SIZE = 17;
+
+        void paper(Graphics2D g) {
+            double up = open ? 36 : 30;
+            g.setColor(new Color(open ? SHEET : 0xc9b68c));
+            g.fill(new java.awt.geom.RoundRectangle2D.Double(x, EDGE - up, w, up + 12, 9, 9));
+        }
+    }
+
+    /** Those of the settings are always on the right, in a world's book too; there its own pages have one on the left. */
+    private List<Tab> tabs(Page p) {
+        List<Tab> out = new ArrayList<>();
+        double x = EDGE + PAD - 16;
+        if (p.in != null) {
+            tabs(out, x, new String[]{"story"}, new String[]{"The story"}, p.leaf == null ? 0 : -1);
+        }
+        if (p.in != null || p.leaf != null) {
+            tabs(out, x + PAGE, new String[]{"leaf:0", "leaf:1"}, new String[]{"Graphics", "Key Bindings"}, p.leaf == null ? -1 : p.leaf.nr);
+        }
+        return out;
+    }
+
+    private void tabs(List<Tab> to, double x, String[] keys, String[] names, int open) {
+        for (int i = 0; i < keys.length; i++) {
+            double w = hand.deriveFont((float) Tab.SIZE).getStringBounds(names[i], CONTEXT).getWidth() + 32;
+            to.add(new Tab(keys[i], names[i], x, w, i == open));
+            x += w + 8;
+        }
+    }
+
+    private void tab(Tab t) {
+        g.setFont(hand.deriveFont((float) Tab.SIZE));
+        ink(t.open || t.key.equals(on) ? INK : 0x5e4c38, 1);
+        double y = EDGE - (t.open ? 11 : 8);
+        g.drawString(t.what, (float) (t.x + 16), (float) y);
+        if (!t.open && t.key.equals(on)) {
+            under(t.x + 16, y + 4, t.w - 32, t.key.hashCode());
+        }
+        boxes.add(new Box(t.key, t.x, EDGE - 36, t.w, 38));
     }
 
     private static void smooth(Graphics2D g) {
@@ -146,6 +236,10 @@ final class ShelfPainter {
         y = says(b.hard() ? "Whoever dies there is gone, and somebody else goes on." : "Whoever dies there loses what they carry.", x, y, wide, 19, INK) + 10;
         says("Made for " + b.party().people + ".", x, y, wide, 19, INK);
         x += PAGE;
+        if (p.in != null) {
+            stays(p, x);
+            return;
+        }
         if (p.torn) {
             y = says("Tear it up?", x, 104, wide, 30, RED) + 14;
             y = says("All of it goes: " + (days > 1 ? days + " days, " : "") + "what was built there, what lies there, and whoever is down there now. Nothing brings it back.", x, y, wide, 18, INK) + 40;
@@ -162,7 +256,17 @@ final class ShelfPainter {
         button("tear", "Tear it up", x + 292, EDGE + PAPER - 66, 16, PALE);
     }
 
-    /** An empty one: its name, which abyss it is, how many will go down, and what dying takes. */
+    /** What can be done with the book of the world one is in. While that stands still there is only one thing. */
+    private void stays(Page p, double x) {
+        boolean still = p.in.paused;
+        button("back", "Keep playing", x + 22, 176, 34, INK);
+        button(still ? "unpause" : "pause", still ? "Unpause" : "Pause the world", x + 22, 266, 28, INK);
+        says(still ? "Everything stands still until then." : "Everything stands still, and nothing is heard, until you unpause it.", x + 24, 300, PAGE - 2 * PAD - 30, 15, PALE);
+        button("leave", "Put the story back on the shelf", x + 22, 400, 22, INK);
+        says("It is saved as you leave it.", x + 24, 430, PAGE - 2 * PAD - 30, 15, PALE);
+    }
+
+    /** A new world: its name, which abyss it is, how many will go down, and what dying takes. */
     private void begins(Page p) {
         double x = EDGE + PAD;
         double wide = PAGE - 2 * PAD + 8;
@@ -185,6 +289,139 @@ final class ShelfPainter {
         }
         button("begin", "Go down", x + 6, 486, 36, INK);
         button("back", "Not now", x + 236, 484, 20, INK);
+    }
+
+    // ------------------------------------------------------------------ the settings
+
+    /** What is heard, and what is seen. */
+    private void senses(Page p) {
+        Leaf l = p.leaf;
+        double x = EDGE + PAD;
+        double wide = PAGE - 2 * PAD;
+        says("What you hear", x, 92, wide, 28, INK);
+        level(l, Level.VOLUME, "Everything", percent(l, Level.VOLUME), x, 146, wide);
+        level(l, Level.LASTING, "Wind, water, fire", percent(l, Level.LASTING), x, 206, wide);
+        level(l, Level.SUDDEN, "Steps, blows, what happens", percent(l, Level.SUDDEN), x, 266, wide);
+        yesNo(l, Switch.MUTED, "Silence", x, 326, wide);
+        says("How you look round", x, 398, wide, 28, INK);
+        level(l, Level.MOUSE, "How fast the mouse turns you", String.format(Locale.ROOT, "%.2f", l.levels.get(Level.MOUSE.ordinal())), x, 448, wide);
+        x += PAGE;
+        says("What you see", x, 92, wide, 28, INK);
+        int far = Math.round(l.levels.get(Level.FAR.ordinal()));
+        level(l, Level.FAR, "Full detail, as far as", far * Chunk.SIZE + " blocks", x, 146, wide);
+        level(l, Level.WIDE, "Field of view", Math.round(l.levels.get(Level.WIDE.ordinal())) + "\u00b0", x, 206, wide);
+        double y = 270;
+        yesNo(l, Switch.FILLS, "Fill the screen", x, y, wide);
+        yesNo(l, Switch.WAITS, "Wait for the screen (vsync)", x, y + 38, wide);
+        yesNo(l, Switch.SMOOTH, "Smooth edges", x, y + 76, wide);
+        yesNo(l, Switch.SHADOWS, "Shadows", x, y + 114, wide);
+        yesNo(l, Switch.GLOW, "Bright things glow", x, y + 152, wide);
+        yesNo(l, Switch.PLANTS, "Grass and small plants", x, y + 190, wide);
+        right("back", closes(p), x + wide, EDGE + PAPER - 34, 20);
+    }
+
+    private static String closes(Page p) {
+        return p.in == null ? "Put it back" : "Close the book";
+    }
+
+    private static String percent(Leaf l, Level v) {
+        return String.valueOf(Math.round(l.levels.get(v.ordinal()) * 100));
+    }
+
+    /** What every key does; one that is clicked waits for another. */
+    private void keys(Page p) {
+        Leaf l = p.leaf;
+        double wide = PAGE - 2 * PAD;
+        double left = EDGE + PAD;
+        says("Getting about", left, 92, wide, 28, INK);
+        says("Your hands", left + PAGE, 92, wide, 28, INK);
+        double[] y = {134, 134};
+        for (Action a : Action.values()) {
+            int side = a.moves() ? 0 : 1;
+            key(l, a, left + side * PAGE, y[side], wide);
+            y[side] += 31;
+        }
+        double foot = y[0] + 2;
+        String jump = l.keys.get(Action.JUMP.ordinal());
+        String say = !l.note.isEmpty() ? l.note : l.asks == Action.ROLL ? "Press a key to roll with, or " + jump + " to roll by pressing that twice. Esc leaves it as it is." : l.asks != null ? "Press a key, or a button of the mouse. Esc leaves it as it is." : "Click one, then press the key you want for it.";
+        says(say, left, foot, wide, 15, l.note.isEmpty() && l.asks == null ? PALE : MINE);
+        button("usual", "Restore Defaults", left + PAGE, EDGE + PAPER - 34, 16, PALE);
+        right("back", closes(p), left + PAGE + wide, EDGE + PAPER - 34, 20);
+    }
+
+    private void key(Leaf l, Action a, double x, double y, double wide) {
+        String key = "key:" + a;
+        boolean waits = a == l.asks;
+        String is = waits ? "press one" : l.keys.get(a.ordinal());
+        Font f = hand.deriveFont(17f);
+        g.setFont(f);
+        ink(INK, 1);
+        g.drawString(a.label, (float) x, (float) y);
+        double from = x + f.getStringBounds(a.label, CONTEXT).getWidth() + 10;
+        double w = f.getStringBounds(is, CONTEXT).getWidth();
+        double at = x + wide - w;
+        ink(MINE, waits ? 0.7f : 1);
+        g.drawString(is, (float) at, (float) y);
+        if (waits) {
+            ring(at + w / 2, y - 6, w / 2 + 12, 15, a.ordinal());
+        } else if (key.equals(on)) {
+            under(at, y + 5, w, a.ordinal());
+        }
+        ink(PALE, 0.5f);
+        for (double d = Math.ceil(from / 9) * 9; d < at - 14; d += 9) {
+            g.fill(new Rectangle2D.Double(d, y - 2 + wobble((int) d, a.ordinal()) * 0.7, 1.7, 1.7));
+        }
+        boxes.add(new Box(key, x - 6, y - 21, wide + 18, 31));
+    }
+
+    /** A line to draw along: what it is and how much above it. The mark on it is {@link ShelfView}'s. */
+    private void level(Leaf l, Level v, String what, String much, double x, double y, double wide) {
+        String key = "level:" + v;
+        Font f = hand.deriveFont(17f);
+        g.setFont(f);
+        ink(INK, 1);
+        g.drawString(what, (float) x, (float) y);
+        ink(MINE, 1);
+        g.drawString(much, (float) (x + wide - f.getStringBounds(much, CONTEXT).getWidth()), (float) y);
+        double at = y + 22;
+        ink(key.equals(on) ? INK : PALE, 0.9f);
+        g.setStroke(new BasicStroke(key.equals(on) ? 2.2f : 1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Path2D line = new Path2D.Double();
+        line.moveTo(x, at);
+        for (int i = 1; i <= 24; i++) {
+            line.lineTo(x + wide * i / 24, at + wobble(i, v.ordinal() * 13) * 0.9);
+        }
+        g.draw(line);
+        boxes.add(new Box(key, x - ROUND, at - 14, wide + 2 * ROUND, 28));
+    }
+
+    /** Whether there is something: the answer has a ring round it. */
+    private void yesNo(Leaf l, Switch s, String what, double x, double y, double wide) {
+        Font f = hand.deriveFont(17f);
+        g.setFont(f);
+        ink(INK, 1);
+        g.drawString(what, (float) x, (float) y);
+        for (int k = 0; k < 2; k++) {
+            String word = k == 0 ? "yes" : "no";
+            String key = word + ":" + s;
+            boolean is = l.on(s) == (k == 0);
+            double w = f.getStringBounds(word, CONTEXT).getWidth();
+            double at = x + wide - 84 + k * 58;
+            ink(is || key.equals(on) ? INK : PALE, 1);
+            g.setFont(f);
+            g.drawString(word, (float) at, (float) y);
+            if (is) {
+                ring(at + w / 2, y - 5, w / 2 + 11, 14, s.ordinal() * 2 + k);
+            } else if (key.equals(on)) {
+                under(at, y + 5, w, s.ordinal());
+            }
+            boxes.add(new Box(key, at - 14, y - 24, w + 28, 36));
+        }
+    }
+
+    /** A button that ends there. */
+    private void right(String key, String what, double end, double y, double size) {
+        button(key, what, end - hand.deriveFont((float) size).getStringBounds(what, CONTEXT).getWidth(), y, size, INK);
     }
 
     private void waits(Page p, double x, double y) {

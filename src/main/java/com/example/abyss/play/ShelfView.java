@@ -11,12 +11,12 @@ import com.example.abyss.life.Puppet;
 import com.example.abyss.life.Sculpt;
 import com.example.abyss.life.Stage;
 import com.example.abyss.play.Shelf.Book;
-import com.example.abyss.play.ShelfPainter.Drawn;
 import com.example.abyss.play.ShelfPainter.Page;
 import com.example.abyss.light.Lights;
 import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
+import com.example.abyss.settings.Settings;
 import com.example.abyss.world.air.Day;
 
 import java.util.ArrayList;
@@ -24,9 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * How the {@link Shelf} looks: a board on a wall in the light of a lantern, a book on it for every world, and the one that is taken down, open in the
@@ -39,14 +36,12 @@ final class ShelfView {
     /** Edge of a cube of a book. */
     private static final float C = 0.01f;
     /** Units of the drawing to a cube, as for the knowledge book. */
-    private static final double CUBE = 8;
+    private static final double CUBE = OpenBook.CUBE;
     /** Half a book's height and how far it reaches from its back, in cubes. */
     private static final int HIGH = (int) Math.round(ShelfPainter.PAPER / CUBE / 2) + 2, DEEP = (int) Math.round(ShelfPainter.PAGE / CUBE) + 2;
-    private static final double SPINE = ShelfPainter.EDGE + ShelfPainter.PAGE, MIDDLE = ShelfPainter.EDGE + ShelfPainter.PAPER / 2;
-    private static final double[] STRIPS = {0, 8, 18, 32, 50, 75, 110, 170, 260, 370, ShelfPainter.PAGE, ShelfPainter.PAGE + ShelfPainter.EDGE};
     private static final float RISES = 1.0f, RETURNS = 0.7f;
     /** How far its top is tipped away when it is open, and how far its sides are raised, open and shut. */
-    private static final double TIPPED = 0.14, FLAT = 0.1, SHUT = Math.PI / 2;
+    private static final double TIPPED = 0.14, FLAT = OpenBook.FLAT, SHUT = OpenBook.SHUT;
     /** How much of the view it takes, how far off the board is, and how high up on it one looks. */
     private static final float ACROSS = 0.86f, UP = 0.82f, OFF = 1.62f, EYES = 0.50f, FOV = 45;
     /** Where the board is in the world: up in the light of day, were there any here. */
@@ -57,8 +52,9 @@ final class ShelfView {
 
     /** One book, wherever it is. */
     static final class Spine {
-        /** Null for the empty one. */
+        /** Null for the new one, and for the settings. */
         Book book;
+        boolean settings;
         private Figure figure;
         private int[] colours;
         /** How thick its leaves lie on either side, in cubes. */
@@ -67,6 +63,9 @@ final class ShelfView {
         private float tall = 1;
         private float lean;
         private float deep;
+        /** Which pile it lies in, from the left, or -1 if it stands; and how high up in it, below 0 until it is there. */
+        private int pile = -1;
+        private float base = -1;
         private String said;
         private CompletableFuture<Pixmap> written;
         private Texture label;
@@ -82,6 +81,7 @@ final class ShelfView {
 
     final List<Spine> spines = new ArrayList<>();
     private final Spine empty = new Spine();
+    private final Spine settings = new Spine();
     private final Map<Integer, Figure> bodies = new HashMap<>();
     private final Figure board = board();
     private final Figure wall = wall();
@@ -92,100 +92,126 @@ final class ShelfView {
     private final Figure ink = ink();
     private final Puppet puppet = new Puppet();
     private final Outfit dressed = Outfit.player(Map.of(), 0.5f, null, null);
-    private final ExecutorService thread = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "shelf");
-        t.setDaemon(true);
-        return t;
-    });
-    /** The thread's own. */
-    private ShelfPainter painter;
-    private CompletableFuture<Drawn> coming;
-    private Page asked;
-    private Drawn now;
-    private Texture picture;
-    private Texture white;
+    /** Whichever book is being placed; its pages are those of the one that is taken down. */
+    final OpenBook open = new OpenBook("shelf");
 
     private float along;
     private float from;
     private float to;
+    /** Where the last pile ends. */
+    private float end;
     private float time;
     /** How bright it is: it goes dark as one leaves. */
     float bright;
 
     private final Affine[] one = {new Affine()};
     private final Affine[] halves = {new Affine(), new Affine(), new Affine()};
-    private final Vector3 at = new Vector3();
-    private final Vector3 right = new Vector3();
-    private final Vector3 high = new Vector3();
-    private final Vector3 out = new Vector3();
-    private final Vector3 hinge = new Vector3();
+    private final Vector3 at = open.at;
+    private final Vector3 right = open.right;
+    private final Vector3 high = open.high;
+    private final Vector3 out = open.out;
     private final Vector3 point = new Vector3();
     private final Vector3 across = new Vector3();
-    private double unit;
-    private double raised = SHUT;
-    private double closed;
-    private int thick;
-    private final double[] flat = new double[2];
 
     ShelfView() {
         empty.leaves = 4;
         empty.figure = body(4);
         empty.colours = coloured(empty.figure, new int[]{0x8d7a5a, 0xa08d6c, 0x746346}, false);
-        empty.lean = (float) Math.PI / 2;
+        settings.settings = true;
+        settings.leaves = 3;
+        settings.figure = body(3);
+        settings.colours = coloured(settings.figure, new int[]{0x8a8371, 0x9f9883, 0x736d5e}, true);
+        settings.tall = 0.96f;
     }
 
     // ------------------------------------------------------------------ what stands there
 
-    /** Puts these books on it, in this order; those that were there stay as they are. */
+    /** Puts these books on it, in this order; those that were there stay as they are. A new world stands on the left; the settings lie on the right, and the worlds on them, the latest on top. */
     void stand(List<Book> books) {
         List<Spine> was = new ArrayList<>(spines);
         spines.clear();
-        float x = 0;
+        empty.x = empty.half();
+        label(empty, "New World");
+        settings.pile = 0;
+        label(settings, "Settings");
+        float high = 2 * settings.half();
+        int pile = 0;
         for (Book b : books) {
             Spine s = was.stream().filter(o -> o.book != null && o.falls < 0 && o.book.id().equals(b.id())).findFirst().orElseGet(Spine::new);
-            long h = mixed(b.seed() * 31 + b.id().hashCode());
-            // The longer somebody has been at it, the more is written in it.
-            int leaves = Math.min(8, 3 + (int) Math.round(Math.sqrt(b.days()) * 0.9));
+            long h = own(b);
+            int leaves = leaves(b);
             if (s.figure == null || leaves != s.leaves) {
                 s.leaves = leaves;
                 s.figure = body(leaves);
-                s.colours = coloured(s.figure, b.hard() ? BLACK : LEATHER[(int) Math.floorMod(h, LEATHER.length)], b.hard());
+                s.colours = colours(s.figure, b);
             }
             s.book = b;
             s.tall = 0.93f + 0.07f * ((h >>> 8 & 255) / 255f);
-            s.deep = -0.02f * ((h >>> 16 & 255) / 255f);
+            s.deep = -0.05f * ((h >>> 16 & 255) / 255f);
             label(s, b.name());
-            s.x = x + s.half();
-            x += 2 * s.half() + 0.004f + ((h >>> 24 & 7) == 0 ? 0.03f : 0);
+            if (high + 2 * s.half() > PILED) {
+                pile++;
+                high = 0;
+            }
+            high += 2 * s.half();
+            s.pile = pile;
+            s.x = piled(pile) + 0.025f * ((h >>> 24 & 255) / 127.5f - 1); // nobody lays them down quite straight
             spines.add(s);
         }
-        if (spines.size() > 1) {
-            // The last one has nothing to hold it on its other side.
-            Spine s = spines.getLast();
-            s.lean = 0.11f;
-            float over = 2 * HIGH * C * s.tall * (float) Math.sin(s.lean);
-            s.x += over;
-            x += over;
-        }
-        x += 0.16f;
-        empty.x = x + HIGH * C;
-        label(empty, "an empty one");
+        settings.x = piled(0);
+        spines.forEach(s -> s.lean = (float) Math.PI / 2);
+        settings.lean = (float) Math.PI / 2;
         spines.add(empty);
-        x += 2 * HIGH * C;
+        spines.add(settings);
+        end = piled(pile) + HIGH * C + 0.03f;
         from = -0.50f;
-        to = x + 0.52f;
+        to = end + 0.52f;
         was.stream().filter(s -> s.falls >= 0).forEach(spines::add);
+    }
+
+    /** How thick a book is: the longer somebody has been at it, the more is written in it. */
+    static int leaves(Book b) {
+        return Math.min(8, 3 + (int) Math.round(Math.sqrt(b.days()) * 0.9));
+    }
+
+    /** The leather a book is bound in, always the same for the same one. */
+    static int[] colours(Figure f, Book b) {
+        return coloured(f, b.hard() ? BLACK : LEATHER[(int) Math.floorMod(own(b), LEATHER.length)], b.hard());
+    }
+
+    private static long own(Book b) {
+        return mixed(b.seed() * 31 + b.id().hashCode());
+    }
+
+    /** How high they are piled up, and where the middle of a pile is. */
+    private static final float PILED = 0.78f;
+
+    private float piled(int pile) {
+        return 2 * empty.half() + 0.52f + HIGH * C + pile * (2 * HIGH * C + 0.07f);
+    }
+
+    /** Has them lie on each other: when one is taken from under others they come down, and it lifts them again when it is put back. */
+    private void settle(float dt) {
+        float[] high = new float[spines.size() + 1];
+        rests(settings, high, dt);
+        for (Spine s : spines) {
+            if (s.pile >= 0 && s != settings && s.falls < 0) {
+                rests(s, high, dt);
+            }
+        }
+    }
+
+    private static void rests(Spine s, float[] high, float dt) {
+        float goal = high[s.pile];
+        s.base = dt == 0 || s.base < 0 ? goal : s.base + (goal - s.base) * Math.min(1, dt * 12);
+        high[s.pile] += 2 * s.half() * (1 - (float) smooth((s.up - 0.4) / 0.3));
     }
 
     private void label(Spine s, String text) {
         if (!text.equals(s.said)) {
             s.said = text;
-            s.written = CompletableFuture.supplyAsync(() -> painter().label(text), thread);
+            s.written = open.label(text);
         }
-    }
-
-    private ShelfPainter painter() {
-        return painter == null ? painter = new ShelfPainter() : painter;
     }
 
     private static long mixed(long h) {
@@ -198,40 +224,42 @@ final class ShelfView {
 
     /** A book as {@link BookView} has it, but as thick as it is, with a back that is wide enough when it is shut. */
     private Figure body(int leaves) {
-        return bodies.computeIfAbsent(leaves, n -> {
-            int wide = DEEP - 2;
-            int tall = HIGH - 2;
-            int half = n + 2;
-            Sculpt q = new Sculpt();
-            Sculpt.Paint leather = (x, y, z) -> {
-                float ax = Math.abs(x);
-                float ay = Math.abs(y);
-                if (ax > DEEP - 5 && ay > HIGH - 5 && DEEP - ax + (HIGH - ay) < 6) {
-                    return 0xb08a45;
-                }
-                if (z > -1 && (Math.floor(ax) == DEEP - 1 || Math.floor(ay) == HIGH - 1) && Math.floorMod((int) Math.floor(ax + ay), 4) < 2) {
-                    return 0x9c734c;
-                }
-                return worn(x, y);
-            };
-            for (int side = -1; side <= 1; side += 2) {
-                q.joint(0, 0, 0);
-                q.put(Sculpt.box(side < 0 ? -DEEP : -1, -HIGH, -2, side < 0 ? 1 : DEEP, HIGH, 0), leather);
-                q.put(Sculpt.field(side < 0 ? -wide : 0, -tall, 0, side < 0 ? 0 : wide, tall, n, (x, y, z) -> (Math.ceil(z) + 0.2) * CUBE <= rises(Math.floor(Math.abs(x)) * CUBE, n)), (x, y, z) -> {
-                    int row = (int) Math.floor(z);
-                    float a = Sculpt.hash((int) Math.floor(x + y), row, 3);
-                    return row % 2 == 0 ? a > 0.5f ? 0xd8c9a4 : 0xcdbd95 : a > 0.5f ? 0xc2b088 : 0xe0d3b0;
-                });
+        return bodies.computeIfAbsent(leaves, ShelfView::bound);
+    }
+
+    static Figure bound(int n) {
+        int wide = DEEP - 2;
+        int tall = HIGH - 2;
+        int half = n + 2;
+        Sculpt q = new Sculpt();
+        Sculpt.Paint leather = (x, y, z) -> {
+            float ax = Math.abs(x);
+            float ay = Math.abs(y);
+            if (ax > DEEP - 5 && ay > HIGH - 5 && DEEP - ax + (HIGH - ay) < 6) {
+                return 0xb08a45;
             }
+            if (z > -1 && (Math.floor(ax) == DEEP - 1 || Math.floor(ay) == HIGH - 1) && Math.floorMod((int) Math.floor(ax + ay), 4) < 2) {
+                return 0x9c734c;
+            }
+            return worn(x, y);
+        };
+        for (int side = -1; side <= 1; side += 2) {
             q.joint(0, 0, 0);
-            q.put(Sculpt.box(-half, -HIGH, -3, half, HIGH, -1), (x, y, z) -> worn(x * 1.7f + 40, y));
-            for (int k = -1; k <= 1; k += 2) {
-                for (int y = 27; y <= 32; y += 5) {
-                    q.put(Sculpt.box(-half, k * y - 1, -4, half, k * y + 1, -3), (a, b, c) -> Math.abs(a) > half - 1 ? 0x4a2f1f : 0xb08a45);
-                }
+            q.put(Sculpt.box(side < 0 ? -DEEP : -1, -HIGH, -2, side < 0 ? 1 : DEEP, HIGH, 0), leather);
+            q.put(Sculpt.field(side < 0 ? -wide : 0, -tall, 0, side < 0 ? 0 : wide, tall, n, (x, y, z) -> (Math.ceil(z) + 0.2) * CUBE <= OpenBook.rises(Math.floor(Math.abs(x)) * CUBE, n)), (x, y, z) -> {
+                int row = (int) Math.floor(z);
+                float a = Sculpt.hash((int) Math.floor(x + y), row, 3);
+                return row % 2 == 0 ? a > 0.5f ? 0xd8c9a4 : 0xcdbd95 : a > 0.5f ? 0xc2b088 : 0xe0d3b0;
+            });
+        }
+        q.joint(0, 0, 0);
+        q.put(Sculpt.box(-half, -HIGH, -3, half, HIGH, -1), (x, y, z) -> worn(x * 1.7f + 40, y));
+        for (int k = -1; k <= 1; k += 2) {
+            for (int y = 27; y <= 32; y += 5) {
+                q.put(Sculpt.box(-half, k * y - 1, -4, half, k * y + 1, -3), (a, b, c) -> Math.abs(a) > half - 1 ? 0x4a2f1f : 0xb08a45);
             }
-            return q.finish(1);
-        });
+        }
+        return q.finish(1);
     }
 
     private static int worn(float x, float y) {
@@ -245,13 +273,25 @@ final class ShelfView {
         return f.dyed(0x5f3f2a, leather[0], 0x7a5136, leather[1], 0x4a2f1f, leather[2], 0xb08a45, metal, 0x9c734c, thread);
     }
 
+    /** Half as long as a piece of the board and of the wall, in their cubes. The next piece begins right where one ends: a cube more, and the two would lie in each other and flicker. */
+    private static final int PIECE = 120;
+
+    /** Noise that comes round again after a piece, so that the grain runs on from one into the next. {@code waves}: how many there are along a piece. */
+    private static float round(float x, int waves, float y, float z) {
+        float at = (x + PIECE) / (2 * PIECE) * waves;
+        int i = (int) Math.floor(at);
+        float t = at - i;
+        t = t * t * (3 - 2 * t);
+        return Sculpt.noise(Math.floorMod(i, waves), y, z) * (1 - t) + Sculpt.noise(Math.floorMod(i + 1, waves), y, z) * t;
+    }
+
     /** A thick board, split along its grain. In cubes of a book, one and a half times as large. */
     private static Figure board() {
         Sculpt q = new Sculpt();
         q.joint(0, 0, 0);
-        q.put(new Sculpt.Form((x, y, z) -> z > 5 && y > -1.1f && Sculpt.noise(x * 0.13f, 7, 5) > 0.6f ? 1 : -1, -120, -6, -50, 120, 0, 6), (x, y, z) -> {
-            float grain = Sculpt.noise(x * 0.018f, y * 0.45f, z * 0.45f + Sculpt.noise(x * 0.03f, 0, z * 0.1f) * 2.2f);
-            float split = Sculpt.noise(x * 0.02f, 40, z * 0.9f);
+        q.put(new Sculpt.Form((x, y, z) -> x > PIECE || z > 5 && y > -1.1f && round(x, 31, 7, 5) > 0.6f ? 1 : -1, -PIECE, -6, -50, PIECE, 0, 6), (x, y, z) -> {
+            float grain = round(x, 4, y * 0.45f, z * 0.45f + round(x, 7, 0, z * 0.1f) * 2.2f);
+            float split = round(x, 5, 40, z * 0.9f);
             int c = grain > 0.62f ? 0x8a6a45 : grain > 0.5f ? 0x7d5f3d : grain > 0.36f ? 0x6f5335 : 0x5e452c;
             return split > 0.8f && z < 4.6f ? 0x46321f : z > 4.6f && y > -1.4f ? 0x94744d : c;
         });
@@ -266,8 +306,8 @@ final class ShelfView {
             int plank = Math.floorDiv((int) Math.floor(x) + 120, 24);
             boolean gap = Math.floorMod((int) Math.floor(x) + 120, 24) == 0;
             float front = gap ? -2 : Sculpt.hash(plank, 3, 9) > 0.55f ? 1 : 0;
-            return z > front ? 1 : -1;
-        }, -120, -50, -3, 120, 60, 1), (x, y, z) -> {
+            return x > PIECE || z > front ? 1 : -1;
+        }, -PIECE, -50, -3, PIECE, 60, 1), (x, y, z) -> {
             int plank = Math.floorDiv((int) Math.floor(x) + 120, 24);
             int in = Math.floorMod((int) Math.floor(x) + 120, 24);
             if (in == 0) {
@@ -386,13 +426,14 @@ final class ShelfView {
      * @param taken   the one that is up, or null
      * @param page    what is to be on its pages
      * @param pen     whether something is being written
+     * @param set     what the marks on the pages stand at, or null when there are none
      * @param dt      0 for a picture, which has everything in its place at once
      */
-    void show(Stage stage, Sheets sheets, Camera camera, Spine pointed, Spine taken, Page page, boolean pen, float dt) {
+    void show(Stage stage, Sheets sheets, Camera camera, Spine pointed, Spine taken, Page page, boolean pen, Settings set, float dt) {
         time += dt;
         puppet.wear(dressed);
         if (page != null) {
-            ask(page, dt == 0);
+            open.ask(page, dt == 0);
         }
         float cx = camera.position.x;
         float cy = camera.position.y - LEVEL;
@@ -408,13 +449,12 @@ final class ShelfView {
             put(stage, wall, wall.colours(), i * 4.8f - cx, -cy, -0.74f - cz, 0.02f, 0, 3);
         }
         put(stage, lantern, lantern.colours(), -0.25f - cx, -cy, -0.12f - cz, 0.036f, 0.3f, 0.6f);
-        float end = empty.x + HIGH * C;
-        if (empty.up == 0) {
-            float top = 2 * empty.half() - cy;
-            put(stage, quill, quill.colours(), empty.x + 0.02f - cx, top, -0.20f - cz, 0.0105f, 0.45f, 0.4f);
-        }
-        put(stage, ink, ink.colours(), end + 0.08f - cx, -cy, -0.08f - cz, 0.008f, 0, 0.2f);
+        // What one begins a new one with lies beside it.
+        float beside = 2 * empty.half();
+        put(stage, ink, ink.colours(), beside + 0.13f - cx, -cy, -0.30f - cz, 0.008f, 0, 0.2f);
+        put(stage, quill, quill.colours(), beside + 0.27f - cx, -cy, -0.10f - cz, 0.0085f, 0.45f, 0.4f);
         put(stage, helmet, helmetDark, end + 0.28f - cx, -cy, -0.34f - cz, 0.033f, -0.3f, 0.6f);
+        settle(dt);
         for (int i = spines.size() - 1; i >= 0; i--) {
             Spine s = spines.get(i);
             if (s.falls >= 0) {
@@ -429,14 +469,14 @@ final class ShelfView {
                 if (s.label != null) {
                     s.label.dispose();
                 }
-                s.label = texture(s.written.join());
+                s.label = OpenBook.texture(s.written.join());
                 s.written = null;
             }
             s.tip += ((s == pointed ? 1 : 0) - s.tip) * (dt == 0 ? 1 : Math.min(1, dt * 11));
-            boolean goes = s == taken && now != null && page != null && java.util.Objects.equals(now.page().book(), page.book());
+            boolean goes = s == taken && page != null && open.shows(page);
             s.up = dt == 0 ? goes ? 1 : 0 : Math.clamp(s.up + (goes ? dt / RISES : s == taken ? (s.up < 0.25f ? dt / RISES : 0) : -dt / RETURNS), 0f, 1f);
             pose(s, camera);
-            book(stage, sheets, s, camera, pen, dt);
+            book(stage, sheets, s, camera, pen, set, dt);
         }
     }
 
@@ -457,12 +497,12 @@ final class ShelfView {
         double comes = smooth((t - 0.18) / 0.82);
         double opens = smooth((t - 0.42) / 0.58);
         float tall = s.tall + (1 - s.tall) * (float) comes;
-        thick = s.leaves;
-        unit = C * tall / CUBE;
+        open.thick = s.leaves;
+        open.unit = C * tall / CUBE;
         // Where it stands: its back to the front.
         double lean = s.lean * (1 - comes);
         double half = HIGH * C * s.tall;
-        double y = Math.cos(s.lean) * half + Math.sin(s.lean) * s.half();
+        double y = Math.cos(s.lean) * half + Math.sin(s.lean) * s.half() + Math.max(0, s.base);
         boolean lies = s.lean > 1;
         double x = lies ? s.x : s.x - Math.sin(s.lean) * half;
         double z = -0.03 + s.deep + 0.07 * s.tip * (1 - comes) + 0.34 * pulled;
@@ -470,9 +510,10 @@ final class ShelfView {
         double tan = Math.tan(Math.toRadians(FOV / 2));
         double aspect = (double) camera.viewportWidth / Math.max(1, camera.viewportHeight);
         double whole = C / CUBE;
-        double away = Math.max(ShelfPainter.HIGH * whole / (2 * tan * UP), ShelfPainter.WIDE * whole / (2 * tan * aspect * ACROSS));
+        double tabs = s.settings ? ShelfPainter.LIFT : 0; // they stand out over its pages
+        double away = Math.max((ShelfPainter.HIGH + tabs) * whole / (2 * tan * UP), ShelfPainter.WIDE * whole / (2 * tan * aspect * ACROSS));
         point.set(camera.position).mulAdd(camera.direction, (float) away);
-        point.y += (float) (0.022 * away); // there are hands below it
+        point.y += (float) (0.022 * away - tabs / 2 * whole); // there are hands below it
         double breath = 0.002 * Math.sin(time * 1.5) * comes;
         at.set((float) (x + (point.x - x) * comes), (float) (y + (point.y - LEVEL + 0.012 - y) * comes + breath + 0.05 * Math.sin(Math.PI * comes)), (float) (z + (point.z - z) * comes));
         double fall = Math.max(0, s.falls);
@@ -487,8 +528,7 @@ final class ShelfView {
         about(right, 0, lean + fall * 0.7);
         about(high, 0, lean + fall * 0.7);
         out.set(right).crs(high);
-        raised = SHUT + (FLAT - SHUT) * opens;
-        closed = Math.max(0, (Math.sin(raised) - Math.sin(FLAT)) / (1 - Math.sin(FLAT)));
+        open.opens(opens);
     }
 
     /** Turns a direction: its top away from who looks, and then leftwards. */
@@ -501,12 +541,8 @@ final class ShelfView {
         v.set((float) x, (float) (v.x * Math.sin(lean) + y * Math.cos(lean)), (float) z);
     }
 
-    private void book(Stage stage, Sheets sheets, Spine s, Camera camera, boolean pen, float dt) {
-        for (int k = -1; k <= 1; k += 2) {
-            hinge.set(at).mulAdd(right, (float) (k * thick * CUBE * closed * unit));
-            BookView.side(halves[k < 0 ? 0 : 1], hinge, right, high, out, unit, k, raised);
-        }
-        BookView.side(halves[2], at, right, high, out, unit, 0, 0);
+    private void book(Stage stage, Sheets sheets, Spine s, Camera camera, boolean pen, Settings set, float dt) {
+        open.joints(halves);
         stage.light(0.62f * bright * smoothed(s.up) + 0.09f * bright * s.tip);
         stage.add(s.figure, s.colours, 0, halves, 0, at.x, at.y, at.z, 1);
         if (s.up > 0.5f && s.falls < 0) {
@@ -519,13 +555,9 @@ final class ShelfView {
             sheets.light(0.16f * bright + 0.22f * bright * s.tip, 0.95f, 0);
             back(sheets, s.label);
         }
-        if (raised < 1.3 && s.falls < 0 && picture != null) {
+        if (s.falls < 0) {
             sheets.light(0.93f * bright, 0.93f, 0);
-            lay(sheets, picture, 0, 0, ShelfPainter.WIDE, ShelfPainter.HIGH, 0, null);
-            if (now.caret() != null && pen && (dt == 0 || time % 1.06f < 0.6f)) {
-                double[] c = now.caret();
-                lay(sheets, white(), c[0], c[1], c[0] + 1.6, c[1] + c[2], 1, new float[]{0.14f, 0.25f, 0.42f, 1});
-            }
+            open.lay(sheets, set, pen && (dt == 0 || time % 1.06f < 0.6f));
         }
     }
 
@@ -534,8 +566,7 @@ final class ShelfView {
     }
 
     private float[] hand(int s, Camera camera, float comes) {
-        lies(s * 330, 6);
-        point.set(at).mulAdd(right, (float) (flat[0] * unit)).mulAdd(high, (float) ((-ShelfPainter.PAPER / 2 - 12) * unit)).mulAdd(out, (float) (flat[1] * unit));
+        point.set(open.thumb(s));
         point.y -= (1 - comes) * 0.5f;
         across.set(camera.direction).crs(camera.up).nor();
         float left = -point.dot(across);
@@ -551,129 +582,26 @@ final class ShelfView {
         double o = -3.12 * CUBE;
         sheets.sheet(t);
         // Right on it is down the back, and up on it is to the left of who reads the book.
-        corner(sheets, -h, o, l, 0, -1, 0, 0, null);
-        corner(sheets, -h, o, -l, 0, -1, 1, 0, null);
-        corner(sheets, h, o, -l, 0, -1, 1, 1, null);
-        corner(sheets, -h, o, l, 0, -1, 0, 0, null);
-        corner(sheets, h, o, -l, 0, -1, 1, 1, null);
-        corner(sheets, h, o, l, 0, -1, 0, 1, null);
-    }
-
-    // ------------------------------------------------------------------ its pages
-
-    /** How high the paper lies over the cover, so far from the spine. */
-    private static double rises(double d, int leaves) {
-        return leaves * CUBE * (1 - Math.exp(-d / 26));
-    }
-
-    private void lies(double d, double off) {
-        double way = Math.abs(d);
-        double h = rises(way, thick) + 2.2 + off;
-        double c = Math.cos(raised);
-        double s = Math.sin(raised);
-        flat[0] = Math.signum(d) * (way * c - h * s + thick * CUBE * closed);
-        flat[1] = way * s + h * c;
-    }
-
-    private void corner(Sheets sheets, double r, double o, double y, double nr, double no, double u, double v, float[] c) {
-        double x = r * unit;
-        double e = o * unit;
-        double h = y * unit;
-        sheets.corner((float) (at.x + right.x * x + high.x * h + out.x * e), (float) (at.y + right.y * x + high.y * h + out.y * e), (float) (at.z + right.z * x + high.z * h + out.z * e),
-                (float) (right.x * nr + out.x * no), (float) (right.y * nr + out.y * no), (float) (right.z * nr + out.z * no), (float) u, (float) v,
-                c == null ? 1 : c[0], c == null ? 1 : c[1], c == null ? 1 : c[2], c == null ? 1 : c[3]);
-    }
-
-    private void lay(Sheets sheets, Texture t, double x0, double y0, double x1, double y1, double off, float[] colour) {
-        sheets.sheet(t);
-        double er = -at.dot(right) / unit;
-        double eo = -at.dot(out) / unit;
-        for (int s = -1; s <= 1; s += 2) {
-            for (int i = 0; i + 1 < STRIPS.length; i++) {
-                double from = Math.max(SPINE + s * STRIPS[s < 0 ? i + 1 : i], x0);
-                double to = Math.min(SPINE + s * STRIPS[s < 0 ? i : i + 1], x1);
-                if (from >= to) {
-                    continue;
-                }
-                lies(from == SPINE ? s * 1e-6 : from - SPINE, off);
-                double r0 = flat[0];
-                double o0 = flat[1];
-                lies(to == SPINE ? s * 1e-6 : to - SPINE, off);
-                double r1 = flat[0];
-                double o1 = flat[1];
-                if ((r1 - r0) * (eo - o0) - (o1 - o0) * (er - r0) <= 0) {
-                    continue; // it is turned away
-                }
-                double n = Math.max(1e-6, Math.hypot(r1 - r0, o1 - o0));
-                double nr = -(o1 - o0) / n;
-                double no = (r1 - r0) / n;
-                double u0 = (from - x0) / (x1 - x0);
-                double u1 = (to - x0) / (x1 - x0);
-                double top = MIDDLE - y0;
-                double bottom = MIDDLE - y1;
-                corner(sheets, r0, o0, top, nr, no, u0, 0, colour);
-                corner(sheets, r1, o1, top, nr, no, u1, 0, colour);
-                corner(sheets, r1, o1, bottom, nr, no, u1, 1, colour);
-                corner(sheets, r0, o0, top, nr, no, u0, 0, colour);
-                corner(sheets, r1, o1, bottom, nr, no, u1, 1, colour);
-                corner(sheets, r0, o0, bottom, nr, no, u0, 1, colour);
-            }
-        }
+        open.corner(sheets, -h, o, l, 0, -1, 0, 0, null);
+        open.corner(sheets, -h, o, -l, 0, -1, 1, 0, null);
+        open.corner(sheets, h, o, -l, 0, -1, 1, 1, null);
+        open.corner(sheets, -h, o, l, 0, -1, 0, 0, null);
+        open.corner(sheets, h, o, -l, 0, -1, 1, 1, null);
+        open.corner(sheets, h, o, l, 0, -1, 0, 1, null);
     }
 
     /** What is on the pages under the pointer, or null. The pointer in the window, -1 to 1 each way, up being up. */
     String under(Camera camera, Spine taken, double px, double py) {
-        if (now == null || taken.up < 0.98f) {
+        if (taken.up < 0.98f) {
             return null;
         }
         pose(taken, camera);
-        ray(camera, px, py);
-        double lr = point.dot(right);
-        double lo = point.dot(out);
-        double lh = point.dot(high);
-        double er = -at.dot(right) / unit;
-        double eo = -at.dot(out) / unit;
-        double eh = -at.dot(high) / unit;
-        for (int s = -1; s <= 1; s += 2) {
-            for (int i = 0; i + 1 < STRIPS.length; i++) {
-                lies(s * Math.max(1e-6, STRIPS[i]), 0);
-                double r0 = flat[0];
-                double o0 = flat[1];
-                lies(s * STRIPS[i + 1], 0);
-                double dr = flat[0] - r0;
-                double d0 = flat[1] - o0;
-                double by = lr * d0 - lo * dr;
-                if (Math.abs(by) < 1e-12) {
-                    continue;
-                }
-                double far = ((r0 - er) * d0 - (o0 - eo) * dr) / by;
-                double part = ((r0 - er) * lo - (o0 - eo) * lr) / by;
-                if (far > 0 && part >= 0 && part <= 1) {
-                    double x = SPINE + s * (STRIPS[i] + part * (STRIPS[i + 1] - STRIPS[i]));
-                    double y = MIDDLE - eh - lh * far;
-                    for (int b = now.boxes().size() - 1; b >= 0; b--) {
-                        if (now.boxes().get(b).has(x, y)) {
-                            return now.boxes().get(b).key();
-                        }
-                    }
-                    return "page";
-                }
-            }
-        }
-        return null;
-    }
-
-    private void ray(Camera camera, double px, double py) {
-        double tan = Math.tan(Math.toRadians(camera.fovYDegrees) / 2);
-        across.set(camera.direction).crs(camera.up).nor();
-        point.set(camera.direction).mulAdd(across, (float) (px * tan * camera.viewportWidth / Math.max(1, camera.viewportHeight)));
-        across.crs(camera.direction);
-        point.mulAdd(across, (float) (py * tan));
+        return open.under(camera, px, py);
     }
 
     /** The book on the shelf under the pointer, or null. */
     Spine pointed(Camera camera, double px, double py) {
-        ray(camera, px, py);
+        Vector3 point = open.ray(camera, px, py);
         double far = -camera.position.z / point.z;
         double x = camera.position.x + point.x * far;
         double y = camera.position.y - LEVEL + point.y * far;
@@ -684,60 +612,13 @@ final class ShelfView {
             boolean lies = s.lean > 1;
             double off = lies ? 0 : Math.sin(s.lean) * y;
             double wide = lies ? HIGH * C : s.half();
-            double tall = lies ? 2 * s.half() + 0.10 : 2 * HIGH * C * s.tall;
-            if (Math.abs(x + off - s.x) < wide + (lies ? 0 : 0.002) && y > -0.02 && y < tall) {
+            double low = lies ? s.base : -0.02;
+            double tall = lies ? s.base + 2 * s.half() : 2 * HIGH * C * s.tall;
+            if (Math.abs(x + off - s.x) < wide + (lies ? 0 : 0.002) && y > low && y < tall) {
                 return s;
             }
         }
         return null;
-    }
-
-    private void ask(Page p, boolean wait) {
-        if (coming != null && (coming.isDone() || wait)) {
-            take();
-        }
-        if (coming == null && !p.equals(asked)) {
-            asked = p;
-            coming = CompletableFuture.supplyAsync(() -> painter().paint(p), thread);
-            if (wait) {
-                take();
-            }
-        }
-    }
-
-    private void take() {
-        try {
-            Drawn d = coming.get();
-            if (picture != null) {
-                picture.dispose();
-            }
-            picture = texture(d.pixels());
-            now = d;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("Couldn't paint the book", e.getCause());
-        } finally {
-            coming = null;
-        }
-    }
-
-    private static Texture texture(Pixmap p) {
-        Texture t = Sheets.texture(p);
-        t.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
-        p.dispose();
-        return t;
-    }
-
-    private Texture white() {
-        if (white == null) {
-            Pixmap p = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-            p.setColor(1, 1, 1, 1);
-            p.fill();
-            white = new Texture(p);
-            p.dispose();
-        }
-        return white;
     }
 
     Spine empty() {
@@ -751,13 +632,7 @@ final class ShelfView {
     }
 
     void dispose() {
-        thread.shutdownNow();
         spines.forEach(ShelfView::drop);
-        if (picture != null) {
-            picture.dispose();
-        }
-        if (white != null) {
-            white.dispose();
-        }
+        open.dispose();
     }
 }

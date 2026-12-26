@@ -2,6 +2,7 @@ package com.example.abyss.sound;
 
 import com.example.abyss.entity.Player;
 import com.example.abyss.life.Life;
+import com.example.abyss.settings.Settings;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.gen.island.TownMap;
@@ -10,13 +11,8 @@ import com.example.abyss.world.power.Crash;
 import com.example.abyss.world.power.Debris;
 import com.example.abyss.world.voxel.VoxelType;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Properties;
 import java.util.function.Consumer;
 
 /**
@@ -25,11 +21,8 @@ import java.util.function.Consumer;
  */
 public final class Soundscape {
 
-    private static final String SETTINGS = "sound.properties";
-
     private final long seed;
-    /** Where the volume is kept and own sounds are looked for; null for neither. */
-    private final Path folder;
+    private final Settings settings;
     private final Consumer<String> log;
     private final Mixer mixer = new Mixer();
     private final Library library;
@@ -59,8 +52,6 @@ public final class Soundscape {
     private double earX;
     private double earY;
     private double earZ;
-    private float volume = 0.8f;
-    private boolean muted;
     /** The window is away. */
     private boolean away;
     /** One that was asked for by name, and how long it is still held. */
@@ -69,23 +60,23 @@ public final class Soundscape {
 
     /**
      * @param audible whether to look for speakers at all: not for pictures and films
-     * @param folder  the game's own folder, or null when nothing is to be kept
+     * @param folder   the game's own folder, or null when nothing in it counts
+     * @param settings how loud it is
      */
-    public Soundscape(long seed, boolean audible, Path folder, Consumer<String> log) {
-        this(seed, audible, folder, log, null);
+    public Soundscape(long seed, boolean audible, Path folder, Settings settings, Consumer<String> log) {
+        this(seed, audible, folder, settings, log, null);
     }
 
     /** The same, played into a film; {@code film} null for the speakers. */
-    public Soundscape(long seed, boolean audible, Path folder, Consumer<String> log, SoundFilm film) {
+    public Soundscape(long seed, boolean audible, Path folder, Settings settings, Consumer<String> log, SoundFilm film) {
         this.film = film;
         this.seed = seed;
-        this.folder = folder;
+        this.settings = settings;
         this.log = log;
         library = new Library(folder == null ? null : folder.resolve("sounds"), log);
         out = audible ? SpeakerOut.open(library) : null;
         ambience = out == null ? null : new Ambience(Waterfalls.forSeed(seed));
         if (out != null) {
-            readSettings();
             library.load();
             if (film != null) {
                 ((SpeakerOut) out).film = film;
@@ -145,7 +136,9 @@ public final class Soundscape {
             askedFor -= dt;
             asked = askedFor > 0 ? asked : null;
         }
-        mixer.volume = muted || away ? 0 : volume;
+        mixer.volume = muted() || away ? 0 : volume();
+        mixer.lasting = settings.get(Settings.Level.LASTING);
+        mixer.sudden = settings.get(Settings.Level.SUDDEN);
         mixer.dull = 1 - (1 - (underWater ? 0.9f : 0.35f * closed)) * (1 - deaf);
         mixer.echo = underWater ? 0 : closed;
         out.face(fx, fy, fz, ux, uy, uz);
@@ -316,21 +309,20 @@ public final class Soundscape {
     }
 
     public float volume() {
-        return volume;
+        return settings.get(Settings.Level.VOLUME);
     }
 
     public void setVolume(float v) {
-        volume = Math.clamp(v, 0, 1);
-        writeSettings();
+        settings.set(Settings.Level.VOLUME, v);
+        settings.keep();
     }
 
     public boolean muted() {
-        return muted;
+        return settings.on(Settings.Switch.MUTED);
     }
 
     public void setMuted(boolean on) {
-        muted = on;
-        writeSettings();
+        settings.set(Settings.Switch.MUTED, on);
     }
 
     /** The window is away, or back. Nothing calls {@link #frame} meanwhile, so it is done at once. */
@@ -338,37 +330,6 @@ public final class Soundscape {
         away = on;
         if (on && out != null) {
             mixer.clear(out);
-        }
-    }
-
-    private void readSettings() {
-        if (folder == null || !Files.isRegularFile(folder.resolve(SETTINGS))) {
-            return;
-        }
-        Properties p = new Properties();
-        try (InputStream in = Files.newInputStream(folder.resolve(SETTINGS))) {
-            p.load(in);
-            volume = Math.clamp(Float.parseFloat(p.getProperty("volume", "0.8")), 0, 1);
-            muted = Boolean.parseBoolean(p.getProperty("muted", "false"));
-        } catch (IOException | NumberFormatException e) {
-            log.accept("The volume can't be read: " + e.getMessage());
-        }
-    }
-
-    private void writeSettings() {
-        if (folder == null) {
-            return;
-        }
-        Properties p = new Properties();
-        p.setProperty("volume", String.valueOf(volume));
-        p.setProperty("muted", String.valueOf(muted));
-        try {
-            Files.createDirectories(folder);
-            try (OutputStream to = Files.newOutputStream(folder.resolve(SETTINGS))) {
-                p.store(to, "How loud the game is: /sound volume and /sound mute");
-            }
-        } catch (IOException e) {
-            log.accept("The volume can't be kept: " + e.getMessage());
         }
     }
 

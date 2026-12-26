@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.example.abyss.item.Remains;
 import com.example.abyss.life.Sculpt;
+import com.example.abyss.settings.Keys;
 import com.example.abyss.world.gen.Layer;
 
 import java.util.List;
@@ -240,7 +241,7 @@ final class WakeView {
         }
         text(batch, font, to.name(), width / 2f, height * 0.19f, in, 0xffffff);
         text(batch, font, says(to, left), width / 2f, height * 0.19f - 24, in * 0.85f, 0xffffff);
-        text(batch, font, all.size() > 1 ? "left, right or the mouse: another place     E: wake there" : "E: wake there", width / 2f, height * 0.19f - 56, in * 0.6f, 0xffffff);
+        text(batch, font, Keys.current().hint(all.size() > 1 ? "left, right or the mouse: another place     E: wake there" : "E: wake there"), width / 2f, height * 0.19f - 56, in * 0.6f, 0xffffff);
         font.setColor(Color.WHITE);
         batch.end();
     }

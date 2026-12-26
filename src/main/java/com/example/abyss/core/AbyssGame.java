@@ -42,6 +42,11 @@ import com.example.abyss.render.RenderStats;
 import com.example.abyss.render.SceneTarget;
 import com.example.abyss.render.SkyRenderer;
 import com.example.abyss.render.WorldRenderer;
+import com.example.abyss.settings.Keys;
+import com.example.abyss.settings.Keys.Action;
+import com.example.abyss.settings.Settings;
+import com.example.abyss.settings.Settings.Level;
+import com.example.abyss.settings.Settings.Switch;
 import com.example.abyss.sound.Soundscape;
 import com.example.abyss.world.World;
 import com.example.abyss.light.Lights;
@@ -252,8 +257,9 @@ public final class AbyssGame extends ApplicationAdapter {
     private double hour = Double.NaN;
     /** Which abyss this is. */
     private long seed = SEED;
-    /** Where the game keeps what isn't a world's: how loud it is. */
+    /** Where the game keeps what isn't a world's: sounds of one's own. */
     private java.nio.file.Path home = java.nio.file.Path.of(System.getProperty("user.home"), ".abyss");
+    private Settings settings = new Settings();
     /** For checks: what is pressed at every tick in place of the keys, and how long every frame takes in the game; or null, and 0. */
     private java.util.function.BiConsumer<PlayerInput, Player> driver;
     private float beat;
@@ -262,6 +268,10 @@ public final class AbyssGame extends ApplicationAdapter {
     private boolean hard;
     /** What to do when the player puts this world away; null when there is nowhere to go back to. */
     private Runnable leaves;
+    /** What the shelf says of this world, for its book; null if it isn't on one. */
+    private java.util.function.Supplier<com.example.abyss.play.Shelf.Book> tells;
+    /** Whether everything stands still. */
+    private boolean stands;
 
     /** @param startPose x, y, z, yaw, pitch to start at (flying, no collision), or null for spawn */
     public AbyssGame(float[] startPose) {
@@ -369,6 +379,17 @@ public final class AbyssGame extends ApplicationAdapter {
         return this;
     }
 
+    /** How whoever plays it likes it; else all is as usual. */
+    public AbyssGame likes(Settings settings) {
+        this.settings = settings;
+        Keys.use(settings.keys);
+        return this;
+    }
+
+    private static Keys keys() {
+        return Keys.current();
+    }
+
     /** The game's folder, if it isn't {@code .abyss} in the home folder. */
     public AbyssGame at(java.nio.file.Path home) {
         this.home = home;
@@ -390,9 +411,11 @@ public final class AbyssGame extends ApplicationAdapter {
      * One of the {@link Worlds}: a new one begins with its first minutes.
      *
      * @param hard   for a new one, whether who dies there is gone; an old one knows that itself
+     * @param tells  what its book says of it
      * @param leaves is told when the player puts it away
      */
-    AbyssGame world(long seed, boolean hard, Runnable leaves) {
+    AbyssGame world(long seed, boolean hard, java.util.function.Supplier<com.example.abyss.play.Shelf.Book> tells, Runnable leaves) {
+        this.tells = tells;
         this.seed = seed;
         this.hard = hard;
         this.leaves = leaves;
@@ -499,6 +522,8 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         below = new com.example.abyss.life.Below(seed);
         renderer = new WorldRenderer(world);
+        radiusH = Math.round(settings.get(Level.FAR));
+        radiusV = radiusV(radiusH);
         streamer = new ChunkStreamer(world, jobs, renderer, () -> new ProceduralGenerator(seed), radiusH, radiusV);
         streamer.setEdits(distantEdits);
         renderer.setPowers(powers);
@@ -509,6 +534,12 @@ public final class AbyssGame extends ApplicationAdapter {
         sky = new SkyRenderer();
         ocean = new OceanRenderer();
         renderer.setOcean(ocean, sceneTarget);
+        sceneTarget.setSmooth(settings.on(Switch.SMOOTH));
+        sceneTarget.setBloom(settings.on(Switch.GLOW));
+        renderer.setShadows(settings.on(Switch.SHADOWS));
+        renderer.setPlants(settings.on(Switch.PLANTS));
+        vsync = settings.on(Switch.WAITS);
+        Gdx.graphics.setVSync(vsync);
         renderer.setWaterfalls(Waterfalls.forSeed(seed));
         renderer.setSteam(seed);
         renderer.setRafts(seed);
@@ -531,7 +562,7 @@ public final class AbyssGame extends ApplicationAdapter {
             film = com.example.abyss.sound.SoundFilm.open(clip.folder());
         }
         boolean audible = capture == null && swaps == null && distant == null && (clip == null || film != null);
-        sound = new Soundscape(seed, audible, flythrough != null || clip != null ? null : home, line -> Gdx.app.log("Abyss", line), film);
+        sound = new Soundscape(seed, audible, flythrough != null || clip != null ? null : home, settings, line -> Gdx.app.log("Abyss", line), film);
         if (flythrough != null) {
             sound.silence(); // it is played, so that it is measured, but nobody has to listen
         }
@@ -594,11 +625,31 @@ public final class AbyssGame extends ApplicationAdapter {
         shapes = new ShapeRenderer();
         overlay = new DebugOverlay(batch, font, shapes);
 
+        hands.play.worldBook.kept(settings, new com.example.abyss.play.WorldBook.Keeper() {
+            @Override
+            public com.example.abyss.play.Shelf.Book tells() {
+                return tells != null ? tells.get() : new com.example.abyss.play.Shelf.Book("", "Abyss " + seed, seed, hard, com.example.abyss.item.Party.ALONE, air.age() / WorldSaver.DAY, true, delver(), dead());
+            }
+
+            @Override
+            public void leaves() {
+                if (leaves != null) {
+                    leaves.run();
+                } else {
+                    Gdx.app.exit();
+                }
+            }
+
+            @Override
+            public void sets() {
+                takesUp();
+            }
+        });
         pen = new PlayMode.Pen(hands);
         Commands commands = new Commands();
         console = new Console(commands);
         GameCommands.register(commands, this, console);
-        Gdx.input.setInputProcessor(new InputMultiplexer(pen, console, new InputAdapter() {
+        Gdx.input.setInputProcessor(new InputMultiplexer(new PlayMode.Turner(hands), pen, console, new InputAdapter() {
             @Override
             public boolean scrolled(float amountX, float amountY) {
                 int step = amountY > 0 ? 1 : -1;
@@ -609,7 +660,7 @@ public final class AbyssGame extends ApplicationAdapter {
                 if (amountY == 0) {
                     return true;
                 }
-                boolean other = Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT);
+                boolean other = keys().down(Action.NEXT);
                 if (!other && hands.play.grown.wheel(step)) {
                     return true;
                 }
@@ -688,6 +739,14 @@ public final class AbyssGame extends ApplicationAdapter {
             flythrough.frame();
         }
         float dt = beat > 0 ? beat : Math.min(Gdx.graphics.getDeltaTime(), 0.25f);
+        float real = dt;
+        if (hands.play.worldBook.paused() != stands) {
+            stands = !stands;
+            sound.hush(stands);
+        }
+        if (stands) {
+            dt = 1e-6f; // no time goes by; 0 would be a picture, which has everything in its place at once
+        }
         if (clip != null) {
             dt = ClipRecorder.FRAME; // game time per frame, however long the frame takes
             hands.view.dressed();
@@ -719,7 +778,7 @@ public final class AbyssGame extends ApplicationAdapter {
             capture.placePlayer(player);
             accumulator = 0;
         }
-        accumulator += dt;
+        accumulator += stands ? 0 : dt;
         int ticks = 0;
         while (accumulator >= TICK_SECONDS && ticks < MAX_TICKS_PER_FRAME) {
             Part.BODIES.begins();
@@ -727,7 +786,7 @@ public final class AbyssGame extends ApplicationAdapter {
                 clip.input(input, player, TICK_SECONDS);
             } else if (flythrough != null) {
                 flythrough.input(input, player, TICK_SECONDS);
-            } else if (typing || hands.play.down()) {
+            } else if (typing || hands.play.down() || hands.play.worldBook.asks()) {
                 input.clear();
             } else if (driver != null) {
                 input.clear();
@@ -794,6 +853,7 @@ public final class AbyssGame extends ApplicationAdapter {
                 fade = Math.max(fade, MathUtils.clamp(1.25f - camera.position.dst(eye) / 1.6f, 0, 1));
             }
             hands.show(life.stage(), camera, air.drawTime(), eye, player, accumulator / TICK_SECONDS, dt, thirdPerson && !reads || outside, fade);
+            hands.view.worldBook(life.stage(), camera, accumulator / TICK_SECONDS, real);
         }
         target = capture != null ? null : BlockRaycast.cast(world, eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, REACH);
         powers.hold(eye.x, eye.y, eye.z, camera.direction.x, camera.direction.y, camera.direction.z);
@@ -801,7 +861,7 @@ public final class AbyssGame extends ApplicationAdapter {
         if (scripted != null && !powers.use(scripted, eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, player.y)) {
             Gdx.app.log("Clip", scripted + " found nothing");
         }
-        if (!typing) {
+        if (!typing && !hands.play.worldBook.isOpen()) {
             handleBlockInteraction(dt);
         }
         Part.SOUND.begins();
@@ -1242,7 +1302,7 @@ public final class AbyssGame extends ApplicationAdapter {
             }
             player.setTurnsWithMoves(thirdPerson && !reads || outside);
         }
-        if (hands.play.reading.open() != reads) {
+        if (hands.play.reads() != reads) {
             // A book is read through one's own eyes, wherever the camera was.
             reads = !reads;
             if (thirdPerson) {
@@ -1304,6 +1364,7 @@ public final class AbyssGame extends ApplicationAdapter {
             camera.yawDegrees += sways * (3.4f * MathUtils.sin(t * 0.9f) + 1.6f * MathUtils.sin(t * 1.7f + 1));
             camera.pitchDegrees += sways * (2.2f * MathUtils.sin(t * 1.23f + 2) + MathUtils.sin(t * 2.1f));
         }
+        camera.fovYDegrees *= settings.get(Level.WIDE) / Level.WIDE.usual;
         camera.far = Math.max(reachBlocks(), radiusH * Chunk.SIZE) * 1.3f;
         camera.update();
         if (behind) {
@@ -1326,6 +1387,13 @@ public final class AbyssGame extends ApplicationAdapter {
 
     private void handleFrameInput() {
         boolean captured = Gdx.input.isCursorCatched();
+        if (hands.play.worldBook.takes()) {
+            if (hands.play.worldBook.isOpen()) {
+                hands.turns();
+            }
+            pointer();
+            return;
+        }
         boolean open = hands.play.isOpen();
         if (open) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
@@ -1336,15 +1404,16 @@ public final class AbyssGame extends ApplicationAdapter {
             hands.play.spend();
         } else if (captured && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) && hands.play.unbuild()) {
             return; // it was meant for that
-        } else if (captured && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            Gdx.input.setCursorCatched(false);
-        } else if (leaves != null && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            leaves.run();
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            if (hands.play.opening.dark() < 1) { // before that there is nothing to be seen
+                hands.play.worldBook.opens();
+            }
+            pointer();
             return;
         } else if (captured && unmoved > 0) {
             unmoved--;
         } else if (captured) {
-            float turns = MOUSE_SENSITIVITY * (behind ? 1 - SLOWED * rig.aimed() : 1);
+            float turns = MOUSE_SENSITIVITY * settings.get(Level.MOUSE) * (behind ? 1 - SLOWED * rig.aimed() : 1);
             player.yaw += Gdx.input.getDeltaX() * turns;
             player.pitch = MathUtils.clamp(player.pitch - Gdx.input.getDeltaY() * turns, -89.5f, 89.5f);
         }
@@ -1352,59 +1421,59 @@ public final class AbyssGame extends ApplicationAdapter {
             hands.keys(eye, aim);
         }
         pointer();
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F3)) {
+        if (keys().spare(Input.Keys.F3)) {
             showDebug = !showDebug;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F4)) {
+        if (keys().spare(Input.Keys.F4)) {
             sceneTarget.setSmooth(!sceneTarget.isSmooth());
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
+        if (keys().pressed(Action.BEHIND)) {
             setThirdPerson(!thirdPerson);
         }
-        if ((Gdx.input.isCursorCatched() || pointing) && Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
-                && spaceTap.press(System.nanoTime() * 1e-9)) {
+        if ((Gdx.input.isCursorCatched() || pointing)
+                && (keys().rollsTwice() ? keys().pressed(Action.JUMP) && spaceTap.press(System.nanoTime() * 1e-9) : keys().pressed(Action.ROLL))) {
             rolls = true;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {
+        if (keys().spare(Input.Keys.N)) {
             player.noclip = !player.noclip;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.L)) {
+        if (keys().spare(Input.Keys.L)) {
             lodStreamer.setEnabled(!lodStreamer.isEnabled());
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
+        if (keys().spare(Input.Keys.C)) {
             renderer.setCaveCulling(!renderer.isCaveCulling());
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.K)) {
+        if (keys().spare(Input.Keys.K)) {
             renderer.setShadows(!renderer.isShadows());
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
+        if (keys().spare(Input.Keys.B)) {
             sceneTarget.setBloom(!sceneTarget.isBloom());
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
+        if (keys().spare(Input.Keys.P)) {
             renderer.setPlants(!renderer.isPlants());
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+        if (keys().spare(Input.Keys.M)) {
             placeModel();
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.V)) {
+        if (keys().spare(Input.Keys.V)) {
             vsync = !vsync;
             Gdx.graphics.setVSync(vsync);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT_BRACKET)) {
+        if (keys().spare(Input.Keys.RIGHT_BRACKET)) {
             changeRenderDistance(1);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT_BRACKET)) {
+        if (keys().spare(Input.Keys.LEFT_BRACKET)) {
             changeRenderDistance(-1);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.PAGE_DOWN)) {
+        if (keys().spare(Input.Keys.PAGE_DOWN)) {
             player.teleport(player.x, player.y - 256, player.z);
             player.flying = true;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.PAGE_UP)) {
+        if (keys().spare(Input.Keys.PAGE_UP)) {
             player.teleport(player.x, player.y + 256, player.z);
             player.flying = true;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.HOME)) {
+        if (keys().spare(Input.Keys.HOME)) {
             toSpawn();
         }
         for (int i = 0; i < hotbar.length; i++) {
@@ -1425,8 +1494,24 @@ public final class AbyssGame extends ApplicationAdapter {
                 Gdx.input.setCursorPosition(Gdx.graphics.getWidth() / 2, Gdx.graphics.getHeight() / 2);
             }
         }
-        if (open && !choosing) {
+        if (open && !choosing && !hands.play.worldBook.isOpen()) {
             hands.point();
+        }
+    }
+
+    /** The settings were changed while the world is open: what shows at once does. */
+    private void takesUp() {
+        sceneTarget.setSmooth(settings.on(Switch.SMOOTH));
+        sceneTarget.setBloom(settings.on(Switch.GLOW));
+        renderer.setShadows(settings.on(Switch.SHADOWS));
+        renderer.setPlants(settings.on(Switch.PLANTS));
+        if (vsync != settings.on(Switch.WAITS)) {
+            vsync = !vsync;
+            Gdx.graphics.setVSync(vsync);
+        }
+        int far = Math.round(settings.get(Level.FAR));
+        if (far != radiusH) {
+            setRenderDistance(far);
         }
     }
 
@@ -1554,8 +1639,12 @@ public final class AbyssGame extends ApplicationAdapter {
 
     void setRenderDistance(int chunks) {
         radiusH = MathUtils.clamp(chunks, WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
-        radiusV = MathUtils.clamp(Math.round(radiusH * 0.6f), WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
+        radiusV = radiusV(radiusH);
         streamer.setRenderRadius(radiusH, radiusV);
+    }
+
+    private static int radiusV(int radiusH) {
+        return MathUtils.clamp(Math.round(radiusH * 0.6f), WorldConstants.MIN_RENDER_RADIUS, WorldConstants.MAX_RENDER_RADIUS);
     }
 
     private void readMovementInput() {
@@ -1563,21 +1652,21 @@ public final class AbyssGame extends ApplicationAdapter {
         if (!Gdx.input.isCursorCatched() && !pointing) {
             return;
         }
-        if (Gdx.input.isKeyPressed(Input.Keys.W)) {
+        if (keys().down(Action.AHEAD)) {
             input.forward += 1;
         }
-        if (Gdx.input.isKeyPressed(Input.Keys.S)) {
+        if (keys().down(Action.BACK)) {
             input.forward -= 1;
         }
-        if (Gdx.input.isKeyPressed(Input.Keys.D)) {
+        if (keys().down(Action.RIGHT)) {
             input.strafe += 1;
         }
-        if (Gdx.input.isKeyPressed(Input.Keys.A)) {
+        if (keys().down(Action.LEFT)) {
             input.strafe -= 1;
         }
-        input.jump = Gdx.input.isKeyPressed(Input.Keys.SPACE);
-        input.descend = Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT);
-        input.sprint = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT);
+        input.jump = keys().down(Action.JUMP);
+        input.descend = keys().down(Action.DOWN);
+        input.sprint = keys().down(Action.RUN);
     }
 
     /**
@@ -1661,7 +1750,7 @@ public final class AbyssGame extends ApplicationAdapter {
             hands.mouse();
             return;
         }
-        if (captured && power != null && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+        if (captured && power != null && keys().pressed(Action.STRIKE)) {
             usePower();
             return;
         }
@@ -1672,14 +1761,14 @@ public final class AbyssGame extends ApplicationAdapter {
         if (!captured || target == null) {
             return;
         }
-        if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+        if (keys().pressed(Action.STRIKE)) {
             if (world.setBlock(target.x(), target.y(), target.z(), VoxelType.AIR)) {
                 sound.dug(target.blockId(), target.x(), target.y(), target.z());
                 blockEdited(target.x(), target.y(), target.z());
                 player.faceAim(Play.FACES);
                 hands.play.broke(target.x(), target.y(), target.z());
             }
-        } else if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
+        } else if (keys().pressed(Action.USE)) {
             int px = target.x() + target.normalX();
             int py = target.y() + target.normalY();
             int pz = target.z() + target.normalZ();
@@ -1779,9 +1868,6 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         if (!Gdx.input.isCursorCatched() && !hands.play.isOpen() && capture == null && clip == null) {
             font.draw(batch, "Click to play", width / 2f - 40, height / 2f + 40);
-            if (leaves != null) {
-                font.draw(batch, "Esc: put this world back on the shelf", width / 2f - 118, height / 2f + 14);
-            }
         }
         if (!player.waitingForChunks) {
             waitingSince = System.nanoTime();
@@ -1791,6 +1877,14 @@ public final class AbyssGame extends ApplicationAdapter {
         batch.end();
         hands.hud(shapes, batch, font, screenMatrix, camera, width, height);
         console.draw(batch, shapes, font, showDebug ? DebugOverlay.graphLeft(width) - 10 : width);
+        if (stands) {
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapes.setProjectionMatrix(screenMatrix);
+            shapes.begin(ShapeRenderer.ShapeType.Filled);
+            hands.view.still(shapes, width, height);
+            shapes.end();
+        }
     }
 
     private List<String> debugLines() {
@@ -1867,7 +1961,7 @@ public final class AbyssGame extends ApplicationAdapter {
         }
         lines.add("WASD move  Space jump/up  Ctrl crouch/down  Shift sprint  Space x2 roll  F shove  Hold right guard  Hold G throw  Wheel camera distance  Alt+wheel fly speed  F5 third person  N noclip  PgUp/PgDn +-256  Home spawn");
         lines.add("E take  Tab bag  Alt+wheel in hand  LMB strike  RMB use  G drop  T cover light  Z sleep  X look closely  R gifts  H hands or blocks (then LMB mine, RMB place)");
-        lines.add("L distant terrain  C cave culling  K shadows  B bloom  F4 smooth edges  P plants  M model  V vsync  F11 full screen  F3 overlay  Enter or / console  Esc release mouse");
+        lines.add("L distant terrain  C cave culling  K shadows  B bloom  F4 smooth edges  P plants  M model  V vsync  F11 full screen  F3 overlay  Enter or / console  Esc this world's book");
         return lines;
     }
 
@@ -1879,7 +1973,7 @@ public final class AbyssGame extends ApplicationAdapter {
 
     @Override
     public void resume() {
-        sound.hush(false);
+        sound.hush(stands);
     }
 
     @Override

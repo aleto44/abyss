@@ -7,12 +7,14 @@ import com.example.abyss.play.ShelfView.Spine;
 import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
+import com.example.abyss.settings.Keys.Action;
+import com.example.abyss.settings.Settings;
 
 import java.util.List;
 
 /**
- * What the game begins with: a shelf of books, one for every world, and an empty one for the next. One takes a book down and opens it, and then goes on
- * in it, gives it another name, puts it back or tears it up. It only says what was chosen; what comes of it is the {@link Keeper}'s business.
+ * What the game begins with: a shelf of books, one for every world, and one for a new world. One takes a book down and opens it, and then goes on
+ * in it, gives it another name, puts it back or tears it up. Beside them stands the book of {@link Settings}. It only says what was chosen; what comes of it is the {@link Keeper}'s business.
  * Main thread only.
  */
 public final class Shelf {
@@ -44,6 +46,9 @@ public final class Shelf {
 
         void tears(Book b);
 
+        /** Something was set otherwise in the settings book. */
+        void sets();
+
         /** Nobody wants any of them. */
         void leaves();
     }
@@ -53,6 +58,8 @@ public final class Shelf {
     private static final float DARKENS = 0.45f;
 
     private final Keeper keeper;
+    private final Settings settings;
+    private final SettingsPages pages;
     private final ShelfView view = new ShelfView();
     private Spine taken;
     private String name = "";
@@ -65,13 +72,22 @@ public final class Shelf {
     private float x;
     private float y;
     private boolean pressed;
+    private boolean held;
+    /** Whether the button that was just pressed has done its work. */
+    private boolean spent;
     /** Whether it is getting dark, for what was chosen. */
     private Runnable goes;
     /** For how long they have been waiting for what they are going into; below 0 if they aren't. */
     private float waits = -1;
 
-    public Shelf(List<Book> books, Keeper keeper) {
+    public Shelf(List<Book> books, Settings settings, Keeper keeper) {
         this.keeper = keeper;
+        this.settings = settings;
+        pages = new SettingsPages(settings, () -> {
+            if (keeper != null) {
+                keeper.sets();
+            }
+        });
         view.stand(books);
     }
 
@@ -80,8 +96,9 @@ public final class Shelf {
         view.stand(books);
     }
 
-    /** Where the pointer is, from -1 to 1 to the right and up, and whether it has just been pressed. */
-    public void mouse(float x, float y, boolean press) {
+    /** Where the pointer is, from -1 to 1 to the right and up, whether it has just been pressed, and whether it still is. */
+    public void mouse(float x, float y, boolean press, boolean held) {
+        this.held = held;
         this.x = x;
         this.y = y;
         pressed |= press;
@@ -111,18 +128,20 @@ public final class Shelf {
             pointed = view.pointed(camera, x, y);
         }
         on = taken == null || goes != null || waits >= 0 ? null : view.under(camera, taken, x, y);
-        if (pressed && goes == null && waits < 0) {
+        pages.draws(view.open, held);
+        if (pressed && !spent && goes == null && waits < 0) {
             press(pointed);
         }
         pressed = false;
+        spent = false;
         view.light(air);
-        view.show(stage, sheets, camera, pointed, taken, taken == null ? null : page(camera), pen != null, dt);
+        view.show(stage, sheets, camera, pointed, taken, taken == null ? null : page(camera), pen != null, taken != null && taken.settings ? settings : null, dt);
     }
 
     private ShelfPainter.Page page(Camera camera) {
         double scale = Math.max(0.3, camera.viewportHeight * 0.86 / ShelfPainter.HIGH * 1.1);
         String at = "page".equals(on) ? null : on;
-        return new ShelfPainter.Page(scale, taken.book, name, seed, hard, party, pen, at, torn, waits < 0 && goes == null ? -1 : (int) (Math.max(0, waits) / 0.6f) % 4);
+        return new ShelfPainter.Page(scale, taken.settings ? pages.leaf() : null, taken.book, name, seed, hard, party, pen, at, torn, waits < 0 && goes == null ? -1 : (int) (Math.max(0, waits) / 0.6f) % 4, null);
     }
 
     private void press(Spine pointed) {
@@ -136,6 +155,14 @@ public final class Shelf {
             return;
         }
         stops();
+        if (taken.settings && on != null) {
+            if (on.equals("back")) {
+                back();
+            } else {
+                pages.click(on, view.open);
+            }
+            return;
+        }
         switch (on == null ? "" : on) {
             case "" -> back(); // past the book: it goes back to its place
             case "name", "seed" -> pen = on;
@@ -166,6 +193,10 @@ public final class Shelf {
         seed = "";
         hard = false;
         party = Party.ALONE;
+        pages.opens(0);
+        if (s.settings) {
+            return;
+        }
         if (s.book == null) {
             pen = "name";
         }
@@ -176,6 +207,7 @@ public final class Shelf {
 
     private void back() {
         stops();
+        pages.quits();
         taken = null;
         torn = false;
     }
@@ -196,6 +228,18 @@ public final class Shelf {
     private void go() {
         stops();
         waits = 0;
+    }
+
+    /** A button of the mouse was pressed: in the settings it can be meant as a key. */
+    public void button(int button) {
+        spent |= pages.button(button, on);
+    }
+
+    /** The wheel was turned: in the settings book it turns the leaf. */
+    public void wheel(int step) {
+        if (taken != null && taken.settings && taken.up >= 0.98f) {
+            pages.wheel(step);
+        }
     }
 
     /** Something was typed. */
@@ -222,6 +266,12 @@ public final class Shelf {
         if (taken == null) {
             if (key == Input.Keys.ESCAPE) {
                 keeper.leaves();
+            }
+            return;
+        }
+        if (taken.settings) {
+            if (!pages.key(key) && key == Input.Keys.ESCAPE) {
+                back();
             }
             return;
         }
@@ -257,10 +307,17 @@ public final class Shelf {
         }
     }
 
-    /** For pictures: takes a book down at once, by its place on the shelf; past the last one it is the empty one. */
+    /** For pictures: takes a book down at once, by its place on the shelf; after the last one comes the new one, and then the settings, whose keys are shown if it is {@code torn}. */
     public void show(int nr, String on, boolean torn, String name, String seed, boolean hard, Party party) {
         take(nr < view.spines.size() ? view.spines.get(nr) : view.empty());
-        this.torn = torn;
+        if (taken.settings) {
+            pages.opens(torn ? 1 : 0);
+            if (torn) {
+                pages.asks(Action.SHOVE);
+            }
+            return;
+        }
+        this.torn = torn && taken.book != null;
         if (taken.book == null) {
             this.name = name;
             this.seed = seed;

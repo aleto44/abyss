@@ -15,16 +15,21 @@ the earlier ones about weight. Drawn, with a bag to try, under "The bag" in [`mo
 
 ## The shelf of worlds
 
-What the game opens with, since 2026-12-24: a shelf in lamplight with a book for every world, its name on the spine, and an empty one with a quill on it for the next. A delver's helmet and a lantern stand beside
-them. There is no menu.
+What the game opens with, since 2026-12-24: a shelf in lamplight. On the left stands *New World*, with ink and a quill beside it; on the right the worlds lie piled up, a book each with its name on the spine, the latest on top and the settings at the very bottom. When a pile gets too high the next begins to its right. A book taken from under others lets them down. A delver's helmet and a lantern stand beside
+them. The settings are a book too.
 
 - **Take a book down** (click it) and it opens in your hands. It says what the world is called, how old it is, who is down there now, how many before them are dead, what death takes there, how many it was made for and which abyss it is. On the right: *Go down*, *put it back*, or *tear it up*.
 - **Another name:** click the name and write.
 - **Tearing it up** asks once and says what goes: all of it, for good.
-- **The empty one** asks what the world is called and which abyss it is. A number is that seed, a word stands for one, and nothing at all leaves it to chance. It asks how many of you will go down: *just me*, *a few* (two to four) or *a bunch* (five to eight), which says how much there is to find
+- **New World** asks what the world is called and which abyss it is. A number is that seed, a word stands for one, and nothing at all leaves it to chance. It asks how many of you will go down: *just me*, *a few* (two to four) or *a bunch* (five to eight), which says how much there is to find
   ([`artifacts.md`](artifacts.md#built)) and can't be changed later. Then it asks what death takes ([`modes_and_death.md`](modes_and_death.md#the-modes)); the first answer to both is already ringed.
   Nothing has to be written: *Go down* works at once.
-- **Leaving a world:** Esc lets go of the mouse, and Esc again puts the world back on the shelf, saved.
+- **The settings** are a plain book in canvas with iron bands, at the bottom of the first pile. Two tabs stand out over its right page. *Graphics* is what you hear (three volumes, silence), how fast the mouse turns you, and what you see (how far there is full detail, field of view, full screen, vsync, smooth edges, shadows, glow, plants).
+  *Key Bindings* (or the wheel, or the arrows) is what every key does: click one and press another key or a button of the mouse. If that was for something else, the two change places, and it says so. *Restore Defaults* brings the usual keys back.
+  **Rolling** says *Space twice*: the key one jumps with, pressed twice, whichever that is. Give it a key of its own and one press of that rolls, and jumping twice no longer does; press the jumping key for it and it is twice again.
+- **In a world, Esc opens that world's own book**, bound as it is on the shelf, held in both hands. It isn't the journal. Its tabs are *The story* on the left, and on the right, always, *Graphics* and *Key Bindings*: the same pages as in the settings on the shelf.
+  *Put the story back on the shelf* leaves, saved. *Keep playing*, Esc or a click past the book closes it. The world goes on while it is open, and one can walk with it.
+  **Pause the world** has everything stand still, silently. All of the screen goes a little grey but for *Unpause*, and nothing else can be clicked or pressed, Esc neither, until that is. It is for playing alone; when others can be in the same world, it has to go.
 - **The world from before** there was a shelf stands first, as "The first way down".
 
 ## The bag: decided

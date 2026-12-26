@@ -5,6 +5,7 @@ import com.example.abyss.item.Creature;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.life.Sketch;
+import com.example.abyss.settings.Keys;
 import com.example.abyss.world.gen.island.Buildings;
 
 import java.awt.BasicStroke;
@@ -271,7 +272,7 @@ final class Notices {
             // Somebody else added it later.
             g.setFont(hand((n.hand + 1) % 2, 10.5));
             g.setColor(new Color(PENCIL));
-            g.drawString(n.key, (float) x + 2, (float) (n.high / 2 - 9));
+            g.drawString(Keys.current().hint(n.key), (float) x + 2, (float) (n.high / 2 - 9));
         }
     }
 

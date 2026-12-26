@@ -37,6 +37,7 @@ import com.example.abyss.life.Person;
 import com.example.abyss.life.Senses;
 import com.example.abyss.life.Things;
 import com.example.abyss.mob.Pit;
+import com.example.abyss.settings.Keys;
 import com.example.abyss.world.World;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.edit.Habit;
@@ -109,6 +110,8 @@ public final class Play {
     public final Party party;
     public final Journal book = new Journal(ME);
     public final Reading reading = new Reading(book);
+    /** The book of this world: for leaving it, having it stand still, and the settings. */
+    public final WorldBook worldBook = new WorldBook();
     public final Journal master = new Journal("");
     /** What they see happen, and so what goes into the book. */
     final Witness witness = new Witness(this);
@@ -1533,7 +1536,7 @@ public final class Play {
             return;
         }
         if (!c.fits()) {
-            say(held.kind().wide == held.kind().high ? "It doesn't fit there." : "It doesn't fit there. R turns it.");
+            say(held.kind().wide == held.kind().high ? "It doesn't fit there." : Keys.current().hint("It doesn't fit there. R turns it."));
             return;
         }
         if (c.joins()) {
@@ -2004,7 +2007,12 @@ public final class Play {
     }
 
     public boolean isOpen() {
-        return spread != null || reading.open;
+        return spread != null || reads();
+    }
+
+    /** Whether they have a book before their eyes: what they know, or the one of this world. */
+    public boolean reads() {
+        return reading.open || worldBook.open;
     }
 
     /** Takes out the knowledge book, or puts it away. */

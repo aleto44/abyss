@@ -14,6 +14,7 @@ import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
 import com.example.abyss.render.Tableau;
+import com.example.abyss.settings.Settings;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,6 +69,9 @@ public final class ShelfPictures extends ApplicationAdapter {
             case 8 -> take("tear", some(), 0, -0.9f, 0, true);
             case 9 -> take("new", some(), 0, -0.9f, 5, false);
             case 10 -> take("new-hard", some(), 0, -0.9f, 5, true);
+            case 11 -> take("settings", some(), 0, -0.9f, 6, false);
+            case 12 -> take("settings-keys", some(), 0, -0.9f, 6, true);
+            case 13 -> take("settings-pointed", some(), -0.72f, 0.1f, -1, false);
             default -> Gdx.app.exit();
         }
     }
@@ -76,7 +80,7 @@ public final class ShelfPictures extends ApplicationAdapter {
         if (only != null && !List.of(only.split(",")).contains(name)) {
             return;
         }
-        Shelf shelf = new Shelf(books, null);
+        Shelf shelf = new Shelf(books, new Settings(), null);
         Camera camera = new Camera();
         Stage stage = new Stage();
         Sheets sheets = new Sheets();
@@ -86,9 +90,9 @@ public final class ShelfPictures extends ApplicationAdapter {
         int w = camera.viewportWidth = Gdx.graphics.getBackBufferWidth();
         int h = camera.viewportHeight = Gdx.graphics.getBackBufferHeight();
         if (open >= 0) {
-            shelf.show(open, null, other && open < books.size(), other ? "Nobody's way" : "", other ? "wet boots" : "", other, other ? Party.FEW : Party.ALONE);
+            shelf.show(open, null, other, other ? "Nobody's way" : "", other ? "wet boots" : "", other, other ? Party.FEW : Party.ALONE);
         }
-        shelf.mouse(x, y, false);
+        shelf.mouse(x, y, false, false);
         for (int i = 0; i < 12; i++) { // until all that is made on other threads is there
             stage.clear();
             sheets.clear();

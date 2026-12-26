@@ -45,7 +45,7 @@ Since 2026-12-24, for every weapon, for players, the town's people and creatures
 | Hold right click | Hold the weapon up before you. Standing still with a spear, that is bracing it. The point goes down and out ahead, the other end to the hip. A short right click does what it always did |
 | F | Shove |
 | G, held and let go | Throw what is in the hand, with all one has. A short G lays it down as ever. With empty hands, a stone from the ground |
-| Space twice | Roll |
+| Space twice, or a key of its own ([settings](inventory_and_ui.md#the-shelf-of-worlds)) | Roll |
 
 - **A blow or work?** If what you hold works on the block you look at and nobody stands before it, a click is work. Otherwise it is a blow. Digging is as it was.
 - **Knives and fists are too short** to hold a blow off with.

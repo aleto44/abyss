@@ -13,6 +13,7 @@ import com.example.abyss.render.Atmosphere;
 import com.example.abyss.render.Camera;
 import com.example.abyss.render.Sheets;
 import com.example.abyss.render.Tableau;
+import com.example.abyss.settings.Settings;
 import com.example.abyss.world.gen.Kept;
 import com.example.abyss.world.gen.PerSeed;
 import com.example.abyss.world.gen.island.Town;
@@ -40,6 +41,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
     private final float[] pose;
     private final Party party;
     private final double hour;
+    private final Settings settings;
     private final Window window;
     private Worlds worlds;
     private Shelf shelf;
@@ -71,12 +73,18 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
      * @param hour  the hour it always is, or NaN: time goes by
      */
     public Start(Path home, String first, Party party, float[] pose, double hour) {
+        this(home, new Settings(home), first, party, pose, hour);
+    }
+
+    /** The same, with settings that have been read already. */
+    public Start(Path home, Settings settings, String first, Party party, float[] pose, double hour) {
         this.home = home;
         this.first = first;
         this.party = party;
         this.pose = pose;
         this.hour = hour;
-        window = new Window(home);
+        this.settings = settings;
+        window = new Window(settings);
     }
 
     @Override
@@ -99,9 +107,10 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
 
     private void shows() {
         tableau = new Tableau(air);
+        sets();
         camera.reversedZ = tableau.isReversedZ();
         List<Book> books = books();
-        shelf = new Shelf(books, this);
+        shelf = new Shelf(books, settings, this);
         if (books.size() < 2) {
             near(books.isEmpty() ? null : books.getFirst()); // it can hardly be another
         }
@@ -120,6 +129,18 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
             @Override
             public boolean keyDown(int key) {
                 return key != com.badlogic.gdx.Input.Keys.BACKSPACE && key(key);
+            }
+
+            @Override
+            public boolean touchDown(int x, int y, int pointer, int button) {
+                shelf.button(button);
+                return true;
+            }
+
+            @Override
+            public boolean scrolled(float x, float y) {
+                shelf.wheel(y > 0 ? 1 : -1);
+                return true;
             }
 
             private boolean key(int key) {
@@ -208,6 +229,13 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
         shelf.stand(books());
     }
 
+    /** What the shelf itself shows of the settings; a world looks at them when it is opened. */
+    @Override
+    public void sets() {
+        Gdx.graphics.setVSync(settings.on(Settings.Switch.WAITS));
+        tableau.smooth(settings.on(Settings.Switch.SMOOTH), settings.on(Settings.Switch.GLOW));
+    }
+
     @Override
     public void leaves() {
         Gdx.app.exit();
@@ -223,13 +251,18 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
         Ahead a = ahead.remove(w.seed());
         ahead.clear();
         PerSeed.keepOnly(w.seed());
-        game = new AbyssGame(pose).at(home).atHour(hour).savedAt(worlds.save(w)).world(w.seed(), w.hard(), () -> leaving = true).expects(w.party).lived(a == null ? null : a.life);
+        game = new AbyssGame(pose).at(home).likes(settings).atHour(hour).savedAt(worlds.save(w)).world(w.seed(), w.hard(), this::tells, () -> leaving = true).expects(w.party).lived(a == null ? null : a.life);
         game.create();
         game.resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         if (game.seed() != w.seed) {
             w.seed = game.seed(); // the save knows better
         }
         Gdx.input.setCursorCatched(true);
+    }
+
+    /** What the book of the world that is open says of it now. */
+    private Book tells() {
+        return new Book(in.id, in.name(), game.seed(), in.hard(), in.party, game.age() / WorldSaver.DAY, true, game.delver(), game.dead());
     }
 
     /** Leaves the world: it is saved, and all that was made for it is let go. */
@@ -291,6 +324,9 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
 
     private void frame() {
         boolean changed = window.frame();
+        if (changed && game == null) {
+            sets(); // whether frames wait for the screen has been set anew
+        }
         if (game != null) {
             if (changed) {
                 game.windowChanged();
@@ -308,7 +344,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
         camera.viewportWidth = Gdx.graphics.getBackBufferWidth();
         camera.viewportHeight = Gdx.graphics.getBackBufferHeight();
         shelf.mouse(2f * Gdx.input.getX() / Math.max(1, Gdx.graphics.getWidth()) - 1, 1 - 2f * Gdx.input.getY() / Math.max(1, Gdx.graphics.getHeight()),
-                Gdx.input.justTouched());
+                Gdx.input.justTouched(), Gdx.input.isTouched());
         stage.clear();
         sheets.clear();
         shelf.show(stage, sheets, camera, air, dt);
@@ -317,7 +353,7 @@ public final class Start extends ApplicationAdapter implements Shelf.Keeper {
         }
     }
 
-    /** For checks: puts the world away, as Esc does; goes into one again by its place on the shelf; and what can be told of the one that is open. */
+    /** For checks: puts the world away, as its book does; goes into one again by its place on the shelf; and what can be told of the one that is open. */
     public void back() {
         leave();
         shows();
