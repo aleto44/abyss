@@ -212,6 +212,11 @@ public final class Player extends Body {
     private boolean leapt;
     /** The wind at the body, x, y, z. */
     private final float[] wind = new float[3];
+    /** What the rock about them leaves of a wind from below, looked for once a tick. */
+    private final Lee lee = new Lee();
+    /** How hard the breath rushes round an edge, of how hard it blows in the middle of the Throat; and how much faster than they fall it takes anybody up there, at most. */
+    private static final float RUSH = 1.3f;
+    private static final float LIFTS_BY = 9;
     /** How much of the body is in water: 0 to 1. */
     public float submerged;
     /** Whether they swim up, of their own will. */
@@ -266,6 +271,7 @@ public final class Player extends Body {
         soared = gifts.way == Gifts.Way.GLIDE;
         spread = MathUtils.clamp(spread + (soared ? SPREADS : -FOLDS) * dt, 0, 1);
         gifts.way = Gifts.Way.FOOT;
+        shelter(world, collides && !flying);
         boolean fast = gifts.anchored && !flying && !noclip && !gifts.streaming && !gifts.stone;
         anchor.begins(this, fast);
         if (gifts.streaming) {
@@ -467,20 +473,21 @@ public final class Player extends Body {
      */
     private void drops(float dt) {
         breeze();
-        if (Math.abs(wind[1]) < FELT || gifts.anchored || gifts.umbrella) {
+        float falls = falls();
+        float up = wind[1] < 0 ? wind[1] : Math.max(wind[1], rush(falls));
+        if (Math.abs(up) < FELT || gifts.anchored || gifts.umbrella) {
             sinks(dt);
             return;
         }
-        float falls = falls();
         // A little wind only takes something off a fall, and in still air they fall as ever.
-        float k = MathUtils.clamp((Math.abs(wind[1]) - FELT) / Math.max(4, 0.35f * falls - FELT), 0, 1);
-        float to = blown(vy, wind[1], falls, dt);
+        float k = MathUtils.clamp((Math.abs(up) - FELT) / Math.max(4, 0.35f * falls - FELT), 0, 1);
+        float to = blown(vy, up, falls, dt);
         to = MathUtils.clamp(to, vy - SNATCH * dt, vy + SNATCH * dt);
         sinks(dt);
         vy += (to - vy) * k;
         if (k >= 1) {
             sinceBlown = 0;
-            if (vy > 0 && wind[1] > falls) {
+            if (vy > 0 && up > falls) {
                 onGround = false;
                 gifts.way = gifts.sacs > 0 ? Gifts.Way.FLOAT : gifts.way;
             }
@@ -1259,6 +1266,30 @@ public final class Player extends Body {
         wind[0] = wind[1] = wind[2] = 0;
         if (air != null) {
             air.wind((float) x, (float) (y + HEIGHT * 0.5), (float) z, wind);
+            if (wind[1] > 0) {
+                wind[1] *= ironed() ? 0 : lee.open;
+            }
         }
+    }
+
+    /** In iron, on their feet: no wind from below takes them off the ground. */
+    private boolean ironed() {
+        return onGround && gifts.heavy > 0;
+    }
+
+    /** Looks what rock keeps the wind off them, if it blows up at them at all. */
+    private void shelter(World world, boolean feels) {
+        lee.none();
+        if (feels && air != null) {
+            air.wind((float) x, (float) (y + HEIGHT * 0.5), (float) z, wind);
+            if (wind[1] > FELT) {
+                lee.look(world, this);
+            }
+        }
+    }
+
+    /** How hard the breath comes up round the edge they stand at: enough to lift whoever wears no iron, and no more than that. */
+    private float rush(float falls) {
+        return lee.lip <= 0 || gifts.heavy > 0 || gifts.braced ? 0 : Math.min(falls + LIFTS_BY, RUSH * lee.lip * air.wind.throat((float) y, air.time()));
     }
 }
