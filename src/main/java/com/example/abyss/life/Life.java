@@ -105,8 +105,10 @@ public final class Life {
             }
             movers.addAll(all);
             Doors doors = new Doors(cast.map);
-            doors.all().getFirst().now(0, at);
-            at.model.mesh();
+            for (Doors.Door d : doors.all()) {
+                d.now(0, at);
+                at.model.mesh();
+            }
             movers.addAll(doors.all());
             List<Person> people = List.copyOf(cast.people);
             made = new Made(people, wild, List.copyOf(cast.lost), new Piles(people, cast.acts, all), cast.map, cast.up, cast.rounds, doors);

@@ -142,6 +142,7 @@ public enum Kind {
     QUILL(TOOL, 1, 1, 10, "Quill", "A goose's."),
     BOOK(TOOL, 2, 3, "Great book", "Page after page of the way down."),
     LETTER(TOOL, 1, 1, 10, "Letter", "Folded, in someone's own hand."),
+    KEY(TOOL, 1, 1, "Servant's key", "Iron, and worn smooth. It is for the door behind the leader's seat."),
 
     // ------------------------------------------------------------------ what is left of what lives below
 

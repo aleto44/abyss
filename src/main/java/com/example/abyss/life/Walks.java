@@ -105,6 +105,8 @@ class Walks {
         private final World world;
         /** The doors that players built: a shut one is no wall to who can open it. */
         Gates gates;
+        /** The town's doors: one that is locked is a wall while it is shut. */
+        Doors doors;
 
         Now(World world) {
             super(0);
@@ -113,6 +115,9 @@ class Walks {
 
         @Override
         int cube(int qx, int qy, int qz) {
+            if (doors != null && doors.bars(qx, qy, qz)) {
+                return VoxelType.STONE.ordinal();
+            }
             int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
             return id == World.UNLOADED ? VoxelType.STONE.ordinal() : gates != null && VoxelType.isSolid(id) && gates.gives(qx, qy, qz, true) ? VoxelType.AIR.ordinal() : id;
         }
@@ -120,7 +125,7 @@ class Walks {
         @Override
         int block(int x, int y, int z) {
             int id = world.getBlock(x, y, z);
-            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : id;
+            return id == World.UNLOADED ? VoxelType.STONE.ordinal() : doors != null && doors.barsBlock(x, y, z) ? VoxelType.FINE.ordinal() : id;
         }
     }
 

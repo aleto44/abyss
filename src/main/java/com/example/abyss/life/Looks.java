@@ -116,6 +116,11 @@ final class Looks {
         return Look.of(CREAM, CREAM).size(0.92f, 1).robe(CREAM, 0.12f).belt(GOLD).hat("hood", CREAM).veiled().holds(Held.TRAY);
     }
 
+    /** Whoever of them sees to the rest of him, behind the locked door. */
+    static Look caretaker() {
+        return servant().holds(Held.TRAY, Held.BROOM);
+    }
+
     /** He, who is none of the people. */
     static Look leader() {
         Look l = new Look();

@@ -332,7 +332,7 @@ public final class Buildings {
     private void doorway(int x, int z) {
         m.box(x - 3, 0, z, x + 3, 10, z + 1, TIMBER);
         m.box(x - 2, 0, z - 2, x + 2, 9, z + 2, AIR);
-        m.doors.add(new int[]{x, z});
+        m.doors.add(new int[]{x, z, 0, 0});
         m.box(x - 3, -1, z - 1, x + 3, -1, z + 1, COBBLE);
         m.box(x - 5, 9, z - 1, x - 5, 9, z - 1, IRON);
         m.box(x - 5, 7, z - 1, x - 5, 8, z - 1, LAMP);
@@ -1864,6 +1864,8 @@ public final class Buildings {
     /** How high the leader's seat is over the floor of the hall, and how far back its middle, in quarter blocks. */
     public static final int SEAT = 8;
     public static final int THRONE = 92;
+    /** How far the middle of the locked door to what is behind the seat is from the middle of the hall, in quarter blocks. */
+    public static final int BACK_DOOR = 34;
 
     /**
      * What there is of the leader behind the curtain: a body that goes through the wall and fills most of what was added for it, and the
@@ -2013,14 +2015,19 @@ public final class Buildings {
         for (int k = 0; k < 3; k++) {
             m.round(cx - 24 + k * 22, middle - 12 + k * 10, 2.6f, y0 + 44, y0 + 66 + k * 4, 0, (x, y, z) -> y % 8 == 0 ? IRON : TILE);
         }
-        // The way through from the hall, up steps if the hill is.
+        // The way through from the hall, up steps if the hill is, and shut off: walls all round it as far as the brick, and a locked door.
         for (int k = 0; k < 3; k++) {
             m.box(cx + 47, y0 + 17, z0 + 16 + k * 28, cx + 49, y0 + 19, z0 + 18 + k * 28, LAMP);
             m.burn(Flame.KEPT, cx + 47, y0 + 17, z0 + 16 + k * 28, cx + 49, y0 + 19, z0 + 18 + k * 28);
             m.box(cx + 47, y0 + 20, z0 + 16 + k * 28, cx + 60, y0 + 20, z0 + 17 + k * 28, IRON);
         }
         int wall = z0 - 2;
-        m.box(cx + 30, y0, wall - 1, cx + 38, y0 + 11, z0 + 12, AIR);
+        m.box(cx + 28, y0, z0 + 1, cx + 40, y0 + 13, z0 + 7, this::stone);
+        m.box(cx + 30, y0, z0 + 1, cx + 38, y0 + 11, z0 + 12, AIR);
+        m.box(cx + 30, y0, wall - 1, cx + 38, y0 + 11, wall - 1, AIR);
+        m.box(cx + BACK_DOOR - 3, y0, wall, cx + BACK_DOOR + 3, y0 + 10, wall, IRON);
+        m.box(cx + BACK_DOOR - 2, y0, wall, cx + BACK_DOOR + 2, y0 + 9, z0, AIR);
+        m.doors.add(new int[]{cx + BACK_DOOR, wall, y0, 1});
         for (int k = 0; k <= y0; k++) {
             m.box(cx + 30, 0, wall - 1 - y0 + k, cx + 38, k - 1, wall - 1 - y0 + k, (x, y, z) -> MARBLE);
         }

@@ -13,7 +13,7 @@ import java.util.List;
  * The doors of the town and the port. Each is a leaf on hinges, no part of the world's blocks: it swings inwards, and stops whoever walks into it
  * ({@link Decks}), what is shot at it and what looks at it. People push one open as they come to it and leave it behind them the way it usually
  * stands: shut, or open by day where there is a trade. Whoever has hands may open or shut any ({@link Door#push}), and it stays like that until
- * somebody goes through.
+ * somebody goes through. One that is locked opens only for those who have its key: the leader's servants.
  */
 public final class Doors {
 
@@ -26,6 +26,16 @@ public final class Doors {
             .box(0, 8, 0, WIDE - 1, 9, 1, VoxelType.IRON)
             .box(WIDE - 1, 4, 0, WIDE, 5, 1, VoxelType.IRON)
             .build();
+    /** One that is locked: boards behind an iron frame and three bands, and a plate with the lock in it. */
+    private static final FineModel LOCKED = FineModel.builderInCubes("locked door", WIDE, HIGH, 1)
+            .box(0, 0, 0, WIDE, HIGH, 1, VoxelType.IRON)
+            .box(1, 1, 0, WIDE - 1, 3, 1, VoxelType.TIMBER)
+            .box(1, 4, 0, WIDE - 1, 6, 1, VoxelType.TIMBER)
+            .box(1, 7, 0, WIDE - 1, 9, 1, VoxelType.TIMBER)
+            .box(WIDE - 2, 4, 0, WIDE - 1, 5, 1, VoxelType.GOLD)
+            .build();
+    /** Who has the key to those. */
+    private static final String KEEPER = "servant";
     /** Seconds it takes to swing right round, opened and shut. */
     private static final float OPENS = 0.4f;
     private static final float SHUTS = 0.55f;
@@ -59,7 +69,7 @@ public final class Doors {
         private boolean broken;
 
         private Door(TownMap.Door at, boolean thickAhead) {
-            super(LEAF, 0, 0, thickAhead ? 0 : 1);
+            super(at.locked() ? LOCKED : LEAF, 0, 0, thickAhead ? 0 : 1);
             this.at = at;
             shut = Math.atan2(at.alongZ(), at.alongX());
             inwards = Math.IEEEremainder(Math.atan2(-at.outZ(), -at.outX()) - shut, 2 * Math.PI) > 0 ? 1 : -1;
@@ -82,7 +92,7 @@ public final class Doors {
             // It starts and stops softly.
             out.yaw = shut + inwards * Math.PI / 2 * open * open * (3 - 2 * open);
             out.tilt = 0;
-            out.model = LEAF;
+            out.model = at.locked() ? LOCKED : LEAF;
             out.gone = broken;
         }
 
@@ -118,6 +128,11 @@ public final class Doors {
         /** Somebody has cut or burnt it down. */
         public void breaks() {
             broken = felled = true;
+        }
+
+        /** Whether a spot is on the outer side of it. */
+        public boolean outside(double x, double z) {
+            return out(x, z) > 0.125;
         }
 
         /** How far a spot is out from the wall, and how far from the middle of the opening along it. */
@@ -176,6 +191,7 @@ public final class Doors {
 
     private final List<Door> all = new ArrayList<>();
     private final List<Door> near = new ArrayList<>();
+    private final List<Door> locked = new ArrayList<>();
     public Ear ear = (s, x, y, z, loud) -> { };
     private int ticks;
 
@@ -183,6 +199,9 @@ public final class Doors {
         for (TownMap.Door d : map.doors) {
             // The leaf is as thick as the inner half of the wall, out from the hinge: which side of its line that is depends on which way round the house is.
             all.add(new Door(d, -d.alongZ() * d.outX() + d.alongX() * d.outZ() > 0));
+            if (d.locked()) {
+                locked.add(all.getLast());
+            }
         }
     }
 
@@ -213,7 +232,7 @@ public final class Doors {
         for (Door d : near) {
             boolean used = false;
             for (Person p : people) {
-                used |= !p.dead() && comes(d, p);
+                used |= !p.dead() && (!d.at.locked() || p.role.equals(KEEPER)) && comes(d, p);
             }
             if (used) {
                 d.idle = 0;
@@ -275,6 +294,39 @@ public final class Doors {
         double z = d.z() - d.alongZ() * 0.125 + d.outZ() * 0.375;
         int id = Folk.cube(world, x, d.y() + 1.1, z);
         return id == World.UNLOADED || VoxelType.isSolid(id);
+    }
+
+    /** Whether a quarter cube is in the leaf of a locked door that is shut: a wall to everybody who has no key. */
+    boolean bars(int qx, int qy, int qz) {
+        return bars((qx + 0.5) / 4, (qy + 0.5) / 4, (qz + 0.5) / 4, 0);
+    }
+
+    /** The same for a whole block, or any of it. */
+    boolean barsBlock(int x, int y, int z) {
+        return bars(x + 0.5, y + 0.5, z + 0.5, 0.5);
+    }
+
+    private boolean bars(double x, double y, double z, double more) {
+        for (Door d : locked) {
+            if (d.broken || d.swing > 0.5f || Math.abs(x - d.at.x()) > 3 || Math.abs(z - d.at.z()) > 3) {
+                continue;
+            }
+            double out = d.out(x, z);
+            if (y > d.at.y() - more && y < d.at.y() + HIGH / 4.0 + more && out > -more && out < 0.25 + more && d.aside(x, z) < WIDE / 8.0 + more) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A blast takes those near it off their hinges. */
+    void blast(double x, double y, double z, double radius) {
+        for (Door d : near) {
+            double[] l = d.leaf();
+            if (l != null && Math.hypot(Math.hypot(l[0] + l[3] * l[5] / 2 - x, l[2] + l[4] * l[5] / 2 - z), l[1] + l[6] / 2 - y) < radius * 0.8) {
+                d.breaks();
+            }
+        }
     }
 
     /** Whether a door is between two points. */
