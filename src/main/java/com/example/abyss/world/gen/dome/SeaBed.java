@@ -438,7 +438,7 @@ final class SeaBed {
             double turn = 6.2832 * i / 9;
             float c = (float) Math.cos(turn) * 0.7f;
             float s = (float) Math.sin(turn) * 0.7f;
-            if (!rooted) {
+            if (!rooted && ay < DomeGenerator.SEA - 40) { // one that ends at the surface is an island's: its thick end isn't torn, it has its root plate on
                 float far = r * (0.3f + 1.6f * unit(hi, 0) * unit(hi, 10));
                 rod(ax + (ux * c + vx * s) * r, ay + vy * s * r, az + (uz * c + vz * s) * r, r * 0.24f,
                         ax + (ux * c + vx * s) * r - dx * far, ay + vy * s * r - dy * far, az + (uz * c + vz * s) * r - dz * far, r * 0.06f, Of.BROKEN);
@@ -693,7 +693,7 @@ final class SeaBed {
             float foot = ground.at(fx, fz);
             float r = 0.5f * i.radius();
             // The trunk, thick end up. It has gone into the bed as far as its crown did, and what came down after it lies about it.
-            tree(i.hash(), i.x(), i.top() - 10, i.z(), fx, foot - 12, fz, r, 0.62f, true, false);
+            tree(i.hash(), i.x(), i.top() - Math.max(10, r - 2), i.z(), fx, foot - 12, fz, r, 0.62f, true, false);
             for (int k = 0; k < 11; k++) {
                 int h = mix(i.hash(), k, 0x15B);
                 double a = 6.2832 * (k + unit(h, 0)) / 11;
@@ -803,7 +803,7 @@ final class SeaBed {
                 float qx = i.x() + (float) Math.cos(a) * far * t;
                 float qz = i.z() + (float) Math.sin(a) * far * t;
                 float qy = i.top() - 1.2f + 2.4f * unit(hq, 10) - (up ? -4.5f * t * t : 13 * t * t * t);
-                qy = Math.min(qy, DomeGenerator.SEA + 2.5f);
+                qy = Math.min(qy, DomeGenerator.SEA + 2f - r * (1.15f - t)); // its upper side too is under the water at high tide
                 rod(px, py, pz, r * (1.15f - (t - 1f / parts)), qx, qy, qz, r * (1.15f - t), Of.TRUNK);
                 px = qx;
                 py = qy;

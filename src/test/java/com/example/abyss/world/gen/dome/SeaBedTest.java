@@ -69,6 +69,29 @@ class SeaBedTest {
     }
 
     @Test
+    void nothingOfAnyIslandShowsAtHighTide() {
+        double high = DomeGenerator.SEA + OceaniaSea.TIDE - 1.5; // under the waves' troughs as well
+        StringBuilder over = new StringBuilder();
+        for (Islands.Island i : Islands.of(DomeGenerator.raftSeed(SEED))) {
+            int reach = (int) (i.radius() * 2.2f) + 4;
+            double most = Double.NEGATIVE_INFINITY;
+            for (int dx = -reach; dx <= reach; dx++) {
+                for (int dz = -reach; dz <= reach; dz++) {
+                    for (double y = high; y < high + 24; y++) {
+                        if (VoxelType.isSolid(block(i.x() + dx, y, i.z() + dz))) {
+                            most = Math.max(most, y - high + 1);
+                        }
+                    }
+                }
+            }
+            if (most > 0) {
+                over.append(String.format("%.0f, %.0f: %.0f too high%n", i.x(), i.z(), most));
+            }
+        }
+        assertEquals("", over.toString());
+    }
+
+    @Test
     void whatIsCaughtInTheRootsLiesOnThem() {
         List<float[]> all = Islands.caught(SEED);
         assertFalse(all.isEmpty());
