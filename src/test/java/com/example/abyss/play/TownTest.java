@@ -581,7 +581,7 @@ class TownTest {
     void aShutDoorStopsThemUntilTheyOpenIt() {
         player.ground = life.ground(STILL);
         player.air = air;
-        Doors.Door door = folk.doors.all().stream().filter(d -> !d.where().trade()).findFirst().orElseThrow();
+        Doors.Door door = folk.doors.all().stream().filter(d -> !d.where().trade() && !d.where().locked()).findFirst().orElseThrow();
         TownMap.Door w = door.where();
         double midX = w.x() + w.alongX() * 0.625;
         double midZ = w.z() + w.alongZ() * 0.625;
@@ -631,7 +631,7 @@ class TownTest {
         for (int i = 0; i < 240 && shut < 2; i++) {
             run(0.5);
             for (Doors.Door d : folk.doors.all()) {
-                if (!d.where().trade() && d.swing() == 1) {
+                if (!d.where().trade() && !d.where().locked() && d.swing() == 1) {
                     opened.add(d);
                 } else if (d.swing() == 0 && opened.remove(d)) {
                     shut++;
@@ -873,6 +873,47 @@ class TownTest {
         assertFalse(p.dead());
         run(1);
         assertFalse(p.busy() || p.yields(), "nothing gets him off his seat");
+    }
+
+    @Test
+    @Order(-4)
+    void theLeaderIsHeardFromWhereverHeCanBeSpokenTo() {
+        Person p = find("leader");
+        for (double off : new double[]{3, 4.4, 4.9, 5.2}) {
+            go(p.x() + Math.cos(p.yaw()) * off, p.y() - 2, p.z() + Math.sin(p.yaw()) * off, p.x(), p.z());
+            run(0.1);
+            town.meet(p);
+            run(0.5);
+            assertTrue(town.talk != null && town.talk.who == p, "he talks to nobody from " + off);
+            town.leave();
+        }
+    }
+
+    @Test
+    @Order(-4)
+    void theDoorBehindTheLeaderOpensOnlyWithTheKey() {
+        Doors.Door door = folk.doors.all().stream().filter(d -> d.where().locked()).findFirst().orElseThrow();
+        TownMap.Door w = door.where();
+        double midX = w.x() + w.alongX() * 0.625;
+        double midZ = w.z() + w.alongZ() * 0.625;
+        go(midX + w.outX() * 1.6, w.y() + 0.3, midZ + w.outZ() * 1.6, midX, midZ);
+        run(1);
+        for (int i = 0; i < 60 && door.swing() > 0; i++) {
+            run(0.5); // one of the servants may be on their way through
+        }
+        play.look(player.x, player.y + 1.6, player.z, (float) -w.outX(), 0, (float) -w.outZ());
+        assertEquals(Aim.What.DOOR, play.aim.what());
+        assertEquals("try it", play.aim.does());
+        play.interact();
+        assertFalse(door.open(), "it is locked");
+        play.own.bag.put(new Item(Kind.KEY));
+        play.look(player.x, player.y + 1.6, player.z, (float) -w.outX(), 0, (float) -w.outZ());
+        assertEquals("unlock it", play.aim.does());
+        play.interact();
+        assertTrue(door.open());
+        play.own.bag.take(Kind.KEY);
+        assertTrue(folk.pockets(find("servant")).has(Kind.KEY), "a servant has the key");
+        assertEquals(List.of(), life.lost().stream().filter(l -> l.startsWith("servant")).toList(), "one of them gets in there and out again");
     }
 
     @Test

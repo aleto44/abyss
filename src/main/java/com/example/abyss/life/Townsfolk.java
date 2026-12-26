@@ -236,6 +236,12 @@ final class Townsfolk {
             out.since = (float) (t % 600);
             out.into = 1;
         });
+        // One of his people looks after the rest of him: in with a full tray by the door that only they have the key to, and out again.
+        map.doors.stream().filter(d -> d.locked() && d.in().equals(hall)).findFirst().ifPresent(d -> {
+            double up = (d.y() - hall.y()) * 4;
+            cast.round("servant", Looks.caretaker(), 1.1, List.of(in(hall, cx + 22, 70, cx, 100, Doing.PRAY, Held.TRAY, 6).then(Held.TRAY),
+                    Cast.up(in(hall, cx + 42, 122, cx - 6, 150, Doing.PRAY, Held.TRAY, 9), up), Cast.up(in(hall, cx + 43, 140, cx + 43, 160, Doing.SWEEP, Held.BROOM, 16), up)));
+        });
         // The leader's people carry what the lifts bring up to the seat at the far end, and go back for more.
         for (Lift l : map.lifts) {
             double[] p = landing(l);

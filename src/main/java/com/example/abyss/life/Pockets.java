@@ -64,6 +64,9 @@ final class Pockets {
             default -> {
             }
         }
+        if (role.equals("servant")) {
+            put(b, item(Kind.KEY, who));
+        }
         if (guard >= 0) {
             put(b, item(Kind.DRESSING, who));
         }

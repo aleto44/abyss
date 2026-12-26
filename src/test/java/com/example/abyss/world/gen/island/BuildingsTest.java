@@ -46,6 +46,40 @@ class BuildingsTest {
         return true;
     }
 
+    /** What is behind the leader's seat has one way in, and that is locked: nothing as wide as a player gets out by any other. */
+    @Test
+    void theRoomBehindTheLeaderIsShutOffButForItsDoor() {
+        for (int rise : new int[]{0, 4, 12, 28}) {
+            Model m = Buildings.of(Kind.TOWN_HALL, Age.FIELD_STONE, 7, rise, false);
+            int cx = m.width / 2;
+            int[] door = m.doors.stream().filter(d -> d[3] == 1).findFirst().orElseThrow();
+            for (int x = -2; x <= 2; x++) {
+                for (int y = 0; y < 10; y++) {
+                    assertTrue(!solid(m, door[0] + x, door[2] + y, door[1] + 1), "rise " + rise + ": the doorway is walled up");
+                    m.set(door[0] + x, door[2] + y, door[1] + 2, VoxelType.IRON); // the leaf
+                }
+            }
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            ArrayDeque<int[]> open = new ArrayDeque<>();
+            open.add(new int[]{cx + 42, rise + 3, 122});
+            while (!open.isEmpty()) {
+                int[] p = open.poll();
+                boolean room = true;
+                for (int k = 0; k < 27 && room; k++) {
+                    room = !solid(m, p[0] + k % 3 - 1, p[1] + k / 3 % 3 - 1, p[2] + k / 9 - 1);
+                }
+                if (!room || !seen.add((p[0] + 100L) << 40 | (p[1] + 100L) << 20 | p[2] + 100L)) {
+                    continue;
+                }
+                assertTrue(p[2] > 100 && m.at(p[0], p[1], p[2]) != Model.NONE, "rise " + rise + ": a way out at " + p[0] + ", " + p[1] + ", " + p[2]);
+                for (int[] by : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                    open.add(new int[]{p[0] + by[0], p[1] + by[1], p[2] + by[2]});
+                }
+            }
+            assertTrue(seen.size() > 2000, "rise " + rise + ": there is room behind it, " + seen.size());
+        }
+    }
+
     /** How many places one can stand on at each height, coming in from the street. */
     static Map<Integer, Integer> walk(Model m) {
         int w = m.width + 16;

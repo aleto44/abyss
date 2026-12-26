@@ -126,6 +126,7 @@ public final class Folk {
         this.piles = piles;
         this.map = map;
         stands = new Walks.Now(world);
+        stands.doors = doors;
         now = new Walks(stands).round(map);
         ways = new Ways(seed, map);
         repairs = new Repairs(this, world, map, seed);
@@ -397,7 +398,7 @@ public final class Folk {
                     }
                 }
             }
-            if (p.talk != null && (p.dead() || away(p, p.talk) > 4.5 || p.talk.down())) {
+            if (p.talk != null && (p.dead() || away(p, p.talk) > p.hears() || p.talk.down())) {
                 hush(p);
             }
         }
@@ -680,6 +681,11 @@ public final class Folk {
     /** They say something to whoever talks with them. */
     public void speaks(Person p, float seconds) {
         p.speaks = age + seconds;
+    }
+
+    /** They stop in the middle of what they say: nobody listens any more. */
+    public void falls(Person p) {
+        p.speaks = Math.min(p.speaks, age);
     }
 
     /** The leader is given something he bought. What the hall buys at the desk goes the same way, only nobody sees it. */
@@ -1797,6 +1803,7 @@ public final class Folk {
 
     /** A blast goes off somewhere: whoever is near is hurt by it, and it is no secret. */
     public void blast(Visitor v, double x, double y, double z, double radius) {
+        doors.blast(x, y, z, radius);
         for (Person p : List.copyOf(near)) {
             double d = Math.sqrt((p.x - x) * (p.x - x) + (p.y + 0.9 - y) * (p.y + 0.9 - y) + (p.z - z) * (p.z - z));
             if (d < radius * 1.6) {
@@ -2160,7 +2167,7 @@ public final class Folk {
 
     private boolean solid(int qx, int qy, int qz) {
         int id = world.getCube(qx >> 2, qy >> 2, qz >> 2, FineBlocks.sub(qx & 3, qy & 3, qz & 3));
-        return id == World.UNLOADED || VoxelType.isSolid(id) && (gates == null || !gates.gives(qx, qy, qz, false));
+        return id == World.UNLOADED || doors.bars(qx, qy, qz) || VoxelType.isSolid(id) && (gates == null || !gates.gives(qx, qy, qz, false));
     }
 
     /** Down a step or two where nothing holds them up. False if it is further than that: it is a fall then. */

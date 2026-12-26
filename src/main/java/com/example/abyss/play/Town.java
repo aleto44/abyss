@@ -411,7 +411,7 @@ public final class Town implements Visitor {
         if (talk != null) {
             Person p = talk.who;
             double away = Math.hypot(p.x() - x(), p.z() - z());
-            if (p.dead() || away > 4.5 || p.busy() && !talk.arrest) {
+            if (p.dead() || away > p.hears() || p.busy() && !talk.arrest) {
                 if (talk.arrest && !p.dead()) {
                     refuse(); // walking off is an answer too
                 }
@@ -540,7 +540,7 @@ public final class Town implements Visitor {
         Doors.Door door = folk.doors.seen(x, y, z, dx, dy, dz, least, false);
         if (door != null) {
             least = door.meets(x, y, z, dx, dy, dz);
-            best = aim(door);
+            best = aim(door, x, z);
         }
         if (!play.fate.hard() && !play.fate.linked()) {
             Condition.Place r = relic();
@@ -583,12 +583,37 @@ public final class Town implements Visitor {
         if (best == null) {
             // Through an open one, at nothing else.
             door = folk.doors.seen(x, y, z, dx, dy, dz, least, true);
-            best = door == null ? null : aim(door);
+            best = door == null ? null : aim(door, x, z);
         }
         return best;
     }
 
-    private static Aim aim(Doors.Door d) {
+    /** Whether a door is locked to them where they stand: from within it opens like any other. */
+    private boolean locked(Doors.Door d, double x, double z) {
+        return d.where().locked() && !d.open() && d.outside(x, z);
+    }
+
+    private boolean hasKey() {
+        return play.own.all().stream().anyMatch(i -> i.kind() == Kind.KEY);
+    }
+
+    /** They open a door or shut it, if it isn't locked or they have the key. */
+    void door(Doors.Door d) {
+        if (locked(d, x(), z()) && !hasKey()) {
+            double[] l = d.leaf();
+            if (l != null) {
+                play.heard(com.example.abyss.sound.Sound.DOOR_SHUTS, l[0], l[1] + 1.2, l[2], 0.5f, 1.5f);
+            }
+            play.say("Locked. The leader's servants have the key.");
+            return;
+        }
+        d.push();
+    }
+
+    private Aim aim(Doors.Door d, double x, double z) {
+        if (locked(d, x, z)) {
+            return new Aim(Aim.What.DOOR, d, "Iron-bound door", hasKey() ? "unlock it" : "try it");
+        }
         return new Aim(Aim.What.DOOR, d, "Door", d.open() ? "close it" : "open it");
     }
 
@@ -1156,6 +1181,7 @@ public final class Town implements Visitor {
     void leave() {
         if (talk != null) {
             folk.talk(talk.who, this, false);
+            folk.falls(talk.who);
             talk = null;
         }
         if (play.spread != null && play.spread.of == Spread.Of.SHOP) {

@@ -145,9 +145,9 @@ public final class TownMap {
 
     /**
      * A door: where it is hinged, at the inner edge of the wall and level with the floor; the way from there along the wall to its other edge, and
-     * the way out of the house, each of length 1; and whether people come there to buy or to work, not to live.
+     * the way out of the house, each of length 1; whether people come there to buy or to work, not to live; and whether it is locked.
      */
-    public record Door(Building in, double x, double y, double z, double alongX, double alongZ, double outX, double outZ, boolean trade) {
+    public record Door(Building in, double x, double y, double z, double alongX, double alongZ, double outX, double outZ, boolean trade, boolean locked) {
     }
 
     private static Door door(Building b, int[] at) {
@@ -155,8 +155,8 @@ public final class TownMap {
         double[] edge = b.at(at[0] - 2, at[1] + 2);
         double[] outside = b.at(at[0] + 3, at[1] - 2);
         double wide = DOOR_WIDE / 4.0;
-        return new Door(b, hinge[0], b.y, hinge[1], (edge[0] - hinge[0]) / wide, (edge[1] - hinge[1]) / wide, outside[0] - hinge[0], outside[1] - hinge[1],
-                !b.kind.home() && b.kind != Kind.HEADQUARTERS && b.kind != Kind.LODGE && b.kind != Kind.LIGHTHOUSE);
+        return new Door(b, hinge[0], b.y + at[2] / 4.0, hinge[1], (edge[0] - hinge[0]) / wide, (edge[1] - hinge[1]) / wide, outside[0] - hinge[0], outside[1] - hinge[1],
+                at[3] == 0 && !b.kind.home() && b.kind != Kind.HEADQUARTERS && b.kind != Kind.LODGE && b.kind != Kind.LIGHTHOUSE, at[3] == 1);
     }
 
     /** A bed: the middle of it, at the top of what one lies on, and which way the head is from the feet. */

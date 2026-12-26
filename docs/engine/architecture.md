@@ -481,7 +481,7 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   A person's round is stretched to fit the hour a whole number of times; one longer than an hour is walked by several people, an hour apart. Someone
   who changes what they hold for another reason must do it further off than that.
 - **Sitting** (`Cast.seated`, `Actor`): the seat's height is read from the blocks, and thighs, shins and skirts bend over its edge. On a jetty people sit on its rim (`Cast.edge`).
-- **Doors** (`Doors`): every doorway of the town has one, a `Mover` on a hinge, so it is drawn and solid like a cart. `Buildings.doorway` notes where (`TownMap.doors`). Those of a
+- **Doors** (`Doors`): every doorway of the town has one, a `Mover` on a hinge, so it is drawn and solid like a cart. `Buildings.doorway` notes where (`TownMap.doors`). One that is `locked` (behind the leader) opens only for his servants or with a `Kind.KEY`, and is a wall to anybody else's way while it is shut (`Doors.bars`); a blast takes any door near it off its hinges. Those of a
   trade stand open from 7 to 19, the rest are shut. Whoever walks up opens one and it falls to behind them; what a player sets with E stays until somebody goes through. A shut door stops
   bodies, sight and arrows. How they stand isn't saved, and one whose post is broken is gone.
   Those that players build (`build/Works`) are cubes of the world; `Gates` lets people through them: to `Walks.Now` a shut one is no wall, and whoever has one on the next 2 blocks of their way opens it and waits before it until it is.
