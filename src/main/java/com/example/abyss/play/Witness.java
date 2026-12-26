@@ -2,11 +2,13 @@ package com.example.abyss.play;
 
 import com.example.abyss.entity.Player;
 import com.example.abyss.item.Creature;
+import com.example.abyss.item.Haven;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Kind;
 import com.example.abyss.life.Beast;
 import com.example.abyss.world.air.Eruption;
 import com.example.abyss.world.gen.Layer;
+import com.example.abyss.world.gen.places.Place;
 import com.example.abyss.world.voxel.VoxelType;
 
 import java.util.List;
@@ -19,6 +21,8 @@ final class Witness {
 
     /** From where on growth and animals are seen, in blocks. */
     private static final double GROWTH = 18, GOAT = 45, BIRD = 130;
+    /** So near its door somebody has come to a shelter, in blocks. */
+    private static final double DOOR = 14;
     /** So many blocks have to grow before their eyes. */
     private static final int GROWN = 3;
 
@@ -79,6 +83,7 @@ final class Witness {
         feels(p, l);
         if (ticks % 30 == 0) {
             animals(p);
+            shelters(p);
         }
     }
 
@@ -161,6 +166,22 @@ final class Witness {
         }
         if (++grew >= GROWN) {
             saw(h);
+        }
+    }
+
+    // ------------------------------------------------------------------ where people live
+
+    /** A shelter counts once they stand before its door and see it, or are in one of its rooms, however they got there. */
+    private void shelters(Player p) {
+        if (play.ruins == null) {
+            return;
+        }
+        Place in = play.ruins.refuge(p.x, p.y, p.z);
+        for (Place s : play.ruins.near()) {
+            Haven h = s.kept() ? Haven.in(s.layer) : null;
+            if (h != null && (s == in || sees(s.x, s.y + 1, s.z, DOOR))) {
+                play.book.found(h, s == in);
+            }
         }
     }
 

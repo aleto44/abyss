@@ -1,6 +1,7 @@
 package com.example.abyss.play;
 
 import com.example.abyss.item.Creature;
+import com.example.abyss.item.Haven;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
@@ -36,7 +37,7 @@ class PagesTest {
     private static Pages.Group group(String page, Rarity r, int rows, int notes) {
         List<Pages.Row> all = new ArrayList<>();
         for (int i = 0; i < rows; i++) {
-            all.add(new Pages.Row(page + i, Kind.LAMP, null, "Thing " + i, List.of()));
+            all.add(new Pages.Row(page + i, Kind.LAMP, null, null, "Thing " + i, List.of()));
         }
         List<Pages.Note> n = new ArrayList<>();
         for (int i = 0; i < notes; i++) {
@@ -104,6 +105,32 @@ class PagesTest {
         }
         for (Creature c : Creature.values()) {
             assertTrue(BookPainter.draws(c), c.toString());
+        }
+        for (Haven h : Haven.values()) {
+            assertTrue(BookPainter.draws(h), h.toString());
+        }
+    }
+
+    /** With all there is to say of a layer the shelter still stands on its first page, and there is paper left to write on. */
+    @Test
+    void aShelterStandsUnderWhatItsLayerIsLike() {
+        com.badlogic.gdx.utils.GdxNativesLoader.load();
+        for (Haven h : Haven.values()) {
+            Journal j = new Journal("Alex");
+            for (Hint i : Hint.values()) {
+                j.witnessed(i);
+            }
+            assertTrue(Pages.groups(j, h.layer.name()).getFirst().rows().stream().allMatch(Pages.Row::hint), "not before they have come to it");
+            j.found(h, true);
+            List<Pages.Row> rows = Pages.groups(j, h.layer.name()).getFirst().rows();
+            assertEquals(h, rows.getLast().haven());
+            assertEquals(j.hints(h.layer).size() + 1, rows.size());
+            Reading r = new Reading(j);
+            r.opens();
+            r.slip(h.layer.name());
+            List<Box> all = paint(j, r);
+            find(all, What.LINE, Journal.key(h), 0);
+            assertTrue(all.stream().anyMatch(b -> b.what() == What.PAGE));
         }
     }
 

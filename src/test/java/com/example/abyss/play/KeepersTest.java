@@ -3,6 +3,7 @@ package com.example.abyss.play;
 import com.example.abyss.entity.Player;
 import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.item.Device;
+import com.example.abyss.item.Haven;
 import com.example.abyss.item.Injuries;
 import com.example.abyss.item.Item;
 import com.example.abyss.item.Journal;
@@ -220,6 +221,55 @@ class KeepersTest {
         }
         assertEquals(3, Household.all().stream().filter(Household::relic).count());
         assertEquals(List.of(Layer.THE_EDGE, Layer.FOREST_DEPTHS), Household.all().stream().filter(Household::camp).map(Household::layer).toList());
+    }
+
+    /** The world within a few blocks of the door and the first room of every shelter, worked out side by side. */
+    private void doorsteps() {
+        ThreadLocal<ProceduralGenerator> own = ThreadLocal.withInitial(() -> new ProceduralGenerator(SEED));
+        Set<Long> all = new HashSet<>();
+        for (Haven h : Haven.values()) {
+            Place p = Places.of(SEED).shelter(h.layer, generator);
+            Place.Refuge r = p.refuges.getFirst();
+            for (double[] at : new double[][]{{p.x, p.y, p.z}, {r.x(), r.y(), r.z()}}) {
+                for (int k = 0; k < 8; k++) {
+                    all.add(ChunkPos.pack((int) Math.floor(at[0] - 5 + 10 * (k & 1)) >> 5, (int) Math.floor(at[1] - 3 + 6 * (k >> 1 & 1)) >> 5, (int) Math.floor(at[2] - 5 + 10 * (k >> 2)) >> 5));
+                }
+            }
+        }
+        Map<Long, VoxelData> made = new java.util.concurrent.ConcurrentHashMap<>();
+        all.parallelStream().forEach(c -> made.put(c, own.get().generateChunk(ChunkPos.x(c), ChunkPos.y(c), ChunkPos.z(c))));
+        made.forEach((c, d) -> world.putChunk(Chunk.fromBlocks(ChunkPos.x(c), ChunkPos.y(c), ChunkPos.z(c), d.getBlocks().clone(), d.fine().finish(d.getBlocks()))));
+    }
+
+    private void stands(double x, double y, double z) throws InterruptedException {
+        player.teleport(x, y, z);
+        below.at(x, y, z, 0);
+        while (!below.near.settled()) {
+            Thread.sleep(5);
+        }
+        below.at(x, y, z, 0);
+        run(0.6);
+    }
+
+    /** At the door the book gets its name, in a room its note; and it is called there what it is called in the world. */
+    @Test
+    void everyShelterGoesIntoTheBook() throws InterruptedException {
+        doorsteps();
+        for (Haven h : Haven.values()) {
+            place = Places.of(SEED).shelter(h.layer, generator);
+            assertEquals(place.name, h.label);
+            play.book.clear();
+            player.flying = true;
+            player.pitch = -85; // the middle of the doorway is right under their eyes
+            stands(place.x, place.y + 0.05, place.z);
+            assertEquals(h, play.book.haven(h.layer), h + " from its door");
+            if (play.ruins.refuge(player.x, player.y, player.z) == null) {
+                assertTrue(play.book.line(Journal.key(h)).isEmpty(), h + " says nothing from out there");
+            }
+            Place.Refuge r = place.refuges.getFirst();
+            stands(r.x(), r.y() + 0.05, r.z());
+            assertFalse(play.book.line(Journal.key(h)).isEmpty(), h + " from inside");
+        }
     }
 
     @Test

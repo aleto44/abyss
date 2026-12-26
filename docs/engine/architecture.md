@@ -146,13 +146,13 @@ com.example.abyss
 │                            strength, how much the town puts up with), Finds (where artifacts lie), Leavings (what people left
 │                            in boxes and bags below), Lying and Loose (what
 │                            was dropped), Device (what was set up in the world), Injuries, Remains (a body left behind),
-│                            Stuff and Pouch (building material), Journal (the knowledge book), Ledger (what the town's holds from the start), Hint and Creature (what it says
+│                            Stuff and Pouch (building material), Journal (the knowledge book), Ledger (what the town's holds from the start), Hint, Creature and Haven (what it says
 │                            of layers and what lives there), BalanceData (the numbers written out for the simulator in
 │                            balance/, docs/game/balance.md); see below
 ├── play/                    Play (what a player does with things), Condition (hurt, hot, out of air, dead, made again), Chill (cold and wet), Mender (Mending Hands), WakeView
 │                            (the map to choose where), Town (a player and the town), Ruins (a player and what was left below), Shop, Fill (what is in
 │                            chests and on tables), Building and BuildingView (the pouch in the hands), Homes (closed rooms, where one
-│                            rests and wakes), Doorways (through the doors that lead somewhere else), Rocksight and EarlyMap (what two artifacts show of a place), Witness (what they see happen), Pages, Reading, BookPainter and BookView (the open book), Notices, HallView and GlowTable (the notices, the ledger and the lights in the delvers' house), Fate (who is there now, who is dead
+│                            rests and wakes), Doorways (through the doors that lead somewhere else), Rocksight and EarlyMap (what two artifacts show of a place), Witness (what they see happen), Pages, Reading, BookPainter, HavenSketch and BookView (the open book), Notices, HallView and GlowTable (the notices, the ledger and the lights in the delvers' house), Fate (who is there now, who is dead
 │                            for good, what dying takes), Opening and OpeningView (the first minutes), FitterWords (all that is said in them), Drop (of blood), NamesView (the Wall of Names), Shelf, ShelfView and ShelfPainter (the books one chooses a world from), WorldBook and WorldBookView (the same book in the world, behind Esc), Lettering (the letters on the screen), OpenBook and SettingsPages (open pages, and what is clicked in the settings, for both), WellView (the green in a closed room), Aim, Spread (what is open, in slots), Hang (where it hangs), PlayView (shows it); see below
 ├── settings/                Settings (how loud, how it looks, kept in settings.properties) and Keys (which key does what); see below
 ├── art/                     what artifacts do in the world, whoever holds them: Art (all that goes on just now), Field (the world as they find it),

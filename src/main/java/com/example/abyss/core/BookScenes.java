@@ -1,6 +1,7 @@
 package com.example.abyss.core;
 
 import com.example.abyss.item.Creature;
+import com.example.abyss.item.Haven;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
@@ -44,6 +45,8 @@ final class BookScenes {
             b.witnessed(Hint.EDGE_FALLS);
             b.witnessed(Hint.EDGE_GROWS);
             b.witnessed(Hint.DEPTHS_GROWS);
+            b.found(Haven.STOVEPIPE, true);
+            b.found(Haven.TETHERED_HOUSE, false);
             b.saw(Creature.GOAT, false);
             b.saw(Creature.BONEDROPPER, false);
             b.write(Journal.key(Hint.EDGE_FALLS), "Count to four, then it's too late.");
@@ -60,6 +63,9 @@ final class BookScenes {
             }
             for (Hint h : Hint.values()) {
                 b.witnessed(h);
+            }
+            for (Haven h : Haven.values()) {
+                b.found(h, true);
             }
             b.copy(play.master);
             b.note("utility-COMMON", "Sell the second one to the man at the port, not to the hall.");

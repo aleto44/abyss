@@ -2,6 +2,7 @@ package com.example.abyss.play;
 
 import com.badlogic.gdx.graphics.Pixmap;
 import com.example.abyss.item.Creature;
+import com.example.abyss.item.Haven;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Ledger;
@@ -529,7 +530,7 @@ final class BookPainter {
     }
 
     private static double wide(Pages.Row r) {
-        return r.light() != null ? 74 : r.hint() ? 0 : r.creature() != null ? 126 : 92;
+        return r.light() != null ? 74 : r.hint() ? 0 : r.large() ? 126 : 92;
     }
 
     private Flow flow(Pages.Row r, Scene s) {
@@ -538,7 +539,7 @@ final class BookPainter {
 
     private double high(Pages.Row r, Scene s) {
         int lines = flow(r, s).lines;
-        return r.light() != null ? Math.max(62, lines * 23 + 12) : r.hint() ? lines * 23 + 9 : r.creature() != null ? Math.max(92, 34 + lines * 20) : Math.max(58, 32 + lines * 19);
+        return r.light() != null ? Math.max(62, lines * 23 + 12) : r.hint() ? lines * 23 + 9 : r.large() ? Math.max(92, 34 + lines * 20) : Math.max(58, 32 + lines * 19);
     }
 
     private void row(Graphics2D g, Scene s, Pages.Row r, double x, double y, double high) {
@@ -552,12 +553,12 @@ final class BookPainter {
             box(What.LINE, r.key(), 0, x + in, y, INNER - in, high);
             return;
         }
-        double w = r.creature() != null ? 112 : 78;
-        double h = r.creature() != null ? 84 : 52;
+        double w = r.large() ? 112 : 78;
+        double h = r.large() ? 84 : 52;
         AffineTransform was = g.getTransform();
         int pw = (int) Math.round(w * k);
         int ph = (int) Math.round(h * k);
-        int[] ink = sketches.computeIfAbsent(r.key(), q -> r.kind() != null ? Sketch.of(r.kind(), pw, ph) : Sketch.of(r.creature(), pw, ph));
+        int[] ink = sketches.computeIfAbsent(r.key(), q -> r.kind() != null ? Sketch.of(r.kind(), pw, ph) : r.creature() != null ? Sketch.of(r.creature(), pw, ph) : haven(r.haven(), pw, ph));
         BufferedImage im = new BufferedImage(pw, ph, BufferedImage.TYPE_INT_ARGB);
         im.setRGB(0, 0, pw, ph, ink, 0, pw);
         g.setTransform(new AffineTransform());
@@ -565,7 +566,7 @@ final class BookPainter {
         g.setTransform(was);
         double text = x + wide(r);
         double lines = r.words().isEmpty() && !r.key().equals(s.pen) ? 0 : f.lines;
-        double step = r.creature() != null ? 20 : 19;
+        double step = r.large() ? 20 : 19;
         double top = y + (high - 19 - lines * step) / 2;
         g.setFont(fonts.name);
         g.setColor(new Color(INK));
@@ -724,6 +725,18 @@ final class BookPainter {
         return p;
     }
 
+    /** A shelter's drawing, as {@link Sketch} gives those of things. */
+    private static int[] haven(Haven h, int width, int height) {
+        BufferedImage im = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.scale((double) width / HavenSketch.WIDE, (double) height / HavenSketch.HIGH);
+        HavenSketch.draw(g, h, HavenSketch.WIDE / 2.0, HavenSketch.HIGH / 2.0);
+        g.dispose();
+        return im.getRGB(0, 0, width, height, null, 0, width);
+    }
+
     /** What an entry's drawing is of, for tests. */
     static boolean draws(Kind k) {
         return Arrays.stream(Sketch.of(k, 78, 52)).anyMatch(c -> c >>> 24 > 60);
@@ -731,5 +744,9 @@ final class BookPainter {
 
     static boolean draws(Creature c) {
         return Arrays.stream(Sketch.of(c, 112, 84)).anyMatch(i -> i >>> 24 > 60);
+    }
+
+    static boolean draws(Haven h) {
+        return Arrays.stream(haven(h, HavenSketch.WIDE, HavenSketch.HIGH)).anyMatch(i -> i >>> 24 > 60);
     }
 }

@@ -30,8 +30,8 @@ One section for each layer:
 
 - **Creatures seen:** a drawing, the name, and anything specific worth knowing.
 - **The layer itself:** hints once some of it has been witnessed, such as how it overgrows.
-- **Structures are left out.** There will be many of them, all over the abyss, and an entry for each would be too much. The exception is one that is of use:
-  it gets a line among the layer's hints, not an entry or a drawing. The tide house's bell, for one, rings when the water is about to turn.
+- **Its shelter:** a drawing, the name and a note, under what the layer is like (Alex, 2026-12-26). There is one to a layer, so it takes no section of its own.
+- **All other structures are left out.** There are many of them, all over the abyss, and an entry for each would be too much.
 
 ### The player's own notes
 
@@ -113,6 +113,8 @@ Since 2026-12-23. J takes the book out and puts it away.
 - **It looks as drawn:** slips stuck to the edge of the pages, flags in the colours of the rarities, a corner that lifts where there is more. The world goes on: you can walk while you read, but not use your hands.
 - **Leafing:** click a slip, a flag or a corner, turn the mouse wheel, or use the left and right arrow keys.
 - **Drawings** are made from the very models the game shows, in one colour of ink.
+- **The shelters are drawn with a pen** (`play/HavenSketch`), not made from the blocks: they stand in hollows where hardly anything of them is to be seen at once, so the drawings cut the rock open. The note
+  says what is so of the house itself, not of who lives there, since that can change. What the keeper before it wrote about the way there stands under it.
 - **The pen:** click a line to write on after it, or blank paper for a note. Enter, or a click elsewhere, puts the pen down; Esc drops what was being written. A note is
   80 letters at most. Drag across words to cross them out, and once more to bring them back.
 - **What goes in, and when:**
@@ -131,6 +133,7 @@ Since 2026-12-23. J takes the book out and puts it away.
   | The Drain: air and water; the eruption | A quarter of a minute in it; it erupted while you were there |
   | The Boiler: the heat | It got to you |
   | The Source | A few seconds in it |
+  | A shelter ([`shelters.md`](shelters.md#the-ten-shelters)) | The drawing and the name when you have come to its door: within 14 blocks, with nothing in between. The note once you have been in one of its rooms. Also when nobody keeps it any more |
   | Goats and bonedroppers | You saw one with nothing in between, once you have been in the Edge |
   | The creatures of the layers | The drawing and the name when you have seen one plainly: near enough for the light there is, or in front of your lamp. The note when it has done to you, or before you, what the note says. A stump gets its entry when it has moved, not before |
   | Any of them | You copied the drawing and the name from the ledger. It only gives those of layers you have been in |

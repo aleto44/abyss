@@ -1,6 +1,7 @@
 package com.example.abyss.play;
 
 import com.example.abyss.item.Creature;
+import com.example.abyss.item.Haven;
 import com.example.abyss.item.Hint;
 import com.example.abyss.item.Journal;
 import com.example.abyss.item.Kind;
@@ -21,10 +22,15 @@ final class Pages {
     record Slip(String id, String label, boolean small) {
     }
 
-    /** An entry: an artifact or a tool, a creature, or something about a layer or a light. */
-    record Row(String key, Kind kind, Creature creature, String name, List<Journal.Word> words) {
+    /** An entry: an artifact or a tool, a creature, a shelter, or something about a layer or a light. */
+    record Row(String key, Kind kind, Creature creature, Haven haven, String name, List<Journal.Word> words) {
         boolean hint() {
-            return kind == null && creature == null;
+            return kind == null && creature == null && haven == null;
+        }
+
+        /** Whether its drawing takes more room than that of a thing. */
+        boolean large() {
+            return creature != null || haven != null;
         }
 
         /** What it says of the light about an artifact, if it does. */
@@ -141,8 +147,13 @@ final class Pages {
             case TOWN -> out.add(group(j, TOWN, "The town", null, 7, 5, List.of()));
             default -> {
                 Layer l = Layer.valueOf(at);
-                out.add(group(j, at, l.displayName(), null, 10, 7, hints(j, j.hints(l))));
-                List<Row> seen = j.creatures(l).stream().map(c -> new Row(Journal.key(c), null, c, c.label, j.line(Journal.key(c)))).toList();
+                List<Row> layer = new ArrayList<>(hints(j, j.hints(l)));
+                Haven haven = j.haven(l);
+                if (haven != null) {
+                    layer.add(new Row(Journal.key(haven), null, null, haven, haven.label, j.line(Journal.key(haven))));
+                }
+                out.add(group(j, at, l.displayName(), null, 10, 7, layer));
+                List<Row> seen = j.creatures(l).stream().map(c -> new Row(Journal.key(c), null, c, null, c.label, j.line(Journal.key(c)))).toList();
                 if (!seen.isEmpty()) {
                     out.add(group(j, at + "-c", "Creatures", null, 5, 4, seen));
                 }
@@ -152,11 +163,11 @@ final class Pages {
     }
 
     private static List<Row> hints(Journal j, List<Hint> of) {
-        return of.stream().map(h -> new Row(Journal.key(h), null, null, "", j.line(Journal.key(h)))).toList();
+        return of.stream().map(h -> new Row(Journal.key(h), null, null, null, "", j.line(Journal.key(h)))).toList();
     }
 
     private static Row row(Journal j, Kind k) {
-        return new Row(Journal.key(k), k, null, k.label, j.line(Journal.key(k)));
+        return new Row(Journal.key(k), k, null, null, k.label, j.line(Journal.key(k)));
     }
 
     private static Group group(Journal j, String page, String head, Rarity r, int full, int last, List<Row> rows) {

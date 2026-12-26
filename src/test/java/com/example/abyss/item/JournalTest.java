@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JournalTest {
@@ -123,6 +124,36 @@ class JournalTest {
     }
 
     @Test
+    void aShelterIsDrawnFromOutsideAndNotedFromInside() {
+        Journal j = new Journal("Alex");
+        assertNull(j.haven(Layer.OCEANIA));
+        assertTrue(j.found(Haven.TIDE_HOUSE, false));
+        assertFalse(j.found(Haven.TIDE_HOUSE, false));
+        assertEquals(Haven.TIDE_HOUSE, j.haven(Layer.OCEANIA));
+        String key = Journal.key(Haven.TIDE_HOUSE);
+        assertEquals("", text(j, key));
+        j.write(key, "door is round the side");
+        assertTrue(j.found(Haven.TIDE_HOUSE, true));
+        assertEquals(Haven.TIDE_HOUSE.note + " door is round the side", text(j, key));
+        assertFalse(j.found(Haven.TIDE_HOUSE, false), "what they know they don't forget");
+        // And from one book into another.
+        Journal wrens = new Journal("Wren");
+        wrens.found(Haven.TIDE_HOUSE, false);
+        assertTrue(wrens.copy(j));
+        assertFalse(wrens.copy(j), "there is nothing new");
+        assertEquals(Haven.TIDE_HOUSE, wrens.haven(Layer.OCEANIA));
+        assertEquals(text(j, key), text(wrens, key));
+    }
+
+    @Test
+    void everyLayerWithAShelterHasOneShortNoteOfIt() {
+        for (Haven h : Haven.values()) {
+            assertEquals(h, Haven.in(h.layer));
+            assertTrue(!h.note.isEmpty() && h.note.length() <= 60, h + " says too much");
+        }
+    }
+
+    @Test
     void isKept() throws IOException {
         Journal j = new Journal("Alex");
         j.met(Kind.HEARTWOOD);
@@ -130,6 +161,8 @@ class JournalTest {
         j.been(Layer.THE_EDGE);
         j.witnessed(Hint.EDGE_FALLS);
         j.saw(Creature.GOAT, false);
+        j.found(Haven.STOVEPIPE, true);
+        j.found(Haven.LOW_LAMP, false);
         j.write(FALLS, "ja, wirklich – ünd so");
         j.strike(FALLS, 1, 1);
         j.note("tools", "buy rope");
@@ -141,6 +174,9 @@ class JournalTest {
         assertEquals(j.tools(), k.tools());
         assertEquals(j.layers(), k.layers());
         assertEquals(j.creatures(Layer.THE_EDGE), k.creatures(Layer.THE_EDGE));
+        assertEquals(Haven.STOVEPIPE, k.haven(Layer.THE_EDGE));
+        assertEquals(Haven.STOVEPIPE.note, text(k, Journal.key(Haven.STOVEPIPE)));
+        assertEquals("", text(k, Journal.key(Haven.LOW_LAMP)));
         assertEquals(j.line(FALLS), k.line(FALLS));
         assertEquals("buy rope", text(k, k.notes("tools").getFirst()));
     }

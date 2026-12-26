@@ -56,6 +56,8 @@ public final class Journal {
     private final Set<Hint> hints = EnumSet.noneOf(Hint.class);
     /** What was seen, and whether its note is there too. */
     private final Map<Creature, Boolean> creatures = new LinkedHashMap<>();
+    /** The shelters they have come to, and whether they have been inside. */
+    private final Map<Haven, Boolean> havens = new LinkedHashMap<>();
     /** Lines that aren't as the book has them, by key; and all notes. */
     private final Map<String, List<Word>> lines = new LinkedHashMap<>();
     private final List<Note> notes = new ArrayList<>();
@@ -84,15 +86,28 @@ public final class Journal {
 
     /** @param noted whether they saw it do what its note is about */
     public boolean saw(Creature c, boolean noted) {
-        Boolean had = creatures.get(c);
+        return enters(creatures, c, noted, key(c), c.note);
+    }
+
+    /**
+     * They have come to a shelter, and so have been in its layer.
+     *
+     * @param inside whether they have been in it, which is what its note takes
+     */
+    public boolean found(Haven h, boolean inside) {
+        return been(h.layer) | enters(havens, h, inside, key(h), h.note);
+    }
+
+    private <E> boolean enters(Map<E, Boolean> all, E e, boolean noted, String key, String note) {
+        Boolean had = all.get(e);
         boolean now = Boolean.TRUE.equals(had) || noted;
         if (had != null && had == now) {
             return false;
         }
-        creatures.put(c, now);
-        List<Word> written = lines.get(key(c));
+        all.put(e, now);
+        List<Word> written = lines.get(key);
         if (now && written != null) {
-            written.addAll(0, words(c.note, PRINT, 0)); // they wrote there before the book had anything to say
+            written.addAll(0, words(note, PRINT, 0)); // they wrote there before the book had anything to say
         }
         return changed(true);
     }
@@ -110,6 +125,7 @@ public final class Journal {
         layers.clear();
         hints.clear();
         creatures.clear();
+        havens.clear();
         lines.clear();
         notes.clear();
         changes++;
@@ -155,6 +171,12 @@ public final class Journal {
         return creatures.keySet().stream().filter(c -> c.layer == l).toList();
     }
 
+    /** The shelter of a layer, if they have come to it; or null. */
+    public Haven haven(Layer l) {
+        Haven h = Haven.in(l);
+        return h != null && havens.containsKey(h) ? h : null;
+    }
+
     public static String key(Kind k) {
         return "a-" + k.name();
     }
@@ -165,6 +187,10 @@ public final class Journal {
 
     public static String key(Creature c) {
         return "c-" + c.name();
+    }
+
+    public static String key(Haven h) {
+        return "s-" + h.name();
     }
 
     /** What stands in a line now. Empty for one there is none of. */
@@ -180,6 +206,7 @@ public final class Journal {
             case 'a' -> about(Kind.valueOf(name));
             case 'h' -> Hint.valueOf(name).text;
             case 'c' -> Boolean.TRUE.equals(creatures.get(Creature.valueOf(name))) ? Creature.valueOf(name).note : "";
+            case 's' -> Boolean.TRUE.equals(havens.get(Haven.valueOf(name))) ? Haven.valueOf(name).note : "";
             default -> "";
         };
         return words(text, PRINT, 0);
@@ -284,6 +311,7 @@ public final class Journal {
                 saw(c, noted);
             }
         });
+        from.havens.forEach(this::found);
         for (Note n : from.notes) {
             if (notes.stream().noneMatch(m -> m.key.equals(n.key))) {
                 notes.add(n);
@@ -446,16 +474,13 @@ public final class Journal {
     // ------------------------------------------------------------------ keeping it
 
     public void write(DataOutputStream out) throws IOException {
-        out.writeByte(3);
+        out.writeByte(4);
         names(out, artifacts);
         names(out, tools);
         names(out, layers);
         names(out, hints);
-        out.writeInt(creatures.size());
-        for (Map.Entry<Creature, Boolean> e : creatures.entrySet()) {
-            out.writeUTF(e.getKey().name());
-            out.writeBoolean(e.getValue());
-        }
+        noted(out, creatures);
+        noted(out, havens);
         out.writeInt(notes.size());
         for (Note n : notes) {
             out.writeUTF(n.page);
@@ -475,6 +500,14 @@ public final class Journal {
         out.writeLong(last);
     }
 
+    private static void noted(DataOutputStream out, Map<? extends Enum<?>, Boolean> all) throws IOException {
+        out.writeInt(all.size());
+        for (Map.Entry<? extends Enum<?>, Boolean> e : all.entrySet()) {
+            out.writeUTF(e.getKey().name());
+            out.writeBoolean(e.getValue());
+        }
+    }
+
     private static void names(DataOutputStream out, Set<? extends Enum<?>> all) throws IOException {
         out.writeInt(all.size());
         for (Enum<?> e : all) {
@@ -485,7 +518,7 @@ public final class Journal {
     /** Reads what {@link #write} wrote. What the game has no name for any more is left out. */
     public void read(DataInputStream in) throws IOException {
         int kind = in.readByte();
-        if (kind < 1 || kind > 3) {
+        if (kind < 1 || kind > 4) {
             throw new IOException("A knowledge book of a newer kind");
         }
         if (kind == 2) { // two augments that grew together had an entry then
@@ -497,13 +530,10 @@ public final class Journal {
         names(in, Kind.class, tools);
         names(in, Layer.class, layers);
         names(in, Hint.class, hints);
-        creatures.clear();
-        for (int n = in.readInt(); n > 0; n--) {
-            Creature c = named(Creature.class, in.readUTF());
-            boolean noted = in.readBoolean();
-            if (c != null) {
-                creatures.put(c, noted);
-            }
+        noted(in, Creature.class, creatures);
+        havens.clear();
+        if (kind > 3) { // shelters had no entry before
+            noted(in, Haven.class, havens);
         }
         notes.clear();
         for (int n = in.readInt(); n > 0; n--) {
@@ -523,6 +553,17 @@ public final class Journal {
         }
         last = in.readLong();
         changes++;
+    }
+
+    private static <E extends Enum<E>> void noted(DataInputStream in, Class<E> of, Map<E, Boolean> into) throws IOException {
+        into.clear();
+        for (int n = in.readInt(); n > 0; n--) {
+            E e = named(of, in.readUTF());
+            boolean noted = in.readBoolean();
+            if (e != null) {
+                into.put(e, noted);
+            }
+        }
     }
 
     private static <E extends Enum<E>> void names(DataInputStream in, Class<E> of, Set<E> into) throws IOException {

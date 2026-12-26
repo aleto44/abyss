@@ -226,4 +226,4 @@ the ledge), Rain House up on its spire, the Hangers in their leaves, the tide ho
   stoves and rain. What moves is worked out in `life/Below`, so the moment of each is there.
 - **Bodies:** old delvers' are apart from what a dead player leaves; the two want to look and open alike.
 - **Loot:** new gear needs a row in `item/Leavings`. Pegs have none yet; rope, lanterns and splints lie in boxes already.
-- **The knowledge book** knows nothing of ruins yet.
+- **The knowledge book** has the ten shelters ([`knowledge.md`](knowledge.md#layers)), and nothing of ruins.
