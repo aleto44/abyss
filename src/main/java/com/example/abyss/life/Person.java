@@ -214,6 +214,11 @@ public final class Person {
         return yaw;
     }
 
+    /** Which way the feet of somebody point who fell over: they needn't have fallen straight back. */
+    public double fell() {
+        return soul == null ? yaw : yaw + soul.stance.over;
+    }
+
     public double x() {
         return x;
     }

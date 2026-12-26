@@ -615,6 +615,9 @@ final class ArtClips {
             play.own.hand = s.hand == null ? null : new Item(s.hand);
             hands = new Hands(clip, play, player);
             went[0] = went[1] = went[2] = 0;
+            if (s == ALL.get("grave") && play.fallen.isEmpty()) {
+                play.lays(player.x, player.y, player.z, 0, 0); // what they look like takes a moment to make
+            }
             return;
         }
         hands.frame = frame;

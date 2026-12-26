@@ -29,6 +29,10 @@ public final class Remains extends Body {
     public final Map<Kind, Float> grown = new EnumMap<>(Kind.class);
     /** It lies still, until something near it changes. */
     boolean rests;
+    /** Whether it has ever come to rest. */
+    private boolean lain;
+    /** Since when the layer grows over it, by the world's age: since they died, or later, for what is torn off has to grow again. */
+    public double grows;
     /** What was in their pouch. */
     public final Pouch pouch = new Pouch();
     /** Seconds since it fell, as far as anybody was there to see it. */
@@ -38,6 +42,7 @@ public final class Remains extends Body {
         super(0.28, 0.45, x, y, z);
         this.yaw = yaw;
         this.since = since;
+        grows = since;
         this.how = how;
         bag = new Bag(Numbers.BAG_WIDE, high, true);
     }
@@ -125,9 +130,15 @@ public final class Remains extends Body {
         rests = false;
     }
 
-    /** Falls until it lies on something. */
+    /** Whether it has come to rest where it is. */
+    public boolean lain() {
+        return lain;
+    }
+
+    /** Falls until it lies on something. What has closed over it holds it where it is. */
     public void settle(com.example.abyss.world.World world, float dt) {
         seen += dt;
+        rests |= lain && held(world);
         if (rests) {
             prevX = x;
             prevY = y;
@@ -137,6 +148,13 @@ public final class Remains extends Body {
         double was = y;
         tick(world, dt);
         rests = onGround && !waitingForChunks && Math.abs(vx) + Math.abs(vz) < 0.05 && Math.abs(y - was) < 1e-4;
+        lain |= rests;
+    }
+
+    /** Whether the ground has grown round it. */
+    private boolean held(com.example.abyss.world.World world) {
+        int block = world.getBlock((int) Math.floor(x), (int) Math.floor(y + 0.05), (int) Math.floor(z));
+        return block != com.example.abyss.world.World.UNLOADED && (com.example.abyss.world.voxel.VoxelType.isSolid(block) || block == com.example.abyss.world.voxel.VoxelType.FINE.id());
     }
 
     // ------------------------------------------------------------------ keeping
@@ -177,6 +195,7 @@ public final class Remains extends Body {
         String how = in.readUTF();
         Remains r = new Remains(x, y, z, yaw, since, how, in.readInt());
         r.seen = 99;
+        r.lain = true;
         r.bag.read(in);
         r.pouch.read(in);
         r.hooks.addAll(Belongings.items(in, in.readInt()));

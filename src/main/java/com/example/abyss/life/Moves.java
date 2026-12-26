@@ -315,6 +315,64 @@ final class Moves {
         p.ahead = -6.5f;
     }
 
+    /**
+     * Up over an edge from what they climbed: one hand after the other onto it, up until they can press down on it, a foot onto it, and to their feet.
+     *
+     * @param u     how far through it they are, 0 to 1
+     * @param up    how high the edge is over their feet, and how far {@code ahead} of their middle
+     * @param holds how far before their middle what they climbed is
+     */
+    static void over(Pose p, float u, float up, float ahead, float holds) {
+        float pull = Pose.ramp(u, 0.12f, 0.44f);
+        float press = Pose.ramp(u, 0.4f, 0.62f);
+        float stands = Pose.ramp(u, 0.72f, 1);
+        float bent = press * (1 - stands);
+        p.grip = 1 - Pose.ramp(u, 0.72f, 0.8f);
+        for (int k = 1; k >= -1; k -= 2) {
+            float[] h = k > 0 ? p.left : p.right;
+            // From the rope to the edge, in an arc; then they stay where they are while the rest goes up past them.
+            float to = Pose.ramp(u, k > 0 ? 0 : 0.09f, k > 0 ? 0.1f : 0.19f);
+            float arc = Pose.sin(to * Math.PI);
+            Pose.set(h, k * 0.9f, k > 0 ? 53 : 49, holds);
+            Pose.toward(h, k * 7.5f, up + 1.2f, ahead + 2.6f, to);
+            h[1] += 3 * arc;
+            h[2] -= 1.5f * arc;
+            Pose.toward(h, k * 8.4f, 28.5f, 2.5f, stands);
+        }
+        // Their feet walk up the wall below them; then the left one comes over the edge, and the other after it.
+        float walks = Pose.sin(pull * 2 * Math.PI);
+        float wall = ahead - 4.2f;
+        float knee = Pose.ramp(u, 0.5f, 0.66f);
+        float after = Pose.ramp(u, 0.7f, 0.9f);
+        Pose.set(p.footL, 3.4f, 8 + 5 * walks, wall);
+        Pose.set(p.footR, -3.4f, 8 - 5 * walks + 3 * press, wall);
+        Pose.toward(p.footL, 4.4f, up + 3, ahead + 9.5f, knee);
+        p.footL[1] += 5 * Pose.sin(knee * Math.PI);
+        p.footL[2] -= 3 * Pose.sin(knee * Math.PI);
+        Pose.toward(p.footR, -4.2f, up + 3, ahead + 12, after);
+        p.footR[1] += 6 * Pose.sin(after * Math.PI);
+        p.toeL = 0.1f - 0.5f * (1 - knee) * (1 - press);
+        p.toeR = (-0.4f + 1.2f * press) * (1 - after);
+        p.kneeL = 0.35f * (1 - stands);
+        p.kneeR = 0.45f * (1 - stands);
+        p.elbowL = p.elbowR = 0.5f + 0.4f * bent;
+        p.bend = 0.08f + 0.2f * pull * (1 - stands) + 0.72f * bent;
+        p.hipPitch = 0.3f * bent;
+        p.nod = -0.35f * (1 - press) * (1 - 0.5f * pull) - 0.35f * bent;
+        p.lean = 0.1f * Pose.sin(knee * Math.PI);
+        p.twist = -0.12f * Pose.sin(pull * Math.PI);
+        p.drop = 1 + 2.5f * bent;
+        p.ahead = (holds - 8) * (1 - pull) + 5 * bent;
+        // The ground has their feet and hands, not they: whatever they lean in goes off that.
+        for (float[] f : new float[][]{p.footL, p.footR}) {
+            f[2] -= p.ahead;
+        }
+        float held = 1 - stands;
+        p.left[2] -= p.ahead * held;
+        p.right[2] -= p.ahead * held;
+        p.hem = 0.05f - 0.12f * bent;
+    }
+
     /** On a wall: a hand and the foot on the other side at a time, the way they go; {@code dx} to their left and {@code dy} up, together of length 1. */
     static void wall(Pose p, float phase, float goes, float dx, float dy, float cycle, float t) {
         float c = phase / (2 * (float) Math.PI);

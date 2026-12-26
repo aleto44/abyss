@@ -90,12 +90,14 @@ class PosturesTest {
                 case CAUGHT -> Kind.CRESCENT;
                 case HEAVES -> Kind.FOLDING_STAIR;
                 case SHAKES -> Kind.PATIENT_HAMMER;
+                case TWIRLS, LOBS -> Kind.GRAPNEL;
                 default -> null;
             };
             all.add(new Move(d.name(), k, null, (s, e, st, t, i) -> {
                 switch (d) {
                     case WHIRLS -> e.circles(-5 * t - 2.75 * t * t, -(4.5 + 5.5 * t), Math.min(1, t));
                     case HAULS, YANKED -> e.hauls(0.95, 0.05, 0, 5 * DT, d == Does.YANKED, d == Does.YANKED && st.way == Stance.Way.AIR);
+                    case TWIRLS -> e.twirls(6.5 * t + 2.9 * t * t, Math.min(1, t / 1.3f));
                     case SHAKES -> e.shakes(1);
                     case PAWS, RAMS, REACHES -> {
                         if (t < 0.8f) {

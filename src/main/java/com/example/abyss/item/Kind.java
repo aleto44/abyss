@@ -137,6 +137,7 @@ public enum Kind {
     PAILS(TOOL, 6, 5, "Pails and yoke", "Two empty pails."),
     YOKE(TOOL, 6, 5, "Water on a yoke", "Two pails, full."),
     COIL(TOOL, 3, 3, "Coil of rope", "Forty blocks of good hemp. Tie it to a peg or to wood, and climb it. It is untied where it is tied, at the top."),
+    GRAPNEL(TOOL, 2, 3, "Grapnel", "Four claws on thirty blocks of rope. Swing it, throw it up, and pull before you trust it."),
     LEDGER(TOOL, 2, 2, "Ledger", "What came in, what went out."),
     QUILL(TOOL, 1, 1, 10, "Quill", "A goose's."),
     BOOK(TOOL, 2, 3, "Great book", "Page after page of the way down."),

@@ -7,7 +7,7 @@ import com.example.abyss.item.Kind;
 public final class Stance {
 
     /** On foot, or how else they hold on or hold themselves: hanging from something overhead, and flying, last but for rolling on the ground. */
-    public enum Way {FOOT, AIR, CLIMB, CLING, GLIDE, SWIM, YIELD, COWER, HANG, FLY, ROLL}
+    public enum Way {FOOT, AIR, CLIMB, CLING, GLIDE, SWIM, YIELD, COWER, HANG, FLY, ROLL, OVER}
 
     public Way way = Way.FOOT;
     /** Radians, 0 along +x. */
@@ -36,6 +36,12 @@ public final class Stance {
     public float depth;
     /** They go down in water, whatever they do. */
     public boolean sinks;
+    /** What they climb on is so far before their middle, in blocks. */
+    public float holds = 0.05f;
+    /** How far through getting up over an edge they are, 0 to 1; how high that is over their feet, and how far before their middle, in blocks. */
+    public float heaves;
+    public float edgeUp;
+    public float edgeAhead;
     /** Seconds since they were last shown; 0 for a picture by itself, with nothing before it. */
     public float dt;
     /** Seconds, for what sways. */
@@ -136,6 +142,14 @@ public final class Stance {
             spot[1] = (float) (g[1] - y);
             spot[2] = (float) (g[2] - z);
         }
+    }
+
+    /** What they climb on, and the edge they get up over, are where that body has them, whose feet are shown there. */
+    public void climbs(com.example.abyss.entity.Player b, double x, double y, double z) {
+        holds = b.gifts.rope[5] == 0 && b.gifts.rope[6] == 0 ? 0.05f : (float) b.gifts.rope[7];
+        heaves = b.over();
+        edgeUp = b.edgeUp(y);
+        edgeAhead = b.edgeAhead(x, z);
     }
 
     /** Which way their body is turned, radians: not where they look, if something has them round. */

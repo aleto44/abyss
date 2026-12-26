@@ -44,7 +44,13 @@ public final class Effort {
         /** Something that takes both arms is thrown down before them. */
         HEAVES,
         /** What they hold trembles with what it has kept. */
-        SHAKES
+        SHAKES,
+        /** A hook goes round beside them on a short length of rope. */
+        TWIRLS,
+        /** It is let go, up and away from under the hand. */
+        LOBS,
+        /** Both hands go down into something that has grown over the ground, and wrench it loose. */
+        TEARS
     }
 
     private static final Does[] ALL = Does.values();
@@ -59,6 +65,8 @@ public final class Effort {
     public static final float BLOWS = 0.95f;
     /** How long they gather themselves to throw something down with both arms, before it leaves them. */
     public static final float GATHERS = 0.24f;
+    /** How long their hands take down into what has grown there, before it gives. */
+    public static final float GRIPS = 0.26f;
 
     static {
         LASTS[Does.HURLED.ordinal()] = 1.1f;
@@ -69,6 +77,8 @@ public final class Effort {
         LASTS[Does.BLOWS.ordinal()] = BLOWS + 0.55f;
         LASTS[Does.STUNNED.ordinal()] = 1.3f;
         LASTS[Does.HEAVES.ordinal()] = GATHERS + 0.6f;
+        LASTS[Does.LOBS.ordinal()] = 0.95f;
+        LASTS[Does.TEARS.ordinal()] = GRIPS + 0.5f;
     }
 
     private final float[] how = new float[MANY];
@@ -124,6 +134,25 @@ public final class Effort {
         round = (float) at;
         this.fast = (float) fast;
         this.charge = charge;
+    }
+
+    /** Where a hook is on its way round beside them, radians, 0 straight ahead and up a quarter on, and how fast it has got, 0 to 1. */
+    public void twirls(double at, float fast) {
+        keeps(Does.TWIRLS);
+        round = (float) at;
+        charge = fast;
+    }
+
+    /** How far ahead and how far up of where it is held the hand is that swings it, each -1 to 1: it goes a little before the hook. */
+    float[] leads() {
+        float a = round + 0.7f;
+        return new float[]{Pose.cos(a), sin(a)};
+    }
+
+    /** How far through its throw the arm is, 0 to 1. */
+    float lobs() {
+        float at = since(Does.LOBS);
+        return at < 0 ? 0 : ease(at / 0.2f);
     }
 
     /** What they let go of has come to the end of its chain, and jerks them after it. */
@@ -346,6 +375,9 @@ public final class Effort {
         rams(p);
         stunned(p, foot);
         heaves(p, s, still);
+        twirled(p, s, still);
+        lobbed(p, s, still);
+        tears(p, still);
         float j = shaking();
         if (j > 0) {
             for (int i = 0; i < 3; i++) {
@@ -730,6 +762,93 @@ public final class Effort {
             p.footR[1] += 2.5f * q * k;
             p.toeR += 0.45f * q * k;
             toward(p.footR, -5, p.footR[1], -6.5f, k);
+            p.reach(1, 1);
+        }
+    }
+
+    /** How far what they have hold of has come loose, 0 to 1: it holds, and then gives all at once. */
+    float loose() {
+        float at = since(Does.TEARS);
+        return at < 0 ? 0 : ease((at - GRIPS) / 0.17f);
+    }
+
+    /** Down over it on bent knees with both hands in it; and back up with it, their weight thrown away from it and a shoulder going first. */
+    private void tears(Pose p, boolean still) {
+        float at = since(Does.TEARS);
+        if (at < 0) {
+            return;
+        }
+        float k = ease(at / 0.14f) * (1 - ramp(at, GRIPS + 0.2f, GRIPS + 0.5f));
+        float q = loose();
+        float strains = ramp(at, 0.14f, GRIPS) * (1 - q);
+        toward(p.right, mix(-3.5f, -9, q), mix(13, 30, q), mix(17, 10, q), k);
+        toward(p.left, mix(3.5f, 1.5f, q), mix(12, 27, q), mix(18, 13, q), k);
+        p.bend += mix(0.95f, 0.22f, q) * k;
+        p.nod -= mix(0.25f, 0.02f, q) * k;
+        p.twist -= 0.4f * q * k;
+        if (still) {
+            p.drop += (mix(9.5f, 3.5f, q) - 1.2f * strains) * k;
+            p.swayZ += (mix(-2.5f, -4.5f, q) - 1.2f * strains) * k;
+            toward(p.footL, 5, 2.6f, 7, k);
+            toward(p.footR, -5.4f, 2.6f, -5, k);
+            p.reach(1, 1);
+        }
+    }
+
+    /** The one hand makes small rounds a little ahead of the hook, the other has the coil; they give with the knees each time it comes down. */
+    private void twirled(Pose p, Stance s, boolean still) {
+        float k = of(Does.TWIRLS);
+        if (k <= 0) {
+            return;
+        }
+        float[] a = leads();
+        float hard = 0.5f + 0.5f * charge;
+        float side = s.leftly ? -1 : 1;
+        toward(s.leftly ? p.left : p.right, -side * 11.5f, 37.5f + 2.6f * hard * a[1], 9.5f + 3 * hard * a[0], k);
+        toward(s.leftly ? p.right : p.left, side * 6.5f, 34 + 0.5f * a[1], 11, k);
+        p.twist += side * (-0.2f + 0.06f * a[0]) * hard * k;
+        p.look += side * 0.18f * hard * k;
+        p.lean += side * 0.07f * hard * k;
+        p.bend += (0.05f + 0.03f * a[0]) * hard * k;
+        p.hem += 0.05f * hard * a[0] * k;
+        if (still) {
+            p.drop += (2.2f - 0.9f * a[1]) * hard * k;
+            p.swayZ += 0.9f * a[0] * hard * k;
+            toward(p.footL, 5.2f, p.footL[1], side > 0 ? 6 : -5, k);
+            toward(p.footR, -5.2f, p.footR[1], side > 0 ? -5 : 6, k);
+            p.reach(1, 1);
+        }
+    }
+
+    /** Up after it with the arm and the whole side, on the toes of the foot that is behind, and the rope runs out through the other hand. */
+    private void lobbed(Pose p, Stance s, boolean still) {
+        float at = since(Does.LOBS);
+        if (at < 0) {
+            return;
+        }
+        float k = ease(at / 0.05f) * (1 - ramp(at, 0.5f, 0.95f));
+        float q = lobs();
+        float side = s.leftly ? -1 : 1;
+        toward(s.leftly ? p.left : p.right, -side * mix(11, 5.5f, q), mix(33, 60, q), mix(6, 17, sin(Math.min(1, q * 1.15f) * Math.PI / 2)), k);
+        toward(s.leftly ? p.right : p.left, side * 6.5f, mix(34, 38, q) + 0.8f * sin(at * 31) * k, 13, k);
+        p.twist += side * mix(-0.4f, 0.42f, q) * k;
+        p.look -= side * mix(-0.25f, 0.28f, q) * k;
+        p.bend += mix(0.16f, -0.16f, q) * k;
+        p.nod -= 0.16f * q * k; // their eyes go with it
+        p.lean -= side * 0.05f * q * k;
+        p.hem += 0.12f * q * k;
+        if (still) {
+            p.drop += mix(5, 0.4f, q) * k;
+            p.swayZ += mix(-2, 4.5f, q) * k;
+            float[] front = side > 0 ? p.footL : p.footR;
+            float[] behind = side > 0 ? p.footR : p.footL;
+            toward(front, side * 4.8f, 2.6f + 2.5f * sin(q * Math.PI), mix(5, 9, q), k);
+            toward(behind, -side * 5, 2.6f + 2.4f * q, -6.5f, k);
+            if (side > 0) {
+                p.toeR += 0.5f * q * k;
+            } else {
+                p.toeL += 0.5f * q * k;
+            }
             p.reach(1, 1);
         }
     }

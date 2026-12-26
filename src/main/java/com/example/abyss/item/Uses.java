@@ -156,6 +156,7 @@ public final class Uses {
             case DRY_SOCK -> List.of(right("rub yourself dry"));
             case FRIENDS_WHISTLE -> List.of(right("blow it"));
 
+            case GRAPNEL -> List.of(new Use(Button.GUARD, "and let go", "swing it, and throw it"), new Use(Button.GUARD, "with it out there", "haul on the rope"));
             case COINS, LAMP, TORCH, CAP_LAMP, FLARE, GLOWCAP, KNIFE, SWORD, POWDER, DRESSING, BLOOD_RELIC, PICK, HAMMER, PEG, TONGS, AXE, SICKLE, CLEAVER, BOW, ARROW, SPEAR, STAFF, SAW,
                  BROOM, HOE, FLAIL, ROD, PADDLE, NET, PAIL, PAILS, YOKE, COIL, LEDGER, QUILL, BOOK, LETTER, CURTAIN_PELT, STUMP_FEATHER, PALE_SKIN, HOOD, WIDE_HAT, COWL, CREST, GREATCOAT, ROBE,
                  MANTLE, CAPE, PLATES, QUILT, BOILED, MUG, SPOON, BREAD, APPLE, CHEESE, BOTTLE, BOWL, CANDLE, FISH, CRATE, CHEST, CASE, SACK, FLOUR, KEG, BOARDS, LOG, STONE, BARS, CLOTH, HIDE,
@@ -172,6 +173,7 @@ public final class Uses {
     private static boolean out(Kind k, Use u) {
         return switch (k) {
             case GIVE_AND_TAKE -> u.where.equals("with it stuck");
+            case GRAPNEL -> u.where.equals("with it out there");
             case HOUND_KNIVES -> u.where.equals("with an empty hand");
             default -> false;
         };

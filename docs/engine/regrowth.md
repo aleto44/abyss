@@ -84,6 +84,16 @@ remeshed for every block, and stop for the frame after 2 ms or 3,000 blocks: a t
 mouth, or from anything alive it touches; cutting growth starts its time again; nothing grows where the
 player or a model stands.
 
+### Over the dead (`Shrouds`)
+
+`play/Shrouds` has the layer grow over the dead: `Remains` and other delvers' `Person`s, both as a `Lies` (who, where, which way, since when). All that is kept is one moment, `grows`: what has grown is worked out from that, the world's age
+and the layer's `Regrowth.Cover` (which way it grows, of what, how long until they are covered). Tearing moves the moment later, so growth comes back by itself, and an hour away costs nothing.
+
+- **On them:** `art/Shroud` draws it in six steps, in one of three ways: strands, a crust or shards. Past `Shrouds.HOLDS` they can't be got at. `Shrouds.grips` takes a handful off when the hands of `Effort.Does.TEARS` give.
+- **Over them:** once they are covered, `Regrowth.bury` is told which blocks lie on them and since when, and closes those like a hole in the layer. It stays off the blocks above (`Shrouds.above`), so it ends in a mound. In the Throat the wind doesn't scour that away.
+- **Dug free:** a block taken away over them takes `DUG` of the growth along. While blocks have grown round a body it doesn't fall, even if the ground under it goes.
+- Nothing grows over them in the Source, or where `keepOff` keeps growth away. `grows` is saved at the end of `fallen` and of what is kept of the other delvers. A save without it counts from when they died.
+
 `/grow DAYS` makes the world older, to see it work. F3 shows the age, the edits and how many blocks wait.
 
 **Looking ahead** (`Foresight`). For the Early Map a copy of the chunks round a place, with their edits, is taken on the main thread, and the same `Regrowth` runs on the copy on a thread of its own, up to 12 of these days
@@ -129,7 +139,7 @@ the game saves on closing, and autosaves wait while it is carried.
 `Debris` is what flies: at most 3,000 tumbling cubes with the layer's gravity and wind. A broken block
 isn't one piece: about one in seven stays whole as rubble, and each gives none to a few chips and specks, mostly
 small, each with its own way and speed. Rubble bounces, rolls off the edge of a heap, then turns square and fills
-out into a block; in water, brine or lava it does so on the bottom. Chips lie a while before they shrink away, and dust curls down in wisps. In the Hanging
+out into a block; in water, brine or lava it does so on the bottom, and on a slab or anything else built of small cubes on top of it. Chips lie a while before they shrink away, and dust curls down in wisps. In the Hanging
 Gardens rubble hangs for 2.5–6.5 s, then drifts back to where it broke off and becomes blocks again; all of it is
 at rest within 20 s (`PowersTest`). What broke off above the Gardens falls on through them.
 

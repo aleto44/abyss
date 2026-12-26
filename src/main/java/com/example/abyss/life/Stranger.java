@@ -388,6 +388,7 @@ public final class Stranger {
         Gifts g = b.gifts;
         s.stance.way = switch (g.way) {
             case CLIMB -> Stance.Way.CLIMB;
+            case OVER -> Stance.Way.OVER;
             case CLING -> g.wallX == 0 && g.wallZ == 0 ? Stance.Way.HANG : Stance.Way.CLING;
             case GLIDE -> Stance.Way.GLIDE;
             case HANG, HELD, SWING -> Stance.Way.HANG;
@@ -395,6 +396,7 @@ public final class Stranger {
             case FOOT -> b.submerged > 0.45f ? Stance.Way.SWIM : b.onGround || Math.abs(b.vy) < 3 ? Stance.Way.FOOT : Stance.Way.AIR;
         };
         s.stance.depth = (float) (b.submerged * Player.HEIGHT);
+        s.stance.climbs(b, b.x, b.y, b.z);
     }
 
     /** Their body is their own again, on the ground. */

@@ -419,6 +419,7 @@ public final class Journal {
             case DRY_SOCK -> "Rub it over you. Dry.";
             case FRIENDS_WHISTLE -> "Heard by who shared your fire. Nobody else.";
             case COIL -> "Tie it off. Climb.";
+            case GRAPNEL -> "Throw it up. Pull before you trust it.";
             case LAMP -> "Light. Works from a hook. Cover it when you hear something.";
             case TORCH -> "Brighter than a lantern. Burns down. Not under water.";
             case CAP_LAMP -> "Light where you look. Both hands free.";

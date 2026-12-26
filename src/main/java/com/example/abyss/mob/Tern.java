@@ -133,6 +133,7 @@ final class Tern extends Mob {
     void live(float dt) {
         left -= dt;
         asks -= dt;
+        scared = Math.max(0, scared - dt);
         boolean flies = does != Does.SITS;
         spread += ((flies ? 1 : 0) - spread) * Math.min(1, dt * 8);
         if (asks <= 0) {
@@ -155,8 +156,8 @@ final class Tern extends Mob {
                 // Out over the pit; over somebody's head if there is one to be seen off.
                 double cx = at != null ? at.x() : home.x() + Math.cos(home.along() + 1.57) * 6;
                 double cz = at != null ? at.z() : home.z() + Math.sin(home.along() + 1.57) * 6;
-                double high = at != null ? at.y() + 5.5 + slot % 4 * 0.8 : home.y() + 7 + slot % 5 * 1.4 + Math.sin(t * 0.3) * 2;
-                double r = at != null ? 4 + slot % 3 : round;
+                double high = at != null ? at.y() + 5.5 + slot % 4 * 0.8 : home.y() + 7 + slot % 5 * 1.4 + Math.sin(t * 0.3) * 2 + Math.min(4, scared);
+                double r = at != null ? 4 + slot % 3 : round + Math.min(3, scared);
                 fly(cx + Math.cos(turn) * r, high, cz + Math.sin(turn) * r, 8, 2.6f, dt);
                 if (at == null && left <= 0) {
                     does = Does.LANDS;
@@ -195,7 +196,7 @@ final class Tern extends Mob {
                 fly(x + vx, home.y() + 10, z + vz, 9, 3, dt);
                 if (left <= 0) {
                     does = Does.FLIES;
-                    left = 1 + random.nextFloat() * 2;
+                    left = Math.max(scared, 1 + random.nextFloat() * 2);
                 }
             }
             case LANDS -> {
@@ -209,6 +210,26 @@ final class Tern extends Mob {
 
     private static double sq(double v) {
         return v * v;
+    }
+
+    /** For how much longer they are up, and have no mind for anybody. */
+    private float scared;
+
+    /** Up they all go. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        at = null;
+        scared = 9 + random.nextFloat() * 9;
+        left = scared;
+        if (does == Does.SITS || does == Does.LANDS) {
+            does = Does.FLIES;
+            vy = 4;
+            vx = (float) (x - fx) / (float) Math.max(1, d) * 4;
+            vz = (float) (z - fz) / (float) Math.max(1, d) * 4;
+        } else if (does == Does.DIVES) {
+            climb();
+        }
+        pit.sound(Sound.TERN_SCREAM, this, 1, 1 + random.nextFloat() * 0.3f);
     }
 
     private void climb() {
@@ -250,6 +271,12 @@ final class Tern extends Mob {
 
     /** Whether somebody is near the nests. */
     private void minds() {
+        if (scared > 0) {
+            if (random.nextInt(6) == 0) {
+                pit.sound(Sound.TERN_SCREAM, this, 0.7f, 0.95f + random.nextFloat() * 0.35f);
+            }
+            return;
+        }
         Quarry q = nearest(WARNS + 6);
         double d = q == null ? 99 : Math.sqrt(sq(q.x() - home.x()) + sq((q.y() - home.y()) * 1.4) + sq(q.z() - home.z()));
         boolean wakes = true;

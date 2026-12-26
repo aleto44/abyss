@@ -63,6 +63,7 @@ What a "?" does is for whoever holds it to find out: the line at the foot of the
 | The Grudge | Hold right click: stop blows. F: give them all back. |
 | The Downstroke | Left click: strike, downwards. Hold left click: leap with it, and come down on them. |
 | The Last Word | Hold left click until the ring is full, and let go: all that is ahead is gone. |
+| Grapnel | Hold right click and let go: swing it, and throw it. Hold right click with it out there: haul on the rope. |
 
 ### Grown in
 

@@ -609,7 +609,7 @@ final class Ground implements Field {
     com.example.abyss.world.power.Slice.Done opens(Fan c) {
         for (Device d : List.copyOf(play.devices)) {
             switch (d.kind()) {
-                case ENDLESS_ROPE, COIL -> {
+                case ENDLESS_ROPE, COIL, GRAPNEL -> {
                     double k = c.crosses(d.x, d.y, d.z, d.x, d.extent, d.z);
                     if (k >= 0) {
                         play.cutRope(d, d.y + (d.extent - d.y) * k);
@@ -696,7 +696,7 @@ final class Ground implements Field {
             }
         }
         for (Device d : List.copyOf(play.devices)) {
-            if (d.kind() == Kind.ENDLESS_ROPE || d.kind() == Kind.COIL) {
+            if (d.rope()) {
                 for (double up = d.y; up > d.extent; up -= 0.5) {
                     if (off(x, y, z, ray, from, to, d.x, up, d.z) < r) {
                         play.cutRope(d, up);

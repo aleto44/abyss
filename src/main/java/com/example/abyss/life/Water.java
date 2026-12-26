@@ -14,10 +14,11 @@ public final class Water {
     private static final float SEEN = 110;
 
     /** How long a piece of a rope that lies on the ground is. */
-    private static final float SHORT = 0.25f;
+    public static final float SHORT = 0.25f;
 
     private static Figure rope;
-    private static Figure strand;
+    private static Figure half;
+    private static Figure mark;
     private static Figure column;
     private static Figure sliced;
     private static final int SLICES = 8;
@@ -49,15 +50,68 @@ public final class Water {
         return rope;
     }
 
-    private static Figure strand() {
-        if (strand == null) {
+    private static Figure half() {
+        if (half == null) {
             Sculpt s = new Sculpt();
             s.joint(0, 0, 0);
-            s.put(field(-1, 0, -1, 1, SHORT / Look.UNIT, 1, (x, y, z) -> x * x + z * z < 0.9f),
+            s.put(field(-1, 0, -1, 1, SHORT / 2 / Look.UNIT, 1, (x, y, z) -> x * x + z * z < 0.9f),
                     (x, y, z) -> Math.floorMod((int) Math.floor(y * 0.9f + Math.atan2(z, x) * 1.2f), 3) == 0 ? 0x8f7647 : Look.ROPE);
-            strand = s.finish(Look.CUBE);
+            half = s.finish(Look.CUBE);
         }
-        return strand;
+        return half;
+    }
+
+    /** Half a piece with a band of tarred twine about it: the marks a rope is paid out by. */
+    private static Figure mark() {
+        if (mark == null) {
+            Sculpt s = new Sculpt();
+            s.joint(0, 0, 0);
+            s.put(field(-1.6f, 0, -1.6f, 1.6f, SHORT / 2 / Look.UNIT, 1.6f, (x, y, z) -> x * x + z * z < 1.9f), 0x4a3524);
+            mark = s.finish(Look.CUBE);
+        }
+        return mark;
+    }
+
+    /**
+     * A piece of rope from one place to another, both from the camera, that are half of {@link #SHORT} apart or a little more or less: it is stretched to go all the way.
+     *
+     * @param marked with a band about it
+     */
+    public static void piece(Stage stage, float x, float y, float z, float toX, float toY, float toZ, boolean marked, float open) {
+        float dx = toX - x;
+        float dy = toY - y;
+        float dz = toZ - z;
+        float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < 1e-4f || x * x + y * y + z * z > 60 * 60) {
+            return;
+        }
+        Affine a = ONE[0].stand(x, y, z, 0, Look.UNIT);
+        a.swing(0, 1, 0, -dz / d, dy / d, dx / d); // as it stands its left is -z, and ahead of it x
+        Figure f = marked ? mark() : half();
+        float k = d * 1.08f / (SHORT / 2);
+        a.bx *= k;
+        a.by *= k;
+        a.bz *= k;
+        stage.add(f, f.colours(), 0, ONE, open, x, y, z, 0.6f);
+    }
+
+    /** A line of pieces through some places, from the camera, each three numbers of {@code at}. */
+    public static void through(Stage stage, float[] at, int many, boolean marks, float open) {
+        double along = 0;
+        for (int i = 0; i + 1 < many; i++) {
+            float dx = at[3 * i + 3] - at[3 * i];
+            float dy = at[3 * i + 4] - at[3 * i + 1];
+            float dz = at[3 * i + 5] - at[3 * i + 2];
+            float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            int n = Math.clamp(Math.round(d / (SHORT / 2)), 1, 400);
+            for (int k = 0; k < n; k++) {
+                float a = k / (float) n;
+                float b = (k + 1) / (float) n;
+                boolean m = marks && Math.floor(along + d * b) > Math.floor(along + d * a);
+                piece(stage, at[3 * i] + dx * a, at[3 * i + 1] + dy * a, at[3 * i + 2] + dz * a, at[3 * i] + dx * b, at[3 * i + 1] + dy * b, at[3 * i + 2] + dz * b, m, open);
+            }
+            along += d;
+        }
     }
 
     private static Figure column() {
@@ -126,24 +180,6 @@ public final class Water {
     /** A rope from {@code top} down to {@code bottom}, both from the camera; only what is near is drawn. */
     public static void rope(Stage stage, float x, float top, float bottom, float z, float open) {
         lengths(stage, rope(), x, top, bottom, z, open, 0.2f, 60);
-    }
-
-    /** A rope lying from one place to another that is as high: from what it is tied to, to the edge it goes over. */
-    public static void run(Stage stage, float x, float y, float z, float toX, float toZ, float open) {
-        float far = (float) Math.hypot(toX - x, toZ - z);
-        float yaw = (float) Math.atan2(toZ - z, toX - x);
-        if (far < 0.05f || x * x + y * y + z * z > 60 * 60) {
-            return;
-        }
-        // Its lengths are laid so that the last ends at the edge; the first starts where it is tied.
-        int n = (int) Math.ceil(far / SHORT);
-        for (int i = 0; i < n; i++) {
-            float at = i * (far - SHORT) / Math.max(1, n - 1);
-            float ax = x + (float) Math.cos(yaw) * at;
-            float az = z + (float) Math.sin(yaw) * at;
-            ONE[0].stand(ax, y + 0.05f, az, yaw, Look.UNIT).pitch((float) Math.PI / 2);
-            stage.add(strand(), strand().colours(), 0, ONE, open, ax, y, az, 0.6f);
-        }
     }
 
     /** Water falling up between two heights: it comes out at the lower one and is gone at the upper one, and all of it moves all the time. */

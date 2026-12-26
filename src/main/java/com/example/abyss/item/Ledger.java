@@ -19,7 +19,7 @@ public final class Ledger {
     }
 
     /** What is everybody's to know, of what the book has a line for. */
-    private static final List<Kind> TOOLS = List.of(Kind.LAMP, Kind.COIL, Kind.PEG, Kind.HAMMER, Kind.DRESSING);
+    private static final List<Kind> TOOLS = List.of(Kind.LAMP, Kind.COIL, Kind.GRAPNEL, Kind.PEG, Kind.HAMMER, Kind.DRESSING);
 
     private static final List<Says> NOTES = List.of(
             new Says(Journal.TOWN, "Marit", 1, "The hall buys what you bring up. New things pay more, to all of you alike."),

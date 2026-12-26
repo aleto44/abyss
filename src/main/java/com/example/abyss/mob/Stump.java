@@ -230,7 +230,7 @@ final class Stump extends Mob {
             return;
         }
         Pit.Heard h = pit.heard(this, 1.7f, 0);
-        if (h != null && Math.hypot(h.x() - home.x(), h.z() - home.z()) < 60) {
+        if (h != null && h.carries() < Pit.BOOMS && pit.age > deaf && Math.hypot(h.x() - home.x(), h.z() - home.z()) < 60) {
             Quarry q = null;
             for (Quarry o : pit.quarries) {
                 if (o.there() && Math.hypot(o.x() - h.x(), o.z() - h.z()) < 4) {
@@ -242,6 +242,23 @@ final class Stump extends Mob {
             heardAt = pit.age;
             prey = q == null ? nearest(60) : q;
         }
+    }
+
+    /** Until when it hears nothing. */
+    private double deaf = -99;
+
+    /** It is nearly all ears: it claps shut where it is, and for a while whoever walks by could sing. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        deaf = pit.age + 24 - d / 7;
+        prey = null;
+        met = true;
+        wantsShut = 1;
+        gapes = 0;
+        does = Does.STANDS;
+        left = (float) (deaf - pit.age);
+        stand();
+        pit.sound(Sound.STUMP_CREAK, this, 1, 0.75f);
     }
 
     private void gape(Quarry q) {

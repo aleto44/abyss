@@ -42,6 +42,7 @@ final class Follower extends Beast {
     private float sniffs = 3;
     private double climbY;
     private int tries;
+    private boolean runs;
 
     Follower(Pit pit, Home home, int slot) {
         super(pit, home, slot, Bodies.UNIT * 1.22f, 10.6f, 25, 0, -10.6f, 25, 2, 10.6f, -27, 3, -10.6f, -27, 1);
@@ -282,7 +283,7 @@ final class Follower extends Beast {
             }
             case OFF -> {
                 wantsDown = 0.2f;
-                go(toX, toZ, hurt > tough() * 0.5f ? 6 : 2.4f);
+                go(toX, toZ, runs || hurt > tough() * 0.5f ? 6 : 2.4f);
                 if (away(toX, toZ) < 1.5 || left <= 0 || stuckFor > 1) {
                     // Into some crack. It has time.
                     Quarry q = nearest(60);
@@ -459,12 +460,29 @@ final class Follower extends Beast {
 
     private void off(boolean fast) {
         does = Does.OFF;
+        runs = false;
         wings = false;
         left = fast ? 7 : 16;
         stuckFor = 0;
         double a = prey == null ? random.nextDouble() * 6.28 : Math.atan2(z - prey.z(), x - prey.x()) + (random.nextDouble() - 0.5) * 0.8;
         toX = x + Math.cos(a) * 26;
         toZ = z + Math.sin(a) * 26;
+    }
+
+    /** It goes by its nose, and the air is all powder and dust: it gives up, and gets out of there. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        if (does == Does.CLIMBS) {
+            letsGo();
+        }
+        prey = null;
+        food = null;
+        pit.sound(Sound.FOLLOWER_HISS, this, 1, 1.3f);
+        off(true);
+        double a = Math.atan2(z - fz, x - fx) + (random.nextDouble() - 0.5) * 0.6;
+        toX = x + Math.cos(a) * 30;
+        toZ = z + Math.sin(a) * 30;
+        runs = true;
     }
 
     /** Meat, anywhere near. */

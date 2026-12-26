@@ -357,7 +357,7 @@ final class Other implements Stranger.Mind {
             @Override
             public List<double[]> lines() {
                 Person p = self.person();
-                return play.devices.stream().filter(d -> (d.kind() == Kind.ENDLESS_ROPE || d.kind() == Kind.COIL) && Math.hypot(d.x - p.x(), d.z - p.z()) < 60)
+                return play.devices.stream().filter(d -> d.rope() && Math.hypot(d.x - p.x(), d.z - p.z()) < 60)
                         .map(d -> new double[]{d.x, d.z, d.y, d.extent}).toList();
             }
         };
@@ -410,6 +410,7 @@ final class Other implements Stranger.Mind {
 
     private void died() {
         past.dead = true;
+        past.grows = play.air.age();
         past.met = true;
     }
 
@@ -1542,6 +1543,9 @@ final class Other implements Stranger.Mind {
         legs.softly(soft);
         legs.tick(dt, hurries && !soft && self.lame() > 0.8);
         self.led(legs.body);
+        if (legs.body.gifts.way == Gifts.Way.CLIMB) {
+            play.hung.grips(legs.body.x, legs.body.y, legs.body.z, play.air.age());
+        }
     }
 
     boolean wet() {

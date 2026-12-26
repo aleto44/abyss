@@ -252,6 +252,16 @@ public final class Debris {
         pieces.add(piece(kind, type, x, y, z, vx, vy, vz));
     }
 
+    /** Throws a small tuft or flake of something that grew. */
+    void shred(VoxelType type, double x, double y, double z, float vx, float vy, float vz) {
+        if (pieces.size() < MOST) {
+            Piece p = piece(Kind.CHIP, type, x, y, z, vx, vy, vz);
+            p.texels = random.nextInt(4) == 0 ? 2 : 1;
+            p.half = p.fullHalf = p.texels / 32f;
+            pieces.add(p);
+        }
+    }
+
     /** Drops a whole quarter cube of something built. */
     void piece(VoxelType type, double x, double y, double z, float vx, float vy, float vz) {
         if (pieces.size() < MOST) {
@@ -435,6 +445,10 @@ public final class Debris {
         float weight = weight(p.y);
         // What broke off where things have weight falls on through; only the Gardens' own rubble hangs.
         boolean floats = weight < 0.5f && weight(p.fromY) < 0.5f;
+        boolean returning = floats && p.kind == Kind.RUBBLE && p.age > p.hangs;
+        if (returning) {
+            weight = 0; // what draws it back holds it up too, or it would hang under its place where gravity is only half gone
+        }
         air.wind((float) p.x, (float) p.y, (float) p.z, wind);
         // How soon it moves with the air: dust at once, big pieces hardly.
         float drag = p.kind == Kind.DUST ? 2.5f : p.kind == Kind.CHIP ? 0.15f + 0.9f / p.texels : floats ? 0.6f : 0.03f;
@@ -451,7 +465,6 @@ public final class Debris {
             p.vx += 3f * dt * (float) Math.sin(1.7 * p.y + 2.1 * p.age + p.seed);
             p.vz += 3f * dt * (float) Math.cos(1.9 * p.y + 1.7 * p.age + p.seed);
         }
-        boolean returning = floats && p.kind == Kind.RUBBLE && p.age > p.hangs;
         if (returning) {
             double dx = p.fromX - p.x;
             double dy = p.fromY - p.y;
@@ -523,7 +536,7 @@ public final class Debris {
                 }
                 p.wet = water;
             }
-            if (p.kind == Kind.RUBBLE && landed && !floats && roll(p, bx, by, bz)) {
+            if (p.kind == Kind.RUBBLE && landed && !floats && (roll(p, bx, by, bz) || slips(p, bx, by, bz))) {
                 return true;
             }
             if (p.kind == Kind.RUBBLE && (landed && !floats || returning && touches(bx, by, bz))) {
@@ -544,6 +557,11 @@ public final class Debris {
         int bx = (int) Math.floor(p.x);
         int by = (int) Math.floor(p.y);
         int bz = (int) Math.floor(p.z);
+        for (int up = 1; up <= 3 && !givesWay(block(bx, by, bz)); up++) {
+            if (givesWay(block(bx, by + up, bz))) {
+                by += up; // on a slab or the like, which has this block to itself: it lies on top
+            }
+        }
         p.settling += dt;
         float left = SETTLES - p.settling;
         if (left <= 0f) {
@@ -626,7 +644,7 @@ public final class Debris {
             int side = (first + i) % 4;
             int dx = side == 0 ? 1 : side == 1 ? -1 : 0;
             int dz = side == 2 ? 1 : side == 3 ? -1 : 0;
-            if (!blocked(x + dx, y, z + dz) && !blocked(x + dx, y - 1, z + dz)) {
+            if (open(x + dx, y, z + dz) && open(x + dx, y - 1, z + dz)) {
                 p.x = x + dx + 0.5;
                 p.y = y - 0.01 + p.half;
                 p.z = z + dz + 0.5;
@@ -636,6 +654,37 @@ public final class Debris {
             }
         }
         return false;
+    }
+
+    /** Among strands taller than a block there is nowhere to lie: rubble slips out from between them to a side. */
+    private boolean slips(Piece p, int x, int y, int z) {
+        if (givesWay(block(x, y, z)) || givesWay(block(x, y + 1, z))) {
+            return false;
+        }
+        int first = random.nextInt(4);
+        for (int i = 0; i < 4; i++) {
+            int side = (first + i) % 4;
+            int dx = side == 0 ? 1 : side == 1 ? -1 : 0;
+            int dz = side == 2 ? 1 : side == 3 ? -1 : 0;
+            if (givesWay(block(x + dx, y, z + dz))) {
+                p.x = x + dx + 0.5;
+                p.z = z + dz + 0.5;
+                p.vx = dx;
+                p.vz = dz;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether rubble falls all the way through the middle of a block: a slab or a step built of small cubes holds it as well as a whole block. */
+    private boolean open(int x, int y, int z) {
+        for (int k = 0; k < FineBlocks.N; k++) {
+            if (stops(x + 0.5, y + (k + 0.5) * FineBlocks.CUBE, z + 0.5)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether something is in the way here; in a fine block, one of its cubes. */

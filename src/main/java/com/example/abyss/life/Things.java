@@ -305,6 +305,10 @@ public final class Things {
                 s.put(ball(0, 0.9f, 0, 0.7f), STAR);
                 yield done(s, Grip.HAFT, true);
             }
+            case GRAPNEL -> {
+                Relics.Held held = RelicsGear.grapnel(s, true, true);
+                yield done(s, held.grip(), held.upright());
+            }
             case PEG -> {
                 s.joint(0, 6, 0);
                 s.put(rod(0, 0.3f, 0, 0, 9, 0, 0.3f, 0.8f), (x, y, z) -> noise(x * 0.6f, y * 0.5f, z * 0.6f) > 0.62f ? RUST : Look.IRON);

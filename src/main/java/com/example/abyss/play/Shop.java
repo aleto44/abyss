@@ -60,7 +60,7 @@ final class Shop {
     /** What somebody has on their shelves, whatever comes and goes in the piles. */
     private static Kind[] shelf(Person p, long day) {
         return switch (p.role()) {
-            case "outfitter" -> new Kind[]{LAMP, TORCH, TORCH, CANDLE, CANDLE, CAP_LAMP, COIL, COIL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, QUILT, BOILED, FINERY[(int) Math.floorMod(day, FINERY.length)]};
+            case "outfitter" -> new Kind[]{LAMP, TORCH, TORCH, CANDLE, CANDLE, CAP_LAMP, COIL, COIL, GRAPNEL, HAMMER, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, PICK, HOOD, WIDE_HAT, CAPE, GREATCOAT, QUILT, BOILED, FINERY[(int) Math.floorMod(day, FINERY.length)]};
             case "innkeeper" -> new Kind[]{MUG, MUG, MUG, BOWL, BOWL, BREAD, CHEESE, BOTTLE};
             case "smith" -> new Kind[]{PICK, HAMMER, AXE, KNIFE, SICKLE, PLATES};
             case "quarryman" -> new Kind[]{POWDER, POWDER, POWDER, FLARE, FLARE, FLARE, PICK};
@@ -82,7 +82,7 @@ final class Shop {
      */
     private static Kind[] store(long day) {
         Random r = new Random(day * 0x9E3779B97F4A7C15L + 11);
-        List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, TORCH, TORCH, TORCH, FLARE, COIL, COIL, COIL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
+        List<Kind> all = new ArrayList<>(List.of(LAMP, LAMP, TORCH, TORCH, TORCH, FLARE, COIL, COIL, COIL, GRAPNEL, HAMMER, PICK, PEG, PEG, PEG, DRESSING, DRESSING, DRESSING, KNIFE, BARS, BARS, BOARDS, BOARDS, CLOTH, HOOD, CAPE, GREATCOAT));
         all.add(FINERY[(int) Math.floorMod(day + 1, FINERY.length)]);
         all.add(BLOOD_RELIC);
         all.add(MENDING_THREAD); // they buy every spool that comes up, and sell them on

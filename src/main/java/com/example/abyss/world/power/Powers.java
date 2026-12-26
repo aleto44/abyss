@@ -115,6 +115,20 @@ public final class Powers {
         regrowth.keepOff(where);
     }
 
+    /** How the layer covers whoever lies in a block, or null where nothing grows. */
+    public Regrowth.Cover covers(int x, int y, int z) {
+        return regrowth.covers(x, y, z);
+    }
+
+    /** The ground closes over these blocks too, from a moment on; and no longer. */
+    public void buries(long[] blocks, double since) {
+        regrowth.bury(blocks, since);
+    }
+
+    public void unburies(long[] blocks) {
+        regrowth.unbury(blocks);
+    }
+
     /** What growth will have made of the place round a block some days from now. The world is only looked at. */
     public Foresight foresee(int x, int y, int z, int reach) {
         return regrowth.foresee(x, y, z, reach);
@@ -493,6 +507,14 @@ public final class Powers {
     public void rubble(double x, double y, double z, VoxelType type, int many, double within) {
         for (int i = 0; i < many; i++) {
             debris.piece(type, x + spread() * within, y + spread() * within, z + spread() * within, spread() * 0.8f, 0.8f * random.nextFloat(), spread() * 0.8f);
+        }
+    }
+
+    /** Shreds of what somebody tears loose, thrown the way it is pulled. */
+    public void shreds(double x, double y, double z, VoxelType type, int many, double within, double vx, double vz) {
+        for (int i = 0; i < many; i++) {
+            debris.shred(type, x + spread() * within, y + 0.3 * random.nextFloat(), z + spread() * within,
+                    (float) vx * random.nextFloat() + spread() * 0.7f, 1 + 1.6f * random.nextFloat(), (float) vz * random.nextFloat() + spread() * 0.7f);
         }
     }
 

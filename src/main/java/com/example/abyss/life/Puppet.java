@@ -65,6 +65,11 @@ public final class Puppet {
         }
     }
 
+    /** Whether there is anything to see of them yet. */
+    public boolean made() {
+        return body != null;
+    }
+
     /** Shows them from outside, their feet at a place from the camera. */
     public void show(Stage stage, Stance s, Item hand, List<Item> hooks, float x, float y, float z, float open) {
         if (body != null) {
@@ -505,6 +510,16 @@ public final class Puppet {
             return;
         }
         LEFT[3] = 0;
+        if (grasps && !swings && close <= 0 && (hand == null || over)) {
+            // Both are on what they climb.
+            for (int k = 0; k < 2; k++) {
+                float[] h = seen(yaw, pitch, GRASPS[k]);
+                reach(TWO[k], yaw, pitch, k == 0 ? 0.36f : -0.36f, -0.6f, 0.1f, h[0], h[1], h[2], k == 0 ? 1 : -1);
+            }
+            stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+            uppers(stage, yaw, pitch, true, !oneArmed, open);
+            return;
+        }
         boolean hauling = hauls != null && !arms && !leftHanded;
         if (effort != null && !arms && !swings && !oneArmed && Math.max(effort.of(Effort.Does.HAULS), effort.of(Effort.Does.YANKED)) > 0.01f) {
             along(stage, hand, yaw, pitch, side, up, open);
@@ -740,7 +755,19 @@ public final class Puppet {
         float caught = e.of(Effort.Does.CAUGHT);
         float blows = e.of(Effort.Does.BLOWS);
         float heaves = e.of(Effort.Does.HEAVES);
-        if (points > 0) {
+        float twirls = e.of(Effort.Does.TWIRLS);
+        float lobs = e.of(Effort.Does.LOBS);
+        float tears = e.of(Effort.Does.TEARS);
+        if (tears > 0) {
+            float q = e.loose();
+            put(s * (0.14f + 0.16f * q), -0.44f + 0.2f * q, 0.72f - 0.26f * q, tears);
+        } else if (lobs > 0) {
+            float q = e.lobs();
+            put(s * (0.32f - 0.16f * q), -0.42f + 0.44f * q, 0.42f + 0.24f * q, lobs);
+        } else if (twirls > 0) {
+            float[] a = e.leads();
+            put(s * 0.3f, -0.2f + 0.05f * a[1], 0.58f + 0.06f * a[0], twirls);
+        } else if (points > 0) {
             put(s * 0.13f, -0.17f, 0.86f, points);
         } else if (flicks > 0) {
             float q = e.flicks();
@@ -767,7 +794,14 @@ public final class Puppet {
         TWO[0].stand(0, -5, 0, 0, 0);
         TWO[1].stand(0, -5, 0, 0, 0);
         reach(TWO[s > 0 ? 0 : 1], yaw, pitch, s * 0.36f, -0.6f, 0.1f, x, y, z, s);
-        if ((blows > 0 || heaves > 0) && !oneArmed) {
+        if ((lobs > 0 || twirls > 0) && !oneArmed) {
+            // The other has the coil, low before them, and lets it run.
+            float k = Math.max(lobs, twirls);
+            float runs = lobs > 0 ? 0.012f * (float) Math.sin(seconds * 31) : 0;
+            BOTH[0] = BOTH[1] = true;
+            reach(OTHER, yaw, pitch, -s * 0.36f, -0.6f, 0.1f, -s * 0.2f, -0.6f + 0.28f * k + runs, 0.5f, -s);
+            TWO[s > 0 ? 1 : 0].set(OTHER);
+        } else if ((blows > 0 || heaves > 0 || tears > 0) && !oneArmed) {
             BOTH[0] = BOTH[1] = true;
             reach(OTHER, yaw, pitch, -s * 0.36f, -0.6f, 0.1f, x - s * 0.18f * AT[3] - s * 0.3f * (1 - AT[3]), y - 0.02f, z, -s);
             TWO[s > 0 ? 1 : 0].set(OTHER);
@@ -833,6 +867,51 @@ public final class Puppet {
     /** They have a line in their left hand that goes that way, in the world, in what {@link #arms} shows next; null for none. */
     public void hauls(float[] way) {
         hauls = way;
+    }
+
+    private final Pose climber = new Pose();
+    private final float[][] GRASPS = new float[2][3];
+    private boolean grasps;
+    private boolean over;
+    private float goes;
+
+    /**
+     * They climb, or get up over an edge, in what {@link #arms} shows next: both hands are where they are for whoever sees them do it.
+     *
+     * @param b    whose body it is, or null for no longer
+     * @param feet how high their feet are, and {@code eyes} how far their eyes are over that
+     * @param x    where their middle is, as it is shown, and {@code z}
+     * @param held how far before them they have hold of a rope
+     */
+    public void climbs(com.example.abyss.entity.Player b, double x, double feet, double z, float eyes, float held, float yaw, float dt) {
+        var way = b == null ? null : b.gifts.way;
+        over = way == com.example.abyss.entity.Gifts.Way.OVER;
+        grasps = over || way == com.example.abyss.entity.Gifts.Way.CLIMB && b.gifts.rope[4] == 0;
+        if (!grasps) {
+            goes = 0;
+            return;
+        }
+        climber.straight();
+        float dx = over ? b.gifts.wallX : (float) b.gifts.rope[5];
+        float dz = over ? b.gifts.wallZ : (float) b.gifts.rope[6];
+        if (dx == 0 && dz == 0) {
+            dx = (float) Math.cos(yaw);
+            dz = (float) Math.sin(yaw);
+        }
+        if (over) {
+            Moves.over(climber, b.over(), b.edgeUp(feet) / Look.UNIT, b.edgeAhead(x, z) / Look.UNIT, held / Look.UNIT);
+        } else {
+            goes += (Pose.ramp(Math.abs(b.vy), 0.1f, 1.1f) - goes) * (1 - (float) Math.exp(-dt * 8));
+            Moves.rope(climber, (float) (feet / Moves.ROPE % 1 * 2 * Math.PI), goes, Pose.ramp(-b.vy, 4, 6.5f), Moves.ROPE / Look.UNIT, 0);
+            climber.ahead = held / Look.UNIT - 8;
+        }
+        for (int k = 0; k < 2; k++) {
+            float[] h = k == 0 ? climber.left : climber.right;
+            float on = (h[2] + climber.ahead) * Look.UNIT;
+            GRASPS[k][0] = dx * on + dz * h[0] * Look.UNIT;
+            GRASPS[k][1] = h[1] * Look.UNIT - eyes;
+            GRASPS[k][2] = dz * on - dx * h[0] * Look.UNIT;
+        }
     }
 
     /** Their left arm along the line. */

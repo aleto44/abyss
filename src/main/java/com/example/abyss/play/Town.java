@@ -523,7 +523,7 @@ public final class Town implements Visitor {
             if (t < least) {
                 least = t;
                 best = new Aim(Aim.What.PERSON, p, dead ? "What is left of " + p.called() : p.called(),
-                        dead ? "search them" : p.yields() ? "go through their pockets" : p.busy() ? null : "talk");
+                        dead ? play.shrouds.holds(play.shrouds.of(p)) ? Play.TEAR : "search them" : p.yields() ? "go through their pockets" : p.busy() ? null : "talk");
             }
         }
         for (Fixture f : near) {
@@ -972,6 +972,9 @@ public final class Town implements Visitor {
     // ------------------------------------------------------------------ talking
 
     void meet(Person p) {
+        if (p.dead() && play.torn(play.shrouds.of(p))) {
+            return;
+        }
         if (p.dead() || p.yields()) {
             play.lay(play.open(Spread.Of.PERSON, p.dead() ? "What " + p.name() + " had" : p.name() + " holds still", p));
             return;

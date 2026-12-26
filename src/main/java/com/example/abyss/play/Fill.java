@@ -102,7 +102,7 @@ final class Fill {
             case SHELVES -> {
                 switch (f.in().kind()) {
                     case INN, TAVERN -> some(out, r, who, 3 + r.nextInt(4), BOTTLE, BOTTLE, MUG, BREAD, CHEESE, BOWL);
-                    case OUTFITTER, CHANDLER -> some(out, r, who, 4 + r.nextInt(3), LAMP, KNIFE, COIL, DRESSING, PICK, HOOD, CANDLE);
+                    case OUTFITTER, CHANDLER -> some(out, r, who, 4 + r.nextInt(3), LAMP, KNIFE, COIL, DRESSING, PICK, GRAPNEL, HOOD, CANDLE);
                     case ASSAYER -> some(out, r, who, 2 + r.nextInt(3), FIND, FIND, LEDGER, LETTER, BOTTLE);
                     case MAP_HOUSE -> some(out, r, who, 2 + r.nextInt(3), BOOK, LEDGER, LETTER, QUILL);
                     case HARBOUR_OFFICE -> some(out, r, who, 2 + r.nextInt(3), LEDGER, LETTER, QUILL, BOTTLE, CANDLE);

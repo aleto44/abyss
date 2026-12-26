@@ -124,7 +124,13 @@ final class Moth extends Mob {
         double ty;
         double tz;
         float fast = 3.4f;
-        if (lamp) {
+        scatters -= dt;
+        if (scatters > 0) {
+            tx = x + Math.cos(off) * 2;
+            ty = y + 0.7 * Math.sin(t * 1.3 + slot);
+            tz = z + Math.sin(off) * 2;
+            fast = 5;
+        } else if (lamp) {
             if (at != null) {
                 lampX = at.x() + Math.cos(at.yaw()) * 0.5;
                 lampY = at.y() + 1.35;
@@ -171,7 +177,24 @@ final class Moth extends Mob {
         }
     }
 
+    /** For how much longer it flutters off, and which way. */
+    private float scatters;
+    private double off;
+
+    /** Off the bark, and away from the lamp, each its own way. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        scatters = 2.5f + random.nextFloat() * 4;
+        off = Math.atan2(z - fz, x - fx) + (random.nextDouble() - 0.5) * 2.6;
+        sits = false;
+        lamp = false;
+        at = null;
+    }
+
     private void looks() {
+        if (scatters > 0) {
+            return;
+        }
         at = null;
         lamp = false;
         if (!pit.night) {

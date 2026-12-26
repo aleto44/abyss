@@ -281,6 +281,7 @@ final class ViewCapture {
         views.addAll(KeeperScenes.views());
         views.addAll(HandyScenes.views());
         views.addAll(GrownScenes.views());
+        views.addAll(GraveScenes.views());
         views.addAll(AroundScenes.views());
         views.addAll(DeepScenes.views());
         return views;

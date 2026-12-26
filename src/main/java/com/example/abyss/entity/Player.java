@@ -157,6 +157,10 @@ public final class Player extends Body {
     private static final double PULLS_OVER = 0.7;
     private static final double PULLS = 2.1;
     private boolean pulling;
+    /** The edge at the top of a rope that they get up onto. */
+    private final Ledge ledge = new Ledge();
+    /** How high over their feet the hands are that climb: not over the end of a rope. */
+    private static final double GRASPS = 1.75;
     /** Seconds until springs are pressed all the way together, and up to where that is only a jump like anybody's. */
     static final float COILS = 0.75f;
     private static final float TAP = 0.16f;
@@ -270,6 +274,9 @@ public final class Player extends Body {
         if (swims || free || gifts.stone || !gifts.catches) {
             edge = Double.NaN;
         }
+        if (swims || free || gifts.stone || rolling || gifts.anchored || gifts.climb <= 0) {
+            ledge.ends();
+        }
         if (gifts.stone) {
             lies(world, dt);
         } else if (pullsOut(world, input, swims)) {
@@ -278,6 +285,8 @@ public final class Player extends Body {
             swim(input, dt);
         } else if (rolling) {
             tumble(dt);
+        } else if (ledge.on() && climbsOver(input, dt)) {
+            onGround = false;
         } else if (!Double.isNaN(edge)) {
             hangs(world, input, dt);
         } else if (gifts.rams > 0 && !free) {
@@ -645,7 +654,9 @@ public final class Player extends Body {
             to = MathUtils.atan2(vz, vx) * MathUtils.radiansToDegrees;
         } else if (gifts.stone) {
             return;
-        } else if (gifts.way == Gifts.Way.CLING || gifts.way == Gifts.Way.HANG) {
+        } else if (gifts.way == Gifts.Way.CLIMB && (gifts.rope[5] != 0 || gifts.rope[6] != 0)) {
+            to = (float) Math.toDegrees(Math.atan2(gifts.rope[6], gifts.rope[5]));
+        } else if (gifts.way == Gifts.Way.CLING || gifts.way == Gifts.Way.HANG || gifts.way == Gifts.Way.OVER) {
             if (gifts.wallX == 0 && gifts.wallZ == 0) {
                 return; // from a branch overhead
             }
@@ -945,6 +956,45 @@ public final class Player extends Body {
         }
     }
 
+    /** Up over the edge at the top of what they climbed. Down, or a step back from it, and they hang there again. */
+    private boolean climbsOver(PlayerInput input, float dt) {
+        float yawRad = yaw * MathUtils.degreesToRadians;
+        float mx = MathUtils.cos(yawRad) * input.forward - MathUtils.sin(yawRad) * input.strafe;
+        float mz = MathUtils.sin(yawRad) * input.forward + MathUtils.cos(yawRad) * input.strafe;
+        boolean turns = mx * ledge.wx + mz * ledge.wz < -0.6f && !input.jump;
+        if (input.descend || turns || !ledge.tick(this, dt, gifts.climb)) {
+            ledge.ends();
+            return false;
+        }
+        steers = false;
+        gifts.way = Gifts.Way.OVER;
+        gifts.wallX = ledge.wx;
+        gifts.wallZ = ledge.wz;
+        gifts.thrown = false;
+        climbing = ledge.through() < 0.8f;
+        spent = true; // it is no jump, once they stand there
+        if (!ledge.on()) {
+            vx = ledge.wx * 1.2f;
+            vz = ledge.wz * 1.2f;
+            vy = 0;
+        }
+        return true;
+    }
+
+    /** How far through getting up over an edge they are, 0 to 1. */
+    public float over() {
+        return ledge.through();
+    }
+
+    /** How high over their feet that edge is, so high as they are shown, and how far before their middle, in blocks. */
+    public float edgeUp(double shownY) {
+        return (float) (ledge.top - shownY);
+    }
+
+    public float edgeAhead(double shownX, double shownZ) {
+        return (float) ((ledge.edgeX() - shownX) * ledge.wx + (ledge.edgeZ() - shownZ) * ledge.wz);
+    }
+
     /** Climbs, clings, glides or floats, if they have what it takes and there is something to do it on. */
     private void takeHold(World world, PlayerInput input, float dt) {
         float yawRad = yaw * MathUtils.degreesToRadians;
@@ -955,12 +1005,18 @@ public final class Player extends Body {
             // With no arm to climb with, one can still hang on and slide down.
             boolean up = input.jump && !spent && gifts.climb > 0 && !gifts.breathless;
             boolean moves = up || input.descend || rope[4] > 0;
+            if (up && rope[4] == 0 && !onGround && ledge.begins(world, this, rope[2], rope[5], rope[6], yaw)) {
+                climbsOver(input, dt);
+                return;
+            }
             if (moves || !onGround) {
                 gifts.way = Gifts.Way.CLIMB;
                 climbing = up && rope[4] == 0;
                 vy = (float) rope[4] + (up ? CLIMB_SPEED * gifts.climb : 0) - (input.descend ? CLIMB_SPEED * 2.2f : 0);
                 if (rope[4] == 0 && y + HEIGHT * 0.5 > rope[2]) {
                     vy = Math.min(vy, up ? JUMP_VELOCITY * 0.62f : 0); // off the top, onto the edge
+                } else if (rope[4] == 0 && up && y + GRASPS > rope[2] && input.forward == 0 && input.strafe == 0) {
+                    vy = Math.min(vy, 0); // there is no more of it to take hold of
                 }
                 // Near it, unless they push off.
                 float hold = input.forward == 0 && input.strafe == 0 ? 6 : 1.2f;

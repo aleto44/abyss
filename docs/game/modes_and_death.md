@@ -124,7 +124,7 @@ so dying only loses what was learned since the last trip up.
 ## Getting your things back
 
 Nobody brings a body up for you: its things stay where it fell until a player goes for them. **There is no time limit,** in either mode. The layer
-buries a body slowly, so a late trip means digging, but nothing on it is ever lost
+grows over a body slowly, so a late trip means tearing that off, and a very late one digging, but nothing on it is ever lost
 ([`destruction_and_regrowth.md`](destruction_and_regrowth.md#buried-never-lost)). Dying again leaves another body and doesn't clear the first. That
 works because no obstacle has only one way past it ([`artifacts.md`](artifacts.md#the-sandbox)), so
 losing an augment never makes a place impossible to reach again.
@@ -147,7 +147,10 @@ Normal since 2026-12-23, Hard and giving the blood yourself since 2026-12-24, fo
 - **A portable relic** is set down with a right click, given a drop of blood with E, and roots in 20 minutes of play, wherever it stands: in a base or not, watched or not. Its legs sink into the ground as it does. Only then is it a
   drop on the map. Taken up, or if the ground under it goes, it sleeps and has to root again; the blood stays in it. The hall's store has one a day ([`economy.md`](economy.md#built)).
 - **The master book** lies in the delvers' house ([`knowledge.md`](knowledge.md#built)). In Normal nobody loses their own, so it is of use at the start, for what earlier delvers left in it, to whoever comes after somebody who is dead for good, and once there are friends.
-- **The body waits** for good, however many there are. Looked at, it opens like a chest (E), and R takes back all there is room for. Clothes and hooked things go back where they were. Nothing grows over it yet.
+- **The body waits** for good, however many there are. Looked at, it opens like a chest (E), and R takes back all there is room for. Clothes and hooked things go back where they were.
+- **The layer grows over it** (2026-12-26). It creeps over the body first, in about two and a half days of the layer's pace: moss, leaves and vines in the forests, grit in the Throat, a white crust in Oceania, pale crystals in the Boiler. Once it holds
+  the body, E tears at it, a handful at a time, three pulls with bare hands and two with something that cuts, and only then does the body open. Left longer, the ground closes over it as a low mound. Then it has to be dug out, which takes most of the
+  growth along with it. What is torn off grows again if the body is left. Nothing on it is lost, and it stays where it lay. Other delvers' bodies are grown over the same way. How: [`regrowth.md`](../engine/regrowth.md#over-the-dead-shrouds).
 
 ## Open
 
