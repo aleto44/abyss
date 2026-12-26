@@ -53,4 +53,38 @@ class EruptionTest {
                 blowing + (Eruption.GEYSER_TOP - Eruption.GEYSER_BOTTOM) / Eruption.GEYSER_CLIMB, out));
         assertTrue(out[0] > 3f, "out: " + out[0]);
     }
+
+    @Test
+    void whatTheGeyserThrewUpComesDownHardAndOnlyThen() {
+        int struck = 0;
+        int places = 0;
+        for (int k = 0; k < 400; k++) {
+            double a = k * 2.39996;
+            double r = 40 + 80 * Math.sqrt(k / 400.0);
+            places++;
+            boolean hit = false;
+            for (float t = 0; t < 60 && !hit; t += 0.1f) {
+                float speed = Eruption.strikes(Math.cos(a) * r, com.example.abyss.world.gen.dome.DomeGenerator.SEA + 1, Math.sin(a) * r, t);
+                hit = speed > 20;
+                assertTrue(speed <= Eruption.SLUG_FALLS);
+            }
+            struck += hit ? 1 : 0;
+        }
+        System.out.println("struck " + struck + " of " + places);
+        assertTrue(struck > places / 12 && struck < places * 0.7, "a danger, and not certain: " + struck + " of " + places);
+        for (Eruption.Slug s : Eruption.SLUGS) {
+            assertEquals(0, s.over(s.lasts()), 0.05, "it comes down where the sea is");
+            assertEquals(0, Eruption.strikes(s.x(), com.example.abyss.world.gen.dome.DomeGenerator.SEA + 1, s.z(), 100));
+        }
+    }
+
+    @Test
+    void netsBellyWithTheBreathAndLieStillNearBy() {
+        float y = com.example.abyss.world.gen.throat.ThroatGenerator.BOTTOM + 200;
+        assertTrue(Wind.belly(0, y, 0, 40, 100) > 4);
+        assertTrue(Wind.belly(0, y, 0, 200, 100) < -2);
+        assertEquals(0, Wind.belly(0, y, 0, 40, 5));
+        assertEquals(0, Wind.belly(Wind.FAST, y, 0, 40, 100), 1e-4);
+        assertEquals(0, Wind.belly(0, y, 0, 135, 100));
+    }
 }

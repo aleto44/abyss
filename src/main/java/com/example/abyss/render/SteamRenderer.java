@@ -7,6 +7,7 @@ import com.example.abyss.world.air.Eruption;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.boiler.BoilerGenerator;
 import com.example.abyss.world.gen.dome.DomeGenerator;
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 import com.example.abyss.world.water.OceaniaSea;
 import org.lwjgl.BufferUtils;
 
@@ -37,6 +38,8 @@ import static org.lwjgl.opengl.GL33.*;
  *       whirlpool gives the warning before it.</li>
  *   <li><b>Sea mist</b>: wisps of tiny cubes drifting low over Oceania's sea, in a tile that
  *       repeats round the camera but stays put in the world.</li>
+ *   <li><b>Grit in the Throat</b>: dust and sand that the breath carries, in rows drawn out along the way it goes; none hangs there while it holds its breath.</li>
+ *   <li><b>Water coming down</b>: the masses the geyser threw up ({@link Eruption.Slug}), which hit like rock.</li>
  *   <li><b>Specks in the water</b>: with the camera under any water, tiny motes hanging in it,
  *       in a tile like the mist's.</li>
  * </ul>
@@ -55,6 +58,14 @@ final class SteamRenderer {
     private static final int CLOUDS = 6;
     private static final int SURGE = 7;
     private static final int WISPS = 8;
+    private static final int GRIT = 9;
+    private static final int FALLS = 10;
+    /** The tile the grit repeats in, and how many rows of how many cubes it has. */
+    private static final float GRIT_TILE = 140f;
+    private static final int GRIT_ROWS = 3600;
+    private static final int GRIT_CUBES = 6;
+    /** How fast it goes with the breath at its strongest, in blocks a second. */
+    private static final float GRIT_FLIES = 95f;
     /** Seconds after an eruption starts below until its blast comes through the sea. */
     private static final float SEA_DELAY = (OceaniaSea.LEVEL - DomeGenerator.BOTTOM) / Eruption.GEYSER_CLIMB;
     /** Seconds after an eruption starts until the last of its cloud over the sea is gone. */
@@ -83,6 +94,8 @@ final class SteamRenderer {
             uniform float u_tile;
             uniform float u_moteTile;
             uniform float u_waterTop;
+            uniform float u_blown; // how far the breath has carried the grit
+            uniform float u_blows; // how hard it blows here, -1 to 1
 
             out vec3 v_rel;
             out vec3 v_world;
@@ -106,6 +119,8 @@ final class SteamRenderer {
             const float SEA_DELAY = %s;
             const float SPOUT = %s;
             const float VORTEX = %s;
+            const float PULL = %s;
+            const float SLUG_FALLS = %s;
 
             vec3 hash3(float s) {
                 return fract(sin(vec3(s * 12.9898, s * 78.233, s * 37.719)) * 43758.5453);
@@ -304,6 +319,38 @@ final class SteamRenderer {
                     alpha = 0.36;
                     shade = clamp(0.45 - 0.4 * i_origin.y, 0.0, 1.0);
                     glow = 0.2 * u_daylight + vec3(1.0, 0.50, 0.18) * 0.25 * near * exp(-max(p.y - u_seaLevel + 110.0, 0.0) / 50.0);
+                } else if (kind == %d) {
+                    // Grit: a row of cubes one behind the other, as far apart as it is fast.
+                    vec3 at = p + vec3(1.6 * sin(u_time * 0.7 + 6.28 * h.x), u_blown, 1.6 * cos(u_time * 0.6 + 6.28 * h.x));
+                    vec3 off = mod(at - u_camera + 0.5 * u_tile, u_tile) - 0.5 * u_tile;
+                    p = u_camera + off;
+                    p.y -= i_param.y * 1.5 * u_blows;
+                    float far = length(off) / (0.5 * u_tile);
+                    float r = length(p.xz);
+                    size = (0.045 + 0.12 * h.y * h.y * h.y) * (1.0 - 0.11 * i_param.y) * smoothstep(0.02, 0.3, abs(u_blows)) * (1.0 - smoothstep(46.0, 59.0, r)) * step(h.z * 0.9, abs(u_blows));
+                    alpha = 0.85 * (1.0 - smoothstep(0.7, 1.0, far)) * smoothstep(0.01, 0.05, far);
+                    shade = h.x < 0.45 ? 0.1 : 1.3 + 0.5 * h.x;
+                    soft = 0.1;
+                } else if (kind == %d) {
+                    // A mass of water: Eruption.Slug.over. Origin: where it comes down, how high it gets; when it leaves; how large it is.
+                    float since = fract(u_time / u_period) * u_period - i_param.y;
+                    float v0 = sqrt(2.0 * PULL * p.y);
+                    float up = v0 / PULL;
+                    float fast = SLUG_FALLS / PULL;
+                    float dropped = 0.5 * SLUG_FALLS * fast;
+                    float lasts = up + fast + max(p.y - dropped, 0.0) / SLUG_FALLS;
+                    float t = clamp(since, 0.0, lasts);
+                    float down = max(t - up, 0.0);
+                    float over = t < up ? v0 * t - 0.5 * PULL * t * t
+                            : p.y - (down < fast ? 0.5 * PULL * down * down : dropped + SLUG_FALLS * (down - fast));
+                    // Its cubes keep together, drawn out behind it as it falls.
+                    vec3 o = normalize(h - 0.5 + 1e-3) * pow(own, 0.4) * i_param.z;
+                    o.y *= 1.0 + 0.5 * min(down, 2.0) * step(0.0, o.y);
+                    p = vec3(p.x * t / lasts, u_seaLevel + over, p.z * t / lasts) + o;
+                    size = (0.35 + 0.45 * h.y) * step(0.0, since) * step(since, lasts) * smoothstep(0.0, 0.6, since);
+                    alpha = 0.92;
+                    shade = 0.12 + 0.4 * h.z;
+                    soft = 0.4;
                 } else {
                     // Specks hanging in the water, drifting and sinking slowly.
                     vec3 at = p + u_moteTile * vec3(14.0, -5.0, -11.0) * (u_time / 3600.0)
@@ -316,7 +363,7 @@ final class SteamRenderer {
                     soft = 0.1;
                 }
                 // Thin right in front of the eyes, so standing in steam isn't a wall of white.
-                if (kind != 3 && kind != 4) {
+                if (kind != 3 && kind != 4 && kind < 9) {
                     alpha *= mix(0.15, 1.0, smoothstep(1.0, 9.0, distance(p, u_camera)));
                 }
                 int face = gl_VertexID / 6;
@@ -331,9 +378,9 @@ final class SteamRenderer {
                 v_glow = glow;
                 v_dist = length(rel);
             }
-            """.formatted(SEA_DELAY, Eruption.GEYSER_TOP - OceaniaSea.LEVEL, OceaniaSea.VORTEX,
+            """.formatted(SEA_DELAY, Eruption.GEYSER_TOP - OceaniaSea.LEVEL, OceaniaSea.VORTEX, Eruption.PULL, Eruption.SLUG_FALLS,
                     OceaniaSea.DRAIN_RADIUS * 3f, DomeGenerator.SEA_RADIUS - 150f,
-                    SPOUTS, CLOUDS, SURGE, WISPS);
+                    SPOUTS, CLOUDS, SURGE, WISPS, GRIT, FALLS);
 
     private static final String FRAGMENT = WorldShaders.COMMON + """
             in vec3 v_rel;
@@ -407,12 +454,19 @@ final class SteamRenderer {
     /** Where the geyser over the sea and its warning are in {@link #groups}; the mist and the specks are at their kind. */
     private static final int OVER_SEA = 5;
     private static final int WARNING = 6;
+    private static final int IN_THROAT = 7;
+    private static final int COMING_DOWN = 8;
     private final float[] wind = new float[3];
+    private final int uBlown = shader.uniform("u_blown");
+    private final int uBlows = shader.uniform("u_blows");
+    /** How far the breath has carried the grit, and when that was so. */
+    private float blown;
+    private float blownAt = -1;
 
     SteamRenderer(long seed) {
         FloatArray data = new FloatArray(1 << 16);
         Random random = new Random(0x57EA3L);
-        groups = new Group[7];
+        groups = new Group[9];
 
         // Vents.
         int first = 0;
@@ -487,6 +541,28 @@ final class SteamRenderer {
         }
         groups[MOTES] = new Group(first, MOTE_COUNT, null, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, null);
 
+        // Grit, in rows.
+        first = data.size / INSTANCE_FLOATS;
+        for (int i = 0; i < GRIT_ROWS; i++) {
+            float x = random.nextFloat() * GRIT_TILE;
+            float y = random.nextFloat() * GRIT_TILE;
+            float z = random.nextFloat() * GRIT_TILE;
+            float seed1 = random.nextFloat();
+            for (int j = 0; j < GRIT_CUBES; j++) {
+                data.addAll(x, y, z, seed1, GRIT, j, 0f, 1f);
+            }
+        }
+        groups[IN_THROAT] = new Group(first, GRIT_ROWS * GRIT_CUBES, null, ThroatGenerator.BOTTOM - 60f, ThroatGenerator.TOP + 60f, null);
+
+        // The water that comes down.
+        first = data.size / INSTANCE_FLOATS;
+        for (Eruption.Slug s : Eruption.SLUGS) {
+            for (int j = 0; j < 22; j++) {
+                data.addAll(s.x(), s.top(), s.z(), random.nextFloat(), FALLS, s.leaves(), s.size(), 1f);
+            }
+        }
+        groups[COMING_DOWN] = group(first, data, OceaniaSea.LEVEL - 20f, geyserTop + 40f, 200f, 0f, OceaniaSea.LEVEL + 50f);
+
         FloatBuffer buffer = BufferUtils.createFloatBuffer(Math.max(1, data.size));
         buffer.put(data.items, 0, data.size).flip();
         glBindVertexArray(vao);
@@ -546,6 +622,14 @@ final class SteamRenderer {
         glUniform1f(uTile, MIST_TILE);
         glUniform1f(uMoteTile, MOTE_TILE);
         glUniform1f(uWaterTop, atmosphere.waterSurface);
+        float blows = Breath.flow(seconds, Math.clamp((camera.position.y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM), 0f, 1f));
+        float since = seconds - blownAt;
+        blownAt = seconds;
+        if (since > 0f && since < 1f) { // summed up as it goes: the front is somewhere else for every height, and grit mustn't jump when whoever looks goes up or down
+            blown = (blown + blows * GRIT_FLIES * since) % GRIT_TILE;
+        }
+        glUniform1f(uBlown, blown);
+        glUniform1f(uBlows, blows);
         uniforms.set(atmosphere, seconds, shadows, shadowsDrawn);
         glUniform1i(uHasDepth, depthTexture != 0 ? 1 : 0);
         glUniform2f(uViewport, camera.viewportWidth, camera.viewportHeight);
@@ -562,6 +646,7 @@ final class SteamRenderer {
                     air.wind(g.windAt()[0], g.windAt()[1], g.windAt()[2], wind);
                     glUniform3f(uWind, wind[0], wind[1], wind[2]);
                 }
+                glUniform1f(uTile, g == groups[IN_THROAT] ? GRIT_TILE : MIST_TILE);
                 glDrawArraysInstancedBaseInstance(g);
             }
         }
@@ -591,6 +676,10 @@ final class SteamRenderer {
 
     private boolean visible(Group g, Camera camera, Atmosphere atmosphere, float seconds) {
         float since = Breath.phase(seconds) * Breath.PERIOD;
+        if (g == groups[IN_THROAT] && Math.abs(Breath.flow(seconds, Math.clamp((camera.position.y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM), 0f, 1f))) < 0.02f
+                || g == groups[COMING_DOWN] && (since < SEA_DELAY || since > 50f)) {
+            return false;
+        }
         if (g == groups[OVER_SEA] && (since < SEA_DELAY - 1f || since > CLOUD_LASTS)
                 || g == groups[WARNING] && since > SEA_DELAY + 3f && Breath.warning(seconds) <= 0f) {
             return false;

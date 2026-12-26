@@ -1,5 +1,6 @@
 package com.example.abyss.item;
 
+import com.example.abyss.world.gen.dome.Islands;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.places.Elsewhere;
@@ -52,6 +53,8 @@ public final class Finds {
     private static final int KEPT = 6000;
 
     private final long seed;
+    /** What lies in the roots of Oceania's islands. */
+    private final List<float[]> caught;
     private final Party party;
     private final Thread thread;
     private final Map<Long, List<Find>> cells = new HashMap<>();
@@ -76,6 +79,7 @@ public final class Finds {
     }
 
     public Finds(long seed, Party party) {
+        caught = Islands.caught(seed);
         this.seed = seed;
         this.party = party;
         thread = Thread.ofPlatform().name("finds").daemon().priority(Thread.MIN_PRIORITY).unstarted(this::work);
@@ -182,6 +186,20 @@ public final class Finds {
         Layer layer = Layer.forY(middle);
         double dice = unit(h);
         double rich = artifacts(layer) * party.share(nr);
+        if (nr == 0 && layer == Layer.OCEANIA) {
+            for (float[] c : caught) { // an island's roots have held on to something
+                if (Math.floor(c[0] / (WIDE * CHUNK)) == cx && Math.floor(c[1] / (TALL * CHUNK)) == cy && Math.floor(c[2] / (WIDE * CHUNK)) == cz) {
+                    int x = (int) Math.floor(c[0]);
+                    int y = (int) Math.floor(c[1]);
+                    int z = (int) Math.floor(c[2]);
+                    generator.generateInto(data, Math.floorDiv(x, CHUNK), Math.floorDiv(y, CHUNK), Math.floorDiv(z, CHUNK));
+                    while (Math.floorMod(y, CHUNK) < CHUNK - 1 && VoxelType.isSolid(data.getBlocks()[Math.floorMod(y, CHUNK) << 10 | Math.floorMod(z, CHUNK) << 5 | Math.floorMod(x, CHUNK)] & 0xFF)) {
+                        y++; // a root runs over it: then it lies on that
+                    }
+                    return new Find(key, artifact(mix(h + 1), -middle / (double) -Layer.BOTTOM), c[0], y, c[2], (float) (unit(mix(h + 2)) * 2 * Math.PI));
+                }
+            }
+        }
         if (middle > 0 || middle < Layer.BOTTOM || dice > rich + small(layer) * party.share(nr) || Elsewhere.in(cx * (double) WIDE * CHUNK)) {
             return null;
         }

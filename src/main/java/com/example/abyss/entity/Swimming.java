@@ -44,6 +44,7 @@ public final class Swimming {
         out.cx = 0f;
         out.cz = 0f;
         out.falling = false;
+        boolean gone = false;
         if (air != null && inOceaniaSea(world, x, feetY, z)) {
             float seconds = air.time();
             float strength = OceaniaSea.strength(air.wind, seconds);
@@ -53,7 +54,15 @@ public final class Swimming {
             float deep = OceaniaSea.under((float) (out.surface - feetY - height * 0.5));
             out.cx = c[0] * deep;
             out.cz = c[1] * deep;
-            return feetY < out.surface;
+            if (feetY < out.surface) {
+                return true;
+            }
+            out.cx = out.cz = 0f; // over it: at most in a pool that it has left behind
+            int b = world.getBlock((int) Math.floor(x), (int) Math.floor(feetY), (int) Math.floor(z));
+            if (b != VoxelType.WATER.id()) {
+                return false;
+            }
+            gone = true;
         }
         int bx = (int) Math.floor(x);
         int bz = (int) Math.floor(z);
@@ -66,6 +75,9 @@ public final class Swimming {
                 continue;
             }
             if (isSwimmable(b)) {
+                if (gone && b == VoxelType.SEA.id()) {
+                    continue; // drawn as nothing, now that the tide is out
+                }
                 // The top of this water: up through the blocks above, a little way.
                 int top = y;
                 while (top < y + 64 && isSwimmable(world.getBlock(bx, top + 1, bz))) {

@@ -282,6 +282,7 @@ final class ViewCapture {
         views.addAll(GrownScenes.views());
         views.addAll(AroundScenes.views());
         views.addAll(DeepScenes.views());
+        views.addAll(SeaScenes.views());
         return views;
     }
 
@@ -813,7 +814,7 @@ final class ViewCapture {
         String name = views.get(index).name();
         // Whoever stands before a hut or a puddle in a dark cave has their lamp with them, and so does who has gone down to the bottom of a pool.
         boolean dark = (name.startsWith("hut-") || name.startsWith("puddle-")) && !name.contains("inside") && !name.endsWith("-mouth");
-        return name.startsWith("eyes-") || name.equals("puddle-inside-floor") || dark;
+        return name.startsWith("eyes-") || name.equals("puddle-inside-floor") || name.startsWith("sea-near-") || dark;
     }
 
     boolean words() {

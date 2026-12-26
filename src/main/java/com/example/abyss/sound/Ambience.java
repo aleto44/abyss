@@ -1,5 +1,6 @@
 package com.example.abyss.sound;
 
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 import com.example.abyss.world.air.Air;
 import com.example.abyss.world.air.Breath;
 import com.example.abyss.world.air.Day;
@@ -119,7 +120,14 @@ final class Ambience {
         float level = Math.min(1, (float) Math.hypot(wind[0], wind[2]) / FULL_WIND);
         mixer.hold(Sound.WIND, level * level * open, 1); // never higher as it grows: that is what an engine does
         float up = Math.signum(wind[1]) * (float) Math.sqrt(Math.min(1, Math.abs(wind[1]) / FULL_BREATH)); // a breeze is heard, and a storm roars
-        mixer.hold(Sound.BREATH_OUT, Math.max(0, up) * open, 0.85f + 0.3f * Math.abs(up));
+        float out = Math.max(0, up);
+        // In the Throat it is quiet between one breath and the next; then the front is heard coming up the tube before it is felt.
+        float tube = (float) (y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM);
+        if (tube > 0 && tube < 1 && Breath.phase(t) < Breath.eruptionEnd() + 0.02f) {
+            float left = Breath.untilFront(t, tube);
+            out = Math.max(out, left > 0 ? 0.75f * (float) Math.exp(-left / 2.6f) : 0);
+        }
+        mixer.hold(Sound.BREATH_OUT, out * open, 0.85f + 0.3f * Math.abs(up));
         mixer.hold(Sound.BREATH_IN, Math.max(0, -up) * open, 0.85f + 0.3f * Math.abs(up));
         // From the sea down, where the whirlpool shows it too.
         mixer.hold(Sound.BREATH_WARNING, Breath.warning(t) * ramp((float) y, Layer.OCEANIA.getYStart(), DomeGenerator.SEA), 1);

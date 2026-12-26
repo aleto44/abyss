@@ -9,6 +9,7 @@ import com.example.abyss.life.Footing;
 import com.example.abyss.life.Sculpt;
 import com.example.abyss.life.Stage;
 import com.example.abyss.sound.Sound;
+import com.example.abyss.world.air.Wind;
 import com.example.abyss.world.gen.throat.Weave;
 import com.example.abyss.world.voxel.VoxelType;
 import java.util.ArrayList;
@@ -1562,6 +1563,11 @@ final class Spinner extends Deep {
 
     @Override
     void show(Stage stage, double cx, double cy, double cz, float alpha, boolean shines) {
+        double eye = cy;
+        float blown = (float) pit.breathed();
+        if (net != null && (on == On.NET || on == On.LINE)) { // it goes up and down with its net
+            cy -= Wind.belly((float) x, (float) y, (float) z, blown, (float) Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)));
+        }
         super.show(stage, cx, cy, cz, alpha, shines);
         if (net == null) {
             return;
@@ -1589,8 +1595,9 @@ final class Spinner extends Deep {
             n++;
             float size = 0.8f + 1.2f * (float) home.dice(80 + i);
             float px = (float) ((s.ax() + s.bx()) / 2 - cx);
-            float py = (float) ((s.ay() + s.by()) / 2 - 11 * ThroatBodies.BIG * size - cy);
+            float py = (float) ((s.ay() + s.by()) / 2 - 11 * ThroatBodies.BIG * size - eye);
             float pz = (float) ((s.az() + s.bz()) / 2 - cz);
+            py += Wind.belly(s.ax(), s.ay(), s.az(), blown, (float) Math.sqrt(px * px + py * py + pz * pz));
             float d2 = px * px + py * py + pz * pz;
             if (d2 < 90 * 90 && pit.nets.there(net, s)) {
                 Affine[] a = {new Affine().stand(px, py, pz, i * 2.3f + (float) Math.sin(t * 0.8 + i) * 0.2f, ThroatBodies.BIG * size)};

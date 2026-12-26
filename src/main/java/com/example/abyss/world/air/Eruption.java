@@ -12,7 +12,8 @@ import java.util.List;
  * <ul>
  *   <li><b>The column</b> out of the Boiler's pit to its ceiling.</li>
  *   <li><b>The geyser</b> up the whirlpool's core in Oceania, from the Drain to above the sea,
- *       where it spreads out.</li>
+ *       where it spreads out: hard enough to throw whoever is in it some four hundred blocks over the sea.</li>
+ *   <li><b>What it threw up</b> comes down again round the whirlpool, in masses of water ({@link Slug}) that hit like rock ({@link #strikes}).</li>
  *   <li><b>The vents</b>: a breath of updraft over each vent tower's mouth always, a strong
  *       one during an eruption.</li>
  * </ul>
@@ -27,10 +28,10 @@ public final class Eruption {
     public static final float GEYSER_CLIMB = 96f;
     /** The updraft at the axis at full strength, blocks a second. */
     static final float COLUMN_UP = 28f;
-    static final float GEYSER_UP = 36f;
+    static final float GEYSER_UP = 90f;
     static final float VENT_UP = 14f;
     /** How hard the spread at the geyser's top throws outwards, blocks a second. */
-    static final float GEYSER_SPREAD = 10f;
+    static final float GEYSER_SPREAD = 16f;
 
     static final float COLUMN_BOTTOM = BoilerGenerator.BOTTOM + 40f;
     static final float COLUMN_TOP = BoilerGenerator.TOP;
@@ -41,6 +42,83 @@ public final class Eruption {
     static final float GEYSER_RADIUS = DrainGenerator.RADIUS * 0.7f;
     static final float VENT_RADIUS = 2.5f;
     static final float VENT_HEIGHT = 24f;
+
+    /**
+     * A mass of water that the geyser throws up: where it comes down, how high it gets, when it leaves the sea, in seconds after the eruption starts below, and half how
+     * wide it is. The same ones every time.
+     */
+    public record Slug(float x, float z, float top, float leaves, float size) {
+
+        /** How long it is in the air. */
+        float lasts() {
+            return speed() / PULL + sinks();
+        }
+
+        /** How fast it leaves. */
+        float speed() {
+            return (float) Math.sqrt(2 * PULL * top);
+        }
+
+        /** How long it takes to come down: the air doesn't let it get faster than {@link #SLUG_FALLS}. */
+        private float sinks() {
+            float t = SLUG_FALLS / PULL;
+            float d = 0.5f * SLUG_FALLS * t;
+            return top < d ? (float) Math.sqrt(2 * top / PULL) : t + (top - d) / SLUG_FALLS;
+        }
+
+        /** How high over the sea it is so long after it left. */
+        public float over(float age) {
+            float up = speed() / PULL;
+            if (age < up) {
+                return speed() * age - 0.5f * PULL * age * age;
+            }
+            float t = age - up;
+            float fast = SLUG_FALLS / PULL;
+            return top - (t < fast ? 0.5f * PULL * t * t : 0.5f * SLUG_FALLS * fast + SLUG_FALLS * (t - fast));
+        }
+    }
+
+    public static final float PULL = 24f;
+    public static final float SLUG_FALLS = 46f;
+    public static final List<Slug> SLUGS = slugs();
+
+    private static List<Slug> slugs() {
+        java.util.Random random = new java.util.Random(0x5106L);
+        java.util.ArrayList<Slug> all = new java.util.ArrayList<>();
+        float through = (DomeGenerator.SEA - DomeGenerator.BOTTOM) / GEYSER_CLIMB;
+        for (int i = 0; i < 420; i++) {
+            double a = random.nextDouble() * 2 * Math.PI;
+            // Thickest near the whirlpool, and none so far out that nobody would look for it there.
+            float r = 34f + 135f * random.nextFloat() * (0.35f + 0.65f * random.nextFloat());
+            all.add(new Slug((float) Math.cos(a) * r, (float) Math.sin(a) * r, 70f + 330f * random.nextFloat(), through + 0.5f + 15f * random.nextFloat() * random.nextFloat(),
+                    1.6f + 1.6f * random.nextFloat() * random.nextFloat()));
+        }
+        return List.copyOf(all);
+    }
+
+    /** How fast the water comes down on somebody at a place over the sea, in blocks a second; 0 if none does. */
+    public static float strikes(double x, double y, double z, float seconds) {
+        float since = Breath.phase(seconds) * Breath.PERIOD;
+        double over = y - DomeGenerator.SEA;
+        if (since < (DomeGenerator.SEA - DomeGenerator.BOTTOM) / GEYSER_CLIMB || since > 50f || over < -2 || x * x + z * z > 190 * 190) {
+            return 0;
+        }
+        for (Slug s : SLUGS) {
+            float age = since - s.leaves();
+            float lasts = s.lasts();
+            if (age < s.speed() / PULL || age > lasts) {
+                continue;
+            }
+            float t = age / lasts;
+            double dx = s.x() * t - x;
+            double dz = s.z() * t - z;
+            double dy = s.over(age) - over;
+            if (dx * dx + dz * dz < (s.size() + 0.4) * (s.size() + 0.4) && Math.abs(dy) < s.size() + 1.2) {
+                return Math.min(SLUG_FALLS, (age - s.speed() / PULL) * PULL);
+            }
+        }
+        return 0;
+    }
 
     private final long seed;
     private List<float[]> vents;

@@ -69,6 +69,13 @@ public final class Islands {
         return all;
     }
 
+    /** Those that hold something: where it lies, x, y and z, by the world's seed. */
+    public static List<float[]> caught(long worldSeed) {
+        int seed = DomeGenerator.raftSeed(worldSeed);
+        SeaBed bed = new SeaBed(seed);
+        return of(seed).stream().filter(Island::holds).map(bed::caught).toList();
+    }
+
     /** How far a place is from the nearest of them, in blocks from its middle. */
     public static float off(int seed, float x, float z) {
         double best = 1e9;

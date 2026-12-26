@@ -118,7 +118,9 @@ public enum VoxelType {
     // What there is of the town's leader behind the curtain (world/gen/island/Buildings).
     FLESH    (true,  false, new Color(0.80f, 0.67f, 0.58f, 1f)),
     /** Where it is veined, folded, or has gone dark. */
-    BRUISE   (true,  false, new Color(0.56f, 0.38f, 0.40f, 1f));
+    BRUISE   (true,  false, new Color(0.56f, 0.38f, 0.40f, 1f)),
+    /** What the forest's leaves have gone to on the bed of the sea under it: deep, soft and nearly black. */
+    MUD      (true,  false, new Color(0.15f, 0.12f, 0.10f, 1f));
 
     private static final VoxelType[] BY_ID = values();
     private static final boolean[] OPAQUE = new boolean[256];

@@ -57,6 +57,9 @@ final class WorldUniforms {
     private final int islesLight;
     private final int islesEye;
     private final int islesOn;
+    private final int breath;
+    /** How hard the breath blows at so many heights of the Throat, from its lower end to its upper. */
+    private final float[] flows = new float[WorldShaders.BREATHS];
 
     WorldUniforms(GlShader shader) {
         materials = shader.uniform("u_materials");
@@ -88,6 +91,7 @@ final class WorldUniforms {
         islesLight = shader.uniform("u_islesLight");
         islesEye = shader.uniform("u_islesEye");
         islesOn = shader.uniform("u_islesOn");
+        breath = shader.uniform("u_breath");
     }
 
     /**
@@ -97,6 +101,10 @@ final class WorldUniforms {
     void set(Atmosphere atmosphere, float seconds, ShadowMap shadows, boolean shadowsDrawn) {
         glUniform4fv(materials, MATERIAL_COLORS);
         glUniform1f(time, seconds);
+        for (int i = 0; i < flows.length; i++) {
+            flows[i] = com.example.abyss.world.air.Breath.flow(seconds, i / (flows.length - 1f));
+        }
+        glUniform1fv(breath, flows);
         glUniform3f(fogColor, atmosphere.fogColor.r, atmosphere.fogColor.g, atmosphere.fogColor.b);
         glUniform1f(fogDensity, atmosphere.fogDensity);
         glUniform1i(underwater, atmosphere.underwater ? 1 : 0);

@@ -127,6 +127,24 @@ public final class Wind {
         out[2] = wz;
     }
 
+    /** How far the breath at full flow lifts the middle of a net across the Throat, in blocks; how far out from the axis nets are fast; and how near to whoever looks they lie still. */
+    public static final float BELLY = 5.5f;
+    public static final float FAST = 57f;
+    public static final float STILL = 6f;
+    public static final float MOVES = 28f;
+
+    /**
+     * How far a net across the Throat bellies up there, or down, for eyes that are {@code far} from it. It is drawn so and no more: near by it hangs where it is spun, for that
+     * is where it holds whoever is in it. The same in GLSL: {@code render/WorldShaders}.
+     */
+    public static float belly(float x, float y, float z, float seconds, float far) {
+        float up = (y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM);
+        if (up <= 0f || up >= 1f) {
+            return 0f;
+        }
+        return BELLY * Breath.flow(seconds, up) * Math.max(0f, 1f - (x * x + z * z) / (FAST * FAST)) * smoothstep(STILL, MOVES, far);
+    }
+
     /** How much of the wind in the middle of the Throat there is so far from its axis. */
     private static float open(float x, float y, float z, float r) {
         float off = ThroatGenerator.wallAt((int) Math.floor(y), (float) Math.atan2(z, x)) - r;

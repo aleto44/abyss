@@ -13,6 +13,7 @@ import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.item.Remains;
+import com.example.abyss.world.air.Eruption;
 import com.example.abyss.world.World;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ShaftLight;
@@ -252,7 +253,8 @@ final class Condition {
         if (clock - struck < 0.4 || play.arts.handy.covered()) {
             return;
         }
-        float speed = play.powers.strikes(p);
+        float water = p.noclip || p.flying ? 0 : Eruption.strikes(p.x, p.y + 0.9, p.z, play.air.time());
+        float speed = Math.max(water, play.powers.strikes(p));
         if (speed > Numbers.RUBBLE_FROM) {
             struck = clock;
             String before = state();
@@ -260,7 +262,7 @@ final class Condition {
             Part p2 = arm ? Part.LEFT_ARM : Part.RIGHT_ARM;
             float gets = meets(p2, false, Cut.Way.WEIGHT, speed > 2 * Numbers.RUBBLE_FROM, 1);
             if (body().harm(Part.HEAD, speed / Numbers.RUBBLE_STEP) | body().harm(p2, speed / Numbers.RUBBLE_STEP * 0.6f * gets)) {
-                die("Rock fell on you.");
+                die(water >= speed ? "The water came down on you like rock." : "Rock fell on you.");
             } else {
                 hurts(before);
             }
@@ -477,7 +479,7 @@ final class Condition {
             case THE_BOILER -> (0.6f + 0.4f * deep) / Numbers.BOILER_KILLS;
             default -> 0;
         };
-        if (l.ordinal() >= Layer.THE_DRAIN.ordinal() && play.air.push((float) p.x, (float) p.y + 0.9f, (float) p.z, blast)) {
+        if (l.ordinal() >= Layer.OCEANIA.ordinal() && play.air.push((float) p.x, (float) p.y + 0.9f, (float) p.z, blast)) {
             hot += blast[3] / Numbers.STEAM_KILLS;
         }
         if (block(p, 0.4) == VoxelType.BRINE.id()) {

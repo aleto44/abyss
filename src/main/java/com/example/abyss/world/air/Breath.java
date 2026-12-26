@@ -108,6 +108,12 @@ public final class Breath {
         return t * t * (3f - 2f * t) * holds(p);
     }
 
+    /** How many seconds it is until the out-breath's front gets so far up the tube; 0 or less once it has been there, and in the in-breath. */
+    public static float untilFront(float seconds, float up) {
+        float left = FRONT_FROM + FRONT * up - phase(seconds) * PERIOD;
+        return left < 0f ? 0f : left;
+    }
+
     /**
      * How near the next eruption is, 0 until the warning starts and 1 as it erupts: the
      * whirlpool slows and its core narrows by this much (the warning a player can learn).

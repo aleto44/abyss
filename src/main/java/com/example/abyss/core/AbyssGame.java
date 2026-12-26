@@ -1071,7 +1071,8 @@ public final class AbyssGame extends ApplicationAdapter {
         int height = Gdx.graphics.getBackBufferHeight();
         float now = air.time();
         double age = air.age();
-        air.setTime(10f); // the same waves, water and plants in every run, so pictures can be compared
+        // The same waves, water and plants in every run, so pictures can be compared.
+        air.setTime(SeaScenes.timed(capture.view().name()) ? capture.time() : 10f);
         applyAir();
         atmosphere.risers = renderer.swarms.light();
         atmosphere.update(air.now(), camera.position.x, camera.position.y, camera.position.z, reachBlocks(), cameraInSea(), cameraWater.surface, cameraInCloud());
