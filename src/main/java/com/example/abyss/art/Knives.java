@@ -19,6 +19,7 @@ public final class Knives implements Going {
     /** How far from whoever they are of they go for somebody. */
     public static final double FAR = 16;
     private static final double FAST = 19;
+    private static final float ALONE = 0.4f;
 
     private final class Knife {
         double x;
@@ -62,6 +63,14 @@ public final class Knives implements Going {
 
     public User by() {
         return by;
+    }
+
+    /**
+     * How hard one of them hits, of what it would do in a hand, with so many out: there is no arm behind it, and each has less of a run at them the more there are.
+     * So another one always helps, but four do about twice what one does, not four times.
+     */
+    static float each(int out) {
+        return ALONE / (float) Math.sqrt(Math.max(1, out));
     }
 
     /** Lets go of one more, from the hand. */
@@ -287,7 +296,7 @@ public final class Knives implements Going {
             }
             Field.Met on = field.touch(k.x, k.y, k.z, ray, go + 0.3, Set.of(by.self()));
             if (on != null) {
-                Cut c = field.lands(by, new Field.Blow(Weapon.HOUND_KNIFE, false, true, 1, 1, true), on, k.x, k.y, k.z, ray, ray);
+                Cut c = field.lands(by, new Field.Blow(Weapon.HOUND_KNIFE, false, true, 1, each(all.size()), true), on, k.x, k.y, k.z, ray, ray);
                 k.met = true;
                 if (c != null && c.glanced) {
                     // Thrown back off plates or a shell.

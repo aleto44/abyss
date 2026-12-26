@@ -41,6 +41,8 @@ The same whoever it is against: you, a creature, another delver (`play/Foe` make
 - **Seen coming.** The arm goes back for four tenths of a second first, and they aim at where you were a moment ago: moving, rolling and a wall between all help.
 - **By distance.** A Crescent, Give and Take, Far Fist, Skipping Stone or Hound Knives from afar; Backbone and Small Moon from just outside your reach, where they try to stay; a Standing Cut left in the air between you.
 - **By what is around.** A Bottle of Breath for somebody with a drop behind them, unless there is one at their own back; Thick Air when something flies at them; the Ram Brow only where the ground goes on behind you.
+- **The ground gets it too,** as from you: a Small Moon is thrown for the legs and goes on into the ground behind them, a Downstroke leaves a crater, a Thin Edge cuts what stands in its way, and an old Ram Brow that misses goes through the wall.
+- **They leap with a Downstroke** as you do (`play/Slam`): half a second over the shoulder, up, and down on where you stood. That can't be held off, only got out from under.
 - **What has grown into them** works too: storm veins, the sting for whoever gets behind them, mantis arms when they have nothing else, small weather to vanish in, heartwood.
 - **Enough is enough.** Beaten, they put up their hands or run, with thorns or a Bone of Contention behind them. A decent one lets go of whoever runs; a robber comes after you, down cliffs too. An animal that has had enough may go.
 
@@ -56,7 +58,7 @@ end of the layer they turn round. If they can't follow they call, and wait.
 
 ### What stays
 
-- **What was between you** is saved with the world: met, helped, wronged, traded, and what hangs on them and is in their bag. The dead lie where they fell for two days with what they had.
+- **What was between you** is saved with the world: met, helped, wronged, traded, and what hangs on them and is in their bag. The dead lie where they fell for good, with whatever wasn't taken from them: there are 28 delvers in a world and nobody takes their place.
 - **What is said of you** (`Others.liked`, never shown). Better: helping somebody hurt (+2), a robber killed in front of somebody (+1.5), a first fair trade (+0.5). Worse: going for somebody without a reason (−4) or with one (−1), once
   they have got away; killing somebody decent in front of others (−5). With a bad name the friendly turn wary, then go when they see you, and nobody steps in for you. With a good one they have heard of you.
 

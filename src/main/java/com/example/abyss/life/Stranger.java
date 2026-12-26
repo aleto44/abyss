@@ -19,6 +19,12 @@ public final class Stranger {
 
         /** Somebody hurt them: a visitor, or null for whatever else. */
         void struck(Visitor by, boolean dead);
+
+        /** A blow of theirs has come to where it was meant for, whether anybody was still there or not. */
+        void swung(Swing s);
+
+        /** How what they have in their hand looks there just now: out of its sheath, or only the haft of what circles them. Null for nothing in it. */
+        com.example.abyss.item.Item seen(Kind held);
     }
 
     /** How somebody looks: takes some milliseconds to make, on any thread. */
@@ -138,6 +144,38 @@ public final class Stranger {
         s.landed = true;
         s.strikes = Math.max(s.strikes, folk.t + 0.9);
         return true;
+    }
+
+    /** What they hold goes back over their shoulder, and stays there for all to see until they {@link #leaps leap} or {@link #letsGo let it go}. False if their arm is busy. */
+    public boolean holdsBack(Kind with) {
+        Soul s = p.soul;
+        if (s.stance.swing == null) {
+            s.stance.swing = new Swing();
+        }
+        Swing swing = s.stance.swing;
+        if (!swing.ready() || swing.wards() || s.reels > 0 || s.floored > 0) {
+            return false;
+        }
+        swing.with(Weapon.of(with), false);
+        swing.draw();
+        swing.hold();
+        s.landed = true;
+        return true;
+    }
+
+    /** They bring it down from where they stand after all. */
+    public void letsGo() {
+        p.soul.landed = false;
+        p.soul.stance.swing.let(new float[]{0, -1});
+    }
+
+    /** Off the ground they go with it: where their body is, is said by whoever has them leap ({@link #led}), until they {@link #lands}. */
+    public Swing leaps() {
+        p.soul.leaps = true;
+        p.soul.landed = true;
+        p.soul.way = null;
+        p.soul.stance.swing.leaps();
+        return p.soul.stance.swing;
     }
 
     /** Whether they have both feet under them and both hands for what they are at. */
@@ -266,7 +304,7 @@ public final class Stranger {
 
     /** Their body is their own again, on the ground. */
     public void lands() {
-        p.soul.led = false;
+        p.soul.led = p.soul.leaps = false;
         p.soul.high = Double.NaN;
     }
 

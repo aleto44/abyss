@@ -205,6 +205,8 @@ final class MeetClips {
                     case "line" -> new Kind[]{Kind.LAMP, Kind.GIVE_AND_TAKE, Kind.KNIFE};
                     case "whip" -> new Kind[]{Kind.LAMP, Kind.BACKBONE};
                     case "moon" -> new Kind[]{Kind.LAMP, Kind.SMALL_MOON};
+                    case "downstroke" -> new Kind[]{Kind.LAMP, Kind.DOWNSTROKE};
+                    case "edge" -> new Kind[]{Kind.LAMP, Kind.THIN_EDGE};
                     case "knives" -> new Kind[]{Kind.LAMP, Kind.SPEAR, Kind.HOUND_KNIVES};
                     default -> new Kind[]{Kind.LAMP, Kind.STANDING_CUT, Kind.FAR_FIST};
                 });

@@ -299,7 +299,6 @@ final class Other implements Stranger.Mind {
 
     private void died() {
         past.dead = true;
-        past.died = play.air.age();
         past.met = true;
     }
 
@@ -505,6 +504,16 @@ final class Other implements Stranger.Mind {
             walks = false;
             self.lands();
         }
+    }
+
+    @Override
+    public void swung(com.example.abyss.life.Swing s) {
+        craft.swung(s);
+    }
+
+    @Override
+    public Item seen(Kind held) {
+        return craft.seen(held);
     }
 
     @Override

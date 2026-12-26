@@ -84,6 +84,7 @@ final class Craft {
     private double ramming;
     private float[] ram;
     private boolean rammed;
+    private boolean holed;
     private double stings;
     private double hangs;
     private double thorns;
@@ -297,14 +298,15 @@ final class Craft {
         }
         self.keeps(t < nears ? 0 : keeps());
         carries(v, d, dt);
-        if (!sees || gives != null || !self.able()) {
+        if (!sees || gives != null || held > 0 || slam != null || !self.able()) {
             return;
         }
         if (stings(v, d) || t < rests) {
             return;
         }
-        boolean did = blows(v, d) || shocks(v, d, up) || rams(v, d, up) || flings(v, d, up);
-        if (did) {
+        if (holdsBack(v, d, up)) {
+            rests = t + 3.6 - 0.2 * rank + Math.random() * 1.6;
+        } else if (blows(v, d) || shocks(v, d, up) || rams(v, d, up) || flings(v, d, up)) {
             rests = t + 1.5 - 0.15 * rank + Math.random() * 0.8;
         }
     }
@@ -349,6 +351,7 @@ final class Craft {
         if (ramming > 0) {
             rushes(dt);
         }
+        leaps(dt);
         if (self.grown(Kind.HEARTWOOD) > 0) {
             self.mends(0.002f * self.grown(Kind.HEARTWOOD) * dt);
         }
@@ -396,7 +399,7 @@ final class Craft {
             rain.stops();
         }
         if (knives != null && self.person().hooks().stream().noneMatch(i -> i.kind() == Kind.HOUND_KNIVES) && !self.person().dead()) {
-            self.person().hooks().add(new Item(Kind.HOUND_KNIVES, Math.max(1, rank - 1), ""));
+            self.person().hooks().add(new Item(Kind.HOUND_KNIVES, Math.max(1, rank), ""));
             play.arts.art.all().remove(knives);
         }
     }
@@ -427,6 +430,110 @@ final class Craft {
         gives = what;
         givesAt = t + WINDS;
         return true;
+    }
+
+    /** How what they hold looks in their hand: a blade is out of its sheath, and what has left its haft isn't on it as well. */
+    Item seen(Kind held) {
+        if (held == null) {
+            return line == null ? null : new Item(Kind.GIVE_AND_TAKE).keeping(1);
+        }
+        Item i = new Item(held);
+        return switch (held) {
+            case THIN_EDGE, FIRST_LIGHT -> i.keeping(1);
+            case SMALL_MOON -> moon == null ? i : i.keeping(1);
+            case BACKBONE -> whip == null || !play.arts.art.all().contains(whip) ? i : i.keeping(1);
+            default -> i;
+        };
+    }
+
+    // ------------------------------------------------------------------ a leap with The Downstroke
+
+    /** How long they hold it back first, in seconds: that is when to get out from under it. */
+    private static final double HELD = 0.5;
+    /** Their own body while they are in the air, and how it goes. */
+    private com.example.abyss.entity.Player body;
+    private final com.example.abyss.entity.PlayerInput nothing = new com.example.abyss.entity.PlayerInput();
+    private Slam slam;
+    private double held = -1;
+    private final Set<Object> met = new java.util.HashSet<>();
+
+    /** They hold it back to leap with it, if there is ground all the way there and nothing over their head. */
+    private boolean holdsBack(Visitor v, double d, double up) {
+        if (self.person().weapon() != Kind.DOWNSTROKE || d < 1.2 || d > 5.8 || up > 1.2 || self.lame() < 0.8 || !leapable(v) || !self.holdsBack(Kind.DOWNSTROKE)) {
+            return false;
+        }
+        held = t + HELD;
+        return true;
+    }
+
+    private boolean leapable(Visitor v) {
+        return ground.free(me.x(), me.y() + 1, me.z(), new float[]{0, 1, 0}, 4) >= 3.9 && !ends(me.x(), me.y(), me.z(), v.x() - me.x(), v.z() - me.z(), 4.5);
+    }
+
+    /** It is over their shoulder, or they are in the air with it. */
+    private void leaps(float dt) {
+        if (held > 0) {
+            if (!self.fights() || !self.able() || at == null) {
+                held = -1; // whatever stopped them has taken care of their arm
+            } else if (t >= held) {
+                held = -1;
+                if (!leapable(at)) {
+                    self.letsGo();
+                    return;
+                }
+                Person p = self.person();
+                if (body == null) {
+                    body = new com.example.abyss.entity.Player(p.x(), p.y(), p.z());
+                }
+                double yaw = me.yaw();
+                body.teleport(p.x(), p.y(), p.z());
+                body.yaw = (float) Math.toDegrees(yaw);
+                body.vx = body.vy = body.vz = 0;
+                body.onGround = true;
+                met.clear();
+                met.add(p);
+                slam = new Slam(play, body, self.leaps(), (from, to) -> smashes(yaw, from, to), yaw, Math.hypot(aimX - p.x(), aimZ - p.z()));
+                sounds(Sound.SWISH, 0.8f, 1.3f);
+            }
+        }
+        if (slam == null) {
+            return;
+        }
+        if (!self.fights() || !self.able()) {
+            slam = null; // it was knocked out of their hands
+            self.lands();
+            return;
+        }
+        Slam s = slam;
+        if (!s.tick(dt)) {
+            slam = null;
+        }
+        body.tick(play.world, nothing, dt);
+        self.led(body);
+        if (slam == null) {
+            self.lands();
+            if (body.submerged <= 0.6f) {
+                play.arts.smashes(me, s.yaw(), s.high());
+            }
+        }
+    }
+
+    /** Whoever is under it as it comes over is hit, whatever they hold up. */
+    private void smashes(double yaw, float from, float to) {
+        double y = body.y + me.eyes();
+        for (float a = Math.max(from, -1.2f); a < to; a += 0.1f) {
+            for (int side = -1; side <= 1; side++) {
+                double c = Math.cos(yaw + side * 0.1);
+                double n = Math.sin(yaw + side * 0.1);
+                float[] ray = {(float) (c * Math.cos(a)), (float) -Math.sin(a), (float) (n * Math.cos(a))};
+                double far = ground.free(body.x, y, body.z, ray, Slam.AHEAD + 0.45);
+                Field.Met on = ground.touch(body.x, y, body.z, ray, far, met);
+                if (on != null && met.add(on.who().self())) {
+                    float[] moves = {(float) (-c * Math.sin(a)), (float) -Math.cos(a), (float) (-n * Math.sin(a))};
+                    ground.lands(me, new Field.Blow(Weapon.DOWNSTROKE, true, false, 1, 0.6f + 0.05f * rank, true), on, body.x, y, body.z, ray, moves);
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ what flies, reaches or pulls
@@ -486,6 +593,31 @@ final class Craft {
         return false;
     }
 
+    /** From their eyes to about somebody's knees. */
+    private float[] low(Visitor v) {
+        double dx = aimX - me.x();
+        double dy = aimY - v.height() * 0.35 - me.y() - me.eyes();
+        double dz = aimZ - me.z();
+        double n = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        return new float[]{(float) (dx / n), (float) (dy / n), (float) (dz / n)};
+    }
+
+    /** What they hold has come down, or gone across: some of it doesn't stop at somebody, and the ground and the rock get it as they do from the player. */
+    void swung(com.example.abyss.life.Swing s) {
+        if (s.with() == Weapon.DOWNSTROKE && !s.stabs() && s.up() < -0.55f) {
+            play.arts.craters(me, me.yaw(), s.heavy());
+        } else if (s.with() == Weapon.THIN_EDGE) {
+            float[] f = me.looks();
+            double level = Math.max(1e-3, Math.hypot(f[0], f[2]));
+            float left = s.stabs() ? 1 : s.left();
+            float up = s.stabs() ? 0 : s.up();
+            float n = (float) Math.max(1e-3, Math.hypot(left, up));
+            // To the left of where they look, and up from it, both square to that.
+            float[] d = {(float) ((f[2] / level * left - f[0] * f[1] / level * up) / n), (float) (level * up / n), (float) ((-f[0] / level * left - f[2] * f[1] / level * up) / n)};
+            play.arts.slices(new Fan(me.x(), me.y() + me.eyes(), me.z(), f, d, s.stabs() ? -0.1 : -0.9, s.stabs() ? 0.1 : 0.9, 0.5, Weapon.THIN_EDGE.reach + (s.heavy() ? 0.7 : 0)));
+        }
+    }
+
     /** What goes on by itself once it is out there. */
     private void carries(Visitor v, double d, float dt) {
         if (knives != null) {
@@ -503,7 +635,7 @@ final class Craft {
                     moon.circles(dt);
                 }
                 if (moon.charge() > 0.45 + 0.1 * (3 - Math.min(3, rank)) && d > 2.6 && d < 13) {
-                    moon.shoots(me.looks());
+                    moon.shoots(low(v)); // for the legs: that heavy, it goes on into the ground behind them
                     moons = t + 2.4;
                 }
             }
@@ -636,6 +768,11 @@ final class Craft {
 
     // ------------------------------------------------------------------ head first
 
+    /** Whether they are running at somebody that way just now. */
+    boolean ramming() {
+        return ramming > 0;
+    }
+
     /** Down goes their head, and they come. Who steps aside has their back before them. */
     private boolean rams(Visitor v, double d, double up) {
         if (self.grown(Kind.RAM_BROW) < 0.3f || t < rams || d < 3.5 || d > 9 || up > 0.8 || v.might() > 60) {
@@ -650,6 +787,7 @@ final class Craft {
         ram = new float[]{(float) dx, 0, (float) dz};
         ramming = 0.35 + (d + 1.5) / 9; // first the head goes down
         rammed = false;
+        holed = false;
         sounds(Sound.OX_STEP, 0.8f, 1.3f);
         return true;
     }
@@ -674,6 +812,21 @@ final class Craft {
             double k = Math.min(1.3, 1 / Math.max(0.5, b.weight()));
             b.flings(ram[0] * (6 + 5 * own) * k, 3, ram[2] * (6 + 5 * own) * k, 0.8);
             sounds(Sound.HEAVY_LANDS, 1, 1.2f);
+            return;
+        }
+        double free = Math.min(ground.free(p.x(), p.y() + 1.3, p.z(), ram, 1.4), ground.free(p.x(), p.y() + 0.9, p.z(), ram, 1.4));
+        if (free < 0.7) {
+            // They missed, and here is a wall: an old brow goes through it, once, and any other finds out that it is hard.
+            boolean through = self.grown(Kind.RAM_BROW) > 0.8f && !holed && play.grown.through(p.x(), p.y(), p.z(), ram, free) > 0;
+            holed = true;
+            sounds(through ? Sound.ROCK_SPLITS : Sound.HEAVY_LANDS, 1, through ? 0.9f : 1);
+            if (through) {
+                ramming = Math.max(ramming, 0.3);
+            } else {
+                ramming = 0;
+                play.town.folk.flings(null, p, -ram[0] * 3.2f, 1.6f, -ram[2] * 3.2f);
+                rests = t + 1.6;
+            }
         }
     }
 

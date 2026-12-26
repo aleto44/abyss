@@ -908,7 +908,7 @@ public final class Arts {
             }
         }
         s.leaps();
-        slam = new Slam(play, yaw, goal);
+        slam = new Slam(play, p, s, play.blade::smashes, yaw, goal);
         p.faceAim(0.8f);
         play.heard(Sound.SWISH, p.x, p.y + 1, p.z, 0.8f, 1.3f);
         return true;
@@ -934,40 +934,46 @@ public final class Arts {
 
     /** The head of it is in the ground there, from so high up. */
     private void smashes(double yaw, double high) {
-        var p = play.player;
+        kicks(-7);
+        came = t;
+        if (smashes(ground.me, yaw, high)) {
+            play.learn(Kind.DOWNSTROKE);
+        }
+    }
+
+    /** The same for whoever leapt with it. False if there is only air under it. */
+    boolean smashes(com.example.abyss.art.User by, double yaw, double high) {
         float[] over = {(float) Math.cos(yaw), 0, (float) Math.sin(yaw)};
         // Not through a wall, and not over an edge if there is ground nearer.
-        double far = Math.min(Slam.AHEAD, ground.free(p.x, p.y + 1, p.z, over, Slam.AHEAD + 0.3) + 0.1);
+        double far = Math.min(Slam.AHEAD, ground.free(by.x(), by.y() + 1, by.z(), over, Slam.AHEAD + 0.3) + 0.1);
         double x = 0;
         double y = 0;
         double z = 0;
         double down = 9;
         for (; far > 0.3 && down > 2.9; far -= 0.4) {
-            x = p.x + over[0] * far;
-            y = p.y + 1.4;
-            z = p.z + over[2] * far;
+            x = by.x() + over[0] * far;
+            y = by.y() + 1.4;
+            z = by.z() + over[2] * far;
             down = ground.free(x, y, z, new float[]{0, -1, 0}, 3);
         }
-        kicks(-7);
-        came = t;
         if (down > 2.9) {
-            return;
+            return false;
         }
         y -= down;
         double r = 0.85 + Math.min(0.75, high * 0.13);
-        ground.breaks(ground.me, x, y - 0.3, z, r, new float[]{over[0] * 0.2f, over[2] * 0.2f});
-        ground.breaks(ground.me, x + over[0] * 0.15, y - 0.3 - r * 0.75, z + over[2] * 0.15, r * 0.7, new float[]{0, 0});
-        cracks(x, y, z, r, yaw);
+        ground.breaks(by, x, y - 0.3, z, r, new float[]{over[0] * 0.2f, over[2] * 0.2f});
+        ground.breaks(by, x + over[0] * 0.15, y - 0.3 - r * 0.75, z + over[2] * 0.15, r * 0.7, new float[]{0, 0});
+        cracks(by, x, y, z, r, yaw);
         art.add(new Ripple(ground, x, y, z, r));
         play.heard(Sound.BLAST, x, y, z, 0.95f, 1.15f);
         play.heard(Sound.ROCK_HIT, x, y, z, 1, 0.45f);
         play.startles(x, y, z, 45);
-        play.learn(Kind.DOWNSTROKE);
-        throwsBack(x, y, z, r);
+        throwsBack(by, x, y, z, r);
+        return true;
     }
 
     /** The ground is torn open outward from there, away from whoever did it. */
-    private void cracks(double x, double y, double z, double r, double yaw) {
+    private void cracks(com.example.abyss.art.User by, double x, double y, double z, double r, double yaw) {
         for (int i = 0; i < 5; i++) {
             double a = yaw + (i - 2) * 0.62 + (com.example.abyss.life.Sculpt.hash(i, (int) (x * 7), (int) (z * 7)) - 0.5) * 0.5;
             double long_ = r * (0.5 + 0.7 * com.example.abyss.life.Sculpt.hash(i, (int) (z * 5), 3));
@@ -977,15 +983,15 @@ public final class Arts {
                 double cz = z + Math.sin(a) * on;
                 double under = ground.free(cx, y + 0.6, cz, new float[]{0, -1, 0}, 1.2);
                 if (under < 1.2) {
-                    ground.breaks(ground.me, cx, y + 0.6 - under, cz, 0.3 * (1 - 0.6 * (on - r) / long_), new float[]{0, 0});
+                    ground.breaks(by, cx, y + 0.6 - under, cz, 0.3 * (1 - 0.6 * (on - r) / long_), new float[]{0, 0});
                 }
             }
         }
     }
 
-    private void throwsBack(double x, double y, double z, double r) {
+    private void throwsBack(com.example.abyss.art.User by, double x, double y, double z, double r) {
         for (Being b : ground.near(x, y + 0.3, z, r + 1.1)) {
-            if (b.self() != play && b.self() != ground.me.self() && !b.dead() && !b.flies() && b.weight() < 4) {
+            if (b.self() != by.self() && !b.dead() && !b.flies() && b.weight() < 4) {
                 double dx = b.x() - x;
                 double dz = b.z() - z;
                 double n = Math.max(0.2, Math.hypot(dx, dz));
@@ -1001,25 +1007,45 @@ public final class Arts {
         if (t - came < 0.4) {
             return; // it is one blow
         }
-        double yaw = Math.toRadians(play.blade.yaw());
+        if (craters(ground.me, Math.toRadians(play.blade.yaw()), s.heavy())) {
+            came = t;
+            kicks(-2);
+            play.learn(Kind.DOWNSTROKE);
+        }
+    }
+
+    /** The head of a Downstroke is in the ground before whoever swung it. False if there is only air. */
+    boolean craters(com.example.abyss.art.User by, double yaw, boolean heavy) {
         double at = 1.75; // where its head is
-        double x = play.player.x + Math.cos(yaw) * at;
-        double z = play.player.z + Math.sin(yaw) * at;
-        double y = play.player.y + 1.4;
+        double x = by.x() + Math.cos(yaw) * at;
+        double z = by.z() + Math.sin(yaw) * at;
+        double y = by.y() + 1.4;
         double down = ground.free(x, y, z, new float[]{0, -1, 0}, UNDER);
         if (down >= UNDER) {
-            return; // only air there
+            return false;
         }
-        double r = s.heavy() ? 0.75 : 0.5;
+        double r = heavy ? 0.75 : 0.5;
         y -= down;
-        came = t;
-        ground.breaks(ground.me, x, y - 0.1, z, r, new float[]{(float) Math.cos(yaw) * 0.2f, (float) Math.sin(yaw) * 0.2f});
-        play.heard(Sound.BLAST, x, y, z, s.heavy() ? 0.6f : 0.35f, 1.25f);
+        ground.breaks(by, x, y - 0.1, z, r, new float[]{(float) Math.cos(yaw) * 0.2f, (float) Math.sin(yaw) * 0.2f});
+        play.heard(Sound.BLAST, x, y, z, heavy ? 0.6f : 0.35f, 1.25f);
         play.heard(Sound.ROCK_HIT, x, y, z, 1, 0.5f);
         play.startles(x, y, z, 28);
-        kicks(-2);
-        play.learn(Kind.DOWNSTROKE);
-        throwsBack(x, y, z, r);
+        throwsBack(by, x, y, z, r);
+        return true;
+    }
+
+    /** An edge without thickness in somebody else's hand has gone over there, all at once: what stands there is in two, and what hangs on nothing now comes down. */
+    void slices(Fan over) {
+        Slice.Done d = ground.opens(over);
+        if (!d.any()) {
+            return;
+        }
+        rings(d);
+        float[] m = over.moves(0);
+        float level = Math.max(0.3f, (float) Math.hypot(m[0], m[2]));
+        play.powers.slice().loosens(new float[]{m[0] / level * 0.6f + over.f()[0] * 0.3f, m[2] / level * 0.6f + over.f()[2] * 0.3f});
+        play.powers.dusts(d.x(), d.y(), d.z(), d.of(), Math.min(12, 2 + d.cubes() / 12), 0.7f);
+        play.broke((int) Math.floor(d.x()), (int) Math.floor(d.y()), (int) Math.floor(d.z()));
     }
 
     /** Something swung was stopped by a wall or the ground, there. */

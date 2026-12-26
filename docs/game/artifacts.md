@@ -159,7 +159,7 @@ Kept on 2026-12-24, and in the game since 2026-12-25:
 | Utility artifact | How it plays |
 |---|---|
 | Open Umbrella (rare) | Open it in a fall and you float down slowly, and land unhurt from any height. Close it on the way and you fall as anybody does. The wind takes it, up or sideways, and in a storm very fast. Nothing falling gets past it either |
-| Hound Knives (rare; was Long Knife) | They stack. Throw one and it hovers by you; throw as many as you have. They go for whatever you are fighting, or for what you click at with an empty hand. Hold the button, and they come back to hover; hold it longer, and they come into the hand one by one. A ring on the screen shows both points |
+| Hound Knives (rare; was Long Knife) | They stack, and each one more helps, but less than the last: one flying hits 0.4 times as hard as in a hand, and four together about twice what one does. Throw one and it hovers by you; throw as many as you have. They go for whatever you are fighting, or for what you click at with an empty hand. Hold the button, and they come back to hover; hold it longer, and they come into the hand one by one. A ring on the screen shows both points |
 | Patient Hammer (unique) | Its blows do nothing at first. Hold the button until the ring is full, and all of them land at once |
 | Far Fist (unique) | Punch the air, and the blow lands where you are looking, up to 20 blocks away |
 | The Thin Edge (unique) | A sword that goes through shell, plates and stone as if they were bread. It weighs nothing, so it staggers nobody, and laid down without its sheath it sinks through the floor. T puts it in the sheath, or takes it out |

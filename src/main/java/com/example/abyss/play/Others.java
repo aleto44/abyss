@@ -34,7 +34,7 @@ public final class Others {
     private static final double HIGH = 45;
     private static final double GOES = 130;
 
-    /** What was between one of them and the player, for as long as the world lasts. */
+    /** What was between one of them and the player, for as long as the world lasts; whoever is dead lies where they fell for as long, for nobody comes in their place. */
     static final class Past {
         boolean dead;
         /** They have spoken; the player went for them; they got what they wanted, or had enough of it. */
@@ -56,9 +56,8 @@ public final class Others {
         boolean told;
         /** How often somebody has asked about those lamps. */
         int lamps;
-        /** What hangs on their hooks, once they were met; null before. And when they died, by the world's age. */
+        /** What hangs on their hooks, once they were met; null before. */
         List<Item> hooks;
-        double died;
     }
 
     private final Play play;
@@ -121,9 +120,6 @@ public final class Others {
         return foes.computeIfAbsent(fights.who.id() + ">" + them.who.id(), k -> Foe.person(play, them.self.person(), () -> between(them, fights)));
     }
 
-    /** How long somebody lies where they fell, with what they had: two days. Then what lives there has seen to them. */
-    private static final double LIES = 2 * com.example.abyss.world.air.Day.LENGTH;
-
     private void looks() {
         double x = play.player.x;
         double y = play.player.y;
@@ -144,7 +140,7 @@ public final class Others {
         for (Who w : all.join()) {
             Past past = pasts.get(w.id());
             double[] at = past == null || past.at == null ? new double[]{w.x(), w.y(), w.z()} : past.at;
-            if (past != null && past.dead && (past.at == null || play.air.age() - past.died > LIES) || Math.hypot(at[0] - x, at[2] - z) > COMES || Math.abs(at[1] - y) > HIGH || near.stream().anyMatch(o -> o.who.equals(w))) {
+            if (past != null && past.dead && past.at == null || Math.hypot(at[0] - x, at[2] - z) > COMES || Math.abs(at[1] - y) > HIGH || near.stream().anyMatch(o -> o.who.equals(w))) {
                 continue;
             }
             var looks = made.computeIfAbsent(w, k -> CompletableFuture.supplyAsync(() -> made(k)));
@@ -211,7 +207,7 @@ public final class Others {
         List<Item> hooks = near.get(nr).self.person().hooks();
         hooks.clear();
         for (com.example.abyss.item.Kind k : kinds) {
-            hooks.add(k == com.example.abyss.item.Kind.HOUND_KNIVES ? new Item(k, 2, "") : new Item(k));
+            hooks.add(k == com.example.abyss.item.Kind.HOUND_KNIVES ? new Item(k, 3, "") : new Item(k));
         }
     }
 
@@ -278,7 +274,7 @@ public final class Others {
 
     public void write(DataOutput out) throws IOException {
         near.forEach(Other::leaves);
-        out.writeByte(2);
+        out.writeByte(3);
         out.writeFloat(liked);
         var kept = pasts.entrySet().stream().filter(e -> !asked(e.getKey())).toList();
         out.writeInt(kept.size());
@@ -288,7 +284,6 @@ public final class Others {
             out.writeByte((p.dead ? 1 : 0) | (p.met ? 2 : 0) | (p.wronged ? 4 : 0) | (p.over ? 8 : 0) | (p.gave ? 16 : 0) | (p.bag != null ? 32 : 0) | (p.at != null ? 64 : 0));
             out.writeByte((p.helped ? 1 : 0) | (p.trusts ? 2 : 0) | (p.dealt ? 4 : 0) | (p.unasked ? 8 : 0) | (p.told ? 16 : 0) | (p.hooks != null ? 32 : 0));
             out.writeByte(p.lamps);
-            out.writeDouble(p.died);
             if (p.hooks != null) {
                 out.writeInt(p.hooks.size());
                 for (Item i : p.hooks) {
@@ -326,7 +321,9 @@ public final class Others {
                 p.unasked = (g & 8) != 0;
                 p.told = (g & 16) != 0;
                 p.lamps = in.readByte();
-                p.died = in.readDouble();
+                if (version == 2) {
+                    in.readDouble(); // when they died: they used to be gone after a while
+                }
                 if ((g & 32) != 0) {
                     p.hooks = new ArrayList<>();
                     for (int k = in.readInt(); k > 0; k--) {

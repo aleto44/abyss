@@ -554,7 +554,7 @@ public final class Life {
         }
         s.stance.yaw = (float) (s.wasYaw + Math.IEEEremainder(s.yaw - s.wasYaw, 2 * Math.PI) * alpha);
         Item hand = s.mode == Soul.Mode.DEAD || s.mode == Soul.Mode.OUT || s.stance.way == Stance.Way.YIELD || s.stance.way == Stance.Way.COWER ? null
-                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.SPAR || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH || p.drawn) && (s.weapon != null || s.stance.draws >= 0) ? new Item(s.stance.draws >= 0 ? Kind.BOW : s.weapon)
+                : (s.mode == Soul.Mode.FIGHT || s.mode == Soul.Mode.SPAR || s.mode == Soul.Mode.CATCH || s.mode == Soul.Mode.SEARCH || p.drawn) && (s.weapon != null || s.stance.draws >= 0 || p.mind != null) ? held(p, s)
                 : s.carried == null ? null : new Item(Things.kind(s.carried));
         boolean lit = s.mode != Soul.Mode.DEAD && (p.mind == null ? lit(p, Doing.STAND, wy) : p.lamp);
         if (lit) {
@@ -572,6 +572,11 @@ public final class Life {
             p.posed(Puppet.shown(), camera.x, camera.y, camera.z, ticks());
             p.steel = Puppet.steel(hand, camera.x, camera.y, camera.z);
         }
+    }
+
+    /** What somebody has in their hand who is out to fight, or null. */
+    private static Item held(Person p, Soul s) {
+        return s.stance.draws >= 0 ? new Item(Kind.BOW) : p.mind != null ? p.mind.seen(s.weapon) : new Item(s.weapon);
     }
 
     /** How often the town has gone on; it has not where only pictures are taken of it. */

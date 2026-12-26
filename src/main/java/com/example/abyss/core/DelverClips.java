@@ -20,7 +20,7 @@ import java.util.Optional;
 final class DelverClips {
 
     static final List<String> NAMES = List.of("delver-friend", "delver-robber", "delver-robber-front", "delver-false", "delver-wary", "delver-needy", "delver-beast", "delver-two",
-            "delver-rope", "delver-arts-crescent", "delver-arts-line", "delver-arts-whip", "delver-arts-moon", "delver-arts-knives", "delver-arts-wind");
+            "delver-rope", "delver-arts-crescent", "delver-arts-line", "delver-arts-whip", "delver-arts-moon", "delver-arts-knives", "delver-arts-wind", "delver-arts-downstroke", "delver-arts-edge");
 
     /** The frame at which they minded the blade; 0 until then. */
     private static int since;

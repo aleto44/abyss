@@ -865,7 +865,7 @@ public final class Grown {
             rammed = true;
             int gone = 0;
             if (through) {
-                gone = through(p, f, free);
+                gone = through(p.x, p.y, p.z, f, free);
                 play.learn(Kind.RAM_BROW);
             }
             if (gone == 0) {
@@ -884,22 +884,22 @@ public final class Grown {
     }
 
     /** A hole as wide and as high as they are, ragged round its edge, and a good block deep. How many cubes of it there were. */
-    private int through(Player p, float[] f, double free) {
+    int through(double atX, double atY, double atZ, float[] f, double free) {
         double far = free + 1.35;
-        double x = p.x + f[0] * (free + 0.6);
-        double z = p.z + f[2] * (free + 0.6);
-        Slice.Done d = play.powers.slice().cut(x - 1.7, p.y, z - 1.7, x + 1.7, p.y + 2.3, z + 1.7, (px, py, pz) -> {
-            double on = (px - p.x) * f[0] + (pz - p.z) * f[2];
-            double off = Math.abs((pz - p.z) * f[0] - (px - p.x) * f[2]);
-            double up = py - p.y;
+        double x = atX + f[0] * (free + 0.6);
+        double z = atZ + f[2] * (free + 0.6);
+        Slice.Done d = play.powers.slice().cut(x - 1.7, atY, z - 1.7, x + 1.7, atY + 2.3, z + 1.7, (px, py, pz) -> {
+            double on = (px - atX) * f[0] + (pz - atZ) * f[2];
+            double off = Math.abs((pz - atZ) * f[0] - (px - atX) * f[2]);
+            double up = py - atY;
             double rough = 0.32 * Sculpt.hash((int) Math.floor(px * 2.7), (int) Math.floor(py * 2.7), (int) Math.floor(pz * 2.7));
             return on > 0 && on < far + rough && up > 0.02 && up < 1.92 + rough && off < 0.46 + rough - Math.max(0, up - 1.7) * 0.4;
         }, new float[]{f[0], f[2]});
         if (d.any()) {
-            play.powers.dusts(x, p.y + 1, z, d.of(), Math.min(34, 8 + d.cubes() / 6), 2.4f);
-            play.powers.rubble(x + f[0] * 0.9, p.y + 0.9, z + f[2] * 0.9, d.of(), Math.min(22, 2 + d.cubes() / 10), 0.7);
+            play.powers.dusts(x, atY + 1, z, d.of(), Math.min(34, 8 + d.cubes() / 6), 2.4f);
+            play.powers.rubble(x + f[0] * 0.9, atY + 0.9, z + f[2] * 0.9, d.of(), Math.min(22, 2 + d.cubes() / 10), 0.7);
             for (int i = 0; i < 4; i++) {
-                play.broke((int) Math.floor(x + ((i & 1) - 0.5) * 0.9), (int) Math.floor(p.y + (i >> 1) + 0.3), (int) Math.floor(z + ((i & 1) - 0.5) * 0.9));
+                play.broke((int) Math.floor(x + ((i & 1) - 0.5) * 0.9), (int) Math.floor(atY + (i >> 1) + 0.3), (int) Math.floor(z + ((i & 1) - 0.5) * 0.9));
             }
         }
         return d.cubes();

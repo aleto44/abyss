@@ -63,7 +63,7 @@ public final class Kit {
                 continue; // they would have seen to themselves
             }
             if (out.stream().noneMatch(o -> o.kind() == k)) {
-                out.add(k == Kind.HOUND_KNIVES ? new Item(k, rank - 1, "") : new Item(k));
+                out.add(k == Kind.HOUND_KNIVES ? new Item(k, rank, "") : new Item(k));
                 many--;
             }
         }

@@ -134,6 +134,8 @@ final class Soul {
     boolean practice;
     /** Whether a body of their own takes them along, up walls and over gaps too, and not the ground here. */
     boolean led;
+    /** Whether they are in the air with what they bring down on somebody: their body goes by itself then. */
+    boolean leaps;
 
     void keep() {
         wasX = x;

@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -187,5 +188,86 @@ class CraftTest extends Floor {
             o.struck(null, false);
         }
         assertTrue(until(20, () -> !o.wet() && Math.hypot(p.x() - was, p.z() - wasZ) > 10 && o.state().contains("WAITS")), () -> "still there: " + o.state());
+    }
+
+    /** They stack: whoever has a sword and all of those besides is worse than with the sword alone, but nobody is down before they know it. */
+    @Test
+    void aStackOfKnivesLeavesTimeToDoSomething() {
+        Other o = with(Temper.ROBBER, 4, 7, Kind.LAMP, Kind.SWORD);
+        o.self.person().hooks().add(new Item(Kind.HOUND_KNIVES, 6, ""));
+        o.struck(town, false);
+        assertTrue(until(10, () -> play.own.injuries.any()), () -> "nothing came: " + o.state());
+        run(1);
+        assertFalse(play.down(), "a second after the first of them they are down");
+    }
+
+    /** What breaks the ground in the player's hands breaks it in theirs. */
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"SMALL_MOON", "DOWNSTROKE", "THIN_EDGE"})
+    void whatTheyFightWithBreaksTheGround(Kind k) {
+        if (k == Kind.THIN_EDGE) {
+            box(0, 1, 0, 1, 1, 2, com.example.abyss.world.voxel.VoxelType.STONE); // rock to both sides of the player, for it to go through
+            box(0, -1, 0, 1, -1, 2, com.example.abyss.world.voxel.VoxelType.STONE);
+        }
+        int were = cubes(-20, -20, -4, 20, 20, 3);
+        Other o = with(Temper.ROBBER, 3, 7, Kind.LAMP, k);
+        o.struck(town, false);
+        boolean broke = until(30, () -> {
+            play.own.injuries.heal(9);
+            return cubes(-20, -20, -4, 20, 20, 3) < were;
+        });
+        assertTrue(broke, () -> "all of it is whole: " + o.state() + " " + o.craft);
+    }
+
+    /** Whoever steps aside from an old brow has a hole in the wall that was behind them. */
+    @Test
+    void anOldBrowGoesThroughTheWallBehindWhoeverStepsAside() {
+        Other o = null;
+        for (int dice = 0; dice < 900 && o == null; dice++) {
+            assertTrue(play.others.asks(Temper.ROBBER, 4, dice, player.x + 7, Y, player.z, false));
+            o = other(0).self.grown(Kind.RAM_BROW) > 0.82f ? other(0) : null;
+        }
+        assertTrue(o != null, "nobody has one that old");
+        Other them = o;
+        them.self.person().hooks().clear();
+        them.self.person().hooks().addAll(List.of(new Item(Kind.LAMP), new Item(Kind.KNIFE)));
+        box(-2, -6, 0, -2, 6, 3, com.example.abyss.world.voxel.VoxelType.STONE);
+        int were = cubes(-2, -6, 0, -2, 6, 3);
+        double x = player.x;
+        double z = player.z;
+        them.struck(town, false);
+        assertTrue(until(60, () -> {
+            play.own.injuries.heal(9);
+            player.teleport(x, Y, them.craft.ramming() ? z + 5 : z);
+            return cubes(-2, -6, 0, -2, 6, 3) < were || play.down();
+        }));
+        assertFalse(play.down());
+    }
+
+    /** They leave the ground with a Downstroke, come down on whoever stayed there, and dig deeper than from where they stand. */
+    @Test
+    void theyLeapWithADownstroke() {
+        Other o = with(Temper.ROBBER, 3, 5, Kind.LAMP, Kind.DOWNSTROKE);
+        int were = cubes(-20, -20, -4, 20, 20, -1);
+        o.struck(town, false);
+        double[] high = {0};
+        assertTrue(until(12, () -> {
+            high[0] = Math.max(high[0], o.self.person().y() - Y);
+            return high[0] > 1 && o.self.person().y() < Y + 0.1 && cubes(-20, -20, -4, 20, 20, -1) < were - 60;
+        }), () -> "as high as " + high[0] + ", " + (were - cubes(-20, -20, -4, 20, 20, -1)) + " gone: " + o.state() + " " + o.craft);
+        assertTrue(play.own.injuries.any() || play.down(), "it came down on whoever stood there");
+        run(2);
+        assertFalse(o.self.person().dead(), "and they are none the worse for it");
+        assertTrue(o.self.person().y() > Y - 4, "and on the ground: " + o.state());
+    }
+
+    /** A blade is out of its sheath in a fight, and a moon that circles isn't on its haft as well. */
+    @Test
+    void whatTheyHoldLooksAsItIsUsed() {
+        assertEquals(1, with(Temper.ROBBER, 3, 5, Kind.LAMP, Kind.THIN_EDGE).seen(Kind.THIN_EDGE).marks());
+        Other o = with(Temper.ROBBER, 3, 9, Kind.LAMP, Kind.SMALL_MOON);
+        assertEquals(0, o.seen(Kind.SMALL_MOON).marks(), "it hangs on its haft");
+        o.struck(town, false);
+        assertTrue(until(5, () -> o.seen(Kind.SMALL_MOON).marks() == 1), "it is off its haft");
     }
 }

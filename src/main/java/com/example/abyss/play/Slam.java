@@ -27,7 +27,15 @@ final class Slam {
 
     private enum At {UP, OVER, DOWN}
 
+    /** What it does on its way down to whoever is under it, from so far round to so far round. */
+    interface Comes {
+        void over(float from, float to);
+    }
+
     private final Play play;
+    private final Player p;
+    private final Swing s;
+    private final Comes comes;
     private final double yaw;
     private final double speed;
     private final double from;
@@ -37,11 +45,16 @@ final class Slam {
     private double feet;
     private float arc = Swing.TRAILS;
 
-    /** @param goal how far off what they look at is, in blocks along the ground */
-    Slam(Play play, double yaw, double goal) {
+    /**
+     * @param p    their body: the player's, or another delver's own
+     * @param goal how far off what they look at is, in blocks along the ground
+     */
+    Slam(Play play, Player p, Swing s, Comes comes, double yaw, double goal) {
         this.play = play;
+        this.p = p;
+        this.s = s;
+        this.comes = comes;
         this.yaw = yaw;
-        Player p = play.player;
         from = highest = feet = p.y;
         boolean stands = p.onGround;
         double far = Math.clamp(goal - AHEAD, 0.25, LEAPS);
@@ -57,7 +70,7 @@ final class Slam {
 
     /** How fast they come down as far as their legs are concerned: what they hold gets there first, and takes the rest of it into the ground. */
     float softens(float landed) {
-        return Math.min(landed, (float) Math.sqrt(2 * Body.GRAVITY * Math.max(0.1, highest - play.player.y)));
+        return Math.min(landed, (float) Math.sqrt(2 * Body.GRAVITY * Math.max(0.1, highest - p.y)));
     }
 
     /** From how high up it comes, in blocks. */
@@ -67,8 +80,6 @@ final class Slam {
 
     /** @return whether it is still on its way */
     boolean tick(float dt) {
-        Player p = play.player;
-        Swing s = play.blade.swing();
         since += dt;
         highest = Math.max(highest, p.y);
         p.faceAim(0.3f);
@@ -115,12 +126,12 @@ final class Slam {
         p.vz = (float) (n * speed);
         s.flies(arc, fly);
         if (at == At.DOWN) {
-            play.blade.smashes(was, arc);
+            comes.over(was, arc);
             if (p.onGround || p.y >= feet - 1e-4 && since > 0.06 && ground() < 0.12) {
                 p.vx *= 0.15f;
                 p.vz *= 0.15f;
                 feet = p.y;
-                play.blade.smashes(arc, GROUND + 0.35f);
+                comes.over(arc, GROUND + 0.35f);
                 s.slams();
                 return false;
             }
@@ -131,7 +142,6 @@ final class Slam {
 
     /** How high their feet are over what is under them, up to a few blocks. */
     private double ground() {
-        Player p = play.player;
         return play.arts.ground.free(p.x, p.y + 0.3, p.z, new float[]{0, -1, 0}, 6) - 0.3;
     }
 

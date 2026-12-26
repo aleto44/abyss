@@ -1812,6 +1812,14 @@ public final class Folk {
             p.z = s.z;
             return;
         }
+        if (s.leaps && s.mode == Mode.FIGHT && s.floored <= 0 && s.reels <= 0) {
+            s.stance.pace = 0;
+            p.x = s.x;
+            p.y = s.y;
+            p.z = s.z;
+            p.yaw = s.yaw;
+            return;
+        }
         if (!s.led) {
             slides(p, s, dt);
         }
@@ -2519,6 +2527,9 @@ public final class Folk {
                     v.shoved((v.x() - s.x) / n, (v.z() - s.z) / n, (float) (0.6 + 0.4 * p.look.wide * p.look.tall) * (guard ? 1.1f : 1), p);
                 }
                 return;
+            }
+            if (p.mind != null) {
+                p.mind.swung(swing);
             }
             boolean there = d < reach + 0.5 && level && open && !v.untouchable();
             double[] at = there && !with.roundabout() ? stops(p, s, v) : null;
