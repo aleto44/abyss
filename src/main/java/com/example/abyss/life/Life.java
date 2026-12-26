@@ -234,6 +234,7 @@ public final class Life {
         stage.clear();
         models.clear();
         lanterns = 0;
+        glimmers = Senses.glimmers(Day.light(day.now(age)));
         if (!ready()) {
             return;
         }
@@ -339,14 +340,15 @@ public final class Life {
         lamps.at(clock.hour(days));
         for (int i = 0; i < lanterns; i++) {
             if (((Person) carriers[i]).mind != null) { // a delver, whose light is all there is down there
-                lights.carried(carried[i * 3], carried[i * 3 + 1], carried[i * 3 + 2], 1.05f, 0.66f, 0.31f, 13, carriers[i]);
+                lights.carried(carried[i * 3], carried[i * 3 + 1], carried[i * 3 + 2], 1.05f, 0.66f, 0.31f, 13, glimmers, carriers[i]);
             } else {
                 lights.moving(carried[i * 3], carried[i * 3 + 1], carried[i * 3 + 2], 1.05f, 0.66f, 0.31f, 13, carriers[i]);
             }
         }
     }
 
-    /** Far off a flame is still a point of light: one cube, never much smaller than a pixel or two. */
+    /** Far off a flame is still a point of light: one cube, never much smaller than a pixel or two. Of one that is carried only its glow
+     * on what is round it is left ({@link Lights#carried}). */
     public void sparks(Lights lights, Vector3 camera) {
         lights.around(camera.x, camera.y, camera.z, CARRIED, (x, y, z, far, strong, by) -> {
             float dx = (float) (x - camera.x);
@@ -359,11 +361,14 @@ public final class Life {
             }
             // Far off the ground is only so rough: whoever walks on it is held a little nearer, or it would swallow their light.
             float k = carried && d > 200 ? 1 - 0.015f * Math.min(1, (d - 200) / 200) : 1;
-            Fittings.spark(stage, dx * k, dy * k, dz * k, carried ? strong + 5 * Math.min(1, d / 300) : strong);
+            Fittings.spark(stage, dx * k, dy * k, dz * k, strong, carried);
         });
     }
 
-    /** The light somebody carries is seen right across the abyss, which is 2000 blocks wide. */
+    /** How much of a light that is carried shows far off at this hour ({@link Senses#glimmers}). */
+    private float glimmers = 1;
+
+    /** The light somebody carries is seen right across the abyss at night, which is 2000 blocks wide. */
     private static final double CARRIED = 2400;
 
 

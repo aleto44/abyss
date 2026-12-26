@@ -687,8 +687,8 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **Near the player** `play/Others` makes a `Who` and a `Stranger` of a `Life` and holds its record still; when they are left alone again, what they have, how they are and whether they live goes back into it. What was between
   them and the player is kept apart (`Past`). Both are saved in the section `others`; one in another version is left out, and the world gets new delvers.
 - **Far from the player** each on the layer is a `Far`: a `Round`, worked out once on the quiet thread `rounds` (about a second each: it generates the ground round the place and looks for ways with `Wayfinder`), says where they are at any time.
-  `Folk.afar` holds their figures, drawn up to 600 blocks off; nothing is simulated of them. Their lamps go through `Lights.carried`: a light far off is lit without looking for what stands between, wider and stronger the further it is, and gives way to
-  nearer ones when there are more than twelve.
+  `Folk.afar` holds their figures, drawn up to 600 blocks off; nothing is simulated of them. Their lamps go through `Lights.carried`: a light far off is lit without looking for what stands between, wider and stronger the further it is (only as far as it is dark, `Senses.glimmers`), and the nearest
+  six of them have places of their own among the lights ([`light.md`](light.md#lights-lightlights)).
 - **What they want** (`play/Other`): a small set of states, shared by the five tempers in `Who.Temper`. It decides; `life/Stranger` is what it may do with the body: walk, wave, speak, hold something up, fight.
   A fight goes through `Folk` and `Wits` like everybody's. The town takes no notice of what is done to a stranger.
 - **How they get about** (`delve/Legs`, `Wayfinder`, `Feet`): a body with the player's own physics follows a way that is looked for on one quiet thread, `delvers`. With `patient` set, as in tests and films, the game waits for the way instead.

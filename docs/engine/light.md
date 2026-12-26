@@ -45,6 +45,9 @@ shines into are worked out, and again when one is lit, put out, or a block near 
 **A light that moves** can't be worked out beforehand. The shader looks from the pixel to it, block by block, through a bitmap of the 8 × 8 × 8 chunks round the camera (`Solids`). At most the 12
 that matter most shine at once, within 100 blocks; those further down the list fade out instead of going out.
 
+**A lamp somebody carries far off** (`carried`) is seen by what it lights up: a glow on the trees and ground round it, wider and stronger the further off it is, up to 2,400 blocks, and no flame. Six more lights
+are kept for these, so that what glows close by doesn't put them out. No blocks are looked through for them (`farShare`), and there are none by day (`Senses.glimmers`).
+
 **Walls.** Both ways see whole blocks: a block of quarter cubes stops light if it is closed from one side to the other, as a floor or a wall of boards is. A post or a rail doesn't.
 
 **Figures.** People, animals and what they carry throw shadows from lamps and from lights that move (`render/LampShadows`). The 12 lights that matter most, by how strongly they shine on

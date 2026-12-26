@@ -94,6 +94,14 @@ final class Fires {
         return hour >= EVENING || hour < MORNING;
     }
 
+    /**
+     * Whether somebody goes on through the night with their lamp instead of sitting down by a fire: robbers, and one in three of the rest where they are now. Whoever goes with
+     * somebody is at the same place and does the same. Those who are guests in a shelter ({@link Others}) aren't among them, nor is anybody who is hurt.
+     */
+    static boolean walks(Life l) {
+        return l != null && l.temper != Who.Temper.NEEDY && (l.temper == Who.Temper.ROBBER || Math.floorMod(l.spot() / 7, 3) == 1);
+    }
+
     private Fire of(Other o) {
         for (Fire f : fires) {
             if (f.of == o) {
@@ -117,7 +125,7 @@ final class Fires {
      */
     boolean sits(Other o, double d, float dt) {
         Fire f = of(o);
-        if (!night(play.air.hour()) || o.who.temper() == Who.Temper.ROBBER) {
+        if (!night(play.air.hour()) || o.who.temper() == Who.Temper.ROBBER || walks(o.life)) {
             if (f != null) {
                 out(f);
             }

@@ -84,6 +84,28 @@ class LightsTest {
     }
 
     @Test
+    void whatIsCarriedShinesFarOffOnlyInTheDark() {
+        lights.begin();
+        lights.carried(400, 1.5, 0.5, 1, 0.6f, 0.3f, 13, 0, "by day");
+        assertEquals(0, lights.chosen(0, 0, 0));
+        lights.begin();
+        lights.carried(400, 1.5, 0.5, 1, 0.6f, 0.3f, 13, 1, "by night");
+        assertEquals(1, lights.chosen(0, 0, 0));
+        assertTrue(lights.colours[0] > 1);
+        lights.begin();
+        for (int i = 0; i < 40; i++) {
+            lights.moving(i, 1.5, 0.5, 1, 0.6f, 0.3f, 13, "glowing close by");
+        }
+        lights.carried(1500, 1.5, 0.5, 1, 0.6f, 0.3f, 13, 1, "by night");
+        int n = lights.chosen(0, 0, 0);
+        assertEquals(1500, lights.places[(n - 1) * 4], "what glows close by doesn't put it out");
+        assertTrue(lights.colours[(n - 1) * 3] > 1);
+        lights.begin();
+        lights.carried(50, 1.5, 0.5, 1, 0.6f, 0.3f, 13, 0, "by day, near");
+        assertEquals(1, lights.chosen(0, 0, 0));
+    }
+
+    @Test
     void aLampIsOnlyToldOfWhileItBurns() {
         Lamp lamp = lights.add(0.5, 2.5, 0.5, 1, 0.7f, 0.4f, 15);
         lamp.by = "lamp";

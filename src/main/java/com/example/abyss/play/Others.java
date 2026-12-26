@@ -150,7 +150,7 @@ public final class Others {
             }
             if (goes && !round.isCompletedExceptionally() && !life.dead() && life.health() >= 0.4) {
                 // Whoever goes with somebody goes a step behind.
-                if (Fires.night(play.air.hour())) {
+                if (Fires.night(play.air.hour()) && !Fires.walks(life)) {
                     System.arraycopy(from, 0, at, 0, 3); // by their fire
                 } else {
                     round.join().at(Math.max(0, play.air.age() - since + (left ? 0 : 60 + life.nr % 3 * 1.1)), at);

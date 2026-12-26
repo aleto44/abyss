@@ -30,6 +30,11 @@ public final class Senses {
         return far * SHOWS * Math.clamp(1.2f - day * 2, 0f, 1f);
     }
 
+    /** How much of a small light is still to be seen from right across the abyss, 0 to 1: all of it by night, nothing by day. */
+    public static float glimmers(float day) {
+        return Math.clamp((0.75f - day) / 0.35f, 0f, 1f);
+    }
+
     /** How light it is by somebody, 0 to 1: by the sky, as far as that is open, and by whatever burns near. */
     public static float lit(Lights lights, Lights.Lit into, float day, float open, double x, double y, double z) {
         float sky = day * (0.25f + 0.75f * open);

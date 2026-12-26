@@ -83,7 +83,7 @@ final class MeetClips {
             return;
         }
         if (name.startsWith("delver-afar")) {
-            air.day.hold(22, false);
+            air.day.hold(name.contains("-day") ? 15 : 22, false);
             double[] to = play.others.nearest();
             if (to != null) {
                 if (!name.endsWith("-over")) {
