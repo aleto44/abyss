@@ -145,6 +145,15 @@ public final class Wind {
         return BELLY * Breath.flow(seconds, up) * Math.max(0f, 1f - (x * x + z * z) / (FAST * FAST)) * smoothstep(STILL, MOVES, far);
     }
 
+    /** How fast the breath goes up the middle of the Throat at a height, blocks a second; less than 0 for down, and 0 outside it. */
+    public float throat(float y, float seconds) {
+        if (y < ThroatGenerator.BOTTOM || y > ThroatGenerator.TOP) {
+            return 0f;
+        }
+        float up = (y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM);
+        return MAX_UPDRAFT * Breath.flow(seconds, up);
+    }
+
     /** How much of the wind in the middle of the Throat there is so far from its axis. */
     private static float open(float x, float y, float z, float r) {
         float off = ThroatGenerator.wallAt((int) Math.floor(y), (float) Math.atan2(z, x)) - r;

@@ -85,6 +85,90 @@ class BreathRideTest {
         assertTrue(wings > 55, "wings " + wings);
     }
 
+    /** A cave's floor over the drop, 12 blocks deep from its edge at x = 0, with a roof six over it. */
+    private static World cave(VoxelType floor) {
+        World w = new World();
+        int cy = Math.floorDiv(LEDGE, Chunk.SIZE);
+        for (int x = -3; x <= 3; x++) {
+            for (int y = cy - 3; y <= cy + 3; y++) {
+                for (int z = -2; z <= 2; z++) {
+                    w.putChunk(Chunk.uniform(x, y, z, VoxelType.AIR));
+                }
+            }
+        }
+        for (int x = WALL; x < WALL + 12; x++) {
+            for (int z = -12; z <= 12; z++) {
+                w.setBlock(x, LEDGE - 1, z, floor);
+                w.setBlock(x, LEDGE + 6, z, VoxelType.STONE);
+            }
+        }
+        return w;
+    }
+
+    private static final int LEDGE = ThroatGenerator.BOTTOM + 320;
+    private static final int WALL = 56;
+
+    /** Stands so far from the edge from the lull on, all through an out-breath: how high it lifts them, and how hard they strike anything. */
+    private static double[] stands(World w, double in, Consumer<Gifts> has, boolean jump) {
+        Player p = new Player(WALL + in, LEDGE, 0.5);
+        Air air = new Air(42);
+        air.setTime(Breath.PERIOD - 5);
+        p.air = air;
+        double most = 0;
+        double hit = 0;
+        PlayerInput input = new PlayerInput();
+        for (int i = 0; i < 90 * 60; i++) {
+            has.accept(p.gifts);
+            input.jump = jump && i % 90 < 5;
+            air.tick(DT);
+            p.tick(w, input, DT);
+            most = Math.max(most, p.y - LEDGE);
+            hit = Math.max(hit, p.struck);
+        }
+        return new double[]{most, hit};
+    }
+
+    private static final java.util.Map<String, Consumer<Gifts>> LIGHT = java.util.Map.of("bare", g -> {
+    }, "sacs", g -> g.sacs = 1, "young sacs", g -> g.sacs = 0.3f, "tidal blood", g -> g.weight = 0.28f, "umbrella", g -> g.umbrella = true);
+
+    @Test
+    void onStoneInACaveItLiftsNobody() {
+        World w = cave(VoxelType.STONE);
+        LIGHT.forEach((who, has) -> {
+            for (double in : new double[]{3.2, 5, 8}) {
+                assertEquals(0, stands(w, in, has, false)[0], 0.01, who + " " + in + " blocks in");
+            }
+            // Their own jump may touch it, light as some are; the wind adds nothing.
+            double hop = stands(w, 5, has, true)[1];
+            assertTrue(hop < 9, who + " jumps, and strikes the roof at " + hop);
+        });
+    }
+
+    @Test
+    void byTheEdgeItLiftsThemButDoesNotSlamThemIntoTheRoof() {
+        World w = cave(VoxelType.STONE);
+        LIGHT.forEach((who, has) -> {
+            double[] s = stands(w, 0.7, has, false);
+            assertTrue(s[0] > 0.8, who + " only " + s[0]);
+            assertTrue(s[1] < 7, who + " strikes the roof at " + s[1]);
+        });
+    }
+
+    @Test
+    void inPlateTheEdgeDoesNothing() {
+        World w = cave(VoxelType.STONE);
+        LIGHT.forEach((who, has) -> {
+            for (double in : new double[]{0.1, 0.7, 2}) {
+                assertEquals(0, stands(w, in, has.andThen(g -> g.heavy = 1), false)[0], 0.01, who + " in plate " + in);
+            }
+        });
+    }
+
+    @Test
+    void aNetIsNoFloorAndTheWindComesThroughIt() {
+        assertTrue(stands(cave(VoxelType.SILK), 5, g -> g.sacs = 1, false)[0] > 2);
+    }
+
     @Test
     void theInBreathDragsThemDownFasterThanAFall() {
         double y = ThroatGenerator.TOP - 100;

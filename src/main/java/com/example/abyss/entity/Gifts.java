@@ -86,6 +86,8 @@ public final class Gifts {
     public float ramZ;
     /** Whether there is a hand to catch an edge with, going by. */
     public boolean catches;
+    /** Whether they know to keep low by an edge while the breath rushes up round it, so that it doesn't lift them there. */
+    public boolean braced;
     /** Whether something threw them that carries on in the air, until they come down. */
     public boolean thrown;
     /** Whether they hold an umbrella up: they fall slowly under it, and the wind takes them. */
