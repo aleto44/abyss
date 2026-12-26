@@ -149,6 +149,8 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   `FloatingRockTest` looks for loose pieces in four places round the pit on three seeds.
 - Check walkability with a flood fill over standable blocks (a 1-block step up, drops of 3 at
   most) from the town slope: in seed 42 it reaches −1,452.
+- By the lip the uppermost ledges reach over the slope that runs down into the pit. There the slope is their top, and their grass and
+  trees stand on it (`IslandProcessor.ledgeBlock`, `ledgeTreeGround`; `LedgeTreesTest`).
 - Ledges in The Edge carry a few small trees; those in Forest Depths a dense forest of big trees
   that grow with depth (trunks 9–18 tall, half of them 2 × 2, at the top; up to 34 tall, 3 × 3,
   with wider crowns at the funnel's foot), and its pit wall has curtains of vines. Distant
@@ -186,7 +188,8 @@ Abyss's cross-section. `IslandShape` is a heightfield plus a 3D pit wall and led
   - `TownGround` makes the ground fit: per column, what it became (bank, street, deck, plot, field) and its new
     height. A street's height follows the smoothed ground, climbs at most 0.75 a block, is kept at the height of
     any street or square it meets, and clears a stream by two blocks; it is stored for each quarter of a block, so
-    ramps are smooth. Ground within 8 blocks is drawn up or down to it. Buildings then take the street's height.
+    ramps are smooth. Ground within 8 blocks is drawn up or down to it, and
+    has no trees where it was (`TownTreesTest`). Buildings then take the street's height.
     Where the ground falls more than 2 blocks below a floor the plot is `RAISED`: open underneath, with legs
     (`Buildings.legs`, a model as tall as the fall) kept beside the sites; a home more than 5 above it is left out.
     `Layout` steers buildings away from both.
