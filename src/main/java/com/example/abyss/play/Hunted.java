@@ -5,10 +5,12 @@ import com.example.abyss.item.Item;
 import com.example.abyss.item.Kind;
 import com.example.abyss.item.Numbers;
 import com.example.abyss.life.Person;
+import com.example.abyss.life.Senses;
 import com.example.abyss.life.Stranger;
 import com.example.abyss.life.Weapon;
 import com.example.abyss.mob.Attack;
 import com.example.abyss.mob.Quarry;
+import com.example.abyss.world.air.Day;
 
 /** Another delver as what lives below knows them: it sees, hears, smells and hunts them as it does the player, and they are hurt by it. */
 final class Hunted implements Quarry {
@@ -54,6 +56,11 @@ final class Hunted implements Quarry {
     }
 
     @Override
+    public double height() {
+        return who.softly() || who.scout.behind() ? 1.3 : 1.8;
+    }
+
+    @Override
     public double yaw() {
         return self.person().yaw();
     }
@@ -85,12 +92,12 @@ final class Hunted implements Quarry {
 
     @Override
     public float lit() {
-        return who.lamp() ? 0.8f : 0.3f;
+        return play.prey == null ? 1 : play.prey.lit(self.person().x(), self.person().y(), self.person().z());
     }
 
     @Override
     public float glare() {
-        return who.lamp() ? 14 : 0;
+        return who.lamp() ? Senses.shows(Numbers.lights(Kind.LAMP), Day.light(play.air.now())) : 0;
     }
 
     @Override

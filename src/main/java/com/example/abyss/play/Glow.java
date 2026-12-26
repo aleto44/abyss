@@ -349,6 +349,11 @@ final class Glow {
         }
     }
 
+    /** Whether they carry a light and keep it covered. */
+    boolean shaded() {
+        return covered && any() && glare() <= 0;
+    }
+
     /** From how far off what they carry shows, in blocks. */
     float glare() {
         if (dark || play.down()) {

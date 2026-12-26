@@ -25,6 +25,11 @@ public final class Din {
         /** Someone has just done something, once. */
         void did(Work work, double x, double y, double z);
 
+        /** The foot of somebody comes down who minds how: {@code loud} is 1 at a run. */
+        default void treads(double x, double y, double z, float loud) {
+            did(Work.STEP, x, y, z);
+        }
+
         /** Something that moves, every frame it is near: {@code speed} is 0 to 1 of as fast as it goes. */
         void runs(Engine engine, int which, double x, double y, double z, float speed);
 
@@ -121,7 +126,10 @@ public final class Din {
         // One more of the same is one that has just happened; anything else is a new thing begun.
         boolean struck = now != 0 && now > p.beat && Math.floorMod(p.beat, 16) == Math.floorMod(now, 16);
         p.beat = now;
-        if (struck) {
+        if (struck && w == Work.STEP && p.mind != null) {
+            Stance s = p.soul.stance;
+            ear.treads(x, y, z, Senses.steps(Math.hypot(s.vx, s.vz), s.low > 0.5f) / Senses.steps(9));
+        } else if (struck) {
             ear.did(w, x, y + (w == Work.STEP ? 0 : 1.2), z);
         }
     }

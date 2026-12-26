@@ -15,6 +15,7 @@ import com.example.abyss.life.Visitor;
 import com.example.abyss.mob.Quarry;
 import com.example.abyss.mob.Wild;
 import com.example.abyss.sound.Sound;
+import com.example.abyss.world.air.Day;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ProceduralGenerator;
 import com.example.abyss.world.gen.places.Place;
@@ -76,6 +77,7 @@ final class Other implements Stranger.Mind {
     final Craft craft;
     final Hunted hunted;
     final Scout scout;
+    final Heed heed;
     /** They have made up their mind to strike without a word. */
     private boolean ambush;
     private boolean drew;
@@ -102,6 +104,9 @@ final class Other implements Stranger.Mind {
     /** Whether somebody false has shown what they are. */
     private boolean turned;
     private boolean lamp;
+    /** Whether they would show a light if nothing were against it, and how soon they open it again. */
+    private boolean shows;
+    private float shades;
     /** Whom they are after, or were a moment ago; and for how long already without getting there. */
     private Visitor foe;
     private float apart;
@@ -149,6 +154,7 @@ final class Other implements Stranger.Mind {
         turned = who.temper() == Who.Temper.FALSE && past.over; // they have shown what they are
         craft = new Craft(play, self, who.rank());
         scout = new Scout(play, this, self, who);
+        heed = new Heed(play, this, self);
         hunted = new Hunted(play, this, self);
         legs = new Legs(play.world, self::grown, gear());
         legs.patient = play.town.folk.patient;
@@ -167,8 +173,57 @@ final class Other implements Stranger.Mind {
     }
 
     private void lights(boolean open) {
-        lamp = open && craft.has(Kind.LAMP);
+        shows = open;
+        shades = 0;
+        shutter(!hides());
+    }
+
+    private void shutter(boolean open) {
+        lamp = shows && open && craft.has(Kind.LAMP);
         self.lamp(lamp);
+    }
+
+    /** Whether they cover whatever light they would show: something has their ear or comes for lights, they are on the run, or whoever they are with goes in the dark. */
+    private boolean hides() {
+        return heed != null && heed.covers() || does == Does.LEAVES || does == Does.ALONG && (play.glow.shaded() || play.player.soft) && Day.light(play.air.now()) < 0.35f && away() < 16;
+    }
+
+    /** Covers their lamp and opens it again, as they have reason to. */
+    private void shades(float dt) {
+        shades -= dt;
+        boolean open = shows && craft.has(Kind.LAMP) && !hides();
+        if (open != lamp && (!open || shades < 0)) {
+            shades = 2.5f;
+            shutter(open);
+            Person p = self.person();
+            play.heard(Sound.SHUTTER, p.x(), p.y() + 1, p.z(), 0.6f, open ? 1.1f : 0.95f);
+        }
+    }
+
+    /** Whether they set their feet down softly, for as long as nothing hurries them. */
+    private boolean soft() {
+        if (does == Does.LEAVES || does == Does.PURSUES || does == Does.DEMANDS) {
+            return false;
+        }
+        double d = away();
+        boolean slow = Math.hypot(play.player.vx, play.player.vz) < 2.6;
+        return switch (does) {
+            case HIDES -> watched <= 0 && d < 16;
+            case FOLLOWS -> slow && d < 18;
+            case CLOSES -> slow && watched <= 0 && d < 8;
+            case ALONG -> (play.player.soft || heed.hushed()) && d < 12;
+            default -> heed.on() || heed.hushed();
+        };
+    }
+
+    /** Whether they go softly just now. */
+    boolean softly() {
+        return walks && legs.body.soft;
+    }
+
+    /** One of these, for whoever speaks for them. */
+    String says(String... of) {
+        return pick(of);
     }
 
     boolean lamp() {
@@ -339,6 +394,8 @@ final class Other implements Stranger.Mind {
             return;
         }
         hunted.tick(dt);
+        heed.tick(dt);
+        shades(dt);
         craft.tick(dt);
         boolean eyes = looksAt();
         watched = eyes ? watched + dt : 0;
@@ -760,11 +817,11 @@ final class Other implements Stranger.Mind {
                 }
                 stands(dt);
                 self.faces(play.player.x, play.player.z, dt);
-                self.stands(at < 2.6f ? Pose.WAVES : lame ? Pose.CROUCHES : Pose.STANDS);
+                self.stands(at < 2.6f && !heed.hushed() ? Pose.WAVES : lame || heed.hushed() ? Pose.CROUCHES : Pose.STANDS);
                 if (said == 0 && at > 0.35f) {
                     said++;
                     remembers();
-                    self.says(lame ? pick("Over here! Please. I can't get up.", "Is that a light? Here! I'm hurt.", "Don't go past. Please don't go past.")
+                    self.says(heed.hushed() ? pick("Shh. Softly. Something's listening.", "Not a sound. Come here, slowly.") : lame ? pick("Over here! Please. I can't get up.", "Is that a light? Here! I'm hurt.", "Don't go past. Please don't go past.")
                             : !past.met && play.others.liked() > 4 ? pick("You're the one they tell of! Come here, come here.", "It's you! I heard about you, two camps up.") : past.met ? pick("You again! Still in one piece.", "Hey! It's me.", "There you are. Come over.")
                             : pick("Hey! You there. I'm coming down slow, see? Both hands.", "Hello! Somebody with a light! Come over, I don't bite.", "Ho! A delver? Over here!"));
                     past.met = true;
@@ -923,7 +980,11 @@ final class Other implements Stranger.Mind {
             }
             return;
         }
-        if (d > 5.5 || walks && d > 3.4) {
+        if (heed.on() && d < 8 && !legs.committed()) {
+            stands(dt);
+            self.stands(Pose.CROUCHES);
+            self.faces(heed.at()[0], heed.at()[2], dt);
+        } else if (d > 5.5 || walks && d > 3.4) {
             walk(stood[0], stood[1], stood[2], 2.4, d > 9, dt);
             strayed = legs.how() == Legs.How.LOST || d > 26 ? strayed + dt : 0;
         } else {
@@ -1021,7 +1082,7 @@ final class Other implements Stranger.Mind {
                 }
             }
             case CLOSES -> {
-                walk(play.player.x, play.player.y, play.player.z, ambush ? 1.2 : 2, true, dt);
+                walk(play.player.x, play.player.y, play.player.z, ambush ? 1.2 : 2, watched > 0.25f || Math.hypot(play.player.vx, play.player.vz) > 3, dt); // who runs is heard
                 if (ambush && d < 7 && !drew) {
                     drew = true;
                     self.draws(arms());
@@ -1143,6 +1204,10 @@ final class Other implements Stranger.Mind {
             home = new double[]{self.person().x(), self.person().y(), self.person().z()};
             return;
         }
+        if (heed.on()) {
+            heed.attends(dt);
+            return;
+        }
         next -= dt;
         if (next <= 0 && !legs.looking()) {
             next = 14 + dice.nextFloat() * 22;
@@ -1242,8 +1307,10 @@ final class Other implements Stranger.Mind {
     }
 
     private void moves(boolean hurries, float dt) {
-        self.stands(Pose.STANDS);
-        legs.tick(dt, hurries && self.lame() > 0.8);
+        boolean soft = soft();
+        self.stands(soft ? Pose.CROUCHES : Pose.STANDS);
+        legs.softly(soft);
+        legs.tick(dt, hurries && !soft && self.lame() > 0.8);
         self.led(legs.body);
     }
 

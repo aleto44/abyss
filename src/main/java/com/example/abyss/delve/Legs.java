@@ -118,6 +118,11 @@ public final class Legs {
         stop();
     }
 
+    /** Whether they set their feet down softly from now on: slower, and hardly heard. */
+    public void softly(boolean so) {
+        feet.softly = so;
+    }
+
     public void stop() {
         looks = null;
         feet.stop();

@@ -30,6 +30,7 @@ final class MeetClips {
     private static boolean set;
     private static double[] them;
     private static World ground;
+    private static double now;
 
     /** Over the shoulder of one of the two, near enough to see what they do; in front of whatever stands in the way. */
     static boolean sees(Clip clip, com.badlogic.gdx.math.Vector3 eye, com.example.abyss.render.Camera camera) {
@@ -45,7 +46,7 @@ final class MeetClips {
         double[] to = {eye.x + dx * part, eye.y - 0.35 + (them[1] + 1.2 - eye.y) * part, eye.z + dz * part};
         double way = Math.atan2(dz, dx) + (front ? Math.PI - 0.5 : aside ? 0.9 : 0.75);
         double wants = Math.min(8, front ? 2.6 + d * 0.35 : aside ? 5 : 2.6 + d * 0.42);
-        if (clip.name().equals("delver-hides") || clip.name().equals("delver-strikes") && d > 6) {
+        if (clip.name().equals("delver-hides") || clip.name().equals("delver-lured") || clip.name().equals("delver-strikes") && d > 6) {
             // From behind whoever hides, with the other beyond.
             to = new double[]{them[0], them[1] + 1.1, them[2]};
             way = Math.atan2(-dz, -dx) + 0.45;
@@ -71,7 +72,7 @@ final class MeetClips {
 
     static void act(Clip clip, int frame, Play play, Player player, Air air, World world) {
         String name = clip.name();
-        air.day.hold(name.equals("delver-false") ? 16 : 12.5, false);
+        air.day.hold(name.equals("delver-false") ? 16 : name.equals("delver-lured") || name.equals("delver-hush") ? 21.5 : 12.5, false);
         Pit pit = play.pit();
         if (frame < 0) {
             pit.empty();
@@ -84,6 +85,7 @@ final class MeetClips {
         if (frame == 1) {
             pit.empty();
             WildClips.begins(player, world, name.equals("delver-rope") ? 0 : -14, 30);
+            now = air.age();
             begins(clip, play, player, world);
             clip.site()[3] = player.yaw;
         }
@@ -117,6 +119,15 @@ final class MeetClips {
             // They have no idea, until it is too late.
             if (how.contains("fighting")) {
                 looks(player, at, 0.12);
+            }
+        } else if (name.equals("delver-lured")) {
+            // They stand in the dark and wait who comes to the lamp they put down.
+        } else if (name.equals("delver-hush")) {
+            if (frame == 5 * 30) {
+                play.cover();
+            } else if (frame == 14 * 30) {
+                double b = Math.toRadians(player.yaw) + 1.2;
+                play.heard(com.example.abyss.sound.Sound.ROCK_HIT, player.x + Math.cos(b) * 16, player.y + 1, player.z + Math.sin(b) * 16, 1, 1);
             }
         } else if (name.equals("delver-wary")) {
             looks(player, at, 0.08);
@@ -216,6 +227,18 @@ final class MeetClips {
                 comes(play, player, Temper.ROBBER, 2, a, 15, false);
                 play.others.minds(0, name.equals("delver-strikes"));
                 player.yaw += 165; // they look the other way
+            }
+            case "delver-lured" -> {
+                play.cover();
+                comes(play, player, Temper.ROBBER, 2, a, 34, false);
+                double[] to = com.example.abyss.delve.Legs.stand(world, player.x + Math.cos(a) * 14, player.y, player.z + Math.sin(a) * 14);
+                play.lying.drop(new Item(Kind.LAMP), to[0], to[1] + 0.3, to[2], 0, 0, 0, 0, now);
+                player.yaw += 165;
+            }
+            case "delver-hush" -> {
+                play.own.hooks.add(new Item(Kind.LAMP));
+                comes(play, player, Temper.FRIEND, 2, a + 2.6, 4, false);
+                play.others.along(0);
             }
             case "delver-rope" -> cliff(play, player, world);
             default -> {

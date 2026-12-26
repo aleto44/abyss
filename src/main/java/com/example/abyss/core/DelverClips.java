@@ -21,7 +21,7 @@ final class DelverClips {
 
     static final List<String> NAMES = List.of("delver-friend", "delver-robber", "delver-robber-front", "delver-false", "delver-wary", "delver-needy", "delver-beast", "delver-two",
             "delver-rope", "delver-arts-crescent", "delver-arts-line", "delver-arts-whip", "delver-arts-moon", "delver-arts-knives", "delver-arts-wind", "delver-arts-downstroke", "delver-arts-edge",
-            "delver-hides", "delver-strikes");
+            "delver-hides", "delver-strikes", "delver-lured", "delver-hush");
 
     /** The frame at which they minded the blade; 0 until then. */
     private static int since;
@@ -46,6 +46,11 @@ final class DelverClips {
         }
         if (name.equals("delver-hides") || name.equals("delver-strikes")) {
             return Optional.of(Clip.at(name, List.of(Step.stand(name.equals("delver-strikes") ? 25 : 22)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1).filmed(155, -8, 5, 0));
+        }
+        if (name.equals("delver-lured") || name.equals("delver-hush")) {
+            // The second: light and noise as long as nothing is against them; then the lamp covered and on in a crouch; and then a noise.
+            return Optional.of(Clip.at(name, name.equals("delver-lured") ? List.of(Step.stand(24))
+                    : List.of(Step.stand(1), Step.walk(3), Step.stand(2), Step.walk(6).down(), Step.stand(9)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1).filmed(155, -8, 5, 0));
         }
         if (name.equals("delver-rope")) {
             return Optional.of(Clip.at(name, List.of(Step.stand(26)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1));

@@ -117,6 +117,11 @@ final class TownSounds implements Din.Ear {
     }
 
     @Override
+    public void treads(double px, double py, double pz, float loud) {
+        heard.once(Sound.TOWN_STEP, px, py, pz, loud * (0.85f + 0.15f * random.nextFloat()), 0.94f + 0.12f * random.nextFloat());
+    }
+
+    @Override
     public void runs(Din.Engine engine, int which, double px, double py, double pz, float speed) {
         Sound s = switch (engine) {
             case LIFT -> Sound.LIFT;
