@@ -51,7 +51,7 @@ final class HallView {
         }
         double[] middle = b.at(Buildings.LEDGER[0], Buildings.LEDGER[1]);
         double away = Math.hypot(middle[0] - camera.x, middle[1] - camera.z);
-        if (away > PAINTS || !painted(wait) || away > SEEN) {
+        if (away > PAINTS || !painted(b, wait) || away > SEEN) {
             return;
         }
         float open = Life.open(play.world, middle[0], b.y() + 2, middle[1]);
@@ -71,16 +71,17 @@ final class HallView {
         }
     }
 
-    private boolean painted(boolean wait) {
+    private boolean painted(Building b, boolean wait) {
         if (hung == papers.length) {
             return true;
         }
         if (painting == null) {
             boolean hard = play.fate.hard();
+            boolean left = archLeft(b);
             painting = CompletableFuture.supplyAsync(() -> {
                 Pixmap[] all = new Pixmap[papers.length];
                 for (int i = 0; i < all.length; i++) {
-                    all[i] = i == all.length - 1 ? Notices.ledger() : Notices.board(i, hard);
+                    all[i] = i == all.length - 1 ? Notices.ledger() : Notices.board(i, hard, left);
                 }
                 return all;
             });
@@ -101,6 +102,15 @@ final class HallView {
             throw new IllegalStateException("The notices can't be painted", e);
         }
         return hung == papers.length;
+    }
+
+    /** Whether the arch is to the left of the board beside it, for whoever looks at both: some houses are built the other way round. */
+    static boolean archLeft(Building b) {
+        Buildings.Board n = Buildings.BOARDS.get(3);
+        double[] board = b.at(n.u() + (n.wide() + 1) / 2.0, n.v());
+        double[] arch = b.at(Buildings.SHRINE[0], n.v());
+        double yaw = b.facing(0, 1);
+        return (arch[1] - board[1]) * Math.cos(yaw) - (arch[0] - board[0]) * Math.sin(yaw) < 0;
     }
 
     private void board(Sheets sheets, Building b, Buildings.Board n, Texture paper, Vector3 camera) {

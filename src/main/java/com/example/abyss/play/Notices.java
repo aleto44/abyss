@@ -21,6 +21,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.Stream;
 
 /**
  * What delvers have pinned to the boards in their house for whoever comes after them: how to stay alive, in few words, each by somebody else. All a
@@ -34,7 +35,7 @@ final class Notices {
     private static final int INK = 0x2d2620, PENCIL = 0x6d6459;
 
     /** What somebody drew on one by hand. */
-    enum Doodle {FALL, ROOM, BREATH, ARROW, LIFT}
+    enum Doodle {FALL, ROOM, BREATH, ARROW, ARROW_LEFT, LIFT}
 
     /**
      * One piece of paper.
@@ -70,7 +71,7 @@ final class Notices {
             List.of(new Notice(94, 140, 158, 206, -1.4, 0, 0, "Rope", "Peg in the rock. Rope on the peg. Then you.", "right click, each", Kind.PEG, Kind.HAMMER, Kind.COIL),
                     new Notice(264, 134, 154, 192, 2, 2, 1, "Light", "It works in your hand or on a hook. Not in the bag.", "Tab for the bag", Kind.LAMP),
                     new Notice(432, 146, 156, 200, -2.6, 1, 0, "Broken?", "Splint it. It still hurts. Only rest mends it.", "right click", Kind.DRESSING)),
-            // Beside the arch.
+            // Beside the arch, as it hangs where the arch is to the right of it: the note about the relic is the one next to it.
             List.of(new Notice(108, 138, 178, 206, 1.2, 3, 1, "The ledger", "What one of us knows, all of us know. Write yours in, copy the rest.", "E there, J for your own", Kind.BOOK),
                     new Notice(312, 146, 188, 226, -1.6, 2, 0, "In there", "Bleed on it, once. If you die, it may give you back. Not everybody. What you carried stays there.", null, Doodle.ARROW)),
             // Over the sideboard: what the light about a find means, each over one that has it ({@link GlowTable}).
@@ -87,8 +88,22 @@ final class Notices {
         System.setProperty("java.awt.headless", "true");
     }
 
-    /** What hangs on a board, in a world where the dead are made again or in one where they are not. */
-    private static List<Notice> on(int nr, boolean hard) {
+    /**
+     * What hangs on a board, in a world where the dead are made again or in one where they are not.
+     *
+     * @param archLeft whether the arch is to the left of the board beside it: the house is built either way round
+     */
+    static List<Notice> on(int nr, boolean hard, boolean archLeft) {
+        List<Notice> all = written(nr, hard);
+        if (!archLeft || all.stream().noneMatch(n -> List.of(n.drawn).contains(Doodle.ARROW))) {
+            return all;
+        }
+        double wide = (Buildings.BOARDS.get(nr).wide() + 1) * BLOCK / 4;
+        return all.stream().map(n -> new Notice(wide - n.x, n.y, n.wide, n.high, n.turn, n.hand, n.paper, n.head, n.text, n.key,
+                Stream.of(n.drawn).map(d -> d == Doodle.ARROW ? Doodle.ARROW_LEFT : d).toArray())).toList();
+    }
+
+    private static List<Notice> written(int nr, boolean hard) {
         return !hard ? ALL.get(nr) : ALL.get(nr).stream().map(n -> "In there".equals(n.head) ? GONE
                 : new Notice(n.x, n.y, n.wide, n.high, n.turn, n.hand, n.paper, n.head, n.text.replace("see the arch", "see the wall"), n.key, n.drawn)).toList();
     }
@@ -114,12 +129,12 @@ final class Notices {
     }
 
     /** A whole board's paper, with nothing where the board is to be seen. */
-    static Pixmap board(int nr, boolean hard) {
+    static Pixmap board(int nr, boolean hard, boolean archLeft) {
         Buildings.Board b = Buildings.BOARDS.get(nr);
         double wide = (b.wide() + 1) * BLOCK / 4;
         double high = (b.high() + 1) * BLOCK / 4;
         BufferedImage im = image(wide, high);
-        List<Notice> all = on(nr, hard);
+        List<Notice> all = on(nr, hard, archLeft);
         // The paper in squares, as all paper here is, and then what is on it.
         int square = 4;
         BufferedImage rough = new BufferedImage(im.getWidth() / square + 1, im.getHeight() / square + 1, BufferedImage.TYPE_INT_ARGB);
@@ -321,12 +336,13 @@ final class Notices {
                 }
                 g.draw(p);
             }
-            case ARROW -> {
-                p.moveTo(x - 48, y + 2);
-                p.curveTo(x - 20, y - 8, x + 14, y + 8, x + 46, y - 1);
-                p.moveTo(x + 32, y - 12);
-                p.lineTo(x + 47, y - 1);
-                p.lineTo(x + 34, y + 11);
+            case ARROW, ARROW_LEFT -> {
+                int to = d == Doodle.ARROW ? 1 : -1;
+                p.moveTo(x - 48 * to, y + 2);
+                p.curveTo(x - 20 * to, y - 8, x + 14 * to, y + 8, x + 46 * to, y - 1);
+                p.moveTo(x + 32 * to, y - 12);
+                p.lineTo(x + 47 * to, y - 1);
+                p.lineTo(x + 34 * to, y + 11);
                 g.setStroke(new BasicStroke(3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.draw(p);
             }

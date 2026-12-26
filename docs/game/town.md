@@ -140,6 +140,7 @@ Every town has one, Alex's wish of 2026-12-23. It stands at the edge of the town
 - **The master ledger** lies open on a stand under a lamp, in the middle of the hall ([`knowledge.md`](knowledge.md#built)).
 - **What a beginner should know hangs on the walls:** four boards of notes, and a small fifth, that delvers pinned up for each other, each in somebody's own hand, with a drawing and a few words. They say how rope and pegs work, how far one can fall, what a closed room does,
   what the hall pays and what waking costs. The keys are pencilled in at the bottom. Nobody has to read them, and one is about a lost boot.
+  The note about the relic hangs next to the arch and its arrow points at it, whichever way round the house is built.
 - **On a sideboard to the left of the door** lie five chips of bone, all alike but for the light about them: white, green, purple, gold, and one that is blue and sinks back in. It is the very light an artifact has below
   ([`artifacts.md`](artifacts.md)). A note over each says in a few words what it means, and by the blue one stands a hand carved of wood with two fingers burnt off. None of it says what any artifact does. The ledger's keeper mentions it to whoever asks about the work (2026-12-24).
 - **It is lived in.** A fire with benches and clothes drying over it, a long table, bunks, packs and rope on the floor, picks and helmets on the wall. About seven delvers sit, read the boards or look into the fire, and an old one keeps the ledger.
