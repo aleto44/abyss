@@ -79,9 +79,11 @@ Run the tests a change can break while working on it, not everything. `--tests` 
 
 A change to one value or method usually needs one class out of its row. Then:
 
-- `./gradlew test` once, when a finished change reaches past one package.
-- `./gradlew test -Pall` once, before committing a change to world generation, `world/voxel` or `life`.
-- `./gradlew tour` once, before a change to code is merged into `main`: the tests cover next to nothing of `core` and `render` ([below](#nothing-breaks-tour)).
+- No full suite (`./gradlew test`, `./gradlew test -Pall`) just because a change is finished. Full runs are done later, apart from the
+  feature, and catch what the named tests miss. Run one only if Alex asks, or if the change is intrusive enough that you can't name what it
+  might break (how chunks are stored, what every layer's generation goes through): once, at the end.
+- `./gradlew tour` isn't required either, not even before merging into `main`: the same rule as for a full suite. The tests cover next to
+  nothing of `core` and `render`, so for a change there `-Pscenes=NAME,...` goes through only the scenes it touches ([below](#nothing-breaks-tour)).
 
 **Slow tests** carry `@Tag("slow")`, on the class or the method: those that take more than about 3 seconds,
 which build whole towns, forests or layers on several seeds. Tag a new one that does. What `@BeforeAll` takes counts too, though the

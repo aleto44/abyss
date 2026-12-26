@@ -8,7 +8,12 @@ updated in the same change as the code.
 
 - **Never add a `Co-Authored-By:` trailer** or any Claude/AI attribution line ("Generated with Claude Code") to
   commits, tags or PR descriptions. Commits are Alex's alone.
-- Work happens on `main`, on the Windows desktop only (`IdeaProjects\abyss`). Pull before starting, and check for new commits before pushing. Pushing deploys nothing.
+- **Work in a worktree, on a new branch off the latest `main`**, unless Alex says otherwise. Not in the main folder (`IdeaProjects\abyss`):
+  other sessions use it.
+  - Reuse a worktree in `.claude/worktrees/` that has no work in it: `git status` is clean, every commit is in `origin/main`, and no other
+    session is using it. If none is free, make a new one there. Never clean one out to make it free.
+  - `git fetch origin` first, then `git switch --no-track -c NAME origin/main`. Never branch off another branch, or off whatever is checked out.
+- All work is on the Windows desktop. Check for new commits on `main` before merging or pushing. Pushing deploys nothing.
 - Commit or push only when Alex asks.
 
 ## Working on something big
@@ -31,7 +36,8 @@ There are two ways, and Alex's message says which. If it doesn't, work step by s
 
 **Either way:**
 
-- Check lightly while building: one seed, a few views, the tests the change can break. The full check comes once, at the end.
+- Check lightly while building: one seed, a few views, the tests the change can break. At the end, look at all of what changed once; that doesn't mean
+  the full test suite ([below](#checking-a-change)).
 - A big feature starts in a fresh session with a short brief, not in a copy of a long conversation.
 
 ## Checking a change
@@ -55,13 +61,16 @@ There are two ways, and Alex's message says which. If it doesn't, work step by s
 | `./gradlew run --args=--flythrough[=town\|foot\|fly\|layers\|places\|play\|all\|SCENE,...]` (frame times, those over 7 ms counted, and what they go on: down the abyss, or in the scenes named in [`checking.md`](docs/engine/checking.md#frame-times-the-flythrough)) | – |
 | Playing it | – |
 
-- **Run only the tests a change can break**, not the whole suite after each edit. Name them with `--tests`, from the table in
+- **Run only the tests a change can break**, while working and when it is finished. Name them with `--tests`, from the table in
   [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run). A changed number or message needs its own
   test class and nothing more (the flying speed: `--tests '*PlayerPhysicsTest'`); a docs change needs none.
-  - `./gradlew test`: once, when a change to code is finished and reaches past one package.
-  - `./gradlew test -Pall`: once, before committing a change to world generation, `world/voxel` or `life`. Not while working on it,
-    and not for anything else unless Alex asks. Nothing changed since the last pass means no rerun.
-  - `./gradlew tour`: once, before a change to code is merged into `main`. The tests hardly touch what runs the game and draws it.
+  - **A finished feature doesn't call for a full suite** (`./gradlew test`, `./gradlew test -Pall`). Full runs are done later, apart from the
+    feature, and catch what the named tests miss. Run one only if Alex asks, or if the change is intrusive enough that you can't name what
+    it might break: shared code that much else rests on, such as how chunks are stored, or what every layer's generation goes through.
+    Then run it once, at the end, and say why. `./gradlew test` is enough unless slow tests are what it could break.
+  - Say at the end which tests ran, and that the full suite and the tour didn't.
+  - `./gradlew tour` isn't required either, not even before merging into `main`: the same rule as for a full suite. For a change to `core` or
+    `render`, which the tests hardly touch, `./gradlew tour -Pscenes=NAME,...` goes through only the scenes it touches.
   - Tests run side by side and share what is worked out per seed. How to write one that fits:
     [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run).
 - `recordClip` deletes a clip's frames once its film is made. To look at them one by one, film with `-Pframes=keep`, and delete them when done.
