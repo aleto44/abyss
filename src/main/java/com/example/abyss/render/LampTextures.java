@@ -202,8 +202,8 @@ public final class LampTextures implements Lights.Sink {
                         if (max(light.r, max(light.g, light.b)) > 0.003) {
                             vec3 off = world + n * 0.02;
                             vec3 block = floor(off);
-                            if (d2 < 0.5 || lampSeen(ivec3(block), off - block, u_movers[i].xyz - block)) {
-                                sum += u_moverRow[i] < 0 ? light : light * (1.0 - figureShade(u_moverRow[i], n * 0.05 - to, u_movers[i].w));
+                            if (d2 < 0.5 || u_movers[i].w < 0.0 || lampSeen(ivec3(block), off - block, u_movers[i].xyz - block)) {
+                                sum += u_moverRow[i] < 0 ? light : light * (1.0 - figureShade(u_moverRow[i], n * 0.05 - to, abs(u_movers[i].w)));
                             }
                         }
                     }

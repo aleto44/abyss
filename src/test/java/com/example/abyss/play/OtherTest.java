@@ -147,16 +147,23 @@ class OtherTest extends Floor {
         b.put(new Item(Kind.LAMP));
         out.reset();
         DataOutputStream o = new DataOutputStream(out);
-        o.writeByte(1);
+        o.writeByte(7);
+        o.writeFloat(0);
         o.writeInt(1);
-        o.writeUTF("delver forest_depths 2");
+        o.writeUTF("delver life 2");
         o.writeByte(2 | 4 | 32 | 64);
+        o.writeByte(0);
+        o.writeByte(0);
+        o.writeFloat(0);
+        o.writeByte(0);
+        o.writeInt(3);
         b.write(o);
         o.writeDouble(1);
         o.writeDouble(-900);
         o.writeDouble(3);
+        o.writeBoolean(false);
         byte[] one = out.toByteArray();
-        play.others.read(new DataInputStream(new ByteArrayInputStream(one))); // from before it was kept what is said of anybody
+        play.others.read(new DataInputStream(new ByteArrayInputStream(one)));
         play.others.speaks(3);
         out.reset();
         play.others.write(new DataOutputStream(out));

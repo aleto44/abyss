@@ -350,14 +350,24 @@ public final class Person {
         return health / tough();
     }
 
-    private static final String[] NAMES = {"Tove", "Bram", "Ines", "Osk", "Marl", "Sanna", "Pell", "Rook", "Edda", "Joss", "Wick", "Hale", "Orla", "Fenn", "Greta", "Ivo", "Lark", "Mads", "Nell",
+    public static final String[] NAMES = {"Tove", "Bram", "Ines", "Osk", "Marl", "Sanna", "Pell", "Rook", "Edda", "Joss", "Wick", "Hale", "Orla", "Fenn", "Greta", "Ivo", "Lark", "Mads", "Nell",
             "Ansel", "Birk", "Cato", "Dagny", "Elke", "Floris", "Gunn", "Hedda", "Jory", "Kester", "Liv", "Moss", "Nils", "Odile", "Piet", "Quill", "Runa", "Sten", "Tilda", "Ulla", "Vesper", "Wren",
             "Yorick", "Alma", "Bodil", "Corin", "Dov", "Ebba", "Gale", "Hob", "Isolde", "Jens", "Kaia", "Lowen", "Merrin", "Noor", "Petra", "Rasmus", "Signe", "Torvald", "Una", "Viggo"};
+
+    private String named;
+
+    /** They have a name already. */
+    public void named(String name) {
+        named = name;
+    }
 
     /** What they are called. Whoever takes a dead one's place has a name of their own. */
     public String name() {
         if (look.throned) {
             return "The leader";
+        }
+        if (named != null) {
+            return named;
         }
         return NAMES[Math.floorMod(id.hashCode() * 31 + before * 17, NAMES.length)];
     }

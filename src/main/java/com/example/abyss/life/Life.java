@@ -239,6 +239,11 @@ public final class Life {
         if (!ready()) {
             return;
         }
+        if (folk != null) {
+            for (Person p : folk.afar) {
+                afar(p, world, camera, alpha, dt, px, py, pz);
+            }
+        }
         if (folk != null && !folk.strangers.isEmpty()) {
             now = age;
             for (Person p : folk.strangers) {
@@ -335,15 +340,34 @@ public final class Life {
         }
         lamps.at(clock.hour(days));
         for (int i = 0; i < lanterns; i++) {
-            lights.moving(carried[i * 3], carried[i * 3 + 1], carried[i * 3 + 2], 1.05f, 0.66f, 0.31f, 13, carriers[i]);
+            if (((Person) carriers[i]).mind != null) { // a delver, whose light is all there is down there
+                lights.carried(carried[i * 3], carried[i * 3 + 1], carried[i * 3 + 2], 1.05f, 0.66f, 0.31f, 13, carriers[i]);
+            } else {
+                lights.moving(carried[i * 3], carried[i * 3 + 1], carried[i * 3 + 2], 1.05f, 0.66f, 0.31f, 13, carriers[i]);
+            }
         }
     }
 
     /** Far off a flame is still a point of light: one cube, never much smaller than a pixel or two. */
     public void sparks(Lights lights, Vector3 camera) {
-        lights.around(camera.x, camera.y, camera.z, SPARKS, (x, y, z, far, strong, by) ->
-                Fittings.spark(stage, (float) (x - camera.x), (float) (y - camera.y), (float) (z - camera.z), strong));
+        lights.around(camera.x, camera.y, camera.z, CARRIED, (x, y, z, far, strong, by) -> {
+            float dx = (float) (x - camera.x);
+            float dy = (float) (y - camera.y);
+            float dz = (float) (z - camera.z);
+            float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            boolean carried = by instanceof Person;
+            if (d > SPARKS && !carried) {
+                return;
+            }
+            // Far off the ground is only so rough: whoever walks on it is held a little nearer, or it would swallow their light.
+            float k = carried && d > 200 ? 1 - 0.015f * Math.min(1, (d - 200) / 200) : 1;
+            Fittings.spark(stage, dx * k, dy * k, dz * k, carried ? strong + 5 * Math.min(1, d / 300) : strong);
+        });
     }
+
+    /** The light somebody carries is seen right across the abyss, which is 2000 blocks wide. */
+    private static final double CARRIED = 2400;
+
 
     /** Up to where they are drawn, in blocks. */
     private static final double SPARKS = 1600;
@@ -514,6 +538,22 @@ public final class Life {
     }
 
     /** Somebody who is off their day: where the last ticks have put them. */
+    /** Up to where somebody who goes about by themselves is still a figure: a few pixels. */
+    private static final float AFAR = 600;
+
+    /** Somebody a long way off: their light, as far as any is seen, and the figure as long as there is anything of it. */
+    private void afar(Person p, World world, Vector3 camera, float alpha, float dt, double px, double py, double pz) {
+        Soul s = p.soul;
+        double x = s.wasX + (s.x - s.wasX) * alpha;
+        double y = s.wasY + (s.y - s.wasY) * alpha;
+        double z = s.wasZ + (s.z - s.wasZ) * alpha;
+        if (Vector3.dst(camera.x, camera.y, camera.z, (float) x, (float) y, (float) z) < AFAR) {
+            astray(p, world, camera, alpha, dt, px, py, pz);
+        } else if (p.lamp) {
+            carry(p, x, y, z, s.yaw);
+        }
+    }
+
     private void astray(Person p, World world, Vector3 camera, float alpha, float dt, double px, double py, double pz) {
         Soul s = p.soul;
         double wx = s.wasX + (s.x - s.wasX) * alpha;
@@ -523,7 +563,7 @@ public final class Life {
         float y = (float) (wy - camera.y);
         float z = (float) (wz - camera.z);
         float d = (float) Math.sqrt(x * x + y * y + z * z);
-        if (d > SEEN || wy < -9000) {
+        if (d > AFAR || wy < -9000) { // of the town's nobody is off their day so far away
             return;
         }
         if (p.seen-- <= 0) {

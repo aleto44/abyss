@@ -171,7 +171,7 @@ public final class Fittings {
         if (away < 45) {
             return;
         }
-        float wide = Math.min(1, (away - 45) / 30) * Math.max(0.4f, away * 0.0034f) * Math.min(1.5f, 0.75f + 0.3f * strong);
+        float wide = Math.min(1, (away - 45) / 30) * Math.max(0.4f, away * 0.0034f) * Math.min(2.6f, 0.75f + 0.3f * strong);
         ONE[0].stand(x, y, z, 0, wide);
         Figure f = sparkOf();
         stage.add(f, f.colours(), 0, ONE, 0, x, y, z, wide); // coarser, there would be nothing left of it

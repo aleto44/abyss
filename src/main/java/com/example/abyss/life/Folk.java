@@ -87,6 +87,8 @@ public final class Folk {
     final Set<Person> off = new LinkedHashSet<>();
     /** Those of them who aren't of the island ({@link Stranger}). */
     final List<Person> strangers = new ArrayList<>();
+    /** Strangers too far off for anything but to be seen, and their lights. */
+    final List<Person> afar = new ArrayList<>();
     private final Wits wits = new Wits(this);
     /** Seconds from one {@link #tick} to the next. */
     static final float TICK = 1 / 60f;
@@ -446,6 +448,34 @@ public final class Folk {
         off.add(s.p);
         near.add(s.p);
         return s;
+    }
+
+    /** Somebody who is only to be seen from far off, and whom nobody can have to do with. */
+    public Stranger afar(String id, Stranger.Made made, double x, double y, double z, double yaw) {
+        Stranger s = new Stranger(this, id, made, x, y, z, yaw, new Stranger.Mind() {
+            @Override
+            public void goes(float dt) {
+            }
+
+            @Override
+            public void struck(Visitor by, boolean dead) {
+            }
+
+            @Override
+            public void swung(Swing swing) {
+            }
+
+            @Override
+            public Item seen(Kind held) {
+                return null;
+            }
+        });
+        afar.add(s.p);
+        return s;
+    }
+
+    public void nowhere(Stranger s) {
+        afar.remove(s.p);
     }
 
     public void goes(Stranger s) {

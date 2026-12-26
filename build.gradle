@@ -224,6 +224,16 @@ tasks.register('sites', JavaExec) {
     args = ["--out=${outDir}"] + ['seeds', 'count', 'only'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
 }
 
+// What the other delvers live through while nobody is near: ./gradlew careers [-Pseeds=20 -Pdays=100 -Plives=4]
+// Prints how many there are of whom over the days, how it ends for them, and a few lives in full.
+tasks.register('careers', JavaExec) {
+    group = 'verification'
+    description = 'Plays the lives of the other delvers on some seeds and reads them out (CPU only).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.abyss.delve.CareerBook'
+    args = ['seeds', 'days', 'lives'].findAll { project.hasProperty(it) }.collect { "--${it}=${project.property(it)}" }
+}
+
 // Shelters and abandoned places: ./gradlew places [-Pseeds=42,7] [-Ponly=camp,edge] [-Pmost=10]
 // Says how many there are in each layer of some seeds and how many a delver meets on the way down, and draws up to that many of
 // each sort to build/places (0 for none).

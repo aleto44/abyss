@@ -1035,3 +1035,6 @@ Not measured: a visible window, a quiet PC, and a fight with a whole pack.
 - **Openness** costs ~1.7 ms a chunk to mesh in the shaft; it could be computed on a coarser grid.
 - **Caves in distant terrain**: 2-block voxels have the pit wall's (2026-12-21), the coarser levels drop them. Before that a slab around
   the axis from −3,800 to −4,400 was 5% open from afar versus 37% up close. The shaft stays open at every level.
+
+**Lamps of delvers seen from afar** (`Lights.carried`, `Folk.afar`, 2026-12-26). Hidden, `--gpu`, 1600x900, two runs each with and without far lamps lighting the rock: the card takes 1.23 / 1.24 ms against 1.22 / 1.23 at
+`edge`, and 1.78 / 1.78 against 1.77 / 1.78 in `forest`. The delvers who go about far off are in both. Working out where one of them goes takes 0.5 to 1.2 s on a quiet thread, once when somebody comes to a layer and when they move on.

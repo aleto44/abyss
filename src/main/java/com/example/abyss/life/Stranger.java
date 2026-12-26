@@ -47,6 +47,14 @@ public final class Stranger {
         return new Made(Looks.delver(dice, rank));
     }
 
+    /** Somebody with just this grown into them, and this on their hooks. */
+    public static Made make(int dice, int rank, java.util.Map<Kind, Float> grown, java.util.List<com.example.abyss.item.Item> hooks) {
+        Look l = Looks.delver(dice, rank, grown);
+        l.hooks.clear();
+        l.hooks.addAll(hooks);
+        return new Made(l);
+    }
+
     /** The same, with things of their own on their hooks. */
     public static Made make(int dice, int rank, java.util.function.Function<java.util.function.ToDoubleFunction<Kind>, java.util.List<com.example.abyss.item.Item>> hangs) {
         Look l = Looks.delver(dice, rank);
@@ -74,6 +82,20 @@ public final class Stranger {
         p.y = y;
         p.z = z;
         p.yaw = yaw;
+    }
+
+    /** Moves them there in this tick: for those who are only seen from far off. */
+    public void goesTo(double x, double y, double z, double yaw) {
+        Soul s = p.soul;
+        boolean jump = Math.abs(x - s.x) + Math.abs(y - s.y) + Math.abs(z - s.z) > 4;
+        s.wasX = jump ? x : s.x;
+        s.wasY = jump ? y : s.y;
+        s.wasZ = jump ? z : s.z;
+        s.wasYaw = s.yaw;
+        s.x = x;
+        s.y = y;
+        s.z = z;
+        s.yaw += Math.IEEEremainder(yaw - s.yaw, 2 * Math.PI) * 0.1;
     }
 
     public Person person() {

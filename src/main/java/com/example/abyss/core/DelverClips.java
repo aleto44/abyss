@@ -21,7 +21,7 @@ final class DelverClips {
 
     static final List<String> NAMES = List.of("delver-friend", "delver-robber", "delver-robber-front", "delver-false", "delver-wary", "delver-needy", "delver-beast", "delver-two",
             "delver-rope", "delver-arts-crescent", "delver-arts-line", "delver-arts-whip", "delver-arts-moon", "delver-arts-knives", "delver-arts-wind", "delver-arts-downstroke", "delver-arts-edge",
-            "delver-hides", "delver-strikes", "delver-lured", "delver-hush", "delver-away-legs", "delver-away-springs", "delver-away-silk", "delver-quick", "delver-dead");
+            "delver-hides", "delver-strikes", "delver-lured", "delver-hush", "delver-away-legs", "delver-away-springs", "delver-away-silk", "delver-quick", "delver-dead", "delver-news", "delver-afar", "delver-afar-over");
 
     /** The frame at which they minded the blade; 0 until then. */
     private static int since;
@@ -51,6 +51,24 @@ final class DelverClips {
             // The second: light and noise as long as nothing is against them; then the lamp covered and on in a crouch; and then a noise.
             return Optional.of(Clip.at(name, name.equals("delver-lured") ? List.of(Step.stand(24))
                     : List.of(Step.stand(1), Step.walk(3), Step.stand(2), Step.walk(6).down(), Step.stand(9)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1).filmed(155, -8, 5, 0));
+        }
+        if (name.startsWith("delver-afar")) {
+            // Out over the abyss, 500 blocks from where one of them goes about, and then across to them; or from the other side.
+            var generator = new com.example.abyss.world.gen.ProceduralGenerator(AbyssGame.SEED);
+            var layer = com.example.abyss.world.gen.Layer.FOREST_DEPTHS;
+            var spots = com.example.abyss.world.gen.places.Places.of(AbyssGame.SEED).spots(layer, generator);
+            double[] s = new double[4];
+            com.example.abyss.delve.Careers.of(AbyssGame.SEED).all().stream().filter(l -> !l.dead() && !l.home() && l.at() == layer && Math.floorMod(l.spot(), 4) > 0).map(l -> {
+                List<double[]> about = java.util.stream.IntStream.range(0, 4).mapToObj(k -> spots.get(Math.floorMod(l.spot() + k * 7919, spots.size()))).toList();
+                return com.example.abyss.delve.Round.of(generator, about, false, l.spot());
+            }).max(java.util.Comparator.comparingDouble(com.example.abyss.delve.Round::length)).orElseThrow().at(0, s);
+            double far = Math.hypot(s[0], s[2]);
+            double off = name.endsWith("-over") ? 1100 : 500;
+            return Optional.of(Clip.at(name, List.of(Step.stand(off > 500 ? 20 : 34)), (float) (s[0] - s[0] / far * off), (float) s[1] + 30, (float) (s[2] - s[2] / far * off),
+                    (float) Math.toDegrees(Math.atan2(s[2], s[0])), -7));
+        }
+        if (name.equals("delver-news")) {
+            return Optional.of(Clip.at(name, List.of(Step.stand(24)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1));
         }
         if (name.equals("delver-dead")) {
             return Optional.of(Clip.at(name, List.of(Step.stand(8)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1));

@@ -12,8 +12,36 @@ Who else is down there, why meeting them is a risk, and what they come to think 
 
 ## Built
 
-Who stands where is settled per world (`delve/Roster`): four on The Edge, six in the forest, five in the Hanging Gardens, three in the Throat, two in each layer below it down to
-Oceania, and one each in the Drain and the Boiler. Nobody on The Edge is hostile; below it two of five are, some of them openly and some not.
+Each of them leads a life of their own ([below](#their-lives)), and whoever you meet is who they have become by then. About 28 are down there at a time: six on The Edge, seven in the
+forest, six in the Hanging Gardens, three in the Throat, one or two each on the Cloud Floor and in the Splinters, and one altogether below that. Nobody on The Edge is after your bag; of all of them a bit over a
+third are hostile, some of them openly and some not.
+
+### Their lives
+
+What they live through while nobody is near is played in numbers (`delve/Careers`, one `Life` each), and costs next to nothing: a day of all of them takes a tenth of a millisecond.
+
+- **Something happens to each every few hours:** they find something, let it grow into them, get hurt, go deeper, go home to heal and sell, help somebody, go on together, rob or are robbed, stop for good, or die. What it
+  takes goes by how far they have come, what they fight with, how well they are and who is with them, against what lives in that layer.
+- **It makes somebody of them.** Whoever is robbed may trust nobody after that, or do the same to others; somebody helped may think better of people. They remember one another, and keep clear of who robbed them.
+- **A world begins in the middle of it,** 400 days in. With their beginnings as beginners, it takes one of them about four months to come as far as anybody has.
+- **There are always some.** Beginners come from the town as others go: one within a day or so when there are fewer than ten. When only a few of a rank are left, what would have killed one of them leaves them alive, just
+  (`Careers.LEAST`). That holds nothing up that you do: kill all who have come far and there is nobody like that for 40 days, and none of the furthest for over 80.
+- **Near you their time stands still,** and what comes of it goes back into their life: what they lost, how hurt they are, that they died. Come back within the hour and they are where you left them. A day later they are
+  somewhere else, with other things on their hooks; what was between you stays.
+- **Whoever dies leaves a body** where they fell, with what they had, unless somebody took it. Those from the last ten days before you came lie there too.
+- **They tell only what they went through.** Ask one who is friendly whether they have seen anybody: who robbed them, what nearly had them, who they found hurt, how whoever they went with died. Of anybody else they know
+  nothing, and nobody passes on what somebody else told them. Two of three have nothing to tell. After a week they don't speak of it any more.
+- **Worlds from before this** have the same new delvers as any other: nothing is kept of the ones who were there.
+
+### Seen from afar
+
+- **Everybody on your layer is somewhere,** all the time, and goes about there, on ground that is really there (`delve/Round`): from place to place at a walk, with a rest at either end. Three of four go along edges that look out over the
+  abyss, one in four keeps to the woods and caves.
+- **Their lamp is what gives them away.** At night a patch of light goes along the rock on the other side. It lights up what is round it from up to 900 blocks off, and is a point of light up to 2400, right across. From 600 blocks on there is a figure too, a few pixels high.
+- **A light says that there is somebody, and not who.** Far from anybody even robbers and the wary have their lamps open. When they notice you they shut it: the light on the ledge goes out. Whoever is glad of company leaves it on.
+- **You find them where you saw the light.** Within 95 blocks they are there in full, in the same place. Nobody comes out of nothing or is gone within 300 blocks of you: they stay about until you are further off.
+
+`./gradlew careers` plays twenty worlds and reads out the numbers and some lives in full.
 
 ### What they are like
 
@@ -27,11 +55,11 @@ Oceania, and one each in the Drain and the Boiler. Nobody on The Edge is hostile
 
 ### What they carry
 
-By how far they have come (`delve/Kit`, rank 0 to 4), and all of it hangs on them to be seen, and to be had:
+What they have found, bought or taken in their life, and all of it hangs on them to be seen, and to be had. What they mean to sell is in their bag. By and large (somebody asked for with `/delver` has what `delve/Kit` gives their rank):
 
 - **The Edge and the forest:** a knife, an axe, a spear or a sword; sometimes rope, a Quickthorn or a Skipping Stone. Of those who have come further, one in three has a Backbone or a Crescent.
 - **From the Throat down:** nearly all fight with an artifact, and have one or two more. Nobody of that kind is without a way over an edge: augments that fly or hold on, an Endless Rope or an Umbrella.
-- **Rare:** a Thin Edge, about one in fourteen of the furthest. Nobody has The Last Word, and nobody burns a Slow Candle.
+- **Rare:** a Thin Edge: only the furthest find one, and never two at a time. On four days of five nobody has it. Nobody has The Last Word, and nobody burns a Slow Candle.
 - Whoever throws what they fight with has a second blade, and goes to fetch the first.
 
 ### How they fight
@@ -68,11 +96,11 @@ end of the layer they turn round. If they can't follow they call, and wait.
 - **They mind their own light and noise,** since what hunts there sees and hears them by the same rules as you: lit as the place is, their open lamp seen from 57 blocks at night, heard from 3 blocks creeping, 6 walking, 13 running. They cover the lamp when something that comes to light is about, when they run and when they listen, and keep it open before what a light holds off. Near what hunts by ear they creep, and whisper instead of calling to you. It takes having been down there to know a stump from a trunk.
 - **Whoever goes along with you does as you do:** crouch and they crouch, cover your lamp at night and they cover theirs. At a noise that wasn't yours they stop you: "Shh. Did you hear that?"
 - **The Thin Edge takes limbs off you** as it does off them: nothing you wear or hold up stops it, and whoever has one swings for arms and legs.
-- **What was between you** is saved with the world: met, helped, wronged, traded, and what hangs on them and is in their bag. All a dead delver had is there to be seen and taken, and is nobody's then, so it can be sold: what hangs on them, their bag and coins, what they wore over helmet and body (it comes off them, and stays off). What they had in their hand, or in the air, falls beside them. Only what has grown into them stays. The dead lie where they fell for good, with whatever wasn't taken from them: there are 28 delvers in a world and nobody takes their place.
+- **What was between you** is saved with the world: met, helped, wronged, traded, and what hangs on them and is in their bag. All a dead delver had is there to be seen and taken, and is nobody's then, so it can be sold: what hangs on them, their bag and coins, what they wore over helmet and body (it comes off them, and stays off). What they had in their hand, or in the air, falls beside them. Only what has grown into them stays. The dead lie where they fell for good, with whatever wasn't taken from them. In time a beginner comes down in their place, who is somebody else.
 - **What is said of you** (`Others.liked`, never shown). Better: helping somebody hurt (+2), a robber killed in front of somebody (+1.5), a first fair trade (+0.5). Worse: going for somebody without a reason (−4) or with one (−1), once
   they have got away; killing somebody decent in front of others (−5). With a bad name the friendly turn wary, then go when they see you, and nobody steps in for you. With a good one they have heard of you.
 
-`/delver friend|wary|needy|robber|false [0-4]` puts one there (`too`: beside whoever was asked for before), `/delver list` says who is near and `/delver none` sends them off.
+`/delver friend|wary|needy|robber|false [0-4]` puts one there (`too`: beside whoever was asked for before), `/delver list` says who is near, `/delver lives` where all of them are and what happened to them last, and `/delver none` sends them off.
 
 ## Proposed: who they are
 

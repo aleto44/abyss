@@ -165,6 +165,11 @@ final class Looks {
      * show. What hangs on their hooks is what they use.
      */
     static Look delver(int dice, int rank) {
+        return delver(dice, rank, null);
+    }
+
+    /** @param grown what has grown into them, or null for whatever goes with their number */
+    static Look delver(int dice, int rank, java.util.Map<Kind, Float> grown) {
         Look l = body(Look.of(SHIRT, TROUSER), dice).boots(BOOT, true).holds(Held.PACK, Held.FIND, Held.PICK, Held.COIL);
         l.beard = -1;
         Outfit o = new Outfit().colours(pick(new int[]{0x4a6662, 0x6a4a34, 0x5a5f4a, 0x74502f, 0x4f5468}, dice, 9),
@@ -175,7 +180,10 @@ final class Looks {
         o.bedroll = rank > 0;
         // Which have grown into them: any may meet any.
         Kind[] all = java.util.Arrays.stream(Kind.values()).filter(k -> k.sort == Kind.Sort.AUGMENT && k.rarity != Rarity.LEGENDARY && (rank > 2 || k.rarity != Rarity.UNIQUE)).toArray(Kind[]::new);
-        for (int i = 0; i < new int[]{0, 0, 1, 2, 4}[rank]; i++) {
+        if (grown != null) {
+            grown.forEach(o::grow);
+        }
+        for (int i = 0; grown == null && i < new int[]{0, 0, 1, 2, 4}[rank]; i++) {
             Kind k = all[Math.floorMod(dice * 7 + i * 3 + (dice >>> 6), all.length)];
             o.grow(k, rank == 2 ? 0.45f : rank == 3 ? 0.7f + 0.2f * i : 1);
         }

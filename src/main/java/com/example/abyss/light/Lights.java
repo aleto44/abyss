@@ -51,6 +51,10 @@ public final class Lights {
     /** Most lights that move and shine at once, and how far from the camera they do. */
     public static final int MOVING = 12;
     private static final double MOVING_SEEN = 100;
+    /** How far off what somebody carries still lights up what is round it, if nearer ones leave room: a patch of light that goes along the rock. */
+    private static final double CARRIED_SEEN = 900;
+    private static final double GIVES_WAY = 80;
+    private static final double FAR_OFF = 110;
     /** Bricks and chunks handed to the graphics card in a frame, at most. */
     private static final int SENT = 24;
     private static final int JOBS = 12;
@@ -149,6 +153,7 @@ public final class Lights {
     /** Moving lights of the frame, eight numbers each: x, y, z from the world's middle, reach, colour, distance. */
     private double[] mover = new double[8 * 32];
     private Object[] moverBy = new Object[32];
+    private final java.util.BitSet carried = new java.util.BitSet();
     private int movers;
     /** Of the frame before: what the game asks between frames. */
     private double[] shone = new double[8 * 32];
@@ -323,6 +328,7 @@ public final class Lights {
         moverBy = b;
         shones = movers;
         movers = 0;
+        carried.clear();
         if (!said.isEmpty()) {
             said.values().removeIf(s -> {
                 if (s.frame != frame) {
@@ -359,6 +365,14 @@ public final class Lights {
         moverBy[movers++] = by;
     }
 
+    /** The same for a light somebody goes about with: that is to be seen from much further off. */
+    public void carried(double x, double y, double z, float r, float g, float b, float far, Object by) {
+        if (far > 0) {
+            carried.set(movers);
+            moving(x, y, z, r, g, b, far, by);
+        }
+    }
+
     /** Picks the moving lights that matter most to who stands there, into {@link #places} and {@link #colours}; says how many. */
     public int chosen(double x, double y, double z) {
         int n = 0;
@@ -368,7 +382,8 @@ public final class Lights {
             double dz = mover[i * 8 + 2] - z;
             double away = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // Those far off give way to those close by, and are let go of slowly.
-            mover[i * 8 + 7] = Math.max(0, away - mover[i * 8 + 3]);
+            double a = Math.max(0, away - mover[i * 8 + 3]);
+            mover[i * 8 + 7] = carried.get(i) && a > GIVES_WAY ? GIVES_WAY + (a - GIVES_WAY) * (MOVING_SEEN - GIVES_WAY) / (CARRIED_SEEN - GIVES_WAY) : a;
             if (mover[i * 8 + 7] < MOVING_SEEN) {
                 n++;
             }
@@ -387,9 +402,18 @@ public final class Lights {
             }
             last = mover[best * 8 + 7];
             lastAt = best;
-            float share = (float) Math.clamp((limit - last) / Math.min(12, limit * 0.2 + 1e-3), 0, 1);
+            float share = (float) Math.clamp((limit - last) / Math.min(carried.get(best) ? 3 : 12, limit * 0.2 + 1e-3), 0, 1);
             for (int c = 0; c < 4; c++) {
                 places[k * 4 + c] = (float) mover[best * 8 + c];
+            }
+            if (carried.get(best)) {
+                double away = Math.sqrt(squared(mover[best * 8] - x, mover[best * 8 + 1] - y, mover[best * 8 + 2] - z));
+                if (away > FAR_OFF) {
+                    // The blocks there aren't on the card, and the ground is rough: it is lit all round, wider and stronger, or nothing of it would be left.
+                    float f = (float) Math.min(1, (away - FAR_OFF) / 240);
+                    places[k * 4 + 3] *= -(1 + 2 * f);
+                    share *= 1 + 7 * f;
+                }
             }
             for (int c = 0; c < 3; c++) {
                 colours[k * 3 + c] = (float) mover[best * 8 + 4 + c] * share;

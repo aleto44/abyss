@@ -1,6 +1,6 @@
 package com.example.abyss.play;
 
-import com.example.abyss.delve.Roster;
+import com.example.abyss.delve.Careers;
 import com.example.abyss.delve.Terrain;
 import com.example.abyss.delve.Who;
 import com.example.abyss.entity.Player;
@@ -50,7 +50,8 @@ final class Soak {
         }
         Folk folk = life.folk(land.world);
         folk.patient = true;
-        List<Who> all = Roster.of(seed, layer, land.generator());
+        List<double[]> spots = com.example.abyss.world.gen.places.Places.of(seed).spots(layer, land.generator());
+        List<Who> all = Careers.of(seed).all().stream().filter(l -> !l.dead() && !l.home() && l.at() == layer).map(l -> Who.of(l, spots.get(Math.floorMod(l.spot(), spots.size())))).toList();
         System.out.println(layer + ": " + all.size());
         int nr = 0;
         for (Who w : all) {

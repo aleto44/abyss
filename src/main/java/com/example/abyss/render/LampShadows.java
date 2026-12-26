@@ -131,6 +131,9 @@ final class LampShadows {
         float py = camera.position.y;
         float pz = camera.position.z;
         for (int i = 0; i < lamps.moving(); i++) {
+            if (lights.places[i * 4 + 3] < 0) {
+                continue; // too far off for anybody to see what shades what
+            }
             consider(lights.places[i * 4] - px, lights.places[i * 4 + 1] - py, lights.places[i * 4 + 2] - pz, lights.places[i * 4 + 3],
                     lights.colours[i * 3], lights.colours[i * 3 + 1], lights.colours[i * 3 + 2], i);
         }

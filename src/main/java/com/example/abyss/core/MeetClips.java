@@ -82,6 +82,25 @@ final class MeetClips {
             them = null;
             return;
         }
+        if (name.startsWith("delver-afar")) {
+            air.day.hold(22, false);
+            double[] to = play.others.nearest();
+            if (to != null) {
+                if (!name.endsWith("-over")) {
+                    looks(player, to, 0.05);
+                }
+                if (frame > 14 * 30 && !name.endsWith("-over")) { // over to them
+                    double n = Math.max(1, Math.hypot(to[0], to[2]));
+                    double k = Math.min(0.02, (frame - 14 * 30) * 0.0002);
+                    player.teleport(player.x + (to[0] - to[0] / n * 9 - player.x) * k, player.y + (to[1] + 5 - player.y) * k, player.z + (to[2] - to[2] / n * 9 - player.z) * k);
+                }
+                if (frame % 30 == 0) {
+                    com.badlogic.gdx.Gdx.app.log("Clip", String.format(java.util.Locale.ROOT, "%d s: %.0f blocks off, at %.1f %.1f %.1f; near: %s, ground there %b", frame / 30,
+                            Math.sqrt(Math.pow(to[0] - player.x, 2) + Math.pow(to[1] - player.y, 2) + Math.pow(to[2] - player.z, 2)), to[0], to[1], to[2], play.others.state(), com.example.abyss.delve.Legs.stand(world, to[0], to[1], to[2]) != null));
+                }
+            }
+            return;
+        }
         if (frame == 1) {
             pit.empty();
             WildClips.begins(player, world, name.equals("delver-rope") ? 0 : -14, 30);
@@ -149,6 +168,13 @@ final class MeetClips {
             }
         } else if (name.equals("delver-rope")) {
             looks(player, new double[]{at[0], at[1] + 0.3, at[2]}, 0.12);
+        } else if (name.equals("delver-news")) {
+            looks(player, at, 0.2);
+            if (frame == 90) {
+                play.others.meets(0);
+            } else if (frame == 180 || frame == 360 || frame == 540) {
+                play.others.says(1);
+            }
         } else if (name.equals("delver-dead")) {
             looks(player, new double[]{at[0], at[1] - 1, at[2]}, 0.3);
             if (frame == 20) {
@@ -277,6 +303,11 @@ final class MeetClips {
                 play.others.has(0, Kind.LAMP, Kind.SPEAR);
                 if (name.equals("delver-quick")) {
                     play.own.hand = new Item(Kind.SWORD);
+                }
+            }
+            case "delver-news" -> {
+                if (!play.others.friend(player.x + Math.cos(a) * 4, player.y, player.z + Math.sin(a) * 4)) {
+                    throw new IllegalStateException("nobody is glad of company");
                 }
             }
             case "delver-dead" -> {

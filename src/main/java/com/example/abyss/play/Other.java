@@ -71,6 +71,12 @@ final class Other implements Stranger.Mind {
 
     private final Play play;
     final Who who;
+    /** Whose life this is a part of; null for somebody who was asked for. */
+    com.example.abyss.delve.Life life;
+    /** Whether the player killed them; and what was between them already when they came. */
+    boolean slain;
+    final boolean helpedBefore;
+    final boolean unaskedBefore;
     final Others.Past past;
     final Stranger self;
     final Legs legs;
@@ -99,6 +105,8 @@ final class Other implements Stranger.Mind {
     private float watched;
     private float unwatched;
     private int said;
+    /** How much of what they have heard they have told already. */
+    private int told;
     private boolean fought;
     private CompletableFuture<List<Place>> places;
     /** Whether somebody false has shown what they are. */
@@ -149,9 +157,11 @@ final class Other implements Stranger.Mind {
         this.play = play;
         this.who = who;
         this.past = past;
+        helpedBefore = past.helped;
+        unaskedBefore = past.unasked;
         home = at;
         dice = new Random(who.dice() * 31L + Double.hashCode(play.air.age()));
-        self = play.town.folk.comes(who.id(), looks, at[0], at[1], at[2], dice.nextDouble() * 6.28, this);
+        self = play.town.folk.comes(who.id(), looks, at[0], at[1], at[2], at.length > 3 ? at[3] : dice.nextDouble() * 6.28, this);
         if (past.bag != null) {
             self.bag(past.bag);
         }
@@ -185,6 +195,15 @@ final class Other implements Stranger.Mind {
             play.prey.pit.joins(hunted);
             hunting = true;
         }
+    }
+
+    /** Whether they go with their light open though they are of those who hide it from people: they don't know of anybody yet. */
+    private boolean careless;
+
+    /** They were on their way with their light open when somebody came near. */
+    void careless() {
+        careless = bad() || who.temper() == Who.Temper.WARY;
+        lights(true);
     }
 
     private void lights(boolean open) {
@@ -420,6 +439,11 @@ final class Other implements Stranger.Mind {
         }
         hunted.tick(dt);
         heed.tick(dt);
+        if (careless && notices(away())) {
+            careless = false;
+            lights(false); // that is all there is to be seen of it from afar: a light that goes out
+            play.heard(Sound.SHUTTER, p.x(), p.y() + 1, p.z(), 0.6f, 0.95f);
+        }
         shades(dt);
         craft.tick(dt);
         boolean eyes = looksAt();
@@ -1575,6 +1599,14 @@ final class Other implements Stranger.Mind {
                 }));
             }
             t.choices.add(new Town.Choice("What's ahead of me?", () -> town.says(ahead())));
+            if (life != null && !needs()) {
+                t.choices.add(new Town.Choice(told == 0 ? "Seen anybody down here?" : "Anything else?", () -> {
+                    String news = play.others.news(this, told);
+                    told = news == null ? 0 : told + 1;
+                    town.menu();
+                    town.says(news != null ? news : pick("Not a soul. Suits me.", "Nobody. You're the first in days.", "No. If there's anybody, they keep to themselves."));
+                }));
+            }
             if (who.temper() == Who.Temper.FALSE && past.lamps < 2) {
                 t.choices.add(new Town.Choice(past.lamps == 0 ? "Whose lamps are those?" : "Where are they now?", () -> {
                     past.lamps++;

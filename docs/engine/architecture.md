@@ -667,7 +667,13 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 
 ### Other delvers (`delve/`, `life/Stranger`, `play/Others`)
 
-- **Who there is** (`delve/Roster`, `Who`): settled per seed and layer, with rank, temper and looks. `play/Others` brings those near the player and lets them go again, and keeps what was between them (`Past`), saved in the section `others`.
+- **Who there is** (`delve/Careers`, `Life`): each has a record that goes on by itself in numbers, by the world's clock. It is one step of chance after another from a state of one number (`Chance`), so a saved world goes on
+  exactly as it would have. 400 days of it are played on another thread when a world begins.
+- **Near the player** `play/Others` makes a `Who` and a `Stranger` of a `Life` and holds its record still; when they are left alone again, what they have, how they are and whether they live goes back into it. What was between
+  them and the player is kept apart (`Past`). Both are saved in the section `others`; one in another version is left out, and the world gets new delvers.
+- **Far from the player** each on the layer is a `Far`: a `Round`, worked out once on the quiet thread `rounds` (about a second each: it generates the ground round the place and looks for ways with `Wayfinder`), says where they are at any time.
+  `Folk.afar` holds their figures, drawn up to 600 blocks off; nothing is simulated of them. Their lamps go through `Lights.carried`: a light far off is lit without looking for what stands between, wider and stronger the further it is, and gives way to
+  nearer ones when there are more than twelve.
 - **What they want** (`play/Other`): a small set of states, shared by the five tempers in `Who.Temper`. It decides; `life/Stranger` is what it may do with the body: walk, wave, speak, hold something up, fight.
   A fight goes through `Folk` and `Wits` like everybody's. The town takes no notice of what is done to a stranger.
 - **How they get about** (`delve/Legs`, `Wayfinder`, `Feet`): a body with the player's own physics follows a way that is looked for on one quiet thread, `delvers`. With `patient` set, as in tests and films, the game waits for the way instead.
