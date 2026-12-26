@@ -149,6 +149,35 @@ final class MeetClips {
             }
         } else if (name.equals("delver-rope")) {
             looks(player, new double[]{at[0], at[1] + 0.3, at[2]}, 0.12);
+        } else if (name.equals("delver-dead")) {
+            looks(player, new double[]{at[0], at[1] - 1, at[2]}, 0.3);
+            if (frame == 20) {
+                play.others.falls(0);
+            } else if (frame == 75) {
+                play.others.searched(0);
+            }
+        } else if (name.equals("delver-quick")) {
+            looks(player, at, 0.3);
+            play.own.injuries.clear(); // so that it goes on
+            play.others.spares();
+            play.others.weary(0, 1);
+            if (play.own.hand == null) {
+                play.own.hand = new Item(Kind.SWORD);
+            }
+            if (frame == 20) {
+                play.others.provokes(0);
+            }
+            if (frame > 40 && Math.hypot(at[0] - player.x, at[2] - player.z) < 3.6 && frame % 36 == 0) {
+                play.blade.act(new float[]{frame % 72 == 0 ? 1 : -1, 0.3f}, false);
+            }
+        } else if (name.startsWith("delver-away-")) {
+            looks(player, at, 0.3);
+            play.own.injuries.heal(9);
+            if (frame == 20) {
+                play.others.provokes(0);
+            } else if (frame == 80) {
+                play.others.weary(0, 0.2f);
+            }
         } else if (name.startsWith("delver-arts-")) {
             looks(player, at, 0.3);
             if (frame == 25) {
@@ -239,6 +268,20 @@ final class MeetClips {
                 play.own.hooks.add(new Item(Kind.LAMP));
                 comes(play, player, Temper.FRIEND, 2, a + 2.6, 4, false);
                 play.others.along(0);
+            }
+            case "delver-away-legs", "delver-away-springs", "delver-away-silk", "delver-quick" -> {
+                Kind k = name.endsWith("springs") || name.equals("delver-quick") ? Kind.SPRING_SHINS : name.endsWith("silk") ? Kind.SPINNERET : null;
+                if (!play.others.grown(k, k == null ? 2 : 4, player.x + Math.cos(a) * 4, player.y, player.z + Math.sin(a) * 4)) {
+                    throw new IllegalStateException("nobody like that");
+                }
+                play.others.has(0, Kind.LAMP, Kind.SPEAR);
+                if (name.equals("delver-quick")) {
+                    play.own.hand = new Item(Kind.SWORD);
+                }
+            }
+            case "delver-dead" -> {
+                comes(play, player, Temper.ROBBER, 4, a, 2.4, false);
+                play.others.has(0, Kind.LAMP, Kind.SMALL_MOON, Kind.JOINT_PICK, Kind.ENDLESS_ROPE, Kind.HOUND_KNIVES, Kind.FAR_FIST, Kind.THICK_AIR);
             }
             case "delver-rope" -> cliff(play, player, world);
             default -> {

@@ -25,7 +25,7 @@ public final class Person {
     /** The same with a number, for one alone among those of their trade: "smith 0". */
     String id = "";
     final Look look;
-    final Figure figure;
+    Figure figure;
     int[] colours;
     final Doings doings;
     /** Whether they wait for someone who stands in their way; those who keep time with a machine can't. */
@@ -305,6 +305,36 @@ public final class Person {
     /** How well a delver met below fights, from 0 to 4; -1 for whoever is of the town, whatever they are there. */
     int skill() {
         return mind == null ? -1 : look.rank;
+    }
+
+    /** Whether they are of the island, and not somebody met below. */
+    public boolean islander() {
+        return mind == null;
+    }
+
+    /** What they wear over the rest, on their head or on their body; null for nothing, and for whoever isn't a delver. */
+    public Item worn(Kind.Part at) {
+        if (look.outfit == null) {
+            return null;
+        }
+        Kind k = at == Kind.Part.HEAD ? look.outfit.head : look.outfit.body;
+        return k == null ? null : new Item(k);
+    }
+
+    /** It comes off them, and they are seen without it. */
+    public Item strips(Kind.Part at) {
+        Item i = worn(at);
+        if (i != null) {
+            if (at == Kind.Part.HEAD) {
+                look.outfit.head = null;
+            } else {
+                look.outfit.body = null;
+            }
+            look.outfit.fit(look);
+            figure = look.finish();
+            colours = figure.colours();
+        }
+        return i;
     }
 
     /** What is in their hands, or null. */

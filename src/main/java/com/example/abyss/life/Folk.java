@@ -660,6 +660,9 @@ public final class Folk {
 
     /** What is in somebody's pockets and on their hooks, worked out the first time anybody looks. */
     public Bag pockets(Person p) {
+        if (p.dead() && p.mind != null) {
+            goods(p).frees();
+        }
         if (p.dead() && p.flesh != null) {
             for (Item i : p.flesh.pulls()) { // whoever goes through them takes it out of them
                 if (!goods(p).add(i)) {
@@ -1137,7 +1140,11 @@ public final class Folk {
     /** They have had enough, and run while they can. */
     void runs(Person p, Visitor v) {
         Soul s = p.soul;
-        letGo(p);
+        if (p.mind == null) {
+            letGo(p);
+        } else {
+            s.weapon = null; // back on its hook: nobody down there runs without it
+        }
         s.stance.draws = -1;
         s.landed = true;
         if (s.stance.swing != null) {
@@ -1566,10 +1573,9 @@ public final class Folk {
     /** What they have in their hand falls beside them. */
     private void letGo(Person p) {
         Soul s = p.soul;
-        Item held = s.weapon != null ? new Item(s.weapon, 1, p.guard() >= 0 ? "guard" : p.role) : s.carried != null && !s.carried.shown() ? new Item(Things.kind(s.carried), 1, p.role) : null;
+        Item held = s.weapon != null ? p.mind != null ? unhooks(p, s.weapon) : new Item(s.weapon, 1, p.guard() >= 0 ? "guard" : p.role) : s.carried != null && !s.carried.shown() ? new Item(Things.kind(s.carried), 1, p.role) : null;
         if (held != null && (s.mode == Mode.FIGHT || s.mode == Mode.CATCH || s.mode == Mode.SEARCH || s.mode == Mode.SPAR || s.weapon == null)) {
             litter.drop(held, s.x + Math.sin(s.yaw) * -0.35, s.y + 0.9, s.z + Math.cos(s.yaw) * 0.35);
-            unhooks(p, held.kind());
         }
         s.weapon = null;
         s.carried = null;
@@ -1742,19 +1748,21 @@ public final class Folk {
         s.floored = 0;
         s.stance.draws = -1;
         if (s.weapon != null && (p.guard() <= 0 || s.practice)) {
-            litter.drop(new Item(s.weapon, 1, p.guard() == 0 ? "guard" : p.role), s.x, s.y + 0.8, s.z); // the others' are on them
-            unhooks(p, s.weapon);
+            Item its = unhooks(p, s.weapon);
+            if (its != null || p.mind == null) { // else it is on its way somewhere, and comes down there
+                litter.drop(its != null ? its : new Item(s.weapon, 1, p.guard() == 0 ? "guard" : p.role), s.x, s.y + 0.8, s.z); // the others' are on them
+            }
         }
     }
 
-    /** What a stranger had in their hand came off one of their hooks, and hangs there no more. */
-    private static void unhooks(Person p, Kind k) {
+    /** What a stranger had in their hand came off one of their hooks, and hangs there no more: all of it, if there were more of them. Null if it isn't there. */
+    private static Item unhooks(Person p, Kind k) {
         for (int i = 0; p.mind != null && i < p.hooks.size(); i++) {
             if (p.hooks.get(i).kind() == k) {
-                p.hooks.remove(i);
-                return;
+                return p.hooks.remove(i);
             }
         }
+        return null;
     }
 
     /** A blast goes off somewhere: whoever is near is hurt by it, and it is no secret. */
@@ -2413,7 +2421,7 @@ public final class Folk {
             s.go(Mode.SEARCH, t, 16);
             return;
         }
-        double fast = (!guard ? 4.8 + 0.3 * Math.max(0, p.skill()) : new double[]{5.3, 5.9, 7.6}[p.guard()]) * lame(p);
+        double fast = (p.mind != null ? 5.4 + 0.4 * p.delver() : !guard ? 4.8 + 0.3 * Math.max(0, p.skill()) : new double[]{5.3, 5.9, 7.6}[p.guard()]) * lame(p);
         boolean level = Math.abs(v.y() - s.y) < 1.7;
         Weapon with = Weapon.of(s.weapon);
         double reach = Math.max(1.3, with.reach - 0.95);

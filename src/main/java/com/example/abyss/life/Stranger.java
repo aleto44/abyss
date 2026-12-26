@@ -20,6 +20,11 @@ public final class Stranger {
         /** Somebody hurt them: a visitor, or null for whatever else. */
         void struck(Visitor by, boolean dead);
 
+        /** They have had enough of a fight: whether they get away from it, sooner than put their hands up. */
+        default boolean slips(Visitor from) {
+            return false;
+        }
+
         /** A blow of theirs has come to where it was meant for, whether anybody was still there or not. */
         void swung(Swing s);
 
@@ -181,6 +186,23 @@ public final class Stranger {
     /** Whether they have both feet under them and both hands for what they are at. */
     public boolean able() {
         return p.soul.floored <= 0 && p.soul.reels <= 0 && !p.soul.flung && !p.disarmed() && !p.lamed();
+    }
+
+    /** Whether nothing has them off their feet or reeling. */
+    public boolean steady() {
+        return p.soul.floored <= 0 && p.soul.reels <= 0 && !p.soul.flung;
+    }
+
+    /** For a moment their legs are quicker than a fight: where they are is said by whoever has them leap ({@link #led}), until they {@link #lands}. */
+    public void quick() {
+        p.soul.leaps = true;
+        p.soul.way = null;
+    }
+
+    /** Whether their arm is in the middle of a blow, or holds something up. */
+    public boolean swings() {
+        Swing w = p.soul.stance.swing;
+        return w != null && (!w.ready() || w.wards());
     }
 
     /** What they hold just now, without it being shown to anybody: in the middle of a fight. */

@@ -166,7 +166,7 @@ final class Wits {
                 s.sways = t + 1.4 + (folk.dice(p) & 7) * 0.2;
                 s.side = (folk.dice(p) & 8) == 0 ? 1 : -1;
             }
-            if (!round(p, s, v, b + s.side * 0.5, reach + (Weapon.of(s.weapon).reach > 3 ? 0 : 0.55), 1.35, dt)) {
+            if (!round(p, s, v, b + s.side * 0.5, reach + (Weapon.of(s.weapon).reach > 3 ? 0 : 0.55), p.mind != null ? 1.6 + 0.35 * p.delver() : 1.35, dt)) {
                 s.side = -s.side;
             }
             return true;
@@ -177,7 +177,7 @@ final class Wits {
     /** A step to one side, to see past somebody. */
     void aside(Person p, Soul s, Visitor v, float dt) {
         double b = Math.atan2(s.z - v.z(), s.x - v.x());
-        round(p, s, v, b + side(p) * 0.8, Math.hypot(s.z - v.z(), s.x - v.x()), 2, dt);
+        round(p, s, v, b + side(p) * 0.8, Math.hypot(s.z - v.z(), s.x - v.x()), p.mind != null ? 2.2 + 0.4 * p.delver() : 2, dt);
     }
 
     /** A number of their own, the same every time, as long as it is them. */
@@ -311,7 +311,7 @@ final class Wits {
 
     /** Whether they throw themselves aside from a blow that comes: only who has learned it, and not again at once. */
     boolean rolls(Person p, Soul s, Visitor v) {
-        int often = p.guard() == 2 ? 35 : p.delver() >= 2 ? 40 : 0;
+        int often = p.guard() == 2 ? 35 : p.mind != null ? Math.max(0, 10 + 15 * p.delver()) : p.delver() >= 2 ? 40 : 0;
         if (folk.t < s.rolls || Folk.lame(p) < 0.7 || folk.dice(p) / 11 % 100 >= often) {
             return false;
         }
@@ -330,7 +330,7 @@ final class Wits {
                 s.roll = 0;
                 s.rollX = ux;
                 s.rollZ = uz;
-                s.rolls = folk.t + 3.5;
+                s.rolls = folk.t + (p.mind != null ? 3.6 - 0.45 * p.delver() : 3.5);
                 s.stance.swing.drop();
                 s.landed = true;
                 return true;
@@ -365,6 +365,10 @@ final class Wits {
         }
         double d = Math.hypot(v.x() - s.x, v.z() - s.z);
         boolean cornered = s.mode == Mode.FLEE && d < 3;
+        if (!useless && p.mind != null && p.mind.slips(v)) {
+            folk.runs(p, v);
+            return;
+        }
         if (merciless ? p.lamed() : d < 5 && (kind > 2 || cornered || p.lamed())) {
             folk.givesUp(p, v);
         } else {

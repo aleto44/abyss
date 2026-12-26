@@ -73,7 +73,7 @@ final class Other implements Stranger.Mind {
     final Who who;
     final Others.Past past;
     final Stranger self;
-    private final Legs legs;
+    final Legs legs;
     final Craft craft;
     final Hunted hunted;
     final Scout scout;
@@ -136,6 +136,14 @@ final class Other implements Stranger.Mind {
     private float binds;
     private float fetched;
     private boolean hunting;
+    /** Their footwork; from when on they have the breath for it again; and whether they have seen the blow that comes. */
+    final Spry spry;
+    private double quick;
+    private boolean saw;
+    private double slipped = -9;
+    private boolean slips;
+    /** What they wore when they came, by bits. */
+    private final int wore;
 
     Other(Play play, Who who, Others.Past past, Stranger.Made looks, double[] at) {
         this.play = play;
@@ -151,8 +159,15 @@ final class Other implements Stranger.Mind {
             self.person().hooks().clear();
             self.person().hooks().addAll(past.hooks);
         }
+        for (Kind.Part part : Kind.Part.values()) {
+            if ((past.bare >> part.ordinal() & 1) != 0) {
+                self.person().strips(part);
+            }
+        }
+        wore = worn();
         turned = who.temper() == Who.Temper.FALSE && past.over; // they have shown what they are
         craft = new Craft(play, self, who.rank());
+        spry = new Spry(play, self, craft.self());
         scout = new Scout(play, this, self, who);
         heed = new Heed(play, this, self);
         hunted = new Hunted(play, this, self);
@@ -260,6 +275,15 @@ final class Other implements Stranger.Mind {
         return does == Does.LEAVES;
     }
 
+    /** Which parts of them have something over them, by bits. */
+    private int worn() {
+        int on = 0;
+        for (Kind.Part part : Kind.Part.values()) {
+            on |= self.person().worn(part) == null ? 0 : 1 << part.ordinal();
+        }
+        return on;
+    }
+
     /** What they fight with. */
     private Kind arms() {
         return craft.arms();
@@ -345,6 +369,7 @@ final class Other implements Stranger.Mind {
         }
         past.at = !p.dead() && legs.committed() ? home : new double[]{p.x(), p.y(), p.z()};
         past.hooks = new ArrayList<>(p.hooks());
+        past.bare |= wore & ~worn();
         if (past.met || past.wronged || past.dead) {
             past.bag = self.bag();
         }
@@ -429,8 +454,21 @@ final class Other implements Stranger.Mind {
         walks = false;
         foe = self.at();
         double d = off(foe);
+        if (spry.on()) {
+            spry.follows(foe.x(), foe.y(), foe.z());
+            spry.tick(dt);
+            return;
+        }
+        if (hadEnough()) {
+            feared = foe;
+            self.stops();
+            return;
+        }
         boolean clear = clear(foe);
         craft.fights(foe, clear && !(foe == play.town && play.hidden()), dt);
+        if (darts(d, clear)) {
+            return;
+        }
         if (!bad() && d > 9 && foe != play.town && foe instanceof Foe f && f.goes() || !bad() && foe == play.town && d > 14) {
             self.stops(); // whoever runs from them may run
             return;
@@ -460,6 +498,40 @@ final class Other implements Stranger.Mind {
                 self.fights(b, craft.arms());
             }
         }
+    }
+
+    /** Whether they would rather live than win this: before it is so bad that nobody would let them go. One in five never does. */
+    private boolean hadEnough() {
+        if (Math.floorMod(who.dice() / 3, 5) == 0 || !self.able() || self.lame() < 0.7 || craft.busy() || foe.down()) {
+            return false;
+        }
+        boolean winning = foe == play.town && play.own.injuries.legs(com.example.abyss.item.Injuries.State.BROKEN) > 0;
+        return self.person().health() < (winning ? 0.25f : bad() ? 0.42f : 0.5f);
+    }
+
+    /** Out of the way of a blow, or across to somebody: the further they have come, the quicker they are at it, and the sooner again. */
+    private boolean darts(double d, boolean clear) {
+        boolean comes = foe.strikes() && d < 3.6;
+        boolean first = comes && !saw;
+        saw = comes;
+        if (who.rank() < 1 || play.air.age() < quick || !clear || craft.busy() || !self.steady() || self.swings()) {
+            return false;
+        }
+        boolean goes = first && dice.nextInt(100) < 20 + 14 * who.rank() ? spry.hops(foe.x(), foe.z())
+                : craft.near() && d > 5 && d < 16 && spry.begins(Spry.Wants.NEAR, foe.x(), foe.y(), foe.z());
+        if (goes || d > 5) {
+            quick = play.air.age() + (goes ? 3.4 - 0.5 * who.rank() : 0.5);
+        }
+        return goes;
+    }
+
+    @Override
+    public boolean slips(Visitor from) {
+        if (play.air.age() > slipped + 0.5) {
+            slipped = play.air.age();
+            slips = self.lame() >= 0.7 && self.able() && dice.nextInt(10) < 5 + who.rank();
+        }
+        return slips;
     }
 
     private double off(Visitor v) {
@@ -555,6 +627,7 @@ final class Other implements Stranger.Mind {
     private void attacks(Visitor v) {
         foe = v;
         apart = 0;
+        spry.stops();
         lands();
         self.fights(v, arms());
     }
@@ -589,6 +662,7 @@ final class Other implements Stranger.Mind {
     public void struck(Visitor by, boolean dead) {
         lands();
         if (dead) {
+            spry.stops();
             if (!past.dead) {
                 died();
                 pulls();
@@ -619,7 +693,8 @@ final class Other implements Stranger.Mind {
             return;
         }
         if (self.beaten()) {
-            if (!by.beast() && off(by) < 3 && dice.nextInt(3) > 0) {
+            if (!by.beast() && off(by) < 3 && !slips(by) && dice.nextInt(3) > 0) {
+                spry.stops();
                 self.yields(by);
             } else {
                 runsFrom(by);
@@ -678,6 +753,10 @@ final class Other implements Stranger.Mind {
         looked += dt;
         dry -= dt;
         double d = away();
+        if (spry.on() && does != Does.LEAVES && does != Does.PURSUES) {
+            spry.tick(dt);
+            return;
+        }
         if (does == Does.PURSUES) {
             pursues(dt);
             return;
@@ -737,8 +816,19 @@ final class Other implements Stranger.Mind {
             }
             return;
         }
+        if (spry.on()) {
+            spry.aims(Spry.Wants.NEAR, foe.x(), foe.y(), foe.z());
+            spry.tick(dt);
+            return;
+        }
         boolean clear = clear(foe);
         craft.fights(foe, clear && !(foe == play.town && play.hidden()), dt);
+        if (clear && spry.gifted() && off(foe) > 6 && off(foe) < 30 && play.air.age() > quick && !legs.committed() && !craft.busy()) {
+            quick = play.air.age() + 1.2;
+            if (darting(Spry.Wants.NEAR, foe)) {
+                return;
+            }
+        }
         if (off(foe) < 5.5 && Math.abs(foe.y() - self.person().y()) < 1.4 && clear && !legs.committed() && (legs.body.onGround || !walks)) {
             attacks(foe);
             return;
@@ -1255,7 +1345,20 @@ final class Other implements Stranger.Mind {
             }
             return;
         }
-        if (looked > 3 && !legs.looking() && !legs.committed()) {
+        if (spry.on()) {
+            spry.aims(Spry.Wants.AWAY, from.x(), from.y(), from.z());
+            spry.tick(dt);
+            return;
+        }
+        // Whoever has somebody at their heels doesn't stand and think. Who can go over an edge goes for one, once they are out of reach.
+        boolean ways = legs.flies() && !spry.gifted();
+        if (feared != null && d < (ways ? 4.5 : 18) && play.air.age() > quick - 1 && !legs.committed() && !(ways && legs.how() == Legs.How.GOING)) {
+            if (darting(Spry.Wants.AWAY, from)) {
+                return;
+            }
+            quick = play.air.age() + 1.6;
+        }
+        if ((looked > 3 || looked > 0.5 && legs.how() != Legs.How.GOING) && !legs.looking() && !legs.committed()) {
             Person p = self.person();
             double best = -1e9;
             boolean air = legs.flies();
@@ -1274,6 +1377,15 @@ final class Other implements Stranger.Mind {
             }
         }
         walk(toX, toY, toZ, 3, true, dt);
+    }
+
+    /** Off they go, with no way looked for. */
+    private boolean darting(Spry.Wants wants, Visitor v) {
+        if (!self.steady()) {
+            return false;
+        }
+        lands();
+        return spry.begins(wants, v.x(), v.y(), v.z());
     }
 
     private void begins() {

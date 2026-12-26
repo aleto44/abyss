@@ -257,6 +257,21 @@ final class Craft {
         return best != null ? best : self.grown(Kind.MANTIS_ARMS) > 0.3f ? Kind.MANTIS_ARMS : null;
     }
 
+    /** Themselves, for what comes out of their hands. */
+    User self() {
+        return me;
+    }
+
+    /** Whether they are in the middle of something that wants both feet where they are. */
+    boolean busy() {
+        return gives != null || held > 0 || slam != null || ramming > 0;
+    }
+
+    /** Whether what they fight with has to be brought up to somebody. */
+    boolean near() {
+        return keeps() == 0;
+    }
+
     /** Whether nobody can make them out: mist stands round them. */
     boolean hidden() {
         return t - mist < MISTS;

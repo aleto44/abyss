@@ -101,6 +101,9 @@ public final class Town implements Visitor {
     private float unhurt = 99;
     /** How far they are from being knocked out: at {@link Numbers#HEALTH}. */
     private float beaten;
+    /** For how long they lie there, and whether it was somebody from below: then they wake where they fell, with what that one has left them. */
+    private float lies = DOWN;
+    private boolean below;
     /** When the guard who has them asked. */
     private double asked;
 
@@ -824,6 +827,13 @@ public final class Town implements Visitor {
                 for (int k = 0; k < p.hooks().size(); k++) {
                     s.spot(new Spread.Spot(Spread.Beside.HOOK, k, false, u + k % 2 * 1.4, v + 3.8 + k / 2 * 4, 1.2, 3.8), p.hooks().get(k));
                 }
+                double down = v;
+                for (Kind.Part at : Kind.Part.values()) {
+                    if (p.worn(at) != null) {
+                        s.spot(new Spread.Spot(at == Kind.Part.HEAD ? Spread.Beside.HEAD : Spread.Beside.BODY, 0, false, u - 3.4, down, 2.6, 2.8), p.worn(at));
+                        down += 3.6;
+                    }
+                }
             }
             case SHOP -> ((Shop) s.whose).lay(s);
             default -> {
@@ -835,6 +845,9 @@ public final class Town implements Visitor {
     private double beside(Spread s, Bag theirs, String title) {
         double v = -Math.max(theirs.high, play.own.bag.high) / 2.0;
         s.grid(theirs, false, title, -Spread.BESIDE - theirs.wide, v);
+        if (theirs.purse() != null) {
+            s.spot(new Spread.Spot(Spread.Beside.PURSE, 0, false, -Spread.BESIDE - theirs.wide, v + theirs.rows() + 0.35, 2.4, 0.9), theirs.purse());
+        }
         play.mine(Spread.BESIDE, v);
         play.gear(Spread.BESIDE + play.own.bag.wide + 0.8, v);
         return v;
@@ -856,7 +869,13 @@ public final class Town implements Visitor {
         if (out == null && held != null && held.equals(i) && folk.takeHeld(p) != null) {
             out = i;
         }
-        return out == null ? null : out.of(p.role());
+        for (Kind.Part at : Kind.Part.values()) {
+            if (out == null && i.equals(p.worn(at))) {
+                out = p.strips(at);
+            }
+        }
+        // What a dead delver had is nobody's, down there; what somebody was made to hand over is still theirs.
+        return out == null ? null : p.dead() && p.delver() >= 0 && !p.islander() ? out.of("") : out.of(p.role());
     }
 
     /** Puts something back that was only lifted out of what they have open, at best where it was. False if it can't go back. */
@@ -878,7 +897,7 @@ public final class Town implements Visitor {
             if (i.stolen()) {
                 theft(i, f.x(), f.y0(), f.z(), null);
             }
-        } else if (s.whose instanceof Person p) {
+        } else if (s.whose instanceof Person p && (p.islander() || !p.dead())) {
             theft(i, p.x(), p.y(), p.z(), null);
         }
     }
@@ -1229,7 +1248,9 @@ public final class Town implements Visitor {
         beaten += much;
         play.heard(com.example.abyss.sound.Sound.STRIKE, x(), y() + 1.2, z(), Math.min(1, 0.4f + much / 40), h.way().opens() ? 1.1f : 0.8f);
         if (beaten >= Numbers.HEALTH) {
-            down = DOWN;
+            below = h.by() != null && h.by().delver() >= 0 && !h.by().islander();
+            lies = below ? DOWN * 2 : DOWN;
+            down = lies;
             leave();
             play.close();
             if (play.own.hand != null) {
@@ -1240,6 +1261,11 @@ public final class Town implements Visitor {
         return met != null && met.bounces();
     }
 
+    /** As if nobody had touched them. For clips. */
+    void unbeaten() {
+        beaten = 0;
+    }
+
     /** How badly beaten they are, against what they can take. For checks. */
     float beaten() {
         return beaten;
@@ -1247,11 +1273,16 @@ public final class Town implements Visitor {
 
     /** How dark it is before their eyes, from 0 to 1. */
     float dark() {
-        return down <= 0 ? 0 : Math.min(1, (DOWN - down) * 1.6f);
+        return down <= 0 ? 0 : Math.min(1, (lies - down) * 1.6f);
     }
 
     private void wake() {
         down = 0;
+        if (below) {
+            beaten = Numbers.HEALTH * 0.5f;
+            play.say("You come to where you fell.");
+            return;
+        }
         beaten = 0;
         strip();
         folk.settled(this);

@@ -316,6 +316,12 @@ public final class Bag {
         return true;
     }
 
+    /** Nobody is left whose it is: from now on it belongs to whoever takes it. */
+    public void frees() {
+        places.replaceAll(p -> p.item.stolen() ? new Place(p.item.of(""), p.x, p.y, p.turned) : p);
+        money = money == null ? null : money.of("");
+    }
+
     /** Takes out everything. */
     public List<Item> empty() {
         List<Item> all = items();

@@ -56,6 +56,8 @@ public final class Others {
         boolean told;
         /** How often somebody has asked about those lamps. */
         int lamps;
+        /** What was taken off them of what they wore: their head's, 1, and their body's, 2. */
+        int bare;
         /** What hangs on their hooks, once they were met; null before. */
         List<Item> hooks;
         /** How strong somebody looked whom they let go by because of it; 0 if they never did. */
@@ -230,6 +232,43 @@ public final class Others {
         near.get(nr).struck(play.town, false);
     }
 
+    /** One comes who has that grown into them, or who has nothing but their legs for null, with so much left of what they can take. False if there is nobody like that. */
+    public boolean grown(com.example.abyss.item.Kind k, int rank, double x, double y, double z) {
+        for (int dice = 0; dice < 600; dice++) {
+            if (!asks(Who.Temper.ROBBER, rank, dice, x, y, z, false)) {
+                return false;
+            }
+            Other o = near.get(0);
+            if (k == null ? !o.spry.gifted() && !o.legs.flies() : o.self.grown(k) > 0.3f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** One of them has little left, and knows it. */
+    public void weary(int nr, float left) {
+        near.get(nr).self.hurt(left);
+    }
+
+    /** Nothing they have done to the player so far counts. */
+    public void spares() {
+        play.town.unbeaten();
+    }
+
+    /** One of them is dead. */
+    public void falls(int nr) {
+        Other o = near.get(nr);
+        for (int i = 0; i < 20 && !o.self.person().dead(); i++) {
+            play.town.folk.strike(play.town, o.self.person(), 90, 1, 0);
+        }
+    }
+
+    /** The player goes through what one of them had. */
+    public void searched(int nr) {
+        play.lay(play.open(Spread.Of.PERSON, "", near.get(nr).self.person()));
+    }
+
     /** From this number on they are none of the seed's. */
     private static final int ASKED = 900;
 
@@ -282,7 +321,7 @@ public final class Others {
 
     public void write(DataOutput out) throws IOException {
         near.forEach(Other::leaves);
-        out.writeByte(4);
+        out.writeByte(5);
         out.writeFloat(liked);
         var kept = pasts.entrySet().stream().filter(e -> !asked(e.getKey())).toList();
         out.writeInt(kept.size());
@@ -293,6 +332,7 @@ public final class Others {
             out.writeByte((p.helped ? 1 : 0) | (p.trusts ? 2 : 0) | (p.dealt ? 4 : 0) | (p.unasked ? 8 : 0) | (p.told ? 16 : 0) | (p.hooks != null ? 32 : 0));
             out.writeByte(p.lamps);
             out.writeFloat(p.shied);
+            out.writeByte(p.bare);
             if (p.hooks != null) {
                 out.writeInt(p.hooks.size());
                 for (Item i : p.hooks) {
@@ -331,6 +371,7 @@ public final class Others {
                 p.told = (g & 16) != 0;
                 p.lamps = in.readByte();
                 p.shied = version > 3 ? in.readFloat() : 0;
+                p.bare = version > 4 ? in.readByte() : 0;
                 if (version == 2) {
                     in.readDouble(); // when they died: they used to be gone after a while
                 }

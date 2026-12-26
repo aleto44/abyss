@@ -71,7 +71,12 @@ class TemperTest extends Floor {
     void whoIsWaryWarmsToEmptyHandsAndPatience() {
         Other o = with(Temper.WARY, 2, 13);
         assertFalse(o.lamp());
-        assertTrue(does(o, "MEASURES", 20), o::state);
+        assertTrue(until(20, () -> {
+            if (o.away() > 15) { // they have strolled out of earshot, as anybody may
+                player.teleport(o.self.person().x() - 13, Y, o.self.person().z());
+            }
+            return o.state().contains(": MEASURES");
+        }), o::state);
         assertTrue(does(o, "WAITS", 12), o::state);
         assertTrue(o.past.trusts);
         assertTrue(o.lamp());
@@ -201,6 +206,23 @@ class TemperTest extends Floor {
             }
             return next.state().contains(": LEAVES");
         }), next::state);
+    }
+
+    @Test
+    void whoeverIsKnockedOutBelowWakesWhereTheyFell() {
+        Other o = with(Temper.ROBBER, 2, 3, Kind.LAMP, Kind.SPEAR);
+        play.own.bag.put(new Item(Kind.DRESSING));
+        o.struck(town, false);
+        double x = player.x;
+        double z = player.z;
+        for (int i = 0; i < 40 && !town.knockedOut(); i++) {
+            town.hurt(new com.example.abyss.life.Hit(Kind.SPEAR, com.example.abyss.life.Cut.Way.BLUNT, false, 60, com.example.abyss.item.Injuries.Part.BODY, x + 1, z, o.self.person()));
+        }
+        assertTrue(town.knockedOut());
+        assertTrue(until(12, () -> !play.down()), o::state);
+        assertTrue(Math.hypot(player.x - x, player.z - z) < 6, "they woke somewhere else: " + player.x + " " + player.z);
+        assertEquals(0, play.own.bag.count(Kind.DRESSING), "nobody took the bag: " + o.state());
+        assertTrue(until(6, () -> o.state().contains(": LEAVES") || !play.others.near.contains(o)), o::state);
     }
 
     // ------------------------------------------------------------------ whoever has seen somebody first

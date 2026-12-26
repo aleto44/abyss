@@ -213,8 +213,8 @@ final class Scout {
         for (int k = 0; k < 26; k++) {
             double a = Math.random() * 2 * Math.PI;
             double r = 1 + Math.random() * (d > 32 ? 22 : 13);
-            double x = p.x() + Math.cos(a) * r;
-            double z = p.z() + Math.sin(a) * r;
+            double x = Math.floor(p.x() + Math.cos(a) * r) + 0.5; // their feet stop in the middle of a block
+            double z = Math.floor(p.z() + Math.sin(a) * r) + 0.5;
             double far = Math.hypot(x - play.player.x, z - play.player.z);
             double cost = r + Math.abs(far - LIKES) * 1.2;
             if (cost >= best || far < NEAR + 1.5 || far > 30) {

@@ -2,7 +2,8 @@
 
 What a player loses when they die, how they come back, and how players look after each other. Design intent from the
 2026-12-21 workshop and Alex's decisions of 2026-12-22, subject to change; what stands in the game is under [Built](#built). Whoever the guards
-bring down isn't dead: they wake at the edge of town with everything but what was in their hands, less what they owed.
+bring down isn't dead: they wake at the edge of town with everything but what was in their hands, less what they owed. Whoever
+another delver knocks out below wakes where they fell ([`delvers.md`](delvers.md)).
 
 ## The blood relic
 
