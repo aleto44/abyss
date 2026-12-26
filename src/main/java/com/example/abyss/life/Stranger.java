@@ -395,6 +395,7 @@ public final class Stranger {
             case FLOAT, STREAM -> Stance.Way.FLY;
             case FOOT -> b.submerged > 0.45f ? Stance.Way.SWIM : b.onGround || Math.abs(b.vy) < 3 ? Stance.Way.FOOT : Stance.Way.AIR;
         };
+        s.stance.nose = b.nose();
         s.stance.depth = (float) (b.submerged * Player.HEIGHT);
         if (b.landed > Folk.SPLATS && !p.dead()) {
             folk.splats(p, b.landed);

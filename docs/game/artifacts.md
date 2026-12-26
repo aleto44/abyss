@@ -219,7 +219,7 @@ Powers can still be tuned.
 |---|---|---|
 | Ember Heart | Nothing to press: you withstand heat, more as it grows, until you can stand in the Drain's steam and walk the Boiler's rock. It keeps you warm in the cold too ([`injuries.md`](injuries.md#cold)) | Rarity |
 | Floater Sacs | Nothing to press: you fall slower, and grown in you hang in an updraft | Rarity |
-| Glider Membrane | Hold the key in the air to glide; the out-breath carries you further | Rarity |
+| Glider Membrane | Hold the key in the air to glide, where you look. Nose down picks up speed, nose up turns it into height until it is spent, and straight up stops you like a parachute. Whatever speed you have when it opens, from a fall or the in-breath, goes into the glide. It brakes as you land, so only a steep dive into the ground hurts | Rarity |
 | Limpet Grip | Hold the key at a wall to cling to it, polished stone included | Rarity |
 | Heartwood | Hold the key to grip wood and roots, and hang under them; you heal slowly in the shaft's light | Rarity |
 | Brine Gills | Nothing to press: you breathe under water, and grown in you can dive into the brine | Rarity |

@@ -24,6 +24,8 @@ public final class Figure {
     public record Mesh(int[] vertices, float originX, float originY, float originZ, float cube) {
     }
 
+    /** What may bend has no faces wider than so many cubes. */
+    private static final int FOLDS = 3;
     private final float[][] pivots;
     private final int[] colours;
     private final Mesh[] meshes = new Mesh[LODS];
@@ -62,6 +64,11 @@ public final class Figure {
 
     public int joints() {
         return pivots.length;
+    }
+
+    /** Whether it is somebody, whose clothes hang on a joint of their own. */
+    boolean hangs() {
+        return pivots.length >= Look.JOINTS;
     }
 
     public float[] pivot(int joint) {
@@ -169,7 +176,7 @@ public final class Figure {
     private static Piece piece(Sculpt s, int joint, float c) {
         List<Integer> colours = new ArrayList<>();
         Grid g = grid(s, joint, c, colours);
-        return g == null ? null : new Piece(g, ModelMesher.mesh(g), colours);
+        return g == null ? null : new Piece(g, joint == Look.SKIRT && s.joints() >= Look.JOINTS ? ModelMesher.mesh(g, FOLDS) : ModelMesher.mesh(g), colours);
     }
 
     private static Grid grid(Sculpt s, int joint, float c, List<Integer> colours) {

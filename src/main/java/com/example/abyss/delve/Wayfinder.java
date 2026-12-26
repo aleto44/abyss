@@ -541,8 +541,8 @@ final class Wayfinder {
         for (int k = 0; k < 14; k++) {
             double a = at + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 0.42;
             line(n, x, y, z, a, flattest());
-            line(n, x, y, z, a, flattest() * 1.3);
-            line(n, x, y, z, a, flattest() * 1.9);
+            line(n, x, y, z, a, 0.8);
+            line(n, x, y, z, a, 1.6);
         }
         // And straight to where they want to be.
         double far = Math.hypot(gx - n.x, gz - n.z);
@@ -554,7 +554,7 @@ final class Wayfinder {
 
     /** How little one goes down on a membrane for every block on, and a little to spare. */
     private double flattest() {
-        return Glide.flattest(m.membrane(), m.sacs() > 0) + 0.08;
+        return com.example.abyss.entity.Wings.flattest(m.membrane()) * 1.3 + 0.05;
     }
 
     private void line(Node n, double x, double y, double z, double a, double slope) {

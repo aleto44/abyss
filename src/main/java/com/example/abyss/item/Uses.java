@@ -133,7 +133,7 @@ public final class Uses {
             case STORM_VEIN -> List.of(self("moving fast through the air fills it, touching something empties it"));
             case BRINE_GILLS -> List.of(self("under water"));
             case FLOATER_SACS -> List.of(self("in a fall"));
-            case GLIDER_MEMBRANE -> List.of(jump("in the air", "hold it, and glide"));
+            case GLIDER_MEMBRANE -> List.of(jump("in the air", "hold it, and glide: look down for speed, up to spend it"));
             case LIMPET_GRIP -> List.of(jump("at a wall", "hold it, and cling"));
             case HEARTWOOD -> List.of(jump("at wood", "hold it, and grip"), new Use(Button.LEFT, "with an empty hand", "a fist like a staff"));
             case SPRING_SHINS -> List.of(jump("standing", "hold it and let go"));

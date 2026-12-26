@@ -146,7 +146,16 @@ public final class Stage {
             b.members = java.util.Arrays.copyOf(b.members, b.members.length * 2);
             b.at = java.util.Arrays.copyOf(b.at, b.at.length * 2);
         }
-        b.members[i] = jointCount;
+        // Cloth that is bent has its nodes before the first joint, and says so by a half: see render/Movers.
+        float[] nodes = figure.hangs() && at[Look.SKIRT] instanceof Cloth c && c.bent() ? c.nodes() : null;
+        if (nodes != null) {
+            if (joints.length < jointCount * JOINT_FLOATS + nodes.length) {
+                joints = java.util.Arrays.copyOf(joints, Math.max(joints.length * 2, jointCount * JOINT_FLOATS + nodes.length));
+            }
+            System.arraycopy(nodes, 0, joints, jointCount * JOINT_FLOATS, nodes.length);
+            jointCount += Cloth.NODES;
+        }
+        b.members[i] = jointCount + (nodes != null ? 0.5f : 0);
         b.members[i + 1] = rows.computeIfAbsent(colours, c -> {
             palettes.add(c);
             return palettes.size() - 1;

@@ -6,6 +6,7 @@ import com.example.abyss.life.Effort.Does;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the ground, whether they get up for it who should stay low, and whether anything jumps.
  */
 @Execution(ExecutionMode.SAME_THREAD) // whoever is drawn is worked out in one place, one after another
+@ResourceLock("life/Puppet") // whoever is drawn is worked out in one place
 class PosturesTest {
 
     private static final float DT = 1 / 120f;
@@ -151,7 +153,8 @@ class PosturesTest {
     private void measures(Stage stage) {
         body = thing = 9;
         top = -9;
-        float[] j = stage.joints();
+        float[] joints = stage.joints();
+        float[] hung = new float[Stage.JOINT_FLOATS];
         for (Stage.Batch b : stage.batches()) {
             Figure.Mesh m = b.figure.mesh(b.lod);
             int[] v = m.vertices();
@@ -161,8 +164,16 @@ class PosturesTest {
                 for (int i = 0; i + 1 < v.length; i += 2) {
                     int o = (first + (v[i + 1] >>> 16)) * Stage.JOINT_FLOATS;
                     int p = v[i];
-                    float y = j[o + 4] * (m.originX() + (p & 255) * m.cube()) + j[o + 5] * (m.originY() + (p >> 8 & 255) * m.cube())
-                            + j[o + 6] * (m.originZ() + (p >> 16 & 255) * m.cube()) + j[o + 7];
+                    float ax = m.originX() + (p & 255) * m.cube();
+                    float ay = m.originY() + (p >> 8 & 255) * m.cube();
+                    float az = m.originZ() + (p >> 16 & 255) * m.cube();
+                    float[] j = joints;
+                    if (b.members[k * 4] != first && v[i + 1] >>> 16 == Look.SKIRT) {
+                        Cloth.weigh(joints, (first - Cloth.NODES) * Stage.JOINT_FLOATS, ax, ay, az, hung);
+                        j = hung;
+                        o = 0;
+                    }
+                    float y = j[o + 4] * ax + j[o + 5] * ay + j[o + 6] * az + j[o + 7];
                     if (them) {
                         body = Math.min(body, y);
                         if (v[i + 1] >>> 16 == Look.NECK) {

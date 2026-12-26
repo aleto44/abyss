@@ -166,7 +166,7 @@ com.example.abyss
 ├── mob/                     what lives below the town, down to the Boiler: Pit runs it (creatures.md)
 ├── sound/                   Sound (the list of all of them), Soundscape (what the game talks to), Mixer (which are heard and how loud),
 │                            SpeakerOut (OpenAL), Ambience, PlayerSounds, TownSounds, CrashSounds; see sound.md
-├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Swimming (water's
+├── entity/                  Body (AABB physics, gravity), Player, Gifts (what artifacts let a body do), Wings (how a glide flies), Swimming (water's
 │                            surface over a body), Riding (standing on moving ground), PlayerInput, DoubleTap, BlockRaycast
 ├── console/                 Console (in-game chat line and log), Commands (registry, suggestions)
 └── debug/                   DebugOverlay (F3), EngineBenchmark (./gradlew bench)
@@ -480,7 +480,7 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   blocks of it (`Cast.hands`), and `Cast.settle` turns that into how much lies there through the hour, so a crate goes from the pile as it appears in their arms.
   A person's round is stretched to fit the hour a whole number of times; one longer than an hour is walked by several people, an hour apart. Someone
   who changes what they hold for another reason must do it further off than that.
-- **Sitting** (`Cast.seated`, `Actor`): the seat's height is read from the blocks, and thighs, shins and skirts bend over its edge. On a jetty people sit on its rim (`Cast.edge`).
+- **Sitting** (`Cast.seated`, `Actor`): the seat's height is read from the blocks, and thighs and shins bend over its edge; what they wear lies on it as cloth (below). A pack is off while they sit. On a jetty people sit on its rim (`Cast.edge`).
 - **Doors** (`Doors`): every doorway of the town has one, a `Mover` on a hinge, so it is drawn and solid like a cart. `Buildings.doorway` notes where (`TownMap.doors`). One that is `locked` (behind the leader) opens only for his servants or with a `Kind.KEY`, and is a wall to anybody else's way while it is shut (`Doors.bars`); a blast takes any door near it off its hinges. Those of a
   trade stand open from 7 to 19, the rest are shut. Whoever walks up opens one and it falls to behind them; what a player sets with E stays until somebody goes through. A shut door stops
   bodies, sight and arrows. How they stand isn't saved, and one whose post is broken is gone.
@@ -517,6 +517,12 @@ each that reach for their hand or foot, then the feet, which turn about the ankl
 - **`Moves`** is everything off the ground: in the air, flying, gliding, swimming, on a rope, on a wall, along a branch. On a rope and a wall the hand that holds
   stays where it is while the body goes by.
 - **Whoever goes by the clock** has nothing but those two. `Timeline.Moment` carries the speed, the stride's length and their style besides the step, so how they walk stays a function of time.
+- **What hangs from the hips** (coats, robes, aprons, the armor over them: joint `SKIRT`) is `Cloth`. Standing it is a stiff piece like any other. Once a thigh lifts it, a shin comes through it, they bow, or the ground or a seat is in its way, it is a net of 14 × 7 nodes hung from the belt row by row: each falls as far as the cloth is long and goes on along the leg, the ground or the seat that stops it; in front, a raised thigh can only be left over the top. In a roll it goes round the drawn-up legs. `Look.hem` and `Look.girth` say how far down and how wide it is: a new garment needs both.
+  - It is worked out anew each frame. Whoever has a `Cloth.Was` (`Stance`, `Person`) has it come after them, no faster than 4.5 blocks a second, so folds slide over a knee instead of jumping. For the town's people from 10 blocks off on it is worked out 20 times a second, and from 20 on a shin that only comes through a hem is let be.
+  - The mesh stays as it was made, with no face over a line between three cubes and the next three (`ModelMesher.mesh(model, most)`). `Stage` puts the node matrices before the figure's joints and marks its first joint with a half; `Movers.GLSL` blends the four nodes about each corner. `Cloth.weigh` is the same on the CPU: change both together.
+  - Anything that asks how something lies on somebody at a place (marks, arrows, growths, blows) goes through `Cloth.near`, not the joint itself.
+  - Joints 12–16 were the coat in pieces for sitting. They are empty, and stay, because marks are saved by joint number.
+- **A fall that hurts and doesn't kill** goes through `Crash`: four ways down and up again, by `Numbers.FALLS`, each a row of poses made for the left leg and turned round for the right. `Condition.fell` starts it, and it has the last word on the pose in `Actor`. It gives a share of the pace (`Gifts.pace`), and how far the eyes dip and nod in first person. Only the player has one.
 - **Whoever moves by themselves** (the player, people off their day) has a `Motion`, kept in their `Stance`. It remembers what a function of the present can't know:
   how fast they just went, for leaning into a start, a stop and a turn; a spring for a landing in the knees; where their feet stand, which they step after once the body has turned or drifted off
   them; and how far they are tipped over. It is only for the eye, and nothing in the world may read it.
@@ -886,6 +892,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   because a shader that discards loses the early depth test. The shadow stays whole.
 - What the player looks like in third person, and their arms in first, is a figure like any other in `life/`, posed by what they are
   doing (`Puppet`; [above](#things-and-hands-item-play)).
+- **Gliding is flight** (`entity/Wings`): weight, a lift that only turns the way one goes, and drag, from the velocity one opens the membrane with. The look is where the nose points. It leans back no further than carries, but looked up steeply it stands across the air and brakes. Air going down counts for a third,
+  so that the in-breath's speed is kept. The other delvers fly by the same rules (`delve/Feet.glides`), folding and opening to keep to their line.
+  A spread wing flares by itself on coming down or against rock: up to 14 blocks a second come off the blow (`Player.flared`), half as much from a young one, and it fades within 0.7 s of folding it.
+  The path never goes past straight down or up, or the heading would turn about every tick.
 - What artifacts let a body do besides (glide, cling, climb a rope, stream through a wall) is set in `Gifts` before each tick by whoever keeps the
   player's things; `Player` only moves by it.
 - Walking into a one-block step lifts the body onto it (the move is retried one block higher,

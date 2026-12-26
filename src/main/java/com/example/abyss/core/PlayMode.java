@@ -221,6 +221,18 @@ final class PlayMode {
     /** What is drawn after the scene: the edge of a dark round the player and what a map shows, the slots of what is open, right before the camera, and what is being built. */
     void through(ShapeRenderer shapes, Camera camera) {
         over(camera);
+        float dark = view.behindWorldBook();
+        if (dark > 0) {
+            Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+            Gdx.gl.glDepthFunc(camera.depthFunc());
+            Gdx.gl.glDepthMask(dark >= 1); // then nothing that goes by depth gets at what it hides
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapes.setProjectionMatrix(camera.viewProjection);
+            view.behindWorldBook(shapes, camera);
+            Gdx.gl.glDepthMask(true);
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+        }
         if (!blocks && view.plates()) {
             Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
             Gdx.gl.glDepthFunc(camera.depthFunc());

@@ -52,6 +52,9 @@ Each part is fine, hurt or broken, and arms and legs can be gone.
 | Friends | Blasts, falling rubble and a badly aimed pick, all by accident or on purpose, exactly as from anyone else |
 | Heat, drowning | No one part. It builds up while you are in it and fades once you are out; too long in it kills |
 
+**A fall that doesn't kill throws you down**, further the further it was: a sore leg gives and a hand catches you (1 s); a broken one folds, and you are on that knee (2 s); without both you pitch onto your hands (3 s); and one that breaks more
+than legs lays you out flat before you push yourself up (4.5 s). In first person your eyes go down with it. You are slow until you are up, and never held: going on gets you up sooner, and a jump or a roll at once.
+
 A blast or falling rock hurts by the same rule whoever caused it, so a player's own does too.
 
 ## Cold
@@ -97,7 +100,7 @@ Since 2026-12-23, for one player. The numbers are first guesses, all in `item/Nu
   A right click on the stump in the bag bandages it, for what a splint costs. Rest grows it back by the same steps, gone, broken, hurt, fine, with its augments. Mending Thread does it at once; Mending Hands once they have grown in.
 - **Six parts, three states,** with the effects in the table above. The delver on the bag screen shows them, with words beside each; the health bar is gone. Outside it there is the limp, the arm held close,
   the cracked glass, breath that runs out, a view that sways, and moments of black. A broken arm still lets you hang on a rope and slide down it.
-- **Falls,** by how far you fell: nothing up to 5.6 blocks, a leg hurt from there, more from 9.6, broken from 15.6, legs and body from 24.6, and nobody lives through 36.6. Landing in water does nothing. Who comes down at 30 blocks a second or more is left flat on the ground.
+- **Falls,** by how far you fell: nothing up to 5.6 blocks, a leg hurt from there, more from 9.6, broken from 15.6, legs and body from 24.6, and nobody lives through 36.6. Landing in water does nothing. A spread Glider Membrane brakes at the last moment: coming down out of a glide, or against a ledge, hurts nobody up to about 40° nose down, and a dive into the ground still does. Who comes down at 30 blocks a second or more is left flat on the ground.
 - **Falling rock** hurts whoever it lands on, and a blast whoever is near it.
 - **The town's guards** have a count of their own, which isn't shown: small knocks fade in seconds, and every 24 of them hurt a part. Who has too many is knocked out, not killed.
 - **Heat** builds up near lava, in steam, in the brine, in the lower Drain, the Boiler and the Source, and fades in 25 seconds out of it. Red squares close in from the edges of the view. Ember Heart bears all of it but the lava itself

@@ -370,9 +370,10 @@ final class Motion {
                         s.hand != null || s.rightHeld ? 1 : -1, s.t);
             }
             case GLIDE -> {
-                float fast = Pose.ramp(total, 12, 26);
+                float fast = Pose.ramp(total, 17, 40);
                 Moves.glide(p, tip, fast, s.t);
-                wantsTip = (float) Math.atan2(Math.max(2, ahead), up + 2) - 0.08f;
+                // They lie along their wing: nose down in a dive, and all but upright to brake.
+                wantsTip = (Float.isNaN(s.nose) ? (float) Math.atan2(Math.max(2, ahead), up + 2) : (float) Math.PI / 2 - s.nose) - 0.08f;
                 wantsBank = Math.clamp((float) Math.atan(speed * turns / GRAVITY * 1.3f), -1, 1);
                 eager = 5;
             }

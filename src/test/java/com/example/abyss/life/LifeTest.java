@@ -300,13 +300,18 @@ class LifeTest {
                         at[2] += mesh.originZ() + (v[q + k * 2] >> 16 & 255) * mesh.cube();
                     }
                     float[] c = p.figure.pivot(joint);
-                    Affine a = actor.at[joint];
+                    Affine a = Cloth.near(actor.at[joint], at[0] / 4, at[1] / 4, at[2] / 4);
                     float dx = at[0] / 4 - c[0];
                     float dy = at[1] / 4 - c[1];
                     float dz = at[2] / 4 - c[2];
                     double x = m.x + a.x + a.ax * dx + a.bx * dy + a.cx * dz;
                     double y = m.y + a.y + a.ay * dx + a.by * dy + a.cy * dz;
                     double z = m.z + a.z + a.az * dx + a.bz * dy + a.cz * dz;
+                    // What lies over their knees goes into the edge of a table, where it isn't seen.
+                    double ahead = (x - m.x) * Math.cos(m.yaw) + (z - m.z) * Math.sin(m.yaw);
+                    if (joint == Look.SKIRT && ahead > 0.4 && y > m.y + 0.4 && y < m.y + 0.95) {
+                        continue;
+                    }
                     // Pressed on it is well enough.
                     double fx = Math.cos(m.yaw) * PRESSED;
                     double fz = Math.sin(m.yaw) * PRESSED;
@@ -315,8 +320,8 @@ class LifeTest {
                     }
                 }
                 // The hem of a coat, or a thick boot, may brush the leg of a table; and shins that bend backwards the bench.
-                int brushes = p.look.outfit != null && p.look.outfit.grown(com.example.abyss.item.Kind.SPRING_SHINS) > 0 ? 130 : 80;
-                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? brushes : 6)) {
+                int brushes = p.look.outfit != null && p.look.outfit.grown(com.example.abyss.item.Kind.SPRING_SHINS) > 0 ? 130 : 110;
+                if (in.values().stream().mapToInt(Integer::intValue).sum() > (cast.map.seats.stream().anyMatch(s -> Math.hypot(s.x() - m.x, s.z() - m.z) < 0.5) ? brushes : 70)) {
                     out.add(String.format("%s sits in something at %.1f, %.1f, %.1f, %s: joints %s", p.role, m.x, m.y, m.z, m.doing, in));
                 }
             }

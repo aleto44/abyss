@@ -61,7 +61,7 @@ public enum Kind {
 
     EMBER_HEART(AUGMENT, 2, 2, UNIQUE, "Ember Heart", "A heart that bears heat, more as it grows. Grown in, you can stand by the lava."),
     FLOATER_SACS(AUGMENT, 2, 2, RARE, "Floater Sacs", "You fall slower. Grown in, you can hang in an updraft."),
-    GLIDER_MEMBRANE(AUGMENT, 3, 2, RARE, "Glider Membrane", "Hold jump in the air to glide. The out-breath carries you further."),
+    GLIDER_MEMBRANE(AUGMENT, 3, 2, RARE, "Glider Membrane", "Hold jump in the air to glide. Look down to gain speed, up to spend it."),
     LIMPET_GRIP(AUGMENT, 2, 2, COMMON, "Limpet Grip", "Hold jump against a wall to cling to it, polished stone included, and to climb."),
     HEARTWOOD(AUGMENT, 2, 2, RARE, "Heartwood", "Grip wood and roots, and hang under them. You heal slowly by yourself, and your fist hits like a staff."),
     BRINE_GILLS(AUGMENT, 2, 2, RARE, "Brine Gills", "You breathe under water. Grown in, you can dive into the brine."),

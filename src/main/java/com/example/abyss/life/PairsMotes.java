@@ -182,7 +182,7 @@ final class PairsMotes {
 
     /** Goes to a place on the body, given as it was sculpted, on one of its joints; false if that is gone. */
     private static boolean spot(int joint, float x, float y, float z) {
-        SPOT.set(at[joint]).move(x - pivot(joint, 0), y - pivot(joint, 1), z - pivot(joint, 2));
+        SPOT.set(Cloth.near(at[joint], x, y, z)).move(x - pivot(joint, 0), y - pivot(joint, 1), z - pivot(joint, 2));
         return SPOT.bx * SPOT.bx + SPOT.by * SPOT.by + SPOT.bz * SPOT.bz > 1e-9f;
     }
 

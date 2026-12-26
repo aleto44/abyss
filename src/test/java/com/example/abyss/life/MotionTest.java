@@ -221,6 +221,72 @@ class MotionTest {
         assertTrue(j[Look.NECK * 3 + 1] < 0.6 && j[Look.FOOT_L * 3 + 1] < 0.6 && j[Look.ELBOW_L * 3 + 1] < 0.7, "head at " + j[Look.NECK * 3 + 1]);
     }
 
+    /** However far they fell, what is on their back stays there while they are down and get up. */
+    @Test
+    void whoeverIsThrownDownByAFallKeepsTheirPack() {
+        for (float far : new float[]{7, 12, 20, 30}) {
+            Mover m = new Mover();
+            falls(m, 0.6);
+            m.way = Way.FOOT;
+            m.s.crash = new Crash();
+            m.s.crash.begins(far, true);
+            for (int i = 0; m.s.crash.on(); i++) {
+                m.step(1 / 60f);
+                m.s.way = Way.FOOT;
+                joints(m);
+                Affine pack = actor.at[Look.PACK];
+                assertTrue(Math.abs(pack.by) + Math.abs(pack.bx) + Math.abs(pack.bz) > 1e-3, "no pack after a fall of " + far + ", tick " + i);
+                m.s.crash.tick(1 / 60f, false, false);
+            }
+        }
+    }
+
+    /** What hangs from their hips is there in whatever they do, no longer than it is, not in the ground, and goes from one way of lying to the next. */
+    @Test
+    void aCoatHangsHoweverTheyKneelSquatAndSit() {
+        Stance s = new Stance();
+        s.dt = 1 / 60f;
+        Look look = Looks.warden();
+        actor.free(look, 0, 0, 0, s);
+        Cloth c = (Cloth) actor.at[Look.SKIRT];
+        assertTrue(!c.bent(), "it is bent on somebody who stands");
+        float[] was = null;
+        for (int way = 0; way < 2; way++) {
+            for (int i = 0; i <= 120; i++) {
+                float by = Math.min(i, 120 - i) / 60f;
+                s.low = way == 0 ? by : 0;
+                s.seat = way == 1 ? by : 0;
+                actor.free(look, 0, 0, 0, s);
+                String when = (way == 0 ? "low " : "on a seat ") + by;
+                assertTrue(Math.abs(c.bx) + Math.abs(c.by) + Math.abs(c.bz) > 1e-3, "no coat " + when);
+                float[] now = new float[Cloth.COLUMNS * 4 * 3];
+                for (int k = 0; k < now.length / 3; k++) {
+                    double turn = 2 * Math.PI * k / Cloth.COLUMNS;
+                    float x = 7 * (float) Math.sin(turn);
+                    float y = Cloth.TOP - 1 - k / Cloth.COLUMNS * 5.5f;
+                    float z = 5 * (float) Math.cos(turn);
+                    Affine a = Cloth.near(c, x, y, z);
+                    now[k * 3] = a.x + a.ax * x + a.bx * (y - 28) + a.cx * z;
+                    now[k * 3 + 1] = a.y + a.ay * x + a.by * (y - 28) + a.cy * z;
+                    now[k * 3 + 2] = a.z + a.az * x + a.bz * (y - 28) + a.cz * z;
+                    assertTrue(now[k * 3 + 1] > -0.02, "it is in the ground " + when + ": " + now[k * 3 + 1]);
+                    if (k >= Cloth.COLUMNS) {
+                        assertTrue(far(now, k, now, k - Cloth.COLUMNS) < 1.35 * 5.7 * Look.UNIT * look.tall, "it is stretched " + when + " at " + k + ": " + far(now, k, now, k - Cloth.COLUMNS));
+                    }
+                    if (was != null) {
+                        assertTrue(far(now, k, was, k) < 0.1, "it jumps " + when + " at " + k + ": " + far(now, k, was, k));
+                    }
+                }
+                was = now;
+                assertTrue(by < 1 || c.bent(), "it is stiff " + when);
+            }
+        }
+    }
+
+    private static double far(float[] a, int i, float[] b, int k) {
+        return Math.hypot(Math.hypot(a[i * 3] - b[k * 3], a[i * 3 + 1] - b[k * 3 + 1]), a[i * 3 + 2] - b[k * 3 + 2]);
+    }
+
     /** Where the sole is: under the ball of the foot, or under the heel, whichever is lower. */
     private double[] sole(Affine foot) {
         double[] ball = on(foot, SOLE, BALL);

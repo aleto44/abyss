@@ -37,6 +37,12 @@ public final class Touch {
             if (n < 1e-9f || faces[j].length == 0) {
                 continue;
             }
+            if (a instanceof Cloth c && c.bent()) {
+                Spot s = on(c, faces[j], j, f.pivot(j), x, y, z, dx, dy, dz, far);
+                best = s == null ? best : s;
+                far = s == null ? far : s.far;
+                continue;
+            }
             float[] p = f.pivot(j);
             float ox = x - a.x;
             float oy = y - a.y;
@@ -59,6 +65,33 @@ public final class Touch {
                     far = t;
                     best = new Spot(j, t, from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t, (int) all[i + 6]);
                 }
+            }
+        }
+        return best;
+    }
+
+    /** The same for cloth, every face of which lies its own way. */
+    private static Spot on(Cloth c, float[] all, int j, float[] p, float x, float y, float z, float dx, float dy, float dz, float far) {
+        Spot best = null;
+        float[] mid = new float[3];
+        for (int i = 0; i < all.length; i += SIDES) {
+            int k = (int) all[i];
+            mid[k] = all[i + 1];
+            mid[(k + 1) % 3] = (all[i + 2] + all[i + 3]) / 2;
+            mid[(k + 2) % 3] = (all[i + 4] + all[i + 5]) / 2;
+            Affine a = Cloth.near(c, mid[0], mid[1], mid[2]);
+            float n = a.bx * a.bx + a.by * a.by + a.bz * a.bz;
+            float ox = x - a.x;
+            float oy = y - a.y;
+            float oz = z - a.z;
+            float[] from = {(a.ax * ox + a.ay * oy + a.az * oz) / n + p[0], (a.bx * ox + a.by * oy + a.bz * oz) / n + p[1], (a.cx * ox + a.cy * oy + a.cz * oz) / n + p[2]};
+            float[] way = {(a.ax * dx + a.ay * dy + a.az * dz) / n, (a.bx * dx + a.by * dy + a.bz * dz) / n, (a.cx * dx + a.cy * dy + a.cz * dz) / n};
+            float t = Math.abs(way[k]) < 1e-6f ? -1 : (all[i + 1] - from[k]) / way[k];
+            float u = from[(k + 1) % 3] + way[(k + 1) % 3] * t;
+            float v = from[(k + 2) % 3] + way[(k + 2) % 3] * t;
+            if (t >= 0 && t <= far && u >= all[i + 2] && u <= all[i + 3] && v >= all[i + 4] && v <= all[i + 5]) {
+                far = t;
+                best = new Spot(j, t, from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t, (int) all[i + 6]);
             }
         }
         return best;

@@ -27,6 +27,9 @@ final class WorldBookView {
     /** What lies over everything that stands still, and how far that is from what doesn't, in units of the drawing. */
     private static final float GREY = 0.27f, COVERS = 0.55f;
     private static final int ROUND = 48;
+    /** How far off the dark is behind it, in blocks: past its covers as they swing open, so near as it is drawn. */
+    private static final float BEHIND = 0.5f;
+    private final com.badlogic.gdx.math.Matrix4 plane = new com.badlogic.gdx.math.Matrix4();
 
     private final WorldBook book;
     private final Player player;
@@ -57,6 +60,7 @@ final class WorldBookView {
     /**
      * Puts it on the stage, with the hands that hold it.
      *
+     * @param puppet whose hands hold it, or null for nobody's
      * @param dt how much time really went by: it can be opened and read while everything else stands still. 0 for a picture
      */
     void show(Stage stage, Sheets sheets, Puppet puppet, Camera camera, boolean third, float alpha, float dt, float open) {
@@ -98,12 +102,30 @@ final class WorldBookView {
         stage.light(0.8f);
         held.joints(halves);
         stage.add(figure, colours, 0, halves, open, held.at.x, held.at.y, held.at.z, 1);
-        stage.light(0.75f);
-        puppet.hold(stage, (float) Math.toRadians(camera.yawDegrees), (float) Math.toRadians(camera.pitchDegrees), hand(1), hand(-1), open);
+        if (puppet != null) {
+            stage.light(0.75f);
+            puppet.hold(stage, (float) Math.toRadians(camera.yawDegrees), (float) Math.toRadians(camera.pitchDegrees), hand(1), hand(-1), open);
+        }
         stage.light(0);
         stage.nearer(from, NEARER);
         sheets.light(LEAST, MOST, open);
         held.lay(sheets, held.page().leaf() != null ? book.settings : null, false);
+    }
+
+    /** Draws the dark right behind it, over all of the view. */
+    void behind(ShapeRenderer shapes, Camera from, float dark) {
+        Vector3 aside = new Vector3(from.direction).crs(from.up).nor();
+        Vector3 high = new Vector3(aside).crs(from.direction);
+        float tall = BEHIND * 1.1f * (float) Math.tan(Math.toRadians(from.fovYDegrees) / 2);
+        float wide = tall * Math.max(1, (float) from.viewportWidth / Math.max(1, from.viewportHeight));
+        shapes.setTransformMatrix(plane.idt());
+        plane.set(aside, high, new Vector3(from.direction).scl(-1), new Vector3(from.direction).scl(BEHIND));
+        shapes.setTransformMatrix(plane);
+        shapes.setColor(0, 0, 0, dark);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.rect(-wide, -tall, 2 * wide, 2 * tall);
+        shapes.end();
+        shapes.setTransformMatrix(plane.idt());
     }
 
     private void holds(float alpha) {

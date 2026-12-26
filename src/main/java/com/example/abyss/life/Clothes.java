@@ -190,6 +190,9 @@ final class Clothes {
         for (int j : UNDER) {
             q.on(j).cut(field(-20, 0, -20, 20, j == NECK ? 57 : 64, 14, (x, y, z) -> hides.at(x, y, z) && (y > 46.4f || shape.solid().at(x, y, z) > -0.6f)));
         }
+        if (k == Kind.ROBE || k == Kind.GREATCOAT || k == Kind.OTHERS_COAT) {
+            q.on(SKIRT).cut(box(-20, 0, -20, 20, 30.5f, 20)); // their own is shorter, and would come through where the two are folded
+        }
         if (k == Kind.ROBE) {
             for (int j : new int[]{HIP_L, HIP_R, KNEE_L, KNEE_R, CALF_L, CALF_R}) {
                 q.on(j).cut(box(-9, 3.4f, -14, 9, 30, 14)); // no knee comes through at a walk

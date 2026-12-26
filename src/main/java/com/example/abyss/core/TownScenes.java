@@ -37,7 +37,7 @@ final class TownScenes implements Scenes {
     /** What there is, and when, in seconds of the first day. */
     static List<View> views() {
         List<View> out = new ArrayList<>();
-        for (String name : List.of("talk", "shop", "table", "chest", "thief", "hunted", "broken", "mending", "workers", "mended", "feared", "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking",
+        for (String name : List.of("talk", "shop", "table", "chest", "thief", "hunted", "broken", "mending", "workers", "mended", "feared", "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "settings", "made", "taking",
                 "leader", "eating", "swallows", "store", "smuggler", "wares", "friend",
                 "house", "begin", "helmet-reached", "helmet-lifted", "helmet-cleaned", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch", "door", "door-opened", "door-within")) {
             out.add(new View("meet-" + name, 0, 200, 0, 0, 0, ViewCapture.Kind.MEET, 700));
@@ -92,7 +92,7 @@ final class TownScenes implements Scenes {
             case "smuggler", "wares" -> life.whereIs(Folk.SMUGGLER, 0, folk.time());
             case "friend" -> life.whereIs(Folk.CONTACT, 0, folk.time());
             case "table" -> middle(table());
-            case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> play.relic();
+            case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "settings", "made", "taking" -> play.relic();
             case "chest" -> middle(chest());
             case "door", "door-opened", "door-within" -> new double[]{door().where().x(), door().where().y(), door().where().z(), 0};
             case "house", "begin", "helmet-reached", "helmet-lifted", "helmet-cleaned", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch" -> folk.map().start();
@@ -145,6 +145,9 @@ final class TownScenes implements Scenes {
     @Override
     public View play(View v) {
         play.close();
+        if (play.worldBook.isOpen()) {
+            play.worldBook.key(com.badlogic.gdx.Input.Keys.ESCAPE);
+        }
         play.own.shed();
         play.own.hand = null;
         play.own.injuries.clear();
@@ -201,7 +204,7 @@ final class TownScenes implements Scenes {
                 pass(0.8);
                 return eyes(v, p.x(), p.y() + 1.2, p.z());
             }
-            case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> {
+            case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "settings", "made", "taking" -> {
                 return harmed(v);
             }
             case "door", "door-opened", "door-within" -> {
@@ -424,13 +427,16 @@ final class TownScenes implements Scenes {
                 dies();
                 pass(0.45);
             }
-            case "waking", "made" -> {
+            case "waking", "settings", "made" -> {
                 dies();
                 for (int y : new int[]{-300, -1100, -2300, -3100, -4700}) {
                     play.own.been(y);
                 }
                 play.lies(420, -4650, 1300);
                 pass(4.6);
+                if (what(v).equals("settings")) {
+                    play.worldBook.shows(true, 0, false); // in the dark, and held by nobody
+                }
                 if (what(v).equals("made")) {
                     play.wake();
                     pass(2.9);

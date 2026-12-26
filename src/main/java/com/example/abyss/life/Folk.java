@@ -1260,6 +1260,11 @@ public final class Folk {
         return Touch.of(p.figure, p.posed, Look.JOINTS, (float) (x - p.posedX), (float) (y - p.posedY), (float) (z - p.posedZ), dx, dy, dz, far);
     }
 
+    /** How what they are made of lies at a spot on them. */
+    private static Affine lies(Person p, Touch.Spot s) {
+        return Cloth.near(p.posed[s.joint()], s.x(), s.y(), s.z());
+    }
+
     /** If nobody has drawn them lately they are taken to stand upright. */
     private void stood(Person p) {
         if (p.posed != null && ticks - p.posedAt < 20) {
@@ -1269,9 +1274,6 @@ public final class Folk {
         for (int j = 0; j < at.length; j++) {
             float[] o = p.figure.pivot(j);
             at[j] = new Affine().stand(0, 0, 0, (float) p.yaw, Look.UNIT * p.look.tall).move(o[0], o[1], o[2]);
-            if (j >= Look.SEAT && j <= Look.SHIN_R) {
-                at[j].hide();
-            }
         }
         harmed(p.flesh, at);
         p.posed(at, p.x, p.y, p.z, ticks);
@@ -1319,7 +1321,7 @@ public final class Folk {
             sever(p, part, c, 1);
         } else {
             if (c.chunk(hide) > 0) {
-                p.flesh.bites(c, p.posed[joint], c.chunk(hide));
+                p.flesh.bites(c, lies(p, c.spot), c.chunk(hide));
             } else {
                 wounds(p, part, c, 1);
             }
@@ -1469,7 +1471,7 @@ public final class Folk {
         if (c.answer.trace() == Hide.Trace.BRUISE && joint != Look.NECK && joint != Look.ELBOW_L && joint != Look.ELBOW_R) {
             return; // it is there, under their clothes
         }
-        p.flesh.mark(c, p.posed[joint], fresh, c.spot.colour() < 0 ? 0x808080 : p.colours[c.spot.colour()], null);
+        p.flesh.mark(c, lies(p, c.spot), fresh, c.spot.colour() < 0 ? 0x808080 : p.colours[c.spot.colour()], null);
     }
 
     private static void bleeds(Cut c, float fresh) {
@@ -1513,7 +1515,7 @@ public final class Folk {
             sever(p, part, c, fresh);
         } else {
             if (c.chunk(hide) > 0) {
-                p.flesh.bites(c, p.posed[joint], c.chunk(hide));
+                p.flesh.bites(c, lies(p, c.spot), c.chunk(hide));
             } else {
                 wounds(p, part, c, fresh);
             }
@@ -1662,7 +1664,7 @@ public final class Folk {
     /** What flew into somebody stays in them. */
     private void sticks(Person p, Cut c, Hide hide) {
         if (c.stays(hide)) {
-            p.flesh.sticks(c.thrown, c.spot, p.posed[c.spot.joint()], c.lx, c.ly, c.lz);
+            p.flesh.sticks(c.thrown, c.spot, lies(p, c.spot), c.lx, c.ly, c.lz);
             c.stuck = true;
         }
     }

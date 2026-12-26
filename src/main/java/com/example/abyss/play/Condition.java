@@ -61,6 +61,8 @@ final class Condition {
     private final Swimming.Water water = new Swimming.Water();
     private final float[] blast = new float[4];
     final Chill chill;
+    /** How a fall they lived through has them on the ground. */
+    final com.example.abyss.life.Crash crash = new com.example.abyss.life.Crash();
     /** How much heat has built up, and how long they have been without air: 0 to 1, where it kills. */
     float heat;
     float drowning;
@@ -70,6 +72,8 @@ final class Condition {
     private float unhurt = 99;
     private double clock;
     private int ticks;
+    /** How long they have had no ground under them. */
+    private float aloft;
     private float lava;
     private boolean inLava;
     private boolean rests;
@@ -129,6 +133,8 @@ final class Condition {
         }
         boolean ghost = p.flying || p.noclip;
         unhurt += dt;
+        aloft = p.onGround ? 0 : aloft + dt;
+        crash.tick(dt, p.tries, ghost || p.rolling() || p.submerged > 0.45f || aloft > 0.1f);
         body().forget(dt / Numbers.KNOCK);
         if (ghost) {
             heat = drowning = 0;
@@ -172,7 +178,7 @@ final class Condition {
     private void limits(Gifts g) {
         Injuries b = body();
         float cold = chill.slows();
-        g.pace = b.pace() * cold;
+        g.pace = b.pace() * cold * crash.pace();
         g.leap = b.leap();
         g.climb = b.climb() * cold;
         Armor worn = Armor.of(play.own.clothed(Kind.Part.BODY));
@@ -269,6 +275,15 @@ final class Condition {
             }
         } else {
             hurts(before);
+            if (play.player.onGround) { // against a wall there is nothing to lie on
+                crash.begins(Injuries.height(speed), left);
+                if (crash.on() && crash.breaks()) {
+                    play.heard(com.example.abyss.sound.Sound.HIT_BONE, play.player.x, play.player.y + 0.3, play.player.z, 0.8f, 0.9f);
+                }
+                if (crash.on() && crash.flat()) {
+                    play.heard(com.example.abyss.sound.Sound.HIT_FLESH, play.player.x, play.player.y + 0.2, play.player.z, 0.9f, 0.7f);
+                }
+            }
         }
     }
 
@@ -646,6 +661,7 @@ final class Condition {
         left.vz = p.vz * 0.4f;
         play.fallen.add(left);
         stage = Stage.DYING;
+        crash.over();
         since = clock;
         heat = drowning = 0;
         chill.clear();

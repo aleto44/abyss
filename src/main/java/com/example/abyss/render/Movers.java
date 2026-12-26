@@ -38,13 +38,31 @@ final class Movers {
             layout(location = 2) in vec4 i_who; // its first matrix, and three more for whoever draws it
             layout(location = 3) in vec4 i_mesh; // where the mesh's corner is, and how big its cubes are
             uniform samplerBuffer u_joints;
+            const int SKIRT = 11, COLUMNS = 14, ROWS = 7;
+            const float TOP = 30.0, APART = 4.8, DEEP = 0.75;
             vec4 j0, j1, j2;
             vec3 moved(vec3 pos, float joint) {
-                int j = (int(i_who.x) + int(joint)) * 3;
-                j0 = texelFetch(u_joints, j);
-                j1 = texelFetch(u_joints, j + 1);
-                j2 = texelFetch(u_joints, j + 2);
                 vec4 p = vec4(i_mesh.xyz + pos * i_mesh.w, 1.0);
+                if (int(joint) == SKIRT && fract(i_who.x) > 0.25) {
+                    // Cloth that is bent: it goes by the four nodes about it, which are before the first joint (life/Cloth).
+                    vec2 on = vec2(p.x == 0.0 && p.z == 0.0 ? 0.0 : atan(p.x * DEEP, p.z) / 6.2831853 * float(COLUMNS), clamp((TOP - p.y) / APART, 0.0, float(ROWS) - 1.001));
+                    ivec2 low = ivec2(floor(on));
+                    vec2 f = on - vec2(low);
+                    j0 = j1 = j2 = vec4(0.0);
+                    for (int k = 0; k < 4; k++) {
+                        ivec2 to = ivec2(k & 1, k >> 1);
+                        float w = (to.x == 1 ? f.x : 1.0 - f.x) * (to.y == 1 ? f.y : 1.0 - f.y);
+                        int n = (int(i_who.x) - COLUMNS * ROWS + (low.y + to.y) * COLUMNS + (low.x + to.x + COLUMNS) % COLUMNS) * 3;
+                        j0 += w * texelFetch(u_joints, n);
+                        j1 += w * texelFetch(u_joints, n + 1);
+                        j2 += w * texelFetch(u_joints, n + 2);
+                    }
+                } else {
+                    int j = (int(i_who.x) + int(joint)) * 3;
+                    j0 = texelFetch(u_joints, j);
+                    j1 = texelFetch(u_joints, j + 1);
+                    j2 = texelFetch(u_joints, j + 2);
+                }
                 return vec3(dot(j0, p), dot(j1, p), dot(j2, p));
             }
             vec3 turned(vec3 way) {

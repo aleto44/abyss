@@ -79,13 +79,20 @@ What reads it now:
 One rule for everybody. The air drags at a body with the square of how fast it goes past, and as hard as gravity at the speed that body falls at
 (`Player.falls`, 70 for a bare delver). So whoever falls more slowly than the wind blows goes up, and nobody needs a case of their own:
 
-- plate armour falls faster, so the out-breath takes it up more slowly, but it does take it up;
+- plate armour falls faster, so in the open the out-breath takes it up more slowly, but it does take it up (on its feet it stays: below);
 - Floater Sacs and whatever else makes a body light: up sooner, faster and for longer;
 - the Open Umbrella takes the wind as it is: up fastest of all;
 - the Breath Anchor: not at all.
 
-In still air everything falls as it always did: a wind under a few blocks a second is not felt. On a ledge or a wall the wind lifts at what climbs, and takes
-who stands in the open off their feet only where it blows harder than they fall. `BreathRideTest` has the numbers.
+In still air everything falls as it always did: a wind under a few blocks a second is not felt. On a wall the wind lifts at what climbs.
+
+**On stone** (`entity/Lee`) no air comes up through the floor, so whoever stands on rock, or jumps on it, is left alone, however light they are: sacs, tidal
+blood and an open umbrella too. It counts up to 6 blocks over the floor, and fades out by 10. By an edge with a drop of more than 6 under it the wind comes round:
+it begins 2.6 blocks from the edge, and all of it is there from 0.6. At the lip it is squeezed past and rushes, up to 1.3 times what blows in the
+middle of the Throat, but never more than 9 over what a body falls at: it lifts a bare delver some four blocks and holds them there; who is light goes up to the roof, or out into the stream and away with it. Within 3 blocks of a
+roof it turns aside, so who rises from a floor comes up against it more softly; an open umbrella by the edge can still strike rock hard. Plate armour (`Gifts.heavy`) on its feet feels none of it, at the edge
+either. A net is no floor: the wind goes through it. Other delvers know to keep low there (`Gifts.braced`): the rush at the lip doesn't lift them.
+Only the wind that blows up is changed so. `BreathRideTest` has the numbers.
 
 ## The eruption's push (`Eruption`)
 

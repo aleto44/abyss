@@ -204,7 +204,21 @@ public final class PlayView {
 
     /** Puts the book of the world on the stage, whatever else goes on: even somebody who is dead can leave. {@code dt} is how much time really went by. */
     public void worldBook(Stage stage, Camera from, float alpha, float dt) {
-        worldBook.show(stage, book.pages, puppet, from, third, alpha, dt, open);
+        worldBook.show(stage, book.pages, play.down() ? null : puppet, from, third, alpha, dt, open); // who is dead has no hands to hold it in
+    }
+
+    /** How dark it is behind the book of the world, 0 to 1: as dark as it is without it. */
+    public float behindWorldBook() {
+        return play.worldBook.isOpen() ? dark() : 0;
+    }
+
+    /** The dark there, right behind the book: after the scene, which it hides. */
+    public void behindWorldBook(ShapeRenderer shapes, Camera from) {
+        worldBook.behind(shapes, from, dark());
+    }
+
+    private float dark() {
+        return Math.max(Math.max(play.opening.dark(), play.sleep.dark()), Math.max(play.body.dark(), play.town == null ? 0 : play.town.dark()));
     }
 
     /** The mouse on it, from -1 to 1 to the right and up. True if that shut it. */
@@ -568,6 +582,8 @@ public final class PlayView {
             case FOOT -> p.flying || p.noclip ? p.onGround && Math.hypot(p.wentX, p.wentZ) < 6 ? Stance.Way.FOOT : Stance.Way.FLY
                     : p.gifts.sinks > 0 && p.submerged > 0.45f && p.onGround ? Stance.Way.FOOT : p.submerged > 0.45f || p.submerged > 0.01f && !p.onGround && Math.abs(p.vy) < 1.5f ? Stance.Way.SWIM : p.onGround ? Stance.Way.FOOT : Stance.Way.AIR;
         };
+        stance.nose = p.nose();
+        stance.crash = play.body.crash;
         stance.low = p.low(alpha);
         stance.rolled = p.rolled(alpha);
         stance.stumbles = p.stumbling();
@@ -1070,7 +1086,7 @@ public final class PlayView {
     /** Bars and boxes: before the text. */
     public void bars(ShapeRenderer shapes, int width, int height) {
         feels(shapes, width, height);
-        float dark = Math.max(Math.max(play.opening.dark(), play.sleep.dark()), Math.max(play.body.dark(), play.town == null ? 0 : play.town.dark()));
+        float dark = dark();
         if (dark > 0) {
             shapes.setColor(0.02f, 0.01f, 0.02f, dark);
             shapes.rect(0, 0, width, height);

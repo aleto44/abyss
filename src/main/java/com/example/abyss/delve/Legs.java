@@ -63,6 +63,7 @@ public final class Legs {
         float membrane = (float) grown.applyAsDouble(Kind.GLIDER_MEMBRANE);
         float grip = (float) grown.applyAsDouble(Kind.LIMPET_GRIP);
         float roots = (float) grown.applyAsDouble(Kind.HEARTWOOD);
+        body.gifts.braced = true;
         body.gifts.sacs = sacs;
         body.gifts.membrane = membrane;
         body.gifts.grip = grip;
@@ -211,7 +212,8 @@ public final class Legs {
             return false;
         }
         double takes = switch (s.way()) {
-            case FLOAT, GLIDE -> Math.clamp((body.y - s.y()) / FLOATS_DOWN, 3, LULL);
+            case GLIDE -> Math.clamp(Math.sqrt(Math.pow(body.x - s.x(), 2) + Math.pow(body.y - s.y(), 2) + Math.pow(body.z - s.z(), 2)) / GLIDES, 3, LULL);
+            case FLOAT -> Math.clamp((body.y - s.y()) / FLOATS_DOWN, 3, LULL);
             case LEAP, DROP, OWN_ROPE, TIE -> 2;
             default -> 0;
         };
@@ -236,6 +238,7 @@ public final class Legs {
 
     /** How fast they reckon to come down through the air, and for no longer than this ahead do they look: the breath gives them no longer lull. */
     private static final double FLOATS_DOWN = 6;
+    private static final double GLIDES = 9;
     private static final double LULL = 24;
     private float sniffs;
     private boolean blows;
