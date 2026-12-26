@@ -224,7 +224,9 @@ final class WorldShaders {
      */
     static final String WATER_HAZE = """
             vec3 throughWater(vec3 color, vec3 waterColor, float density, vec3 rel, float dist) {
-                float up = rel.y / max(dist, 1e-3);
+                // On a surface seen from its very edge, dist can come out below 0: unchecked, the red would then grow without end.
+                dist = max(dist, 0.0);
+                float up = clamp(rel.y / max(dist, 1e-3), -1.0, 1.0);
                 vec3 water = waterColor * (up > 0.0 ? 1.0 + 1.1 * up * up : 1.0 - 0.65 * smoothstep(0.0, 1.0, -up));
                 float d = dist * density;
                 float haze = max(1.0 - exp(-d), smoothstep(2.0, 4.0, d));

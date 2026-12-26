@@ -62,11 +62,11 @@ final class OceaniaRenderer {
             uniform float u_tide;
             uniform float u_warning;
 
-            out vec3 v_rel;
-            out vec3 v_world;
-            out vec2 v_slope;
-            out float v_dist;
-            out float v_crest;
+            centroid out vec3 v_rel;
+            centroid out vec3 v_world;
+            centroid out vec2 v_slope;
+            centroid out float v_dist;
+            centroid out float v_crest;
 
             """ + OceaniaSea.GLSL + """
 
@@ -87,11 +87,11 @@ final class OceaniaRenderer {
             """;
 
     private static final String FRAGMENT = WorldShaders.COMMON + """
-            in vec3 v_rel;
-            in vec3 v_world;
-            in vec2 v_slope;
-            in float v_dist;
-            in float v_crest;
+            centroid in vec3 v_rel;
+            centroid in vec3 v_world;
+            centroid in vec2 v_slope;
+            centroid in float v_dist;
+            centroid in float v_crest;
 
             uniform float u_seaStrength;
             uniform float u_tide;
