@@ -21,6 +21,8 @@ public final class Effort {
         HURLED,
         /** They pull something in along a line. */
         HAULS,
+        /** A rope is taken in, pull after pull, into the coil in their other hand. */
+        SPOOLS,
         /** The line pulls them. */
         YANKED,
         /** An empty hand straight out at somebody. */
@@ -170,6 +172,32 @@ public final class Effort {
         this.air = air;
     }
 
+    /** The part of a pull in which the hand comes in with the rope. */
+    public static final float PULLS = 0.6f;
+    /** Where in a pull the hand is, 0 to 1, how much weight there is on the rope, and how much of that they have leant back against by now. */
+    private float stroke;
+    private float load;
+    private float leans;
+
+    /** They take in a rope that goes that way: where in a pull they are, 0 to 1, and how hard it is, 0 to 1. */
+    public void spools(double dx, double dy, double dz, double stroke, double load) {
+        keeps(Does.SPOOLS);
+        line[0] = (float) dx;
+        line[1] = (float) dy;
+        line[2] = (float) dz;
+        this.stroke = (float) stroke;
+        this.load = (float) load;
+    }
+
+    /** How far out along the rope the hand is that pulls, 0 to 1, and how far off it on its way out, 0 to 1. */
+    float[] strokes() {
+        if (stroke < PULLS) {
+            return new float[]{1 - ease(stroke / PULLS), 0};
+        }
+        float u = (stroke - PULLS) / (1 - PULLS);
+        return new float[]{ease(u), sin(u * Math.PI)};
+    }
+
     public void blows(float full) {
         this.full = full;
         begins(Does.BLOWS);
@@ -217,6 +245,7 @@ public final class Effort {
         }
         tight = tight < 0 || since[Does.HURLED.ordinal()] < 0 ? -1 : tight + dt;
         lifted = Math.clamp(lifted + (kept[Does.YANKED.ordinal()] && air ? dt / 0.14f : -dt / 0.22f), 0, 1);
+        leans += ((kept[Does.SPOOLS.ordinal()] ? load : 0) - leans) * (1 - (float) Math.exp(-dt * 8));
         turns(dt);
         java.util.Arrays.fill(kept, false);
     }
@@ -273,7 +302,7 @@ public final class Effort {
     public float spun() {
         float s = since[Does.SPINS.ordinal()];
         float on = s < 0 ? 0 : -wheels * TURN * ease(s / ROUND);
-        float line = kept(Does.HAULS) + kept(Does.YANKED);
+        float line = kept(Does.HAULS) + kept(Does.YANKED) + kept(Does.SPOOLS);
         return spun + on + (line > 0 ? aside * Math.min(1, line) : 0);
     }
 
@@ -374,6 +403,7 @@ public final class Effort {
         facing = s.yaw;
         whirls(p, foot, still);
         hurled(p, s, foot);
+        spooled(p, foot, still);
         hauls(p, foot, still);
         yanked(p, foot);
         points(p, s, still);
@@ -514,6 +544,29 @@ public final class Effort {
         } else if (!foot) {
             // There is nothing to dig their heels into: each pull has their knees up.
             legs(p, 4.2f, 12 + 1.5f * pull, 10 + pull, -4.4f, 9.5f + 1.5f * pull, 7 + pull, k);
+        }
+    }
+
+    /** Upright and unhurried, their shoulders going out after the rope and back with it; only against a weight do they sit back. */
+    private void spooled(Pose p, boolean foot, boolean still) {
+        float k = of(Does.SPOOLS);
+        if (k <= 0) {
+            return;
+        }
+        float out = 2 * strokes()[0] - 1;
+        p.bend = mix(p.bend, -0.05f - 0.3f * leans + 0.05f * out, k);
+        p.twist = mix(p.twist, 0.17f * out, k);
+        p.look -= 0.1f * out * k;
+        p.nod += 0.2f * leans * k;
+        if (still) {
+            p.swayZ = mix(p.swayZ, -1 - 5.5f * leans + 0.7f * out, k);
+            p.drop = mix(p.drop, 1.6f + 7 * leans - 0.4f * out, k);
+            toward(p.footL, 5.2f, p.footL[1], 5 + 6.5f * leans, k);
+            toward(p.footR, -5.4f, p.footR[1], -4 + 7 * leans, k);
+            p.toeL = mix(p.toeL, -0.36f * leans, k);
+            p.reach(1, 1);
+        } else if (!foot) {
+            legs(p, 4.2f, 8, 6, -4.4f, 5.5f, 1, 0.6f * k);
         }
     }
 

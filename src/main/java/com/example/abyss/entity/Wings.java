@@ -96,7 +96,7 @@ public final class Wings {
         double leans = Math.min(LEANS, Math.abs(turn) / dt * on);
 
         double path = Math.atan2(ay, on);
-        double steep = pitch - TRIM - path;
+        double steep = Math.max(pitch - TRIM, -Math.PI / 2) - path; // straight down is as far as a nose goes, not over onto their back
         double free = Math.max((1 - ramp(fast, LOOSE, LAID)) * ramp(pitch, LEANS_BACK, LEANT), ramp(pitch, RISES, STANDS));
         steep = Math.clamp(steep, -STEEPEST, STEEPEST + free * (Math.toRadians(80) - STEEPEST));
         nose = path + steep;
@@ -108,7 +108,8 @@ public final class Wings {
         // Lift turns them, up from the way they go; it makes them no faster.
         double by = fast > 0.1 ? pulls * dt / fast : 0;
         double now = Math.max(0, fast - brakes * dt);
-        double goes = path + by;
+        // Nor past straight down or up: they would go backwards, and turn about to it, and back again the next moment.
+        double goes = Math.clamp(path + by, -Math.PI / 2, Math.PI / 2);
         double level = now * Math.cos(goes);
         v[0] = wind[0] + level * Math.cos(heading);
         v[1] = wy + now * Math.sin(goes);

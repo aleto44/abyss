@@ -16,7 +16,7 @@ import java.util.WeakHashMap;
 
 /**
  * The player's grapnel ({@link Grapnel}). The right button swings it for as long as it is held and lets it fly when it is let go; with it out there and the hand empty, the same
- * button hauls on the rope. Once it holds it hangs there like any other rope ({@link Device}), for everybody, and whoever stands by it can pull at it, shake it off, or trust it.
+ * button hauls on the rope, and the left one has it back, whatever it is caught on. So does taking something else in hand. Once it holds it hangs there like any other rope ({@link Device}), for everybody, and whoever stands by it can pull at it, shake it off, or trust it.
  */
 public final class Grapnels {
 
@@ -32,6 +32,13 @@ public final class Grapnels {
     private final Map<Device, Double> strains = new WeakHashMap<>();
     private Device tries;
     private double creaked;
+    /** What has been said of the hold it has: that it has caught, and that it holds. */
+    private boolean caught;
+    private boolean proven;
+    /** How fast they were before they had hold of a rope. */
+    private float cameX;
+    private float cameZ;
+    private final float[] sling = new float[3];
 
     Grapnels(Play play) {
         this.play = play;
@@ -91,10 +98,139 @@ public final class Grapnels {
         return tries != null;
     }
 
+    /** The left button: it comes back to them, from wherever it is. Whether there was one to come. */
+    boolean calls() {
+        if (play.own.hand != null) {
+            return false;
+        }
+        if (out()) {
+            out.comesBack();
+            return true;
+        }
+        Device d = by();
+        if (out != null || d == null || play.blade.faces()) {
+            return false;
+        }
+        shakes(d);
+        return true;
+    }
+
+    private final float[] line = new float[3];
+
+    /** The way its rope goes, one long, from a hand that has it besides something else in the other; or null. */
+    public float[] lines() {
+        if (!out() || play.own.hand == null || play.own.injuries.arms(Injuries.State.BROKEN) > 0) {
+            return null;
+        }
+        double[] w = out.way();
+        for (int i = 0; i < 3; i++) {
+            line[i] = (float) w[i];
+        }
+        return line;
+    }
+
+    /** Whether its claws are in something, and its rope in their hands. */
+    public boolean lodged() {
+        return out != null && out.lodged();
+    }
+
+    /** The way up its rope, one long, from somebody who hangs on it; or null. */
+    public float[] sling() {
+        Gifts g = play.player.gifts;
+        if (!lodged() || g.way != Gifts.Way.SWING || !g.tied) {
+            return null;
+        }
+        double dx = g.lineX - play.player.x;
+        double dy = g.lineY - play.player.y - 1.55;
+        double dz = g.lineZ - play.player.z;
+        double n = Math.max(0.05, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        sling[0] = (float) (dx / n);
+        sling[1] = (float) (dy / n);
+        sling[2] = (float) (dz / n);
+        return sling;
+    }
+
+    /** What its rope does to them, from the next moment on. */
+    private void swings(float dt) {
+        Gifts g = play.player.gifts;
+        boolean mine = lodged() && !play.grown.spun() && play.own.hand == null;
+        if (!mine) {
+            if (g.tied) {
+                g.tied = g.line = false;
+            }
+            return;
+        }
+        if (g.tied && g.line) {
+            out.hangs(g.lineLong, dt);
+            if (!out.lodged()) {
+                g.tied = g.line = false;
+                return;
+            }
+        } else {
+            out.stands();
+        }
+        double[] from = out.from();
+        g.tied = true;
+        g.lineX = from[0];
+        g.lineY = from[1];
+        g.lineZ = from[2];
+        g.lineMost = out.most();
+        if (!g.line) {
+            g.lineLong = out.free();
+        } else if (out.changed()) {
+            g.lineLong = out.free(); // it goes round something, or no longer does
+        }
+        Grapnel.Hold h = out.hold();
+        double n = Math.max(0.01, Math.hypot(h.x() - h.downX(), h.z() - h.downZ()));
+        g.tiedX = (float) ((h.x() - h.downX()) / n);
+        g.tiedZ = (float) ((h.z() - h.downZ()) / n);
+    }
+
+    /** They have got hold of one that hangs there free of any wall: they are on it as if they had thrown it, and swing. */
+    private void grabs() {
+        var p = play.player;
+        if (p.gifts.way != Gifts.Way.CLIMB) {
+            cameX = p.vx;
+            cameZ = p.vz;
+            return;
+        }
+        if (out != null || play.grown.spun() || play.own.injuries.arms(Injuries.State.BROKEN) > 0) {
+            return;
+        }
+        for (Device d : play.devices) {
+            if (d.kind() == Kind.GRAPNEL && Math.abs(p.x - d.x) < 0.9 && Math.abs(p.z - d.z) < 0.9 && p.y > d.extent - 1.5 && p.y < d.y - 2.2
+                    && !com.example.abyss.entity.Body.overlapsSolid(play.world, p.x - 0.8, p.y + 0.1, p.z - 0.8, p.x + 0.8, p.y + 1.8, p.z + 0.8)) {
+                if (play.own.hand != null && !play.own.hold(null)) {
+                    return;
+                }
+                play.devices.remove(d);
+                double[] c = claws(d);
+                out = play.arts.art.add(Grapnel.hung(play.arts.ground, play.arts.ground.me, plain(d.item), Play.ropeLong(d.item), c[0], d.y, c[2], d.x, d.z, d.item.marks() != POOR, d.item.marks() == TRIED));
+                caught = true;
+                proven = d.item.marks() == TRIED;
+                double[] from = out.from();
+                Gifts g = p.gifts;
+                g.tied = g.line = true;
+                g.lineX = from[0];
+                g.lineY = from[1];
+                g.lineZ = from[2];
+                g.lineLong = Math.sqrt((from[0] - p.x) * (from[0] - p.x) + (from[1] - p.y - 1.55) * (from[1] - p.y - 1.55) + (from[2] - p.z) * (from[2] - p.z));
+                p.vx = cameX;
+                p.vz = cameZ;
+                play.relay();
+                return;
+            }
+        }
+    }
+
     /** They let go of the rope. Whether they had one. */
     boolean drops() {
         if (play.own.hand != null || !out()) {
             return false;
+        }
+        if (out.lodged()) {
+            hangs(out.hold(), out.proven()); // it is there for whoever comes by
+            return true;
         }
         out.letGo();
         out = null;
@@ -163,22 +299,33 @@ public final class Grapnels {
                 out = null;
             }
         }
+        if (out() && play.own.hand != null) {
+            out.comesBack(); // nobody hauls on a rope with something else in hand
+        }
         if (out != null) {
             if (out.slipped()) {
                 play.say("It tears loose.");
             }
-            Grapnel.Hold h = out.holds();
-            if (h != null) {
-                hangs(h, out.proven());
-            } else if (out.home() || !play.arts.art.all().contains(out)) {
+            if (!out.lodged()) {
+                caught = proven = false;
+            } else if (out.proven() && !proven) {
+                caught = proven = true;
+                play.say("It holds.");
+            } else if (!caught && out.holds() != null) {
+                caught = true;
+                play.say("It has caught on something.");
+            }
+            if (out.home() || !play.arts.art.all().contains(out)) {
                 out = null;
             }
         }
+        grabs();
+        swings(dt);
         tests(dt);
         weighs(dt);
     }
 
-    /** It holds, or seems to: from now on it hangs there by itself. */
+    /** They leave it where it holds, or seems to: from now on it hangs there by itself. */
     private void hangs(Grapnel.Hold h, boolean proven) {
         double back = Math.hypot(h.downX() - h.x(), h.downZ() - h.z());
         Item i = out.out().getFirst().keeping(proven ? TRIED : h.firm() ? 0 : POOR);
@@ -188,7 +335,8 @@ public final class Grapnels {
         out.done();
         settling = out;
         out = null;
-        play.say(proven ? "It holds." : "It has caught on something.");
+        play.player.gifts.tied = play.player.gifts.line = false;
+        play.say("You let the rope go, and it hangs there.");
         play.relay();
     }
 
@@ -270,9 +418,9 @@ public final class Grapnels {
         }
         if (out.twirls()) {
             e.twirls(out.angle(), out.charge());
-        } else if (out.reels() != 0) {
+        } else if (out.reels() != 0 && play.own.hand == null && sling() == null) {
             double[] w = out.way();
-            e.hauls(w[0], w[1], w[2], Math.max(0.2, out.reels()) * dt, false, !play.player.onGround);
+            e.spools(w[0], w[1], w[2], out.stroke(), out.load());
         }
     }
 }

@@ -118,4 +118,25 @@ class WingsTest {
     void ofYoungWingsThereIsLessToHoldThem() {
         assertTrue(Wings.flattest(0.25) > Wings.flattest(1) * 1.5);
     }
+
+    @Test
+    void whoDivesStraightDownGoesStraightDownAndDoesNotTurnAbout() {
+        for (double pitch : new double[]{-80, -85, -87, -89.5}) {
+            for (double wind : new double[]{0, 6}) {
+                Flown f = new Flown(14, 0);
+                float[] air = {0, 0, (float) wind};
+                f.looks(40, pitch, 3, air, 1);
+                for (int i = 0; i < 300; i++) {
+                    double heading = f.w.heading;
+                    double nose = f.w.nose;
+                    f.looks(40, pitch, DT, air, 1);
+                    double turned = Math.IEEEremainder(f.w.heading - heading, 2 * Math.PI);
+                    assertEquals(0, turned, 0.02, "turned about, looking " + pitch + " in a wind of " + wind);
+                    assertEquals(nose, f.w.nose, 0.02, "nodded, looking " + pitch);
+                }
+                assertTrue(f.w.nose >= -Math.PI / 2 - 1e-6, "over onto their back: " + f.w.nose);
+                assertTrue(f.v[1] < -45, "down at " + f.v[1]);
+            }
+        }
+    }
 }

@@ -237,6 +237,21 @@ public final class Things {
         return null;
     }
 
+    private static Thing slung;
+
+    /** The same as it hangs from somebody's belt: a coil of rope is hung up by its turns, and doesn't lie flat on the air. */
+    static synchronized Thing hung(Kind k) {
+        if (k != Kind.COIL) {
+            return of(k);
+        }
+        if (slung == null) {
+            Sculpt s = new Sculpt();
+            RopeCoil.hanging(s);
+            slung = done(s, Grip.HANG, false);
+        }
+        return slung;
+    }
+
     private static Thing make(Kind k) {
         Look.Held h = held(k);
         if (h != null && k != Kind.COIL) { // that is worn, and lies differently

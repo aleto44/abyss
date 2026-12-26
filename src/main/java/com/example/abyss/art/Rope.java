@@ -20,6 +20,8 @@ final class Rope {
     /** Into how many steps a tick is cut, and how often in each every piece is made as long as it is. */
     private static final double STEP = 1 / 240.0;
     private static final int TIMES = 12;
+    /** How near a point may come to the next but one: a rope lies in bows, and is never folded flat. */
+    private static final double BENDS = 1.55 * PIECE;
     /** How much of its speed along something a point keeps a step that lies on it. */
     private static final double RUBS = 0.8;
 
@@ -32,6 +34,8 @@ final class Rope {
     private double[] oy = new double[64];
     private double[] oz = new double[64];
     private double length;
+    /** How far its stiffness has moved each of them this step, three for each: that shapes it, and doesn't throw it. */
+    private double[] bent = new double[192];
 
     /** One that runs straight from its tied end to its other. */
     Rope(double ax, double ay, double az, double bx, double by, double bz) {
@@ -56,6 +60,7 @@ final class Rope {
             ox = java.util.Arrays.copyOf(ox, to);
             oy = java.util.Arrays.copyOf(oy, to);
             oz = java.util.Arrays.copyOf(oz, to);
+            bent = new double[3 * to];
         }
     }
 
@@ -72,14 +77,85 @@ final class Rope {
         int last = n - 1;
         double hx = x[last], hy = y[last], hz = z[last];
         for (int i = last; i < many; i++) {
-            x[i] = ox[i] = hx;
+            // It comes off a coil, and goes on turning as it falls.
+            x[i] = ox[i] = hx + 0.03 * Math.cos(i * 0.95);
             y[i] = oy[i] = hy;
-            z[i] = oz[i] = hz;
+            z[i] = oz[i] = hz + 0.03 * Math.sin(i * 0.95);
         }
         n = many;
         x[n - 1] = ox[n - 1] = hx;
         y[n - 1] = oy[n - 1] = hy;
         z[n - 1] = oz[n - 1] = hz;
+    }
+
+    /**
+     * Its tied end runs along it as it lies, so far towards the other, and what it has run past is no more of it.
+     *
+     * @return where that end is now
+     */
+    double[] comes(double far) {
+        while (true) {
+            double d = far(0, 1);
+            if (d > far || n <= 2) {
+                double k = Math.min(1, far / Math.max(d, 1e-6));
+                pin(0, x[0] + (x[1] - x[0]) * k, y[0] + (y[1] - y[0]) * k, z[0] + (z[1] - z[0]) * k);
+                return at(0);
+            }
+            far -= d;
+            n--;
+            length -= PIECE;
+            for (double[] of : new double[][]{x, y, z, ox, oy, oz}) {
+                System.arraycopy(of, 1, of, 0, n);
+            }
+        }
+    }
+
+    /** It is tight from the one of these places to the next, and quite still: from its tied end to its other. */
+    void straight(java.util.List<double[]> path) {
+        double all = 0;
+        for (int i = 0; i + 1 < path.size(); i++) {
+            all += apart(path.get(i), path.get(i + 1));
+        }
+        length = Math.max(PIECE, all);
+        n = Math.max(2, (int) Math.ceil(length / PIECE - 1e-6) + 1);
+        room(n);
+        int k = 0;
+        double before = 0;
+        for (int i = 0; i < n; i++) {
+            double at = i == n - 1 ? all : Math.min(all, i * PIECE);
+            while (k + 2 < path.size() && at > before + apart(path.get(k), path.get(k + 1))) {
+                before += apart(path.get(k), path.get(k + 1));
+                k++;
+            }
+            double[] a = path.get(k), b = path.get(k + 1);
+            double f = Math.clamp((at - before) / Math.max(1e-6, apart(a, b)), 0, 1);
+            pin(i, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+        }
+    }
+
+    static double apart(double[] a, double[] b) {
+        return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+    }
+
+    /** Whether the last few blocks of it hang in a bow or lie about before whoever holds it, and could be taken up. */
+    boolean slack() {
+        int from = Math.max(0, n - 1 - 16);
+        double along = 0;
+        for (int i = from; i + 1 < n; i++) {
+            along += far(i, i + 1);
+        }
+        return far(from, n - 1) < 0.86 * along;
+    }
+
+    /** Whether it draws at its tied end, or at the hand: what of it is next to that is straight. What lies in bows there draws at nothing. */
+    boolean pulled(boolean tied) {
+        int from = tied ? 0 : Math.max(0, n - 6);
+        int to = tied ? Math.min(n - 1, 5) : n - 1;
+        double along = 0;
+        for (int i = from; i < to; i++) {
+            along += far(i, i + 1);
+        }
+        return far(from, to) > 0.93 * along;
     }
 
     /** How long the piece from one point to the next is. */
@@ -146,13 +222,21 @@ final class Rope {
             if (held != null) {
                 pin(l, lx + (held[0] - lx) * k, ly + (held[1] - ly) * k, lz + (held[2] - lz) * k);
             }
+            java.util.Arrays.fill(bent, 0, 3 * n, 0);
             for (int t = 0; t < TIMES; t++) {
+                // How long it is has the last word: a bow never makes it longer than it is.
+                for (int j = t % 2; t < TIMES - 5 && j + 2 <= l; j++) {
+                    bends(j, held != null);
+                }
                 for (int j = 0; j < l; j++) {
                     draw(t % 2 == 0 ? j : l - 1 - j, held != null);
                 }
             }
             for (int i = 1; i < (held == null ? n : l); i++) {
                 lies(world, i);
+                ox[i] = calmed(ox[i], x[i], bent[3 * i]);
+                oy[i] = calmed(oy[i], y[i], bent[3 * i + 1]);
+                oz[i] = calmed(oz[i], z[i], bent[3 * i + 2]);
             }
         }
     }
@@ -182,6 +266,46 @@ final class Rope {
         x[i + 1] -= dx * by * kb;
         y[i + 1] -= dy * by * kb;
         z[i + 1] -= dz * by * kb;
+    }
+
+    /** It is too stiff to turn back on itself at once: a point and the next but one keep apart. */
+    private void bends(int i, boolean held) {
+        int j = i + 2;
+        double dx = x[j] - x[i], dy = y[j] - y[i], dz = z[j] - z[i];
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double least = j == n - 1 ? BENDS * (PIECE + piece(j - 1)) / (2 * PIECE) : BENDS;
+        if (d >= least) {
+            return;
+        }
+        if (d < 0.02) {
+            // Quite folded up, there is no telling which way it opens.
+            dx = 0.02 * Math.cos(i * 0.95);
+            dz = 0.02 * Math.sin(i * 0.95);
+            dy = 0;
+            d = 0.02;
+        }
+        double by = 0.12 * (least - d) / d;
+        if (i > 0) {
+            moves(i, -dx * by, -dy * by, -dz * by);
+        }
+        if (j < n - 1 || !held) {
+            moves(j, dx * by, dy * by, dz * by);
+        }
+    }
+
+    private void moves(int i, double dx, double dy, double dz) {
+        x[i] += dx;
+        y[i] += dy;
+        z[i] += dz;
+        bent[3 * i] += dx;
+        bent[3 * i + 1] += dy;
+        bent[3 * i + 2] += dz;
+    }
+
+    /** Where something was a step ago, but for so much of its way since that is no speed of its own. */
+    private static double calmed(double was, double is, double by) {
+        double way = is - was;
+        return way * by <= 0 ? was : was + Math.copySign(Math.min(Math.abs(way), Math.abs(by)), way);
     }
 
     /** A point goes where it was drawn to as far as there is room, and along what it meets. */

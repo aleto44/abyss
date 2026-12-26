@@ -473,6 +473,10 @@ public final class Arts {
             held = 0;
             theirs = points = false;
         }
+        if (just && line == null && !play.building.on && play.spread == null && !play.down() && grapnels.calls()) {
+            theirs = true;
+            return true;
+        }
         if (play.building.on || play.spread != null || !play.fights()) {
             stops();
             return false;
@@ -1185,6 +1189,21 @@ public final class Arts {
         return t - handAt < 0.12 ? hand.clone() : null;
     }
 
+    private final double[] rope = new double[3];
+    private double ropeAt = -9;
+
+    /** The same of the hand that has the coil of a grapnel's rope. */
+    public void roped(double x, double y, double z) {
+        rope[0] = x;
+        rope[1] = y;
+        rope[2] = z;
+        ropeAt = t;
+    }
+
+    double[] roped() {
+        return t - ropeAt < 0.12 ? rope.clone() : null;
+    }
+
     /** Whether they are at something that has to be aimed from far off: seen from outside, the view comes in behind them then. */
     public boolean aims() {
         Swing s = play.blade.swing();
@@ -1317,12 +1336,15 @@ public final class Arts {
         }
         var p = play.player;
         if (Math.abs(p.x - atX) + Math.abs(p.y - atY) + Math.abs(p.z - atZ) > Grown.ELSEWHERE) {
-            handAt = -9; // it was drawn where they were
+            handAt = ropeAt = -9; // it was drawn where they were
             art.moved();
         }
         hand[0] += p.x - atX; // it was seen a moment ago, and goes where they go
         hand[1] += p.y - atY;
         hand[2] += p.z - atZ;
+        rope[0] += p.x - atX;
+        rope[1] += p.y - atY;
+        rope[2] += p.z - atZ;
         atX = p.x;
         atY = p.y;
         atZ = p.z;

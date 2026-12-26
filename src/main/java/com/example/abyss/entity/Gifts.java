@@ -79,6 +79,13 @@ public final class Gifts {
     public double lineZ;
     public double lineLong;
     public double lineMost = 12;
+    /**
+     * The line is a rope in their hands that holds somewhere: {@link #line} is only for as long as they hang on it, and {@link Player} sees to that. On their feet it is slack. They climb
+     * it by their own strength, and at the top, where it goes over an edge that lies {@link #tiedX} and {@link #tiedZ} from there, get up onto that.
+     */
+    public boolean tied;
+    public float tiedX;
+    public float tiedZ;
     public float reels = 4;
     /** Head first into whatever is there, for so many seconds more, and which way. */
     public float rams;
@@ -86,6 +93,8 @@ public final class Gifts {
     public float ramZ;
     /** Whether there is a hand to catch an edge with, going by. */
     public boolean catches;
+    /** Whether they know to keep low by an edge while the breath rushes up round it, so that it doesn't lift them there. */
+    public boolean braced;
     /** Whether something threw them that carries on in the air, until they come down. */
     public boolean thrown;
     /** Whether they hold an umbrella up: they fall slowly under it, and the wind takes them. */

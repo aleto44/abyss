@@ -86,6 +86,37 @@ final class RopeCoil {
         rope(q, new float[][]{{-3.4f, THICK, 8.4f}, {-6.6f, THICK, 9.6f}, {-9.6f, THICK, 8.6f}, {-11.4f, THICK, 6}}, 7);
     }
 
+    /** Hung up by the top of its turns, long and narrow, tied round under that; flat against what is behind it. */
+    static void hanging(Sculpt q) {
+        q.joint(0, 17.5f, 0);
+        float[][][] turns = new float[6][][];
+        for (int i = 0; i < turns.length; i++) {
+            float z = THICK + 1.5f * (i / 2) + (i % 2) * 0.4f;
+            float in = i % 2 == 0 ? 0 : 1.7f;
+            turns[i] = new float[STEPS + 1][];
+            for (int k = 0; k <= STEPS; k++) {
+                double a = 2 * Math.PI * k / STEPS;
+                float up = (1 + (float) Math.cos(a)) / 2;
+                float low = 0.7f * hash(i, 3, 5) + in;
+                // Heavy at the bottom, and drawn together where it is tied.
+                float wide = (4.9f - in) * (1 - 0.5f * (float) Math.exp(-(up - 0.72f) * (up - 0.72f) * 30));
+                turns[i][k] = new float[]{wide * (float) Math.sin(a) + 0.3f * (hash(i, 1, 2) - 0.5f), low + (17 - in - low) * up, z};
+            }
+            rope(q, turns[i], i);
+        }
+        // Its own end, a few times round all of them.
+        for (int i = 0; i < 4; i++) {
+            float y = 10.6f + 1.55f * i;
+            float[][] round = new float[17][];
+            for (int k = 0; k <= 16; k++) {
+                double a = 2 * Math.PI * k / 16;
+                round[k] = new float[]{3.5f * (float) Math.cos(a), y + 0.09f * k, 2.4f + 3.1f * (float) Math.sin(a)};
+            }
+            rope(q, round, i + 1);
+        }
+        rope(q, new float[][]{{2.6f, 10.8f, 5}, {3.4f, 8, 5.4f}, {3, 4.6f, 5.2f}}, 7);
+    }
+
     /** One length of rope through these points, its strands running round it slantwise. */
     private static void rope(Sculpt q, float[][] p, int nr) {
         float gone = nr * 1.3f;

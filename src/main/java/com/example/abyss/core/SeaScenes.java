@@ -78,6 +78,8 @@ final class SeaScenes {
         float[] hangs = dome.timber();
         look(out, "sea-brine-timber", hangs[0] - 170, DomeGenerator.HALOCLINE + 60, hangs[1] - 90, hangs[0], DomeGenerator.HALOCLINE, hangs[1], 60);
         look(out, "sea-surge", 640, sea + 24, 0, 300, sea, 40, 9 + 13);
+        // Just under the surface, which is seen from its edge at the horizon: no bright dots there.
+        look(out, "sea-skimming", 1500, sea - 2.7, 1200, 1500 + 100 * Math.cos(13), sea - 14, 1200 + 100 * Math.sin(13), 64.81f);
         // The breath in the Throat: out, the lull, and in.
         look(out, "breath-out", 18, -3300, 6, -14, -3372, 14, 0.12f * Breath.PERIOD);
         look(out, "breath-lull", 18, -3300, 6, -14, -3372, 14, 0.47f * Breath.PERIOD);

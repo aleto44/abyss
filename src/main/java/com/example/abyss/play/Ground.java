@@ -91,6 +91,19 @@ final class Ground implements Field {
         }
 
         @Override
+        public double[] cord() {
+            double[] seen = play.arts.roped();
+            if (seen != null) {
+                return seen;
+            }
+            double yaw = Math.toRadians(play.player.yaw);
+            double side = play.leftly() ? 0.3 : -0.3;
+            double c = Math.cos(yaw);
+            double s = Math.sin(yaw);
+            return new double[]{play.player.x + c * 0.3 - s * side, play.player.y + play.player.height * 0.6, play.player.z + s * 0.3 + c * side};
+        }
+
+        @Override
         public boolean there() {
             return !play.down();
         }

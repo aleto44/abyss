@@ -157,6 +157,13 @@ public final class Player extends Body {
     /** Whether they glided in the last tick, and whether they came down out of it so fast that they skid. */
     private boolean soared;
     private boolean skids;
+    /** What a wing that is all grown in takes off a landing, or off what they fly into, in blocks a second: anybody throws it open at the last moment. Half of it from the start. */
+    static final float FLARES = 14;
+    /** How soon it is spread for that, and how soon it no longer helps whoever folds it, per second. */
+    private static final float SPREADS = 2.5f;
+    private static final float FOLDS = 1.5f;
+    /** How far it is spread, 0 to 1. */
+    private float spread;
     /** Slower than this nobody skids, and how soon it stops them, per second. */
     private static final float SKIDS = 8;
     private static final float SKID_STOPS = 2.6f;
@@ -205,6 +212,11 @@ public final class Player extends Body {
     private boolean leapt;
     /** The wind at the body, x, y, z. */
     private final float[] wind = new float[3];
+    /** What the rock about them leaves of a wind from below, looked for once a tick. */
+    private final Lee lee = new Lee();
+    /** How hard the breath rushes round an edge, of how hard it blows in the middle of the Throat; and how much faster than they fall it takes anybody up there, at most. */
+    private static final float RUSH = 1.3f;
+    private static final float LIFTS_BY = 9;
     /** How much of the body is in water: 0 to 1. */
     public float submerged;
     /** Whether they swim up, of their own will. */
@@ -257,7 +269,9 @@ public final class Player extends Body {
         sinceBlown += dt;
         leapt &= !onGround && sinceBlown > 0.1f;
         soared = gifts.way == Gifts.Way.GLIDE;
+        spread = MathUtils.clamp(spread + (soared ? SPREADS : -FOLDS) * dt, 0, 1);
         gifts.way = Gifts.Way.FOOT;
+        shelter(world, collides && !flying);
         boolean fast = gifts.anchored && !flying && !noclip && !gifts.streaming && !gifts.stone;
         anchor.begins(this, fast);
         if (gifts.streaming) {
@@ -305,6 +319,9 @@ public final class Player extends Body {
         }
         if (swims || free || gifts.stone || rolling || gifts.anchored || gifts.climb <= 0) {
             ledge.ends();
+        }
+        if (gifts.tied) {
+            hangsOn(input, swims || free || gifts.stone || rolling || gifts.anchored);
         }
         if (gifts.stone) {
             lies(world, dt);
@@ -459,20 +476,21 @@ public final class Player extends Body {
      */
     private void drops(float dt) {
         breeze();
-        if (Math.abs(wind[1]) < FELT || gifts.anchored || gifts.umbrella) {
+        float falls = falls();
+        float up = wind[1] < 0 ? wind[1] : Math.max(wind[1], rush(falls));
+        if (Math.abs(up) < FELT || gifts.anchored || gifts.umbrella) {
             sinks(dt);
             return;
         }
-        float falls = falls();
         // A little wind only takes something off a fall, and in still air they fall as ever.
-        float k = MathUtils.clamp((Math.abs(wind[1]) - FELT) / Math.max(4, 0.35f * falls - FELT), 0, 1);
-        float to = blown(vy, wind[1], falls, dt);
+        float k = MathUtils.clamp((Math.abs(up) - FELT) / Math.max(4, 0.35f * falls - FELT), 0, 1);
+        float to = blown(vy, up, falls, dt);
         to = MathUtils.clamp(to, vy - SNATCH * dt, vy + SNATCH * dt);
         sinks(dt);
         vy += (to - vy) * k;
         if (k >= 1) {
             sinceBlown = 0;
-            if (vy > 0 && wind[1] > falls) {
+            if (vy > 0 && up > falls) {
                 onGround = false;
                 gifts.way = gifts.sacs > 0 ? Gifts.Way.FLOAT : gifts.way;
             }
@@ -562,6 +580,12 @@ public final class Player extends Body {
     private void swings(World world, PlayerInput input, float dt) {
         steers = false;
         gifts.way = Gifts.Way.SWING;
+        boolean up = input.jump && !spent && gifts.climb > 0 && !(gifts.tied && gifts.breathless);
+        if (gifts.tied && up && gifts.lineLong < 1.1 && ledge.begins(world, this, gifts.lineY, gifts.tiedX, gifts.tiedZ, yaw)) {
+            gifts.line = false;
+            climbsOver(input, dt);
+            return;
+        }
         drops(dt);
         float yawRad = yaw * MathUtils.degreesToRadians;
         float mx = MathUtils.cos(yawRad) * input.forward - MathUtils.sin(yawRad) * input.strafe;
@@ -576,8 +600,10 @@ public final class Player extends Body {
         float drag = (float) Math.exp(-dt * (mx == 0 && mz == 0 ? 0.35f : 0.05f));
         vx *= drag;
         vz *= drag;
-        climbing = false;
-        if (input.jump && !spent && gifts.climb > 0) {
+        climbing = gifts.tied && up;
+        if (gifts.tied && up) {
+            gifts.lineLong = Math.max(0.12, gifts.lineLong - CLIMB_SPEED * gifts.climb * lifted() * dt);
+        } else if (up) {
             gifts.lineLong = Math.max(0.6, gifts.lineLong - gifts.reels * gifts.climb * dt);
             if (gifts.lineLong < 2.4 && input.forward > 0) {
                 double top = gifts.edge(world, this, 1.2, 2.9);
@@ -587,9 +613,28 @@ public final class Player extends Body {
             }
         }
         if (input.descend) {
-            gifts.lineLong = Math.min(gifts.lineMost, gifts.lineLong + gifts.reels * 1.3 * dt);
+            gifts.lineLong = Math.min(gifts.lineMost, gifts.lineLong + (gifts.tied ? CLIMB_SPEED * 2.2 : gifts.reels * 1.3) * dt);
         }
         gifts.thrown = true;
+    }
+
+    /** With a rope in their hands that holds up there: off the ground they hang on it as soon as it is tight, or they pull themselves up on it. */
+    private void hangsOn(PlayerInput input, boolean busy) {
+        if (busy || onGround || ledge.on() || hoists > 0) {
+            gifts.line = false;
+            return;
+        }
+        if (gifts.line) {
+            return;
+        }
+        double dx = gifts.lineX - x;
+        double dy = gifts.lineY - y - HEIGHT * 0.86;
+        double dz = gifts.lineZ - z;
+        double far = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (far > gifts.lineLong - 0.15 || input.jump && !spent && dy > 0.4) {
+            gifts.line = true;
+            gifts.lineLong = Math.min(gifts.lineLong, far);
+        }
     }
 
     /** The line lets them go no further than it is long, and draws them in as it gets shorter. */
@@ -724,10 +769,10 @@ public final class Player extends Body {
         } else if (gifts.way == Gifts.Way.GLIDE) {
             to = (float) Math.toDegrees(wings.heading); // the look steers it, and it comes round after that
         } else if (gifts.way == Gifts.Way.SWING) {
-            if (vx * vx + vz * vz < 4) {
+            if (!gifts.tied && vx * vx + vz * vz < 4) {
                 return;
             }
-            to = MathUtils.atan2(vz, vx) * MathUtils.radiansToDegrees;
+            to = gifts.tied ? yaw : MathUtils.atan2(vz, vx) * MathUtils.radiansToDegrees;
         } else if (gifts.stone) {
             return;
         } else if (gifts.way == Gifts.Way.CLIMB && (gifts.rope[5] != 0 || gifts.rope[6] != 0)) {
@@ -869,14 +914,20 @@ public final class Player extends Body {
             spent = true; // what held the wing open is no jump
         }
         if (onGround && !wasOnGround && !flying && !noclip) {
+            lastImpactSpeed = flared(lastImpactSpeed);
             landed = lastImpactSpeed * (netted(world, y - 0.12) ? NET_GIVES : 1);
         } else if ((sinceBlown < THROWS || soared) && struck > 0 && !onGround && !flying && !noclip && gifts.way != Gifts.Way.CLIMB && gifts.way != Gifts.Way.CLING) {
             // Thrown against the roof or the wall by the wind or a blast, or flown into it: rock is as hard there as it is below.
-            landed = struck * (netted(world, y + height + 0.12) ? NET_GIVES : 1);
+            landed = flared(struck) * (netted(world, y + height + 0.12) ? NET_GIVES : 1);
         }
         if (onGround && !wasOnGround && lastImpactSpeed > LANDING_DIP_FROM) {
             stepOffset -= Math.min(LANDING_DIP_MAX, (lastImpactSpeed - LANDING_DIP_FROM) * LANDING_DIP_PER_SPEED);
         }
+    }
+
+    /** What is left of how hard they come against something, if they have a wing to brake with. */
+    private float flared(float speed) {
+        return gifts.membrane <= 0 ? speed : Math.max(0, speed - FLARES * (0.5f + 0.5f * gifts.membrane) * spread);
     }
 
     /** Stride phase between the last tick and this one. */
@@ -1245,6 +1296,30 @@ public final class Player extends Body {
         wind[0] = wind[1] = wind[2] = 0;
         if (air != null) {
             air.wind((float) x, (float) (y + HEIGHT * 0.5), (float) z, wind);
+            if (wind[1] > 0) {
+                wind[1] *= ironed() ? 0 : lee.open;
+            }
         }
+    }
+
+    /** In iron, on their feet: no wind from below takes them off the ground. */
+    private boolean ironed() {
+        return onGround && gifts.heavy > 0;
+    }
+
+    /** Looks what rock keeps the wind off them, if it blows up at them at all. */
+    private void shelter(World world, boolean feels) {
+        lee.none();
+        if (feels && air != null) {
+            air.wind((float) x, (float) (y + HEIGHT * 0.5), (float) z, wind);
+            if (wind[1] > FELT) {
+                lee.look(world, this);
+            }
+        }
+    }
+
+    /** How hard the breath comes up round the edge they stand at: enough to lift whoever wears no iron, and no more than that. */
+    private float rush(float falls) {
+        return lee.lip <= 0 || gifts.heavy > 0 || gifts.braced ? 0 : Math.min(falls + LIFTS_BY, RUSH * lee.lip * air.wind.throat((float) y, air.time()));
     }
 }

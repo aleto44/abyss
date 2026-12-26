@@ -498,6 +498,11 @@ public final class Grown {
     /** Further than this in no time, and they went through a door that leads elsewhere. */
     static final double ELSEWHERE = 30;
 
+    /** Whether a line of silk is out. */
+    boolean spun() {
+        return silk != null;
+    }
+
     private void silk() {
         Player p = play.player;
         Gifts g = p.gifts;

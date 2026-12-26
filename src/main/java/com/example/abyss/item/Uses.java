@@ -156,7 +156,7 @@ public final class Uses {
             case DRY_SOCK -> List.of(right("rub yourself dry"));
             case FRIENDS_WHISTLE -> List.of(right("blow it"));
 
-            case GRAPNEL -> List.of(new Use(Button.GUARD, "and let go", "swing it, and throw it"), new Use(Button.GUARD, "with it out there", "haul on the rope"));
+            case GRAPNEL -> List.of(new Use(Button.GUARD, "and let go", "swing it, and throw it"), new Use(Button.GUARD, "with it out there", "haul on the rope"), new Use(Button.LEFT, "with it out there", "have it back"));
             case COINS, LAMP, TORCH, CAP_LAMP, FLARE, GLOWCAP, KNIFE, SWORD, POWDER, DRESSING, BLOOD_RELIC, PICK, HAMMER, PEG, TONGS, AXE, SICKLE, CLEAVER, BOW, ARROW, SPEAR, STAFF, SAW,
                  BROOM, HOE, FLAIL, ROD, PADDLE, NET, PAIL, PAILS, YOKE, COIL, LEDGER, QUILL, BOOK, LETTER, KEY, CURTAIN_PELT, STUMP_FEATHER, PALE_SKIN, HOOD, WIDE_HAT, COWL, CREST, GREATCOAT, ROBE,
                  MANTLE, CAPE, PLATES, QUILT, BOILED, MUG, SPOON, BREAD, APPLE, CHEESE, BOTTLE, BOWL, CANDLE, FISH, CRATE, CHEST, CASE, SACK, FLOUR, KEG, BOARDS, LOG, STONE, BARS, CLOTH, HIDE,

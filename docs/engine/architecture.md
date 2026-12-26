@@ -669,7 +669,9 @@ What there is and how it plays: [`artifacts.md`](../game/artifacts.md#built) and
 - **How a rope lies** has two answers. While somebody has to do with it, it is an `art/Rope`: a chain of points that fall, are never further apart than the rope is long and never in anything solid, so it lies over an edge and piles up by itself.
   Once it hangs still, `play/Hung` draws it from its tie round the edge and down close to the wall, out to the hands of whoever climbs it, with what is left in loops at the foot.
 - **Over an edge** (`entity/Ledge`): whoever climbs a rope and gets both hands to the top takes hold of the edge, heaves up, gets a knee on it and stands. `Player.over` is how far they are; it is a way of moving (`Gifts.Way.OVER`), and going down, or stepping back from the edge, has them hang on the rope again.
-- **The grapnel** is an `art/Grapnel` while it is swung, thrown and dragged, and a `Device` once it holds. `play/Grapnels` is the player's side: the button, pulling to test it, and a poor hold giving way. How good a hold is follows from the place, so it is the same there every time; a poor one keeps mark 2 in the item, a tried one 3.
+- **The grapnel** is an `art/Grapnel` while anybody has its rope in hand: swung, thrown, dragged, holding, and on its way back (`RETURNS`, the iron running along the rope as it lies). It is a `Device` once they let the rope go, and an `art/Grapnel` again when somebody in the air takes hold of that.
+  What rope isn't out there is in the coil in their hand, so none of it ever lies in a heap; `Rope.pulled` says whether an end is really drawn at, or only has loose bows beside it. It comes back by itself when something else is in hand, when they are further off than it is long, and when hauling gets it nowhere.
+  Swinging is `Player.hangsOn`: the rope from the last corner it lies over (`Grapnel.from`) is a tether, and climbing changes how long that is. `play/Grapnels` is the player's side: the buttons, pulling to test it, and a poor hold giving way. How good a hold is follows from the place, so it is the same there every time; a poor one keeps mark 2 in the item, a tried one 3.
 - **Lights** (`play/Glow`): what the player carries, wears, set down or threw, how long it still burns, and whether it is covered. It says so to `Lights` each frame, as everybody does ([`light.md`](light.md)).
 - **Sleeping** (`play/Sleep`) moves the shift of the day, and nothing else.
 - **What is built** (`build/`) is `Work`s: each a set of quarter cubes with a number, a sort and what it takes to be held. `Works` writes them into the world as `FINE` blocks (`WorldEdits`, by hand), over what was in the block before
@@ -892,6 +894,8 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   doing (`Puppet`; [above](#things-and-hands-item-play)).
 - **Gliding is flight** (`entity/Wings`): weight, a lift that only turns the way one goes, and drag, from the velocity one opens the membrane with. The look is where the nose points. It leans back no further than carries, but looked up steeply it stands across the air and brakes. Air going down counts for a third,
   so that the in-breath's speed is kept. The other delvers fly by the same rules (`delve/Feet.glides`), folding and opening to keep to their line.
+  A spread wing flares by itself on coming down or against rock: up to 14 blocks a second come off the blow (`Player.flared`), half as much from a young one, and it fades within 0.7 s of folding it.
+  The path never goes past straight down or up, or the heading would turn about every tick.
 - What artifacts let a body do besides (glide, cling, climb a rope, stream through a wall) is set in `Gifts` before each tick by whoever keeps the
   player's things; `Player` only moves by it.
 - Walking into a one-block step lifts the body onto it (the move is retried one block higher,

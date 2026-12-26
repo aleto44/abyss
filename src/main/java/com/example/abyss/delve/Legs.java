@@ -63,6 +63,7 @@ public final class Legs {
         float membrane = (float) grown.applyAsDouble(Kind.GLIDER_MEMBRANE);
         float grip = (float) grown.applyAsDouble(Kind.LIMPET_GRIP);
         float roots = (float) grown.applyAsDouble(Kind.HEARTWOOD);
+        body.gifts.braced = true;
         body.gifts.sacs = sacs;
         body.gifts.membrane = membrane;
         body.gifts.grip = grip;
