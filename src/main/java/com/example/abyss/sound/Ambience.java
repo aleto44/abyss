@@ -27,7 +27,7 @@ final class Ambience {
     private static final float WIND_IN_CAVE = 0.1f;
     /** Horizontal wind that is as loud as it gets, and breath, in blocks a second. */
     private static final float FULL_WIND = 11;
-    private static final float FULL_BREATH = 13;
+    private static final float FULL_BREATH = 60;
     /** The eruption starts down here. */
     private static final float VENTS = Layer.THE_BOILER.getYEnd() + 300;
 
@@ -118,7 +118,7 @@ final class Ambience {
         air.wind.at((float) x, (float) y, (float) z, t, wind);
         float level = Math.min(1, (float) Math.hypot(wind[0], wind[2]) / FULL_WIND);
         mixer.hold(Sound.WIND, level * level * open, 1); // never higher as it grows: that is what an engine does
-        float up = Math.clamp(wind[1] / FULL_BREATH, -1, 1);
+        float up = Math.signum(wind[1]) * (float) Math.sqrt(Math.min(1, Math.abs(wind[1]) / FULL_BREATH)); // a breeze is heard, and a storm roars
         mixer.hold(Sound.BREATH_OUT, Math.max(0, up) * open, 0.85f + 0.3f * Math.abs(up));
         mixer.hold(Sound.BREATH_IN, Math.max(0, -up) * open, 0.85f + 0.3f * Math.abs(up));
         // From the sea down, where the whirlpool shows it too.

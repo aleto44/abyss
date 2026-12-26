@@ -11,9 +11,9 @@ package com.example.abyss.world.air;
  * <table>
  *   <tr><th>Phase</th><th>Stage</th><th>Flow</th></tr>
  *   <tr><td>0–0.04</td><td>{@link Stage#ERUPTION}</td><td>rises fast to 1</td></tr>
- *   <tr><td>0.04–0.40</td><td>{@link Stage#OUT_BREATH}</td><td>dies away from 1</td></tr>
+ *   <tr><td>0.04–0.40</td><td>{@link Stage#OUT_BREATH}</td><td>1 until 0.24, a minute of it, then dies away</td></tr>
  *   <tr><td>0.40–0.50</td><td>{@link Stage#LULL}</td><td>about 0</td></tr>
- *   <tr><td>0.50–0.86</td><td>{@link Stage#IN_BREATH}</td><td>down to −0.6 and back</td></tr>
+ *   <tr><td>0.50–0.86</td><td>{@link Stage#IN_BREATH}</td><td>down to −0.55 and back</td></tr>
  *   <tr><td>0.86–1</td><td>{@link Stage#WARNING}</td><td>about 0: the whirlpool slows, its core narrows</td></tr>
  * </table>
  */
@@ -22,11 +22,13 @@ public final class Breath {
     /** One cycle, in seconds. It divides the renderers' one-hour clock, so the cycle stays whole. */
     public static final float PERIOD = 300f;
     static final float ERUPTION_END = 0.04f;
+    /** Until here the out-breath holds: a minute, long enough to carry somebody up the whole Throat. */
+    static final float HOLD_END = 0.24f;
     static final float OUT_END = 0.40f;
     static final float IN_START = 0.50f;
     static final float WARNING_START = 0.86f;
     /** The in-breath's strongest flow, against the out-breath's 1. */
-    static final float IN_PEAK = 0.6f;
+    public static final float IN_PEAK = 0.55f;
 
     public enum Stage { ERUPTION, OUT_BREATH, LULL, IN_BREATH, WARNING }
 
@@ -69,10 +71,7 @@ public final class Breath {
             return t * t * (3f - 2f * t);
         }
         if (p < OUT_END) {
-            // Dies away: fast at first, then slowly to nothing.
-            float t = (p - ERUPTION_END) / (OUT_END - ERUPTION_END);
-            float left = 1f - t;
-            return left * left * (1f + t);
+            return holds(p);
         }
         if (p < IN_START) {
             return 0f;
@@ -82,6 +81,31 @@ public final class Breath {
             return -IN_PEAK * (float) Math.sin(Math.PI * t);
         }
         return 0f;
+    }
+
+    /** What is left of the out-breath once it blows: all of it for a minute, and then less and less. */
+    private static float holds(float p) {
+        float t = Math.clamp((p - HOLD_END) / (OUT_END - HOLD_END), 0f, 1f);
+        return 1f - t * t * (3f - 2f * t);
+    }
+
+    /** How long the front takes from one end of a tube like the Throat to the other, in seconds; how long after the eruption it is at the lower end; and how soon it blows with all it has. */
+    static final float FRONT = 10f;
+    static final float FRONT_FROM = 4f;
+    static final float FRONT_RISES = 2.5f;
+
+    /**
+     * How hard it blows in a tube, −1 to 1, some way up it (0 its lower end, 1 its upper): there the breath has a front. The out-breath comes up from below and is there
+     * from one moment to the next; the in-breath comes down from above.
+     */
+    public static float flow(float seconds, float up) {
+        float p = phase(seconds);
+        if (p >= OUT_END) {
+            return p < IN_START ? 0f : Math.min(0f, flow(seconds - FRONT * (1f - up)));
+        }
+        float since = p * PERIOD - FRONT_FROM - FRONT * up;
+        float t = Math.clamp(since / FRONT_RISES, 0f, 1f);
+        return t * t * (3f - 2f * t) * holds(p);
     }
 
     /**

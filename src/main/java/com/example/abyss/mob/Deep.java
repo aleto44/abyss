@@ -714,6 +714,7 @@ abstract class Deep extends Mob {
             wind[0] = wind[1] = wind[2] = 0;
             if (rides() > 0) {
                 pit.keeper.wind(x, y, z, wind);
+                wind[1] /= 1 + Math.abs(wind[1]) / SPILLS; // it lives with that wind, and lets by what it doesn't want of it
             }
         }
         double go = speed * lame() * Math.min(1, 0.25 + d);
@@ -724,6 +725,9 @@ abstract class Deep extends Mob {
         drives(dt);
         heads(vx, vy, vz, quick, dt);
     }
+
+    /** From this wind on, blocks a second up or down, they spill half of it: folded, furled, or edge on. */
+    private static final float SPILLS = 25;
 
     /** Only drifts, and slows down. */
     void drift(float quick, float dt) {

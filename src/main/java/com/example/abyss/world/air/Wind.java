@@ -5,6 +5,7 @@ import com.example.abyss.world.gen.GridGenerator;
 import com.example.abyss.world.gen.Layer;
 import com.example.abyss.world.gen.ShaftLight;
 import com.example.abyss.world.gen.drain.DrainGenerator;
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 
 /**
  * The air's movement anywhere in the world, in blocks per second, as a function of position and
@@ -14,9 +15,12 @@ import com.example.abyss.world.gen.drain.DrainGenerator;
  * <ul>
  *   <li><b>The breath</b> ({@link Breath}) up and down the central shaft. The same air has to
  *       pass every height, so it is fastest where the shaft is narrowest: its speed goes as
- *       {@code 1 / radius²} ({@link ShaftLight#radius}), {@value #BREATH_FLOW} / r² at full flow,
- *       up to {@value #MAX_UPDRAFT}. That makes the Throat (radius 60) and the Drain the windy
- *       places, about 16 and 24 blocks a second, and the wide chambers nearly still.</li>
+ *       {@code 1 / radius²} ({@link ShaftLight#radius}), {@value #BREATH_FLOW} / r² at full flow.
+ *       In the Throat (radius 60) that is 95 blocks a second, more than anybody falls: it carries
+ *       them up. It blows like that in the middle; along the wall there is less of it, and next to
+ *       none in the hollows and caves. There it has a front too, that runs up the tube or down it
+ *       ({@link Breath#flow(float, float)}). The wide chambers are nearly still. From the sea down water takes
+ *       the brunt of it, and it stays under {@value #MAX_BELOW}.</li>
  *   <li><b>Each layer's own drift</b>: a prevailing wind, its direction veering slowly, with
  *       gusts that travel along with it (so a gust crosses a meadow as a wave).</li>
  *   <li><b>The whirlpool's spin</b>: air in its core and down the Drain turns with the water.</li>
@@ -24,9 +28,16 @@ import com.example.abyss.world.gen.drain.DrainGenerator;
  */
 public final class Wind {
 
-    /** Volume of the breath at full flow, as speed × radius² (so 60² × 16 in the Throat). */
-    static final float BREATH_FLOW = 57_600f;
-    static final float MAX_UPDRAFT = 24f;
+    /** Volume of the breath at full flow, as speed × radius² (so 60² × 95 in the Throat). */
+    static final float BREATH_FLOW = 342_000f;
+    static final float MAX_UPDRAFT = 95f;
+    static final float MAX_BELOW = 24f;
+    /** Of the wind in the middle of the Throat, how much there is right at its wall; how far out from it all of it blows; and how far into the rock there is any. */
+    static final float AT_WALL = 0.3f;
+    static final float LEE = 22f;
+    static final float INTO = 7f;
+    /** How far past either end of the Throat its jet reaches. */
+    static final float JET = 110f;
     /** How fast the air turns round the whirlpool's axis at the Drain's wall. */
     static final float SPIN = 5f;
 
@@ -69,8 +80,18 @@ public final class Wind {
         float shaft = ShaftLight.radius(y);
         float inside = 1f - smoothstep(shaft, shaft + ShaftLight.fadeWidth(shaft), r);
         if (inside > 0f && y < 0f) {
-            float speed = Math.min(MAX_UPDRAFT, BREATH_FLOW / (shaft * shaft));
-            wy += Breath.flow(seconds) * speed * inside;
+            float speed = Math.min(y < Layer.OCEANIA.getYStart() ? MAX_BELOW : MAX_UPDRAFT, BREATH_FLOW / (shaft * shaft));
+            float up = (y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM);
+            float flow = y < Layer.OCEANIA.getYStart() ? Breath.flow(seconds) : Breath.flow(seconds, Math.clamp(up, 0f, 1f));
+            wy += flow * speed * inside;
+        }
+        // Out of the Throat it goes on for a way as a jet, wider and weaker, before the open air has all of it.
+        float past = Math.max(ThroatGenerator.BOTTOM - y, y - ThroatGenerator.TOP);
+        if (past < JET) {
+            float up = (y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM);
+            float tube = BREATH_FLOW / (ThroatGenerator.RADIUS * ThroatGenerator.RADIUS) * open(x, y, z, r) * Breath.flow(seconds, Math.clamp(up, 0f, 1f));
+            float k = past <= 0f ? 1f : 1f - smoothstep(0f, JET, past);
+            wy += (tube - wy) * k;
         }
 
         // The layer's drift: a direction that veers slowly over the hours, gusts riding on it.
@@ -104,6 +125,12 @@ public final class Wind {
         out[0] = wx;
         out[1] = wy;
         out[2] = wz;
+    }
+
+    /** How much of the wind in the middle of the Throat there is so far from its axis. */
+    private static float open(float x, float y, float z, float r) {
+        float off = ThroatGenerator.wallAt((int) Math.floor(y), (float) Math.atan2(z, x)) - r;
+        return off >= 0f ? AT_WALL + (1f - AT_WALL) * smoothstep(0f, LEE, off) : AT_WALL * (1f - smoothstep(0f, INTO, -off));
     }
 
     /** A layer's prevailing speed at height y; in the Edge it dies away going down into the pit. */

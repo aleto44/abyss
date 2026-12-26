@@ -5,6 +5,7 @@ import com.example.abyss.entity.PlayerInput;
 import com.example.abyss.item.Device;
 import com.example.abyss.item.Kind;
 import com.example.abyss.world.World;
+import com.example.abyss.world.air.Air;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -175,7 +176,9 @@ public final class Legs {
         }
         feet.hurries = hurries;
         rope();
-        if (feet.going()) {
+        if (feet.going() && waits(dt)) {
+            in.clear();
+        } else if (feet.going()) {
             Feet.How h = feet.tick(dt);
             if (h != Feet.How.GOING) {
                 how = h == Feet.How.THERE ? How.THERE : How.LOST;
@@ -192,6 +195,51 @@ public final class Legs {
         body.tick(world, in, dt);
         return how;
     }
+
+    /** The wind moves them as it does everybody, and the sea. */
+    public void feels(Air air) {
+        body.air = air;
+    }
+
+    /**
+     * Whether they would rather not leave the ground just now: whoever means to float down or glide waits for the breath to be over, and looks how long the lull lasts; nobody leaps when
+     * it blows harder than they weigh.
+     */
+    private boolean waits(float dt) {
+        Route.Step s = feet.step();
+        if (body.air == null || s == null || !body.onGround || feet.committed()) {
+            return false;
+        }
+        double takes = switch (s.way()) {
+            case FLOAT, GLIDE -> Math.clamp((body.y - s.y()) / FLOATS_DOWN, 3, LULL);
+            case LEAP, DROP, OWN_ROPE, TIE -> 2;
+            default -> 0;
+        };
+        if (takes == 0) {
+            return false;
+        }
+        sniffs -= dt;
+        if (sniffs > 0) {
+            return blows;
+        }
+        sniffs = 0.25f;
+        float most = s.way() == Route.Way.FLOAT || s.way() == Route.Way.GLIDE ? 4 : 30;
+        blows = false;
+        for (double t = 0; t <= takes && !blows; t += 2) {
+            for (double k = 0; k <= 1 && !blows; k += 0.5) {
+                body.air.wind.at((float) (body.x + (s.x() - body.x) * k), (float) (body.y + (s.y() - body.y) * k) + 1, (float) (body.z + (s.z() - body.z) * k), body.air.time() + (float) t, wind);
+                blows = Math.abs(wind[1]) > most;
+            }
+        }
+        return blows;
+    }
+
+    /** How fast they reckon to come down through the air, and for no longer than this ahead do they look: the breath gives them no longer lull. */
+    private static final double FLOATS_DOWN = 6;
+    private static final double LULL = 24;
+    private float sniffs;
+    private boolean blows;
+    private final float[] wind = new float[3];
 
     /** Which rope they mean to take hold of, if the next step is along one. */
     private void rope() {
