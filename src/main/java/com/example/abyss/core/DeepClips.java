@@ -54,7 +54,7 @@ final class DeepClips {
 
     static final List<Film> FILMS = List.of(
             alone("throat-dusk", "", 20.6, 30, 24, 7.5, 5.5, 2),
-            alone("gliders", "GLIDERS", 20.7, 40, 16, 6, 1.6, 5),
+            alone("gliders", "GLIDERS", 20.7, 100, 16, 6, 1.6, 5),
             met("spinner", "NETSPINNER", 11, 40, 4.4, 3.4, 1, struggle(24, 20)),
             met("spinner-mends", "NETSPINNER", 11, 40, 4.4, 3.4, 1, struggle(25, 22)),
             alone("spinner-spins", "NETSPINNER", 11, 40, 20, 13, 6, 4),
@@ -66,6 +66,8 @@ final class DeepClips {
             alone("kites-net", "KITES", 11, 106, 26, 13, 9, 2),
             alone("kite-caught", "NETSPINNER", 11, 104, 40, 7.5, 3.6, 2),
             alone("flock-lands", "", 12, 284, 40, 40, 6, -0.7),
+            alone("kites-blown", "KITES", 12, 325, 11, 13, 2, 0),
+            alone("flock-blown", "", 12, 318, 18, 34, 4, 0),
             alone("flock-crag", "", 12, 11 + 52, 52, 40, 12, 1.5),
             alone("flock-splits", "", 12, 243, 60, 190, 14, 0.6),
             alone("flock-old", "", 19.85, 60, 45, 74, 24, 1),

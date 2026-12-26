@@ -226,7 +226,7 @@ final class Kite extends Deep {
         switch (does) {
             case PERCHES -> {
                 hangs();
-                if ((up() && left <= 0 || afraid > 0) && !braces()) {
+                if (up() && left <= 0 && !braces() || afraid > 0) { // whoever frightens it off when it had better stay has it blown away
                     vx = on.nx() * 4;
                     vy = 0.5f;
                     vz = on.nz() * 4;
@@ -329,7 +329,7 @@ final class Kite extends Deep {
                 double hz = on.z() + on.nz() * 1.7;
                 double d = far(hx - x, hy - y, hz - z);
                 glide(hx, hy + Math.min(4, d * 0.15), hz, Math.min(10, 1.8 + d), 2.8f, dt);
-                if (d < 1.1) {
+                if (d < 1.1 && !gale()) { // in that wind there is no getting hold of anything
                     perch();
                 } else if (left < -90) {
                     soarsHere(); // it can't get there

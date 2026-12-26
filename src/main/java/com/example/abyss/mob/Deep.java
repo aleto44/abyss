@@ -727,19 +727,88 @@ abstract class Deep extends Mob {
             feels = 0.13f;
             looks(dx / d, dy / d, dz / d, Math.min(d, 1 + speed * 0.5 + room()));
             wind[0] = wind[1] = wind[2] = 0;
-            if (rides() > 0) {
+            tossed = wings && !pit.pictured() && gale();
+            if (rides() > 0 || tossed) {
                 pit.keeper.wind(x, y, z, wind);
-                wind[1] /= 1 + Math.abs(wind[1]) / SPILLS; // it lives with that wind, and lets by what it doesn't want of it
+                if (!tossed) {
+                    wind[1] /= 1 + Math.abs(wind[1]) / SPILLS; // it lives with that wind, and lets by what it doesn't want of it
+                }
             }
         }
         double go = speed * lame() * Math.min(1, 0.25 + d);
         float k = Math.min(1, dt * quick);
+        toss += ((tossed ? 1 : 0) - toss) * Math.min(1, dt * (tossed ? 5 : 1.5f));
+        if (tossed) {
+            // Its wings are of little use to it: over and over, and across from one side to the other.
+            k *= 0.5f;
+            tumbled += dt * (2.2f + 0.06f * (float) far(wind[0], wind[1], wind[2]));
+            vx += (float) Math.sin(t * 1.9 + slot * 2) * 16 * dt;
+            vz += (float) Math.cos(t * 1.6 + slot * 3) * 16 * dt;
+            // Out from the wall, to where it blows hardest.
+            double r = Math.max(1, Math.hypot(x, z));
+            double in = Math.clamp((r / ThroatGenerator.wallAt((int) y, (float) Math.atan2(z, x)) - 0.55) * 2.6, 0, 1) * 34 * dt;
+            vx -= (float) (x / r * in);
+            vz -= (float) (z / r * in);
+        }
         vx += (float) (aheadX * go - vx) * k;
         vy += (float) (aheadY * go - vy) * k;
         vz += (float) (aheadZ * go - vz) * k;
         drives(dt);
         heads(vx, vy, vz, quick, dt);
     }
+
+    /** Whether the breath has it, in the air; how far that shows; and how far over it has gone with that. */
+    private boolean tossed;
+    private float toss;
+    private float tumbled;
+    /** Seconds until it can be hurt again by what it is thrown against. */
+    private float dashed;
+
+    /** How hard it can blow in the Throat, −1 to 1, before it can't hold its own any more. */
+    float holdsOut() {
+        return 0.42f;
+    }
+
+    final boolean gale() {
+        return y < ThroatGenerator.TOP && y > ThroatGenerator.BOTTOM && Math.abs(Breath.flow(pit.keeper.seconds(), tube())) > holdsOut();
+    }
+
+    /** What of the wind it goes along with now. */
+    private float borne() {
+        return tossed ? 0.85f : rides();
+    }
+
+    /** It is thrown against something, that fast: half as fast again as it could fly there, and it is dead. */
+    private void dashes(double hard) {
+        if (hard < 9 || pit.age < dashed || dead) {
+            return;
+        }
+        dashed = (float) pit.age + 0.5f;
+        pit.keeper.sound(Sound.THUD, x, y, z, 0.9f, 1);
+        hurt((float) (hard - 7) / 14 * tough(), -wind[0], -wind[2], null);
+    }
+
+    /** Dead, the breath takes it along as it does anything loose. Whether it does. */
+    private boolean blown(float dt) {
+        if (!dead || snare != null || pit.pictured() || y > ThroatGenerator.TOP || y < ThroatGenerator.BOTTOM || Math.abs(Breath.flow(pit.keeper.seconds(), tube())) < 0.3f || weight() > 2 || !feathered) {
+            return false;
+        }
+        pit.keeper.wind(x, y, z, wind);
+        float k = Math.min(1, dt * 1.2f);
+        vx += (wind[0] * 0.8f - vx) * k;
+        vy += (wind[1] * 0.8f - vy) * k - 14 * dt;
+        vz += (wind[2] * 0.8f - vz) * k;
+        wind[0] = wind[1] = wind[2] = 0;
+        tossed = false;
+        toss = 1;
+        tumbled += dt * 5;
+        falls = true;
+        drives(dt);
+        return true;
+    }
+
+    /** It had wings while it lived. */
+    private boolean feathered;
 
     /** From this wind on, blocks a second up or down, they spill half of it: folded, furled, or edge on. */
     private static final float SPILLS = 25;
@@ -751,15 +820,20 @@ abstract class Deep extends Mob {
 
     /** Goes on by as much as it is fast and the wind takes it, and stops at what is solid. */
     private void drives(float dt) {
-        double nx = x + (vx + wind[0] * rides()) * dt;
-        double ny = y + (vy + wind[1] * rides()) * dt;
-        double nz = z + (vz + wind[2] * rides()) * dt;
+        float rides = borne();
+        double nx = x + (vx + wind[0] * rides) * dt;
+        double ny = y + (vy + wind[1] * rides) * dt;
+        double nz = z + (vz + wind[2] * rides) * dt;
         if (!fits(x, y, z)) {
             frees(dt);
             return;
         }
         if (!fits(nx, ny, nz)) {
             struck = true;
+            if (tossed) {
+                boolean up = !fits(x, ny, z);
+                dashes(up ? Math.abs(vy + wind[1] * rides) : Math.hypot(vx + wind[0] * rides, vz + wind[2] * rides));
+            }
             if (fits(nx, ny, z)) {
                 nz = z;
                 vz *= -0.2f;
@@ -837,6 +911,9 @@ abstract class Deep extends Mob {
     /** Dead, it does as anything does in water: it goes down, slowly, and stays where it comes to rest. Elsewhere it falls. */
     @Override
     boolean drifts(float dt) {
+        if (blown(dt)) {
+            return true;
+        }
         if (snare != null && !snare.loose) {
             if (dead) {
                 snare.tick(dt);
@@ -874,7 +951,12 @@ abstract class Deep extends Mob {
 
     /** Stands the first joint at its middle, in the air or in the water. */
     Affine afloat(double cx, double cy, double cz, float alpha) {
-        return fallen(rig.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) turned(wasYaw, yaw, alpha), scale), 4);
+        Affine a = fallen(rig.at[0].stand((float) (mix(wasX, x, alpha) - cx), (float) (mix(wasY, y, alpha) - cy), (float) (mix(wasZ, z, alpha) - cz), (float) turned(wasYaw, yaw, alpha), scale), 4);
+        if (toss > 0.01f && (wings || falls)) {
+            float over = (float) Math.IEEEremainder(tumbled, 2 * Math.PI) * toss;
+            a.pitch(over).roll(0.8f * toss * (float) Math.sin(tumbled * 0.7));
+        }
+        return a;
     }
 
     // ------------------------------------------------------------------ being fought: see Hurtable
@@ -930,6 +1012,7 @@ abstract class Deep extends Mob {
         at = null;
         if (wings) {
             wings = false;
+            feathered = true;
             falls = true;
         }
     }

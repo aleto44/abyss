@@ -170,6 +170,30 @@ class NailTest {
         assertTrue(Math.hypot(p.x() - d.x, p.z() - d.z) > 1.5, "free again");
     }
 
+    /** Whoever comes down from high up lies on the air on the way, and hits the ground dead; and a fall of a few blocks is no such thing. */
+    @Test
+    void whoeverFallsFromHighUpDiesOnTheGround() {
+        int[] heard = new int[1];
+        com.example.abyss.life.Folk.Splat was = folk.splat;
+        folk.splat = (x, y, z, speed) -> heard[0]++;
+        try {
+            Person p = partner("fight");
+            folk.flings(town, p, 0, 9, 0);
+            run(2);
+            assertFalse(p.dead(), "a tumble");
+            folk.flings(town, p, 0, 48, 0);
+            run(2);
+            assertFalse(p.dead(), "still in the air");
+            assertTrue(p.y() > HIGH * Chunk.SIZE + 20);
+            run(4);
+            assertTrue(p.dead());
+            assertEquals(1, heard[0]);
+            assertEquals(HIGH * Chunk.SIZE, p.y(), 0.3);
+        } finally {
+            folk.splat = was;
+        }
+    }
+
     private void look(Device d) {
         double dx = d.x - player.x;
         double dy = d.y - player.y - Player.EYE_HEIGHT;

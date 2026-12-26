@@ -424,6 +424,9 @@ final class SwarmRenderer {
         glBindTexture(GL_TEXTURE_BUFFER, seatsTable);
         glActiveTexture(GL_TEXTURE0);
         for (Sweeps.Stream s : swarms.flying) {
+            if (s.many < 4) {
+                continue;
+            }
             boolean sent = false;
             int pieces = Math.clamp(s.many / 150, 4, PIECES);
             int each = s.many / pieces;

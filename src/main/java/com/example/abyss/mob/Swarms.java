@@ -28,6 +28,8 @@ public final class Swarms {
     private final Sweeps sweeps;
     /** Those of them that stay where they are. */
     final Wheels wheels;
+    /** Those the breath got hold of, one by one. */
+    final Blown blown = new Blown();
     /** How high whoever they are drawn for is, and somebody else's height who is asked about. */
     private double eye;
     private double eyeX;
@@ -102,6 +104,12 @@ public final class Swarms {
                 home[2] = s.site.z();
             }
             s.seats = seats.of(pit, f, s, cx, cy, cz, home);
+            if (Wheels.braces(f) && s.lands > 1) {
+                // Whoever has no place yet, since what they sit on isn't there or is too far off, is less and less to be seen: in that wind nobody hovers about by the wall.
+                double all = f.many() * Wheels.PARTIES[s.party] * (1 - wheels.lost(s.seed, s.party, age));
+                double hover = Math.max(1 - (s.lands - 1) / 7, s.off / 5);
+                s.many = (int) Math.min(all, Math.max(s.seats == null ? 0 : s.seats.many, all * Math.clamp(hover, 0, 1)));
+            }
             if (s.seats != null) {
                 down.add(s);
             }
@@ -111,7 +119,7 @@ public final class Swarms {
     /** Whoever comes too near to those that sit puts them up: sooner if they come fast. So does whatever large thing walks past. */
     private void flushes(double age) {
         for (Sweeps.Stream s : down) {
-            if (!s.sits() || Wheels.braces(wheels.flock(s.seed))) { // those of the Throat sit because it blows, or is about to: they hold on
+            if (!s.sits() || wheels.lost(s.seed, s.party, age) > 0) {
                 continue;
             }
             boolean off = false;
@@ -119,9 +127,12 @@ public final class Swarms {
                 off |= q.there() && s.seats.near(q.x(), q.y() + 1, q.z()) < 7 + 1.6 * Math.min(8, q.speed());
             }
             for (Mob m : pit.mobs()) {
-                off |= m.weight() >= 0.3f && !(m instanceof OldOne) && !m.gone() && Deep.far(m.x - s.seats.x, m.y - s.seats.y, m.z - s.seats.z) < 60 && s.seats.near(m.x, m.y + 1, m.z) < 4 + m.reach();
+                // Whoever clings there next to them, out of the same wind, bothers nobody.
+                off |= m.weight() >= 0.3f && (!Wheels.braces(wheels.flock(s.seed)) || Deep.far(m.vx, m.vy, m.vz) > 1.5) && !(m instanceof OldOne) && !m.gone() && Deep.far(m.x - s.seats.x, m.y - s.seats.y, m.z - s.seats.z) < 60 && s.seats.near(m.x, m.y + 1, m.z) < 4 + m.reach();
             }
-            if (off) {
+            if (off && Wheels.braces(wheels.flock(s.seed))) {
+                scatters(s, age); // those of the Throat sit because it blows, or is about to
+            } else if (off) {
                 wheels.puts(s, age);
                 pit.keeper.sound(Sound.SWEEPS_PASS, s.seats.x, s.seats.y + 2, s.seats.z, 1.1f, 0.9f + pit.random.nextFloat() * 0.2f);
                 // The others there see that, and are off as well.
@@ -133,6 +144,90 @@ public final class Swarms {
                 asked = -1;
             }
         }
+    }
+
+    /** Where those are that the breath has, all in all; or null. */
+    public double[] swept() {
+        return blown.middle();
+    }
+
+    /**
+     * A party that sat out the wind in the Throat is put up all the same: from now on every one of them is on its own, and the others next to it are off as well. Those
+     * nearest to whatever it was go first.
+     */
+    private void scatters(Sweeps.Stream s, double age) {
+        Quarry by = null;
+        for (Quarry q : pit.quarries) {
+            by = q.there() && (by == null || s.seats.near(q.x(), q.y(), q.z()) < s.seats.near(by.x(), by.y(), by.z())) ? q : by;
+        }
+        for (Sweeps.Stream o : down) {
+            if (o.seats == null || !o.sits() || wheels.lost(o.seed, o.party, age) > 0 || o != s && Deep.far(o.seats.x - s.seats.x, o.seats.y - s.seats.y, o.seats.z - s.seats.z) > 45) {
+                continue;
+            }
+            wheels.loses(o.seed, o.party, age);
+            Seats t = o.seats;
+            for (int i = 0; i < t.many; i++) {
+                double x = t.x + t.at[i * 8];
+                double y = t.y + t.at[i * 8 + 1];
+                double z = t.z + t.at[i * 8 + 2];
+                rises(x, y, z, t.at[i * 8 + 3], t.at[i * 8 + 4], t.at[i * 8 + 5], t.at[i * 8 + 6], 0.85f + 0.35f * pit.random.nextFloat(), by);
+            }
+        }
+        cries(s.seats.x, s.seats.y, s.seats.z);
+        asked = -1;
+    }
+
+    private void rises(double x, double y, double z, float yaw, float nx, float ny, float nz, float size, Quarry by) {
+        double far = by == null ? 12 : Math.min(60, Deep.far(x - by.x(), y - by.y(), z - by.z()));
+        blown.add(x, y, z, yaw, nx, ny, nz, size, (float) (0.05 + far / 32 + 0.5 * pit.random.nextFloat()));
+    }
+
+    private void cries(double x, double y, double z) {
+        pit.keeper.sound(Sound.SWEEPS_PASS, x, y + 2, z, 1.2f, 1.05f + pit.random.nextFloat() * 0.2f);
+        pit.keeper.sound(Sound.SWEEPS_PASS, x, y - 4, z, 1, 0.8f + pit.random.nextFloat() * 0.2f);
+    }
+
+    /** So near to somebody who moves the ones that sleep or wait on the Throat's wall are off as well, if they have to sit out the wind; and so far round that all others. */
+    private static final double WAKES = 5;
+    private static final double SPREADS = 17;
+
+    private void wakes() {
+        for (Quarry q : pit.quarries) {
+            if (!q.there() || q.speed() < 0.5 || !gale(q.y())) {
+                continue;
+            }
+            boolean near = false;
+            for (Perch p : perches) {
+                near |= Deep.far(p.on.x() - q.x(), p.on.y() - q.y() - 1, p.on.z() - q.z()) < WAKES;
+            }
+            boolean ours = beds >= 0 && beds != Wheels.GUEST && Wheels.braces(wheels.flock(beds)); // they sleep on rock, all of them
+            for (int i = 0; i < sleepers.size() && ours && !near; i++) {
+                Hold h = sleepers.get(i).on;
+                near = Deep.far(h.x() - q.x(), h.y() - q.y() - 1, h.z() - q.z()) < WAKES;
+            }
+            if (!near) {
+                continue;
+            }
+            perches.removeIf(p -> up(p.on, p.size, q));
+            if (ours) {
+                sleepers.removeIf(p -> up(p.on, p.size, q));
+            }
+            cries(q.x(), q.y(), q.z());
+        }
+    }
+
+    private boolean up(Hold h, float size, Quarry q) {
+        if (Deep.far(h.x() - q.x(), h.y() - q.y() - 1, h.z() - q.z()) > SPREADS) {
+            return false;
+        }
+        rises(h.x(), h.y(), h.z(), 0, h.nx(), h.ny(), h.nz(), size, q);
+        return true;
+    }
+
+    /** Whether it blows at a height of the Throat as nothing with wings can stand, or will before they could be down again. */
+    private boolean gale(double y) {
+        return y < com.example.abyss.world.gen.throat.ThroatGenerator.TOP && y > com.example.abyss.world.gen.throat.ThroatGenerator.BOTTOM && com.example.abyss.world.air.Breath.gale(pit.keeper.seconds(),
+                (float) ((y - com.example.abyss.world.gen.throat.ThroatGenerator.BOTTOM) / (com.example.abyss.world.gen.throat.ThroatGenerator.TOP - com.example.abyss.world.gen.throat.ThroatGenerator.BOTTOM)), Deep.BRACES);
     }
 
     private List<Sweeps.Stream> now() {
@@ -158,9 +253,14 @@ public final class Swarms {
         wheels.stooped(flock, dx, dy, dz, pit.breathed());
     }
 
-    void blast(double x, double y, double z) {
+    public void blast(double x, double y, double z) {
         sweeps.blast(x, y, z, pit.breathed(), clock);
         wheels.blast(x, y, z, pit.breathed(), clock);
+        for (Sweeps.Stream s : down) {
+            if (s.seats != null && s.sits() && Wheels.braces(wheels.flock(s.seed)) && wheels.lost(s.seed, s.party, pit.breathed()) == 0 && s.seats.near(x, y, z) < 70) {
+                scatters(s, pit.breathed()); // nobody holds on through that
+            }
+        }
         asked = -1;
     }
 
@@ -175,6 +275,8 @@ public final class Swarms {
             eyeZ = q.z();
         }
         flushes(pit.breathed());
+        wakes();
+        blown.tick(pit, dt, pit.breathed());
         for (Quarry q : pit.quarries) {
             if (!q.there() || q.y() < -11400 || q.y() > 200) {
                 continue;
@@ -381,6 +483,7 @@ public final class Swarms {
             room(cx, cy, cz, age);
         }
         roosts(cx, cy, cz, age, time, stage);
+        blown.show(stage, cx, cy, cz, age);
     }
 
     /** How much light the Risers give where whoever looks is, 0 to 1. */

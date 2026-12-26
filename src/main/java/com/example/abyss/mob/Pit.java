@@ -498,6 +498,15 @@ public final class Pit {
     }
 
     /** Whether something solid is at a place, down to a quarter of a block. */
+    /** Frightens all that live somewhere, for films. */
+    public void startles(long home) {
+        for (Mob m : mobs()) {
+            if (m instanceof Deep d && m.home.key() == home) {
+                d.scared(m.x, m.y + 2, m.z, 6);
+            }
+        }
+    }
+
     boolean blocked(double x, double y, double z) {
         int bx = (int) Math.floor(x);
         int by = (int) Math.floor(y);

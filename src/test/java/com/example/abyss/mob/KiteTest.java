@@ -63,6 +63,27 @@ class KiteTest {
         assertEquals(all.size(), (int) all.stream().filter(k -> k.doing().equals("PERCHES")).count(), "still up at night");
     }
 
+    /** Put up while it blows, it is carried off by that, and turned over and over; whether it lives through it or not, it isn't where it was. */
+    @org.junit.jupiter.api.Test
+    void whoeverIsFrightenedOffTheWallInTheGaleIsBlownAway() {
+        Wilds w = new Wilds(42);
+        Home home = w.homes(Layer.THE_THROAT).get(Home.Kind.KITES).get(4);
+        w.time(11);
+        w.breath = 50;
+        w.visit(home, 30, 3);
+        List<Kite> all = of(w).stream().filter(k -> k.home.key() == home.key()).toList();
+        assertTrue(!all.isEmpty() && all.stream().allMatch(k -> k.doing().equals("PERCHES")), "they sit it out");
+        double[] was = all.stream().mapToDouble(k -> k.y).toArray();
+        w.wind[1] = 45;
+        for (Kite k : all) {
+            k.scared(w.one.x, w.one.y, w.one.z, 6);
+        }
+        w.run(2.6);
+        for (int i = 0; i < was.length; i++) {
+            assertTrue(all.get(i).y > was[i] + 15, "up by " + (all.get(i).y - was[i]) + ", " + all.get(i).doing());
+        }
+    }
+
     /** Whoever hangs in silk can look up and see them wait. */
     @org.junit.jupiter.api.Test
     void theyWaitOverWhoeverIsCaught() {

@@ -49,7 +49,7 @@ class SnareTest {
         Home.Kind kind = Home.Kind.valueOf(who.split(" ")[0]);
         Weave w = kept();
         Wilds a = at(w, kind == Home.Kind.KITES ? 10 : 21);
-        a.breath = kind == Home.Kind.KITES ? 120 : 40; // kites sit out the wind, gliders ride it
+        a.breath = kind == Home.Kind.KITES ? 120 : 100; // kites sit out the wind, and gliders the worst of it
         List<Deep> all = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             all.add(put(a, kind, Double.parseDouble(who.split(" ")[1]), i));

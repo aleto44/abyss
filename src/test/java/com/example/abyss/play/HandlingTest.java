@@ -204,7 +204,10 @@ class HandlingTest {
             run(TICK);
         }
         assertTrue(play.down() && play.own.all().isEmpty());
-        assertEquals(List.of(), after(1));
+        List<Sound> rest = new ArrayList<>(after(1));
+        assertTrue(rest.contains(Sound.LAND_HARD), "the ground is heard");
+        rest.removeAll(List.of(Sound.LAND_HARD, Sound.HIT_FLESH, Sound.HIT_BONE));
+        assertEquals(List.of(), rest);
     }
 
     @Test

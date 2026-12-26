@@ -143,29 +143,58 @@ class MotionTest {
         }
     }
 
-    /** Falling for long they work at staying upright, at whatever speed; under an open umbrella, or in a short drop, they don't. */
-    @Test
-    void whoeverFallsForLongHasTroubleStayingUpright() {
-        double[] fallen = new double[3];
-        for (int k = 0; k < 3; k++) {
-            Mover m = new Mover();
-            m.way = Way.AIR;
-            m.up = k == 1 ? 0 : -20;
-            m.s.hand = k == 2 ? com.example.abyss.item.Kind.UMBRELLA : null;
-            float low = 1e9f;
-            float high = -1e9f;
-            for (int i = 0; i < 60 * 12; i++) {
-                m.step(1 / 60f);
-                float elbow = joints(m)[Look.ELBOW_L * 3 + 1];
-                if (i > 60 * 5) {
-                    low = Math.min(low, elbow);
-                    high = Math.max(high, elbow);
-                }
-            }
-            fallen[k] = high - low;
+    /** How far their feet are from under their head, level, for how far those are apart: 0 upright, and a lot lying. */
+    private double lies(Mover m) {
+        float[] j = joints(m);
+        double x = j[Look.NECK * 3] - j[Look.FOOT_L * 3];
+        double y = j[Look.NECK * 3 + 1] - j[Look.FOOT_L * 3 + 1];
+        double z = j[Look.NECK * 3 + 2] - j[Look.FOOT_L * 3 + 2];
+        return Math.hypot(x, z) / Math.max(0.05, Math.abs(y));
+    }
+
+    private void falls(Mover m, double seconds) {
+        for (int i = 0; i < 60 * seconds; i++) {
+            m.step(1 / 60f);
+            joints(m);
         }
-        assertTrue(fallen[0] > 0.25 && fallen[1] > 0.25, "their left elbow goes up and down by " + fallen[0] + " and " + fallen[1]);
-        assertTrue(fallen[2] < 0.4 * fallen[0], fallen[2] + " under an umbrella");
+    }
+
+    /** Falling fast they lie down on the air; whatever they do with their hands has them upright at once, and after it they lie down again. Not under an umbrella. */
+    @Test
+    void whoeverFallsForLongLiesOnTheAir() {
+        Mover m = new Mover();
+        m.way = Way.AIR;
+        m.up = -40;
+        m.way = Way.FOOT;
+        falls(m, 0.5);
+        m.way = Way.AIR;
+        falls(m, 0.3);
+        assertTrue(lies(m) < 0.8, "upright in a short drop: " + lies(m));
+        falls(m, 4);
+        assertTrue(lies(m) > 1.2, "lying: " + lies(m));
+        m.s.uses = true;
+        falls(m, 0.5);
+        assertTrue(lies(m) < 0.8, "upright to use something: " + lies(m));
+        m.s.uses = false;
+        falls(m, 3);
+        assertTrue(lies(m) > 1.2, "lying again: " + lies(m));
+        Mover under = new Mover();
+        under.way = Way.AIR;
+        under.up = -40;
+        under.s.hand = com.example.abyss.item.Kind.UMBRELLA;
+        falls(under, 4);
+        assertTrue(lies(under) < 0.8, "under an umbrella: " + lies(under));
+    }
+
+    /** Whoever hits the ground out of that is flat on it, whatever they did before. */
+    @Test
+    void whoeverHitsTheGroundIsFlatOnIt() {
+        Mover m = new Mover();
+        falls(m, 1);
+        m.s.fallen = 1;
+        m.s.splat = 3;
+        float[] j = joints(m);
+        assertTrue(j[Look.NECK * 3 + 1] < 0.6 && j[Look.FOOT_L * 3 + 1] < 0.6 && j[Look.ELBOW_L * 3 + 1] < 0.7, "head at " + j[Look.NECK * 3 + 1]);
     }
 
     /** Where the sole is: under the ball of the foot, or under the heel, whichever is lower. */

@@ -3364,6 +3364,14 @@ public final class Play {
         return town != null && town.sparring() != null && town.sparring().yields();
     }
 
+    /** Whoever they practise on is thrown up into the air, that fast: for films. */
+    public void hurls(float up) {
+        com.example.abyss.life.Person p = town.sparring();
+        if (p != null) {
+            town.folk.flings(town, p, 1, up, 0);
+        }
+    }
+
     /** Where whoever they practise on is, and which way a creature looks; or null. */
     public double[] sparring() {
         com.example.abyss.life.Person p = town == null ? null : town.sparring();

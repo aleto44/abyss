@@ -581,6 +581,7 @@ public final class Life {
             s.stance.motion.from(actor, (float) moment.yaw);
         }
         s.stance.style = p.style;
+        s.stance.splat = s.splat < 0 || !p.dead() ? -1 : (float) Math.max(0, folk.t + alpha * Folk.TICK - s.splat);
         s.stance.vx = (float) ((s.x - s.wasX) / Folk.TICK);
         s.stance.vy = (float) ((s.y - s.wasY) / Folk.TICK);
         s.stance.vz = (float) ((s.z - s.wasZ) / Folk.TICK);

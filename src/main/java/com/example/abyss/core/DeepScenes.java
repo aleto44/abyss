@@ -33,7 +33,7 @@ final class DeepScenes extends WildScenes {
     private static final List<Shot> SHOTS = List.of(
             new Shot("limpets", "LIMPETS", "14", 40), new Shot("limpets-near", "LIMPETS", "14", 40), new Shot("limpets-shut", "LIMPETS", "14", 118), new Shot("gliders", "GLIDERS", "14", 200),
             new Shot("kites", "KITES", "11", 106), new Shot("kites-perch", "KITES", "20.4", 60), new Shot("kites-stoop", "KITES", "13", 104),
-            new Shot("gliders-fly", "GLIDERS", "14", 30), new Shot("gliders-swoop", "GLIDERS", "14", 30), new Shot("spinner", "NETSPINNER", "14", 60), new Shot("spinner-near", "NETSPINNER", "11", 60),
+            new Shot("gliders-fly", "GLIDERS", "14", 100), new Shot("gliders-swoop", "GLIDERS", "14", 100), new Shot("spinner", "NETSPINNER", "14", 60), new Shot("spinner-near", "NETSPINNER", "11", 60),
             new Shot("spinner-feels", "NETSPINNER", "14", 60), new Shot("throat-dusk", "NETSPINNER", "20.8", 40), new Shot("throat-dusk-down", "", "20.6", 40), new Shot("risers-lamp", "", "20.9", 60),
             new Shot("risers-first", "", "20.1", 60), new Shot("risers-forest", "", "21.5", 100), new Shot("sweeps", "", "13", -9), new Shot("sweeps-ledge", "", "13", -9), new Shot("sweeps-throat", "", "13", 72),
             new Shot("sweeps-roost", "", "13", 200),
@@ -115,7 +115,7 @@ final class DeepScenes extends WildScenes {
 
     /** Which of the flocks that stay where they are a picture is of. */
     private static int flock(String name) {
-        return name.contains("old") ? 20 : name.contains("lands") ? 24 : name.contains("crag") ? 29 : name.contains("splits") ? 35 : name.contains("throat") ? 22 : name.contains("land") ? 26 : 36;
+        return name.contains("old") ? 20 : name.contains("lands") || name.contains("blown") ? 24 : name.contains("crag") ? 29 : name.contains("splits") ? 35 : name.contains("throat") ? 22 : name.contains("land") ? 26 : 36;
     }
 
     private static final double IN_FOREST = 150;
@@ -823,7 +823,7 @@ final class DeepScenes extends WildScenes {
             case "risers" -> new double[]{IN_FOREST, -1180, 0};
             case "sweeps" -> along(1, 0.5);
             case "sweeps-ledge" -> ledge(1);
-            case "flock-lands", "flock-crag" -> {
+            case "flock-lands", "flock-blown", "flock-crag" -> {
                 double[] at = pit.swarms().lands(flock(f.name()), 300 * 40);
                 yield new double[]{at[0] + at[3] * 3, at[1] + 3, at[2] + at[5] * 3};
             }
@@ -960,7 +960,7 @@ final class DeepScenes extends WildScenes {
                 pass(2);
                 return film(v, spot[0], spot[1], spot[2], f.off(), f.up(), 0.8);
             }
-            case "flock-lands", "flock-crag" -> {
+            case "flock-lands", "flock-blown", "flock-crag" -> {
                 pass(1);
                 return film(v, spot[0], spot[1], spot[2], f.off(), f.up(), Math.atan2(-spot[2], -spot[0]) + 0.5);
             }
@@ -992,6 +992,11 @@ final class DeepScenes extends WildScenes {
                 pass(2);
                 it = who("GLIDERS", g -> g.does().equals("SOARS"));
                 w = film(v, it.x(), it.y(), it.z(), f.off(), f.up(), it.yaw() + 0.7);
+            }
+            case "kites-blown" -> {
+                pass(2);
+                it = who("KITES", g -> g.does().equals("PERCHES"));
+                w = film(v, it.x(), it.y(), it.z(), f.off(), f.up(), in + 0.5);
             }
             case "limpets" -> {
                 it = big("LIMPETS");
@@ -1327,7 +1332,7 @@ final class DeepScenes extends WildScenes {
 
     double[] follows(DeepClips.Film f) {
         if (f.kind().isEmpty() && !f.name().equals("throat-dusk")) {
-            double[] m = f.name().equals("flock-splits") ? pit.swarms().middle(flock(f.name())) : null;
+            double[] m = f.name().equals("flock-splits") ? pit.swarms().middle(flock(f.name())) : f.name().equals("flock-blown") ? pit.swarms().swept() : null;
             return m == null ? spot : m;
         }
         Pit.Seen it = pit.all().stream().filter(s -> s.home() == who && s.slot() == slot).findFirst().orElse(null);
@@ -1368,6 +1373,12 @@ final class DeepScenes extends WildScenes {
                 pit.all().stream().filter(s -> s.kind().equals("GLIDERS") || s.kind().equals("NETSPINNER"))
                         .forEach(s -> System.out.printf(java.util.Locale.ROOT, "[film]   %s %d %s at %.0f %.0f %.0f%n", s.kind(), s.slot(), s.does(), s.x(), s.y(), s.z()));
             }
+        }
+        if (f.name().equals("kites-blown") && Math.abs(t - 2.5) < 0.01) {
+            pit.startles(who);
+        }
+        if (f.name().equals("flock-blown") && Math.abs(t - 4) < 0.01) {
+            pit.swarms().blast(spot[0], spot[1], spot[2]); // something goes off right by them
         }
         double each = switch (f.name()) {
             case "seamsnake" -> t < 8 ? 0.5 : 99;

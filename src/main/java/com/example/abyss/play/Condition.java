@@ -234,6 +234,26 @@ final class Condition {
 
     // ------------------------------------------------------------------ what hurts
 
+    /** From this fast on, blocks a second, the ground leaves nobody a leg to fall over on. */
+    private static final float SPLATS = 30;
+
+    /** What that sounds like, and what comes off them. */
+    private void splat(float speed) {
+        splat(play, play.player.x, play.player.y, play.player.z, speed);
+    }
+
+    /** The same for anybody. */
+    static void splat(Play play, double x, double y, double z, float speed) {
+        com.example.abyss.life.Strewn s = play.blade.strewn;
+        for (int i = 0; i < 9; i++) {
+            float a = i * 0.698f + 0.3f;
+            s.drips(x + 0.35 * Math.cos(a), y + 0.12, z + 0.35 * Math.sin(a), (float) Math.cos(a), 0.45f, (float) Math.sin(a), 9, Math.min(6.5f, speed * 0.11f));
+        }
+        play.heard(com.example.abyss.sound.Sound.LAND_HARD, x, y + 0.2, z, 1, 0.8f);
+        play.heard(com.example.abyss.sound.Sound.HIT_FLESH, x, y + 0.2, z, 1, 0.62f);
+        play.heard(com.example.abyss.sound.Sound.HIT_BONE, x, y + 0.2, z, 0.9f, 0.75f);
+    }
+
     private void fell(float speed) {
         boolean left = (((long) Math.floor(play.player.x * 7) ^ (long) Math.floor(play.player.z * 7)) & 1) == 0;
         String before = state();
@@ -242,7 +262,11 @@ final class Condition {
             play.witness.fell();
         }
         if (dead) {
-            die("You fell.");
+            boolean far = speed > SPLATS;
+            die(far ? com.example.abyss.item.Remains.SPLAT : "You fell.");
+            if (far) {
+                splat(speed);
+            }
         } else {
             hurts(before);
         }

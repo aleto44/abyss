@@ -344,6 +344,9 @@ public final class Stranger {
             case FOOT -> b.submerged > 0.45f ? Stance.Way.SWIM : b.onGround || Math.abs(b.vy) < 3 ? Stance.Way.FOOT : Stance.Way.AIR;
         };
         s.stance.depth = (float) (b.submerged * Player.HEIGHT);
+        if (b.landed > Folk.SPLATS && !p.dead()) {
+            folk.splats(p, b.landed);
+        }
     }
 
     /** Their body is their own again, on the ground. */

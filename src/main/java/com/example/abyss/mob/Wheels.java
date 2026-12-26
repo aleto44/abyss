@@ -534,7 +534,12 @@ final class Wheels {
                 continue;
             }
             for (int k = 0; k < PARTIES.length; k++) {
-                to.add(party(f, k, age, now, hour, back, middle, home));
+                double lost = braces(f) ? lost(f.nr, k, age) : 0;
+                if (lost < 1) {
+                    Sweeps.Stream s = party(f, k, age, now, hour, back, middle, home);
+                    s.many = (int) (s.many * (1 - lost));
+                    to.add(s);
+                }
             }
             if (seldom) {
                 kept.put(f.nr, new Kept(age, List.copyOf(to.subList(from, to.size()))));
@@ -628,6 +633,28 @@ final class Wheels {
     /** Somebody came too near to where a party sits. */
     void puts(Sweeps.Stream s, double age) {
         puts(flock(s.seed), s.party, age);
+    }
+
+    /** When the breath took a party, by its flock and its number. */
+    private final java.util.Map<Integer, Double> taken = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Seconds after the round in which that was until all that are left have found back to the others. */
+    private static final double GATHERS = 70;
+
+    /** The breath has a party: it is no party any more. */
+    void loses(int nr, int party, double age) {
+        taken.put(nr * 16 + party, age);
+        kept.remove(nr);
+    }
+
+    /** How much of a party is missing, 0 to 1: all of it until the round is over in which the breath took it, and then less and less. */
+    double lost(int nr, int party, double age) {
+        Double was = taken.get(nr * 16 + party);
+        if (was == null || age < was) {
+            return 0;
+        }
+        Flock f = flock(nr);
+        double over = (Math.floor(shifted(f, was) / round(f)) + 1) * round(f) - shifted(f, was) + was;
+        return age < over ? 1 : 1 - smooth((age - over) / GATHERS);
     }
 
     /** Puts a party up, unless it was put up in this round already: then it is on its way back to the others as it is. */

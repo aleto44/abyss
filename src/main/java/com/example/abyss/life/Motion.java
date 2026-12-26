@@ -23,6 +23,15 @@ final class Motion {
     /** In the air for longer than this they have trouble staying upright, and after that all of it. */
     private static final float WOBBLES = 0.9f;
     private static final float FLAILS = 2.2f;
+    /** From this fast on, blocks a second, the air begins to bear them, and at the second they lie on it. */
+    private static final float BEARS = 11;
+    private static final float LIES = 21;
+    /** Seconds it takes them to lie down on the air; to come upright, when their hands have something to do; and how long they stay so after it. */
+    private static final float LAYS = 0.95f;
+    private static final float RIGHTS = 0.3f;
+    private static final float STAYS = 0.45f;
+    /** How far over they lie then, radians. */
+    private static final float LEVEL = 1.5f;
     /** How near its shoulder a hand comes on its way from one thing to another, in units. */
     private static final float CLEAR = 9;
 
@@ -48,6 +57,10 @@ final class Motion {
     /** How hard they are at it to stay upright as they fall, 0 to 1, and how far they have come with that. */
     private float balances;
     private float flails;
+    /** How far they lie on the air as somebody does who falls free, 0 to 1; whether they have been at that in this fall; and for how long yet they stay upright. */
+    private float free;
+    private boolean lay;
+    private float upright;
     private float yaw;
     private float height;
     private float raised;
@@ -142,6 +155,8 @@ final class Motion {
             squash = squashSpeed = 0;
             airborne = s.way == Way.AIR ? 1 : 0;
             balances = 0;
+            free = upright = 0;
+            lay = false;
             flails = s.t * 6;
             goes = false;
             phase = s.t * 2;
@@ -177,7 +192,8 @@ final class Motion {
             }
         } else {
             airborne = 0;
-            balances = 0;
+            balances = free = upright = 0;
+            lay = false;
         }
         if (way == Way.FOOT || way == Way.YIELD || way == Way.COWER) {
             if (was != Way.FOOT && was != Way.YIELD && was != Way.COWER && !fresh) {
@@ -237,19 +253,34 @@ final class Motion {
             }
             case AIR -> {
                 Moves.air(p, up, ahead, lead, s.t);
-                // Whoever hangs from something open, or is wound in, doesn't have to.
-                float falls = s.hand == com.example.abyss.item.Kind.UMBRELLA || s.wound > 0.3f || s.hauls != null ? 0 : Pose.ramp(airborne, WOBBLES, FLAILS);
-                balances += (falls - balances) * (1 - (float) Math.exp(-dt * 4));
-                // Quicker the faster the air goes by.
-                flails += dt * Pose.mix(5.2f, 8.5f, Pose.ramp(Math.abs(up), 5, 40));
+                // Whoever hangs from something open, or is wound in, does neither.
+                boolean loose = s.hand != com.example.abyss.item.Kind.UMBRELLA && s.wound <= 0.3f && s.hauls == null;
+                upright = s.busy() ? STAYS : Math.max(0, upright - dt);
+                float bears = Pose.ramp(airborne, 0.5f, 1.3f) * Pose.ramp(Math.abs(up), BEARS, LIES);
+                lay = loose && (lay || bears > 0.5f);
+                // Once they lie they stay so for as long as they fall; for whatever their hands are to do they come upright, and lie down again after it.
+                boolean lies = lay && upright <= 0;
+                free = fresh ? lies ? 1 : 0 : Math.clamp(free + (lies ? dt / LAYS : -dt / RIGHTS), 0, 1);
+                float falls = loose ? Pose.ramp(airborne, WOBBLES, FLAILS) * (1 - free) * (lies ? 0 : 1) : 0;
+                balances += (falls - balances) * (1 - (float) Math.exp(-dt * 6));
+                flails += dt * Pose.mix(3.4f, 5, Pose.ramp(Math.abs(up), 5, 40));
                 if (balances > 0.002f) {
                     // Over this way and that, never the same way twice, and caught again.
                     float over = 0.62f * Pose.sin(flails * 0.31) + 0.38f * Pose.sin(flails * 0.53 + 2);
                     float aside = 0.6f * Pose.sin(flails * 0.37 + 1) + 0.4f * Pose.sin(flails * 0.67 + 4);
                     Moves.balance(p, balances, flails, over, aside);
-                    wantsTip = 0.24f * over * balances;
-                    wantsBank = 0.21f * aside * balances;
+                    wantsTip = 0.14f * over * balances;
+                    wantsBank = 0.12f * aside * balances;
                 }
+                if (free > 0) {
+                    // They steer with it, a little to one side and to the other, and never lie quite still.
+                    float steers = 0.6f * Pose.sin(s.t * 0.9) + 0.4f * Pose.sin(s.t * 1.7 + 2);
+                    float over = Pose.ease(Pose.ramp(free, 0.12f, 1));
+                    Moves.free(p, free, steers, Pose.ramp(Math.abs(up), BEARS, 60), s.t);
+                    wantsTip = Pose.mix(wantsTip, LEVEL + 0.06f * Pose.sin(s.t * 1.3 + 1), over);
+                    wantsBank = Pose.mix(wantsBank, 0.13f * steers + Math.clamp(-turns * 0.12f, -0.4f, 0.4f), over);
+                }
+                eager = lay ? 14 : 7;
             }
             case ROLL -> Moves.roll(p, s.rolled, s.stumbles);
             case CLIMB -> {

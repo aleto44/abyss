@@ -100,7 +100,8 @@ public final class Seats {
                 known.put(key, seats);
             }
             seats.used = frame;
-            seats.late = s.lands > 0 && Deep.far(home[0] - cx, home[1] - cy, home[2] - cz) < 250 ? (float) s.lands : 0;
+            // Whoever has sat out the wind for a while is simply there: nobody flies down through that.
+            seats.late = s.lands > 0 && (s.lands < 6 || !Wheels.braces(f)) && Deep.far(home[0] - cx, home[1] - cy, home[2] - cz) < 250 ? (float) s.lands : 0;
             if (seats.anyLate && s.lands < 0) {
                 seats.anyLate = false;
                 for (int i = 0; i < seats.many; i++) {

@@ -154,6 +154,16 @@ public final class Effort {
         }
     }
 
+    /** Whether they are at any of it, but for what only trembles in their hand. */
+    boolean busy() {
+        for (int i = 0; i < MANY; i++) {
+            if (i != Does.SHAKES.ordinal() && since[i] >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** They have to stop at once, whatever it is. */
     public void stops() {
         java.util.Arrays.fill(how, 0);

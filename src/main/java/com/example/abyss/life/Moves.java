@@ -71,44 +71,72 @@ final class Moves {
     }
 
     /**
-     * What it takes somebody who falls for long to stay upright, on top of {@link #air}: they are never quite straight, and always at it. Their arms go round, now both and
-     * wide, now hardly; whichever way they go over, that side's arm goes down and the other one up; their legs tread the air; and their head stays where it was.
+     * Falling free, on their belly on the air, as whoever jumps out of an aeroplane does: it comes at them from below and bends all of them back that is loose. Their arms are
+     * out to the sides, blown up behind them, their back is hollow, their knees are bent and their shins stand in it. It never lets go of them: they shiver in it all over.
+     * They get into it from the top down: the arms go out and catch the air, that tips them over, and the legs come up last. Out of it the same way back.
+     *
+     * @param in     how far they are in it, 0 to 1
+     * @param steers how far they lean to their left, -1 to 1, to stay where they are
+     * @param fast   how hard the air comes, 0 to 1
+     */
+    static void free(Pose p, float in, float steers, float fast, float t) {
+        float arms = Pose.ease(Pose.ramp(in, 0, 0.55f));
+        float legs = Pose.ease(Pose.ramp(in, 0.3f, 1));
+        for (int k = 1; k >= -1; k -= 2) {
+            float[] hand = k > 0 ? p.left : p.right;
+            float[] foot = k > 0 ? p.footL : p.footR;
+            float buffets = (0.25f + 0.45f * fast) * (0.6f * Pose.sin(t * 21 + k) + 0.4f * Pose.sin(t * 33.7 + 2 * k));
+            // The arm on the side they lean to gives, the other one is pressed down.
+            float gives = k * steers;
+            hand[0] = Pose.mix(hand[0], k * (20.6f - 0.8f * fast), arms);
+            hand[1] = Pose.mix(hand[1], 47.5f + 1.5f * gives + 0.4f * buffets, arms);
+            hand[2] = Pose.mix(hand[2], -3.2f - 3 * fast - 2.4f * gives + buffets, arms);
+            foot[0] = Pose.mix(foot[0], k * 7.2f, legs);
+            foot[1] = Pose.mix(foot[1], 10 + 2 * fast + 1.4f * gives + 0.5f * buffets, legs);
+            foot[2] = Pose.mix(foot[2], -12.5f - 2.5f * fast - 1.2f * gives + 0.8f * buffets, legs);
+        }
+        p.elbowL = Pose.mix(p.elbowL, 0.75f, arms);
+        p.elbowR = Pose.mix(p.elbowR, 0.75f, arms);
+        p.freeL = p.freeR = Pose.mix(p.freeL, 1, legs);
+        p.toeL = p.toeR = Pose.mix(p.toeL, 0.75f, legs);
+        p.kneeL = p.kneeR = Pose.mix(p.kneeL, 0.25f, legs);
+        p.bend = Pose.mix(p.bend, -0.24f - 0.08f * fast, arms);
+        p.hipPitch = Pose.mix(p.hipPitch, 0, legs);
+        p.twist = Pose.mix(p.twist, 0.06f * steers, arms);
+        p.lean = Pose.mix(p.lean, 0, arms);
+        // They look where they are going, and a little ahead.
+        p.nod = Pose.mix(p.nod, -0.62f, arms);
+        p.hem = Pose.mix(p.hem, -0.2f - 0.12f * fast + 0.05f * Pose.sin(t * 19), arms);
+        p.hemSide = Pose.mix(p.hemSide, 0.04f * Pose.sin(t * 14.3), arms);
+        p.pack = Pose.mix(p.pack, 0.5f + 0.25f * Pose.sin(t * 17), arms);
+    }
+
+    /**
+     * What it takes somebody to stay upright in the air for long, on top of {@link #air}: never quite straight, and always at it. Their arms are out to the sides and firm,
+     * and whichever way they go over, that side's goes down and the other one up; their legs tread a little; and their head stays where it was.
      *
      * @param much  how far they are at it, 0 to 1
-     * @param w     how far they have come with it, in radians of an arm going round
+     * @param w     how far they have come with it, in radians
      * @param ahead how far they are over forwards just now, and {@code right} to their right, about -1 to 1
      */
     static void balance(Pose p, float much, float w, float ahead, float right) {
-        // The further over, the harder they work; and now and then all of it at once.
-        float hard = Math.min(1, 0.25f + 0.75f * Math.max(Math.abs(ahead), Math.abs(right)) + 0.3f * Pose.sin(w * 0.23 + 1));
         for (int k = 1; k >= -1; k -= 2) {
             float[] hand = k > 0 ? p.left : p.right;
-            // Never quite in step: one is ahead of the other, and by now more and now less.
-            double a = w + (k > 0 ? 0 : 2.3 + 0.7 * Math.sin(w * 0.17));
-            float wide = Pose.mix(3, 10.5f, hard);
-            float x = k * (17 - 2.5f * hard * (1 - Pose.cos(a)) * 0.5f);
-            float y = 41 + wide * Pose.sin(a) + k * 6 * right;
-            float z = 1 + wide * 0.95f * Pose.cos(a) - 4 * ahead;
-            hand[0] = Pose.mix(hand[0], x, much);
-            hand[1] = Pose.mix(hand[1], y, much);
-            hand[2] = Pose.mix(hand[2], z, much);
-            // The legs the same way, slower: out to the side they go over to, and round.
+            hand[0] = Pose.mix(hand[0], k * 19.5f, much);
+            hand[1] = Pose.mix(hand[1], 43 + k * 5.5f * right, much);
+            hand[2] = Pose.mix(hand[2], -0.5f - 4 * ahead + 0.8f * Pose.sin(w * 0.8 + k), much);
             float[] foot = k > 0 ? p.footL : p.footR;
-            double b = w * 0.62 + (k > 0 ? 0 : Math.PI + 0.4 * Math.sin(w * 0.29));
-            float treads = Pose.mix(2.2f, 4.6f, hard);
-            foot[0] = Pose.mix(foot[0], k * (4.4f + 1.4f * hard) - 2.6f * right, much);
-            foot[1] = Pose.mix(foot[1], 5.5f + treads * 0.75f * Pose.sin(b), much);
-            foot[2] = Pose.mix(foot[2], 1 + treads * 1.35f * Pose.cos(b) - 2.5f * ahead, much);
+            double b = w * 0.5 + (k > 0 ? 0 : Math.PI);
+            foot[0] = Pose.mix(foot[0], k * 5 - 2 * right, much);
+            foot[1] = Pose.mix(foot[1], 5 + 1.4f * Pose.sin(b), much);
+            foot[2] = Pose.mix(foot[2], 2.6f * Pose.cos(b) - 2 * ahead, much);
         }
-        p.twist += much * (0.16f * Pose.sin(w * 0.62) + 0.1f * hard * Pose.sin(w));
-        p.look -= much * (0.16f * Pose.sin(w * 0.62) + 0.1f * hard * Pose.sin(w));
-        // They bend at the hips against it, and look at what they are coming to.
-        p.bend -= much * 0.16f * ahead;
-        p.lean += much * 0.2f * right;
-        p.hipRoll -= much * 0.1f * right;
-        p.nod -= much * 0.12f * ahead;
-        p.elbowL = Pose.mix(p.elbowL, 0.7f, much);
-        p.elbowR = Pose.mix(p.elbowR, 0.7f, much);
+        p.bend -= much * 0.12f * ahead;
+        p.lean += much * 0.14f * right;
+        p.hipRoll -= much * 0.07f * right;
+        p.nod -= much * 0.09f * ahead;
+        p.elbowL = Pose.mix(p.elbowL, 0.75f, much);
+        p.elbowR = Pose.mix(p.elbowR, 0.75f, much);
     }
 
     /**
