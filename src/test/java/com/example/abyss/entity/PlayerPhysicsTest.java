@@ -570,4 +570,98 @@ class PlayerPhysicsTest {
             }
         }
     }
+
+    /** How hard somebody comes against the first thing in their way, who glides so steeply down and folds their wing so many ticks before it. */
+    private static float comesDown(World world, float grown, double pitch, double fast, int folds) {
+        float hard = 0;
+        // The first time to see when it is.
+        int when = Integer.MAX_VALUE;
+        for (int k = 0; k < 2; k++) {
+            double down = Math.sin(Math.toRadians(-pitch)) * fast;
+            Player player = new Player(-18.5, 1 + Math.max(4, down * 0.6), 0.5);
+            player.gifts.membrane = grown;
+            player.pitch = (float) pitch;
+            player.vx = (float) (Math.cos(Math.toRadians(pitch)) * fast);
+            player.vy = (float) -down;
+            PlayerInput input = new PlayerInput();
+            input.jump = true;
+            hard = 0;
+            for (int i = 0; i < 240 && hard == 0; i++) {
+                input.jump = i < when;
+                run(player, world, input, 1);
+                hard = player.landed;
+                if (hard > 0 && when == Integer.MAX_VALUE) {
+                    when = i - folds;
+                }
+            }
+        }
+        return hard;
+    }
+
+    private static final float HURTS = (float) Math.sqrt(2 * Body.GRAVITY * 5.6);
+    private static final float BREAKS = (float) Math.sqrt(2 * Body.GRAVITY * 9.6);
+    private static final float KILLS = (float) Math.sqrt(2 * Body.GRAVITY * 36.6);
+
+    @Test
+    void whoComesDownGlidingIsOnlyHurtOutOfADive() {
+        World world = flatWorld();
+        assertTrue(comesDown(world, 1, -15, 28, 0) < HURTS);
+        assertTrue(comesDown(world, 1, -30, 37, 0) < HURTS);
+        assertTrue(comesDown(world, 1, -40, 42, 0) < HURTS);
+        assertTrue(comesDown(world, 1, -30, 37, 8) < HURTS, "let go of a moment before");
+        assertTrue(comesDown(world, 1, -40, 42, 8) < BREAKS, "let go of a moment before, and steep");
+        assertTrue(comesDown(world, 0.25f, -30, 37, 0) < HURTS, "with a young one");
+        float dive = comesDown(world, 1, -88, 50, 0);
+        assertTrue(dive > HURTS * 1.4 && dive < KILLS, "straight down " + dive);
+    }
+
+    @Test
+    void aLedgeInTheWayOfAGlideBreaksNoLegs() {
+        World world = flatWorld();
+        for (int y = 1; y < 30; y++) {
+            for (int z = -5; z <= 5; z++) {
+                world.setBlock(-6, y, z, VoxelType.STONE);
+            }
+        }
+        float hard = comesDown(world, 1, -20, 31, 0);
+        assertTrue(hard > 0 && hard < HURTS, "flew into it at " + hard);
+    }
+
+    @Test
+    void aWingThatIsNotSpreadHelpsNobody() {
+        World world = flatWorld();
+        Player player = new Player(0.5, 13, 0.5);
+        player.gifts.membrane = 1;
+        float hard = 0;
+        for (int i = 0; i < 240 && hard == 0; i++) {
+            run(player, world, new PlayerInput(), 1);
+            hard = player.landed;
+        }
+        assertEquals(Math.sqrt(2 * Body.GRAVITY * 12), hard, 1);
+    }
+
+    @Test
+    void seenFromBehindTheyDoNotTurnAboutInADiveStraightDown() {
+        World world = new World();
+        for (int cy = -20; cy <= 1; cy++) {
+            for (int cx = -1; cx <= 1; cx++) {
+                for (int cz = -1; cz <= 1; cz++) {
+                    world.putChunk(Chunk.uniform(cx, cy, cz, VoxelType.AIR));
+                }
+            }
+        }
+        Player player = new Player(0.5, 20, 0.5);
+        player.yaw = 30;
+        player.pitch = -89.5f;
+        player.gifts.membrane = 1;
+        player.setTurnsWithMoves(true);
+        PlayerInput input = new PlayerInput();
+        input.jump = true;
+        run(player, world, input, 30);
+        for (int i = 0; i < 300; i++) {
+            run(player, world, input, 1);
+            assertEquals(Gifts.Way.GLIDE, player.gifts.way);
+            assertEquals(player.facing(0), player.facing(1), 0.5, "turned in one tick");
+        }
+    }
 }

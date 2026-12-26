@@ -157,6 +157,13 @@ public final class Player extends Body {
     /** Whether they glided in the last tick, and whether they came down out of it so fast that they skid. */
     private boolean soared;
     private boolean skids;
+    /** What a wing that is all grown in takes off a landing, or off what they fly into, in blocks a second: anybody throws it open at the last moment. Half of it from the start. */
+    static final float FLARES = 14;
+    /** How soon it is spread for that, and how soon it no longer helps whoever folds it, per second. */
+    private static final float SPREADS = 2.5f;
+    private static final float FOLDS = 1.5f;
+    /** How far it is spread, 0 to 1. */
+    private float spread;
     /** Slower than this nobody skids, and how soon it stops them, per second. */
     private static final float SKIDS = 8;
     private static final float SKID_STOPS = 2.6f;
@@ -257,6 +264,7 @@ public final class Player extends Body {
         sinceBlown += dt;
         leapt &= !onGround && sinceBlown > 0.1f;
         soared = gifts.way == Gifts.Way.GLIDE;
+        spread = MathUtils.clamp(spread + (soared ? SPREADS : -FOLDS) * dt, 0, 1);
         gifts.way = Gifts.Way.FOOT;
         boolean fast = gifts.anchored && !flying && !noclip && !gifts.streaming && !gifts.stone;
         anchor.begins(this, fast);
@@ -869,14 +877,20 @@ public final class Player extends Body {
             spent = true; // what held the wing open is no jump
         }
         if (onGround && !wasOnGround && !flying && !noclip) {
+            lastImpactSpeed = flared(lastImpactSpeed);
             landed = lastImpactSpeed * (netted(world, y - 0.12) ? NET_GIVES : 1);
         } else if ((sinceBlown < THROWS || soared) && struck > 0 && !onGround && !flying && !noclip && gifts.way != Gifts.Way.CLIMB && gifts.way != Gifts.Way.CLING) {
             // Thrown against the roof or the wall by the wind or a blast, or flown into it: rock is as hard there as it is below.
-            landed = struck * (netted(world, y + height + 0.12) ? NET_GIVES : 1);
+            landed = flared(struck) * (netted(world, y + height + 0.12) ? NET_GIVES : 1);
         }
         if (onGround && !wasOnGround && lastImpactSpeed > LANDING_DIP_FROM) {
             stepOffset -= Math.min(LANDING_DIP_MAX, (lastImpactSpeed - LANDING_DIP_FROM) * LANDING_DIP_PER_SPEED);
         }
+    }
+
+    /** What is left of how hard they come against something, if they have a wing to brake with. */
+    private float flared(float speed) {
+        return gifts.membrane <= 0 ? speed : Math.max(0, speed - FLARES * (0.5f + 0.5f * gifts.membrane) * spread);
     }
 
     /** Stride phase between the last tick and this one. */

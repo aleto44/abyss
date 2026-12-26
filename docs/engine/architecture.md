@@ -892,6 +892,8 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   doing (`Puppet`; [above](#things-and-hands-item-play)).
 - **Gliding is flight** (`entity/Wings`): weight, a lift that only turns the way one goes, and drag, from the velocity one opens the membrane with. The look is where the nose points. It leans back no further than carries, but looked up steeply it stands across the air and brakes. Air going down counts for a third,
   so that the in-breath's speed is kept. The other delvers fly by the same rules (`delve/Feet.glides`), folding and opening to keep to their line.
+  A spread wing flares by itself on coming down or against rock: up to 14 blocks a second come off the blow (`Player.flared`), half as much from a young one, and it fades within 0.7 s of folding it.
+  The path never goes past straight down or up, or the heading would turn about every tick.
 - What artifacts let a body do besides (glide, cling, climb a rope, stream through a wall) is set in `Gifts` before each tick by whoever keeps the
   player's things; `Player` only moves by it.
 - Walking into a one-block step lifts the body onto it (the move is retried one block higher,
