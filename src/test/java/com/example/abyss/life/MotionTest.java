@@ -143,6 +143,31 @@ class MotionTest {
         }
     }
 
+    /** Falling for long they work at staying upright, at whatever speed; under an open umbrella, or in a short drop, they don't. */
+    @Test
+    void whoeverFallsForLongHasTroubleStayingUpright() {
+        double[] fallen = new double[3];
+        for (int k = 0; k < 3; k++) {
+            Mover m = new Mover();
+            m.way = Way.AIR;
+            m.up = k == 1 ? 0 : -20;
+            m.s.hand = k == 2 ? com.example.abyss.item.Kind.UMBRELLA : null;
+            float low = 1e9f;
+            float high = -1e9f;
+            for (int i = 0; i < 60 * 12; i++) {
+                m.step(1 / 60f);
+                float elbow = joints(m)[Look.ELBOW_L * 3 + 1];
+                if (i > 60 * 5) {
+                    low = Math.min(low, elbow);
+                    high = Math.max(high, elbow);
+                }
+            }
+            fallen[k] = high - low;
+        }
+        assertTrue(fallen[0] > 0.25 && fallen[1] > 0.25, "their left elbow goes up and down by " + fallen[0] + " and " + fallen[1]);
+        assertTrue(fallen[2] < 0.4 * fallen[0], fallen[2] + " under an umbrella");
+    }
+
     /** Where the sole is: under the ball of the foot, or under the heel, whichever is lower. */
     private double[] sole(Affine foot) {
         double[] ball = on(foot, SOLE, BALL);

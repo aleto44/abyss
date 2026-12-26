@@ -220,6 +220,38 @@ class WheelsTest {
         }
     }
 
+    /** Those of the Throat are on the wall whenever it blows too hard to fly in, the last of them before the front comes, at any hour; and in between they are out. */
+    @Test
+    void inTheThroatTheyAreOnTheWallBeforeTheWindComes() {
+        Wheels w = wheels(42);
+        List<Wheels.Flock> throat = w.all().stream().filter(Wheels::braces).toList();
+        assertEquals(4, throat.size());
+        for (double from : new double[]{hour(5), hour(7), hour(12), hour(16), hour(19)}) {
+            int out = 0;
+            int looks = 0;
+            for (double t = 0; t < 600; t += 1) {
+                double age = 30000 + t;
+                double now = from + t;
+                for (Wheels.Flock f : throat) {
+                    float up = (float) (f.y() - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM);
+                    boolean blows = com.example.abyss.world.air.Breath.gale((float) age, up, 0);
+                    double awake = Wheels.up(f, age, com.example.abyss.world.air.Day.hourOf(now));
+                    if (awake <= 0) {
+                        continue;
+                    }
+                    for (Sweeps.Stream s : all(w, age, now)) {
+                        if (s.seed == f.nr()) {
+                            looks++;
+                            out += s.sits() ? 0 : 1;
+                            assertTrue(!blows || s.sits(), "flock " + f.nr() + ", party " + s.party + " flies in it, at " + age % 300 + " of the breath, hour " + com.example.abyss.world.air.Day.hourOf(now));
+                        }
+                    }
+                }
+            }
+            System.out.printf("[throat] from hour %.0f: out %d%% of the time%n", com.example.abyss.world.air.Day.hourOf(from), 100 * out / Math.max(1, looks));
+        }
+    }
+
     /** Whoever walks up to those that sit puts them up, and the party is off to the others. */
     @Test
     void thoseThatSitArePutUp() {

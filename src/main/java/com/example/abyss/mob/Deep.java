@@ -6,6 +6,8 @@ import com.example.abyss.life.Figure;
 import com.example.abyss.life.Hide;
 import com.example.abyss.life.Touch;
 import com.example.abyss.sound.Sound;
+import com.example.abyss.world.air.Breath;
+import com.example.abyss.world.gen.throat.ThroatGenerator;
 import com.example.abyss.world.voxel.VoxelType;
 import java.util.List;
 
@@ -401,6 +403,19 @@ abstract class Deep extends Mob {
     boolean abroad;
     private boolean asked;
     private float gone;
+
+    /** How long before the wind gets up in the Throat whoever flies there sees to it that they are out of it, in seconds. */
+    static final float BRACES = 26;
+
+    /** How far up the Throat it is, 0 to 1. */
+    final float tube() {
+        return Math.clamp((float) (y - ThroatGenerator.BOTTOM) / (ThroatGenerator.TOP - ThroatGenerator.BOTTOM), 0, 1);
+    }
+
+    /** Whether in the Throat the breath blows too hard to fly in, or is about to. */
+    final boolean braces() {
+        return !pit.pictured() && y < ThroatGenerator.TOP && y > ThroatGenerator.BOTTOM && Breath.gale(pit.keeper.seconds(), tube(), BRACES);
+    }
 
     /** Whether it is one that goes up the shaft after the Risers. */
     boolean here() {

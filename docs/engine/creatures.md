@@ -89,7 +89,7 @@ A class overrides `minds` to add its own senses, `lives(dt)` for its states, and
 
 **Blasts and eruptions.** `Deep.boom` is called once for everything louder than 230 blocks that goes off within about 75. By default it runs. `Prey.wind` adds the push of an eruption to the wind, so whatever swims or flies through the column is thrown, as a player is.
 
-**The breath.** `Deep` gives everything the wind of the Throat too: they spill most of it, as animals that live there would, and lean on the rest. A net and all that is on it, spinner and bundles, bellies with it (`Wind.belly`).
+**The breath.** `Breath.gale` says where in the Throat it blows too hard to fly in, or soon will. `Deep.braces` asks it for kites and for the visitors of the night; the flocks of `Wheels` that live there have two rounds to a breath, one on the wall for each way it blows (`Wheels.braced`), and in the dark they do that where they sleep (`Wheels.up`); the two flocks of `Sweeps` whose way goes through it leave 72 s after the eruption (`Sweeps.LATE`). `Deep` gives everything the wind of the Throat too: they spill most of it, as animals that live there would, and lean on the rest. A net and all that is on it, spinner and bundles, bellies with it (`Wind.belly`).
 
 **Those of the forest notice them too.** `Pit.spooks`, twice a second, tells goats, snuffers and packs of a `Deep` that eats them and that they can see: `Mob.startled`.
 

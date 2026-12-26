@@ -20,6 +20,9 @@ final class Motion {
     /** In the air for no longer than this they are still walking: down a step. */
     private static final float DROPS = 0.16f;
     private static final float GRAVITY = 30;
+    /** In the air for longer than this they have trouble staying upright, and after that all of it. */
+    private static final float WOBBLES = 0.9f;
+    private static final float FLAILS = 2.2f;
     /** How near its shoulder a hand comes on its way from one thing to another, in units. */
     private static final float CLEAR = 9;
 
@@ -42,6 +45,9 @@ final class Motion {
     /** Whether their feet are where they stood already. */
     private boolean stands;
     private float airborne;
+    /** How hard they are at it to stay upright as they fall, 0 to 1, and how far they have come with that. */
+    private float balances;
+    private float flails;
     private float yaw;
     private float height;
     private float raised;
@@ -135,6 +141,8 @@ final class Motion {
             raised = raisedSpeed = 0;
             squash = squashSpeed = 0;
             airborne = s.way == Way.AIR ? 1 : 0;
+            balances = 0;
+            flails = s.t * 6;
             goes = false;
             phase = s.t * 2;
             dt = 0;
@@ -169,6 +177,7 @@ final class Motion {
             }
         } else {
             airborne = 0;
+            balances = 0;
         }
         if (way == Way.FOOT || way == Way.YIELD || way == Way.COWER) {
             if (was != Way.FOOT && was != Way.YIELD && was != Way.COWER && !fresh) {
@@ -226,7 +235,22 @@ final class Motion {
                 }
                 wantsTip = 0;
             }
-            case AIR -> Moves.air(p, up, ahead, lead, s.t);
+            case AIR -> {
+                Moves.air(p, up, ahead, lead, s.t);
+                // Whoever hangs from something open, or is wound in, doesn't have to.
+                float falls = s.hand == com.example.abyss.item.Kind.UMBRELLA || s.wound > 0.3f || s.hauls != null ? 0 : Pose.ramp(airborne, WOBBLES, FLAILS);
+                balances += (falls - balances) * (1 - (float) Math.exp(-dt * 4));
+                // Quicker the faster the air goes by.
+                flails += dt * Pose.mix(5.2f, 8.5f, Pose.ramp(Math.abs(up), 5, 40));
+                if (balances > 0.002f) {
+                    // Over this way and that, never the same way twice, and caught again.
+                    float over = 0.62f * Pose.sin(flails * 0.31) + 0.38f * Pose.sin(flails * 0.53 + 2);
+                    float aside = 0.6f * Pose.sin(flails * 0.37 + 1) + 0.4f * Pose.sin(flails * 0.67 + 4);
+                    Moves.balance(p, balances, flails, over, aside);
+                    wantsTip = 0.24f * over * balances;
+                    wantsBank = 0.21f * aside * balances;
+                }
+            }
             case ROLL -> Moves.roll(p, s.rolled, s.stumbles);
             case CLIMB -> {
                 phase += up * dt / Moves.ROPE * 2 * (float) Math.PI;

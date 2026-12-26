@@ -32,10 +32,10 @@ final class DeepScenes extends WildScenes {
 
     private static final List<Shot> SHOTS = List.of(
             new Shot("limpets", "LIMPETS", "14", 40), new Shot("limpets-near", "LIMPETS", "14", 40), new Shot("limpets-shut", "LIMPETS", "14", 118), new Shot("gliders", "GLIDERS", "14", 200),
-            new Shot("kites", "KITES", "11", 60), new Shot("kites-perch", "KITES", "20.4", 60), new Shot("kites-stoop", "KITES", "13", 60),
+            new Shot("kites", "KITES", "11", 106), new Shot("kites-perch", "KITES", "20.4", 60), new Shot("kites-stoop", "KITES", "13", 104),
             new Shot("gliders-fly", "GLIDERS", "14", 30), new Shot("gliders-swoop", "GLIDERS", "14", 30), new Shot("spinner", "NETSPINNER", "14", 60), new Shot("spinner-near", "NETSPINNER", "11", 60),
             new Shot("spinner-feels", "NETSPINNER", "14", 60), new Shot("throat-dusk", "NETSPINNER", "20.8", 40), new Shot("throat-dusk-down", "", "20.6", 40), new Shot("risers-lamp", "", "20.9", 60),
-            new Shot("risers-first", "", "20.1", 60), new Shot("risers-forest", "", "21.5", 100), new Shot("sweeps", "", "13", -9), new Shot("sweeps-ledge", "", "13", -9), new Shot("sweeps-throat", "", "13", -9),
+            new Shot("risers-first", "", "20.1", 60), new Shot("risers-forest", "", "21.5", 100), new Shot("sweeps", "", "13", -9), new Shot("sweeps-ledge", "", "13", -9), new Shot("sweeps-throat", "", "13", 72),
             new Shot("sweeps-roost", "", "13", 200),
             new Shot("flock-throat", "", "12", 130), new Shot("flock-throat-up", "", "10", 130), new Shot("flock-land", "", "12", 60), new Shot("flock-land-near", "", "15", 60), new Shot("flock-sea", "", "12", 60),
             new Shot("flock-old", "", "16", 60), new Shot("flock-asleep", "", "20.6", 60), new Shot("flock-asleep-old", "", "20.6", 60),
@@ -115,7 +115,7 @@ final class DeepScenes extends WildScenes {
 
     /** Which of the flocks that stay where they are a picture is of. */
     private static int flock(String name) {
-        return name.contains("old") ? 20 : name.contains("lands") ? 24 : name.contains("crag") ? 29 : name.contains("splits") ? 23 : name.contains("throat") ? 22 : name.contains("land") ? 26 : 36;
+        return name.contains("old") ? 20 : name.contains("lands") ? 24 : name.contains("crag") ? 29 : name.contains("splits") ? 35 : name.contains("throat") ? 22 : name.contains("land") ? 26 : 36;
     }
 
     private static final double IN_FOREST = 150;
@@ -316,7 +316,7 @@ final class DeepScenes extends WildScenes {
                 yield among(v, 1, 15);
             }
             case "sweeps-throat" -> {
-                pass(9 + 50);
+                pass(38);
                 double f = -0.6;
                 double cx = spot[0] * f;
                 double cz = spot[2] * f;
@@ -966,8 +966,9 @@ final class DeepScenes extends WildScenes {
             }
             case "flock-splits" -> {
                 pass(2);
-                // From one place by the wall, over against where they sleep: the camera only turns after them.
-                return new View(v.name(), (float) (-spot[0] * 0.72), (float) (spot[1] + f.up()), (float) (-spot[2] * 0.72), (float) Math.toDegrees(Math.atan2(spot[2], spot[0])), 0, v.kind(), v.time());
+                // From one place, over the open water beside where they sleep: the camera only turns after them.
+                double k = 1 - f.off() / Math.hypot(spot[0], spot[2]);
+                return new View(v.name(), (float) (spot[0] * k), (float) (spot[1] + f.up()), (float) (spot[2] * k), (float) Math.toDegrees(Math.atan2(spot[2], spot[0])), 0, v.kind(), v.time());
             }
             case "flock-throat" -> {
                 pass(2);

@@ -111,7 +111,7 @@ public final class Swarms {
     /** Whoever comes too near to those that sit puts them up: sooner if they come fast. So does whatever large thing walks past. */
     private void flushes(double age) {
         for (Sweeps.Stream s : down) {
-            if (!s.sits()) {
+            if (!s.sits() || Wheels.braces(wheels.flock(s.seed))) { // those of the Throat sit because it blows, or is about to: they hold on
                 continue;
             }
             boolean off = false;
@@ -511,7 +511,7 @@ public final class Swarms {
         double hour = com.example.abyss.world.air.Day.hourOf(time);
         double[] at = new double[4];
         for (Wheels.Flock f : wheels.all()) {
-            if (Math.abs(f.y() - cy) > 160 || Wheels.about(f, hour) >= 1) {
+            if (Math.abs(f.y() - cy) > 160 || Wheels.up(f, age, hour) >= 1) {
                 continue;
             }
             wheels.home(f, age, at);
@@ -565,7 +565,7 @@ public final class Swarms {
                 }
             }
         }
-        double gone = Wheels.about(near, hour); // the more are up, the fewer are left
+        double gone = Wheels.up(near, age, hour); // the more are up, the fewer are left
         for (Sleeper p : sleepers) {
             if (p.o < gone * 1.6) {
                 continue;

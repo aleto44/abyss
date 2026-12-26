@@ -35,7 +35,7 @@ final class Floater extends Deep {
     @Override
     boolean here() {
         boolean goes = pit.hour > 20 || pit.hour < 5.7;
-        return visitor() ? goes : !goes || slot == 0;
+        return visitor() ? goes && !braces() : !goes || slot == 0;
     }
 
     @Override

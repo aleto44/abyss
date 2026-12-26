@@ -370,7 +370,7 @@ first frame. It has the game's sound, worked out frame by frame like the picture
 - `powers`: blast, cut, lift and dissolve on a ledge of the Edge (14 s).
 - `floating-rubble`: a blast in the Hanging Gardens, the rubble hanging in the air and settling again (16 s).
 - `eruption`: Oceania's geyser from 640 blocks off, from breaking through the sea to its cloud leaning away (32 s).
-- `breath-front`: somebody falling down the Throat when the out-breath's front comes up it (16 s).
+- `breath-front`: somebody falling down the Throat when the out-breath's front comes up it (16 s). `deep-flock-lands`: a flock comes down on the wall there before it, and holds on (40 s).
 - `geyser-up`: somebody in the whirlpool's core when it erupts (26 s).
 - `station-ride`: on foot in the car of a station on the lip, down to the ledge (about 75 s; 8 minutes to film).
 - `ship-comes`: the trading ship coming in to the jetty (32 s). `square`: people in the square before the town hall (16 s).

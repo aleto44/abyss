@@ -11,7 +11,7 @@ import java.util.List;
  * far as that carries it, and then slides off to the next place with air that rises. All families of a stretch of the shaft share one such place, a dozen or two of them turning one over
  * the other, until it moves on; a few always go somewhere by themselves. When it is hungry it folds up and
  * falls through one of the flocks, that part round it, and as often as not it comes out with nothing. It finds whatever is dead, and hangs over whatever is about to be:
- * whoever is fast in a net can look up and see it wait. It does nobody any harm. At night, and for a while now and then, it sits on the wall.
+ * whoever is fast in a net can look up and see it wait. It does nobody any harm. At night, for a while now and then, and whenever the breath blows hard, it sits on the wall.
  */
 final class Kite extends Deep {
 
@@ -67,7 +67,7 @@ final class Kite extends Deep {
             return false;
         }
         perch();
-        if (up() && !pit.pictured()) {
+        if (up() && !pit.pictured() && !braces()) {
             // It has been at it for a while when somebody comes by.
             finds();
             round = random.nextDouble() * 6.28;
@@ -151,7 +151,7 @@ final class Kite extends Deep {
     void minds() {
         super.minds();
         at = nearest(60);
-        if (does != Does.SOARS && does != Does.SLIDES || afraid > 0) {
+        if (does != Does.SOARS && does != Does.SLIDES || afraid > 0 || braces()) {
             return;
         }
         // Whoever hangs in silk, or whatever lies there.
@@ -219,10 +219,14 @@ final class Kite extends Deep {
             pit.sound(Sound.KITE_CRY, this, 0.55f, 0.92f + random.nextFloat() * 0.16f);
             shows(70);
         }
+        if (braces() && (does == Does.SOARS || does == Does.SLIDES || does == Does.WAITS || does == Does.COMES_DOWN || does == Does.FEEDS)) {
+            does = Does.HOMES;
+            left = 0;
+        }
         switch (does) {
             case PERCHES -> {
                 hangs();
-                if (up() && left <= 0 || afraid > 0) {
+                if ((up() && left <= 0 || afraid > 0) && !braces()) {
                     vx = on.nx() * 4;
                     vy = 0.5f;
                     vz = on.nz() * 4;
@@ -333,7 +337,7 @@ final class Kite extends Deep {
                 }
             }
         }
-        if (afraid > 0 && air && does != Does.STOOPS && does != Does.SLIDES) {
+        if (afraid > 0 && air && does != Does.STOOPS && does != Does.SLIDES && !braces()) {
             finds(false);
             low = y + 6;
             does = Does.SLIDES;

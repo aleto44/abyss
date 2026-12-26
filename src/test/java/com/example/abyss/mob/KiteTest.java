@@ -36,9 +36,12 @@ class KiteTest {
         double most = -1e9;
         int looks = 0;
         int still = 0;
+        int calm = 0;
         for (int i = 0; i < 360; i++) {
             w.run(0.5);
             for (Kite k : all) {
+                calm += k.braces() ? 0 : 1;
+                assertTrue(!com.example.abyss.world.air.Breath.gale(w.seconds(), k.tube(), 0) || k.doing().equals("PERCHES"), k.doing() + " in the gale, " + w.seconds() % 300 + " into the breath");
                 does.merge(k.doing(), 1, Integer::sum);
                 fastest = Math.max(fastest, Deep.far(k.vx, k.vy, k.vz));
                 least = Math.min(least, k.y - home.y());
@@ -51,7 +54,7 @@ class KiteTest {
             }
         }
         System.out.printf("[kites] %d of home %d at %.0f: %s, fastest %.1f, from %.0f to %.0f, on still wings %d%%%n", all.size(), nr, home.y(), does, fastest, least, most, 100 * still / looks);
-        assertTrue(looks > 0.6 * 360 * all.size(), does + "");
+        assertTrue(looks > 0.6 * calm, does + "");
         assertTrue(still > 0.6 * looks, still + " of " + looks);
         assertTrue(does.getOrDefault("SOARS", 0) > 0.35 * looks, does + "");
         assertTrue(fastest < 26 && least > -115 && most < 58, fastest + ", " + least + ", " + most); // higher than it soars only as it comes up out of a stoop

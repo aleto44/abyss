@@ -241,6 +241,22 @@ class DeepLifeTest {
         }
     }
 
+    /** In the Throat, and in the jet that comes out of it, they cling to the wall until the worst of the out-breath is over; and they are up there before it goes down again. */
+    @Test
+    void noFlockIsUnderWayInTheThroatWhenTheOutBreathHitsIt() {
+        Sweeps s = new Sweeps(42);
+        for (int i = 10; i < 16; i++) {
+            double erupts = i * Breath.PERIOD;
+            for (double t = 0; t < 70; t += 2) {
+                assertTrue(s.flying(erupts + t, 1200).stream().noneMatch(f -> f.seed == 2 || f.seed == 3), "out in it after " + t);
+            }
+            assertEquals(2, s.flying(erupts + 90, 1200).stream().filter(f -> f.seed == 2 || f.seed == 3).count());
+            for (Sweeps.Stream f : s.flying(erupts + 140, 1200)) {
+                assertTrue(f.seed != 2 && f.seed != 3, "not there yet");
+            }
+        }
+    }
+
     /** All of them leave in the same moment, and finding a way takes long: nobody may have to wait for it then. */
     @Test
     void theBirdsKnowTheirWayBeforeTheyLeave() throws InterruptedException {

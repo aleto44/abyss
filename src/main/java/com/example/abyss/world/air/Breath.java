@@ -114,6 +114,14 @@ public final class Breath {
         return left < 0f ? 0f : left;
     }
 
+    /** From here on it blows harder than anything with wings holds its own in, in a tube: they sit it out. */
+    static final float GALE = 0.4f;
+
+    /** Whether it blows like that some way up a tube, or will within so many seconds (no more than it lasts). */
+    public static boolean gale(float seconds, float up, float soon) {
+        return Math.abs(flow(seconds, up)) > GALE || Math.abs(flow(seconds + soon * 0.5f, up)) > GALE || Math.abs(flow(seconds + soon, up)) > GALE;
+    }
+
     /**
      * How near the next eruption is, 0 until the warning starts and 1 as it erupts: the
      * whirlpool slows and its core narrows by this much (the warning a player can learn).

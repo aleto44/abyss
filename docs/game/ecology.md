@@ -108,7 +108,7 @@ A few rules hold for all of them, so that any two that meet know what to do (`mo
 ### Who is where, and when
 
 Everything in the shaft goes by two clocks: the breath, five minutes long, and the day. **At dusk** the Risers climb from the Cloud Floor as far as the forest, and what eats them comes behind: listeners and floaters up into the Throat, and half of every pack of heelers. So the Throat is busiest
-at dusk and the Cloud Floor quietest at night. At dawn all of them sink again. **With the breath** the Sweeps pour up and down past the ledges, and leave the wall just before the wind turns. A dark patch in either is something large.
+at dusk and the Cloud Floor quietest at night. At dawn all of them sink again. **With the breath** the Sweeps pour up and down past the ledges, and leave the wall just before the wind turns. **In the Throat nothing flies into the front of the out-breath.** Whoever has wings there is on the wall, and holds on, or has left, before it blows harder than they can fly in, and while it does, out or in: the flocks come down on the rock half a minute before the eruption, kites go to their perch, and the listeners and floaters that are up there at night go down out of it. As the wind dies down they are out again, and the Sweeps let the last of it carry them up. A dark patch in either is something large.
 
 **Other flocks stay where they live:** four in the Throat, one above the other; nine under the clouds, over the Splinters' crags; some sixteen over the sea, and one of them in the wood on the Old One's back. A flock is a handful of parties, and it is one flock only now and then. For a while all of it wheels, draws out and bunches up; then
 one party goes off to sit on a crag, another turns about by itself, a dozen birds leave and come back, and a few always straggle. Sometimes all of them come down together, on a face of the wall, a hilltop, a row of logs, and there they hop about and flutter for a minute or two. Whoever comes near puts them up, sooner if they run, and those beside
@@ -134,8 +134,8 @@ them go as well. By evening they are all together, high up, and at dusk they pou
 | | Eats | Keeps away from | A noise | A light | The breath |
 |---|---|---|---|---|---|
 | **Throat limpet** | What the wind leaves on the rock | Knockers, gliders: shuts | Shuts | Nothing | Shuts half a minute before the wind turns, all of the wall one after another |
-| **Throat glider** | Sweeps, Risers, moths, tumblers, a limpet it can turn over | Floaters, nets, listeners | Swoops at it | Comes, for the moths | Flies on the out-breath, clings in a hollow for the rest |
-| **Throat kite** | Sweeps, and whatever is dead | Flies round nets; it flees from whoever hurts it | Nothing | Nothing | It uses the air that rises by the wall all day, and sits on the wall at night |
+| **Throat glider** | Sweeps, Risers, moths, tumblers, a limpet it can turn over | Floaters, nets, listeners | Swoops at it | Comes, for the moths | Clings in a hollow until the front of the out-breath has gone by, flies on what comes after it, clings for the rest |
+| **Throat kite** | Sweeps, and whatever is dead | Flies round nets; it flees from whoever hurts it | Nothing | Nothing | It uses the air that rises by the wall by day, and sits on the wall at night and whenever the breath blows hard |
 | **Net-spinner** | What is in the net: Sweeps, Risers, tumblers, a glider; limpets off the wall beside it | Nothing, but it leaves the net at a blast | Only what shakes the net | Nothing | Its harvest: the wind |
 
 **Its net** is a wheel of cables and rungs close enough together that each of its eight feet stands on a strand. It isn't always in it: it goes along the rim, mends what is torn, takes limpets off the wall, or spins the next net somewhere else, and one can come upon that half done. A net that nobody keeps comes apart by itself: the rungs go first,

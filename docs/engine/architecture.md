@@ -508,6 +508,7 @@ each that reach for their hand or foot, then the feet, which turn about the ankl
 - **`Gait`** walks, runs and stands. It is a function of where in the stride they are (`step`), how fast they go and how long their stride is, so a foot that is
   down goes back under the body exactly as fast as the body goes on, and stays put on the ground. Between 1.9 and 3.6 blocks/s a walk becomes a run. How long a stride is at a
   speed is `Stride.length` for everybody. `Gait.Style` is what differs from one to the next (bounce, swing of the arms, stoop, how long a stride, how late), drawn by lot from who they are.
+- **Falling for long takes work.** After about a second in the air `Moves.balance` comes in over `Moves.air`: they tip this way and that and catch themselves, arms going round out of step, legs treading, head steady, quicker the faster they fall. Not under an umbrella, on a line, or wound in silk; and whoever glides, flies or floats goes by another way of moving.
 - **`Moves`** is everything off the ground: in the air, flying, gliding, swimming, on a rope, on a wall, along a branch. On a rope and a wall the hand that holds
   stays where it is while the body goes by.
 - **Whoever goes by the clock** has nothing but those two. `Timeline.Moment` carries the speed, the stride's length and their style besides the step, so how they walk stays a function of time.

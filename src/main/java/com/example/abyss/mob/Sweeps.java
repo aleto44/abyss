@@ -14,7 +14,8 @@ import java.util.List;
 
 /**
  * The Sweeps: small dark birds in their tens of thousands, that ride the breath up the shaft and down again. They sit on the wall until just before the wind changes,
- * and then all of them leave within half a minute, one after the other, along one way. That way, and where on it each of them is, is a formula of the clock: what
+ * and then all of them leave within half a minute, one after the other, along one way. In the Throat and right above it the out-breath is no wind for a bird: there they
+ * cling to the wall while it blows with all it has, and let what is left of it carry them up. That way, and where on it each of them is, is a formula of the clock: what
  * draws them ({@code render/SwarmRenderer}) and what they do to somebody who stands in it go by the same one.
  */
 public final class Sweeps {
@@ -26,6 +27,10 @@ public final class Sweeps {
     /** Seconds before the wind changes that the first are off. */
     private static final float EARLY = 9;
     private static final double SPEED = 19;
+    /** Seconds after the eruption that those leave who sit out the worst of it, in how many they all have, and how long it takes them at the most: before it goes down again they are there. */
+    private static final double LATE = 72;
+    private static final float LATE_LEAVES = 22;
+    private static final double LATE_FLIES = 44;
     /** When they go out over the island, and come back in. */
     private static final double DUSK = 20.3;
     private static final double DAWN = 4.9;
@@ -199,7 +204,7 @@ public final class Sweeps {
             System.arraycopy(known, 0, s.way, 0, known.length);
             s.many = f.many;
             s.seed = k;
-            s.flies = (float) Math.min(84, s.length() / SPEED);
+            paced(s, k, up);
             return s;
         }
         double from = angle(k, !up);
@@ -241,7 +246,7 @@ public final class Sweeps {
         ways.put(key, s.way.clone());
         s.many = f.many;
         s.seed = k;
-        s.flies = (float) Math.min(84, s.length() / SPEED);
+        paced(s, k, up);
         return s;
     }
 
@@ -312,6 +317,29 @@ public final class Sweeps {
         return s;
     }
 
+    /** Whether a flock sits out the worst of the out-breath: what of its way is in the Throat, or in the jet over it. */
+    private static boolean late(int k) {
+        Flock f = FLOCKS.get(k);
+        return f.low < ThroatGenerator.TOP + 110 && f.high > ThroatGenerator.BOTTOM;
+    }
+
+    /** The same as {@link #leg(double)} for one flock, and {@link #left(long)}. */
+    private static long leg(int k, double age) {
+        long leg = leg(age);
+        return age < left(k, leg) ? leg - 1 : leg;
+    }
+
+    private static double left(int k, long leg) {
+        return late(k) && Math.floorMod(leg, 2L) == 0 ? leg * (Breath.PERIOD / 2.0) + LATE : left(leg);
+    }
+
+    /** How long they take on a way, and in how many seconds all are off. */
+    private static void paced(Stream s, int k, boolean up) {
+        boolean late = up && late(k);
+        s.flies = (float) Math.min(late ? LATE_FLIES : 84, s.length() / SPEED);
+        s.leaves = late ? LATE_LEAVES : LEAVES;
+    }
+
     /** When, in the world's seconds, they last left before a moment: up on even numbers, down on odd ones. */
     private static long leg(double age) {
         double p = (age + EARLY) / (Breath.PERIOD / 2);
@@ -354,15 +382,15 @@ public final class Sweeps {
         }
         List<Stream> all = new ArrayList<>(4);
         for (int k = 0; k < FLOCKS.size(); k++) {
-            long leg = leg(age);
-            double since = age - left(leg);
+            long leg = leg(k, age);
+            double since = age - left(k, leg);
             boolean up = leg % 2 == 0;
             if (k == 0) {
                 island(all, age, now, leg);
             } else if (since < LEAVES + 84) {
                 Stream s = flight(k, leg / 2, up, false);
                 s.since = since;
-                if (since < LEAVES + s.flies) {
+                if (since < s.leaves + s.flies) {
                     all.add(s);
                 }
             }
@@ -461,16 +489,18 @@ public final class Sweeps {
     /** Where the k-th flock sits, or last sat. */
     Roost sits(int k, double age, double now) {
         Flock f = FLOCKS.get(k);
-        long leg = leg(age);
-        double since = age - left(leg);
+        long leg = leg(k, age);
+        double since = age - left(k, leg);
         boolean up = leg % 2 == 0;
-        boolean high = up == since > LEAVES + 20;
+        double leaves = up && late(k) ? LATE_LEAVES : LEAVES;
+        double there = up && late(k) ? 42 : 60; // when the first are where they go
+        boolean high = up == since > there - 8;
         double y = high ? f.high : f.low;
         double a = angle(k, high);
         double r = radius(y, a) - 1;
         // Of those that sit here: which share left already, and which came.
-        double gone = high == up ? 0 : Math.clamp(since / LEAVES, 0, 1);
-        double back = high == up ? Math.clamp((since - 60) / LEAVES, 0, 1) : 1;
+        double gone = high == up ? 0 : Math.clamp(since / leaves, 0, 1);
+        double back = high == up ? Math.clamp((since - there) / leaves, 0, 1) : 1;
         if (k == 0) {
             double[] night = night(age, now);
             if (night != null && age > night[1]) {

@@ -9,7 +9,7 @@ import com.example.abyss.world.gen.throat.ThroatGenerator;
 import java.util.List;
 
 /**
- * A throat glider. It can't fly, it can only fall well: so it is out while the breath goes up and carries it, and hangs in a hollow of the wall for the rest. From up
+ * A throat glider. It can't fly, it can only fall well: so it hangs in a hollow of the wall until the front of the out-breath has gone by, is out while that carries it, and is back in there before it has died down. From up
  * there it takes what the wind brings, sweeps out of their flock and Risers at night, the moths about a lamp, and it comes down on whatever makes a noise on the wall:
  * most of what does that is hurt or about to fall.
  */
@@ -98,7 +98,7 @@ final class Glider extends Deep {
 
     /** Whether the breath holds it up just now. */
     boolean carried() {
-        return Breath.flow(pit.keeper.seconds()) > LIFTS;
+        return Breath.flow(pit.keeper.seconds(), tube()) > LIFTS;
     }
 
     @Override
