@@ -264,7 +264,7 @@ final class ViewCapture {
                 new View("oceania-trunk-end", 760, -8230, 320, 203, 16),
                 new View("oceania-shore", 0, -9385, -5450, 90, -4),
                 new View("oceania-whirlpool", 0, -9370, -230, 90, -30),
-                new View("oceania-rafts", -430, -9388, -5100, 90, -12),
+                SeaScenes.rafts(),
                 new View("drain-shaft", 0, -10500, 0, 30, -65),
                 new View("drain-wall", -28, -10800, 0, 0, -12),
                 new View("boiler-floor", 0, -11900, -650, 90, -16),

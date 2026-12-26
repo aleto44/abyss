@@ -230,6 +230,12 @@ final class ClipRecorder {
             // Oceania's whirlpool: the last of the warning, then the eruption (it starts below at 600 s).
             Clip.at("eruption", List.of(Step.stand(32f)),
                     -640, -9352, 0, 0, 15).from(606f),
+            // Down the Throat as the lull ends: the roar, then the breath's front, which takes them back up.
+            Clip.at("breath-front", List.of(Step.look(1.5f, 0, -20), Step.stand(4), Step.look(2, 0, 25), Step.stand(8.5f)),
+                    14, -2860, 8, 200, -30, 1).fromBehind().from(605f),
+            // In the whirlpool's core when it erupts: up with the geyser, and down again with its water.
+            Clip.at("geyser-up", List.of(Step.look(2, 0, -10), Step.look(4, 0, 0), Step.look(5, 0, -6), Step.stand(15)),
+                    3, -9720, 2, 60, -15, 1).fromBehind().from(603.5f),
             // Late in the clock's hour, when a mistake that grows with the time would show.
             Clip.at("meadow-wind", List.of(Step.stand(8f)),
                     -414, 71.5f, 958, 125, -12).from(2900f),

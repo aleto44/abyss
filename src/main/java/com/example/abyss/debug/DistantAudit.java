@@ -273,6 +273,7 @@ public final class DistantAudit {
         spots.add(new Spot("mother tree's crown", (int) (crown[0] + 230 * Math.cos(crown[3])), (int) crown[1], (int) (crown[2] + 230 * Math.sin(crown[3]))));
         float[] grove = dome.grove(0, -2500);
         spots.add(new Spot("drowned grove", (int) grove[0], (int) dome.bedAt(grove[0], grove[1], (float) Math.hypot(grove[0], grove[1])) + 80, (int) grove[1]));
+        spots.add(new Spot("leaf mud", 1540, (int) dome.bedAt(1540, 1940, (float) Math.hypot(1540, 1940)) + 10, 1940));
         float[] timber = dome.timber();
         spots.add(new Spot("timber on the brine", (int) timber[0], (int) DomeGenerator.HALOCLINE, (int) timber[1]));
         Islands.of(DomeGenerator.raftSeed(seed)).stream().limit(1).forEach(i -> spots.add(new Spot("island", (int) i.x(), (int) i.top() - 20, (int) i.z())));

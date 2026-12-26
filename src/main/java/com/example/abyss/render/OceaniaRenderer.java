@@ -194,9 +194,10 @@ final class OceaniaRenderer {
                 float wide = 1.0 + 5.5 * vnoise(still * 0.028 + 3.0);
                 float lines = line.y * (1.0 - smoothstep(0.4 * wide, wide, abs(line.x + ragged))) * step(0.40, vnoise(still * 0.75 + 5.0));
                 lines = max(lines, line.y * 0.8 * (1.0 - smoothstep(6.0, 17.0, abs(line.x))) * step(0.72, vnoise(still * 0.6 + 19.0)));
-                // The eruption's wave breaks along its front.
+                // The eruption's wave breaks along its front, here and there and not everywhere at once.
                 vec2 surge = seaSurge(r);
-                float breaks = smoothstep(0.5, 1.5, surge.x) * smoothstep(0.0, 0.03, -surge.y) * step(0.36, vnoise(texel * 0.7 + u_time * 0.5));
+                float breaks = smoothstep(0.5, 1.5, surge.x) * smoothstep(0.0, 0.03, -surge.y - 0.13 * vnoise(p * 0.045 + u_time * 0.06))
+                        * step(0.34 + 0.75 * smoothstep(0.35, 0.75, vnoise(p * 0.013 + 11.0)), 0.65 * vnoise(texel * 0.7 + u_time * 0.5) + 0.35 * vnoise(p * 0.21 - u_time * 0.3));
                 float lap = 0.35 * sin(dot(p, vec2(0.21, 0.17)) + u_time * 1.4)
                         + 0.25 * sin(dot(p, vec2(-0.37, 0.29)) - u_time * 1.1);
                 float shore = (1.0 - smoothstep(0.0, 1.2, floorDepth + lap)) * step(floorDepth, 3.0)

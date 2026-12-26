@@ -541,7 +541,7 @@ final class SteamRenderer {
         }
         groups[MOTES] = new Group(first, MOTE_COUNT, null, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, null);
 
-        // Grit, in rows.
+        // Grit, a few and a few together.
         first = data.size / INSTANCE_FLOATS;
         for (int i = 0; i < GRIT_ROWS; i++) {
             float x = random.nextFloat() * GRIT_TILE;
@@ -549,7 +549,9 @@ final class SteamRenderer {
             float z = random.nextFloat() * GRIT_TILE;
             float seed1 = random.nextFloat();
             for (int j = 0; j < GRIT_CUBES; j++) {
-                data.addAll(x, y, z, seed1, GRIT, j, 0f, 1f);
+                float loose = 2.6f * (float) Math.sqrt(j);
+                data.addAll(x + loose * (float) random.nextGaussian(), y + 2 * loose * (float) random.nextGaussian(), z + loose * (float) random.nextGaussian(), seed1, GRIT,
+                        (GRIT_CUBES - 1) * random.nextFloat(), 0f, 1f);
             }
         }
         groups[IN_THROAT] = new Group(first, GRIT_ROWS * GRIT_CUBES, null, ThroatGenerator.BOTTOM - 60f, ThroatGenerator.TOP + 60f, null);

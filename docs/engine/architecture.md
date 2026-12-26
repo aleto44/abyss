@@ -823,10 +823,10 @@ Coarse copies of the world let the player see the whole shaft and wide layers, o
   (`Numbers.ROLL_BREATH`), and the third in a row, or one out of breath, is a stumble of 0.85 s that protects from nothing. In first person the view dips and nods.
 - In water (`Swimming`) the player floats with the head out and swims (Space up, Ctrl down), carried
   by Oceania's current on its moving surface; see [`water.md`](water.md#swimming-entityswimming).
-  It stands on Oceania's floating logs and rides them (`Riding`: the log's speed is its speed at
+  It stands on Oceania's driftwood and rides them (`Riding`: the log's speed is its speed at
   rest, it settles onto the log's top after moving, and it is pushed out of their sides;
-  [`water.md`](water.md#standing-on-a-log)), and the eruption's blast carries it
-  up the steam columns ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
+  [`water.md`](water.md#standing-on-a-log)), and the wind of the breath ([`air.md`](air.md#bodies-in-the-wind)) and the eruption's blast carry it
+  up the Throat and the steam columns ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
 - Walking, the player keeps a stride (`stridePhase`, one cycle per two steps,
   advanced by the ground they cover themselves, not by what carries them, and `strideAmount`, 0 standing, 1 walking, up to 1.5
   sprinting, easing in and out). A step is longer the faster they go (`Stride.length`: about 1.3 blocks at a walk, 1.8 at a sprint),

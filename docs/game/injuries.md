@@ -46,6 +46,7 @@ Each part is fine, hurt or broken, and arms and legs can be gone.
 | From | Mostly hurts |
 |---|---|
 | A fall | Legs first, then body. A short one does nothing, a middling one hurts, a long one breaks, a very long one kills. To be stopped in the air by a Breath Anchor is a landing like any other |
+| An eruption | Its steam scalds, in the whirlpool's core as further down. The water it throws up comes down round the whirlpool like falling rock |
 | Creatures | Where they get hold of you: a low biter the legs, something dropping from above the head and arms |
 | People | Guards use clubs and want you alive. Thieves and other delvers hit whatever is nearest |
 | Friends | Blasts, falling rubble and a badly aimed pick, all by accident or on purpose, exactly as from anyone else |

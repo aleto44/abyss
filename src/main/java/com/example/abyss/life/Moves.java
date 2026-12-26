@@ -19,9 +19,12 @@ final class Moves {
     static void air(Pose p, float up, float ahead, int lead, float t) {
         float stride = Pose.ramp(Math.abs(ahead), 1, 6);
         float off = Pose.ramp(up, 4.5f, 9);
-        float rises = Pose.ramp(up, 0, 5);
-        float falls = Pose.ramp(-up, 1, 9);
-        float far = Pose.ramp(-up, 14, 26);
+        // Nobody jumps that fast: a wind carries them, and it comes at them from below as it does in a fall.
+        float blown = Pose.ramp(up, 13, 24);
+        off *= 1 - blown;
+        float rises = Pose.ramp(up, 0, 5) * (1 - blown);
+        float falls = Math.max(Pose.ramp(-up, 1, 9), blown);
+        float far = Math.max(Pose.ramp(-up, 14, 26), blown);
         float[] before = lead > 0 ? p.footL : p.footR;
         float[] behind = lead > 0 ? p.footR : p.footL;
         // The one knee goes up ahead and the leg that pushed off trails; at the top both are drawn in; then they reach for the ground.

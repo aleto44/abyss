@@ -168,9 +168,18 @@ for the game and once as GLSL (`OceaniaSea.GLSL`, built from the same numbers) f
   asked: the sea drawn, a swimmer and the logs drawn and stood on all see the same water.
 - **The funnel**: `VORTEX / r²` below the sea, reaching the bed at the Drain's edge (48). As an
   eruption nears (`Breath.warning`) it is a fifth shallower and turns at a third of the speed.
-- **The tide**: ±1.5 blocks with each breath, high just after the out-breath.
-- **Currents**: the whirlpool's swirl, counter-clockwise from above like the air in its core,
-  `400 / r` blocks a second up to 6, drawing slightly inwards, plus a slow drift across the sea.
+- **The tide**: ±6 blocks with each breath, highest just after the eruption (0.08 of the cycle), lowest half a cycle later. At low tide the
+  [islands](world_generation.md#the-seas-bed-and-its-islands-worldgendomeseabed) stand dry and the beach is wide.
+- **The tide's stream**: what the tide takes away has to go somewhere, so on the ebb the sea runs in to the whirlpool and on the flood out from
+  it, as fast as the water that has to pass there asks (`stream`), up to 8 blocks a second. Whatever floats is carried in and out with it and is back where
+  it was a cycle later (`drifted`, `rested`).
+- **Currents**: the stream, and the whirlpool's swirl, counter-clockwise from above like the air in its core,
+  `400 / r` blocks a second up to 6. Under the surface it is weaker, and deep down the water goes the other way (`under`): a diver can
+  swim home against the ebb.
+- **Foam lines**: 21 long, wandering lines out from the whirlpool, where the streams run together. Foam and driftwood gather in them, and they show which way
+  the sea runs.
+- **The surge**: nine seconds into an eruption a ring of swell leaves the whirlpool and runs outwards at 30 blocks a second, some six blocks high close in and
+  gone after 135 s (`surge`). It lifts and shoves swimmers and logs.
 
 The generator fills the sea up to the funnel's level, but its top four blocks (more on the
 funnel's steep sides, and at least two strides in distant terrain) are `SEA`, which has no faces,
@@ -182,35 +191,28 @@ the vertex shader. Per pixel there are:
 - depth from the scene's depth copy: clear and green in the shallows, dark blue deep, foam on the
   shore;
 - the whirlpool's foam: seven arms wound tight, broken into dashes, turning with the water;
+- the foam lines, and foam on the surge;
 - white caps on crests when the wind is up;
 - the terrain's light and air.
 
 From below the surface is a bright, murky ceiling. It is drawn only with the camera between the
 Splinters' floor and the Drain.
 
-## Rafts (`world/water/Rafts`, `render/RaftRenderer`)
+## Driftwood (`world/water/Rafts`, `Drift`, `render/RaftRenderer`)
 
-Oceania's fallen trunks float on it, alone or a few side by side, one chance per 170-block cell
-between 520 blocks from the axis and 200 from the shore. A quarter of them have sunk; those are
-terrain on the bed (`DomeGenerator`). The floating ones are models, not terrain, because they
-move:
+What floats fell from the forest above, long ago: limbs, trunks, and a few whole trees, grey, bare, worn round, the roots or the stubs of limbs still on. No two
+kinds are alike (`Drift` grows the shapes once), and none is fresh. There are about 950 in all.
 
-- **Riding the swell**: each log's middle sits half a block above the water under it (the
-  average of its two ends and its middle) and it tips along its length with the slope between
-  its ends (`Rafts.pose`). Logs side by side bob apart.
-- **Drawn** (`RaftRenderer`) every frame out to 1,500 blocks, culled to the view. A log is built
-  from shared shapes, so the whole sea needs a few dozen meshes: four radii, lengths in tens of
-  blocks. Within 160 blocks a log is smooth, in quarter cubes like fine blocks: straight lengths,
-  a rounded end each side, and clumps of mushrooms on top (a big one with small ones round it,
-  only above the wood). Further off it is one model in whole blocks. The shapes are made on a thread of
-  their own when somebody comes near Oceania, because all of them take a second. Every piece turns about the
-  log's middle, so they move as one. The sea's shore foam forms round them by itself, from the
-  depth copy. A floating log's sizes are rounded to those shapes where it is made (`Rafts.cell`),
-  so the log drawn and the log stood on are one.
+- **Where they lie**: most in the foam lines, in places so close that they jam; elsewhere the sea is open but for a stray. They keep clear of the islands and of
+  one another the whole way of the tide. `Rafts` keeps a log's *resting place*, with the tide half way; where it is now is a formula of the clock (`now`).
+- **Riding the swell**: a log sits in the water under it and tips along its length with the slope between its ends (`Rafts.pose`).
+- **Drawn** (`RaftRenderer`) every frame out to 1,500 blocks, culled to the view: near by in quarter cubes, further off in whole blocks, from meshes shared by all logs
+  of a shape. The shapes are made on a thread of their own when somebody comes near Oceania. The sea's shore foam forms round them by itself, from the depth copy.
 - **Stood on** (`RaftGround`, `entity/Riding`): see below.
+- **Stranded**: the same shapes lie along the beach's tide mark as terrain (`DomeGenerator.driftwood`), and hang on the brine
+  ([the bed](world_generation.md#the-seas-bed-and-its-islands-worldgendomeseabed)).
 
-Floating logs can't be mined or built on; nothing else floats yet. See them in the
-`oceania-rafts` view.
+Floating logs can't be mined or built on. See them in the `oceania-rafts`, `sea-line` and `sea-jam` views.
 
 ### Standing on a log
 
@@ -239,7 +241,7 @@ controller practice ("based movement"):
   little inside the round rod, and a body landing through that sliver was shoved sideways. A
   log's top stands three to six blocks above the water, too high to climb from it.
 
-Only the player rides logs; models put down don't yet (`Body.tick` has no clock).
+Only players ride logs; models put down don't yet (`Body.tick` has no clock).
 
 ## Swimming (`entity/Swimming`)
 
@@ -250,14 +252,15 @@ The player floats in water with 72 % of their height under, head out, slowed by 
 - At a bank, Space kicks out onto the ground.
 
 In Oceania's open sea the surface is `OceaniaSea`'s, so the swimmer rides the swell they see and
-the current carries them. Everywhere else the surface is the top of the water blocks. A
+the current of their depth carries them. Where the tide has left an island or the beach dry, only the pools count as water. Everywhere else the surface is the top of the water blocks. A
 waterfall's sheet pushes down at 9 blocks a second. The underwater view uses the same surface.
 
 ## Under water
 
 With the camera under water, only the water lies between it and what it sees
 (`WorldShaders.WATER_HAZE`, used by everything that calls `throughAir` and by the island's sea).
-Things fade to 63% in 30 blocks and are gone by 120, red first. The haze's colour goes by the
+Things fade to 63% in 30 blocks and are gone by 120, red first; in Oceania's deep, where nothing stirs the water, in 130, and in the brine in 150 and greener
+(`Atmosphere.CLEAR`, `IN_BRINE`), so that its bed can be seen from above. The haze's colour goes by the
 direction looked in only, brighter up and darker down, so nothing far off leaves an outline. The
 shaft's glow and the veil are left out: on top of the haze they drew the whirlpool and the logs
 back in from hundreds of blocks away. It gets darker with depth, down to half the light
@@ -293,6 +296,7 @@ half minute after) drives them, and pushes too (below):
   real geyser does, only far bigger; what makes it fantastical is its size and the core's light,
   never patterns or colours of its own:
   - *spouts* of water thrown up in uneven bursts, that slow, hang, and break into spray as they fall;
+  - *the slugs*: 420 masses of water, up to 400 blocks high, that come down again round the whirlpool. The ones drawn are the ones that hit (`Eruption.SLUGS`);
   - *clouds* of steam boiling off them, that swell, roll outwards over themselves and lean away on
     the wind, lit from above and in shade underneath, with the core's warm light low down inside;
   - *the surge*: spray and mist rolling out over the sea where the water comes down, far one way and
@@ -303,6 +307,7 @@ half minute after) drives them, and pushes too (below):
   water and cloud. The blast starts at the Boiler and takes about 9 s to reach the sea. All of it
   is gone by 100 s into the cycle and is only drawn until then. The cubes are drawn up to about
   twice as big from far off, by the camera's distance to the axis.
+- **Grit in the Throat**: tiny light and dark cubes that fly past with the breath. How far they have come is added up frame by frame, for the wind's speed changes.
 - **Sea mist**: thin wisps of tiny cubes drifting low over Oceania's sea, the way the layer's wind
   blows. They lie in a 480-block tile that repeats round the camera but stays put in the world, and
   fade within a few blocks of the camera.
@@ -324,12 +329,16 @@ climbs at the steam's speed (72 blocks a second in the Boiler, 96 up the geyser)
 the top seconds after it starts below and dies away the same way:
 
 - the column: up to 28 blocks a second at the axis, less towards its edge (156 blocks out);
-- the geyser: up to 36 in the whirlpool's core; over its top it throws outwards at 10;
+- the geyser: up to 90 in the whirlpool's core, enough to be thrown some 400 blocks over the sea; over its top it throws outwards at 16;
 - each vent: 14 up its mouth's 2.5 blocks, a quarter of that between eruptions.
 
 `Player` blends its velocity towards the blast's as hard as the blast holds it (3 a second at
 full), so at the axis it is carried up even against gravity, and near the edge it only slows a
-fall. Nothing else is pushed yet, and the blast doesn't hurt.
+fall. Creatures and other delvers go the same way.
+
+**What it does to a body** (`play/Condition`): the steam scalds, in the geyser as in the Boiler and the Drain; a slug that lands on somebody hits like falling rock
+(`Eruption.strikes`, up to 46 blocks a second), within about 170 blocks of the whirlpool and for the first 50 s; and whoever was thrown up comes down again, on water or not.
+The sign that it is coming is the whirlpool slowing.
 
 Captures run at world time 10 s, inside an eruption, so the standard views show it.
 
@@ -366,4 +375,4 @@ In order:
 6. **Flowing water where the player digs.** Done, above, and saved with the world. In co-op
    the host runs it ([`../game/multiplayer.md`](../game/multiplayer.md)).
 7. **Steam and mist.** Done, above, with the eruption's push. Still to do: fog that varies
-   through the air for mist banks thicker than cubes can make, and the blast hurting.
+   through the air for mist banks thicker than cubes can make.

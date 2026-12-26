@@ -23,25 +23,29 @@ The Boiler erupts on a cycle, and that drives the air up and down the whole shaf
 
 | Phase | Stage | Flow (+ is up) |
 |---|---|---|
-| 0–0.04 | Eruption | Rises to 1 in 12 s |
-| 0.04–0.40 | Out-breath | Dies away from 1 to 0 |
+| 0–0.04 | Eruption | In the Throat the front arrives (below) |
+| 0.04–0.24 | Out-breath, at its full strength | 1, for a minute |
+| 0.24–0.40 | Out-breath | Dies away from 1 to 0 |
 | 0.40–0.50 | Lull | 0 |
-| 0.50–0.86 | In-breath | Down to −0.6 and back |
+| 0.50–0.86 | In-breath | Down to −0.55 and back |
 | 0.86–1 | Warning | 0; `Breath.warning` rises 0 → 1: the whirlpool slows and its core narrows |
 
-The warning is the cue a player can learn before being in the Drain at the wrong moment. Nothing
-reads it yet but the wind's spin in the Drain; the whirlpool's surface is still generated, not
-drawn from it ([`water.md`](water.md#the-plan)).
+The warning is the cue a player can learn before being in the Drain at the wrong moment.
+
+**The front.** In the Throat the out-breath doesn't start everywhere at once: four seconds after the eruption it is at the
+tube's lower end, and it takes ten more to run up it (`Breath.flow(seconds, up)`, `untilFront`). It can be heard coming from
+below, over the quiet of the lull (`sound/Ambience`), and the limpets have shut by then.
 
 ## The wind (`Wind`)
 
 Blocks per second at any point, the sum of three parts:
 
 - **The breath**, up and down the central shaft. The same air passes every height, so it is
-  fastest where the shaft is narrowest: `57,600 / r²` at full flow, `r` the shaft's radius
-  there (`ShaftLight.radius`), capped at 24. The Throat (radius 60) gets 16 blocks a second up on
-  the out-breath and 9.6 down on the in-breath; the Drain 24; the wide chambers almost nothing.
-  It fades out past the shaft's edge the way the shaft's light does.
+  fastest where the shaft is narrowest: `342,000 / r²` at full flow, `r` the shaft's radius
+  there (`ShaftLight.radius`). The Throat (radius 60) gets 95 blocks a second up on the out-breath and 52 down on the
+  in-breath; a body falls at 70 at most, so it goes up. The wide chambers get almost nothing, and from the sea down it is capped at 24.
+  All of it blows in the middle of the Throat; from 22 blocks off the wall there is less and less, 0.3 of it right at the wall, and
+  none seven blocks into the rock, so hollows give some shelter and caves all of it (`Wind.open`). Its jet reaches 110 blocks past either end.
 - **Each layer's drift**: a prevailing wind (7 on the surface, 4 over the Cloud Floor, 3 over
   Oceania, 1–1.5 in the forests and the Boiler, under 1 in the narrow places), dying away going
   down into the pit. Its direction veers slowly over minutes. Gusts are noise carried along with
@@ -64,12 +68,28 @@ What reads it now:
 - **The cold** (`play/Chill`): the wind at a player who is wet, as far as no wall or roof keeps it off, and the flow, for the night air
   the Throat draws down.
 
-Next to read it, in [`water.md`](water.md#the-plan)'s order: spray, mist and steam particles;
-the seas' waves; the player (the Throat's updraft, the Cloud Floor's gusts).
+- **Bodies** (`entity/Body.blown`): below.
+- **Creatures** (`mob/Deep`), other delvers (`delve/Legs`, `play/Other`), and the sea's state (`OceaniaSea.strength`).
+- **What shows it in the Throat**: grit that streaks past (`render/SteamRenderer`), and the nets, which belly up or down by up to 5.5 blocks
+  (`Wind.belly`, and the same in `render/WorldShaders`). They are only drawn so: within 28 blocks of the eye a net eases back, and from 6 it hangs where it
+  was spun, for that is where it holds whoever is in it.
+
+## Bodies in the wind
+
+One rule for everybody. The air drags at a body with the square of how fast it goes past, and as hard as gravity at the speed that body falls at
+(`Player.falls`, 70 for a bare delver). So whoever falls more slowly than the wind blows goes up, and nobody needs a case of their own:
+
+- plate armour falls faster, so the out-breath takes it up more slowly, but it does take it up;
+- Floater Sacs and whatever else makes a body light: up sooner, faster and for longer;
+- the Open Umbrella takes the wind as it is: up fastest of all;
+- the Breath Anchor: not at all.
+
+In still air everything falls as it always did: a wind under a few blocks a second is not felt. On a ledge or a wall the wind lifts at what climbs, and takes
+who stands in the open off their feet only where it blows harder than they fall. `BreathRideTest` has the numbers.
 
 ## The eruption's push (`Eruption`)
 
 `Air.push` gives the velocity the eruption's blast carries a body at a point to, and how hard:
 up the steam column out of the Boiler's pit, up the geyser in Oceania's whirlpool core, and over
 each vent's mouth, timed like the steam ([`water.md`](water.md#steam-and-mist-rendersteamrenderer)).
-The player is pushed by it.
+Players, delvers and creatures are pushed by it.

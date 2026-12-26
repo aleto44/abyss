@@ -65,7 +65,7 @@ final class SeaScenes {
         double cz = Math.sin(c[3]);
         look(out, "sea-crown-mouth", c[0] - cx * 45 - cz * 40, c[1] + 10, c[2] - cz * 45 + cx * 40, c[0] + cx * 160, c[1] + 20, c[2] + cz * 160, 60);
         look(out, "sea-crown-side", c[0] + cx * 120 - cz * 300, c[1] + 150, c[2] + cz * 120 + cx * 300, c[0] + cx * 280, c[1] + 40, c[2] + cz * 280, 60);
-        look(out, "sea-near-crown", c[0] + cx * 230 + cz * 118, c[1] - 62, c[2] + cz * 230 - cx * 118, c[0] + cx * 200 + cz * 165, c[1] - 50, c[2] + cz * 200 - cx * 165, 60);
+        look(out, "sea-near-crown", c[0] + cx * 210 + cz * 262, c[1] + 40, c[2] + cz * 210 - cx * 262, c[0] + cx * 290 + cz * 150, c[1] + 20, c[2] + cz * 290 - cx * 150, 60);
         look(out, "sea-near-bed", 1535, dome.bedAt(1535, 1935, 2470) + 8, 1935, 1580, dome.bedAt(1580, 1980, 2535) + 3, 1980, 60);
         look(out, "sea-geyser-falls", 210, sea + 20, 60, 40, sea + 70, 0, 26);
         look(out, "sea-crown-inside", c[0] + cx * 400, c[1] - 50, c[2] + cz * 400, c[0] + cx * 200, c[1] + 25, c[2] + cz * 200, 60);
@@ -85,23 +85,28 @@ final class SeaScenes {
         return out;
     }
 
+    /** Driftwood off the southern shore, where the most of it lies together, when the views are taken. */
+    static View rafts() {
+        float t = 10;
+        Rafts rafts = new Rafts(AbyssGame.SEED);
+        List<View> out = new ArrayList<>();
+        about(out, "oceania-rafts", rafts.now(jam(rafts, -430, -4700, 700), t), 60, 16, 1.2, t, OceaniaSea.LEVEL);
+        return out.getFirst();
+    }
+
+    /** The log near a place that has the most others round it. */
+    private static Rafts.Log jam(Rafts rafts, float x, float z, float within) {
+        List<Rafts.Log> all = new ArrayList<>();
+        rafts.floatingNear(x, z, within, all);
+        return all.stream().max(Comparator.comparingLong(l -> all.stream().filter(o -> Math.hypot(o.x() - l.x(), o.z() - l.z()) < 75).count())).orElseThrow();
+    }
+
     /** Along a foam line, a jam, one with its roots, one that stands, and one of each age from near by. */
     private static void logs(List<View> out, Rafts rafts, float sea) {
         float t = 60;
         List<Rafts.Log> all = new ArrayList<>();
         rafts.floatingNear(0, -2500, 1700, all);
-        Rafts.Log most = null;
-        int many = 0;
-        for (Rafts.Log l : all) {
-            int n = 0;
-            for (Rafts.Log o : all) {
-                n += Math.hypot(o.x() - l.x(), o.z() - l.z()) < 75 ? 1 : 0;
-            }
-            if (n > many) {
-                many = n;
-                most = l;
-            }
-        }
+        Rafts.Log most = jam(rafts, 0, -2500, 1700);
         about(out, "sea-jam", rafts.now(most, t), 75, 20, 1.2, t, sea);
         about(out, "sea-line", rafts.now(most, t), 330, 110, 1.5, t, sea);
         for (Drift.Kind kind : Drift.Kind.values()) {
