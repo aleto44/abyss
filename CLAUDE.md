@@ -63,6 +63,9 @@ There are two ways, and Alex's message says which. If it doesn't, work step by s
   - `./gradlew tour`: once, before a change to code is merged into `main`. The tests hardly touch what runs the game and draws it.
   - Tests run side by side and share what is worked out per seed. How to write one that fits:
     [`docs/engine/checking.md`](docs/engine/checking.md#which-tests-to-run).
+- `recordClip` deletes a clip's frames once its film is made. To look at them one by one, film with `-Pframes=keep`, and delete them when done.
+  If the film is already made, don't film again: take them out of it, here two seconds from 0:03 (into a folder that exists):
+  `ffmpeg -ss 3 -t 2 -i build/clips/NAME.mp4 FOLDER/%05d.png`.
 - A rendering change: capture a baseline from the commit before it (copy `build/captures` somewhere outside
   `build/`), then run `captureViews -Pbaseline=that-folder` after. Look at the pictures, not just the verdict.
   Details: [`docs/engine/checking.md`](docs/engine/checking.md).
