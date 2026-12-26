@@ -1006,7 +1006,7 @@ final class Nets {
             }
             a = at;
         }
-        stage.add(RAG, RAG.colours(), d2 < 200 ? 0 : 1, links, 1, px, py, pz, length);
+        stage.add(RAG, RAG.colours(), Stage.lod((float) Math.sqrt(d2)), links, 1, px, py, pz, length);
     }
 
     private static final int[] FRESH = {0xf2f6f0};

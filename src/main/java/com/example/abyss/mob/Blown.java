@@ -297,7 +297,7 @@ final class Blown {
                 int s = k == 0 ? 1 : -1;
                 at[k + 1].set(a).move(s * 0.9f, 0.4f, 0.8f).turn(s * fold).roll(s * (beat + (b.tumbles > 0.5f ? s * 0.5f : 0)));
             }
-            stage.add(figure(), figure().colours(), d2 < 144 ? 0 : 1, at, 1, px, py, pz, Math.max(0.45f, far * 0.012f)); // whoever reaches too little for how far off they are isn't drawn
+            stage.add(figure(), figure().colours(), Stage.lod((float) Math.sqrt(d2)), at, 1, px, py, pz, Math.max(0.45f, far * 0.012f)); // whoever reaches too little for how far off they are isn't drawn
         }
     }
 }

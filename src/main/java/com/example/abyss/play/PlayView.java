@@ -389,7 +389,7 @@ public final class PlayView {
     }
 
     static int lod(float away) {
-        return away < 8 ? 0 : away < 24 ? 1 : 2;
+        return Stage.lod(away);
     }
 
     /** What flew there and sticks in something. */

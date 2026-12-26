@@ -90,7 +90,7 @@ public final class Fittings {
         float scale = LAMP * Math.max(1, away / 130);
         ONE[0].stand(x, y, z, yaw, scale);
         Figure f = lampOf(nr, rgb);
-        stage.add(f, f.colours(), away < 10 ? 0 : away < 30 ? 1 : 2, ONE, open, x, y + 0.3f, z, scale * 14);
+        stage.add(f, f.colours(), Stage.lod(away), ONE, open, x, y + 0.3f, z, scale * 14);
     }
 
     private static final int[][] PATCHES = {{0x8a4b3c, 0xb0764c, 0x6d5a48}, {0x4b6478, 0x7f8f8c, 0x3c4a5e}, {0x7a6a42, 0xa8925a, 0x5f6b48}, {0x6e4a5c, 0x94706a, 0x4c4456}};
@@ -238,7 +238,7 @@ public final class Fittings {
             pz -= a.bz * STRIP;
         }
         Figure f = bannerOf(nr, rgb);
-        stage.add(f, f.colours(), away < 14 ? 0 : away < 40 ? 1 : 2, CLOTH, open, x, y - 1, z, 1.4f);
+        stage.add(f, f.colours(), Stage.lod(away), CLOTH, open, x, y - 1, z, 1.4f);
     }
 
     private static Figure crank() {
@@ -259,6 +259,6 @@ public final class Fittings {
     public static void crank(Stage stage, float x, float y, float z, float turned, float open) {
         ONE[0].stand(x, y, z, 0, Look.UNIT).pitch(turned);
         Figure f = crank();
-        stage.add(f, f.colours(), x * x + y * y + z * z < 100 ? 0 : 1, ONE, open, x, y, z, 0.6f);
+        stage.add(f, f.colours(), Stage.lod((float) Math.sqrt(x * x + y * y + z * z)), ONE, open, x, y, z, 0.6f);
     }
 }

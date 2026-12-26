@@ -793,7 +793,7 @@ final class Wild {
     }
 
     private static int lod(float d, float k) {
-        return d < 12 * k ? 0 : d < 34 * k ? 1 : 2;
+        return Stage.lod(d / k);
     }
 
     int animals() {

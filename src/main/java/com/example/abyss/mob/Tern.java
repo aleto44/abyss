@@ -355,7 +355,7 @@ final class Tern extends Mob {
             float d2 = px * px + py * py + pz * pz;
             if (d2 < 70 * 70) {
                 Affine[] a = {new Affine().stand(px, py, pz, slot * 1.7f, Bodies.UNIT * 0.62f)};
-                stage.add(NEST, NEST.colours(), d2 < 144 ? 0 : 1, a, open, px, py, pz, 0.6f);
+                stage.add(NEST, NEST.colours(), Stage.lod((float) Math.sqrt(d2)), a, open, px, py, pz, 0.6f);
             }
         }
     }

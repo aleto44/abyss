@@ -308,7 +308,7 @@ final class Wiles {
                 float y = (float) (s.y - cy);
                 float z = (float) (s.z - cz);
                 Figure f = briar(s.which);
-                int lod = x * x + y * y + z * z < 20 * 20 ? 0 : 1;
+                int lod = Stage.lod((float) Math.sqrt(x * x + y * y + z * z));
                 if (stage.sees(f, lod, x, y, z, 1.6f)) {
                     at[0].stand(x, y, z, s.yaw, s.size * up / 26);
                     stage.add(f, f.colours(), lod, at, 1, x, y, z, 1.6f);

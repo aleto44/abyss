@@ -486,7 +486,7 @@ Who lives there and what they do: [`town.md`](../game/town.md#people).
   Those that players build (`build/Works`) are cubes of the world; `Gates` lets people through them: to `Walks.Now` a shut one is no wall, and whoever has one on the next 2 blocks of their way opens it and waits before it until it is.
 - **Ground that moves** (`Decks`, `Mover`): cars, decks and the gangplank carry a player like a raft does (`MovingGround`, `Riding`).
 - **Figures** (`Figure`, `Sculpt`, `Looks`, `Beasts`): parts of cubes down to 1/48 block, with joints that `Actor` poses ([how bodies move](#how-bodies-move-lifepose-gait-moves-motion)).
-  `LifeRenderer` draws every one of a part in one call, in coarser cubes past 13 and 40 blocks, to 230 blocks.
+  `LifeRenderer` draws every one of a part in one call, in coarser cubes past 26 and 52 blocks (`Stage.lod`, the one rule for people, creatures and things alike), to 230 blocks.
 - **The leader** (`Leader`) is a figure too, of fourteen joints and 137,000 faces, so `LifeRenderer` draws whatever has more faces than the shared index buffer covers in parts. What is behind
   the curtain is blocks (`Buildings.himself`: `FLESH`, `BRUISE`), and only the eyes in it (`TownMap.eyes`, from `Store.EYE`) are figures.
 - **Out of view**: who can't be seen, nor their shadow (`Stage.sees`, `Camera.seesShadowed`, `WorldRenderer.sight`; near a lamp, within 6 blocks of the view), is where their

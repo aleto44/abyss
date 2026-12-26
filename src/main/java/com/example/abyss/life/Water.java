@@ -189,7 +189,7 @@ public final class Water {
             if (d >= SEEN) {
                 continue;
             }
-            int lod = d < 12 ? 0 : d < 30 ? 1 : 2;
+            int lod = Stage.lod(d);
             if (y >= bottom && y + LENGTH <= top) {
                 ONE[0].stand(x, y, z, 0, Look.UNIT);
                 stage.add(column(), column().colours(), lod, ONE, open, x, y + 1, z, 2.3f);

@@ -357,7 +357,7 @@ public final class Strewn {
             if (!p.rests || random.nextInt(30) == 0) {
                 p.open = openness.at(p.x, p.y + 0.2, p.z);
             }
-            int lod = d2 < 10 * 10 ? 0 : d2 < 26 * 26 ? 1 : 2;
+            int lod = Stage.lod((float) Math.sqrt(d2));
             Affine[] at = new Affine[p.made.length];
             for (int j = 0; j < at.length; j++) {
                 at[j] = p.placed(p.made[j], x, y, z);

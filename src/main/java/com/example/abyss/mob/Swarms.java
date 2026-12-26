@@ -715,7 +715,7 @@ public final class Swarms {
             float d2 = px * px + py * py + pz * pz;
             if (d2 < 150 * 150) {
                 a.roll(stirs * (float) Math.sin(age * 9 + p.o * 60));
-                stage.add(Sweeps.BIRD.figure(), Sweeps.BIRD.figure().colours(), d2 < 144 ? 0 : d2 < 1600 ? 1 : 2, new Affine[]{a}, 1, px, py, pz, 0.3f);
+                stage.add(Sweeps.BIRD.figure(), Sweeps.BIRD.figure().colours(), Stage.lod((float) Math.sqrt(d2)), new Affine[]{a}, 1, px, py, pz, 0.3f);
             }
         }
     }
@@ -778,7 +778,7 @@ public final class Swarms {
             // Before they leave they all stir; and those next to whoever climbs there do.
             float stirs = near.gone() > 0 || d2 < 16 ? 0.35f : 0.05f;
             Affine a = Hold.basis(new Affine(), px, py, pz, p.on.nx(), p.on.ny(), p.on.nz(), p.turn, 1, p.turn * 0.4, 1 / 26f * p.size).roll(stirs * (float) Math.sin(age * 9 + p.o * 60));
-            stage.add(Sweeps.BIRD.figure(), Sweeps.BIRD.figure().colours(), d2 < 144 ? 0 : d2 < 1600 ? 1 : 2, new Affine[]{a}, 1, px, py, pz, 0.3f);
+            stage.add(Sweeps.BIRD.figure(), Sweeps.BIRD.figure().colours(), Stage.lod((float) Math.sqrt(d2)), new Affine[]{a}, 1, px, py, pz, 0.3f);
         }
     }
 }

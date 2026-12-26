@@ -1043,3 +1043,7 @@ Not measured: a visible window, a quiet PC, and a fight with a whole pack.
 The sea takes 1.0 to 1.5 ms of the card in `oceania` against 0.3 to 0.7, for its foam lines, and 0.19 against 0.16 in `eruption`; the whole picture there 2.6 to 3.6 ms against 2.5 to 3.1. The Throat's grit
 takes 0.06. The foam's noise is worked out only where there can be foam: over the whole sea it took 0.7 ms in `eruption`.
 Making a chunk of the bed takes about 1.1 ms against 0.9, in the mother tree's crown 4.8 (12 at most). At the surface `bench` shows no difference. Not measured: a visible window and a quiet PC.
+
+**Finer figures from further off** (`Stage.lod`, 2026-12-26): the finest cubes up to 26 blocks and the next to 52, for everybody and everything, against 8 and 24 for all of them (before, it was 8 to 20 and 24 to 45, by what it was).
+Hidden, 2560x1440, with a game open on the PC. In `wild-forest` with `--gpu`, one run each: figures take 0.22 ms of the card against 0.19, their shadows 0.24 against 0.18. Two runs each without it: `stand` and `walk` differ by less than two runs of one version
+(the card 3.2 ms in both, of the quieter run). Not measured: a visible window and a quiet PC.

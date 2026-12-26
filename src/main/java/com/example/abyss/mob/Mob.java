@@ -1149,8 +1149,8 @@ abstract class Mob implements Hurtable {
         if (gone() || d2 > seen * seen) {
             return;
         }
-        float large = Math.max(1, reach() * reach() / 16); // what is large is seen well from further off
-        int lod = d2 < 15 * 15 * large ? 0 : d2 < 45 * 45 * large ? 1 : 2;
+        float large = Math.max(1, reach() / 4); // what is large is seen well from further off
+        int lod = Stage.lod((float) Math.sqrt(d2) / large);
         Figure f = figure();
         if (!stage.sees(f, lod, px, py, pz, reach())) {
             return;

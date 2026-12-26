@@ -1601,7 +1601,7 @@ final class Spinner extends Deep {
             float d2 = px * px + py * py + pz * pz;
             if (d2 < 90 * 90 && pit.nets.there(net, s)) {
                 Affine[] a = {new Affine().stand(px, py, pz, i * 2.3f + (float) Math.sin(t * 0.8 + i) * 0.2f, ThroatBodies.BIG * size)};
-                stage.add(BUNDLE, BUNDLE.colours(), d2 < 400 ? 0 : 1, a, open, px, py, pz, 1.6f);
+                stage.add(BUNDLE, BUNDLE.colours(), Stage.lod((float) Math.sqrt(d2)), a, open, px, py, pz, 1.6f);
             }
         }
     }

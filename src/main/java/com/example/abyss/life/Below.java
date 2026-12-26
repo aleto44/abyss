@@ -29,10 +29,8 @@ import static com.example.abyss.world.voxel.VoxelType.*;
  */
 public final class Below {
 
-    /** The furthest the dead are drawn, in blocks, and up to where in the finest cubes and the next. */
+    /** The furthest the dead are drawn, in blocks. */
     private static final float SEEN = 150;
-    private static final float FINE = 13;
-    private static final float MIDDLE = 40;
     /** Something this many times its own size away is a dot, and left out. */
     private static final float DOT = 260;
 
@@ -166,7 +164,7 @@ public final class Below {
         }
         double eats = Math.clamp(3 * Math.sin(time * 0.11) + 1, 0, 1);
         Beasts.pose(Beasts.mule(), joints, x, y, z, (float) m.facing(), 0, 0, (float) (0.75 * eats * eats * (3 - 2 * eats)), (float) time, 0);
-        stage.add(Beasts.mule().figure(), Beasts.mule().figure().colours(), away < FINE ? 0 : away < MIDDLE ? 1 : 2, joints, Life.open(world, m.x(), m.y() + 1, m.z()), x, y + 1, z, 2);
+        stage.add(Beasts.mule().figure(), Beasts.mule().figure().colours(), Stage.lod(away), joints, Life.open(world, m.x(), m.y() + 1, m.z()), x, y + 1, z, 2);
     }
 
     private ModelRenderer.Instance instance(Mover m) {
@@ -195,7 +193,7 @@ public final class Below {
         if (away > SEEN) {
             return;
         }
-        if (away < MIDDLE) {
+        if (away < Stage.MIDDLE) {
             y = (float) (lies(world, d) - camera.y);
         }
         Float sky = open.get(d.hash());
@@ -207,7 +205,7 @@ public final class Below {
         }
         Bones.Body b = bones.of(p, d);
         actor.lie(b.look(), x, y, z, (float) d.facing(), d.pose(), (d.hash() >>> 20 & 255) / 255f, (d.hash() >>> 28 & 255) / 255f);
-        stage.add(b.figure(), b.colours(), away < FINE ? 0 : away < MIDDLE ? 1 : 2, actor.at, sky, x, y + 0.3f, z, 1.6f);
+        stage.add(b.figure(), b.colours(), Stage.lod(away), actor.at, sky, x, y + 0.3f, z, 1.6f);
     }
 
     /** Whether the ground so far over one of the dead is there yet. */

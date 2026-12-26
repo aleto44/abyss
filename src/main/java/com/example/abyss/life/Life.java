@@ -30,10 +30,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class Life {
 
-    /** The furthest a person is drawn, in blocks, and up to where in the finest cubes and the next. */
+    /** The furthest a person is drawn, in blocks. */
     private static final float SEEN = 230;
-    private static final float FINE = 13;
-    private static final float MIDDLE = 40;
     /** Something this many times its own size away is a dot, and left out. */
     private static final float DOT = 260;
 
@@ -461,16 +459,16 @@ public final class Life {
         if (d < 40 && p.waits) { // not who works a machine: they may be standing on it
             y += settled(world, moment.x, moment.y, moment.z);
         }
-        if (p.soul == null && !p.isLeader() && !stage.sees(p.figure, d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y + 0.9f, z, 1.6f)) {
+        if (p.soul == null && !p.isLeader() && !stage.sees(p.figure, Stage.lod(d), x, y + 0.9f, z, 1.6f)) {
             return; // nobody sees how they stand
         }
         if (p.isLeader()) {
             float up = (float) ((py + 1.5 - moment.y - 2.2) / Math.max(1, away));
-            Leader.put(stage, d < 9 ? 0 : d < 24 ? 1 : 2, x, y, z, (float) moment.yaw, t, p.head, here ? up : 0, p.speaks > now, p.fed, (float) (now - p.fedAt), p.open);
+            Leader.put(stage, Stage.lod(d), x, y, z, (float) moment.yaw, t, p.head, here ? up : 0, p.speaks > now, p.fed, (float) (now - p.fedAt), p.open);
             return;
         }
         actor.pose(p.look, x, y, z, moment, p.head, p.soul == null ? null : p.soul.stance.motion, dt);
-        int lod = d < FINE ? 0 : d < MIDDLE ? 1 : 2;
+        int lod = Stage.lod(d);
         if (p.flesh != null) {
             p.flesh.pegs = true; // they are on their feet again, one way or another
             Folk.harmed(p.flesh, actor.at);
@@ -608,7 +606,7 @@ public final class Life {
         if (hand != null && s.weapon == hand.kind() && !hooks.isEmpty()) {
             hooks = hooks.stream().filter(i -> i.kind() != s.weapon).toList(); // it is in their hand now
         }
-        Puppet.put(stage, p.look, p.figure, p.colours, s.stance, hand, d < 70 ? hooks : List.of(), d < FINE ? 0 : d < MIDDLE ? 1 : 2, x, y, z, p.open);
+        Puppet.put(stage, p.look, p.figure, p.colours, s.stance, hand, d < 70 ? hooks : List.of(), Stage.lod(d), x, y, z, p.open);
         if (d < CLOSE) {
             p.posed(Puppet.shown(), camera.x, camera.y, camera.z, ticks());
             p.steel = Puppet.steel(hand, camera.x, camera.y, camera.z);

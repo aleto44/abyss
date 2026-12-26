@@ -16,6 +16,18 @@ public final class Stage {
     /** Floats of a joint's matrix: three rows of four. */
     public static final int JOINT_FLOATS = 12;
 
+    /**
+     * Up to how many blocks away the finest cubes are drawn, and the next. The finest are 1/48 block, about a pixel wide at the first of these (at a height of
+     * 1440, the usual view) and the next ones at the second, so a change is hardly seen. The camera alone goes 12 blocks back from the player: with less, whatever is about them would
+     * change while they turn the wheel.
+     */
+    public static final float FINE = 26, MIDDLE = 52;
+
+    /** In which size of cubes to draw what is so many blocks away. */
+    public static int lod(float away) {
+        return away < FINE ? 0 : away < MIDDLE ? 1 : 2;
+    }
+
     /** Those with the same mesh: for each its first joint, its row of colours, how open the sky is, and its size as seen for culling. */
     public static final class Batch {
         public final Figure figure;

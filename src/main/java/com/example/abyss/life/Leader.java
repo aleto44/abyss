@@ -363,7 +363,7 @@ final class Leader {
         LID[0].stand(x, y, z, yaw, size).pitch(-tilt);
         LID[1].stand(x, y, z, yaw, size).pitch(0.12f - 1.05f * wide);
         LID[2].stand(x, y, z, yaw, size).pitch(-0.12f + 0.8f * wide);
-        float d = x * x + y * y + z * z;
-        stage.add(f, f.colours(), d < 60 ? 0 : d < 400 ? 1 : 2, LID, open, x, y, z, size * 12);
+        float d = (float) Math.sqrt(x * x + y * y + z * z);
+        stage.add(f, f.colours(), Stage.lod(d), LID, open, x, y, z, size * 12);
     }
 }
