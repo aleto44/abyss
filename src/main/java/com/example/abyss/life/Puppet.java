@@ -88,12 +88,16 @@ public final class Puppet {
     }
 
     static void put(Stage stage, Look look, Figure figure, int[] colours, Stance s, Item hand, List<Item> hooks, int lod, float x, float y, float z, float open) {
-        s.hand = hand == null || hand == Things.PEBBLE ? null : hand.kind();
+        boolean ropes = ropes(hand);
+        s.hand = hand == null || hand == Things.PEBBLE || ropes ? null : hand.kind();
         ACTOR.free(look, x, y, z, s);
         Things.Thing t = hand == null ? null : Things.of(hand);
         LEFT[3] = 0;
         if (s.brace != null && s.brace.how > 0 && hand != null) {
             braced(look, s);
+        }
+        if (s.effort != null && ropes && !s.oneHand && s.sling == null) {
+            spools(look, s);
         }
         boolean lined = s.effort != null && !s.leftHeld && !s.rightHeld && lined(look, s);
         if (s.effort != null && !lined && !s.rightHeld) {
@@ -166,9 +170,25 @@ public final class Puppet {
         }
         Folk.harmed(s.flesh, ACTOR.at);
         stage.add(s.flesh == null ? figure : s.flesh.left(figure), s.flesh == null ? colours : s.flesh.left(colours), lod, ACTOR.at, open, x, y + 0.9f, z, 1.8f);
+        if (ropes) {
+            if (s.sling != null) {
+                // Through both their hands, and on down from there.
+                ACTOR.hand(look, HELD, true);
+                ACTOR.hand(look, BELOW, false);
+                float low = 0.3f;
+                HELD.x = (HELD.x + BELOW.x) / 2 - s.sling[0] * low;
+                HELD.y = (HELD.y + BELOW.y) / 2 - s.sling[1] * low;
+                HELD.z = (HELD.z + BELOW.z) / 2 - s.sling[2] * low;
+            } else {
+                ACTOR.hand(look, HELD, s.oneHand == s.leftly);
+            }
+            roped(HELD);
+        }
         if (hand != null) {
             HELD.set(a);
-            if (bow) {
+            if (ropes) {
+                // It is shown with all that is out there of it: art.Grapnel.
+            } else if (bow) {
                 Wield.bow(stage, HELD, s.draws, true, lod, open, x, y + 1, z);
                 if (s.ties != null) {
                     Wield.tied(stage, HELD, s.draws, s.ties, open, x, y + 1, z);
@@ -262,6 +282,48 @@ public final class Puppet {
             ACTOR.grips(look, side > 0, ON[0] + d[0] * far + d[2] / n * off, ON[1] + d[1] * far + up, ON[2] + d[2] * far - d[0] / n * off, k);
         }
         return true;
+    }
+
+    /** Whether what is in their hands is a grapnel's rope, its iron out there or going round. */
+    private static boolean ropes(Item hand) {
+        return hand != null && hand.kind() == Kind.GRAPNEL && hand.marks() == 1;
+    }
+
+    /** Where the hand was that had a coil of rope in it, of whoever was shown last, from the camera; the last is 0 for none. */
+    public static final float[] ROPED = new float[4];
+
+    private static final Affine BELOW = new Affine();
+
+    private static void roped(Affine at) {
+        ROPED[0] = at.x;
+        ROPED[1] = at.y;
+        ROPED[2] = at.z;
+        ROPED[3] = 1;
+    }
+
+    /** The one hand has the coil before them, and the other goes out along the rope and brings it there. */
+    private static void spools(Look look, Stance s) {
+        Effort e = s.effort;
+        float k = e.of(Effort.Does.SPOOLS);
+        if (k <= 0.01f) {
+            return;
+        }
+        float u = Look.UNIT * look.tall;
+        float side = s.leftly ? -1 : 1;
+        Affine on = ACTOR.at[WAIST];
+        float[] d = e.line();
+        float[] g = e.strokes();
+        float a = 5 * side;
+        float b = 5.5f + 1.6f * (1 - g[0]); // it comes up a little to take the next turn
+        float c = 10;
+        float x = on.x + on.ax * a + on.bx * b + on.cx * c;
+        float y = on.y + on.ay * a + on.by * b + on.cy * c;
+        float z = on.z + on.az * a + on.bz * b + on.cz * c;
+        ACTOR.grips(look, !s.leftly, x, y, z, k);
+        float far = (3.5f + 14 * g[0]) * u;
+        float off = -side * (1 + 2.8f * g[1]) * u;
+        float n = Math.max(1e-3f, (float) Math.hypot(d[0], d[2]));
+        ACTOR.grips(look, s.leftly, x + d[0] * far + d[2] / n * off, y + d[1] * far + 1.6f * g[1] * u, z + d[2] * far - d[0] / n * off, k);
     }
 
     /** What else of their hands goes by where they aim: a hand that points, and two round something that a wind comes out of. */
@@ -380,8 +442,8 @@ public final class Puppet {
         int hip = 0;
         int back = 2;
         for (Item i : hooks) {
-            Things.Thing t = Things.of(i.kind());
-            boolean longer = t.reach() > 0.4f;
+            Things.Thing t = Things.hung(i.kind());
+            boolean longer = t.reach() > 0.4f && i.kind() != Kind.COIL;
             if (longer ? back > 3 : hip > 1) {
                 continue;
             }
@@ -511,7 +573,8 @@ public final class Puppet {
             return;
         }
         LEFT[3] = 0;
-        if (grasps && !swings && close <= 0 && (hand == null || over)) {
+        boolean ropes = ropes(hand);
+        if (grasps && !swings && close <= 0 && (hand == null || ropes || over)) {
             // Both are on what they climb.
             for (int k = 0; k < 2; k++) {
                 float[] h = seen(yaw, pitch, GRASPS[k]);
@@ -519,6 +582,16 @@ public final class Puppet {
             }
             stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
             uppers(stage, yaw, pitch, true, !oneArmed, open);
+            if (ropes && sling != null) {
+                HELD.x = SLUNG[0];
+                HELD.y = SLUNG[1];
+                HELD.z = SLUNG[2];
+                roped(HELD);
+            }
+            return;
+        }
+        if (ropes && !swings && blow < 0 && chest <= 0) {
+            spooling(stage, yaw, pitch, side, up, seconds, open);
             return;
         }
         boolean hauling = hauls != null && !arms && !leftHanded;
@@ -685,7 +758,7 @@ public final class Puppet {
             stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
             uppers(stage, yaw, pitch, leftly || other, !leftly || other, open);
         }
-        if (hand == null) {
+        if (hand == null || ropes) {
             return;
         }
         Things.Thing t = Things.of(hand);
@@ -817,6 +890,43 @@ public final class Puppet {
         AT[3] = k;
     }
 
+    /** The coil of a grapnel's rope in their one hand, low before them, and whatever the other is at: it swings the iron, throws it, or brings in rope. */
+    private void spooling(Stage stage, float yaw, float pitch, float side, float up, float seconds, float open) {
+        boolean gives = effort != null && gestures(yaw, pitch, side, up, seconds);
+        if (!gives) {
+            TWO[0].stand(0, -5, 0, 0, 0);
+            TWO[1].stand(0, -5, 0, 0, 0);
+        }
+        int s = leftHanded ? 1 : -1;
+        Affine throwsIt = TWO[s > 0 ? 0 : 1];
+        Affine has = TWO[oneArmed == s > 0 ? 0 : 1];
+        float k = effort == null || oneArmed ? 0 : effort.of(Effort.Does.SPOOLS);
+        if (!oneArmed || !gives) {
+            int o = oneArmed ? s : -s;
+            float[] g = k > 0 ? effort.strokes() : null;
+            float x = o * (0.27f - 0.07f * k) - side;
+            float y = -0.31f + up + (g == null ? 0 : 0.035f * (1 - g[0]) * k);
+            float z = 0.55f;
+            reach(has, yaw, pitch, o * 0.36f, -0.6f, 0.1f, x, y, z, o);
+            if (k > 0 && !gives) {
+                float[] d = seen(yaw, pitch, effort.line());
+                float far = 0.09f + 0.4f * g[0];
+                reach(throwsIt, yaw, pitch, s * 0.36f, -0.6f, 0.1f, x + d[0] * far + s * (0.03f + 0.09f * g[1]), y + d[1] * far + 0.05f * g[1] - 0.4f * (1 - k), Math.max(0.3f, z - 0.06f + d[2] * far), s);
+            }
+        }
+        boolean both = !oneArmed && (gives || k > 0);
+        stage.add(body.arms, body.arms.colours(), 0, TWO, open, 0, 0, 0, 1.2f);
+        uppers(stage, yaw, pitch, both || oneArmed == s > 0, both || oneArmed != s > 0, open);
+        HELD.set(has).move((oneArmed ? s : -s) * 0.8f, -10.2f, 1.6f);
+        roped(HELD);
+        if (gives) {
+            HELD.set(throwsIt).move(s * 0.8f, -10.2f, 1.6f);
+        }
+        TIP[0] = HELD.x;
+        TIP[1] = HELD.y;
+        TIP[2] = HELD.z;
+    }
+
     /** Both arms along a line, hand over hand. */
     private void along(Stage stage, Item hand, float yaw, float pitch, float side, float up, float open) {
         float k = Math.max(effort.of(Effort.Does.HAULS), effort.of(Effort.Does.YANKED));
@@ -913,6 +1023,44 @@ public final class Puppet {
             GRASPS[k][1] = h[1] * Look.UNIT - eyes;
             GRASPS[k][2] = dz * on - dx * h[0] * Look.UNIT;
         }
+    }
+
+    /** The way up the rope they swing on, and where before their eyes that ends that is above their hands. */
+    private float[] sling;
+    private static final float[] SLUNG = new float[3];
+    private float slungAt;
+
+    /** They hang on a rope that goes up that way, in the world, one long, in what {@link #arms} shows next, after {@link #climbs}; null for none. How far up it they are, in blocks from anywhere. */
+    public void slings(float[] way, float at, float yaw, float dt) {
+        sling = way;
+        if (way == null) {
+            return;
+        }
+        float rate = dt > 0 ? (at - slungAt) / dt : 0;
+        slungAt = at;
+        rate = Math.abs(rate) > 12 ? 0 : rate;
+        grasps = true;
+        over = false;
+        goes += (Pose.ramp(Math.abs(rate), 0.1f, 1.1f) - goes) * (1 - (float) Math.exp(-dt * 8));
+        climber.straight();
+        Moves.rope(climber, (float) ((at / Moves.ROPE % 1 + 1) % 1 * 2 * Math.PI), goes, Pose.ramp(-rate, 4, 6.5f), Moves.ROPE / Look.UNIT, 0);
+        float dx = (float) Math.cos(yaw);
+        float dz = (float) Math.sin(yaw);
+        // It passes a little before their eyes, and beside their head when it goes back over it.
+        float ahead = way[0] * dx + way[2] * dz;
+        float past = Pose.ramp(-ahead, 0.1f, 0.55f);
+        float px = dx * (0.36f + 0.08f * past) - dz * 0.3f * past;
+        float pz = dz * (0.36f + 0.08f * past) + dx * 0.3f * past;
+        for (int k = 0; k < 2; k++) {
+            float[] h = k == 0 ? climber.left : climber.right;
+            float up = (h[1] - 51) * Look.UNIT;
+            GRASPS[k][0] = px + way[0] * up + dz * h[0] * Look.UNIT;
+            GRASPS[k][1] = -0.08f + way[1] * up;
+            GRASPS[k][2] = pz + way[2] * up - dx * h[0] * Look.UNIT;
+        }
+        SLUNG[0] = px - way[0] * 0.5f;
+        SLUNG[1] = -0.08f - way[1] * 0.5f;
+        SLUNG[2] = pz - way[2] * 0.5f;
     }
 
     /** Their left arm along the line. */

@@ -13,6 +13,7 @@ import com.example.abyss.sound.Sound;
 import com.example.abyss.world.World;
 import com.example.abyss.world.voxel.VoxelType;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -39,10 +40,18 @@ public final class Grapnel implements Going {
     private static final double SLACK = 1.35;
     /** So much further along than it is long, and it is tight; and so much, and nobody hauls any more of it in. */
     private static final double TIGHT = 0.03, GIVES = 0.22;
-    /** Seconds until rope nobody holds any more hangs there quietly, and until what they hauled in is on their arm again. */
-    private static final double SETTLES = 1.5, GATHERS = 0.8;
+    /** Seconds until rope nobody holds any more hangs there quietly. */
+    private static final double SETTLES = 1.5;
+    /** Seconds from one pull at the rope to the next, and the share of that in which the hand comes in with it: then it goes out along it for more. */
+    private static final double STROKE = 0.72, PULLS = 0.6;
+    /** How fast they take up what hangs slack before them, without having to think of it. */
+    private static final double TAKES = 3;
+    /** Seconds of hauling that brings nothing in, after which it comes off whatever it is caught on. */
+    private static final double CAUGHT = 3.5;
+    /** Called back it runs home along its rope: how fast at first, how much faster each second, at the most, and how long it takes at the very most. */
+    private static final double RUNS = 9, FASTER = 24, FASTEST = 30, HOME = 2.6;
 
-    private enum State {TWIRLS, LETS, FLIES, LIES, HOLDS, SETTLES, GATHERS}
+    private enum State {TWIRLS, LETS, FLIES, LIES, HOLDS, SETTLES, RETURNS}
 
     /** Where it holds: the claws, the column of blocks its rope hangs down in, and how sure that is. */
     public record Hold(double x, double y, double z, double downX, double downZ, boolean firm) {
@@ -69,10 +78,28 @@ public final class Grapnel implements Going {
     private double scraped;
     private double stuck;
     private Rope rope;
-    /** How much rope they have hauled in, that lies in coils at their feet, and where that is; and how much of it there was when they began to take it up. */
-    private double piled;
-    private double[] pile;
+    /** The least rope there was out there since they began to haul, and for how long it has not been less; and for how long it has been drawn at with no more rope to give. */
+    private double least = Double.MAX_VALUE;
+    private double idle;
+    private double drawn;
+    /** While it holds: where its rope is held, and where it goes round something, from the claws to the last place before them. */
+    private final List<double[]> corners = new ArrayList<>();
+    /** Whether they hang on it, off the ground; for how long somebody has on a hold that isn't one; and what of the rope is below their hands then. */
+    private boolean slung;
+    private double borne;
+    private double creaked;
+    private Rope tail;
+    private int ticks;
+    /** Where in a pull the hand is that hauls, 0 to 1, and how much weight is on it. */
+    private double stroke;
+    private double load;
+    /** Called back: where on its rope it is. */
+    private double[] tie;
+    /** Where the coil in their hand was a moment ago, for how it swings; and the one they let go of: how much of it, from where, and how high the ground is there. */
+    private double[] lags;
     private double had;
+    private double[] dropped;
+    private double ground;
     private double strain;
     private boolean pulls;
     private boolean comes;
@@ -140,13 +167,41 @@ public final class Grapnel implements Going {
 
     /** It is somebody else's business from now on: it hangs there. What was in their hand falls, and comes to rest. */
     public void done() {
-        had = piled;
+        had = coiled();
+        dropped = by.cord();
+        ground = dropped[1] - 0.4;
+        while (ground > dropped[1] - 12 && !Body.overlapsSolid(field.world(), dropped[0] - 0.05, ground - 0.05, dropped[2] - 0.05, dropped[0] + 0.05, ground, dropped[2] + 0.05)) {
+            ground -= 0.05;
+        }
         goes(State.SETTLES);
+    }
+
+    /** They want it back, wherever it is and whatever it is caught on: it comes off, and home to their hand along its rope as that lies. */
+    public void comesBack() {
+        if (twirls() || over() || state == State.RETURNS) {
+            return;
+        }
+        tie = ring();
+        slung = false;
+        hold = null;
+        vx = vy = vz = 0;
+        goes(State.RETURNS);
+        field.heard(Sound.ROPE_RUNS, by.x(), by.y() + 1.2, by.z(), 0.8f, 1.4f);
+    }
+
+    /** Whether it is on its way home. */
+    public boolean returns() {
+        return state == State.RETURNS;
     }
 
     /** Whether nobody has to do with it any more: there is only still rope to be seen that comes to rest. */
     private boolean over() {
-        return gone || state == State.SETTLES || state == State.GATHERS;
+        return gone || state == State.SETTLES;
+    }
+
+    /** How much of its rope is in the coil in their hand. */
+    private double coiled() {
+        return Math.max(0, length - (rope == null ? 0.7 : rope.length()));
     }
 
     /** Whether its rope still falls into place there. */
@@ -156,11 +211,11 @@ public final class Grapnel implements Going {
 
     /** Whether it is back in the hand. */
     public boolean home() {
-        return gone || state == State.GATHERS;
+        return gone;
     }
 
     private void strings() {
-        double[] h = by.hand();
+        double[] h = by.cord();
         rope = new Rope(x, y, z, h[0], h[1], h[2]);
     }
 
@@ -202,6 +257,144 @@ public final class Grapnel implements Going {
         return reels;
     }
 
+    /** Where in a pull the hand is that hauls: 0 as far out along the rope as it goes, in with it until {@link Effort#PULLS}, and out again. */
+    public double stroke() {
+        return stroke;
+    }
+
+    /** How much weight is on the rope they haul, 0 to 1. */
+    public double load() {
+        return load;
+    }
+
+    /** One that hangs there already, taken hold of again: they are on its rope. */
+    public static Grapnel hung(Field field, User by, Item item, double length, double x, double y, double z, double downX, double downZ, boolean firm, boolean tried) {
+        Grapnel g = new Grapnel(field, by, item, length);
+        g.x = x;
+        g.y = y;
+        g.z = z;
+        g.strings();
+        g.lodges(new Hold(x, y, z, downX, downZ, firm));
+        g.strain = tried ? PROVES + 0.1 : 0;
+        return g;
+    }
+
+    /** Whether its claws are in something. */
+    public boolean lodged() {
+        return state == State.HOLDS;
+    }
+
+    /** What they are in, well or badly. */
+    public Hold hold() {
+        return hold;
+    }
+
+    /** The last place its rope goes over or round before it comes to them, and how much of it there is from there on: what they swing on. */
+    public double[] from() {
+        return corners.getLast();
+    }
+
+    public double free() {
+        return Math.max(0.1, (slung ? all : rope.length()) - laid());
+    }
+
+    /** How long it could be from there on. */
+    public double most() {
+        return length - laid();
+    }
+
+    private double laid() {
+        double all = 0;
+        for (int i = 0; i + 1 < corners.size(); i++) {
+            all += Rope.apart(corners.get(i), corners.get(i + 1));
+        }
+        return all;
+    }
+
+    /**
+     * They have their feet off the ground and hang on it.
+     *
+     * @param free how much rope there is now from {@link #from} to them
+     */
+    public void hangs(double free, double dt) {
+        slung = true;
+        double[] h = by.cord();
+        all = Math.min(length, laid() + free);
+        rope.length(all);
+        rounds();
+        double[] me = {by.x(), by.y() + 1.55, by.z()};
+        if (Rope.apart(me, from()) > free() - 0.25) {
+            List<double[]> path = new ArrayList<>(corners);
+            path.set(0, ring());
+            path.add(h);
+            rope.straight(path);
+        }
+        if (tail == null) {
+            tail = new Rope(h[0], h[1], h[2], h[0], h[1] - 0.3, h[2]);
+        }
+        tail.length(Math.min(Math.max(0.3, coiled() - 0.3), tail.length() + 16 * dt)); // what they had in the coil runs out below them
+        if (!hold.firm) {
+            borne += dt;
+            if ((creaked += dt) > 0.4) {
+                creaked = 0;
+                field.heard(Sound.TOWN_SCRAPE, x, y, z, 1, 1.7f);
+                field.powers().rubble(corners.getLast()[0], y - 0.2, corners.getLast()[2], VoxelType.STONE, 2, 0.15);
+            }
+            if (borne > BEARS + LONGER * chance()) {
+                tears();
+            }
+        }
+    }
+
+    /** How long a poor hold bears somebody, at the least, and how much longer the best of them. */
+    private static final double BEARS = 1.1, LONGER = 2.2;
+    /** How much rope there is from the claws to them while they hang on it. */
+    private double all;
+
+    /** Their feet are on something again. */
+    public void stands() {
+        if (slung) {
+            slung = false;
+            rope.length(all);
+        }
+    }
+
+    private int cornered = 2;
+
+    /** Whether it goes round something else than when this was asked last. */
+    public boolean changed() {
+        boolean is = cornered != corners.size();
+        cornered = corners.size();
+        return is;
+    }
+
+    /** Rope lies against what comes between: it goes round that then, and they swing from there. When they see past it again it is straight again. */
+    private void rounds() {
+        double[] me = {by.x(), by.y() + 1.55, by.z()};
+        double[] last = corners.getLast();
+        double far = Rope.apart(me, last);
+        if (far > 1.2 && corners.size() < 7) {
+            double free = field.free(me[0], me[1], me[2], way(me, last, far), far);
+            if (free < far - 0.7 && free > 0.6) {
+                float[] d = way(me, last, far);
+                corners.add(new double[]{me[0] + d[0] * (free - 0.06), me[1] + d[1] * (free - 0.06), me[2] + d[2] * (free - 0.06)});
+                return;
+            }
+        }
+        if (corners.size() > 1 && ++ticks % 4 == 0) {
+            double[] old = corners.get(corners.size() - 2);
+            double to = Rope.apart(me, old);
+            // Off the edge it holds at only from over that.
+            if ((corners.size() > 2 || me[1] > old[1] + 0.2) && field.free(me[0], me[1], me[2], way(me, old, to), to) > to - (corners.size() > 2 ? 0.35 : 0.1)) {
+                corners.removeLast();
+            }
+        }
+    }
+
+    private static float[] way(double[] a, double[] b, double far) {
+        return new float[]{(float) ((b[0] - a[0]) / far), (float) ((b[1] - a[1]) / far), (float) ((b[2] - a[2]) / far)};
+    }
+
     /** Where it holds, once they have pulled at it for long enough to know, or have stopped pulling; else null. */
     public Hold holds() {
         return state == State.HOLDS && (proven() || !pulls && since > 0.35) ? hold : null;
@@ -236,35 +429,106 @@ public final class Grapnel implements Going {
             case FLIES -> flying(dt);
             case LIES -> lying(dt);
             case HOLDS -> holding(dt);
-            case SETTLES -> {
-                piled = Math.max(0, had * (1 - since / 0.9));
-                yield since < SETTLES;
-            }
-            case GATHERS -> {
-                piled = Math.max(0, had * (1 - since / GATHERS));
-                yield since < GATHERS;
-            }
+            case RETURNS -> returning(dt);
+            case SETTLES -> since < SETTLES;
         };
-        if (rope != null && on && state != State.GATHERS) {
-            rope.tick(field.world(), dt, ring(), state == State.SETTLES ? null : by.hand());
+        if (rope != null && on) {
+            rope.tick(field.world(), dt, state == State.RETURNS ? tie : ring(), state == State.SETTLES ? null : by.cord());
         }
-        if (state != State.SETTLES && state != State.GATHERS) {
+        if (tail != null) {
+            if (!slung) {
+                tail.comes(18 * dt); // up into the coil again
+            }
+            if (!slung && tail.many() <= 3 || state == State.SETTLES) {
+                tail = null;
+            } else {
+                tail.tick(field.world(), dt, by.cord(), null);
+            }
+        }
+        if (on && state != State.SETTLES) {
             points(dt);
-            takesUp(dt);
+            strokes(dt);
+            swings(dt);
+        }
+        if (on && state == State.RETURNS) {
+            // Its ring first, and the claws after that.
+            double[] r = ring();
+            x += tie[0] - r[0];
+            y += tie[1] - r[1];
+            z += tie[2] - r[2];
         }
         return on;
+    }
+
+    /** The hand that hauls goes in and out as long as there is rope to be had, and holds on to what gives nothing. */
+    private void strokes(double dt) {
+        boolean hauls = reels != 0;
+        double to = state == State.HOLDS ? 1 : state == State.LIES && rope.tight() > TIGHT ? 0.4 : 0;
+        load += ((hauls ? to : 0) - load) * (1 - Math.exp(-dt * 7));
+        if (!hauls) {
+            stroke = PULLS + 0.1; // the next begins with reaching for it
+        } else if (reels > 0 || stroke < 0.24 || stroke > 0.4) {
+            stroke = (stroke + dt / STROKE) % 1;
+        }
+    }
+
+    /** What is in their hand swings a little after it. */
+    private void swings(double dt) {
+        double[] h = twirls() ? by.hand() : by.cord();
+        if (lags == null) {
+            lags = h;
+        }
+        for (int i = 0; i < 3; i++) {
+            lags[i] += (h[i] - lags[i]) * (1 - Math.exp(-dt * 11));
+        }
+    }
+
+    // ------------------------------------------------------------------ home again
+
+    /** Along its own rope, round whatever that goes round, as the hand takes that in. */
+    private boolean returning(float dt) {
+        double[] h = by.cord();
+        double fast = Math.min(FASTEST, RUNS + FASTER * since);
+        if (rope.tight() < TIGHT) {
+            rope.length(Math.max(0.4, rope.length() - TAKES * 2 * dt)); // what lies about slack goes straight up into the coil
+        }
+        tie = rope.comes(fast * dt);
+        reels = fast;
+        double dx = h[0] - tie[0], dy = h[1] - tie[1], dz = h[2] - tie[2];
+        if (since > HOME || Math.sqrt(dx * dx + dy * dy + dz * dz) < 0.5) {
+            x = h[0];
+            y = h[1];
+            z = h[2];
+            arrives();
+            return false;
+        }
+        if (t - clanked > 0.17 && near() != null) {
+            clanks(1.5);
+        }
+        return true;
+    }
+
+    /** It is in their hand again, or falls before them if they have no room for it. */
+    private void arrives() {
+        field.heard(Sound.CLANK, x, y, z, 0.3f, 1.3f);
+        gone = true;
+        if (!by.gets(item)) {
+            field.drop(item, x, y, z, 0, 0.5, 0);
+        }
     }
 
     @Override
     public void moved() {
         if (!twirls() && !over()) {
             comes = true;
-            double[] h = by.hand();
+            double[] h = by.cord();
             x = h[0];
             y = h[1];
             z = h[2];
             strings();
-            piled = 0;
+            hold = null;
+            slung = false;
+            tail = null;
             goes(State.LIES);
         }
     }
@@ -346,6 +610,9 @@ public final class Grapnel implements Going {
         }
         steps(dt, true);
         runs(dt);
+        if (leftBehind(dt)) {
+            return true;
+        }
         if (since > 8) {
             goes(State.LIES);
         }
@@ -394,18 +661,20 @@ public final class Grapnel implements Going {
     /** Rope runs out of the hand after it as far as there is any, and then holds it: at the end of it, it goes no further out. */
     private void runs(double dt) {
         double tight = rope.tight();
-        if (tight > 0.01 && rope.length() < length) {
+        if (rope.length() < length) {
+            if (tight <= 0.01 || !rope.pulled(false)) {
+                return;
+            }
             // It goes out a little quicker than the iron does, and so in a bow.
             double more = Math.min(length - rope.length(), tight + (state == State.FLIES ? 0.35 * dt * Math.hypot(vx, vz) : 0));
             rope.length(rope.length() + more);
-            piled = Math.max(0, piled - more);
             return;
         }
         if (tight > TIGHT) {
             double[] w = rope.way(true);
             double out = -(vx * w[0] + vy * w[1] + vz * w[2]);
             if (out > 3) {
-                double[] h = by.hand();
+                double[] h = by.cord();
                 field.heard(Sound.BOW_LOOSE, h[0], h[1], h[2], 0.4f, 0.6f);
             }
             draws(w, Math.min(2.5, (tight - TIGHT) * 8));
@@ -457,35 +726,49 @@ public final class Grapnel implements Going {
     // ------------------------------------------------------------------ dragged along
 
     private boolean lying(float dt) {
-        double[] h = by.hand();
+        double[] h = by.cord();
         double dy = h[1] - y;
         double away = Math.sqrt((h[0] - x) * (h[0] - x) + dy * dy + (h[2] - z) * (h[2] - z));
         boolean lies = blocked(x, y - 0.06, z);
         boolean hauled = pulls || comes && (lies || since > 1.2 || y < by.y() + 0.3);
         double tight = rope.tight();
         if (hauled && away < 0.62) {
-            field.heard(Sound.CLANK, x, y, z, 0.3f, 1.3f);
-            if (!by.gets(item)) {
-                field.drop(item, x, y, z, 0, 0.5, 0);
-            }
-            had = piled;
-            goes(State.GATHERS);
+            arrives();
+            return false;
+        }
+        if (leftBehind(dt)) {
+            return true;
+        }
+        if (!hauled) {
+            least = Double.MAX_VALUE;
+            idle = 0;
+        } else if (rope.length() < least - 0.25) {
+            least = rope.length();
+            idle = 0;
+        } else if ((idle += dt) > CAUGHT) {
+            comesBack(); // whatever it is round or under: it never stays there for good
             return true;
         }
         if (hauled) {
-            // One hand after the other: it comes in tugs, and what is slack before what is at the end of it.
-            double tug = 0.35 + 0.65 * Math.abs(Math.sin(t * 4.6));
+            // Pull after pull: it comes in tugs, and what is slack before what is at the end of it.
+            double tug = 0.25 + (stroke < PULLS ? 1.25 * Math.sin(stroke / PULLS * Math.PI) : 0);
             reels = -1;
-            if (tight < GIVES) {
+            if (tight < GIVES + 0.025 * rope.length()) { // a long one gives more
                 hauls(HAULS * tug * (tight < TIGHT ? SLACK : 1) * dt, dt);
             }
+        } else if (lies && tight < TIGHT && rope.length() > 1.5 && rope.slack()) {
+            rope.length(rope.length() - TAKES * dt); // they don't let it lie about their feet
         } else if (tight > TIGHT && rope.length() < length) {
             runs(dt); // they walk off, and it runs out behind them
             tight = 0;
         }
+        boolean straight = rope.pulled(true);
+        if (tight < 0.1 + 0.025 * rope.length() && !straight) {
+            tight = 0; // only the rope before it is drawn straight yet
+        }
         double[] w = rope.way(true);
         double level = Math.max(1e-3, Math.hypot(w[0], w[2]));
-        if (!lies || tight > TIGHT && w[1] > 0.8 * level) {
+        if (!lies || straight && tight > TIGHT && w[1] > 0.8 * level) {
             // Nothing is under it, or it is drawn up from what is: it weighs what it weighs, and the rope has it if it is tight.
             vy -= FALLS * dt;
             if (tight > TIGHT) {
@@ -540,16 +823,23 @@ public final class Grapnel implements Going {
         return true;
     }
 
-    /** So much rope comes in through their hands, and down before their feet. */
+    /** They have gone further than there is rope, or faster than it comes after them: it is torn off whatever it hangs on, and comes back to them. */
+    private boolean leftBehind(double dt) {
+        drawn = rope.length() >= length - 0.01 && rope.tight() > 0.5 ? drawn + dt : 0;
+        if (drawn < 0.35) {
+            return false;
+        }
+        drawn = 0;
+        comesBack();
+        return true;
+    }
+
+    /** So much rope comes in through their hands, and into the coil. */
     private void hauls(double much, double dt) {
         double was = rope.length();
-        rope.length(Math.max(0.4, was - much));
+        rope.length(Math.max(Math.min(was, 0.4 + (state == State.HOLDS ? laid() : 0)), was - much));
         double in = was - rope.length();
         reels = in / dt;
-        if (in > 0 && pile == null) {
-            piles();
-        }
-        piled += in;
     }
 
     /** It is drawn at and doesn't come, round a corner or under something: they send a wave up the rope, and it hops back from there. */
@@ -564,38 +854,9 @@ public final class Grapnel implements Going {
         vy = 2.4;
         vz = -w[2] * 1.6 + Math.sin(a) * 1.1;
         rope.length(Math.min(length, rope.length() + 1));
-        piled = Math.max(0, piled - 1);
         y += 0.05;
         steps((float) dt, true);
         clanks(3);
-    }
-
-    /** They go away from what lies there: they take it up with them. */
-    private void takesUp(double dt) {
-        if (pile == null) {
-            return;
-        }
-        if (Math.hypot(by.x() - pile[0], by.z() - pile[2]) > 1.1 || Math.abs(by.y() - pile[1]) > 1.3) {
-            piled -= (6 + piled * 3) * dt;
-        }
-        if (piled <= 0) {
-            piled = 0;
-            pile = null;
-        }
-    }
-
-    /** Where what they haul in goes: on the ground before their feet, or nowhere, if there is none. */
-    private void piles() {
-        double c = Math.cos(by.yaw());
-        double s = Math.sin(by.yaw());
-        double px = by.x() + c * 0.42 + s * 0.12;
-        double pz = by.z() + s * 0.42 - c * 0.12;
-        for (double py = by.y() + 0.6; py > by.y() - 1.2; py -= 0.05) {
-            if (Body.overlapsSolid(field.world(), px - 0.05, py - 0.05, pz - 0.05, px + 0.05, py, pz + 0.05)) {
-                pile = new double[]{px, py, pz};
-                return;
-            }
-        }
     }
 
     private void scrapes(double go) {
@@ -656,13 +917,36 @@ public final class Grapnel implements Going {
         return true;
     }
 
-    private void holds(Hold h, VoxelType of) {
+    private void lodges(Hold h) {
         hold = h;
         x = h.x;
         y = h.y;
         z = h.z;
-        strain = 0;
+        strain = borne = 0;
+        slung = false;
         goes(State.HOLDS);
+        // Over the edge there its rope goes down.
+        double ux = h.downX - x;
+        double uz = h.downZ - z;
+        double far = Math.max(0.01, Math.hypot(ux, uz));
+        double edge = 0;
+        for (double k = 0; k < Math.min(far, 2); k += 0.05) {
+            if (Body.overlapsSolid(field.world(), x + ux / far * k - 0.02, y - SIZE - 0.12, z + uz / far * k - 0.02, x + ux / far * k + 0.02, y - SIZE - 0.04, z + uz / far * k + 0.02)) {
+                edge = k + 0.05;
+            }
+        }
+        corners.clear();
+        corners.add(new double[]{x, y + 0.05, z});
+        corners.add(new double[]{x + ux / far * (edge + 0.06), y, z + uz / far * (edge + 0.06)});
+    }
+
+    /** Whether there is still something under its claws, or before them. */
+    private boolean grips() {
+        return Body.overlapsSolid(field.world(), x - 0.32, y - 0.45, z - 0.32, x + 0.32, y - SIZE + 0.02, z + 0.32);
+    }
+
+    private void holds(Hold h, VoxelType of) {
+        lodges(h);
         field.heard(wood(of) ? Sound.HIT_WOOD : Sound.PEG_DRIVEN, x, y, z, h.firm ? 0.9f : 0.5f, h.firm ? 0.8f : 1.35f); // a poor one rings thin
         field.powers().dusts(x, y, z, of, h.firm ? 4 : 8, 0.7f);
     }
@@ -692,9 +976,24 @@ public final class Grapnel implements Going {
     }
 
     private boolean holding(float dt) {
+        if (!grips()) {
+            tears();
+            return true;
+        }
+        if (slung) {
+            vx = vy = vz = 0;
+            return true;
+        }
+        if (leftBehind(dt)) {
+            return true;
+        }
         double tight = rope.tight();
         if (!pulls) {
-            runs(dt);
+            if (tight < TIGHT && rope.length() > laid() + 1.5 && rope.slack()) {
+                rope.length(rope.length() - TAKES * dt);
+            } else {
+                runs(dt);
+            }
             vx = vy = vz = 0;
             return true;
         }
@@ -711,23 +1010,29 @@ public final class Grapnel implements Going {
             field.heard(Sound.BOW_DRAW, by.x(), by.y() + 1.2, by.z(), 0.5f, hold.firm ? 0.7f : 0.95f);
         }
         if (!hold.firm && strain > SLIPS) {
-            slipped = true;
-            slips(field, hold.x, hold.y, hold.z);
-            double ux = hold.downX - x;
-            double uz = hold.downZ - z;
-            double n = Math.max(0.1, Math.hypot(ux, uz));
-            x += ux / n * 0.25;
-            z += uz / n * 0.25;
-            vx = ux / n * 1.8;
-            vy = 0.9;
-            vz = uz / n * 1.8;
-            if (blocked(x, y, z)) {
-                y += 0.1;
-            }
-            hold = null;
-            goes(State.LIES);
+            tears();
         }
         return true;
+    }
+
+    /** It gives way, and comes down. */
+    private void tears() {
+        slipped = true;
+        slips(field, hold.x, hold.y, hold.z);
+        double ux = hold.downX - x;
+        double uz = hold.downZ - z;
+        double n = Math.max(0.1, Math.hypot(ux, uz));
+        x += ux / n * 0.25;
+        z += uz / n * 0.25;
+        vx = ux / n * 1.8;
+        vy = 0.9;
+        vz = uz / n * 1.8;
+        if (blocked(x, y, z)) {
+            y += 0.1;
+        }
+        hold = null;
+        slung = false;
+        goes(State.LIES);
     }
 
     /** What is heard and seen where one gives way. */
@@ -783,7 +1088,7 @@ public final class Grapnel implements Going {
 
     /** Its ring comes round to where the rope goes. */
     private void points(float dt) {
-        double[] h = by.hand();
+        double[] h = twirls() ? by.hand() : by.cord();
         double dx = h[0] - x;
         double dy = h[1] - y;
         double dz = h[2] - z;
@@ -814,55 +1119,78 @@ public final class Grapnel implements Going {
     @Override
     public void show(Stage stage, double cx, double cy, double cz, double time) {
         double jolts = state == State.HOLDS && pulls && reels < 0 ? 0.012 * Math.sin(time * 41) * (hold.firm ? 1 : 2.4) : 0;
-        double[] h = by.hand();
-        if (state == State.GATHERS) {
-            coils(stage, h, cx, cy, cz);
-            return;
-        }
+        double[] h = twirls() ? by.hand() : by.cord();
         if (state != State.SETTLES) {
             iron(stage, (float) (x + jolts - cx), (float) (y + (twirls() ? 0 : 0.07) - cy), (float) (z - cz), yaw, pitch, 1);
         }
         if (rope == null) {
             double[] r = ring();
             Water.through(stage, new float[]{(float) (h[0] - cx), (float) (h[1] - cy), (float) (h[2] - cz), (float) (r[0] - cx), (float) (r[1] - cy), (float) (r[2] - cz)}, 2, false, 1);
+            double[] c = by.cord();
+            Water.through(stage, new float[]{(float) (h[0] - cx), (float) (h[1] - cy), (float) (h[2] - cz), (float) ((h[0] + c[0]) / 2 - cx), (float) ((h[1] + c[1]) / 2 - 0.06 - cy), (float) ((h[2] + c[2]) / 2 - cz),
+                    (float) (c[0] - cx), (float) (c[1] - cy), (float) (c[2] - cz)}, 3, false, 1);
+            coil(stage, c, coiled(), cx, cy, cz);
             return;
         }
         rope.show(stage, field.world(), cx, cy, cz);
-        coils(stage, h, cx, cy, cz);
+        if (state != State.SETTLES) {
+            double[] end = rope.at(rope.many() - 1); // the hand has gone on a little since
+            Water.through(stage, new float[]{(float) (end[0] - cx), (float) (end[1] - cy), (float) (end[2] - cz), (float) (h[0] - cx), (float) (h[1] - cy), (float) (h[2] - cz)}, 2, false, 1);
+            if (tail != null) {
+                tail.show(stage, field.world(), cx, cy, cz);
+            }
+            double has = coiled() - (tail == null ? 0 : tail.length());
+            if (tail == null || has > 0.7) {
+                coil(stage, h, has, cx, cy, cz);
+            }
+        } else if (had > 0.5) {
+            // They have let go of it: it falls, and lies there.
+            double falls = dropped[1] - FALLS / 2 * since * since;
+            if (falls - 2 * TALL > ground) {
+                coil(stage, new double[]{dropped[0], falls, dropped[2]}, had, cx, cy, cz);
+            } else {
+                loops(stage, dropped[0], ground, dropped[2], had, 0, cx, cy, cz);
+            }
+        }
     }
 
-    /** What they have hauled in: down out of their hands, and in loops on the ground, each dropped a little beside the last. */
-    private void coils(Stage stage, double[] h, double cx, double cy, double cz) {
-        if (piled < 0.3) {
+    /** Half as high and half as wide as the turns of rope are that hang from a hand, and how far one is beside the last. */
+    private static final double TALL = 0.21, WIDE = 0.12, BESIDE = 0.024;
+
+    /** So much rope in turns that hang from a hand, one beside the other: the last grows until it is as big as they are. */
+    private void coil(Stage stage, double[] h, double much, double cx, double cy, double cz) {
+        double turns = Math.min(12, much / 2.4);
+        int many = (int) Math.ceil(turns);
+        if (turns < 0.1) {
             return;
         }
-        double tall = pile == null ? Math.min(piled, 2.6) : Math.max(0.1, h[1] - pile[1]);
-        double lies = pile == null ? 0 : Math.max(0, piled - tall);
-        double tx = pile == null ? h[0] : pile[0];
-        double tz = pile == null ? h[2] : pile[2];
-        double ty = pile == null ? h[1] - tall : pile[1];
-        if (lies > 0) {
-            loops(stage, tx, ty, tz, lies, 0, cx, cy, cz);
-            double[] top = loop(lies, 0);
-            tx += top[0];
-            ty += top[1];
-            tz += top[2];
+        double c = Math.cos(by.yaw()), s = Math.sin(by.yaw());
+        double backX = lags == null ? 0 : Math.clamp((lags[0] - h[0]) * 0.35, -0.13, 0.13);
+        double backZ = lags == null ? 0 : Math.clamp((lags[2] - h[2]) * 0.35, -0.13, 0.13);
+        int each = 12;
+        float[] at = new float[3 * (many * each + 1)];
+        for (int i = 0; i <= many * each; i++) {
+            int k = Math.min(many - 1, i / each);
+            double f = i / (double) each - k;
+            double a = f * 2 * Math.PI;
+            double full = Math.min(1, turns - k);
+            double on = f * f * (3 - 2 * f);
+            double side = beside(k) * (1 - on) + beside(k + 1) * on;
+            double down = TALL * full * (1 + 0.2 * (wild(k, 5) - 0.5)) * (1 - Math.cos(a));
+            // Drawn together at the top, where the hand is round them.
+            double ahead = WIDE * full * (1 + 0.3 * (wild(k, 6) - 0.5)) * Math.sin(a) * (0.55 + 0.45 * Math.sin(a / 2)) + 0.02 * (wild(k, 7) - 0.5);
+            double low = down / (2 * TALL);
+            side *= 0.6 + 0.4 * low;
+            at[3 * i] = (float) (h[0] + c * ahead - s * side + backX * low - cx);
+            at[3 * i + 1] = (float) (h[1] - down - cy);
+            at[3 * i + 2] = (float) (h[2] + s * ahead + c * side + backZ * low - cz);
         }
-        if (state == State.SETTLES) {
-            return; // they have let go of it
-        }
-        // From the hand it goes a little way out and then straight down, and swings with each pull.
-        float[] at = new float[27];
-        double swings = reels > 0 ? 0.05 * Math.sin(t * 9.2) : 0;
-        for (int i = 0; i <= 8; i++) {
-            double k = i / 8.0;
-            double e = Math.pow(k, 0.45);
-            double bulge = Math.sin(k * Math.PI) * (0.03 + swings);
-            at[3 * i] = (float) (h[0] + (tx - h[0]) * e + bulge * Math.cos(by.yaw()) - cx);
-            at[3 * i + 1] = (float) (h[1] + (ty - h[1]) * k - cy);
-            at[3 * i + 2] = (float) (h[2] + (tz - h[2]) * e + bulge * Math.sin(by.yaw()) - cz);
-        }
-        Water.through(stage, at, 9, false, 1);
+        Water.through(stage, at, many * each + 1, false, 1);
+    }
+
+    /** Where a turn lies: the first in the middle, and the others on both sides of it. */
+    private static double beside(int k) {
+        return (k % 2 == 0 ? k / 2 : -(k + 1) / 2) * BESIDE;
     }
 
     /** Where rope that is dropped on one place lies, so many blocks from its end. */

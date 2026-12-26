@@ -65,7 +65,7 @@ class GrapnelTest extends Floor {
 
     /** Hauls until it holds or is back. */
     private void hauls(double seconds) {
-        for (int i = 0; i < seconds * 60 && play.arts.grapnels.out(); i++) {
+        for (int i = 0; i < seconds * 60 && play.arts.grapnels.out() && !play.arts.grapnels.lodged(); i++) {
             button(true, i == 0);
             run(TICK * 0.5);
         }
@@ -108,6 +108,10 @@ class GrapnelTest extends Floor {
         up(VoxelType.WOOD);
         assertNull(hung(), "it only lies up there");
         hauls(12);
+        assertTrue(play.arts.grapnels.lodged(), "dragged to the edge, it catches");
+        assertNull(hung(), "and they still have the rope");
+        assertTrue(play.arts.drops());
+        run(0.1);
         Device d = hung();
         assertNotNull(d, "dragged to the edge, it holds");
         assertEquals(Y + TALL, d.y, 0.3);
@@ -133,7 +137,7 @@ class GrapnelTest extends Floor {
         double[] c = {d.x - player.x, d.y + 0.2 - player.y - player.eyes(), d.z - player.z};
         double n = Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
         play.look(player.x, player.y + player.eyes(), player.z, (float) (c[0] / n), (float) (c[1] / n), (float) (c[2] / n));
-        assertNotNull(play.aim);
+        assertNotNull(play.aim, "nothing at " + (d.x - bx) + " " + (d.y - Y) + " " + (d.z - bz) + " from " + (player.x - bx) + " " + (player.y - Y) + " " + (player.z - bz) + " " + play.devices.size() + " " + play.arts.grapnels.lodged() + play.arts.grapnels.out());
         assertEquals("take it up", play.aim.does());
         play.interact();
         assertNull(hung());
@@ -162,10 +166,22 @@ class GrapnelTest extends Floor {
             holds(1.6, 66);
             run(4.5);
             hauls(20);
-            if (hung() != null) {
+            for (int i = 0; i < 90 && play.arts.grapnels.lodged(); i++) {
+                button(true, i == 0); // a good pull tells
+                run(TICK * 0.5);
+            }
+            button(false, false);
+            if (play.arts.grapnels.lodged()) {
                 held++;
+                play.arts.drops();
             } else {
-                assertTrue(play.own.hand != null || lies(), "it is somewhere");
+                for (int i = 0; i < 20 * 60 && play.own.hand == null && !lies() && !play.arts.grapnels.lodged(); i++) {
+                    button(true, i == 0); // it is home when it is hauled home
+                    run(TICK * 0.5);
+                }
+                button(false, false);
+                assertTrue(play.own.hand != null || lies() || play.arts.grapnels.lodged(), "it is somewhere: " + play.arts.grapnels.out());
+                play.arts.drops();
                 slipped++;
             }
             play.own.hand = null;
@@ -221,5 +237,152 @@ class GrapnelTest extends Floor {
         run(0.6);
         assertNull(hung());
         assertTrue(lies());
+    }
+
+    private void click() {
+        play.press(true);
+        run(0.05);
+        play.press(false);
+    }
+
+    private boolean inHand() {
+        return play.own.hand != null && play.own.hand.kind() == Kind.GRAPNEL;
+    }
+
+    /** A roof on a house, and one thrown right over it. */
+    private void overTheRoof() {
+        for (int k = 0; k < 4; k++) {
+            box(4 + k, -4, k, 11 - k, 4, k, VoxelType.THATCH);
+        }
+        player.teleport(bx - 1.5, Y, bz + 0.5);
+        takes(new Item(Kind.GRAPNEL));
+        holds(1.6, 42);
+        assertTrue(until(1, () -> play.arts.grapnels.out()));
+        run(4);
+    }
+
+    @Test
+    void theLeftButtonHasItBackFromAnywhere() {
+        overTheRoof();
+        assertTrue(play.arts.art.all().stream().anyMatch(g -> g instanceof com.example.abyss.art.Grapnel), "it is out there");
+        click();
+        assertTrue(until(3, this::inHand), "over the roof and home");
+        assertEquals(0, play.arts.out().size());
+
+        holds(1.6, 60);
+        assertTrue(until(1, () -> play.arts.grapnels.out()));
+        run(0.3);
+        click();
+        assertTrue(until(3, this::inHand), "out of the air");
+        play.own.hand = null;
+        up(VoxelType.WOOD);
+        hauls(12);
+        assertTrue(play.arts.grapnels.lodged());
+        click();
+        assertTrue(until(3, this::inHand), "and out of what it holds in");
+        assertNull(hung());
+    }
+
+    @Test
+    void haulingNeverEndsWithItStuckOutThere() {
+        overTheRoof();
+        for (int i = 0; i < 25 * 60 && !inHand() && !play.arts.grapnels.lodged(); i++) {
+            button(true, i == 0);
+            run(TICK * 0.5);
+        }
+        assertTrue(inHand() || play.arts.grapnels.lodged(), "it is back, or it holds");
+    }
+
+    @Test
+    void somethingElseInHandBringsItIntoTheBag() {
+        up(VoxelType.WOOD);
+        play.own.hand = new Item(Kind.SWORD);
+        assertTrue(until(4, () -> !play.arts.grapnels.out()), "nobody runs about with that behind them");
+        assertEquals(Kind.SWORD, play.own.hand.kind());
+        assertTrue(play.own.all().stream().anyMatch(i -> i.kind() == Kind.GRAPNEL));
+    }
+
+    @Test
+    void whoRunsOffFurtherThanTheRopeGoesHasItBack() {
+        up(VoxelType.WOOD);
+        hauls(12);
+        assertTrue(play.arts.grapnels.lodged());
+        player.yaw = 180;
+        input.forward = 1;
+        assertTrue(until(20, this::inHand), "it came after them");
+        input.forward = 0;
+    }
+
+    /** A plank of wood high up with nothing under it, and a grapnel in it. */
+    private Device beam(double long_) {
+        box(4, -3, 13, 9, 3, 13, VoxelType.WOOD);
+        Device d = new Device(new Item(Kind.GRAPNEL).keeping(3), bx + 3.5, Y + 14.07, bz + 0.5, (float) Math.PI, 0.9, Y + 14 - long_);
+        play.devices.add(d);
+        return d;
+    }
+
+    @Test
+    void whoJumpsOntoAFreeRopeSwingsOnItAndClimbsMeanwhile() {
+        Device d = beam(12);
+        player.teleport(d.x - 0.5, Y + 5, d.z);
+        player.onGround = false;
+        player.vx = 7;
+        assertTrue(until(0.5, () -> player.gifts.way == Gifts.Way.SWING), "they have it");
+        assertNull(hung());
+        double least = 0, most = 0, high = player.y;
+        for (int i = 0; i < 240; i++) {
+            // With it, as one does on a swing.
+            input.forward = player.vx > 0 ? 1 : -1;
+            run(TICK * 0.5);
+            double far = Math.sqrt(Math.pow(player.x - player.gifts.lineX, 2) + Math.pow(player.y + 1.55 - player.gifts.lineY, 2) + Math.pow(player.z - player.gifts.lineZ, 2));
+            assertTrue(far < player.gifts.lineLong + 0.4, "the rope holds them: " + far + " of " + player.gifts.lineLong);
+            least = Math.min(least, player.x - d.x);
+            most = Math.max(most, player.x - d.x);
+            high = Math.max(high, player.y);
+        }
+        assertTrue(most > 2.5 && least < -2.5, "to and fro: " + least + " to " + most);
+        assertTrue(high > Y + 5.4, "and up at the ends of it");
+        double had = player.gifts.lineLong;
+        input.jump = true;
+        run(1);
+        assertEquals(Gifts.Way.SWING, player.gifts.way);
+        assertTrue(player.gifts.lineLong < had - 2, "up it goes meanwhile: " + had + " to " + player.gifts.lineLong);
+        input.jump = false;
+        input.forward = 0;
+        run(0.3);
+        // And off, with all the way they have on them.
+        until(4, () -> Math.abs(player.vx) > 3);
+        float fast = Math.abs(player.vx);
+        click();
+        run(0.1);
+        assertTrue(Math.abs(player.vx) > 0.7 * fast, "they fly on: " + player.vx + " of " + fast);
+        assertTrue(until(3, this::inHand));
+    }
+
+    @Test
+    void withTheRopeInHandTheyClimbToTheTopAndOverIt() {
+        up(VoxelType.WOOD);
+        hauls(12);
+        assertTrue(play.arts.grapnels.lodged());
+        player.pitch = 0;
+        input.jump = true;
+        run(0.5);
+        assertEquals(Gifts.Way.SWING, player.gifts.way);
+        assertTrue(until(15, () -> player.onGround && player.y > Y + TALL - 0.1), "over the edge: " + (player.y - Y) + " " + player.gifts.way + " " + player.gifts.lineLong);
+        input.jump = false;
+        click();
+        assertTrue(until(3, this::inHand));
+    }
+
+    @Test
+    void aSwingOnAPoorHoldEndsOnTheGround() {
+        Device d = beam(12);
+        d.item = d.item.keeping(2);
+        player.teleport(d.x, Y + 4, d.z);
+        player.onGround = false;
+        assertTrue(until(0.5, () -> player.gifts.way == Gifts.Way.SWING));
+        assertTrue(until(6, () -> !play.arts.grapnels.lodged()), "it never gave way");
+        assertTrue(until(4, () -> player.onGround));
+        assertFalse(player.gifts.line);
     }
 }

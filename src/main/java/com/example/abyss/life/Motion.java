@@ -144,12 +144,18 @@ final class Motion {
         known = false;
     }
 
+    /** How far up a rope they were that they swing on. */
+    private double slungAt = Double.NaN;
+
     /**
      * Has somebody hold themselves the way they move: all but what their hands do besides.
      *
      * @param unit blocks one of their units is
      */
     void move(Pose p, Stance s, float unit) {
+        if (s.sling == null) {
+            slungAt = Double.NaN;
+        }
         float dt = s.dt;
         fresh = !known || dt <= 0 || dt > FORGETS;
         if (fresh) {
@@ -318,6 +324,25 @@ final class Motion {
                 wantsTip = 0.75f * Pose.ramp(ahead, 0.7f, 1.4f);
             }
             case HANG -> {
+                if (s.sling != null) {
+                    // All of them hangs along it, whichever way it goes, and they go up it hand over hand.
+                    float went = Double.isNaN(slungAt) || fresh || Math.abs(s.slungAt - slungAt) > 1 ? 0 : (float) (s.slungAt - slungAt);
+                    slungAt = s.slungAt;
+                    phase += went / Moves.ROPE * 2 * (float) Math.PI;
+                    float rate = dt > 0 ? went / dt : 0;
+                    Moves.rope(p, phase, gets(Math.abs(rate), dt), Pose.ramp(-rate, 4, 6.5f), Moves.ROPE / unit, s.t);
+                    float over = s.sling[0] * c + s.sling[2] * n;
+                    float aside = s.sling[0] * n - s.sling[2] * c;
+                    wantsTip = (float) Math.asin(Math.clamp(over, -1, 1));
+                    wantsBank = (float) Math.atan2(-aside, Math.max(0.05f, s.sling[1]));
+                    // Their legs trail behind them a little, and swing out ahead as they come up.
+                    float trails = Math.clamp(-ahead * 0.35f, -5, 5);
+                    for (float[] foot : new float[][]{p.footL, p.footR}) {
+                        foot[2] += trails;
+                    }
+                    eager = 13;
+                    break;
+                }
                 phase += speed * dt / Moves.ROPE * 2 * (float) Math.PI;
                 Moves.hang(p, phase, gets(speed, dt), Moves.ROPE / unit, s.t);
             }

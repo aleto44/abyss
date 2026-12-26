@@ -21,7 +21,7 @@ import java.util.Map;
  * shape is being made ({@code ./gradlew models -Ponly=...}); the game itself draws them with light and shadow.
  * <p>
  * Each word is one row: a kind of thing by itself ({@code THIN_EDGE}); a delver with what has grown into them ({@code +STING=1+SPINNERET=0.4}), seen from before,
- * the side and behind; with what they hold after an @ ({@code +STING=1@SWORD}); {@code eyes:} before either for their own arms as they see them.
+ * the side and behind; with what they hold after an @ ({@code +STING=1@SWORD}), and then with what hangs on their hooks after a # ({@code @SWORD#COIL#GRAPNEL}); {@code eyes:} before either for their own arms as they see them.
  */
 public final class ModelSheet {
 
@@ -55,7 +55,9 @@ public final class ModelSheet {
     private static BufferedImage row(String word) {
         boolean eyes = word.startsWith("eyes:");
         String what = eyes ? word.substring(5) : word;
-        String[] at = what.split("@");
+        String[] hung = what.split("#");
+        List<Item> hooks = Arrays.stream(hung).skip(1).map(k -> new Item(Kind.valueOf(k))).toList();
+        String[] at = hung[0].split("@");
         Item hand = at.length > 1 ? new Item(Kind.valueOf(at[1])) : null;
         List<BufferedImage> views = new ArrayList<>();
         if (!eyes && !what.startsWith("+") && !what.startsWith("@")) {
@@ -86,7 +88,7 @@ public final class ModelSheet {
             } else {
                 for (float yaw : new float[]{0.5f, 1.571f, 3.6f}) {
                     Stage s = new Stage();
-                    p.show(s, new Stance(), hand, List.of(), 0, 0, 0, 1);
+                    p.show(s, new Stance(), hand, hooks, 0, 0, 0, 1);
                     views.add(draw(s, yaw, 0.15f, 0.95f, H / 2.35f, W, H));
                 }
             }

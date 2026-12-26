@@ -27,6 +27,11 @@ public interface User {
     /** Where the hand is that holds it, in the world: a new array. */
     double[] hand();
 
+    /** Where the hand is that has a coil of rope, and the end of what is out: the other one than that which throws it, unless they have only one. */
+    default double[] cord() {
+        return hand();
+    }
+
     /** Whether they are still there and can still do something: not dead, not knocked out, not far away. */
     boolean there();
 

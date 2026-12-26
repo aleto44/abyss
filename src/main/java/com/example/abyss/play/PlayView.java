@@ -605,6 +605,10 @@ public final class PlayView {
         play.drop.hands(stance);
         play.grown.shows(stance, (float) seconds, alpha);
         stance.hauls = play.grown.hauls(eyeX + x, eyeY + y, eyeZ + z);
+        stance.hauls = stance.hauls == null ? play.arts.grapnels.lines() : stance.hauls;
+        stance.sling = play.arts.grapnels.sling();
+        stance.slungAt = (float) -p.gifts.lineLong;
+        stance.oneHand = hurt.arms(Injuries.State.BROKEN) > 0;
         float made = play.body.made();
         if (made < 1) {
             stage.made(made);
@@ -614,7 +618,7 @@ public final class PlayView {
             stance.close = 1;
         }
         stance.ties = play.arts.around.tied.on();
-        com.example.abyss.life.Puppet.LEFT[3] = 0;
+        com.example.abyss.life.Puppet.LEFT[3] = com.example.abyss.life.Puppet.ROPED[3] = 0;
         com.example.abyss.life.Jaws.shown = play.arts.jaws();
         seen().show(stage, stance, play.reading.open ? READ : play.aiming.stone() ? com.example.abyss.life.Things.PEBBLE : play.arts.seen(), play.own.hooks, x, y, z, open);
         stage.fade(0);
@@ -645,8 +649,11 @@ public final class PlayView {
                     play.mender.there(), (float) seconds, open);
             return;
         }
-        puppet.hauls(play.grown.hauls(eyeX, eyeY - Player.HEIGHT * 0.7, eyeZ));
+        float[] line = play.grown.hauls(eyeX, eyeY - Player.HEIGHT * 0.7, eyeZ);
+        puppet.hauls(line == null ? play.arts.grapnels.lines() : line);
+        com.example.abyss.life.Puppet.ROPED[3] = 0;
         puppet.climbs(p, p.lerpX(alpha), p.lerpY(alpha), p.lerpZ(alpha), (float) p.eyes(alpha), p.gifts.rope[7] == Hung.HELD ? (float) Hung.HELD_EYES : (float) p.gifts.rope[7], (float) Math.toRadians(p.yaw), moved);
+        puppet.slings(play.arts.grapnels.sling(), (float) -p.gifts.lineLong, (float) Math.toRadians(p.yaw), moved);
         hangs = Math.clamp(hangs + (p.gifts.way == com.example.abyss.entity.Gifts.Way.HELD ? moved / 0.12f : -moved / 0.25f), 0, 1);
         puppet.hangs = hangs * hangs * (3 - 2 * hangs);
         whirls = Math.clamp(whirls + (play.blade.swing().whirling() ? moved / 0.2f : -moved / 0.12f), 0, 1);
@@ -666,6 +673,11 @@ public final class PlayView {
         if (play.arts.seen() != null) {
             float[] t = com.example.abyss.life.Puppet.TIP;
             play.arts.held(eyeX + t[0], eyeY + t[1], eyeZ + t[2]);
+        }
+        // The coil of a grapnel's rope: in the hand that has nothing else.
+        float[] r = play.own.hand != null && play.arts.grapnels.out() ? com.example.abyss.life.Puppet.LEFT : com.example.abyss.life.Puppet.ROPED;
+        if (r[3] > 0) {
+            play.arts.roped(eyeX + r[0], eyeY + r[1], eyeZ + r[2]);
         }
     }
 
@@ -996,22 +1008,6 @@ public final class PlayView {
                 label(batch, font, width, height, Item.coins(play.own.bag.coins()).name(true), p.u() + p.wide() + 1.6, p.v() + p.high() / 2, 0.85f);
             }
         }
-        if (s.of == Spread.Of.OWN) {
-            // What is wrong with them, over their head, the worst first.
-            double v = -6.6;
-            for (Injuries.State state : new Injuries.State[]{Injuries.State.HURT, Injuries.State.BROKEN, Injuries.State.GONE}) {
-                for (Injuries.Part p : Injuries.Part.values()) {
-                    if (play.own.injuries.of(p) == state) {
-                        boolean broken = state != Injuries.State.HURT;
-                        label(batch, font, width, height, p.label + (state == Injuries.State.GONE ? play.own.injuries.bound(p) ? ": gone, bandaged" : ": gone" : broken ? ": broken" : play.own.injuries.bound(p) ? ": bound up" : ": hurt") + (play.own.injuries.thread(p) > 0 ? ", mending" : ""), 0, v, broken ? 1 : 0.75f);
-                        v -= 0.62;
-                    }
-                }
-            }
-            if (play.body.resting() && play.own.injuries.any()) {
-                label(batch, font, width, height, "You are resting", 0, v - 0.2, 0.6f);
-            }
-        }
         for (Spread.Slot i : s.slots) {
             if (i.item().many() && (i.spot() == null || i.spot().what() != Spread.Beside.PURSE)) {
                 label(batch, font, width, height, Integer.toString(i.item().count()), i.u() + i.wide() - 0.25, i.v() + i.high() - (i.price() >= 0 ? 0.75 : 0.25), 1);
@@ -1326,19 +1322,21 @@ public final class PlayView {
         float lift = 0; // the more lines there are at the bottom, the higher goes what is over them
         float said = 0;
         if (s != null) {
-            font.setColor(1, 1, 1, 0.85f);
-            List<String> lines = lines(font, Keys.current().keys(hint(s)), width - 20);
-            lift = step * (lines.size() - 1);
-            for (int i = 0; i < lines.size(); i++) {
-                middle(batch, font, lines.get(i), width, low + lift - step * i);
+            if (s.of != Spread.Of.OWN) { // their own bag explains itself
+                font.setColor(1, 1, 1, 0.85f);
+                List<String> lines = lines(font, Keys.current().keys(hint(s)), width - 20);
+                lift = step * (lines.size() - 1);
+                for (int i = 0; i < lines.size(); i++) {
+                    middle(batch, font, lines.get(i), width, low + lift - step * i);
+                }
+                font.setColor(1, 1, 1, 1);
             }
-            font.setColor(1, 1, 1, 1);
         } else if (play.building.on) {
             building.text(batch, font, k, width, height);
         } else {
             if (!play.opening.seated()) { // whoever sits there has nothing to be told about their hands
                 Kind out = hand == null ? play.arts.afield() : null;
-                List<String> lines = lines(font, Keys.current().hint(out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : out == Kind.GRAPNEL ? "   G: let the rope go" : "")
+                List<String> lines = lines(font, Keys.current().hint(out != null ? com.example.abyss.item.Uses.hint(out, true) + (out == Kind.GIVE_AND_TAKE ? "   G: let the line go" : out == Kind.GRAPNEL ? (play.arts.grapnels.lodged() ? "   Space, Ctrl: climb it" : "") + "   G: let the rope go" : "")
                         : hand == null ? "E take   Alt+wheel or Tab: what you carry   J: book   Q: build   H: blocks" : hint(hand)), width - 20);
                 lift = step * (lines.size() - 1);
                 middle(batch, font, out != null ? out.label + ", out of your hand" : hand == null ? "Empty hands" : play.title(hand), width, low + step * lines.size());
@@ -1402,7 +1400,7 @@ public final class PlayView {
             return "left click: lay it down   right click: one of it   R: turn it   G, or outside: drop it   Esc: close";
         }
         return switch (s.of) {
-            case OWN -> "left click or drag: move   right click: half a stack, or put it on   G, or drag it out: drop   Esc: close";
+            case OWN -> "";
             case HOLDER, LEFT -> "left click or drag: move   right click: half a stack   Shift and click: straight across   Esc: close";
             case CHEST -> "left click or drag: move   right click: half a stack   Shift and click: straight across   Esc: close";
             case FALLEN -> "left click or drag: move   Shift and click: into your bag   R: all there is room for   Esc: close";

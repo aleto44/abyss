@@ -121,6 +121,11 @@ public final class Stance {
     public float tends;
     /** The way the line goes that they hang on by their left hand, in the world, one long; or null. */
     public float[] hauls;
+    /** The way up a rope they hang on with both hands and swing with, in the world, one long; or null. And how far up it they are, in blocks from anywhere. */
+    public float[] sling;
+    public float slungAt;
+    /** Whether they have only one arm that is good for anything. */
+    public boolean oneHand;
     public com.example.abyss.item.Injuries.Part tended;
     /** Whether they are using something in a way that nothing else here tells of: they want to be upright for it. */
     public boolean uses;

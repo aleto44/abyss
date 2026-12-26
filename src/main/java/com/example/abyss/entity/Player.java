@@ -294,6 +294,9 @@ public final class Player extends Body {
         if (swims || free || gifts.stone || rolling || gifts.anchored || gifts.climb <= 0) {
             ledge.ends();
         }
+        if (gifts.tied) {
+            hangsOn(input, swims || free || gifts.stone || rolling || gifts.anchored);
+        }
         if (gifts.stone) {
             lies(world, dt);
         } else if (pullsOut(world, input, swims)) {
@@ -547,6 +550,12 @@ public final class Player extends Body {
     private void swings(World world, PlayerInput input, float dt) {
         steers = false;
         gifts.way = Gifts.Way.SWING;
+        boolean up = input.jump && !spent && gifts.climb > 0 && !(gifts.tied && gifts.breathless);
+        if (gifts.tied && up && gifts.lineLong < 1.1 && ledge.begins(world, this, gifts.lineY, gifts.tiedX, gifts.tiedZ, yaw)) {
+            gifts.line = false;
+            climbsOver(input, dt);
+            return;
+        }
         drops(dt);
         float yawRad = yaw * MathUtils.degreesToRadians;
         float mx = MathUtils.cos(yawRad) * input.forward - MathUtils.sin(yawRad) * input.strafe;
@@ -561,8 +570,10 @@ public final class Player extends Body {
         float drag = (float) Math.exp(-dt * (mx == 0 && mz == 0 ? 0.35f : 0.05f));
         vx *= drag;
         vz *= drag;
-        climbing = false;
-        if (input.jump && !spent && gifts.climb > 0) {
+        climbing = gifts.tied && up;
+        if (gifts.tied && up) {
+            gifts.lineLong = Math.max(0.12, gifts.lineLong - CLIMB_SPEED * gifts.climb * lifted() * dt);
+        } else if (up) {
             gifts.lineLong = Math.max(0.6, gifts.lineLong - gifts.reels * gifts.climb * dt);
             if (gifts.lineLong < 2.4 && input.forward > 0) {
                 double top = gifts.edge(world, this, 1.2, 2.9);
@@ -572,9 +583,28 @@ public final class Player extends Body {
             }
         }
         if (input.descend) {
-            gifts.lineLong = Math.min(gifts.lineMost, gifts.lineLong + gifts.reels * 1.3 * dt);
+            gifts.lineLong = Math.min(gifts.lineMost, gifts.lineLong + (gifts.tied ? CLIMB_SPEED * 2.2 : gifts.reels * 1.3) * dt);
         }
         gifts.thrown = true;
+    }
+
+    /** With a rope in their hands that holds up there: off the ground they hang on it as soon as it is tight, or they pull themselves up on it. */
+    private void hangsOn(PlayerInput input, boolean busy) {
+        if (busy || onGround || ledge.on() || hoists > 0) {
+            gifts.line = false;
+            return;
+        }
+        if (gifts.line) {
+            return;
+        }
+        double dx = gifts.lineX - x;
+        double dy = gifts.lineY - y - HEIGHT * 0.86;
+        double dz = gifts.lineZ - z;
+        double far = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (far > gifts.lineLong - 0.15 || input.jump && !spent && dy > 0.4) {
+            gifts.line = true;
+            gifts.lineLong = Math.min(gifts.lineLong, far);
+        }
     }
 
     /** The line lets them go no further than it is long, and draws them in as it gets shorter. */
@@ -709,10 +739,10 @@ public final class Player extends Body {
         } else if (gifts.way == Gifts.Way.GLIDE) {
             to = yaw; // it steers with the look
         } else if (gifts.way == Gifts.Way.SWING) {
-            if (vx * vx + vz * vz < 4) {
+            if (!gifts.tied && vx * vx + vz * vz < 4) {
                 return;
             }
-            to = MathUtils.atan2(vz, vx) * MathUtils.radiansToDegrees;
+            to = gifts.tied ? yaw : MathUtils.atan2(vz, vx) * MathUtils.radiansToDegrees;
         } else if (gifts.stone) {
             return;
         } else if (gifts.way == Gifts.Way.CLIMB && (gifts.rope[5] != 0 || gifts.rope[6] != 0)) {

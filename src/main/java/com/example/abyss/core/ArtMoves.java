@@ -80,14 +80,57 @@ final class ArtMoves {
             s.box(4, -1, 5, 20, 1, 5, VoxelType.WOOD); // what it holds in never lets go
         }, h -> {
             h.follows = 0.3;
-            h.look(0, h.frame < 430 ? 64 : h.frame < 460 ? 10 : h.frame < 560 ? 40 : -10);
+            h.look(0, h.frame < 440 ? 64 : h.frame < 560 ? 30 : -10);
             if (h.on(1)) {
                 h.back(1.6);
             }
             h.right(30, 60);
             h.right(160, 435);
-            h.keys.forward = h.from(455, 495) || h.from(625, 645) ? 1 : 0;
-            h.keys.jump = h.from(493, 610);
+            h.keys.jump = h.from(470, 640);
+        }));
+        // Thrown right over a roof, hauled at, and called back over it with the left button; and again, with something else in hand.
+        all.put("grapnel-back", new ArtClips.Scene(17, Kind.GRAPNEL, new float[]{58, 6, 7.2f, 1.2f}, s -> {
+            for (int k = 0; k < 4; k++) {
+                s.box(4 + k, -4, k, 11 - k, 4, k, VoxelType.THATCH);
+            }
+        }, h -> {
+            h.follows = 0.3;
+            h.look(0, h.from(150, 280) ? 15 : 44);
+            if (h.on(1)) {
+                h.back(1.6);
+            }
+            h.right(20, 60);
+            h.right(140, 200);
+            h.left(215, 219);
+            h.right(290, 330);
+            h.gives(400, Kind.SWORD);
+            h.keys.forward = h.from(405, 480) ? -1 : 0;
+        }));
+        // Taken hold of in a leap, swung on, climbed meanwhile, and let go of at the end of a swing.
+        all.put("grapnel-swing", new ArtClips.Scene(13, null, new float[]{84, 4, 11, 4}, s -> {
+            s.box(5, -2, 13, 9, 2, 13, VoxelType.WOOD);
+            s.box(-3, -1, 0, 0, 1, 4, VoxelType.STONE);
+        }, h -> {
+            h.follows = 0.08;
+            h.look(0, 5);
+            double yaw = Math.toRadians(h.clip.site()[3]);
+            double ax = Math.round(Math.cos(yaw));
+            double az = Math.round(Math.sin(yaw));
+            if (h.on(1)) {
+                double x = Math.floor(h.player.x) + 0.5 + 4 * ax;
+                double z = Math.floor(h.player.z) + 0.5 + 4 * az;
+                double y = Math.floor(h.player.y + 0.1);
+                h.play.devices.add(new com.example.abyss.item.Device(new Item(Kind.GRAPNEL).keeping(3), x, y + 14.07, z, (float) Math.atan2(-az, -ax), 0.9, y + 1));
+                h.player.teleport(h.player.x - 2 * ax, y + 5, h.player.z - 2 * az);
+            }
+            boolean swings = h.play.arts.grapnels.sling() != null;
+            double along = h.player.vx * ax + h.player.vz * az;
+            h.keys.forward = h.from(20, 330) ? swings ? along > 0 ? 1 : -1 : 1 : 0;
+            h.keys.jump = h.from(44, 47) || h.from(170, 235);
+            if (h.frame > 250 && swings && along > 4 && h.player.y > h.player.gifts.lineY - h.player.gifts.lineLong - 1) {
+                h.play.press(true);
+                h.play.press(false);
+            }
         }));
         all.put("grapnel-slips", new ArtClips.Scene(17, Kind.GRAPNEL, new float[]{58, 6, 7.2f, 1.2f}, s -> {
             s.box(4, -1, 0, 20, 1, 4, VoxelType.STONE);

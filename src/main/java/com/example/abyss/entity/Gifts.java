@@ -79,6 +79,13 @@ public final class Gifts {
     public double lineZ;
     public double lineLong;
     public double lineMost = 12;
+    /**
+     * The line is a rope in their hands that holds somewhere: {@link #line} is only for as long as they hang on it, and {@link Player} sees to that. On their feet it is slack. They climb
+     * it by their own strength, and at the top, where it goes over an edge that lies {@link #tiedX} and {@link #tiedZ} from there, get up onto that.
+     */
+    public boolean tied;
+    public float tiedX;
+    public float tiedZ;
     public float reels = 4;
     /** Head first into whatever is there, for so many seconds more, and which way. */
     public float rams;
