@@ -21,7 +21,9 @@ import java.util.Map;
  * shape is being made ({@code ./gradlew models -Ponly=...}); the game itself draws them with light and shadow.
  * <p>
  * Each word is one row: a kind of thing by itself ({@code THIN_EDGE}); a delver with what has grown into them ({@code +STING=1+SPINNERET=0.4}), seen from before,
- * the side and behind; with what they hold after an @ ({@code +STING=1@SWORD}); {@code eyes:} before either for their own arms as they see them.
+ * the side and behind; with what they hold after an @ ({@code +STING=1@SWORD}); {@code eyes:} before either for their own arms as they see them. {@code fall:20}: how they
+ * come down out of a fall of so many blocks and get up again, from the side; {@code glide:-40}: how they lie on a membrane, their nose so many degrees up. {@code cloth:GREATCOAT}: how what they wear lies when they squat, kneel, sit, cower, roll, walk
+ * and climb a step, from before and behind; {@code cloth:} their own coat, and {@code cloth:washer} somebody of the town's.
  */
 public final class ModelSheet {
 
@@ -53,6 +55,12 @@ public final class ModelSheet {
     }
 
     private static BufferedImage row(String word) {
+        if (word.startsWith("fall:") || word.startsWith("glide:")) {
+            return strip(word, moves(word.substring(word.indexOf(':') + 1), word.startsWith("fall:")));
+        }
+        if (word.startsWith("cloth:")) {
+            return strip(word, bends(word.substring(6)));
+        }
         boolean eyes = word.startsWith("eyes:");
         String what = eyes ? word.substring(5) : word;
         String[] at = what.split("@");
@@ -91,8 +99,119 @@ public final class ModelSheet {
                 }
             }
         }
+        return strip(word, views);
+    }
+
+    /** One after the other, as fast as the game would show them, and some of them drawn. */
+    private static List<BufferedImage> moves(String how, boolean falls) {
+        Puppet p = new Puppet();
+        p.wear(Outfit.player(falls ? Map.of() : Map.of(Kind.GLIDER_MEMBRANE, 1f), 0.5f, null, null));
+        p.now();
+        Stance st = new Stance();
+        st.dt = 1 / 60f;
+        List<BufferedImage> out = new ArrayList<>();
+        float by = Float.parseFloat(how);
+        if (falls) {
+            st.crash = new Crash();
+            st.way = Stance.Way.AIR;
+            st.vy = -(float) Math.sqrt(2 * com.example.abyss.entity.Body.GRAVITY * by);
+        } else {
+            st.way = Stance.Way.GLIDE;
+            st.nose = (float) Math.toRadians(by);
+            st.vx = 18;
+        }
+        float[] at = {0, 0.05f, 0.1f, 0.2f, 0.35f, 0.6f, 1, 1.5f, 2, 2.4f, 2.9f, 3.4f, 3.9f, 4.4f};
+        int next = 0;
+        for (int i = -40; next < (falls ? at.length : 1); i++) {
+            if (i == 0 && falls) {
+                st.way = Stance.Way.FOOT;
+                st.vy = 0;
+                st.crash.begins(by, true);
+            }
+            Stage s = new Stage();
+            p.show(s, st, null, List.of(), 0, 0, 0, 1);
+            if (i >= 0 && i / 60f >= at[next] - 1e-3) {
+                out.add(draw(s, falls ? 1.1f : 1.571f, 0.12f, falls ? 0.75f : 0.95f, falls ? 118 : 150, falls ? 230 : W, falls ? 260 : H));
+                next++;
+                if (falls && !st.crash.on() && i > 0) {
+                    break;
+                }
+            }
+            st.t += st.dt;
+            st.crash = falls ? st.crash : null;
+            if (falls) {
+                st.crash.tick(st.dt, false, false);
+            }
+        }
+        return out;
+    }
+
+    private static List<BufferedImage> bends(String worn) {
+        List<BufferedImage> out = new ArrayList<>();
+        Look one = worn.isEmpty() || worn.equals(worn.toUpperCase()) ? null : switch (worn) {
+            case "washer" -> Looks.washer(3);
+            case "servant" -> Looks.servant();
+            case "warden" -> Looks.warden();
+            case "clerk" -> Looks.clerk(2);
+            case "innkeeper" -> Looks.innkeeper(false);
+            case "smith" -> Looks.smith();
+            default -> Looks.oldDelver();
+        };
+        Puppet p = new Puppet();
+        p.wear(Outfit.player(Map.of(), 0.5f, null, worn.isEmpty() || one != null ? null : new Item(Kind.valueOf(worn))));
+        p.now();
+        Actor a = new Actor();
+        Figure f = one == null ? null : one.finish(false);
+        for (float yaw : new float[]{0.75f, 3.7f}) {
+            for (int i = 0; i < 9; i++) {
+                Stance st = new Stance();
+                st.dt = 1 / 60f;
+                switch (i) {
+                    case 0 -> st.low = 0.5f;
+                    case 1 -> st.low = 1;
+                    case 2, 3 -> {
+                        st.crash = new Crash();
+                        st.crash.begins(i == 2 ? 12 : 20, true);
+                        for (int n = 0; n < 45; n++) {
+                            st.crash.tick(st.dt, false, false);
+                        }
+                    }
+                    case 4 -> st.seat = 1;
+                    case 5 -> st.way = Stance.Way.COWER;
+                    case 6 -> {
+                        st.way = Stance.Way.ROLL;
+                        st.rolled = 0.3f;
+                    }
+                    case 7 -> {
+                        st.pace = 0.4f;
+                        st.vx = 1.4f;
+                        st.step = 1.2f;
+                    }
+                    default -> {
+                        st.way = Stance.Way.CLIMB;
+                        st.step = 1;
+                    }
+                }
+                Stage s = new Stage();
+                if (one == null) {
+                    for (int n = 0; n < 30; n++) {
+                        s = new Stage();
+                        p.show(s, st, null, List.of(), 0, 0, 0, 1);
+                        st.t += st.dt;
+                    }
+                } else {
+                    a.free(one, 0, 0, 0, st);
+                    s.add(f, f.colours(), 0, a.at, 1, 0, 0, 0, 3);
+                }
+                out.add(draw(s, yaw, 0.2f, 0.7f, 190, 260, 330));
+            }
+        }
+        return out;
+    }
+
+    private static BufferedImage strip(String word, List<BufferedImage> views) {
         int wide = views.stream().mapToInt(BufferedImage::getWidth).sum();
-        BufferedImage row = new BufferedImage(wide, H + 18, BufferedImage.TYPE_INT_RGB);
+        BufferedImage row = new BufferedImage(wide, views.getFirst().getHeight() + 18, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = row.createGraphics();
         int x = 0;
         for (BufferedImage v : views) {
@@ -126,7 +245,8 @@ public final class ModelSheet {
         float cp = (float) Math.cos(pitch);
         float sp = (float) Math.sin(pitch);
         float focus = h / 2f / (float) Math.tan(Math.toRadians(35));
-        float[] j = s.joints();
+        float[] joints = s.joints();
+        float[] hung = new float[Stage.JOINT_FLOATS];
         for (Stage.Batch b : s.batches()) {
             Figure.Mesh m = b.figure.mesh(b.lod);
             int[] v = m.vertices();
@@ -136,11 +256,17 @@ public final class ModelSheet {
                 float[][] q = new float[4][3];
                 for (int i = 0; i + 7 < v.length; i += 8) {
                     int o = (first + (v[i + 1] >>> 16)) * Stage.JOINT_FLOATS;
+                    boolean bends = v[i + 1] >>> 16 == Look.SKIRT && b.members[k * 4] != first;
+                    float[] j = bends ? hung : joints;
+                    o = bends ? 0 : o;
                     for (int c = 0; c < 4; c++) {
                         int p = v[i + c * 2];
                         float x = m.originX() + (p & 255) * m.cube();
                         float y = m.originY() + (p >> 8 & 255) * m.cube();
                         float z = m.originZ() + (p >> 16 & 255) * m.cube();
+                        if (bends) {
+                            Cloth.weigh(joints, (first - Cloth.NODES) * Stage.JOINT_FLOATS, x, y, z, hung);
+                        }
                         float wx = j[o] * x + j[o + 1] * y + j[o + 2] * z + j[o + 3];
                         float wy = j[o + 4] * x + j[o + 5] * y + j[o + 6] * z + j[o + 7];
                         float wz = j[o + 8] * x + j[o + 9] * y + j[o + 10] * z + j[o + 11];

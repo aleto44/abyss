@@ -369,7 +369,7 @@ public final class Journal {
             case GLASS_BLADE -> "Sharper than steel. Glances off iron.";
             case EMBER_HEART -> "Stand more and more heat.";
             case FLOATER_SACS -> "Fall slower. Grown: hang in an updraft.";
-            case GLIDER_MEMBRANE -> "Hold to glide. Out-breath: further.";
+            case GLIDER_MEMBRANE -> "Hold to glide. Look down: faster.";
             case LIMPET_GRIP -> "Hold to cling, even to polished rock.";
             case HEARTWOOD -> "Hold to grip wood. Heals slowly. Hits like a staff.";
             case BRINE_GILLS -> "Breathe under water. Grown: brine too.";

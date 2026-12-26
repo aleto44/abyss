@@ -501,7 +501,7 @@ public final class Flesh {
             com.example.abyss.item.Kind kind = m.item.kind();
             Things.Thing t = Things.of(kind);
             float[] p = f.pivot(m.joint);
-            Affine a = ONE[0].set(at[m.joint]).move(m.x - p[0], m.y - p[1], m.z - p[2]);
+            Affine a = ONE[0].set(Cloth.near(at[m.joint], m.x, m.y, m.z)).move(m.x - p[0], m.y - p[1], m.z - p[2]);
             boolean up = t.y1() - t.y0() > t.z1() - t.z0();
             float[] q = t.figure().pivot(0);
             if (Weapon.of(kind).flies != Weapon.Flies.STRAIGHT && Weapon.of(kind).way(false) == Cut.Way.AXE) {
@@ -526,7 +526,7 @@ public final class Flesh {
 
     private static void show(Stage stage, Figure f, Affine[] at, Mark m, int lod, float open, float x, float y, float z) {
         float[] p = f.pivot(m.joint);
-        Affine a = ONE[0].set(at[m.joint]).move(m.x - p[0], m.y - p[1], m.z - p[2]);
+        Affine a = ONE[0].set(Cloth.near(at[m.joint], m.x, m.y, m.z)).move(m.x - p[0], m.y - p[1], m.z - p[2]);
         if (m.along == null) {
             a.swing(0, 1, 0, m.out[0], m.out[1], m.out[2]);
         } else {

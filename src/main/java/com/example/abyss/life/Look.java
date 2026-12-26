@@ -29,7 +29,10 @@ final class Look {
     /** What the joints are, in order. */
     static final int HIPS = 0, WAIST = 1, NECK = 2, SHOULDER_L = 3, ELBOW_L = 4, SHOULDER_R = 5, ELBOW_R = 6, HIP_L = 7, KNEE_L = 8,
             HIP_R = 9, KNEE_R = 10;
-    /** What hangs from the hips while they stand; and in its place, when they sit, what lies round the hips, on the thighs and over the shins. */
+    /**
+     * What hangs from the hips, which is {@link Cloth}. The five after it are where that was in pieces while they sat, before it could bend. Nothing is on them any more;
+     * but marks are saved with a world by number, and some may be.
+     */
     static final int SKIRT = 11, SEAT = 12, LAP_L = 13, SHIN_L = 14, LAP_R = 15, SHIN_R = 16;
     /** What would be in the way of a seat, and is there only while they stand: a pack, and what grows out of the calves. */
     static final int PACK = 17, CALF_L = 18, CALF_R = 19;
@@ -274,7 +277,6 @@ final class Look {
                 leg(s);
                 arm(s, w);
             }
-            lap(s, w);
         }
         if (outfit == null) {
             body(w);
@@ -309,45 +311,37 @@ final class Look {
             q.put(rod(s * 3.4f, 15, 0.6f, s * 3.5f, 3, 0, 2.2f, 1.9f), leg);
             q.put(rod(s * 3.5f, high ? 9 : 4, 0.1f, s * 3.5f, 2.2f, 0.2f, 2.3f, 2.4f), boot);
         }
+        if (robe >= 0) {
+            // Seen only when it is lifted.
+            q.on(s > 0 ? KNEE_L : KNEE_R).put(rod(s * 3.4f, 9, 0.5f, s * 3.5f, 3, 0.2f, 2, 1.8f), boot);
+        }
         q.on(s > 0 ? FOOT_L : FOOT_R);
         q.put(egg(s * 3.5f, 1.8f, 1.7f, 2.3f, 1.8f, 3.6f), boot);
     }
 
-    /**
-     * What they wear, as it lies when they sit: along the thighs, whose backs are on the seat (nothing hangs below those), and down
-     * the shins as far as it reaches.
-     */
-    private void lap(int s, float w) {
-        int cloth = robe >= 0 ? robe : coat;
-        if (cloth >= 0) {
-            float to = robe >= 0 ? 1.2f : coatTo;
-            float r = robe >= 0 ? 3.5f : 3.4f;
-            boolean open = robe < 0;
-            q.on(s > 0 ? LAP_L : LAP_R);
-            q.put(rod(s * 3.2f, 27, 0.2f, s * 3.4f, Math.max(15, to), 0.7f, r, r - 0.4f)
-                    .where((x, y, z) -> z > -2.7f && x * s > (open ? 1.8f : -0.4f)), cloth);
-            if (to < 13) {
-                q.on(s > 0 ? SHIN_L : SHIN_R);
-                q.put(rod(s * 3.4f, 15, 0.7f, s * 3.4f, Math.max(6, to), 0.4f, r - 0.4f, r + 0.3f)
-                        .where((x, y, z) -> z > -2.4f && x * s > (open ? 1.8f : -0.4f)), cloth);
-            }
+    /** How far down what hangs from their hips goes, or 99 if nothing does. */
+    float hem() {
+        if (outfit != null && outfit.body != null && left < 0) {
+            return switch (outfit.body) {
+                case ROBE -> 0.4f;
+                case GREATCOAT, OTHERS_COAT -> 5;
+                case PLATES, QUILT, BOILED -> 11;
+                default -> 7;
+            };
         }
-        if (apron >= 0) {
-            float to = Math.max(15, apronTo);
-            q.on(s > 0 ? LAP_L : LAP_R);
-            q.put(box(s > 0 ? -0.3f : -5.4f * w, to, 2.6f, s > 0 ? 5.4f * w : 0.3f, 26, 4.2f), apron);
-            if (apronTo < 13) {
-                q.on(s > 0 ? SHIN_L : SHIN_R);
-                q.put(box(s > 0 ? -0.3f : -5.2f * w, apronTo + 2, 3, s > 0 ? 5.2f * w : 0.3f, 15.6f, 4.4f), apron);
-            }
+        return outfit != null ? 11 : robe >= 0 ? 1.2f : Math.min(coat >= 0 ? coatTo : 99, apron >= 0 ? apronTo : 99);
+    }
+
+    /** How wide that is at the hips, beside a plain coat. */
+    float girth() {
+        if (outfit != null && outfit.body != null && left < 0) {
+            return switch (outfit.body) {
+                case GREATCOAT, OTHERS_COAT -> 1.5f;
+                case ROBE -> 1.8f;
+                default -> 1.15f; // over their own coat, which hangs out below
+            };
         }
-        if (robe >= 0) {
-            // Its legs, which nobody sees while they stand.
-            q.on(s > 0 ? SHIN_L : SHIN_R).put(rod(s * 3.4f, 9, 0.5f, s * 3.5f, 3, 0.2f, 2, 1.8f), boot);
-        }
-        if (s > 0 && cloth >= 0) {
-            q.on(SEAT).put(egg(0, 29, 0, 5.9f * w, 3.6f, 4.1f * w).where((x, y, z) -> y > 26 && (robe >= 0 || !(z > 2 && Math.abs(x) < 1.6f))), cloth);
-        }
+        return wide * (robe >= 0 && flare > 0.15f ? 1.1f : 1);
     }
 
     private void arm(int s, float w) {
@@ -381,7 +375,8 @@ final class Look {
                 float rx = 5.6f * w + t * f;
                 float rz = 4 * w + t * f;
                 float folds = Sculpt.hash(Math.round((float) Math.atan2(z, x) * 4), 1, 1) - 0.5f;
-                return ((float) Math.sqrt(x / rx * (x / rx) + z / rz * (z / rz)) - 1) * Math.min(rx, rz) + folds * 0.8f;
+                float in = ((float) Math.sqrt(x / rx * (x / rx) + z / rz * (z / rz)) - 1) * Math.min(rx, rz) + folds * 0.8f;
+                return y < 27 ? Math.max(in, -1.5f - in) : in; // cloth, and not a bell of it
             }, -13, 1, -12, 13, 32, 12), robe);
         }
         q.on(WAIST);

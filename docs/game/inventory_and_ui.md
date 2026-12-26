@@ -29,6 +29,7 @@ them. The settings are a book too.
   **Rolling** says *Space twice*: the key one jumps with, pressed twice, whichever that is. Give it a key of its own and one press of that rolls, and jumping twice no longer does; press the jumping key for it and it is twice again.
 - **In a world, Esc opens that world's own book**, bound as it is on the shelf, held in both hands. It isn't the journal. Its tabs are *The story* on the left, and on the right, always, *Graphics* and *Key Bindings*: the same pages as in the settings on the shelf.
   *Put the story back on the shelf* leaves, saved. *Keep playing*, Esc or a click past the book closes it. The world goes on while it is open, and one can walk with it.
+  Whoever is dead can open it too: then there are no hands, and all behind it is black.
   **Pause the world** has everything stand still, silently. All of the screen goes a little grey but for *Unpause*, and nothing else can be clicked or pressed, Esc neither, until that is. It is for playing alone; when others can be in the same world, it has to go.
 - **The world from before** there was a shelf stands first, as "The first way down".
 

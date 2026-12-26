@@ -469,6 +469,7 @@ public final class Life {
             Leader.put(stage, Stage.lod(d), x, y, z, (float) moment.yaw, t, p.head, here ? up : 0, p.speaks > now, p.fed, (float) (now - p.fedAt), p.open);
             return;
         }
+        actor.follows(p.hung, dt, Pose.ramp(d, 10, 20));
         actor.pose(p.look, x, y, z, moment, p.head, p.soul == null ? null : p.soul.stance.motion, dt);
         int lod = Stage.lod(d);
         if (p.flesh != null) {

@@ -291,6 +291,28 @@ final class ArtMoves {
                 h.quick(f, new float[]{f / 32 % 2 == 0 ? 1 : -1, 0});
             }
         }));
+        for (int far : new int[]{7, 12, 20, 30}) {
+            // Down out of so many blocks: a sore leg, a broken one, both, and more than legs; and up again.
+            all.put("fall-" + far, new ArtClips.Scene(7.5, null, new float[]{70, -8, 3.6f, 0}, BARE, h -> {
+                h.look(0, -12);
+                if (h.on(12)) {
+                    h.up(far);
+                }
+                h.keys.forward = h.frame > 195 ? 1 : 0;
+            }));
+        }
+        // From high up: level, nose down for speed, up again with it until it is spent, and upright onto the ground.
+        all.put("glide-dive", new ArtClips.Scene(13, null, new float[]{-100, -6, 7, 0}, BARE, h -> {
+            h.grows(Kind.GLIDER_MEMBRANE);
+            h.follows = 0.7;
+            boolean low = h.player.y < h.clip.site()[1] + 7;
+            h.look(h.frame * 0.5, low && h.frame > 200 ? 80 : h.frame < 70 ? 0 : h.frame < 130 ? -45 : h.frame < 200 ? 32 : 0);
+            if (h.on(1)) {
+                h.up(75);
+            }
+            h.keys.jump = h.frame > 12 && !h.player.onGround;
+            h.keys.forward = 1;
+        }));
         all.put("glide", new ArtClips.Scene(6, null, new float[]{-150, -10, 6, 0}, BARE, h -> {
             h.grows(Kind.GLIDER_MEMBRANE);
             h.follows = 0.7;

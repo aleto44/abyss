@@ -937,6 +937,53 @@ class PlayTest {
         assertTrue(first < 0.35f && later == 1, first + " then " + later);
     }
 
+    /** They fall so far onto the floor there, and stay where they are. */
+    private void drops(double far) {
+        play.own.injuries.clear();
+        player.teleport(-4.5, TOP + far, 0.5);
+        player.vx = player.vy = player.vz = 0;
+        input.clear();
+        for (int i = 0; i < 300 && (i < 5 || !player.onGround); i++) {
+            run(TICK);
+        }
+    }
+
+    @Test
+    void theFurtherTheyFallTheFurtherDownItThrowsThemAndTheLongerTheyAreGettingUp() {
+        float lowest = 0;
+        int longest = 0;
+        for (double far : new double[]{8, 12.5, 20, 30}) {
+            drops(far);
+            assertTrue(play.body.crash.on() && !play.down(), "a fall of " + far);
+            float low = 0;
+            int t = 0;
+            for (; play.body.crash.on(); t++) {
+                low = Math.max(low, play.body.crash.low(1));
+                assertTrue(player.gifts.pace >= 0, "slower, and never held");
+                run(TICK);
+            }
+            assertTrue(low > lowest && t > longest + 20, far + " blocks: " + low + " down for " + t + " ticks, after " + lowest + " and " + longest);
+            lowest = low;
+            longest = t;
+        }
+        drops(3);
+        assertFalse(play.body.crash.on(), "a jump is nothing");
+    }
+
+    @Test
+    void whoWantsToBeOffIsUpSooner() {
+        int[] took = new int[2];
+        for (int k = 0; k < 2; k++) {
+            drops(20);
+            input.forward = k;
+            while (play.body.crash.on()) {
+                run(TICK);
+                took[k]++;
+            }
+        }
+        assertTrue(took[1] < took[0] * 0.8, took[1] + " ticks after " + took[0]);
+    }
+
     @Test
     void aGrownMembraneCarriesThemFurtherAndSlower() {
         double[] fell = new double[2];

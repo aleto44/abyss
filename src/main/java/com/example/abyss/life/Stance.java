@@ -128,10 +128,16 @@ public final class Stance {
     public boolean leaps;
     /** Seconds since they came down on the ground out of a long fall, and it killed them; below 0 if nothing of the kind. */
     public float splat = -1;
+    /** How a fall that they lived through has thrown them down, and they get up again; or null. */
+    public Crash crash;
+    /** Gliding: where their nose points, up from level, radians. NaN for the way they go. */
+    public float nose = Float.NaN;
     /** How they move, as nobody else does. */
     Gait.Style style = Gait.Style.PLAIN;
     /** What goes on from one frame to the next. */
     final Motion motion = new Motion();
+    /** Where what hangs from their hips was. */
+    final Cloth.Was hung = new Cloth.Was();
 
     /** How far a hand that trembles is off its place at a time, -1 to 1: quick, and in fits. */
     static float tremble(float t, int salt) {

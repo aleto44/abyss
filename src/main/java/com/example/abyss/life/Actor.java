@@ -96,10 +96,18 @@ final class Actor extends Pose {
     private static final float PADDING = 5;
 
     final Affine[] at = new Affine[32];
+    private final Cloth cloth = new Cloth();
+    /** How far they are on a seat, 0 to 1; and whether there is ground under them. */
+    private float seat;
+    private boolean grounded = true;
+    /** Where the cloth of whoever is posed next was {@code dt} seconds ago, if somebody keeps that. */
+    private Cloth.Was hung;
+    private float dt;
+    private float far;
     /** How far down the hips are when they rest on a seat. */
     private float seated;
     private float tall = 1;
-    /** Whether they are at something, now or a moment ago, that they may be so low down for that their clothes lie on their thighs. */
+    /** Whether they are at something, now or a moment ago, that they may be so low down for that what grows out of their calves is in the way, and a pack is off. */
     private boolean settles;
     /** They only squat or kneel for a moment, and have on their back what they had. */
     private boolean squats;
@@ -110,7 +118,7 @@ final class Actor extends Pose {
 
     Actor() {
         for (int i = 0; i < at.length; i++) {
-            at[i] = new Affine();
+            at[i] = i == SKIRT ? cloth : new Affine();
         }
     }
 
@@ -128,6 +136,13 @@ final class Actor extends Pose {
      */
     void pose(Look look, float x, float y, float z, Timeline.Moment m, float head) {
         pose(look, x, y, z, m, head, null, 0);
+    }
+
+    /** Has the cloth of whoever is posed next come after them, from where it was. */
+    void follows(Cloth.Was was, float dt, float far) {
+        hung = was;
+        this.dt = dt;
+        this.far = far;
     }
 
     /** The same for somebody who was off their day until just now: what is left of how they moved then goes with it. */
@@ -155,14 +170,17 @@ final class Actor extends Pose {
     /** How somebody holds themselves at a moment of their day, before the joints are worked out. */
     void holds(Look look, Timeline.Moment m, float head) {
         settles = squats = false;
+        float sat = 0;
         if (m.into < 1) {
             want(look, m, m.before, m.beforeSince, m.beforeStep, m.beforePace);
             read(was);
             arms(was);
+            sat = seat;
         }
         want(look, m, m.doing, m.since, m.step, m.pace);
         if (m.into < 1) {
             over(m.into);
+            seat = mix(sat, seat, ease(m.into));
         }
         this.look += head;
     }
@@ -673,7 +691,8 @@ final class Actor extends Pose {
     /** As {@link #pose}, for somebody who moves by themselves. */
     void free(Look look, float x, float y, float z, Stance s) {
         squats = false;
-        settles = s.way == Stance.Way.COWER || s.way == Stance.Way.ROLL || s.seat > 0.35f;
+        squats = s.way == Stance.Way.COWER || s.way == Stance.Way.ROLL;
+        settles = squats || s.seat > 0.35f;
         rest(look);
         if (s.doing != null) {
             // Their hands are at it; what the rest of them does goes by what is under their feet.
@@ -869,8 +888,17 @@ final class Actor extends Pose {
         over = way == Stance.Way.ROLL && !s.stumbles ? 2 * (float) Math.PI * ease(Math.clamp((s.rolled - 0.06f) / 0.76f, 0f, 1f)) : 0;
         if (s.splat >= 0) {
             y += splat(s.splat);
+        } else if (s.crash != null && s.crash.on() && fallen == 0) {
+            fallen = s.crash.shapes(this, s.alpha, s.swing != null && s.swing.on() || s.blow >= 0 && s.blow < 1 || s.draws >= 0);
+            fallsTo = fallen > 0 ? (float) Math.PI : fallsTo;
+            squats |= !settles; // what is on their back stays there
+            settles = true;
         }
+        seat = Math.max(seat, s.seat);
+        grounded = (way == Stance.Way.FOOT || way == Stance.Way.COWER || way == Stance.Way.YIELD) && s.splat < 0;
+        follows(s.hung, s.dt, 0);
         solve(look, x, y, z, s.turned());
+        grounded = true;
         fallen = over = fallsTo = writhes = 0;
         hold(look, null);
         if (s.headless) {
@@ -1207,6 +1235,7 @@ final class Actor extends Pose {
         set(footL, 3.5f, 3, 0);
         set(footR, -3.5f, 3, 0);
         tall = l.tall;
+        seat = 0;
         seated = 28 - PADDING - HIGH / (Look.UNIT * l.tall);
         straight();
     }
@@ -1270,6 +1299,7 @@ final class Actor extends Pose {
         switch (doing) {
             case SIT, SIT_EAT, WRITE, MEND, SIT_FISH, DOZE -> {
                 drop = seated;
+                seat = 1;
                 // A child's feet don't get to the floor.
                 float hang = tall < 0.85f ? Math.max(3, 28 - seated - 12) : 3;
                 set(footL, 4, hang, 11.5f);
@@ -1663,7 +1693,6 @@ final class Actor extends Pose {
             skirt.roll(-hemSide).pitch(hem);
         }
         at[SEAT].set(root);
-        (sits ? skirt : at[SEAT]).hide();
         at[NECK].set(waist).move(0, 15.5f, 0.4f).turn(Math.clamp(look, -1.1f, 1.1f)).pitch(nod - bend * 0.5f);
         float w = l.wide;
         // The hands' places are for an upright chest; they go with it when it bends. But not those on something that doesn't.
@@ -1725,9 +1754,9 @@ final class Actor extends Pose {
         at[SHIN_L].set(at[KNEE_L]);
         at[LAP_R].set(at[HIP_R]);
         at[SHIN_R].set(at[KNEE_R]);
-        for (int j = LAP_L; j <= SHIN_R && !sits; j++) {
-            at[j].hide();
-        }
+        cloth.hang(body, at, l.hem(), l.girth(), Math.max(0, cos(over)) * (1 - fallen) * Math.clamp(1.4f - Math.abs(tip), 0, 1), over > 0, grounded && over == 0 && fallen < 0.5f, seat, hung, dt, far);
+        far = 0;
+        hung = null;
         at[Look.PACK].set(waist).move(0, pack, 0);
         at[Look.CALF_L].set(at[KNEE_L]);
         at[Look.CALF_R].set(at[KNEE_R]);

@@ -1170,6 +1170,9 @@ public final class AbyssGame extends ApplicationAdapter {
         String scene = capture.scene();
         if (capture.words()) {
             hands.show(life.stage(), camera, 10, eye, player, 1, 0, scenes.behind(), 0);
+            if (hands.play.worldBook.isOpen()) {
+                hands.view.worldBook(life.stage(), camera, 1, 0);
+            }
         } else if (capture.behind()) {
             hands.play.close();
             hands.play.own.hand = null;
@@ -1340,6 +1343,10 @@ public final class AbyssGame extends ApplicationAdapter {
             camera.pitchDegrees -= opening.jolt();
             if (headBob) {
                 camera.pitchDegrees += hands.play.arts.jolts();
+            }
+            if (clip == null || clip.firstPerson()) {
+                camera.position.y -= hands.play.crashDips(alpha);
+                camera.pitchDegrees -= headBob ? hands.play.crashNods(alpha) : 0;
             }
             float rolled = capture == null && clip == null ? player.rolled(alpha) : -1;
             if (rolled >= 0) {

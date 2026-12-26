@@ -577,6 +577,15 @@ public final class Play {
         prey.eyes(out);
     }
 
+    /** How far a fall that hurt them has their eyes down, in blocks, and their head, in degrees. */
+    public float crashDips(float alpha) {
+        return body.crash.dips(alpha);
+    }
+
+    public float crashNods(float alpha) {
+        return body.crash.nods(alpha);
+    }
+
     /** How much the view sways with a broken head, 0 to 1. */
     public float sways() {
         return body.sways();

@@ -11,6 +11,7 @@ final class ExtrasRig {
 
     /** Where a point of the body is that was made there, on a joint made at {@code (px, py, pz)}. */
     static float[] spot(Affine a, float px, float py, float pz, float x, float y, float z) {
+        a = Cloth.near(a, x, y, z);
         return go(new float[]{a.x, a.y, a.z}, a, x - px, y - py, z - pz);
     }
 

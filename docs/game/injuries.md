@@ -52,6 +52,9 @@ Each part is fine, hurt or broken, and arms and legs can be gone.
 | Friends | Blasts, falling rubble and a badly aimed pick, all by accident or on purpose, exactly as from anyone else |
 | Heat, drowning | No one part. It builds up while you are in it and fades once you are out; too long in it kills |
 
+**A fall that doesn't kill throws you down**, further the further it was: a sore leg gives and a hand catches you (1 s); a broken one folds, and you are on that knee (2 s); without both you pitch onto your hands (3 s); and one that breaks more
+than legs lays you out flat before you push yourself up (4.5 s). In first person your eyes go down with it. You are slow until you are up, and never held: going on gets you up sooner, and a jump or a roll at once.
+
 A blast or falling rock hurts by the same rule whoever caused it, so a player's own does too.
 
 ## Cold

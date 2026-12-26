@@ -20,6 +20,11 @@ public final class ModelMesher {
 
     /** The model's quads, four vertices of two ints each. */
     public static int[] mesh(Cubes model) {
+        return mesh(model, Integer.MAX_VALUE);
+    }
+
+    /** The same with no quad over a line between so many cubes and the next so many, for what is to bend there. */
+    public static int[] mesh(Cubes model, int most) {
         int[] size = {model.sizeX(), model.sizeY(), model.sizeZ()};
         // The model in a shell of nothing, so that a cube's neighbours can be looked at without asking whether they are in it.
         int[] step = {1, (size[0] + 2) * (size[2] + 2), size[0] + 2};
@@ -72,7 +77,7 @@ public final class ModelMesher {
             }
             for (int s = 0; s < any.length; s++) {
                 if (any[s]) {
-                    merge(out, masks, s * nu * nv, nu, nv, face, axis, ua, va, dir, dir > 0 ? s + 1 : s);
+                    merge(out, masks, s * nu * nv, nu, nv, face, axis, ua, va, dir, dir > 0 ? s + 1 : s, most);
                 }
             }
         }
@@ -104,7 +109,7 @@ public final class ModelMesher {
     }
 
     private static void merge(IntList out, int[] mask, int from, int nu, int nv, int face, int axis, int ua, int va,
-                              int dir, int plane) {
+                              int dir, int plane, int most) {
         for (int v = 0; v < nv; v++) {
             int u = 0;
             while (u < nu) {
@@ -114,12 +119,12 @@ public final class ModelMesher {
                     continue;
                 }
                 int w = 1;
-                while (u + w < nu && mask[from + u + w + v * nu] == key) {
+                while (u + w < nu && (u + w) % most != 0 && mask[from + u + w + v * nu] == key) {
                     w++;
                 }
                 int h = 1;
                 outer:
-                while (v + h < nv) {
+                while (v + h < nv && (v + h) % most != 0) {
                     for (int k = 0; k < w; k++) {
                         if (mask[from + u + k + (v + h) * nu] != key) {
                             break outer;

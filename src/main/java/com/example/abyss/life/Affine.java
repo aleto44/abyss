@@ -1,7 +1,7 @@
 package com.example.abyss.life;
 
 /** A place, a turn and a size: maps a point p to its three columns times p, plus (x, y, z). Every operation applies before what is there. */
-public final class Affine {
+public sealed class Affine permits Cloth {
 
     public float ax = 1, ay, az;
     public float bx, by = 1, bz;

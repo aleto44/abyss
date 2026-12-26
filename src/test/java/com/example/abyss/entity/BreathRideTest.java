@@ -82,7 +82,7 @@ class BreathRideTest {
         assertTrue(sprouts > b + 25 && sprouts < sacs - 10, "young sacs " + sprouts);
         assertEquals(88, sacs, 4);
         assertEquals(92, umbrella, 4);
-        assertTrue(wings > 75, "wings " + wings);
+        assertTrue(wings > 55, "wings " + wings);
     }
 
     @Test

@@ -89,6 +89,8 @@ public final class Person {
     double bledAt = -999;
     /** How their joints were when they were last drawn close by, from where, and at which of the town's ticks. */
     Affine[] posed;
+    /** Where what hangs from their hips was when they were last drawn. */
+    final Cloth.Was hung = new Cloth.Was();
     double posedX;
     double posedY;
     double posedZ;
@@ -152,7 +154,7 @@ public final class Person {
         if (posed == null) {
             posed = new Affine[Look.JOINTS];
             for (int j = 0; j < posed.length; j++) {
-                posed[j] = new Affine();
+                posed[j] = j == Look.SKIRT ? new Cloth() : new Affine();
             }
         }
         for (int j = 0; j < posed.length; j++) {

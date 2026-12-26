@@ -71,7 +71,7 @@ What a "?" does is for whoever holds it to find out: the line at the foot of the
 |---|---|
 | Ember Heart | By itself. |
 | Floater Sacs | In a fall. |
-| Glider Membrane | Space in the air: hold it, and glide. |
+| Glider Membrane | Space in the air: hold it, and glide: look down for speed, up to spend it. |
 | Limpet Grip | Space at a wall: hold it, and cling. |
 | Heartwood | Space at wood: hold it, and grip. Left click with an empty hand: a fist like a staff. |
 | Brine Gills | Under water. |

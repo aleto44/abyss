@@ -285,6 +285,10 @@ final class Feet {
 
     // ------------------------------------------------------------------ through the air
 
+    /** From this many blocks down for each on it is too steep to glide; and whether they have their wings folded just now. */
+    private static final double SINKS_DOWN = 1.4;
+    private boolean folds;
+
     private boolean glides(Step s) {
         double d = flat(s);
         double down = body.y - s.y();
@@ -310,19 +314,23 @@ final class Feet {
         }
         off = true;
         if (d < 5 && down < 4 && down > -0.5) {
-            // Folded, and down on their feet.
-            in.jump = body.vy < -7;
+            // Upright in it, and down on their feet.
+            in.jump = body.vy < -5;
             leaning(s.x(), s.z(), Math.min(7.2, d * 2.2));
+            body.pitch = 80;
             return false;
         }
-        // The attitude that takes them down the straight line that ends a little above where they come down: nose up when that is flat, down when it is steep.
-        double m = body.gifts.membrane;
+        // Down the straight line that ends a little above where they come down: gliding, and folded for a moment whenever that is too flat for it. What is steeper yet they sink down upright.
         double slope = (down - 1.6) / Math.max(1, d);
-        double dive = Glide.dive(m, body.gifts.sacs > 0, slope * 0.96);
         in.sprint = true;
-        body.pitch = (float) (-60 * dive);
+        if (slope > SINKS_DOWN) {
+            body.pitch = 80;
+            in.jump = true;
+            return false;
+        }
         double wants = -slope * Math.max(6, Math.hypot(body.vx, body.vz));
-        in.jump = body.vy < wants + 1.5 || down < 1;
+        folds = body.vy > wants + (folds ? -1 : 2) && down > 1;
+        in.jump = !folds;
         return false;
     }
 

@@ -246,7 +246,7 @@ public final class Coils {
 
     private void on(Figure f, Affine[] at, On o, boolean eyes, float yaw, float u) {
         float[] p = f.pivot(o.joint);
-        Affine a = at[o.joint];
+        Affine a = Cloth.near(at[o.joint], o.x, o.y, o.z);
         if (eyes && o.joint != (lefty ? Look.ELBOW_L : Look.ELBOW_R)) {
             a = stands.stand(0, -1.62f, 0, yaw, u).move(p[0], p[1], p[2]);
         }
