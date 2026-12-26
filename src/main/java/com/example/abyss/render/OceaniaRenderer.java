@@ -188,15 +188,18 @@ final class OceaniaRenderer {
                 float caps = smoothstep(0.55, 0.95, v_crest / max(u_seaStrength, 0.2))
                         * smoothstep(0.8, 1.4, u_seaStrength) * step(0.55, vnoise(texel * 0.9 + u_time * 0.2));
                 // Foam gathers in lines where the streams run together, and goes in and out with them: its flecks lie still in the water.
-                vec2 still = floor(p * seaRested(r) / max(r, 1.0) * TEXELS) / TEXELS;
                 vec2 line = seaLine(p);
-                float ragged = 9.0 * (vnoise(still * 0.045) - 0.5) + 3.0 * (vnoise(still * 0.21 + 7.0) - 0.5);
-                float wide = 1.0 + 5.5 * vnoise(still * 0.028 + 3.0);
-                float lines = line.y * (1.0 - smoothstep(0.4 * wide, wide, abs(line.x + ragged))) * step(0.40, vnoise(still * 0.75 + 5.0));
-                lines = max(lines, line.y * 0.8 * (1.0 - smoothstep(6.0, 17.0, abs(line.x))) * step(0.72, vnoise(still * 0.6 + 19.0)));
+                float lines = 0.0;
+                if (line.y > 0.0 && abs(line.x) < 17.0) { // the noise is worked out only where there can be foam: that is little of the sea
+                    vec2 still = floor(p * seaRested(r) / max(r, 1.0) * TEXELS) / TEXELS;
+                    float ragged = 9.0 * (vnoise(still * 0.045) - 0.5) + 3.0 * (vnoise(still * 0.21 + 7.0) - 0.5);
+                    float wide = 1.0 + 5.5 * vnoise(still * 0.028 + 3.0);
+                    lines = line.y * (1.0 - smoothstep(0.4 * wide, wide, abs(line.x + ragged))) * step(0.40, vnoise(still * 0.75 + 5.0));
+                    lines = max(lines, line.y * 0.8 * (1.0 - smoothstep(6.0, 17.0, abs(line.x))) * step(0.72, vnoise(still * 0.6 + 19.0)));
+                }
                 // The eruption's wave breaks along its front, here and there and not everywhere at once.
                 vec2 surge = seaSurge(r);
-                float breaks = smoothstep(0.5, 1.5, surge.x) * smoothstep(0.0, 0.03, -surge.y - 0.13 * vnoise(p * 0.045 + u_time * 0.06))
+                float breaks = surge.x <= 0.5 || surge.y >= 0.0 ? 0.0 : smoothstep(0.5, 1.5, surge.x) * smoothstep(0.0, 0.03, -surge.y - 0.13 * vnoise(p * 0.045 + u_time * 0.06))
                         * step(0.34 + 0.75 * smoothstep(0.35, 0.75, vnoise(p * 0.013 + 11.0)), 0.65 * vnoise(texel * 0.7 + u_time * 0.5) + 0.35 * vnoise(p * 0.21 - u_time * 0.3));
                 float lap = 0.35 * sin(dot(p, vec2(0.21, 0.17)) + u_time * 1.4)
                         + 0.25 * sin(dot(p, vec2(-0.37, 0.29)) - u_time * 1.1);
