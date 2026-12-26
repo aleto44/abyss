@@ -809,7 +809,9 @@ public final class IslandProcessor implements LayerGenerator {
             if (s >= lim) {
                 continue;
             }
-            int depth = (int) Math.floor(top) - y;
+            // By the lip the uppermost ledges reach over the slope that runs down into the pit, and nothing stands over that
+            // (typeAt): there the slope is their top, with its grass and trees.
+            int depth = Math.min((int) Math.floor(top), c.top) - y;
             if (depth < Math.max(1, stride)) {
                 return stride > TREE_MAX_STRIDE && y < Layer.FOREST_DEPTHS.getYStart() ? VoxelType.LEAVES : VoxelType.GRASS;
             }
@@ -956,8 +958,8 @@ public final class IslandProcessor implements LayerGenerator {
                     if (chanceRoll >= (forest ? FOREST_CHANCE : LEDGE_CHANCE)) {
                         continue;
                     }
-                    if (shape.wallDepth(px, ground + 1, pz, c.r, c.pitR) >= 0f) {
-                        continue; // under the wall's overhang
+                    if (!ledgeTreeStands(c, ground)) {
+                        continue; // under the wall's overhang, or over a cave
                     }
                     if (water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))) {
                         continue; // in the water or on its bank
@@ -978,7 +980,7 @@ public final class IslandProcessor implements LayerGenerator {
     private static final float LEDGE_CHANCE = 0.2f;
 
     /** The block a tree at column c would stand on on ledge k, or MIN_VALUE where none can. */
-    private int ledgeTreeGround(Column c, int k) {
+    int ledgeTreeGround(Column c, int k) {
         knowLedge(c, k);
         float ledge = c.ledgeReach[k];
         if (ledge < 20f) {
@@ -988,7 +990,17 @@ public final class IslandProcessor implements LayerGenerator {
         if (s < 0f || s > ledge * 0.85f - 8f) {
             return Integer.MIN_VALUE;
         }
-        return (int) Math.floor(ledgeTopAt(c, k, s));
+        // Each of the ledge's blocks is measured from the wall at its own height, which may put the top one a block higher or lower.
+        int y = (int) Math.floor(ledgeTopAt(c, k, s)) + 2;
+        while (ledgeTopAt(c, k, IslandShape.wallRadius(y, c.pitR) - c.r) < y) {
+            y--;
+        }
+        return Math.min(y, c.top);
+    }
+
+    /** Whether there is room for a tree over the ground of a ledge, and ground there: at the wall's foot a cave may open in it. */
+    boolean ledgeTreeStands(Column c, int ground) {
+        return shape.wallDepth(c.x, ground + 1, c.z, c.r, c.pitR) < 0f && VoxelType.isSolid(typeAt(c, ground, 1).id());
     }
 
     /**
@@ -1142,7 +1154,7 @@ public final class IslandProcessor implements LayerGenerator {
                     }
                     boolean forest = ground < Layer.FOREST_DEPTHS.getYStart();
                     if (roll >= (forest ? FOREST_CHANCE : LEDGE_CHANCE)
-                            || shape.wallDepth(c.x, ground + 1, c.z, c.r, c.pitR) >= 0f
+                            || !ledgeTreeStands(c, ground)
                             || water != null && (water.touches(px, ground, pz) || water.touches(px + 2, ground, pz + 2))
                             || cleared(px, ground, pz)) {
                         continue;

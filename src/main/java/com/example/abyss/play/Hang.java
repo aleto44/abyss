@@ -22,6 +22,8 @@ final class Hang {
     /** What is kept free at the screen's edges, in half heights: under it is a line of what the buttons do. */
     private static final float EDGE = 0.04f;
     private static final float UNDER = 0.1f;
+    /** How many slots high the screen is, where they stand, when it is as big as usual. */
+    private static final double DOWN = 22;
 
     private final Vector3 ahead = new Vector3();
     private final Vector3 across = new Vector3();
@@ -34,6 +36,8 @@ final class Hang {
     final float[] up = new float[3];
     /** How long a slot is. */
     float cell;
+    /** The same once it has all come out. */
+    private float full;
     private boolean placed;
     /** Where they are themselves on it, in slots right and down of its middle: 0 and 0 unless it was moved away from them ({@link #keep}). */
     double bodyU;
@@ -52,14 +56,17 @@ final class Hang {
      * Hangs it.
      *
      * @param at  what it hangs round, from the camera
-     * @param out how far it has come out of them, from 0 to 1
+     * @param b    how far it goes: left, up, right and down of its middle, in slots
+     * @param size how many times as big as usual it is to be; it is smaller where that has no room
+     * @param out  how far it has come out of them, from 0 to 1
      */
-    void place(Camera camera, Vector3 at, float out) {
+    void place(Camera camera, Vector3 at, double[] b, double size, float out) {
         ahead.set(camera.direction);
         across.set(ahead).crs(camera.up).nor();
         over.set(across).crs(ahead);
         tan = (float) Math.tan(Math.toRadians(camera.fovYDegrees) / 2);
-        cell = 2 * tan * AWAY / (float) Spread.down(camera.viewportWidth, camera.viewportHeight) * out;
+        full = (float) Math.min(2 * tan * AWAY / DOWN * size, room(b, (double) camera.viewportWidth / camera.viewportHeight));
+        cell = full * out;
         middle.set(at).scl(AWAY / Math.max(0.1f, at.dot(ahead)));
 
         double pitch = Math.toRadians(camera.pitchDegrees - Math.clamp(camera.pitchDegrees, -LEAN, LEAN));
@@ -85,8 +92,22 @@ final class Hang {
         placed = true;
     }
 
+    /** How long a slot can be at most for all of it to be on the screen: its outer edges are turned in, so they are nearer and look bigger. */
+    private double room(double[] b, double aspect) {
+        double halfWide = tan * (aspect - EDGE);
+        double halfHigh = tan * (1 - (EDGE + UNDER) / 2);
+        double u = Math.max(Math.abs(b[0]), Math.abs(b[2]));
+        double across = halfWide * AWAY / (u * (Math.cos(FOLD) + halfWide * Math.sin(FOLD)));
+        return Math.min(across, halfHigh * AWAY / ((b[3] - b[1]) / 2 + halfHigh * u * Math.sin(FOLD)));
+    }
+
+    /** How long a slot is on a screen so many pixels high once it has all come out, at its middle. */
+    float pixels(int height) {
+        return full * height / (2 * tan * AWAY);
+    }
+
     /**
-     * Has it near the middle of the screen, and all of it on there, wherever on the screen they stand themselves. Where it hangs well as it is, it stays.
+     * Has it near the middle of the screen, and all of it on there, wherever on the screen they stand themselves, a little smaller if it must be. Where it hangs well as it is, it stays.
      *
      * @param b   how far it goes: left, up, right and down of its middle, in slots
      * @param out as for {@link #place}: how far it has come out doesn't change where it goes
@@ -98,10 +119,9 @@ final class Hang {
         double fromY = middle.dot(over) / half;
         // From far off the screen it would be seen too much askew to tell how far it has to go.
         middle.set(ahead).scl(AWAY).mulAdd(across, (float) Math.clamp(fromX, -1, 1) * half).mulAdd(over, (float) Math.clamp(fromY, -1, 1) * half);
-        float now = cell;
-        cell = now / out;
+        cell = full;
         Vector3 p = new Vector3();
-        for (int again = 0; again < 3; again++) { // what is moved is seen a little differently from there
+        for (int again = 0; again < 6; again++) { // what is moved is seen a little differently from there
             double left = 1e9;
             double right = -1e9;
             double low = 1e9;
@@ -114,6 +134,11 @@ final class Hang {
                 low = Math.min(low, p.dot(over) / far);
                 high = Math.max(high, p.dot(over) / far);
             }
+            double fits = Math.min((2 - EDGE - UNDER) / (high - low), 2 * wide / (right - left));
+            if (fits < 1) { // leaning over as they look far up or down, one end of it is nearer and bigger
+                cell = full *= (float) fits;
+                continue;
+            }
             double at = (low + high) / 2;
             double y = Math.clamp(at, -STRAYS, STRAYS) - at;
             y = Math.max(y, -1 + UNDER - low);
@@ -123,7 +148,7 @@ final class Hang {
             double x = least <= most ? Math.clamp(0, least, most) : (least + most) / 2;
             middle.mulAdd(across, (float) x * half).mulAdd(over, (float) y * half);
         }
-        cell = now;
+        cell = full * out;
         double[] body = point(fromX, -fromY);
         bodyU = body[0];
         bodyV = body[1];

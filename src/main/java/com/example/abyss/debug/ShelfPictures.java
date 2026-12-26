@@ -72,6 +72,7 @@ public final class ShelfPictures extends ApplicationAdapter {
             case 11 -> take("settings", some(), 0, -0.9f, 6, false);
             case 12 -> take("settings-keys", some(), 0, -0.9f, 6, true);
             case 13 -> take("settings-pointed", some(), -0.72f, 0.1f, -1, false);
+            case 14 -> take("settings-ui", some(), 0, -0.9f, 6, false);
             default -> Gdx.app.exit();
         }
     }
@@ -90,7 +91,7 @@ public final class ShelfPictures extends ApplicationAdapter {
         int w = camera.viewportWidth = Gdx.graphics.getBackBufferWidth();
         int h = camera.viewportHeight = Gdx.graphics.getBackBufferHeight();
         if (open >= 0) {
-            shelf.show(open, null, other, other ? "Nobody's way" : "", other ? "wet boots" : "", other, other ? Party.FEW : Party.ALONE);
+            shelf.show(open, name.endsWith("-ui") ? "ui" : null, other, other ? "Nobody's way" : "", other ? "wet boots" : "", other, other ? Party.FEW : Party.ALONE);
         }
         shelf.mouse(x, y, false, false);
         for (int i = 0; i < 12; i++) { // until all that is made on other threads is there

@@ -311,7 +311,7 @@ public final class Shelf {
     public void show(int nr, String on, boolean torn, String name, String seed, boolean hard, Party party) {
         take(nr < view.spines.size() ? view.spines.get(nr) : view.empty());
         if (taken.settings) {
-            pages.opens(torn ? 1 : 0);
+            pages.opens(torn ? ShelfPainter.Leaf.KEYS : "ui".equals(on) ? ShelfPainter.Leaf.UI : 0);
             if (torn) {
                 pages.asks(Action.SHOVE);
             }

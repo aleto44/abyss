@@ -160,8 +160,8 @@ final class WakeView {
         return now || fell < FALLS;
     }
 
-    /** Draws it over everything. */
-    void draw(Play play, SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, int width, int height, double seconds) {
+    /** Draws it over everything; {@code k} is how many times as big as letters of 15 pixels it is written. */
+    void draw(Play play, SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, float k, int width, int height, double seconds) {
         if (!play.choosing()) {
             falls(play, batch, width, height);
             return;
@@ -240,8 +240,8 @@ final class WakeView {
             font.draw(batch, "Your body", (float) (bx + 5) * cell, height - (float) by * cell + layout.height / 2);
         }
         text(batch, font, to.name(), width / 2f, height * 0.19f, in, 0xffffff);
-        text(batch, font, says(to, left), width / 2f, height * 0.19f - 24, in * 0.85f, 0xffffff);
-        text(batch, font, Keys.current().hint(all.size() > 1 ? "left, right or the mouse: another place     E: wake there" : "E: wake there"), width / 2f, height * 0.19f - 56, in * 0.6f, 0xffffff);
+        text(batch, font, says(to, left), width / 2f, height * 0.19f - 24 * k, in * 0.85f, 0xffffff);
+        text(batch, font, Keys.current().hint(all.size() > 1 ? "left, right or the mouse: another place     E: wake there" : "E: wake there"), width / 2f, height * 0.19f - 56 * k, in * 0.6f, 0xffffff);
         font.setColor(Color.WHITE);
         batch.end();
     }

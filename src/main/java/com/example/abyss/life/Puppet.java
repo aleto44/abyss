@@ -176,7 +176,8 @@ public final class Puppet {
             } else if (hand.kind() == Kind.FLAIL && swings) {
                 Wield.flail(stage, HELD, t, s.swing.trails(s.alpha), BLADE[Swing.SHARE], lod, open, x, y + 1, z);
             } else {
-                stage.add(t.figure(), t.figure().colours(), lod, ONE, open, x, y + 1, z, 1.5f + t.reach());
+                Figure f = hand.kind() == Kind.COIL ? RopeCoil.worn(look.outfit == null ? null : look.outfit.body) : t.figure();
+                stage.add(f, f.colours(), lod, ONE, open, x, y + 1, z, 1.5f + t.reach());
             }
             if (lod == 0) {
                 Flames.of(stage, hand.kind(), HELD, t, 11);

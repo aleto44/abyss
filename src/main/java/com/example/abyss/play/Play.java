@@ -1314,7 +1314,7 @@ public final class Play {
             case HEAP -> town.take((Heap) aim.of());
             case HOLDER -> town.open((TownMap.Fixture) aim.of());
             case PERSON -> town.meet((Person) aim.of());
-            case DOOR -> ((Doors.Door) aim.of()).push();
+            case DOOR -> town.door((Doors.Door) aim.of());
             case LEFT -> ruins.open(aim.of());
             case WILD -> prey.takes((Pit.Found) aim.of());
             case FALLEN -> {

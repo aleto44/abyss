@@ -19,7 +19,9 @@ import java.util.concurrent.CompletableFuture;
 final class WorldBookView {
 
     private static final float RISES = 0.45f, AWAY = 0.72f, NEARER = 0.28f;
-    private static final double ACROSS = 0.86, UP = 0.84, TIPPED = 0.14;
+    private static final double ACROSS = 0.86, TIPPED = 0.14;
+    /** How much of the screen's height it takes up, tabs and all. */
+    static final double UP = 0.84;
     /** So bright are the pages at the least and at the most. */
     private static final float LEAST = 0.95f, MOST = 1.12f;
     /** What lies over everything that stands still, and how far that is from what doesn't, in units of the drawing. */

@@ -39,8 +39,6 @@ public final class Console extends InputAdapter implements Commands.Output {
     private static final long FADE_AFTER_MS = 8000;
     private static final long FADE_MS = 1000;
     private static final float LEFT = 10;
-    /** Above the HUD's bottom row, which names what's in the hand. */
-    private static final float BOTTOM = 50;
     private static final float PADDING = 6;
     private static final float MAX_WIDTH = 760;
     private static final int SHOWN_SUGGESTIONS = 8;
@@ -57,6 +55,8 @@ public final class Console extends InputAdapter implements Commands.Output {
     }
 
     private final Commands commands;
+    /** Above the HUD's bottom row, which names what's in the hand. */
+    private float foot;
     private final Deque<Message> log = new ArrayDeque<>();
     private final List<String> history = new ArrayList<>();
     private final StringBuilder line = new StringBuilder();
@@ -253,10 +253,11 @@ public final class Console extends InputAdapter implements Commands.Output {
 
     /**
      * Draws the log and, when open, the input line under it, as one box, in screen pixels with
-     * (0, 0) at the bottom left. It keeps left of {@code right} and above the HUD's bottom row.
+     * (0, 0) at the bottom left. It keeps left of {@code right} and above {@code foot}, where the HUD's bottom row ends.
      * Expects both renderers set to a screen projection, neither begun.
      */
-    public void draw(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, float right) {
+    public void draw(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, float right, float foot) {
+        this.foot = foot;
         long now = TimeUtils.millis();
         float lineHeight = font.getLineHeight();
         float textWidth = Math.clamp(right - LEFT - PADDING, 200, MAX_WIDTH);
@@ -292,11 +293,11 @@ public final class Console extends InputAdapter implements Commands.Output {
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         float boxLeft = LEFT - PADDING;
         float boxWidth = textWidth + 2 * PADDING;
-        float logBottom = BOTTOM + inputHeight;
+        float logBottom = foot + inputHeight;
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         if (open) {
             shapes.setColor(0f, 0f, 0f, 0.75f);
-            shapes.rect(boxLeft, BOTTOM, boxWidth, inputHeight);
+            shapes.rect(boxLeft, foot, boxWidth, inputHeight);
         }
         if (!shown.isEmpty()) {
             shapes.setColor(0f, 0f, 0f, open ? 0.5f : 0.3f * fade(shown.getFirst(), now));
@@ -341,11 +342,11 @@ public final class Console extends InputAdapter implements Commands.Output {
         }
         batch.begin();
         font.setColor(DIM);
-        font.draw(batch, rest, caretX, BOTTOM + lineHeight);
+        font.draw(batch, rest, caretX, foot + lineHeight);
         font.setColor(Color.WHITE);
-        font.draw(batch, visible, LEFT, BOTTOM + lineHeight);
+        font.draw(batch, visible, LEFT, foot + lineHeight);
         if ((now / 500) % 2 == 0) {
-            font.draw(batch, "_", caretX, BOTTOM + lineHeight);
+            font.draw(batch, "_", caretX, foot + lineHeight);
         }
         batch.end();
 
@@ -377,7 +378,7 @@ public final class Console extends InputAdapter implements Commands.Output {
         // Under the word it completes, unless that would run out of the box.
         float wordX = caretX - new GlyphLayout(font, typed + "_").width + caretWidth;
         float x = Math.max(LEFT, Math.min(wordX, LEFT + textWidth - listWidth));
-        float bottom = BOTTOM + lineHeight + PADDING;
+        float bottom = foot + lineHeight + PADDING;
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         shapes.begin(ShapeRenderer.ShapeType.Filled);

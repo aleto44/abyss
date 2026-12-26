@@ -18,7 +18,7 @@ final class SettingsPages {
     private final Settings settings;
     /** Is told when something is set that shows at once; of what is drawn along a line, when it is let go. */
     private final Runnable changed;
-    /** Which two pages are open: 0 what is heard and seen, 1 the keys. */
+    /** Which two pages are open: as in {@link ShelfPainter.Leaf#nr}. */
     private int leaf;
     /** What is to get another key, and what is said about that at the foot of the page. */
     private Action asks;
@@ -142,7 +142,7 @@ final class SettingsPages {
 
     void wheel(int step) {
         if (asks == null) {
-            opens(step > 0 ? 1 : 0);
+            opens(Math.clamp(leaf + (step > 0 ? 1 : -1), 0, ShelfPainter.Leaf.KEYS));
         }
     }
 

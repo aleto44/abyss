@@ -239,7 +239,7 @@ public final class Things {
 
     private static Thing make(Kind k) {
         Look.Held h = held(k);
-        if (h != null) {
+        if (h != null && k != Kind.COIL) { // that is worn, and lies differently
             boolean between = h.on < 0;
             boolean arms = h.on == Look.WAIST;
             float[] p = between ? new float[]{0, -8, 0} : arms ? new float[]{0, 30, 0} : new float[]{h.on == Look.ELBOW_R ? -9.3f : 9.3f, 24.2f, 1.8f};
@@ -248,6 +248,10 @@ public final class Things {
         }
         Sculpt s = new Sculpt();
         return switch (k) {
+            case COIL -> {
+                RopeCoil.lying(s);
+                yield done(s, Grip.ARMS, false);
+            }
             case ENDLESS_ROPE -> {
                 s.joint(0, 9.4f, 0);
                 s.put(new Form((x, y, z) -> (float) Math.hypot(Math.hypot(x, y - 5.2f) - 3.8f, z * 0.6f) - 1.3f, -6, -1, -4, 6, 11, 4),
@@ -541,6 +545,14 @@ public final class Things {
                 s.put(rod(-2, 1.7f, 0, 2, 1.7f, 0, 1.7f), Look.WHITE);
                 s.put(box(-0.5f, 0, -2, 0.5f, 3.6f, 2), Look.RED);
                 yield done(s, Grip.PALM, false);
+            }
+            case KEY -> {
+                s.joint(0, 6, 0);
+                s.put(new Form((x, y, z) -> (float) Math.hypot(Math.hypot(x, y - 7.4f) - 1.7f, z) - 0.55f, -3, 5, -1, 3, 10, 1), Look.IRON);
+                s.put(rod(0, 0.4f, 0, 0, 5.8f, 0, 0.55f), Look.IRON);
+                s.put(box(0, 0.4f, -0.4f, 2, 1.3f, 0.4f), Look.IRON);
+                s.put(box(0, 2, -0.4f, 1.6f, 2.8f, 0.4f), Look.IRON);
+                yield done(s, Grip.PALM, true);
             }
             case LETTER -> {
                 s.joint(0, 0, 0);
