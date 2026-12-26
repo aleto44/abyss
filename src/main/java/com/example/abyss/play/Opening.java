@@ -41,6 +41,10 @@ public final class Opening {
     private static final double[] BAG = {71.4, 41.8};
     /** Where whoever fits the helmets stands to show the relic, a little beside the arch; and inside the door. */
     private static final double[] ARCH = {49.5, 66.5}, DOOR = {55.5, 11.5};
+    /** Where they stand at the end of the long table to clean the next helmet; and where that one stands on it, and how it is turned. */
+    private static final double[] CLEANS = {81, 47.6}, SPARE = {80.8, 44.6, 0.4};
+    /** Seconds from reaching for that helmet until they have it before them, and the share of it that goes by before it leaves the table. */
+    private static final float PICKS = 1.1f, REACHES = 0.35f;
 
     /** Seconds into the fitting: the helmet is lifted over them, comes down, is down, and all is done. */
     private static final float LIFTS = 2.1f, LOWERS = 3.1f, DOWN = 4.5f, SITS = 6.9f;
@@ -99,6 +103,10 @@ public final class Opening {
     /** They have come away from the arch: nobody went with them. */
     private boolean here;
     private Act act = Act.TALK;
+    /** How far they have the next helmet up from the table; where it was in their hands: x, y, z, and its yaw; and whether they have set out for it. */
+    private float picked;
+    private final double[] inHand = new double[4];
+    private boolean sent;
     /** Whether whoever it is sits there for somebody who is dead, and what that one was called. */
     private boolean next;
     private String before = "";
@@ -312,9 +320,51 @@ public final class Opening {
         return fitter != null && fitter.at() ? fitter : null;
     }
 
-    /** Whether they have the next helmet in their hands, to rub it clean. */
-    boolean wipes() {
-        return fitter() != null && !fits() && fitter.hands() == Hands.WIPE;
+    /** Whether they stand where they can reach the next helmet. */
+    private boolean atTable() {
+        double[] p = house.at(CLEANS[0], CLEANS[1]);
+        return Math.hypot(p[0] - fitter.person.x(), p[1] - fitter.person.z()) < 0.3;
+    }
+
+    /** Whether they are to have the next helmet in their hands, to rub it clean. */
+    private boolean cleans() {
+        return fitter() != null && does == Does.TELLS && fit < 0 && act == Act.WIPE && lifted == 0 && fitter.there() && atTable();
+    }
+
+    /** It is picked up from the table and put back there: it is never in one place and then at once in the other. */
+    private void picks(float dt) {
+        picked = Math.clamp(picked + (cleans() ? dt : -dt) / PICKS, 0f, 1f);
+        if (picked > 0 && fitter() != null && does == Does.TELLS) {
+            hand(1);
+        }
+    }
+
+    /** Where it is in their hands. If they let go of it, it goes back from where it was last. */
+    private void hand(float alpha) {
+        float[] w = Fitter.wiped();
+        double yaw = fitter.yaw(alpha);
+        double u = fitter.unit();
+        inHand[0] = fitter.x(alpha) + (Math.sin(yaw) * w[0] + Math.cos(yaw) * w[2]) * u;
+        inHand[1] = fitter.y(alpha) + w[1] * u;
+        inHand[2] = fitter.z(alpha) + (-Math.cos(yaw) * w[0] + Math.sin(yaw) * w[2]) * u;
+        inHand[3] = yaw + 0.35;
+    }
+
+    /** Where the next helmet is, on the table of a house or in their hands: x, y, z, which way it is turned and how far it is tipped. */
+    public double[] spare(Building b, float alpha) {
+        double[] t = b.at(SPARE[0], SPARE[1]);
+        double y = b.y() + OpeningView.TABLE;
+        double yaw = b.facing(0, 1) + SPARE[2];
+        double k = ease((picked - REACHES) / (1 - REACHES));
+        if (k <= 0) {
+            return new double[]{t[0], y, t[1], yaw, 0};
+        }
+        if (fitter() != null && does == Does.TELLS) {
+            hand(alpha);
+        }
+        // Up off the table first, and then to them.
+        double up = 0.12 * Math.sin(Math.PI * k);
+        return new double[]{t[0] + (inHand[0] - t[0]) * k, y + (inHand[1] - y) * k + up, t[1] + (inHand[2] - t[1]) * k, yaw + Math.IEEEremainder(inHand[3] - yaw, 2 * Math.PI) * k, 0.3 * k};
     }
 
     /** Whether the bag is about; then where: x, y, z, and which way it stands. */
@@ -486,6 +536,7 @@ public final class Opening {
             fitting(dt);
         }
         flying(dt);
+        picks(dt);
         if (fitter() == null) {
             lifted = Math.max(0, lifted - dt * 3);
             comesBy(dt);
@@ -645,6 +696,9 @@ public final class Opening {
     private void telling(float dt) {
         if (play.town.talk != null && play.town.talk.who == fitter.person) {
             rest = 1.2f; // they ask by themselves
+            if (picked > 0) {
+                hands();
+            }
             return;
         }
         if (play.town.standing().mood().ordinal() > 1 && !play.town.free()) {
@@ -667,6 +721,9 @@ public final class Opening {
                 says = null;
                 says(s, Act.TALK);
             }
+            if (picked > 0) {
+                hands();
+            }
             return;
         }
         boolean arch = topic == Topic.BLOOD && line > 0 && !here;
@@ -678,7 +735,7 @@ public final class Opening {
                 if (distance() < 14 && !arch) {
                     tells(FitterWords.waits(dice++));
                 }
-                act = Act.WIPE;
+                act = atTable() ? Act.WIPE : Act.TALK;
             }
             if (arch && fitter.there() && quiet > 9) {
                 here = true;
@@ -697,7 +754,7 @@ public final class Opening {
         if (paused && rest <= 0) {
             paused = false;
             if (quiet > 2.5f && topic != null && line > 0 && !arch) {
-                says(FitterWords.resumes(dice++), Act.TALK);
+                says(FitterWords.resumes(dice++), act == Act.WIPE ? Act.WIPE : Act.TALK);
             }
         }
         quiet = 0;
@@ -726,6 +783,20 @@ public final class Opening {
             return;
         }
         Line l = lines.get(line);
+        if (l.act() != Act.WIPE && picked > 0) {
+            act = Act.TALK; // first they put the helmet back
+            rest = 0;
+            return;
+        }
+        if (l.act() == Act.WIPE && !sent && !atTable()) {
+            double[] p = house.at(CLEANS[0], CLEANS[1]);
+            sent = true;
+            act = Act.TALK;
+            fitter.go(p[0], house.y(), p[1], 1.5);
+            rest = 0.1f;
+            return;
+        }
+        sent = false;
         if (topic == Topic.BAG && l.act() == Act.BAG && bag && lifted < 0.9f) {
             // First they have it in their hands.
             double[] p = {bagX, bagZ};
@@ -778,9 +849,23 @@ public final class Opening {
             fitter.hold(at[0] + s, at[1] + 0.36, at[2] - c, at[0] - s, at[1] + 0.36, at[2] + c);
             return;
         }
+        boolean cleans = cleans();
+        if (picked > 0 && (picked < 1 || !cleans)) {
+            // They bend over the table for it, a hand on either side, and look at what they do.
+            double[] at = spare(house, 1);
+            double yaw = fitter.yaw(1);
+            double s = Math.sin(yaw) * 0.16;
+            double c = Math.cos(yaw) * 0.16;
+            double[] t = house.at(SPARE[0], SPARE[1]);
+            fitter.look(t[0], house.y() + OpeningView.TABLE, t[1]);
+            fitter.hold(at[0] + s, at[1] + 0.14, at[2] - c, at[0] - s, at[1] + 0.14, at[2] + c);
+            fitter.leans(0.6f * (picked < REACHES ? ease(picked / REACHES) : 1 - ease((picked - REACHES) / (1 - REACHES))));
+            return;
+        }
+        fitter.leans(0);
         boolean speaks = fitter.speaks();
-        switch (speaks || rest > 0.3f ? act : Act.WIPE) {
-            case WIPE -> fitter.hands(fitter.there() ? Hands.WIPE : Hands.REST);
+        switch (act) {
+            case WIPE -> fitter.hands(cleans ? Hands.WIPE : Hands.TALK);
             case TAP -> fitter.hands(speaks ? Hands.TAP : Hands.REST);
             case RELIC -> {
                 Condition.Place r = play.town.relic();

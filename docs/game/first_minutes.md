@@ -11,7 +11,7 @@ Somebody in the delvers' house ([`town.md`](town.md#the-delvers-house)) fits the
    eyes, and then the room through its two round glasses. It takes seven seconds. You can look round from the first moment.
 2. **Any step, a jump or a blow gets you up,** at any moment, with the helmet half on if need be: then it goes on in a hurry and they say so. As you rise the view moves out behind you, and stays there
    until F5.
-3. **They talk while they work.** A line or two at a time, rubbing at the next helmet, holding out the bag, walking over to the arch, pointing where they mean. They turn to where you are.
+3. **They talk while they work.** A line or two at a time, going to the end of the long table to pick up the next helmet and rub at it (and putting it back before they do anything else), holding out the bag, walking over to the arch, pointing where they mean. They turn to where you are.
    Go and look at something and they wait; come back and they pick it up where they were.
 4. **What they tell,** in this order: the helmet, the bag, the blood relic (in a Hard world: that the dead stay dead), and where to go from there. All of it takes about two minutes. Then they go back to work.
 

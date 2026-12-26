@@ -49,6 +49,10 @@ class OpeningTest {
         }
     }
 
+    private static double off(double[] a, double[] b) {
+        return Math.hypot(Math.hypot(a[0] - b[0], a[1] - b[1]), a[2] - b[2]);
+    }
+
     private static String temper(Play p) {
         return p.opening.state().split(" ")[1];
     }
@@ -90,6 +94,24 @@ class OpeningTest {
         assertTrue(play.opening.seated());
         assertTrue(play.opening.fitted(), "the helmet is on");
         assertFalse(play.town.spoken().isEmpty());
+        // They tell of the helmet, clean the next one meanwhile, and go on to the bag: it is picked up once and put back, and never jumps.
+        double[] was = play.opening.spare(map.headquarters(), 1);
+        double[] table = was;
+        double most = 0;
+        int lifts = 0;
+        for (int i = 0; i < 60 * 60 && !play.opening.state().contains("at BAG 2"); i++) {
+            run(TICK);
+            double[] now = play.opening.spare(map.headquarters(), 1);
+            most = Math.max(most, Math.sqrt(Math.pow(now[0] - was[0], 2) + Math.pow(now[1] - was[1], 2) + Math.pow(now[2] - was[2], 2)));
+            if (off(was, table) < 0.01 && off(now, table) >= 0.01) {
+                lifts++;
+            }
+            was = now;
+        }
+        assertTrue(play.opening.state().contains("at BAG 2"), play.opening.state());
+        assertEquals(1, lifts, "times the next helmet was picked up");
+        assertTrue(most < 0.08, "the next helmet jumped " + most);
+        assertTrue(off(was, table) < 0.01, "it is back on the table");
         // Nobody holds them; and the bag is theirs whenever they take it.
         play.opening.up();
         run(1.2);

@@ -39,7 +39,7 @@ final class TownScenes implements Scenes {
         List<View> out = new ArrayList<>();
         for (String name : List.of("talk", "shop", "table", "chest", "thief", "hunted", "broken", "mending", "workers", "mended", "feared", "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking",
                 "leader", "eating", "swallows", "store", "smuggler", "wares", "friend",
-                "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch", "door", "door-opened", "door-within")) {
+                "house", "begin", "helmet-reached", "helmet-lifted", "helmet-cleaned", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch", "door", "door-opened", "door-within")) {
             out.add(new View("meet-" + name, 0, 200, 0, 0, 0, ViewCapture.Kind.MEET, 700));
         }
         return out;
@@ -95,7 +95,7 @@ final class TownScenes implements Scenes {
             case "hurt", "limping", "heat", "cracked", "relic", "body", "falling", "waking", "made", "taking" -> play.relic();
             case "chest" -> middle(chest());
             case "door", "door-opened", "door-within" -> new double[]{door().where().x(), door().where().y(), door().where().z(), 0};
-            case "house", "begin", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch" -> folk.map().start();
+            case "house", "begin", "helmet-reached", "helmet-lifted", "helmet-cleaned", "ledger", "writing", "notices-town", "notices-down", "notices-gear", "notices-arch", "glows", "glow-blue", "fire", "arch" -> folk.map().start();
             default -> {
                 Building b = house();
                 yield new double[]{b.x() + b.width() + 6, b.y() + 7, b.z() - 6};
@@ -225,6 +225,24 @@ final class TownScenes implements Scenes {
             }
             case "begin" -> {
                 return inHouse(v, Buildings.BUNK[0], Buildings.BUNK[1], Buildings.LEDGER[0], Buildings.LEDGER[1], 5);
+            }
+            case "helmet-reached", "helmet-lifted", "helmet-cleaned" -> {
+                // Whoever fits the helmets takes the next one from the table, some way into what they tell.
+                play.opening.built = () -> true;
+                play.begins(false, folk.map());
+                pass(9);
+                play.opening.up();
+                Building b = folk.map().headquarters();
+                double[] at = b.at(74, 50);
+                player.teleport(at[0], b.y() + 0.02, at[1]);
+                double[] lies = play.opening.spare(b, 1);
+                double[] is = lies;
+                for (int i = 0; i < 3600 && Math.abs(is[1] - lies[1]) + Math.hypot(is[0] - lies[0], is[2] - lies[2]) < 0.01; i++) {
+                    pass(TICK);
+                    is = play.opening.spare(b, 1);
+                }
+                pass(what(v).equals("helmet-reached") ? 0 : what(v).equals("helmet-lifted") ? 0.3 : 2.5);
+                return eyes(v, is[0], b.y() + 1.2, is[2]);
             }
             case "ledger" -> {
                 return inHouse(v, 56, 34.5, 55.5, 41, 5);

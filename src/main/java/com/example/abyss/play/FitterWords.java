@@ -85,7 +85,7 @@ final class FitterWords {
                 l(Act.LIFTS, "The lifts are over that way, on the lip. Get on when it stands, not when it moves."),
                 l(Act.HALL, "What you bring up, the hall buys. That's over there."),
                 l(Act.LEDGER, "And the book under the lamp is what the others found out. Read it, or don't."),
-                l(Act.WIPE, "That's all I know. I've never been past the lip myself. Mind how you go, NAME.")));
+                l(Act.TALK, "That's all I know. I've never been past the lip myself. Mind how you go, NAME.")));
 
         NEXT.put(Topic.HELMET, List.of(
                 l(Act.TAP, "Leave it on. You won't be hungry and you won't be thirsty as long as you do."),

@@ -3,7 +3,6 @@ package com.example.abyss.play;
 import com.badlogic.gdx.math.Vector3;
 import com.example.abyss.life.Affine;
 import com.example.abyss.life.Figure;
-import com.example.abyss.life.Fitter;
 import com.example.abyss.life.Helmet;
 import com.example.abyss.life.Life;
 import com.example.abyss.life.Puppet;
@@ -15,9 +14,9 @@ import com.example.abyss.world.gen.island.TownMap.Building;
 final class OpeningView {
 
     private static final double SEEN = 40;
-    /** The helmets at the end of the long table, in the house's quarter blocks, and how they are turned. The first is the one that is being cleaned. */
-    private static final double[][] SPARE = {{80.6, 43.8, 0.4}, {82.9, 42.3, -0.7}, {79.6, 41, 2.6}, {82.2, 39.4, 0.2}};
-    private static final double TABLE = 1;
+    /** The helmets at the end of the long table, in the house's quarter blocks, and how they are turned, but for the one that is being cleaned: {@link Opening#spare}. */
+    private static final double[][] SPARE = {{82.9, 42.3, -0.7}, {79.6, 41, 2.6}, {82.2, 39.4, 0.2}};
+    static final double TABLE = 1;
 
     private final Play play;
     private final Affine[] one = {new Affine()};
@@ -48,19 +47,12 @@ final class OpeningView {
                 asked = 60;
                 open = Life.open(play.world, table[0], b.y() + 1.6, table[1]);
             }
-            for (int i = o.wipes() ? 1 : 0; i < SPARE.length; i++) {
-                double[] at = b.at(SPARE[i][0], SPARE[i][1]);
-                helmet(stage, at[0] - camera.x, b.y() + TABLE - camera.y, at[1] - camera.z, b.facing(0, 1) + SPARE[i][2], 0);
+            for (double[] spare : SPARE) {
+                double[] at = b.at(spare[0], spare[1]);
+                helmet(stage, at[0] - camera.x, b.y() + TABLE - camera.y, at[1] - camera.z, b.facing(0, 1) + spare[2], 0);
             }
-            Fitter f = o.fitter();
-            if (f != null && o.wipes()) {
-                float[] w = Fitter.wiped();
-                double yaw = f.yaw(alpha);
-                double u = f.unit();
-                double x = f.x(alpha) + (Math.sin(yaw) * w[0] + Math.cos(yaw) * w[2]) * u;
-                double z = f.z(alpha) + (-Math.cos(yaw) * w[0] + Math.sin(yaw) * w[2]) * u;
-                helmet(stage, x - camera.x, f.y(alpha) + w[1] * u - camera.y, z - camera.z, yaw + 0.35, 0.3f);
-            }
+            double[] next = o.spare(b, alpha);
+            helmet(stage, next[0] - camera.x, next[1] - camera.y, next[2] - camera.z, next[3], (float) next[4]);
         }
         if (o.bagAbout()) {
             double[] at = o.bagAt();
