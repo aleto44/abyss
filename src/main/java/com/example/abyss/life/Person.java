@@ -289,6 +289,11 @@ public final class Person {
         return look.throned ? 1.4 : 0.36;
     }
 
+    /** How far off, in blocks from the middle of them, one can still talk with them: as far as one can speak to them from, however wide they are. */
+    public double hears() {
+        return look.throned ? 6.5 : 4.5;
+    }
+
     public double tall() {
         return look.throned ? 3.2 : isChild() ? 1.3 : 1.9;
     }

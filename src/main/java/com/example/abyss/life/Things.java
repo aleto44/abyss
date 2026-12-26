@@ -546,6 +546,14 @@ public final class Things {
                 s.put(box(-0.5f, 0, -2, 0.5f, 3.6f, 2), Look.RED);
                 yield done(s, Grip.PALM, false);
             }
+            case KEY -> {
+                s.joint(0, 6, 0);
+                s.put(new Form((x, y, z) -> (float) Math.hypot(Math.hypot(x, y - 7.4f) - 1.7f, z) - 0.55f, -3, 5, -1, 3, 10, 1), Look.IRON);
+                s.put(rod(0, 0.4f, 0, 0, 5.8f, 0, 0.55f), Look.IRON);
+                s.put(box(0, 0.4f, -0.4f, 2, 1.3f, 0.4f), Look.IRON);
+                s.put(box(0, 2, -0.4f, 1.6f, 2.8f, 0.4f), Look.IRON);
+                yield done(s, Grip.PALM, true);
+            }
             case LETTER -> {
                 s.joint(0, 0, 0);
                 s.put(box(-3, 0, -2, 3, 0.7f, 2), Look.CREAM);

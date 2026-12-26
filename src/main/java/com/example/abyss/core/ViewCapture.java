@@ -448,6 +448,12 @@ final class ViewCapture {
             double cx = b.front() / 2.0;
             at(views, "life-leader", map, TownPlan.Kind.TOWN_HALL, cx - 5, 72, 15, cx, 92, 13);
             at(views, "life-leader-side", map, TownPlan.Kind.TOWN_HALL, cx + 15, 80, 16, cx, 93, 13);
+            for (TownMap.Door d : map.doors) {
+                if (d.locked()) {
+                    look(views, "inside-hall-door", d.x() + d.alongX() * 0.6 + d.outX() * 5 - d.alongX() * 2, d.y() + 2.2, d.z() + d.alongZ() * 0.6 + d.outZ() * 5 - d.alongZ() * 2,
+                            d.x() + d.alongX() * 0.6, d.y() + 1.2, d.z() + d.alongZ() * 0.6, 10);
+                }
+            }
             at(views, "town-hall-roots", map, TownPlan.Kind.TOWN_HALL, -26, 84, 40, -2, 122, 8);
             at(views, "life-throne", map, TownPlan.Kind.TOWN_HALL, cx, 30, 10, cx, 92, 12);
             List<double[]> eyes = map.eyes;

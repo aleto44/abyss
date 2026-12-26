@@ -115,7 +115,7 @@ public final class Numbers {
             case BLOOD_RELIC -> 2500;
             case BOTTLE -> 8;
             case FISH, BOWL, MUG -> 2;
-            case BREAD, APPLE, CANDLE, QUILL, LETTER, ARROW -> 1;
+            case BREAD, APPLE, CANDLE, QUILL, LETTER, KEY, ARROW -> 1;
             default -> 5;
         };
     }
