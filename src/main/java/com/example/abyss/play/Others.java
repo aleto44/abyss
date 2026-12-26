@@ -58,6 +58,8 @@ public final class Others {
         int lamps;
         /** What hangs on their hooks, once they were met; null before. */
         List<Item> hooks;
+        /** How strong somebody looked whom they let go by because of it; 0 if they never did. */
+        float shied;
     }
 
     private final Play play;
@@ -217,6 +219,12 @@ public final class Others {
         near.get(nr).goesAlong();
     }
 
+    /** What one of them makes of the player once they have looked them over, for clips: whether they strike without a word, or let them go. */
+    public void minds(int nr, boolean strikes) {
+        near.get(nr).scout.will = strikes ? Scout.Mind.STRIKES : Scout.Mind.GOES;
+        near.get(nr).spots();
+    }
+
     /** One of them has been struck by the player. */
     public void provokes(int nr) {
         near.get(nr).struck(play.town, false);
@@ -274,7 +282,7 @@ public final class Others {
 
     public void write(DataOutput out) throws IOException {
         near.forEach(Other::leaves);
-        out.writeByte(3);
+        out.writeByte(4);
         out.writeFloat(liked);
         var kept = pasts.entrySet().stream().filter(e -> !asked(e.getKey())).toList();
         out.writeInt(kept.size());
@@ -284,6 +292,7 @@ public final class Others {
             out.writeByte((p.dead ? 1 : 0) | (p.met ? 2 : 0) | (p.wronged ? 4 : 0) | (p.over ? 8 : 0) | (p.gave ? 16 : 0) | (p.bag != null ? 32 : 0) | (p.at != null ? 64 : 0));
             out.writeByte((p.helped ? 1 : 0) | (p.trusts ? 2 : 0) | (p.dealt ? 4 : 0) | (p.unasked ? 8 : 0) | (p.told ? 16 : 0) | (p.hooks != null ? 32 : 0));
             out.writeByte(p.lamps);
+            out.writeFloat(p.shied);
             if (p.hooks != null) {
                 out.writeInt(p.hooks.size());
                 for (Item i : p.hooks) {
@@ -321,6 +330,7 @@ public final class Others {
                 p.unasked = (g & 8) != 0;
                 p.told = (g & 16) != 0;
                 p.lamps = in.readByte();
+                p.shied = version > 3 ? in.readFloat() : 0;
                 if (version == 2) {
                     in.readDouble(); // when they died: they used to be gone after a while
                 }

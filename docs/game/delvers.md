@@ -22,8 +22,8 @@ Oceania, and one each in the Drain and the Boiler. Nobody on The Edge is hostile
 | **Glad of company** | Lamp open, calls and waves | Asks you to put a blade away. Says what is nearby, dresses a wound once, swaps things, comes along if asked |
 | **Wary** | Lamp covered, but stands still in plain sight and speaks | Tells you to stop. Three seconds still with empty hands and they open the lamp and are as good as friends; come on regardless and they go |
 | **Hurt** | Calls for whoever has a light, and doesn't get up | A dressing or mending thread gets them on their feet, and they give you the best thing they don't fight with |
-| **After your bag** | Lamp covered, silent, always about eleven blocks behind | Comes up when you have had your back to them for a few seconds, and asks for the bag with a blade out |
-| **False** | Two lamps too many on their hooks. Ask whose they are | As friendly as a friend until you turn your back within six blocks. It can be heard when the blade comes off its hook |
+| **After your bag** | Lamp covered, silent, always about eleven blocks behind | Gets behind something when they see you first, looks out from there now and then, and makes up their mind. Then they slip away, or come up when you have had your back to them for a few seconds: some ask for the bag with a blade out, others strike without a word |
+| **False** | Two lamps too many on their hooks. Ask whose they are | As friendly as a friend until you turn your back within six blocks. Some say something first, some don't. It can be heard when the blade comes off its hook |
 
 ### What they carry
 
@@ -58,6 +58,9 @@ end of the layer they turn round. If they can't follow they call, and wait.
 
 ### What stays
 
+- **Robbers size you up** (`play/Scout`): what you hold and wear, how hurt you are, who walks with you and what is told of you, against how far they have come, how well they are, how bold they are for life and how full your bag is. Whoever looks too strong is left alone, and they remember it: next time they go at once, unless you look weaker by then. The less sure they are of it, the likelier they strike without a word.
+- **They can be found out.** Leaves rustle when they get behind something, they have to look out to see you, and they duck when you look their way. Within eight blocks there is no hiding. A blade can be heard coming out seven blocks behind you.
+- **The Thin Edge takes limbs off you** as it does off them: nothing you wear or hold up stops it, and whoever has one swings for arms and legs.
 - **What was between you** is saved with the world: met, helped, wronged, traded, and what hangs on them and is in their bag. The dead lie where they fell for good, with whatever wasn't taken from them: there are 28 delvers in a world and nobody takes their place.
 - **What is said of you** (`Others.liked`, never shown). Better: helping somebody hurt (+2), a robber killed in front of somebody (+1.5), a first fair trade (+0.5). Worse: going for somebody without a reason (−4) or with one (−1), once
   they have got away; killing somebody decent in front of others (−5). With a bad name the friendly turn wary, then go when they see you, and nobody steps in for you. With a good one they have heard of you.

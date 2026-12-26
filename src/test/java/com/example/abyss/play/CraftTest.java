@@ -270,4 +270,17 @@ class CraftTest extends Floor {
         o.struck(town, false);
         assertTrue(until(5, () -> o.seen(Kind.SMALL_MOON).marks() == 1), "it is off its haft");
     }
+
+    /** A Thin Edge takes off what it goes through, from the player as from anybody. */
+    @Test
+    void aThinEdgeTakesALimbOffThePlayer() {
+        Other o = with(Temper.ROBBER, 3, 4, Kind.LAMP, Kind.THIN_EDGE);
+        o.struck(town, false);
+        var limbs = java.util.Arrays.stream(com.example.abyss.item.Injuries.Part.values()).filter(p -> !p.vital()).toList();
+        assertTrue(until(20, () -> {
+            play.own.injuries.heal(com.example.abyss.item.Injuries.Part.BODY, 9);
+            play.own.injuries.heal(com.example.abyss.item.Injuries.Part.HEAD, 9);
+            return limbs.stream().anyMatch(play.own.injuries::gone);
+        }), () -> "they are whole: " + o.state());
+    }
 }

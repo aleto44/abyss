@@ -195,6 +195,74 @@ class TemperTest extends Floor {
         assertTrue(play.others.liked() < -3);
         play.others.speaks(-3);
         Other next = with(Temper.FRIEND, 1, 12);
-        assertTrue(does(next, "LEAVES", 25), next::state);
+        assertTrue(until(25, () -> {
+            if (next.away() > 14) {
+                player.teleport(next.self.person().x() - 12, Y, next.self.person().z());
+            }
+            return next.state().contains(": LEAVES");
+        }), next::state);
+    }
+
+    // ------------------------------------------------------------------ whoever has seen somebody first
+
+    @Test
+    void aRobberGetsBehindSomethingAndLooksOutFromThere() {
+        box(11, 3, 0, 11, 7, 3, VoxelType.STONE); // beside them, and nothing between
+        player.yaw = 180;
+        Other o = with(Temper.ROBBER, 2, 13, Kind.LAMP, Kind.SPEAR);
+        assertTrue(does(o, "HIDES", 20), o::state);
+        assertTrue(until(12, () -> o.scout.behind()), o::state);
+        run(0.4);
+        Person p = o.self.person();
+        assertFalse(folk.sees(p.x(), p.y() + 1, p.z(), player.x, player.y + 1.5, player.z), "they can be seen: " + o.state());
+        assertTrue(until(8, () -> o.scout.out() && folk.sees(p.x(), p.y() + 1.5, p.z(), player.x, player.y + 1.5, player.z)), () -> "they never look: " + o.state() + " " + o.scout + ", player " + player.x + " " + player.z);
+        assertTrue(until(40, () -> !o.state().contains("HIDES")), "they never make up their mind: " + o.state());
+    }
+
+    @Test
+    void whoeverLooksTooStrongIsLeftAloneAndKeptInMind() {
+        for (int i = 0; i < 12; i++) {
+            play.own.hooks.add(new Item(Kind.DOWNSTROKE));
+        }
+        play.own.hand = new Item(Kind.SWORD);
+        player.yaw = 180;
+        Other o = with(Temper.ROBBER, 1, 16, Kind.LAMP, Kind.KNIFE);
+        assertTrue(does(o, "LEAVES", 60), o::state);
+        assertTrue(o.past.shied > 0);
+        assertFalse(o.past.met, "not a word was said");
+        assertTrue(until(20, () -> o.away() > 24), o::state);
+    }
+
+    @Test
+    void someStrikeWithoutAWord() {
+        player.yaw = 180;
+        Other o = with(Temper.ROBBER, 2, 16, Kind.LAMP, Kind.SPEAR);
+        o.scout.will = Scout.Mind.STRIKES;
+        assertTrue(until(60, () -> {
+            assertFalse(o.state().contains("DEMANDS"), "they asked");
+            return o.self.fights();
+        }), o::state);
+        assertTrue(folk.said().stream().noneMatch(s -> s.who() == o.self.person()), "they said something");
+        assertTrue(until(12, () -> play.own.injuries.any() || play.down()), o::state);
+    }
+
+    @Test
+    void notAllOfThemGoAboutItTheSameWay() {
+        play.own.hand = new Item(Kind.SWORD);
+        java.util.Set<Scout.Mind> all = java.util.EnumSet.noneOf(Scout.Mind.class);
+        for (int i = 0; i < 24; i++) {
+            assertTrue(play.others.asks(Temper.ROBBER, 1, i, player.x + 20, Y, player.z, false));
+            all.add(play.others.near.getFirst().scout.judges());
+        }
+        assertTrue(all.contains(Scout.Mind.ASKS) && all.contains(Scout.Mind.STRIKES), "only " + all);
+    }
+
+    @Test
+    void whoeverSeesNothingFromWhereTheyAreComesNearer() {
+        player.yaw = 180;
+        Other o = with(Temper.ROBBER, 2, 24, Kind.LAMP, Kind.SPEAR);
+        assertTrue(does(o, "HIDES", 40), o::state);
+        box(17, -12, 0, 17, 12, 5, VoxelType.STONE); // and now there is a wall between
+        assertTrue(until(35, () -> !o.state().contains("HIDES")), () -> "they sit there: " + o.state() + " " + o.scout);
     }
 }

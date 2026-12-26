@@ -26,7 +26,10 @@ class OtherTest extends Floor {
 
     private Person meets(Temper t, double ahead) {
         assertTrue(play.others.asks(t, 1, player.x + ahead, Y, player.z));
-        return play.others.near.getFirst().self.person();
+        if (t == Temper.ROBBER) {
+            other().scout.will = Scout.Mind.ASKS; // some don't
+        }
+        return other().self.person();
     }
 
     private Other other() {

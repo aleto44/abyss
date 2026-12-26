@@ -2611,6 +2611,9 @@ public final class Folk {
         if ((with == Weapon.SICKLE || with == Weapon.STAFF) && d < 8) {
             return d % 2 == 0 ? Injuries.Part.LEFT_LEG : Injuries.Part.RIGHT_LEG;
         }
+        if (with == Weapon.THIN_EDGE && d < 11) { // whoever has one knows what it is for
+            return d < 3 ? Injuries.Part.BODY : d < 4 ? Injuries.Part.HEAD : d < 6 ? Injuries.Part.LEFT_ARM : d < 8 ? Injuries.Part.RIGHT_ARM : d % 2 == 0 ? Injuries.Part.LEFT_LEG : Injuries.Part.RIGHT_LEG;
+        }
         return d < 9 ? Injuries.Part.BODY : d < 12 ? Injuries.Part.HEAD : d < 15 ? Injuries.Part.LEFT_ARM : d < 17 ? Injuries.Part.RIGHT_ARM : d < 19 ? Injuries.Part.LEFT_LEG : Injuries.Part.RIGHT_LEG;
     }
 

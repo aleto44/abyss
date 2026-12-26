@@ -41,6 +41,8 @@ final class Other implements Stranger.Mind {
         HAILS, WAITS, GUARDS,
         /** They go after somebody and don't want to be seen at it; stand still because they are; and come up from behind. */
         FOLLOWS, FREEZES, CLOSES,
+        /** They have seen somebody first, and look them over from behind something ({@link Scout}). */
+        HIDES,
         /** Before them, with what they want. */
         DEMANDS,
         /** They look at somebody from where they are, and haven't made up their mind. */
@@ -73,6 +75,10 @@ final class Other implements Stranger.Mind {
     private final Legs legs;
     final Craft craft;
     final Hunted hunted;
+    final Scout scout;
+    /** They have made up their mind to strike without a word. */
+    private boolean ambush;
+    private boolean drew;
     private final Random dice;
     private double[] home;
     private Does does = Does.ABOUT;
@@ -142,6 +148,7 @@ final class Other implements Stranger.Mind {
         }
         turned = who.temper() == Who.Temper.FALSE && past.over; // they have shown what they are
         craft = new Craft(play, self, who.rank());
+        scout = new Scout(play, this, self, who);
         hunted = new Hunted(play, this, self);
         legs = new Legs(play.world, self::grown, gear());
         legs.patient = play.town.folk.patient;
@@ -186,6 +193,11 @@ final class Other implements Stranger.Mind {
     /** Whether they are after what somebody has, and don't hide it any more. */
     boolean bad() {
         return who.temper() == Who.Temper.ROBBER || turned;
+    }
+
+    /** Whether they go along with the player. */
+    boolean along() {
+        return does == Does.ALONG;
     }
 
     /** Whether they are off, away from somebody. */
@@ -584,6 +596,12 @@ final class Other implements Stranger.Mind {
         return self.sees(play.town) || d < 1.5 * SEES && play.glare() > d * 0.6 && looksClear() || play.glare() > 0 && d < GLOWS || d < EARS * play.town.steps();
     }
 
+    /** They have seen the player, and begin to look them over. For clips. */
+    void spots() {
+        scout.begins();
+        go(Does.HIDES);
+    }
+
     private boolean looksClear() {
         Person p = self.person();
         return play.town.folk.sees(p.x(), p.y() + 1.6, p.z(), play.player.x, play.player.y + 1.2, play.player.z);
@@ -940,7 +958,35 @@ final class Other implements Stranger.Mind {
             case ABOUT -> {
                 about(dt);
                 if (there && !past.over && d < 45 && notices(d)) {
-                    go(Does.FOLLOWS);
+                    if (past.shied > 0 && scout.theirs() > past.shied * 0.85f) {
+                        go(Does.LEAVES); // they know who that is, and nothing about them has got weaker
+                    } else {
+                        scout.begins();
+                        go(Does.HIDES);
+                    }
+                }
+            }
+            case HIDES -> {
+                if (d > 70) {
+                    go(Does.ABOUT);
+                    return;
+                }
+                switch (scout.tick(d, watched, dt)) {
+                    case GOES -> {
+                        past.shied = scout.theirs();
+                        go(Does.LEAVES);
+                    }
+                    case ASKS -> {
+                        ambush = false;
+                        go(Does.FOLLOWS);
+                    }
+                    case STRIKES -> {
+                        ambush = true;
+                        drew = false;
+                        go(Does.FOLLOWS);
+                    }
+                    default -> {
+                    }
                 }
             }
             case FOLLOWS -> {
@@ -968,15 +1014,24 @@ final class Other implements Stranger.Mind {
                 self.stands(d > 12 ? Pose.CROUCHES : Pose.STANDS);
                 self.faces(play.player.x, play.player.z, dt);
                 if (d < 7 || watched > 3 && d < 15) {
-                    go(Does.DEMANDS); // there is no use in it any more
+                    go(ambush ? Does.CLOSES : Does.DEMANDS); // there is no use in it any more
                 } else if (unwatched > 1.2f) {
                     go(Does.FOLLOWS);
                     at = 2;
                 }
             }
             case CLOSES -> {
-                walk(play.player.x, play.player.y, play.player.z, 2, true, dt);
-                if (d < 5.2 || watched > 0.7f && d < 9) {
+                walk(play.player.x, play.player.y, play.player.z, ambush ? 1.2 : 2, true, dt);
+                if (ambush && d < 7 && !drew) {
+                    drew = true;
+                    self.draws(arms());
+                    play.heard(Sound.CHISEL, self.person().x(), self.person().y() + 1.1, self.person().z(), 0.35f, 1.7f); // the only warning there is
+                } else if (ambush && (d < 3 || watched > 0.35f && d < 9) && looksClear()) {
+                    past.met = true;
+                    attacks(play.town);
+                } else if (ambush && d < 5.2) {
+                    return; // nearly there
+                } else if (d < 5.2 || watched > 0.7f && d < 9) {
                     go(Does.DEMANDS);
                 } else if (d > 22 || at > 14) {
                     go(Does.FOLLOWS);
@@ -995,7 +1050,9 @@ final class Other implements Stranger.Mind {
             self.draws(arms());
             self.stands(Pose.THREATENS);
             self.faces(play.player.x, play.player.z, dt);
-            if (said == 0) {
+            if (scout.silent(false)) {
+                attacks(play.town);
+            } else if (said == 0) {
                 said++;
                 self.says(pick("It's nothing to do with you.", "You should have looked round.", "Sorry. No, I'm not."));
             } else if (at > 0.9f) {
@@ -1163,7 +1220,7 @@ final class Other implements Stranger.Mind {
     }
 
     /** Goes somewhere that may move, looking for a new way every so often. */
-    private void walk(double x, double y, double z, double near, boolean hurries, float dt) {
+    void walk(double x, double y, double z, double near, boolean hurries, float dt) {
         if (minds() || shuns(x, z)) {
             stands(dt); // not past that again
             return;
@@ -1242,7 +1299,7 @@ final class Other implements Stranger.Mind {
     }
 
     /** They stay where they are, once their feet are on something. */
-    private void stands(float dt) {
+    void stands(float dt) {
         if (minds() || walks && !legs.committed() && !legs.body.onGround && legs.body.submerged > 0.2f) {
             ashore(dt);
             return;

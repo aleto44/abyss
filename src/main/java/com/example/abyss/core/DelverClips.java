@@ -20,7 +20,8 @@ import java.util.Optional;
 final class DelverClips {
 
     static final List<String> NAMES = List.of("delver-friend", "delver-robber", "delver-robber-front", "delver-false", "delver-wary", "delver-needy", "delver-beast", "delver-two",
-            "delver-rope", "delver-arts-crescent", "delver-arts-line", "delver-arts-whip", "delver-arts-moon", "delver-arts-knives", "delver-arts-wind", "delver-arts-downstroke", "delver-arts-edge");
+            "delver-rope", "delver-arts-crescent", "delver-arts-line", "delver-arts-whip", "delver-arts-moon", "delver-arts-knives", "delver-arts-wind", "delver-arts-downstroke", "delver-arts-edge",
+            "delver-hides", "delver-strikes");
 
     /** The frame at which they minded the blade; 0 until then. */
     private static int since;
@@ -41,7 +42,10 @@ final class DelverClips {
             return Optional.of(Clip.at(name, List.of(Step.stand(27)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1).filmed(155, -8, 5, 0));
         }
         if (name.equals("delver-beast") || name.equals("delver-two") || name.startsWith("delver-arts-")) {
-            return Optional.of(Clip.at(name, List.of(Step.stand(name.startsWith("delver-arts-") ? 14 : 18)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1).filmed(name.startsWith("delver-arts-") ? 80 : 70, -12, name.startsWith("delver-arts-") ? 9 : 8, 0));
+            return Optional.of(Clip.at(name, List.of(Step.stand(name.equals("delver-arts-edge") ? 7.5f : name.startsWith("delver-arts-") ? 14 : 18)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1).filmed(name.startsWith("delver-arts-") ? 80 : 70, -12, name.startsWith("delver-arts-") ? 9 : 8, 0));
+        }
+        if (name.equals("delver-hides") || name.equals("delver-strikes")) {
+            return Optional.of(Clip.at(name, List.of(Step.stand(name.equals("delver-strikes") ? 25 : 22)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1).filmed(155, -8, 5, 0));
         }
         if (name.equals("delver-rope")) {
             return Optional.of(Clip.at(name, List.of(Step.stand(26)), (float) h.x(), (float) h.y() + 1.5f, (float) h.z(), 0, -8, 1));

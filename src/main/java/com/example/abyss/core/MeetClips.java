@@ -45,6 +45,12 @@ final class MeetClips {
         double[] to = {eye.x + dx * part, eye.y - 0.35 + (them[1] + 1.2 - eye.y) * part, eye.z + dz * part};
         double way = Math.atan2(dz, dx) + (front ? Math.PI - 0.5 : aside ? 0.9 : 0.75);
         double wants = Math.min(8, front ? 2.6 + d * 0.35 : aside ? 5 : 2.6 + d * 0.42);
+        if (clip.name().equals("delver-hides") || clip.name().equals("delver-strikes") && d > 6) {
+            // From behind whoever hides, with the other beyond.
+            to = new double[]{them[0], them[1] + 1.1, them[2]};
+            way = Math.atan2(-dz, -dx) + 0.45;
+            wants = 4.2;
+        }
         double k = set ? 0.06 : 1;
         for (int i = 0; i < 3; i++) {
             on[i] += (to[i] - on[i]) * k;
@@ -107,6 +113,11 @@ final class MeetClips {
             } else {
                 looks(player, at, 0.12);
             }
+        } else if (name.equals("delver-hides") || name.equals("delver-strikes")) {
+            // They have no idea, until it is too late.
+            if (how.contains("fighting")) {
+                looks(player, at, 0.12);
+            }
         } else if (name.equals("delver-wary")) {
             looks(player, at, 0.08);
             if (how.contains("MEASURES") && !told) {
@@ -132,7 +143,11 @@ final class MeetClips {
             if (frame == 25) {
                 play.others.provokes(0);
             }
-            play.own.injuries.heal(9); // so that there is somebody to do it to
+            for (var part : com.example.abyss.item.Injuries.Part.values()) {
+                if (part.vital() || !name.endsWith("-edge")) { // what that takes off stays off
+                    play.own.injuries.heal(part, 9); // so that there is somebody to do it to
+                }
+            }
         } else {
             looks(player, at, 0.1);
         }
@@ -196,6 +211,11 @@ final class MeetClips {
                 play.others.has(1, Kind.LAMP, Kind.SPEAR);
                 play.others.along(1);
                 play.others.provokes(0);
+            }
+            case "delver-hides", "delver-strikes" -> {
+                comes(play, player, Temper.ROBBER, 2, a, 15, false);
+                play.others.minds(0, name.equals("delver-strikes"));
+                player.yaw += 165; // they look the other way
             }
             case "delver-rope" -> cliff(play, player, world);
             default -> {
