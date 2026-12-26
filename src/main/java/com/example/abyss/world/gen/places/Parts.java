@@ -243,7 +243,7 @@ final class Parts {
         }
     }
 
-    /** A pick, a spade or a bar, leaning on whatever is behind it. */
+    /** A pick or a sledge, leaning on whatever is behind it. */
     static void tool(Work w, Pen p) {
         Dice d = w.dice.fork(51);
         double lean = d.between(0.2, 0.4);
@@ -252,7 +252,7 @@ final class Parts {
         if (d.chance(0.6)) {
             p.line(-0.4, 1.35, lean, 0.6, 1.5, lean, -0.08, iron);
         } else {
-            p.fill(-0.2, 0, -0.1, 0.25, 0.5, 0.15, iron);
+            p.fill(-0.15, 1.25, lean - 0.25, 0.45, 1.6, lean + 0.1, iron);
         }
     }
 

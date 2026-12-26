@@ -21,7 +21,6 @@ Drawn under "Tools" in [`mockups/delver.html`](mockups/delver.html).
 | Hammer and pegs | Drive a peg into rock and tie a rope to it | The Nail |
 | Grapnel | Throw it up with a rope on it, and pull before you trust it | |
 | Hatchet | Roots, vines and wood | |
-| Spade | Soil, sand and ash, faster than a pick. No use on rock | |
 | Splint and bandage | Brings a broken part back to hurt ([`injuries.md`](injuries.md)) | Mending Thread |
 | Material pouch | Holds building materials and nothing else ([`bases.md`](bases.md#the-material-pouch)). Every delver is given one | |
 
@@ -34,6 +33,7 @@ Drawn under "Tools" in [`mockups/delver.html`](mockups/delver.html).
 Since 2026-12-23. The outfitter in town sells these, and they are in the bag like anything else.
 
 - **Rope:** a coil of 40 blocks, 18 coins. Right click a peg, or wood (a trunk, a root, a beam), and it is tied there. It hangs straight down, or runs up to 4 blocks to the nearest edge and over it. Space and Ctrl climb.
+- **Grapnel:** four claws on 30 blocks of rope, 26 coins. Hold right click and it goes round beside you, faster and faster; let go and it flies where you look. With it out there, right click hauls on the rope: the hook drags along until its claws find an edge. Earth, sand and leaves tear, wood and a parapet always hold, and on bare rock about three holds in ten are poor. Keep pulling and a poor one slips, a good one says so. Trust a poor one untried and it creaks, crumbs come down, and it lets go within a few seconds. Once it holds it hangs like any rope. E takes it up at the top, or shakes it loose from below. G lets the rope go. Other delvers don't use one.
   It is untied at the top, where it is tied, so whoever goes down it leaves it behind or climbs back for it. The Endless Rope needs nothing to hold it and comes in from below.
 - **Hammer and pegs:** 14 coins, and 10 for five pegs. A peg goes into rock, wood or a wall, in the ground, a side or overhead; not into soil, sand, leaves or cloth. It comes out again with E. If the rock
   goes, the peg falls out, and the rope with it.
@@ -43,7 +43,6 @@ Since 2026-12-23. The outfitter in town sells these, and they are in the bag lik
 
 - **The material pouch** (Q) is there from the start ([`bases.md`](bases.md#built)).
 
-Not built: the grapnel, the spade.
 
 ## A bow, and what you tie to an arrow
 

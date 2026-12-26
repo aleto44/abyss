@@ -246,7 +246,7 @@ final class Handling {
             sets = true;
             Kind k = d.kind();
             switch (k) {
-                case ENDLESS_ROPE, COIL -> say(Sound.ROPE_RUNS, d.x, d.y, d.z, 1, vary());
+                case ENDLESS_ROPE, COIL, GRAPNEL -> say(Sound.ROPE_RUNS, d.x, d.y, d.z, 1, vary());
                 case PEG -> say(Sound.PEG_DRIVEN, d.x, d.y, d.z, 1, vary());
                 case NAIL -> say(Sound.NAIL_HOLDS, d.x, d.y, d.z, 1, 1);
                 case UPWARD_BUCKET -> say(Sound.BUCKET_POURED, d.x, d.y, d.z, 1, vary());

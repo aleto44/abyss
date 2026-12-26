@@ -231,7 +231,9 @@ final class Motion {
             case CLIMB -> {
                 phase += up * dt / Moves.ROPE * 2 * (float) Math.PI;
                 Moves.rope(p, phase, gets(Math.abs(up), dt), Pose.ramp(-up, 4, 6.5f), Moves.ROPE / unit, s.t);
+                p.ahead = s.holds / unit - 8; // their hands are on it, wherever it is
             }
+            case OVER -> Moves.over(p, s.heaves, s.edgeUp / unit, s.edgeAhead / unit, s.holds / unit);
             case CLING -> {
                 float along = Math.max(0.05f, (float) Math.hypot(left, up));
                 phase += along * dt / Moves.WALL * 2 * (float) Math.PI;
@@ -498,6 +500,7 @@ final class Motion {
             case GLIDE, SWIM -> 7;
             case HANG -> 8;
             case CLIMB, CLING -> 11;
+            case OVER -> 20;
             case FOOT -> was == Way.FLY.ordinal() || was == Way.GLIDE.ordinal() || was == Way.SWIM.ordinal() ? 10 : was == Way.AIR.ordinal() ? 19 : goes ? 14 : 12;
             default -> 11;
         };

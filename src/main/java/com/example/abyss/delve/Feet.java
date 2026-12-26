@@ -464,7 +464,7 @@ final class Feet {
         return body.onGround && Math.abs(up) < 1.2 && flat(s) < 0.6;
     }
 
-    private final double[] look = new double[5];
+    private final double[] look = new double[8];
     /** The rope nearest to where a step along one begins. */
     Wayfinder.Line line;
 

@@ -152,6 +152,28 @@ abstract class Mob implements Hurtable {
     void startled(Mob by) {
     }
 
+    /** When the last blast was that it felt, how long until it is through to it, and where that was. */
+    double boomed = -1;
+    private float due;
+    private double boomX;
+    private double boomY;
+    private double boomZ;
+
+    /** Something went off near enough to be felt: no two of them take the same time to jump. */
+    final void feels(double fx, double fy, double fz, double d) {
+        due = 0.06f + (float) d / 200 + random.nextFloat() * 0.45f;
+        boomX = fx;
+        boomY = fy;
+        boomZ = fz;
+    }
+
+    /** Powder has gone off, or the rock has come down, near enough to feel it all through, ears or none. */
+    void boom(double fx, double fy, double fz, double d) {
+    }
+
+    /** A blast did for it: that is smelt a long way off. */
+    boolean torn;
+
     /** What can be taken from it, dead. */
     List<Item> leaves() {
         return List.of();
@@ -247,6 +269,9 @@ abstract class Mob implements Hurtable {
         } else if (pit.still && hurt == 0) {
             stand();
         } else {
+            if (due > 0 && (due -= dt) <= 0) {
+                boom(boomX, boomY, boomZ, Math.sqrt((boomX - x) * (boomX - x) + (boomY - y) * (boomY - y) + (boomZ - z) * (boomZ - z)));
+            }
             live(dt);
         }
         if ((!wings || dead) && !drifts(dt)) {

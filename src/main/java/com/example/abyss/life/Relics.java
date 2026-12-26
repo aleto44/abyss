@@ -102,7 +102,9 @@ public final class Relics {
         /** What The Glutton has between its teeth, and the lump that goes down its haft: both a block across, about their middle, to be made smaller. */
         CHUNK, LUMP,
         /** One blow The Grudge has kept, glowing: it goes on the shield at each of {@link RelicsArms#DENTS}, facing +z as that does. */
-        DENT
+        DENT,
+        /** A grapnel's iron alone, its ring up; and the coil of its rope, as it hangs from a hand. */
+        GRAPNEL_IRON, GRAPNEL_COIL
     }
 
     /** A part's shape. */
@@ -165,6 +167,12 @@ public final class Relics {
                 return RelicsArms.lineEnd(s);
             }
             case DENT -> RelicsArms.dent(s);
+            case GRAPNEL_IRON -> {
+                return RelicsGear.grapnel(s, true, false);
+            }
+            case GRAPNEL_COIL -> {
+                return RelicsGear.grapnel(s, false, true);
+            }
             default -> throw new IllegalStateException("no shape for " + p);
         }
         return new Held(Grip.HAFT, false);
@@ -196,6 +204,7 @@ public final class Relics {
             case SMALL_MOON -> i.marks() == 1 ? part(Part.MOON_HAFT) : null;
             case BACKBONE -> i.marks() == 1 ? part(Part.SPINE_GRIP) : null;
             case GIVE_AND_TAKE -> i.marks() == 1 ? part(Part.LINE_END) : null;
+            case GRAPNEL -> i.marks() == 1 ? part(Part.GRAPNEL_COIL) : null;
             case LAST_WORD -> i.blood().equals("open") ? part(Part.LAST_OPEN) : null;
             default -> null;
         };

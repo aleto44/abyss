@@ -84,6 +84,16 @@ remeshed for every block, and stop for the frame after 2 ms or 3,000 blocks: a t
 mouth, or from anything alive it touches; cutting growth starts its time again; nothing grows where the
 player or a model stands.
 
+### Over the dead (`Shrouds`)
+
+`play/Shrouds` has the layer grow over the dead: `Remains` and other delvers' `Person`s, both as a `Lies` (who, where, which way, since when). All that is kept is one moment, `grows`: what has grown is worked out from that, the world's age
+and the layer's `Regrowth.Cover` (which way it grows, of what, how long until they are covered). Tearing moves the moment later, so growth comes back by itself, and an hour away costs nothing.
+
+- **On them:** `art/Shroud` draws it in six steps, in one of three ways: strands, a crust or shards. Past `Shrouds.HOLDS` they can't be got at. `Shrouds.grips` takes a handful off when the hands of `Effort.Does.TEARS` give.
+- **Over them:** once they are covered, `Regrowth.bury` is told which blocks lie on them and since when, and closes those like a hole in the layer. It stays off the blocks above (`Shrouds.above`), so it ends in a mound. In the Throat the wind doesn't scour that away.
+- **Dug free:** a block taken away over them takes `DUG` of the growth along. While blocks have grown round a body it doesn't fall, even if the ground under it goes.
+- Nothing grows over them in the Source, or where `keepOff` keeps growth away. `grows` is saved at the end of `fallen` and of what is kept of the other delvers. A save without it counts from when they died.
+
 `/grow DAYS` makes the world older, to see it work. F3 shows the age, the edits and how many blocks wait.
 
 **Looking ahead** (`Foresight`). For the Early Map a copy of the chunks round a place, with their edits, is taken on the main thread, and the same `Regrowth` runs on the copy on a thread of its own, up to 12 of these days

@@ -24,7 +24,7 @@ Nothing here says "the player": there is a list of `Quarry`, and everything goes
 
 | Sense | How | A player's side of it |
 |---|---|---|
-| **Hearing** | `Pit.heard(mob, ears, least)` looks through `sound/Noises`, which keeps for 5 seconds what sounded, where, and how far it carries. It is there with no speakers too. What creatures sound themselves doesn't count | `PlayerSounds`: a step carries 14 blocks, softly 3. A blast is heard from 160 blocks, any other noise from 90 at the most: powder sends off a herd, and brings what comes to noise. The Jar of Quiet leaves nothing to hear |
+| **Hearing** | `Pit.heard(mob, ears, least)` looks through `sound/Noises`, which keeps for 5 seconds what sounded, where, and how far it carries. It is there with no speakers too. What creatures sound themselves doesn't count | `PlayerSounds`: a step carries 14 blocks, softly 3. A blast is heard from 160 blocks, any other noise from 90 at the most: powder sends off a herd, and leaves a stump deaf. The Jar of Quiet leaves nothing to hear |
 | **Sight** | `Mob.sees(q, far, dark)`: as far as they are lit (`life/Senses`), or from most of the distance their open light shows; never through rock | Being in the dark, covering a light, mist |
 | **Light itself** | `Keeper.lit(x, y, z)`, sun, moon and lamps; `Pit` keeps the lamps that burn near for moths and snuffers | Setting one down elsewhere |
 | **Being watched** | `Mob.watched(q, cone)`: before their eyes, with nothing between | Turning round |
@@ -87,7 +87,7 @@ Nothing here says "the player": there is a list of `Quarry`, and everything goes
 **How one makes up its mind.** `Deep.live` runs down hunger and fear, and about three times a second asks `minds()`. The default looks for whatever it fears (`Web.fears`) as far as `wary()`, runs from the nearest, and if it is hungry and unafraid picks a `meal()`: near, hurt and small first, the dead before all.
 A class overrides `minds` to add its own senses, `lives(dt)` for its states, and leaves the rest. `notices(m)` is where a kind says how it knows of another: by sight with a clear line, by ear, or not at all.
 
-**Blasts and eruptions.** `Deep.boom` is called once for everything louder than 230 blocks that goes off within about 75. By default it runs. `Prey.wind` adds the push of an eruption to the wind, so whatever swims or flies through the column is thrown, as a player is.
+**Blasts and eruptions.** `Deep.boom` is called once for everything louder than 230 blocks that goes off within about 75. By default it runs. `Prey.wind` adds the push of an eruption to the wind, so whatever swims or flies through the column is thrown, as a player is. The others have `Mob.boom`, which does nothing by default: `Pit.booms` tells each of them once per blast, and each jumps after a short time of its own (`feels`). Goats and oxen run from the noise itself instead. `Pit.blast` also dazes those close by that live and weigh less than 8, and marks what it killed as `torn`, which `Deep.meal` finds from twice as far.
 
 **Those of the forest notice them too.** `Pit.spooks`, twice a second, tells goats, snuffers and packs of a `Deep` that eats them and that they can see: `Mob.startled`.
 

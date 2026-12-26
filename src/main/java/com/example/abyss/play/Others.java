@@ -70,6 +70,8 @@ public final class Others {
         float shied;
         /** How far on their life was when they were last seen: if it has gone on since, they have moved, and have other things. */
         int lived;
+        /** Since when the layer grows over them where they lie, by the world's age. */
+        double grows = Double.NaN;
     }
 
     /** How they are saved. */
@@ -429,6 +431,9 @@ public final class Others {
         Past past = pasts.computeIfAbsent(Who.id(l), k -> new Past());
         past.lived = l.steps();
         past.dead = l.dead();
+        if (past.dead && Double.isNaN(past.grows)) {
+            past.grows = play.air.age() - Math.max(0, Careers.hour(play.air.now() / Day.HOUR) - l.ended()) * Day.HOUR; // some died before anybody came
+        }
         boolean fresh = past.bag == null;
         Other o = comes(Who.of(l, at), looks, at);
         o.life = l;
@@ -716,6 +721,22 @@ public final class Others {
         if (careers != null) { // saved before anybody was there, they begin as in a new world
             careers().write(out);
         }
+        var covered = kept.stream().filter(e -> !Double.isNaN(e.getValue().grows)).toList();
+        out.writeInt(covered.size());
+        for (var e : covered) {
+            out.writeUTF(e.getKey());
+            out.writeDouble(e.getValue().grows);
+        }
+    }
+
+    /** What is between one of those who are near and the player; null for anybody else. */
+    Past past(Person p) {
+        for (Other o : near) {
+            if (o.self.person() == p) {
+                return o.past;
+            }
+        }
+        return null;
     }
 
     public void read(DataInput in) throws IOException {
@@ -762,6 +783,17 @@ public final class Others {
         }
         if (in.readBoolean()) {
             careers = CompletableFuture.completedFuture(Careers.read(in));
+        }
+        try {
+            for (int n = in.readInt(); n > 0; n--) {
+                Past p = pasts.get(in.readUTF());
+                double grows = in.readDouble();
+                if (p != null) {
+                    p.grows = grows;
+                }
+            }
+        } catch (java.io.EOFException e) {
+            // saved before anything grew over them
         }
     }
 }

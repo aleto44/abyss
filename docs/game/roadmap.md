@@ -72,7 +72,7 @@ design doc (or a section of one) in `docs/game/`.
 - Built: Hard, and choosing a mode when a world is made: a new delver in the same world, who can fetch the old one's things and knowledge book, and the dead one's name on the Wall of Names.
 - Built: portable relics for camps, the relic's chamber in the delvers' house, where the game begins, and the drop of blood as one's own act.
 - One relic shared by a group: giving it blood while a friend holds it.
-- The layer growing over a body.
+- Built: the layer growing over a body, which is torn free or dug out.
 - Milestone: Die deep, wake at a camp of your own, and fetch your things.
 
 ## Phase 6 – The Knowledge Book

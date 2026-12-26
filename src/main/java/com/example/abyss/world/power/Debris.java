@@ -252,6 +252,16 @@ public final class Debris {
         pieces.add(piece(kind, type, x, y, z, vx, vy, vz));
     }
 
+    /** Throws a small tuft or flake of something that grew. */
+    void shred(VoxelType type, double x, double y, double z, float vx, float vy, float vz) {
+        if (pieces.size() < MOST) {
+            Piece p = piece(Kind.CHIP, type, x, y, z, vx, vy, vz);
+            p.texels = random.nextInt(4) == 0 ? 2 : 1;
+            p.half = p.fullHalf = p.texels / 32f;
+            pieces.add(p);
+        }
+    }
+
     /** Drops a whole quarter cube of something built. */
     void piece(VoxelType type, double x, double y, double z, float vx, float vy, float vz) {
         if (pieces.size() < MOST) {

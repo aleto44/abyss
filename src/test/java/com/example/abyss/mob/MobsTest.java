@@ -457,4 +457,107 @@ class MobsTest {
             assertTrue(s.x() < 20 && Math.abs(s.y() - a.floor) < 2.1, s.toString());
         }
     }
+
+    // ------------------------------------------------------------------ a blast
+
+    private static void goesOff(Arena a, double x, double z) {
+        a.noises.add(Sound.BLAST, x, a.floor + 1, z, 1, a.age);
+    }
+
+    @Test
+    void aBlastMakesAStumpDeafAndDoesNotCallIt() {
+        Arena a = arena(FOREST);
+        a.time(0);
+        put(a, "STUMP", 12, 0);
+        a.one.there = false;
+        a.run(3);
+        double x = a.seen(0).x();
+        goesOff(a, x - 25, 0);
+        a.run(2);
+        assertEquals("STANDS", a.seen(0).does());
+        for (int i = 0; i < 12; i++) {
+            a.noise(x - 8, 0, 1);
+            a.run(1);
+        }
+        assertEquals(x, a.seen(0).x(), 1.5, "it hears nothing");
+    }
+
+    @Test
+    void aBlastBringsACatDownFromItsPerchOrSendsItOff() {
+        Arena a = arena(FOREST);
+        a.time(0);
+        put(a, "CAT", 5, 0);
+        a.one.there = false;
+        a.run(1);
+        double x = a.seen(0).x();
+        goesOff(a, x - 14, 0);
+        a.run(6);
+        assertTrue(a.seen(0).x() > x + 3, "away from it: " + a.seen(0).does() + " " + (a.seen(0).x() - x));
+    }
+
+    @Test
+    void aFollowerGivesUpWhoItIsAfter() {
+        Arena a = arena(FOREST);
+        a.time(0);
+        put(a, "FOLLOWER", -5, 0);
+        a.one.x = 4;
+        a.run(4);
+        goesOff(a, 8, 0);
+        a.run(1.5);
+        assertTrue(a.seen(0).does().equals("OFF") || a.seen(0).does().equals("SLEEPS"), a.seen(0).does());
+    }
+
+    @Test
+    void ternsGoUpAndLeavePeopleAloneAndComeBack() {
+        Arena a = arena(EDGE);
+        a.time(12);
+        put(a, "TERNS", 7, 0);
+        a.one.x = 0;
+        a.run(2);
+        goesOff(a, 25, 0);
+        a.run(1.2);
+        int hits = a.one.hits;
+        assertTrue(a.pit.all().stream().filter(s -> !s.dead()).noneMatch(s -> s.does().equals("SITS")), "all of them are up");
+        a.run(6);
+        assertEquals(hits, a.one.hits, "they have no mind for anybody");
+        a.one.there = false;
+        a.run(90);
+        assertTrue(a.pit.all().stream().anyMatch(s -> s.does().equals("SITS")), "and back on their nests");
+    }
+
+    @Test
+    void aSnufferDropsWhatItHasInItsMouth() {
+        Arena a = arena(EDGE);
+        a.time(0);
+        put(a, "SNUFFER", 14, 0);
+        a.one.glare = 30;
+        a.one.hand = new Item(Kind.LAMP);
+        for (int i = 0; i < 60 && a.one.hand != null; i++) {
+            a.run(0.5);
+        }
+        assertNull(a.one.hand, "swallowed");
+        a.lying.all().clear();
+        goesOff(a, -30, 0);
+        a.run(1);
+        assertTrue(a.lying.all().stream().anyMatch(l -> l.item.kind() == Kind.LAMP), a.seen(0).does());
+    }
+
+    @Test
+    void aPackwearerIsAPackAgainAndWhoeverIsCloseReels() {
+        Arena a = arena(FOREST);
+        put(a, "PACKWEARER", 6, 0);
+        a.one.there = false;
+        a.run(1);
+        goesOff(a, -10, 0);
+        a.run(2);
+        assertEquals("SHUT", a.seen(0).does());
+        Arena b = arena(FOREST);
+        put(b, "OXEN", 20, 0);
+        b.one.there = false;
+        b.run(0.5);
+        b.pit.blast(b.seen(0).x() - 5, b.floor, b.seen(0).z(), 4);
+        double x = b.seen(0).x();
+        b.run(0.4);
+        assertTrue(Math.abs(b.seen(0).x() - x) < 2, "it doesn't know where it is");
+    }
 }

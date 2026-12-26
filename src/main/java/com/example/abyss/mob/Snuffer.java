@@ -342,6 +342,21 @@ final class Snuffer extends Beast {
         pit.bits.burst(x + Math.cos(yaw) * 1.1, y + 0.7, z + Math.sin(yaw) * 1.1, Bits.SLIME, 9, 1.8f, random);
     }
 
+    /** It lets go what it has in its mouth, and wants to be home. */
+    @Override
+    void boom(double fx, double fy, double fz, double d) {
+        if (does == Does.SLEEPS && d > 45) {
+            return; // it only turns over
+        }
+        coughs(null);
+        asks = 20;
+        if (d < 40) {
+            flees(fx, fz);
+        } else {
+            home(2.1f);
+        }
+    }
+
     @Override
     void startled(Mob by) {
         if (does != Does.OFF && does != Does.GAPES) {

@@ -152,6 +152,11 @@ public final class Life {
         return home;
     }
 
+    /** When it ended for them, in hours since the first of them went down. */
+    public double ended() {
+        return ended;
+    }
+
     public boolean dead() {
         return dead;
     }

@@ -108,6 +108,7 @@ public final class AbyssGame extends ApplicationAdapter {
     private LampScenes lampScenes;
     private HandyScenes handyScenes;
     private GrownScenes grownScenes;
+    private GraveScenes graveScenes;
     private AroundScenes aroundScenes;
     private DeepScenes deepScenes;
     private Scenes scenes;
@@ -483,7 +484,7 @@ public final class AbyssGame extends ApplicationAdapter {
                 hands.play.grown(x, y, z);
             }
         });
-        powers = new Powers(world, air, regrowth, this::isOccupied, this::blockEdited);
+        powers = new Powers(world, air, regrowth, (x, y, z) -> isOccupied(x, y, z) || hands.play.lies(x, y, z), this::blockEdited);
         world.setLoadListener(regrowth::chunkLoaded);
         jobs = new JobSystem(WorldConstants.WORKER_THREADS);
         powers.setFar(new FarBlocks(world, edits, jobs, () -> new ProceduralGenerator(seed)));
@@ -1052,10 +1053,11 @@ public final class AbyssGame extends ApplicationAdapter {
                 lampScenes = new LampScenes(world, air, player, hands.play);
                 handyScenes = new HandyScenes(world, air, player, hands.play);
                 grownScenes = new GrownScenes(world, air, player, hands.play, powers);
+                graveScenes = new GraveScenes(world, air, player, hands.play, regrowth);
                 aroundScenes = new AroundScenes(world, air, player, hands.play);
                 deepScenes = new DeepScenes(world, air, player, hands.play, sound.noises());
             }
-            scenes = meets.name().startsWith("base-") ? baseScenes : DeepScenes.has(meets.name()) ? deepScenes : meets.name().startsWith("wild-") ? wildScenes : LampScenes.has(meets.name()) ? lampScenes : HandyScenes.has(meets.name()) ? handyScenes : GrownScenes.has(meets.name()) ? grownScenes : AroundScenes.has(meets.name()) ? aroundScenes : townScenes;
+            scenes = meets.name().startsWith("base-") ? baseScenes : DeepScenes.has(meets.name()) ? deepScenes : meets.name().startsWith("wild-") ? wildScenes : LampScenes.has(meets.name()) ? lampScenes : HandyScenes.has(meets.name()) ? handyScenes : GrownScenes.has(meets.name()) ? grownScenes : GraveScenes.has(meets.name()) ? graveScenes : AroundScenes.has(meets.name()) ? aroundScenes : townScenes;
             capture.put(capture.gone() ? scenes.play(meets) : scenes.approach(meets));
             loaded = false;
         }

@@ -92,6 +92,7 @@ public final class Numbers {
             case GLOWCAP -> 3;
             case KNIFE -> 8;
             case DRESSING, PAIL -> 6;
+            case GRAPNEL -> 26;
             case PICK, AXE, BOW -> 22;
             case PEG -> 2;
             case HAMMER, TONGS, CLEAVER, SICKLE, NET -> 14;
@@ -148,6 +149,8 @@ public final class Numbers {
 
     /** How long a coil of rope is, and how far from where it is tied it may run to an edge, in blocks. */
     public static final int ROPE_LONG = 40;
+    /** The same of the one on a grapnel. */
+    public static final int GRAPNEL_LONG = 30;
     public static final double ROPE_RUNS = 4;
 
     /** How far a thing lights up what is round it, in blocks; 0 for what gives no light. */

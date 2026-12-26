@@ -28,7 +28,8 @@ What they live through while nobody is near is played in numbers (`delve/Careers
   (`Careers.LEAST`). That holds nothing up that you do: kill all who have come far and there is nobody like that for 40 days, and none of the furthest for over 80.
 - **Near you their time stands still,** and what comes of it goes back into their life: what they lost, how hurt they are, that they died. Come back within the hour and they are where you left them. A day later they are
   somewhere else, with other things on their hooks; what was between you stays.
-- **Whoever dies leaves a body** where they fell, with what they had, unless somebody took it. Those from the last ten days before you came lie there too.
+- **Whoever dies leaves a body** where they fell, with what they had, unless somebody took it. Those from the last ten days before you came lie there too. The layer has grown over them for as long as they have lain there, as it does over yours
+  ([`modes_and_death.md`](modes_and_death.md#built)).
 - **They tell only what they went through.** Ask one who is friendly whether they have seen anybody: who robbed them, what nearly had them, who they found hurt, how whoever they went with died. Of anybody else they know
   nothing, and nobody passes on what somebody else told them. Two of three have nothing to tell. After a week they don't speak of it any more.
 - **Worlds from before this** have the same new delvers as any other: nothing is kept of the ones who were there.
